@@ -18,6 +18,9 @@ class ArchitectureTest {
 
     private fun assertNone(rule: String, found: List<String>) = assertTrue(found.isEmpty(), "$rule: $found")
 
+    // why: a comment or a string that says a name is not a use of it
+    private val commentsAndStrings = Regex(""""{3}[\s\S]*?"{3}|"(?:\\.|[^"\\\n])*"|/\*[\s\S]*?\*/|//[^\n]*""")
+
     private fun KoFunctionDeclaration.where() = "${containingFile.name}: $name"
 
     /**
@@ -212,9 +215,7 @@ class ArchitectureTest {
             files.filter { m -> !m.packagee?.name.inCore() && u.any { f -> m.imports(f.packagee!!.name, offers.getValue(u)) } }
                 .map { it.feature() }.toMutableSet()
         }
-        // why: a comment or a string that says a name is not a use of it
-        val code = Regex(""""{3}[\s\S]*?"{3}|"(?:\\.|[^"\\\n])*"|/\*[\s\S]*?\*/|//[^\n]*""")
-        val text = coreFiles.associateWith { code.replace(it.text, " ") }
+        val text = coreFiles.associateWith { commentsAndStrings.replace(it.text, " ") }
         // a core file that other core files use is as shared as their users
         val users = units.associateWith { u ->
             val names = offers.getValue(u)
@@ -250,6 +251,15 @@ class ArchitectureTest {
         assertNone("tests use fakes from :testing, not mocks", found)
     }
 
+    // why: runBlocking blocks a thread and exists only on the JVM and Android; common code suspends or launches in an injected scope, and a platform's blocking thread bridges in its own source set
+    @Test fun commonMainNeverBlocksOnACoroutine() {
+        val files = project.files.filter { "/src/commonMain/" in it.path }
+        assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
+        val call = Regex("""\brunBlocking\b""")
+        val found = files.filter { f -> call.containsMatchIn(commentsAndStrings.replace(f.text, " ")) }.map { "${it.moduleName}: ${it.name}" }
+        assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain", found)
+    }
+
     // why: a row written from a title string instead of a Setting would not be in the catalogue, so the search could not find it
     @Test fun noSettingsFileWritesARowFromAResourceTitle() {
         val rows = Regex("""\b(?:SwitchRow|ChoiceRow|ActionRow|SettingRow)\(\s*(?:stringResource\()?Res\.string\.\w+""")
@@ -258,5 +268,14 @@ class ArchitectureTest {
         }
         assertTrue(files.size > 10, "found only ${files.size} files: is the source path right?")
         assertNone("build rows from Setting, not a resource title", files.flatMap { f -> rows.findAll(f.text).map { f.name + ": " + it.value.lines().joinToString(" ") }.toList() })
+    }
+
+    // why: collectAsState keeps collecting while a screen is in the background; the official guidance for Android and Compose Multiplatform is collectAsStateWithLifecycle (lifecycle-runtime-compose)
+    @Test fun sharedUiCollectsFlowsWithLifecycle() {
+        val collectAsState = Regex("""\bcollectAsState\b""")
+        val files = project.files.filter { f -> "/sharedUI/src/" in f.path && mainSets.any { f.path.contains(it) } }
+        assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
+        val found = files.filter { collectAsState.containsMatchIn(it.text) }.map { it.path.substringAfter("/sharedUI/src/") }
+        assertNone("collect flows with collectAsStateWithLifecycle, not collectAsState", found)
     }
 }

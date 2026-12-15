@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
@@ -81,7 +81,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun BoxScope.ReaderPlayer(player: PlayerUi, tuckPref: PrefState<ReaderPlayerTuck>, chrome: Boolean) {
-    val np = player.controller.nowPlaying.collectAsState().value ?: return
+    val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value ?: return
     val tuck = tuckPref.value
     val branded = rememberBranded(np.item)
     val label = stringResource(Res.string.reader_player_toolbar, listOfNotNull(branded.title, creatorLine(np.item)).joinToString(" · "))
@@ -165,7 +165,7 @@ private fun TuckedHandle(player: PlayerUi, cover: String?, tuck: ReaderPlayerTuc
 /** The cover inside a ring that fills with the position; only this reads the position, which ticks several times a second. */
 @Composable
 private fun CoverRing(player: PlayerUi, cover: String?, size: Dp, modifier: Modifier = Modifier) {
-    val st by player.platform.engine.state.collectAsState()
+    val st by player.platform.engine.state.collectAsStateWithLifecycle()
     val duration = st.durationMillis ?: 0L
     val progress = if (duration > 0) (st.positionMillis.toFloat() / duration).coerceIn(0f, 1f) else 0f
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
@@ -176,7 +176,7 @@ private fun CoverRing(player: PlayerUi, cover: String?, size: Dp, modifier: Modi
 
 @Composable
 private fun PlayToggle(player: PlayerUi) {
-    val st by player.platform.engine.state.collectAsState()
+    val st by player.platform.engine.state.collectAsStateWithLifecycle()
     // why: the position ticks every frame; derivedStateOf recomposes the button only when buffering or playing changes
     val state by remember { derivedStateOf { st.buffering to st.playing } }
     val label = stringResource(if (state.second) Res.string.miniplayer_pause else Res.string.miniplayer_play)
@@ -198,7 +198,7 @@ private fun PlayToggle(player: PlayerUi) {
  */
 @Composable
 internal fun ReaderAudio(player: PlayerUi) {
-    val np by player.controller.nowPlaying.collectAsState()
+    val np by player.controller.nowPlaying.collectAsStateWithLifecycle()
     val covered = (player.reading != null || player.readingBook != null) && !player.expanded
     val item = np?.item
     DisposableEffect(covered, item) {

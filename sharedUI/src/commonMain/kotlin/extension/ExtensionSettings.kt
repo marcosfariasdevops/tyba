@@ -26,7 +26,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
@@ -152,7 +152,7 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
 /** Settings › Extensions: a short entry page, one tile for each of its pages, so it does not grow with the sources installed. [section] is the page a search result or a deep link opens. */
 @Composable
 internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel: ExtensionsViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val repos = state.repos.filter { !it.isLocal }
     val installedList = state.installed
     val installed = installedList.orEmpty()

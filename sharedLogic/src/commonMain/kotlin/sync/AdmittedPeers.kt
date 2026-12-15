@@ -56,7 +56,7 @@ internal class AdmittedPeers(
     private val records: PeerRecords,
     port: Flow<Int?>,
     /** How a tunnel's target is dialed on this device. */
-    private val tunnelDial: (String, Int) -> Upstream,
+    private val tunnelDial: suspend (String, Int) -> Upstream,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Runs after a batch of a peer's changes is applied, with the tables it touched. */
     onApplied: suspend (Set<String>) -> Unit = {},

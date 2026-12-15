@@ -42,7 +42,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +59,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
@@ -187,7 +187,7 @@ private const val LOAD_AHEAD = 40
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}, viewModel: FeedViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val search = rememberBarSearch(viewModel.query, viewModel::search)
     val filter = state.scope
     val pager = viewModel.list
@@ -347,7 +347,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
 
                     FeedView.ITEMS -> if (current != null) {
                         val zone = remember { TimeZone.currentSystemDefault() }
-                        val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsState(remember(zone) { viewModel.today(zone) })
+                        val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
                         val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
                         val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
                         MediaGrid(layout, gridState, margin) {
@@ -394,7 +394,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
 
 @Composable
 private fun RefreshStrips(state: StateFlow<UpdatesState>, installed: List<InstalledExtension>, onOpenHeavy: () -> Unit) {
-    val updates by state.collectAsState()
+    val updates by state.collectAsStateWithLifecycle()
     HeavyLoadStrip(updates.heavy, installed, onOpenHeavy)
     updates.progress?.takeIf { updates.running && it.total > 0 }?.let { p ->
         Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
@@ -587,4 +587,4 @@ private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
 
 /** Why the gate emptied the stored rows of [list] (the ViewModel's [hiddenBy]), live; read only where the empty state asks. */
 @Composable
-private fun rememberHiddenBy(list: StoredList, hiddenBy: (StoredList) -> Flow<HiddenBy?>): HiddenBy? = remember(list) { hiddenBy(list) }.collectAsState(null).value
+private fun rememberHiddenBy(list: StoredList, hiddenBy: (StoredList) -> Flow<HiddenBy?>): HiddenBy? = remember(list) { hiddenBy(list) }.collectAsStateWithLifecycle(null).value

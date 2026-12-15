@@ -67,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -99,7 +100,8 @@ private suspend fun WatchTogether.endWatchForQuit(expected: ActiveWatch? = null)
 fun main() {
     val scope = MainScope()
     val appVersion = AtomicReference("unknown")
-    scope.launch { appVersion.set(appVersion()) }
+    // why: read in the background, so the start never waits on it; crash reports say "unknown" until it is read, and a peer's greeting waits for it
+    val version = scope.async { appVersion().also(appVersion::set) }
     val crashes = CrashReports.open(desktopDataDir().toOkioPath()) {
         CrashEnvironment(appVersion.get(), "${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})", "desktop, JVM ${System.getProperty("java.version")}")
     }
@@ -107,9 +109,9 @@ fun main() {
     openDiagnostics(desktopDataDir(), appVersion::get, scope)
     var windowState: WindowState? = null
     // why: ADR 0002, the graph is built by Koin from the platform module and the shared ones; main only starts what needs starting
-    val koin = startKoin { modules(listOf(desktopModule(scope, runBlocking { appVersion() }) { windowState }) + sharedLogicModules + uiModule) }.koin
+    val koin = startKoin { modules(listOf(desktopModule(scope, { version.await() }) { windowState }) + sharedLogicModules + uiModule) }.koin
     val device = koin.get<DeviceState>()
-    // why: the stored proxy, resolver and tunnel apply before the first request, and the WebView before an extension asks for one
+    // why: the stored proxy, resolver and tunnel apply before the first request (each request waits for them), and the WebView before an extension asks for one
     startAppNetwork(koin.get(), koin.get())
     device.webView = DesktopWebViewBackend(koin.get<Path>(CacheDir).toFile())
     val prefs = koin.get<PrefStore>()
@@ -118,7 +120,8 @@ fun main() {
     val watch = koin.get<WatchTogether>()
     val feed = koin.get<FeedRepository>()
     val deviceSync = koin.get<SyncService>()
-    // why: a process exit can bypass Compose's window and tray quit actions
+    // why: a process exit can bypass Compose's window and tray quit actions; the JVM halts once its shutdown hooks return, so this hook's thread
+    // blocks on the goodbye, for at most WATCH_QUIT_WAIT_MILLIS
     Runtime.getRuntime().addShutdownHook(Thread({ runBlocking { watch.endWatchForQuit() } }, "tyba-watch-shutdown"))
     trackMetered(device, scope)
     val platform = koin.get<DesktopPlayerPlatform>()
@@ -202,7 +205,9 @@ fun main() {
         }
         val keymap by remember(prefs) { prefs.prefState(ShortcutsPref) }.collectAsState()
         val trayShown = shown.trayShown
-        val devices = trayDevices(deviceSync)
+        // why: the tray sits under application {}, outside any window, so there is no lifecycle owner and the list must stay live while the window is hidden to the tray
+        val syncOverview by remember(deviceSync) { deviceSync.overview() }.collectAsState(null)
+        val devices = trayDevices(syncOverview)
         val show = {
             scope.launch { visibility.show() }
             Unit

@@ -42,7 +42,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -220,7 +219,7 @@ public class SyncService(
     /** How long an accepted connection may take for the handshake and its first frame, before the peer is admitted. */
     private val greetingTimeoutMillis: Int = GREETING_TIMEOUT_MILLIS,
     /** How a tunnel's target is dialed on this device; tests point it at a local server. */
-    private val tunnelDial: (String, Int) -> Upstream = ::dialPublic,
+    private val tunnelDial: suspend (String, Int) -> Upstream = ::dialPublic,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Runs after a batch of a peer's changes is applied, with the tables it touched; the library decides what that means for what it derives. */
     onApplied: suspend (Set<String>) -> Unit = {},
@@ -686,7 +685,7 @@ public class SyncService(
                 name(),
                 DB_VERSION,
                 pairing = if (c.dialed) pairing else pairingOpen,
-                app = syncHost.appVersion.takeIf { knownMember },
+                app = if (knownMember) syncHost.appVersion() else null,
                 platform = syncHost.description.takeIf { knownMember },
             )
             val greeting = greet(c.channel, mine) ?: return
@@ -812,7 +811,7 @@ public class SyncService(
     /** The loopback proxy into tunnels through [deviceId], made once per run. */
     public suspend fun relayProxy(deviceId: String): RelayProxy {
         val name = dao.device(deviceId)?.name ?: deviceId
-        return relayProxies.getOrCreate(deviceId) { RelayProxy(deviceId, name, LoopbackProxy { h, p -> runBlocking { openTunnel(deviceId, h, p) } }) }
+        return relayProxies.getOrCreate(deviceId) { RelayProxy(deviceId, name, LoopbackProxy { h, p -> openTunnel(deviceId, h, p) }) }
     }
 
     /** Keeps one connection per peer: the one dialed by the device with the smaller id, so both sides keep the same one. */

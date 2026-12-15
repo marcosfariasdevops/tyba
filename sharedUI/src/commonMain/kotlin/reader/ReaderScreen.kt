@@ -55,7 +55,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -95,6 +94,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.size.Scale
@@ -230,8 +230,8 @@ private fun ReaderChapterScreen(
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
         key(chapter.source, chapter.itemId) {
             // why: collected inside the chapter's key, so a new chapter's first frame starts from its own ViewModel's state and never draws the last chapter's
-            val state by viewModel.uiState.collectAsState()
-            val session by viewModel.session.collectAsState()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val session by viewModel.session.collectAsStateWithLifecycle()
             ReaderChapter(
                 prefs,
                 player,

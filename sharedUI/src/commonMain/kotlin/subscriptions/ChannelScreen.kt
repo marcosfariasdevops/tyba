@@ -38,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -60,6 +59,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -232,7 +232,7 @@ private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
  */
 @Composable
 internal fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val info = state.info
     val sub = state.subscription
     val density = state.density
@@ -405,16 +405,16 @@ internal fun ChannelRepository.channelItems(source: String, creatorId: String): 
 @Composable
 internal fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?): ChannelBody {
     var savedTab by rememberSaveable(source, creatorId) { mutableStateOf<String?>(null) }
-    val end by holder.end.collectAsState()
-    val more by holder.more.collectAsState()
-    val tabs by holder.tabs.collectAsState()
+    val end by holder.end.collectAsStateWithLifecycle()
+    val more by holder.more.collectAsStateWithLifecycle()
+    val tabs by holder.tabs.collectAsStateWithLifecycle()
     val uploads = info.uploads
     DisposableEffect(holder, info) {
         info?.takeIf { it.uploads == ChannelUploads.REMOTE }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
         onDispose {}
     }
-    val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsState().value
-    val state = tab?.let { holder.state(it).collectAsState().value }
+    val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsStateWithLifecycle().value
+    val state = tab?.let { holder.state(it).collectAsStateWithLifecycle().value }
     return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more, LocalContentGate.current) { t ->
         savedTab = t.name
         holder.select(t)

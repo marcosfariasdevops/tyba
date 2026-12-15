@@ -42,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +66,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -304,12 +304,12 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val io = koinInject<CoroutineDispatcher>(IoDispatcher)
     val books = koinInject<LocalBookRepository>()
     val hasBookCopy: suspend (String) -> Boolean = remember(books, io) { { id -> withContext(io) { books.hasCopy(id) } } }
-    val language by shell.language.collectAsState()
-    val manifests by shell.manifests.collectAsState()
+    val language by shell.language.collectAsStateWithLifecycle()
+    val manifests by shell.manifests.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach) {
         AppLanguage(language, manifests) {
             DataSaverImageLoader(network, cacheDir, background, player.downloads)
-            val shellState by shell.uiState.collectAsState()
+            val shellState by shell.uiState.collectAsStateWithLifecycle()
             val look = shellState.look
             val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(io))
             val uiLayout = look.layout
@@ -381,13 +381,13 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         notices.show(it, navigator)
                     }
                 }
-                val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
+                val pip by player.platform.windowMode.inPictureInPicture.collectAsStateWithLifecycle()
                 if (pip) {
                     if (desktop != null) PipOverlay(player, desktop.window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
                     return@TybaTheme
                 }
                 val lockUi = remember(lock, osAuth) { lock?.let { LockUi(it, osAuth) } }
-                val lockState = lock?.state?.collectAsState()?.value ?: LockState.OPEN
+                val lockState = lock?.state?.collectAsStateWithLifecycle()?.value ?: LockState.OPEN
                 // why: ADR 0012, the UI leaves composition while locked (dialogs and popups too); nav lives above, so unlocking returns to the same screen
                 if (lockUi != null && lockState != LockState.OPEN) {
                     CompositionLocalProvider(LocalWindowControls provides desktop?.window) {
@@ -416,10 +416,10 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         inbox.compareAndSet(expected, null)
                     }
                 }
-                val watchSession by watchUi.watch.session.collectAsState()
+                val watchSession by watchUi.watch.session.collectAsStateWithLifecycle()
                 val together = rememberWatchControls(watchUi)
-                val nowPlaying by player.controller.nowPlaying.collectAsState()
-                val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
+                val nowPlaying by player.controller.nowPlaying.collectAsStateWithLifecycle()
+                val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsStateWithLifecycle(0)
                 val deArrow = shellState.deArrow
                 val unreadUpdates = shellState.unreadUpdates
                 DisposableEffect(player, navigator) {
@@ -436,22 +436,22 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 var showHelp by remember { mutableStateOf(false) }
                 var typing by remember { mutableStateOf(false) }
                 val keymap = shellState.keymap
-                val gate by shell.gate.collectAsState()
+                val gate by shell.gate.collectAsStateWithLifecycle()
                 if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
                 if (pairFromTray) {
-                    val pairing by pairingUi.uiState.collectAsState()
+                    val pairing by pairingUi.uiState.collectAsStateWithLifecycle()
                     PairDialog(pairing, pairingUi.events) { pairFromTray = false }
                 }
                 // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
                 // why: ADR 0012, the confirmation of an opened link therefore also appears only after the unlock
-                val request = pairLink?.collectAsState()?.value
+                val request = pairLink?.collectAsStateWithLifecycle()?.value
                 if (pairLink != null && request != null) {
                     DisposableEffect(request) {
                         navigator.openSettings(SettingsCategory.DEVICES)
                         onDispose {}
                     }
-                    val pairing by pairingUi.uiState.collectAsState()
+                    val pairing by pairingUi.uiState.collectAsStateWithLifecycle()
                     PairDialog(pairing, pairingUi.events, request) { pairLink.value = null }
                 }
                 // why: its exporter reports through Notices, which the content below provides only further down
@@ -664,7 +664,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
 /** The expanded player page, with Watch together's [together] from App. One fixed composition shape, so toggling fullscreen never recreates the video surface. */
 @Composable
 internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean, together: WatchControls) {
-    val fullscreen by player.platform.windowMode.fullscreen.collectAsState()
+    val fullscreen by player.platform.windowMode.fullscreen.collectAsStateWithLifecycle()
     // why: edge to edge, the status and navigation bars draw over the page (#98); fullscreen hides them and the video takes the whole screen
     val bars = if (fullscreen) WindowInsets(0) else WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Surface(Modifier.fillMaxSize()) {

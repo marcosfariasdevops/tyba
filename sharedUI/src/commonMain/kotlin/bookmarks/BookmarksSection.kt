@@ -18,12 +18,12 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.columnsFor
@@ -74,7 +74,7 @@ internal class BookmarkEvents(
  */
 @Composable
 internal fun BookmarksScreen(onPlay: (PlayItem) -> Unit, onPlayFrom: (PlayItem, Long) -> Unit, width: Dp, bar: SectionBar, viewModel: BookmarksViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val events = BookmarkEvents(viewModel::byChannel, viewModel::openChannel, viewModel::openItem, viewModel::edit, viewModel::saveNote, viewModel::delete, viewModel::turnSfwOff)
     BookmarksContent(state, viewModel.menu, events, onPlay, onPlayFrom, width, bar)
 }

@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -167,6 +166,8 @@ public class TunnelControl internal constructor(
                 is Target.Provider -> target.account.config(target.server)
                 Target.NoMatch -> return
             }
+            // why: the tunnel looks its server's address up as it starts, so that lookup goes through the stored resolver, never the system's
+            AppNetwork.awaitStored()
             val route = t.start(config)
             // why: an empty current makes the first candidate current, so a reordered relay list could restart a tunnel that never switched; the target is unchanged, so nothing restarts. Written before Up, because rotate() waits for Up and a later write would put the old server back
             if (target is Target.Provider && prefs.prefValue(TunnelProviderCurrentPref).isEmpty()) prefs.set(TunnelProviderCurrentPref, name)
@@ -185,10 +186,8 @@ public class TunnelControl internal constructor(
         }
     }
 
-    /** True when the tunnel is up within [timeoutMillis]; false as soon as it is known to be down. Blocks. */
-    internal fun awaitSettled(timeoutMillis: Long): Boolean = runBlocking {
-        withTimeoutOrNull(timeoutMillis) { _state.first { it is TunnelState.Up || it is TunnelState.Failed || it is TunnelState.Unavailable } } is TunnelState.Up
-    }
+    /** True when the tunnel is up within [timeoutMillis]; false as soon as it is known to be down. */
+    internal suspend fun awaitSettled(timeoutMillis: Long): Boolean = withTimeoutOrNull(timeoutMillis) { _state.first { it is TunnelState.Up || it is TunnelState.Failed || it is TunnelState.Unavailable } } is TunnelState.Up
 
     /** Why requests fail now. */
     internal fun downMessage(): String = when (val s = _state.value) {
@@ -204,10 +203,10 @@ public class TunnelControl internal constructor(
     }
 
     /** True when there is another server to move to and the tunnel is up. */
-    internal val canSwitch: Boolean
-        get() = _state.value is TunnelState.Up && runBlocking {
-            if (prefs.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) providerCandidates().size >= 2 else prefs.prefValue(TunnelServersPref).size >= 2
-        }
+    internal suspend fun canSwitch(): Boolean {
+        if (_state.value !is TunnelState.Up) return false
+        return if (prefs.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) providerCandidates().size >= 2 else prefs.prefValue(TunnelServersPref).size >= 2
+    }
 
     // why: shared by the block switch and rotation: set the pref through choose, then wait up to 20 s for the new name to settle
     private suspend fun moveTo(choose: suspend () -> String?): TunnelState? {
@@ -217,23 +216,21 @@ public class TunnelControl internal constructor(
         } ?: TunnelState.Connecting(name)
     }
 
-    /** Moves to the next server in round robin and waits up to 20 s for it to come up or fail. Blocks. */
-    internal fun switchAfterBlock() {
-        runBlocking {
-            switching.withLock {
-                moveTo {
-                    if (prefs.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
-                        val next = providerCandidates().let { c -> c.next(c.current(prefs.prefValue(TunnelProviderCurrentPref))?.hostname.orEmpty()) }
-                            ?: return@moveTo null
-                        prefs.set(TunnelProviderCurrentPref, next.hostname)
-                        next.hostname
-                    } else {
-                        val servers = prefs.prefValue(TunnelServersPref)
-                        if (servers.size < 2) return@moveTo null
-                        val next = (prefs.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size + 1) % servers.size
-                        prefs.set(TunnelCurrentPref, next)
-                        servers[next].name
-                    }
+    /** Moves to the next server in round robin and waits up to 20 s for it to come up or fail. */
+    internal suspend fun switchAfterBlock() {
+        switching.withLock {
+            moveTo {
+                if (prefs.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
+                    val next = providerCandidates().let { c -> c.next(c.current(prefs.prefValue(TunnelProviderCurrentPref))?.hostname.orEmpty()) }
+                        ?: return@moveTo null
+                    prefs.set(TunnelProviderCurrentPref, next.hostname)
+                    next.hostname
+                } else {
+                    val servers = prefs.prefValue(TunnelServersPref)
+                    if (servers.size < 2) return@moveTo null
+                    val next = (prefs.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size + 1) % servers.size
+                    prefs.set(TunnelCurrentPref, next)
+                    servers[next].name
                 }
             }
         }

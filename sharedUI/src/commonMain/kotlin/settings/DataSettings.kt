@@ -20,7 +20,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.BookmarkData
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.bookmarkData
@@ -283,13 +283,13 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     if (ops.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     if (section == SettingsSection.SUBSCRIPTIONS) {
         Section(SettingsSection.SUBSCRIPTIONS, shown) {
-            val mode by remember { model.categoryMode() }.collectAsState(CategoryMode.OFF)
+            val mode by remember { model.categoryMode() }.collectAsStateWithLifecycle(CategoryMode.OFF)
             val modeHint = when (mode) {
                 CategoryMode.OFF -> Res.string.data_category_off_hint
                 CategoryMode.CHANNEL -> Res.string.data_category_channel_hint
                 CategoryMode.VIDEO -> Res.string.data_category_video_hint
             }
-            val failed by remember { model.failed() }.collectAsState(emptyList())
+            val failed by remember { model.failed() }.collectAsStateWithLifecycle(emptyList())
             SettingRow(
                 Setting.failedTitle,
                 hint = if (failed.isEmpty()) stringResource(Res.string.failed_none) else stringResource(Res.string.failed_count, failed.size),

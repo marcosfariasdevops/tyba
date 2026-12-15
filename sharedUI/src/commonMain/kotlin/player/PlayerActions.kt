@@ -41,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +53,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
@@ -148,7 +148,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
     val menu = host.menu
     val context = remember(host, n.item, n.live, n.offline, n.streams, n.audioOnly) { host.context(n) }
     val offered by remember(menu, n.item, context) { menu.offered(n.item, context) }
-        .collectAsState(remember(menu, n.item, context) { menu.offeredNow(n.item, context) })
+        .collectAsStateWithLifecycle(remember(menu, n.item, context) { menu.offeredNow(n.item, context) })
     var saving by remember { mutableStateOf(false) }
     val notices = host.notices
     val perform = rememberPerform(menu.perform, n.item, notices, host.scope, { saving = true })

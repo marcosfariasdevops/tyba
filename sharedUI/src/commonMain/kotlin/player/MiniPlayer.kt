@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -34,6 +33,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
@@ -54,8 +54,8 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
-    val np = player.controller.nowPlaying.collectAsState().value ?: return
-    val st by player.platform.engine.state.collectAsState()
+    val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value ?: return
+    val st by player.platform.engine.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val loading = stringResource(Res.string.a11y_sr_loading)
     Surface(modifier.semantics { isTraversalGroup = true }, tonalElevation = 3.dp) {

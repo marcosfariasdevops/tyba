@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.runBlocking
 import okhttp3.Credentials
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -87,16 +88,17 @@ internal class OkHttpNetworkEngine : NetworkEngine {
         response
     }
 
+    // why: OkHttp runs interceptors on its own blocking threads, so each request waits there for the stored settings and the tunnel
     val client: OkHttpClient = OkHttpClient.Builder()
         .proxySelector(selector)
         .proxyAuthenticator(proxyAuthenticator)
         .addInterceptor { chain ->
-            AppNetwork.ensureTunnel()
+            runBlocking { AppNetwork.ensureTunnel() }
             chain.proceed(chain.request())
         }
         .addInterceptor(
             BlockSwitch(
-                canSwitch = { settings.tunnel?.port != null && AppNetwork.tunnelHooks?.canSwitch == true },
+                canSwitch = { settings.tunnel?.port != null && AppNetwork.tunnelHooks?.canSwitch() == true },
                 switch = {
                     AppNetwork.tunnelHooks?.switchAfterBlock()
                     AppNetwork.ensureTunnel()
@@ -114,6 +116,10 @@ internal class OkHttpNetworkEngine : NetworkEngine {
     val outsideTunnel: OkHttpClient = OkHttpClient.Builder()
         .proxySelector(outsideSelector)
         .proxyAuthenticator(proxyAuthenticator)
+        .addInterceptor { chain ->
+            runBlocking { AppNetwork.awaitStored() }
+            chain.proceed(chain.request())
+        }
         .addInterceptor(proxyAuthGuard)
         .dns { host -> lookupInet(host) }
         .build()
@@ -166,7 +172,6 @@ internal class OkHttpNetworkEngine : NetworkEngine {
 
     // why: ADR 0003, a WebView's direct connection resolves through PublicOnlyDns so a public name cannot rebind to the LAN or loopback
     private fun dialPublicOnly(host: String, port: Int): Upstream {
-        AppNetwork.ensureTunnel()
         if (proxy() != null) return dialLikeApp(host, port)
         val addrs = PublicOnlyDns(Dns { lookupInet(it) }).lookup(host)
         val socket = addrs.firstNotNullOfOrNull { addr ->
@@ -182,8 +187,6 @@ internal class OkHttpNetworkEngine : NetworkEngine {
     }
 
     private fun dialLikeApp(host: String, port: Int): Upstream {
-        // why: fails closed while a tunnel is on but not up, like the shared client (ADR 0009)
-        AppNetwork.ensureTunnel()
         val proxy = proxy()
         val socket = when (proxy?.type()) {
             // why: an unresolved address makes the SOCKS proxy look the name up, so no lookup leaves this machine; the login comes from the Authenticator above

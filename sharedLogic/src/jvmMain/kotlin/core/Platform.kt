@@ -7,7 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import java.io.File
 
 /** The desktop's facts for device sync: mDNS, the host's name and system, and [appVersion]. */
-public fun desktopSyncHost(appVersion: String? = null): SyncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)
+public fun desktopSyncHost(appVersion: suspend () -> String? = { null }): SyncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)
 
 /** The desktop's WireGuard client over wireproxy (ADR 0009). */
 public fun desktopTunnel(): Tunnel = WireproxyTunnel(::desktopWireproxy, File(desktopCacheDir(), "tunnel"))

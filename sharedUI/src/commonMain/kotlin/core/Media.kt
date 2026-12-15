@@ -100,7 +100,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -142,6 +141,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -668,7 +668,7 @@ internal fun ItemMenu(
     }
     if (expanded) {
         // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
-        val offered by remember(menu, item, context) { menu.offered(item, context) }.collectAsState(remember(menu, item, context) { menu.offeredNow(item, context) })
+        val offered by remember(menu, item, context) { menu.offered(item, context) }.collectAsStateWithLifecycle(remember(menu, item, context) { menu.offeredNow(item, context) })
         if (touch) {
             ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, onThumbnails = { variantsOpen = true }) }
         } else {
@@ -1327,7 +1327,7 @@ internal fun LazyGridScope.pagedTail(
                 if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, portrait) else SkeletonCard(layout.large, portrait)
             }
             if (i == 0) {
-                val loaded by list.loaded.collectAsState()
+                val loaded by list.loaded.collectAsStateWithLifecycle()
                 DisposableEffect(loaded) {
                     list.nearEnd()
                     onDispose {}
@@ -1344,8 +1344,8 @@ internal fun LazyGridScope.pagedTail(
  * while it stays in view (a short page); [list] decides whether that pulls, or whether this is a button.
  */
 internal fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = Res.string.browse_load_more) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-    val end by list.end.collectAsState()
-    val loaded by list.loaded.collectAsState()
+    val end by list.end.collectAsStateWithLifecycle()
+    val loaded by list.loaded.collectAsStateWithLifecycle()
     when (end) {
         ListEnd.AUTO -> {
             DisposableEffect(loaded) {

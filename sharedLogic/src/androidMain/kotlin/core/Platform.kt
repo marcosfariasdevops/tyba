@@ -16,12 +16,12 @@ import java.io.File
 /** Android's facts for device sync: mDNS under a multicast lock, the device's name and model, and the app's version. */
 public fun androidSyncHost(context: Context): SyncHost {
     val app = context.applicationContext
+    val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
     return SyncHost(
         androidDiscovery(app),
         Settings.Global.getString(app.contentResolver, "device_name")?.takeIf { n -> n.isNotBlank() } ?: Build.MODEL,
         "Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER.replaceFirstChar { c -> c.uppercase() }} ${Build.MODEL}",
-        runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull(),
-    )
+    ) { version }
 }
 
 /** Android's WireGuard client over the bundled wireproxy (ADR 0009). */
