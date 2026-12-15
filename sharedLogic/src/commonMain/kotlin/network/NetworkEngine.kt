@@ -42,7 +42,5 @@ public interface NetworkEngine {
     }
 }
 
-internal expect fun networkEngine(): NetworkEngine
-
 /** [text] as a normalised https URL with a host; null when it is not one. */
 internal expect fun httpsUrlOrNull(text: String): String?

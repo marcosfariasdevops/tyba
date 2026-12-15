@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okio.IOException
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -14,10 +14,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NetworkTest {
-    @AfterTest fun reset() {
-        AppNetwork.startup = null
-        AppNetwork.apply(NetworkSettings())
-    }
+    private val network = testGraph().network
 
     @Test fun `proxy text round-trips and rejects the rest`() {
         assertEquals(ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050), parseProxy("socks5://127.0.0.1:9050"))
@@ -47,42 +44,42 @@ class NetworkTest {
     }
 
     @Test fun `IP literals resolve to themselves without any resolver`() {
-        AppNetwork.apply(NetworkSettings(doh = DohProvider.CUSTOM, dohUrl = ""))
-        assertEquals("192.168.1.5", AppNetwork.lookup("192.168.1.5").single().hostAddress)
-        assertEquals("2001:db8:0:0:0:0:0:1", AppNetwork.lookup("2001:db8::1").single().hostAddress)
-        assertEquals("0:0:0:0:0:0:0:1", AppNetwork.lookup("[::1]").single().hostAddress)
+        network.apply(NetworkSettings(doh = DohProvider.CUSTOM, dohUrl = ""))
+        assertEquals("192.168.1.5", network.lookup("192.168.1.5").single().hostAddress)
+        assertEquals("2001:db8:0:0:0:0:0:1", network.lookup("2001:db8::1").single().hostAddress)
+        assertEquals("0:0:0:0:0:0:0:1", network.lookup("[::1]").single().hostAddress)
     }
 
     @Test fun `a tunnel that is on but not up and has no control fails closed`() = runBlocking {
-        AppNetwork.tunnelHooks = null
-        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        assertFailsWith<TunnelDownException> { AppNetwork.ensureTunnel() }
-        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(1080)))
-        AppNetwork.ensureTunnel()
-        AppNetwork.apply(NetworkSettings())
-        AppNetwork.ensureTunnel()
+        network.tunnelHooks = null
+        network.apply(NetworkSettings(tunnel = TunnelRoute(null)))
+        assertFailsWith<TunnelDownException> { network.ensureTunnel() }
+        network.apply(NetworkSettings(tunnel = TunnelRoute(1080)))
+        network.ensureTunnel()
+        network.apply(NetworkSettings())
+        network.ensureTunnel()
     }
 
     @Test fun `a request waits for the stored settings and fails closed when they cannot be read`() = runBlocking {
         val startup = Job()
-        AppNetwork.startup = startup
+        network.startup = startup
         // why: mpv and ffmpeg go through the bridge until the stored settings say whether they may leave directly
-        assertTrue(AppNetwork.routed)
-        val request = async { AppNetwork.ensureTunnel() }
+        assertTrue(network.routed)
+        val request = async { network.ensureTunnel() }
         delay(100)
         assertTrue(request.isActive)
         startup.complete()
         request.await()
-        assertFalse(AppNetwork.routed)
-        AppNetwork.startup = Job().apply { completeExceptionally(IllegalStateException("unreadable")) }
-        assertTrue(AppNetwork.routed)
-        assertFailsWith<IOException> { AppNetwork.ensureTunnel() }
+        assertFalse(network.routed)
+        network.startup = Job().apply { completeExceptionally(IllegalStateException("unreadable")) }
+        assertTrue(network.routed)
+        assertFailsWith<IOException> { network.ensureTunnel() }
     }
 
     @Test fun `the login message names the proxy kind and what is wrong`() {
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", 1080, "ana", "x")))
-        assertEquals("The SOCKS5 proxy rejected the username or password", AppNetwork.authMessage())
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", 8080)))
-        assertEquals("The HTTP proxy needs a username and password", AppNetwork.authMessage())
+        network.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", 1080, "ana", "x")))
+        assertEquals("The SOCKS5 proxy rejected the username or password", network.authMessage())
+        network.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", 8080)))
+        assertEquals("The HTTP proxy needs a username and password", network.authMessage())
     }
 }

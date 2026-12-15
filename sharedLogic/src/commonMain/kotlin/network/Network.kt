@@ -159,14 +159,15 @@ public data class NetworkSettings(
 }
 
 /**
- * The one network every request of the app goes through, so a proxy or a resolver change applies everywhere at once.
+ * The one network every request of the app goes through, so a proxy or a resolver change applies everywhere at once: a single of the
+ * graph (`networkModule`) over the engine [engineFactory] builds, which the platform module binds (ADR 0002).
  * Clients from [httpClient] read the current settings at each new connection; [apply] closes idle ones.
  */
-public object AppNetwork {
+public class AppNetwork(engineFactory: NetworkEngine.Factory) {
     @Volatile public var settings: NetworkSettings = NetworkSettings()
         private set
 
-    /** Set by [startAppNetwork]; tests set and clear it themselves. */
+    /** Set by [startAppNetwork]; tests set it themselves. */
     @Volatile internal var tunnelHooks: TunnelControl? = null
 
     /** The start-up coroutine of [startAppNetwork] that applies the stored settings; null where none runs, as in tests that set [settings] themselves. */
@@ -183,7 +184,7 @@ public object AppNetwork {
     }
 
     // why: built after settings, so its clients and the process-wide SOCKS5 login read them from the first request
-    internal val engine: NetworkEngine = networkEngine()
+    internal val engine: NetworkEngine = engineFactory.create(this)
 
     /** The user-facing reason a proxy login failed, for the current proxy. */
     public fun authMessage(): String {

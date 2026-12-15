@@ -20,7 +20,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConfigProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
@@ -28,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohTrustedUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderRelays
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
@@ -437,7 +435,6 @@ class NetworkSettingsTest {
         waitForIdle()
         assertEquals(evil, runBlocking { graph.prefs.prefValue(DohTrustedUrlPref) })
         onNodeWithTag("doh-pending").assertDoesNotExist()
-        AppNetwork.apply(NetworkSettings())
     }
 
     @Test
@@ -450,7 +447,6 @@ class NetworkSettingsTest {
         waitForIdle()
         assertEquals(DohProvider.CLOUDFLARE, runBlocking { graph.prefs.prefValue(DohPref) })
         onNodeWithTag("doh-pending").assertDoesNotExist()
-        AppNetwork.apply(NetworkSettings())
     }
 
     @Test

@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toOkioPath
@@ -20,7 +21,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopWebViewTest {
-    private val proxies = AppNetwork.let { WebViewProxies(it, SocketLoopbackProxies(it)) }
+    private val proxies = AppNetwork(OkHttpNetworkEngine).let { WebViewProxies(it, SocketLoopbackProxies(it)) }
 
     @Test fun detectDesktopOsHandlesLinuxWindowsMacAndOther() {
         assertEquals(DesktopOs.LINUX, detectDesktopOs("Linux"))

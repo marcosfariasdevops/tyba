@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
@@ -17,7 +18,6 @@ import java.net.Socket
 import java.net.UnknownHostException
 import java.util.Base64
 import kotlin.concurrent.thread
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -25,10 +25,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WebViewProxyTest {
-    private val network = AppNetwork
+    private val network = AppNetwork(OkHttpNetworkEngine)
     private val proxies = SocketLoopbackProxies(network)
-
-    @AfterTest fun resetNetwork() = network.apply(NetworkSettings())
 
     private fun send(proxy: WebViewProxy, requestHead: String): String? = Socket("127.0.0.1", proxy.port).use { s ->
         s.getOutputStream().write(requestHead.toByteArray())

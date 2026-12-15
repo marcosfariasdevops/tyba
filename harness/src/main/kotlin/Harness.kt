@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -122,7 +123,7 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
 
 // why: the harness runs without the app's Koin graph, so its fetches, chat sockets and WebView proxies share one network of its own,
 // on the default settings
-internal val harnessNetwork: AppNetwork by lazy { AppNetwork }
+internal val harnessNetwork: AppNetwork by lazy { AppNetwork(OkHttpNetworkEngine) }
 private val harnessWebViewProxies: WebViewProxies by lazy { WebViewProxies(harnessNetwork, SocketLoopbackProxies(harnessNetwork)) }
 
 /** [settings] given on the command line, checked against the manifest: an unknown key or a `server` value that does not normalise is an error. Returned unchanged; the runtime normalises (ADR 0003). */

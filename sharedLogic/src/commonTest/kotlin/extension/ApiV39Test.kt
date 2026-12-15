@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
@@ -25,7 +26,7 @@ import kotlin.test.assertTrue
 
 class ApiV39Test {
     // why: the fake backends never connect through the proxy, so no socket is opened for it
-    private val proxies = WebViewProxies(AppNetwork, FakeLoopbackProxies())
+    private val proxies = WebViewProxies(AppNetwork { FakeNetworkEngine() }, FakeLoopbackProxies())
 
     private fun webViewManifest(webViewUrl: String? = null) = manifest().copy(
         capabilities = setOf(Capability.SEARCH, Capability.WEBVIEW),

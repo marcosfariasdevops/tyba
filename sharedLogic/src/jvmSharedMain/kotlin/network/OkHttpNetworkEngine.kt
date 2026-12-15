@@ -44,7 +44,8 @@ public class OkHttpNetworkEngine internal constructor(private val network: AppNe
         override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: java.io.IOException?) {}
     }
 
-    // why: the JDK asks one process-wide Authenticator for a SOCKS5 login; it answers only for the configured proxy's port, and with nothing for any other asker
+    // why: the JDK asks one process-wide Authenticator for a SOCKS5 login, so the engine built last answers (the app builds one network per process);
+    // it answers only for the configured proxy's port, and with nothing for any other asker
     private val socksLogin = object : Authenticator() {
         override fun getPasswordAuthentication(): PasswordAuthentication? {
             val t = settings.tunnel
@@ -247,8 +248,6 @@ public class OkHttpNetworkEngine internal constructor(private val network: AppNe
 }
 
 private const val CONNECT_TIMEOUT = 10_000
-
-internal actual fun networkEngine(): NetworkEngine = OkHttpNetworkEngine(AppNetwork)
 
 internal val AppNetwork.okHttpEngine: OkHttpNetworkEngine get() = engine as OkHttpNetworkEngine
 

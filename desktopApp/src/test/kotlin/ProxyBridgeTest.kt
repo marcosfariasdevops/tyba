@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
@@ -16,7 +17,6 @@ import java.net.Socket
 import java.net.URI
 import java.util.Base64
 import kotlin.concurrent.thread
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 class ProxyBridgeTest {
     private val origin = ServerSocket(0)
     private var dialed: Pair<String, Int>? = null
-    private val bridge = AppNetwork.let { network ->
+    private val bridge = AppNetwork(OkHttpNetworkEngine).let { network ->
         ProxyBridge(network, SocketLoopbackProxies(network)) { host, port ->
             dialed = host to port
             Socket("127.0.0.1", origin.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) }
@@ -82,11 +82,9 @@ class ProxyBridgeTest {
 }
 
 class ProxyBridgeUpstreamAuthTest {
-    private val network = AppNetwork
+    private val network = AppNetwork(OkHttpNetworkEngine)
 
     private fun bridge() = ProxyBridge(network, SocketLoopbackProxies(network))
-
-    @AfterTest fun reset() = network.apply(NetworkSettings())
 
     @Test fun `the bridge is used while only a tunnel is set`() {
         assertEquals(null, bridge().url())
