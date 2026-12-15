@@ -375,15 +375,12 @@ public class RoomStreamRepository(
         return coroutineScope {
             matching.map { ext ->
                 async {
-                    try {
+                    // why: user-triggered (a video playing); a source that cannot give segments adds none, whatever it throws
+                    runCatchingExceptions {
                         withTimeoutOrNull(10_000) {
                             sourceCalls.callSourceOrNull(ext.id) { it.segments(item.source, item.itemId, item.url) }
                         } ?: emptyList()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (ignored: Exception) {
-                        emptyList()
-                    }
+                    }.getOrDefault(emptyList())
                 }
             }.awaitAll().flatten()
         }
@@ -398,14 +395,8 @@ public class RoomStreamRepository(
         links[TrackerService.MAL]?.let { return it }
         mediaLinkMalId(source, seriesId)?.let { return it }
         val anilist = links[TrackerService.ANILIST] ?: return null
-        return try {
-            AniListClient(http).malId(anilist)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            // why: AniList being down or refusing only means no AniSkip lookup
-            null
-        }
+        // why: user-triggered (a video playing); AniList being down or refusing only means no AniSkip lookup
+        return runCatchingExceptions { AniListClient(http).malId(anilist) }.getOrNull()
     }
 
     private suspend fun mediaLinkMalId(source: String, seriesId: String): String? {
@@ -428,7 +419,8 @@ public class RoomStreamRepository(
         val episode = entry.number?.takeIf { it >= 1 && it == kotlin.math.floor(it) }?.toLong() ?: return emptyList()
         val mal = malIdFor(item.source, entry.seriesId) ?: return emptyList()
         val server = integrationServer(IntegrationServer.ANISKIP).first()
-        return try {
+        // why: user-triggered (a video playing); AniSkip answers 404 for an episode it has no times for, and any other failure only means no segments
+        return runCatchingExceptions {
             withTimeoutOrNull(10_000) {
                 val body = http.get("$server/v2/skip-times/$mal/$episode") {
                     ANISKIP_TYPES.forEach { parameter("types", it) }
@@ -436,12 +428,7 @@ public class RoomStreamRepository(
                 }.bodyAsText()
                 parseAniSkip(body)
             } ?: emptyList()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            // why: AniSkip answers 404 for an episode it has no times for
-            emptyList()
-        }
+        }.getOrDefault(emptyList())
     }
 
     override fun integrationServer(s: IntegrationServer): Flow<String> = prefs.pref(s.pref)
@@ -460,7 +447,8 @@ public class RoomStreamRepository(
         if (!prefs.pref(IntegrationSwitch.SPONSORBLOCK.pref).first()) return emptyList()
         val id = youtubeVideoId(item.url) ?: return emptyList()
         val server = integrationServer(IntegrationServer.SPONSORBLOCK).first()
-        return try {
+        // why: user-triggered (a video playing); SponsorBlock answers 404 when no video under the prefix has segments, and any other failure only means no segments
+        return runCatchingExceptions {
             withTimeoutOrNull(10_000) {
                 val body = http.get("$server/api/skipSegments/${hashPrefix(id)}") {
                     // why: SponsorBlock has no recap category
@@ -468,12 +456,7 @@ public class RoomStreamRepository(
                 }.bodyAsText()
                 parseSponsorBlock(body, id)
             } ?: emptyList()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            // why: SponsorBlock answers 404 when no video under the prefix has segments
-            emptyList()
-        }
+        }.getOrDefault(emptyList())
     }
 
     override fun deArrowConfig(): Flow<DeArrowConfig?> = combine(
@@ -490,16 +473,12 @@ public class RoomStreamRepository(
         if (!prefs.pref(IntegrationSwitch.RYD.pref).first()) return null
         val id = youtubeVideoId(item.url) ?: return null
         val server = integrationServer(IntegrationServer.RYD).first()
-        return try {
+        // why: user-triggered (a video playing); RYD answers 404 for unknown ids and 400 for invalid ones, and any other failure only means no counts
+        return runCatchingExceptions {
             withTimeoutOrNull(10_000) {
                 parseVotes(http.get("$server/votes") { parameter("videoId", id) }.bodyAsText())
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            // why: RYD answers 404 for unknown ids and 400 for invalid ones
-            null
-        }
+        }.getOrNull()
     }
 
     override suspend fun localMedia(source: String, itemId: String): LocalMedia? {

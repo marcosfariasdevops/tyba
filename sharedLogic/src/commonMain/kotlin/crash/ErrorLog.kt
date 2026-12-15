@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crash
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.appendText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.isFile
@@ -30,7 +31,8 @@ public class ErrorLog(
     /** Writes [tag] and [e] (or just [message]) with the time. Never throws. */
     @Synchronized
     public fun log(tag: String, message: String, e: Throwable? = null) {
-        try {
+        // why: the log is a diagnostic and must never turn a handled error into a crash, so nothing it throws leaves, an Error included; nothing here suspends, so there is no cancellation to pass on
+        runCatchingContained {
             val now = clock()
             val key = "$tag|$message|${e?.javaClass?.name}"
             if (key == lastKey && now.toEpochMilliseconds() - lastAt < REPEAT_SILENCE_MILLIS) return
@@ -45,8 +47,6 @@ public class ErrorLog(
                 current,
                 "$now [$tag] $message\n${e?.stackTraceToString()?.let { it.lines().take(12).joinToString("\n") + "\n" }.orEmpty()}",
             )
-        } catch (_: Throwable) {
-            // why: the log is a diagnostic and must never turn a handled error into a crash
         }
     }
 

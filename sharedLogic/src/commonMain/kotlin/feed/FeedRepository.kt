@@ -217,14 +217,10 @@ internal class RoomFeedRepository(
                         subs.forEach { avatarsAsked.remove(it.key) }
                         continue
                     }
-                    try {
+                    // why: user-triggered (channels on screen); a source that cannot open now is asked again when they come back on screen
+                    runCatchingExceptions {
                         sourceCalls.callSourceOrNull(source) { rt -> for (sub in subs) fetchAvatar(rt, sub) }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (ignored: Exception) {
-                        // why: a source that cannot open now is asked again when the channels come back on screen
-                        subs.forEach { avatarsAsked.remove(it.key) }
-                    }
+                    }.onFailure { subs.forEach { sub -> avatarsAsked.remove(sub.key) } }
                 }
             }
         }
@@ -243,7 +239,8 @@ internal class RoomFeedRepository(
         List(workers) {
             async {
                 // runtimes are per worker: QuickJS is not shared between coroutines
-                try {
+                // why: scheduled (the avatar sweep, whose own runCatchingContained logs an Error); a source that cannot open adds none
+                runCatchingExceptions {
                     sourceCalls.callSourceOrNull(source) { rt ->
                         var saved = 0
                         for (sub in queue) {
@@ -252,11 +249,7 @@ internal class RoomFeedRepository(
                         }
                         saved
                     } ?: 0
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (ignored: Exception) {
-                    0
-                }
+                }.getOrDefault(0)
             }
         }.awaitAll().sum()
     }

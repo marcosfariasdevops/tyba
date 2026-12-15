@@ -169,17 +169,10 @@ internal class RoomBackupRepository(
         }
         prefs.set(AutoBackupLastPref, clock().toString())
         // why: pruning comes after the write so a failed write never costs an old copy
-        try {
-            backupsToPrune(folder.list(), prefs.prefValue(AutoBackupKeepPref)).forEach { name ->
-                try {
-                    folder.delete(name)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {}
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {}
+        // why: scheduled, one pass per launch; the folder is the user's (a removed drive, a revoked grant), so whatever its provider throws leaves the old copies where they are; an Error leaves for the worker, as the write's does
+        runCatchingExceptions {
+            backupsToPrune(folder.list(), prefs.prefValue(AutoBackupKeepPref)).forEach { name -> runCatchingExceptions { folder.delete(name) } }
+        }
         return true
     }
 
@@ -291,13 +284,10 @@ internal class RoomBackupRepository(
             val id = if (link == null || "resolveUrl" !in ext.code) {
                 null
             } else {
-                try {
+                // why: user-triggered (an import); a source that cannot resolve the link leaves the entry unmatched, whatever it throws
+                runCatchingExceptions {
                     sourceCalls.callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (ignored: Exception) {
-                    null
-                }
+                }.getOrNull()
             }
             if (id == null || link == null) {
                 notImported += NotImported(m.displayTitle(), name, NotImportedReason.NOT_RECOGNISED)

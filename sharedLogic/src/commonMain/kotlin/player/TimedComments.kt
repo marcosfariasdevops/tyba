@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import kotlinx.coroutines.CancellationException
@@ -51,11 +52,8 @@ public class TimedCommentsTrack(
     }
 
     private suspend fun load(from: Double, position: Double): Boolean {
-        val got = try {
-            fetch(from)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
+        // why: user-triggered (a video playing); a source that cannot answer pauses the prefetch until the retry, whatever it throws
+        val got = runCatchingExceptions { fetch(from) }.getOrElse {
             failed = true
             retryAt = clock() + retryMillis
             return false

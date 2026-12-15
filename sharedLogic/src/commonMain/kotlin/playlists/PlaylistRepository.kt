@@ -256,13 +256,10 @@ internal class RoomPlaylistRepository(
     override suspend fun playlistThumbnails(source: String, ref: PlaylistRef): List<String?> {
         if (ref.thumbnails.isNotEmpty()) return ref.thumbnails
         thumbnailCache.peek(source, ref.id)?.let { return it }
-        val thumbs = try {
+        // why: user-triggered (a playlist on screen); a source that cannot show it gets no thumbnails, whatever it throws
+        val thumbs = runCatchingExceptions {
             channelRepository.remotePlaylist(source, ref.id).items.take(PREVIEW_COUNT).map { it.thumbnail }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            emptyList()
-        }
+        }.getOrDefault(emptyList())
         thumbnailCache.put(source, ref.id, thumbs)
         return thumbs
     }
@@ -369,13 +366,8 @@ internal class RoomPlaylistRepository(
         val now = clock()
         for (p in db.playlists().listSynced()) {
             if (p.syncedAtMillis != null && now - p.syncedAtMillis < SYNC_EVERY_MILLIS) continue
-            try {
-                syncPlaylist(p.id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // why: offline or a broken extension; the playlist keeps its last copy and the next round retries
-            }
+            // why: loop-bound; offline or a broken extension, so the playlist keeps its last copy and the next round retries; an Error is not caught, so it leaves as before
+            runCatchingExceptions { syncPlaylist(p.id) }
         }
     }
 

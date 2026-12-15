@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.pruneCaches
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
@@ -176,14 +177,8 @@ public class AppStartup internal constructor(
     }
 }
 
-// why: one failed step (offline, a broken extension, no backup folder) must not stop the steps after it
-private suspend fun <T> attempt(block: suspend () -> T): T? = try {
-    block()
-} catch (e: CancellationException) {
-    throw e
-} catch (_: Exception) {
-    null
-}
+// why: loop-bound and scheduled: one failed step (offline, a broken extension, no backup folder) must not stop the steps after it; an Error is not caught, so it leaves as before
+private suspend fun <T> attempt(block: suspend () -> T): T? = runCatchingExceptions { block() }.getOrNull()
 
 /** Start-up ([AppStartup]) over the repositories it starts. */
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
@@ -54,7 +55,8 @@ private suspend fun prepareOne(
     val fs = systemFileSystem()
     val cached = dir / (sha1(s.url) + ".vtt")
     if (fs.metadataOrNull(cached)?.isRegularFile == true) return s.copy(url = cached.toString(), format = "vtt")
-    return try {
+    // why: user-triggered (a video playing); a track that cannot be read, converted or stored plays as it is, whatever the server or the parser throws on it
+    return runCatchingExceptions {
         withTimeoutOrNull(timeoutMillis) {
             val text = read(s.url, headers, http)
             val sniffed = resolveSubtitleFormat(s.format, s.url, text)
@@ -73,11 +75,7 @@ private suspend fun prepareOne(
                 s.copy(url = cached.toString(), format = "vtt")
             }
         } ?: s
-    } catch (e: CancellationException) {
-        throw e
-    } catch (ignored: Exception) {
-        s
-    }
+    }.getOrDefault(s)
 }
 
 // why: a subtitle is a few hundred KB at most; a larger body is a mistake or an attack and must not be read whole into memory

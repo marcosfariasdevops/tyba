@@ -179,15 +179,12 @@ public class TunnelProviders(
     public suspend fun remove(outside: HttpClient = this.outside): Boolean {
         val account = prefs.prefValue(TunnelProviderPref)
         val remote = if (account is MullvadAccount) {
-            try {
+            // why: user-triggered; the account's own server is asked to forget the device, and whatever it or the network throws means it was not deleted, which the caller reports
+            runCatchingExceptions {
                 val api = MullvadApi(outside)
                 api.removeDevice(api.token(account.accountNumber), account.deviceId)
                 true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (ignored: Exception) {
-                false
-            }
+            }.getOrDefault(false)
         } else {
             true
         }
@@ -207,13 +204,8 @@ public class TunnelProviders(
         if (account == null) return false
         val age = clock() - prefs.prefValue(TunnelRelaysPref).fetchedAtMillis
         if (!force && age < RELAY_REFRESH_MILLIS) return false
-        val servers = try {
-            fetchProviderServers(http, account.kind, clock())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            return false
-        }
+        // why: a one-off refresh at tunnel start-up; a provider that cannot answer keeps the list it has
+        val servers = runCatchingExceptions { fetchProviderServers(http, account.kind, clock()) }.getOrElse { return false }
         storeRelays(servers)
         return true
     }
