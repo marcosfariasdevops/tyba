@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
@@ -149,7 +150,8 @@ public class TunnelProviders(
             fetchProviderServers(outside, ProviderKind.MULLVAD, clock())
         }.getOrElse { e ->
             // why: the device was registered a moment ago; leaving it would use up one of the account's device slots
-            runCatching { api.removeDevice(api.token(account.accountNumber), account.deviceId) }
+            // why: user-triggered; the rollback is best effort, so a failure of its own is dropped, but a cancellation is not caught
+            runCatchingContained { api.removeDevice(api.token(account.accountNumber), account.deviceId) }
             return e.listFailure()
         }
         storeProvider(account, servers)

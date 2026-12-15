@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.ktor.client.HttpClient
@@ -147,7 +148,8 @@ public fun chatSession(
                 }
             } finally {
                 stable = openedAt?.let { now() - it >= stableMillis } == true
-                withContext(NonCancellable) { runCatching { conn.close() } }
+                // why: loop-bound (the reconnect loop): closing a socket that is already broken must not end it; a cancellation is not caught, and NonCancellable keeps this one from being raised
+                withContext(NonCancellable) { runCatchingContained { conn.close() } }
             }
         }.exceptionOrNull()
         if (failure is ChatUrlRejected) {

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -7,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +23,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * How a peer stands, for the Devices list, a device's page and the tray: one classification, the UI only picks wording.
@@ -188,9 +191,12 @@ internal class PeerRecords(
         // why: a replaced connection ends after the one that replaced it is up, which must keep showing as connected
         if (!current) return
         _offers.update { it - peer }
-        runCatching { touch(peer) }
         val last = counts.value[peer]
-        runCatching { change(peer) { d -> d.copy(connectedAtMillis = clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
+        // why: the session reports its end from a finally, which stop() reaches by cancelling it, so the record is written under NonCancellable; a failed write leaves the rest of the cleanup running
+        withContext(NonCancellable) {
+            runCatchingContained { touch(peer) }
+            runCatchingContained { change(peer) { d -> d.copy(connectedAtMillis = clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
+        }
         counts.update { it - peer }
         _remote.update { m -> m[peer]?.let { m + (peer to it.copy(playing = false)) } ?: m }
         // why: a peer forgotten while its connection closes must not get a status again

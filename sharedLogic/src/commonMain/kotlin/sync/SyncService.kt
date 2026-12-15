@@ -312,7 +312,8 @@ public class SyncService(
             val s = runCatching { tls.syncServerSocket(port) }.getOrNull() ?: tls.syncServerSocket(0)
             server = s
             _boundPort.value = s.localPort
-            _discovering.value = runCatching { discovery.start(me.id, name(), s.localPort) }.isSuccess
+            // why: discovery is an extra, so whatever the platform's mDNS stack throws leaves sync running without it, an Error included; a cancellation is not caught
+            _discovering.value = runCatchingContained { discovery.start(me.id, name(), s.localPort) }.isSuccess
             val job = scope.launch(start = CoroutineStart.LAZY) {
                 launch { watchRemovals(me.id) }
                 launch { acceptLoop(s) }
@@ -645,8 +646,9 @@ public class SyncService(
         records.unreachable(id)
     }
 
+    // why: loop-bound (the dial loop tries the next address): one dial's failure, an Error out of the handshake included, is that address's and not the loop's; a cancellation is not caught
     private suspend fun connect(target: PeerAddress): Connection? = withContext(ioDispatcher) {
-        runCatching {
+        runCatchingContained {
             val tls = sockets.tls(identity())
             val socket = tls.syncSocket()
             // why: the socket is closed unless it leaves in a Connection, whatever ended the dial

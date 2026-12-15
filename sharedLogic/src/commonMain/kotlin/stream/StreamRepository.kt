@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TRANSCRIPTS_DIR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadDao
@@ -235,7 +236,8 @@ public class RoomStreamRepository(
         if (item.source == RSS_SOURCE) return podcastMedia(item)
         // why: only extension output is gated; finished downloads and transcripts are the app's own files and come from the branches above
         return sourceCalls.callSource(item.source, item.sourceId) {
-            val d = reuse ?: runCatching { it.detail(item.itemId) }.getOrNull()
+            // why: user-triggered; the detail only adds chapters and metadata, so what the source throws for it is a missing detail, not a failed play; a cancellation is not caught
+            val d = reuse ?: runCatchingContained { it.detail(item.itemId) }.getOrNull()
             val parts = d?.parts.orEmpty()
             if (forDownload || parts.isEmpty()) {
                 ResolvedMedia(d, it.streams(item.itemId).fromExtension(), null, null)
@@ -296,9 +298,10 @@ public class RoomStreamRepository(
         return ResolvedMedia(detail, if (track == null) base else base.copy(subtitles = base.subtitles + track), null, null, extras?.cues.orEmpty())
     }
 
-    override suspend fun hasComments(source: String, sourceId: String?): Boolean = runCatching { sourceCalls.callSourceOrNull(source, sourceId) { it.hasComments() } == true }.getOrDefault(false)
+    // why: user-triggered (a player opening); a source that cannot answer has no comments, whatever it throws, but a cancelled caller gets no answer
+    override suspend fun hasComments(source: String, sourceId: String?): Boolean = runCatchingContained { sourceCalls.callSourceOrNull(source, sourceId) { it.hasComments() } == true }.getOrDefault(false)
 
-    override suspend fun commentSorts(source: String, sourceId: String?): List<CommentSort> = runCatching { sourceCalls.callSourceOrNull(source, sourceId) { it.commentSorts() }.orEmpty() }.getOrDefault(emptyList())
+    override suspend fun commentSorts(source: String, sourceId: String?): List<CommentSort> = runCatchingContained { sourceCalls.callSourceOrNull(source, sourceId) { it.commentSorts() }.orEmpty() }.getOrDefault(emptyList())
 
     override fun commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort?): CommentThreads = CommentThreads(scope, channels.autoload(AutoloadList.COMMENTS), { channels.sourceBusy(source) }) { cursor -> sourceCalls.callSource(source, sourceId) { it.comments(itemId, cursor, sort) } ?: Page(emptyList()) }
 
