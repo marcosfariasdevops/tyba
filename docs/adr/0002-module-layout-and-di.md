@@ -21,7 +21,7 @@ Modules, packages and conventions: [ARCHITECTURE.md](../../ARCHITECTURE.md).
 ## Alternatives
 - **Mirror the full package path in directories:** a mechanical move for no compile-time or runtime difference.
 - **Gradle feature modules:** not taken for now: every domain shares one Room `TybaDatabase`, so the gain is build time against a large move. Revisit once the packages are clean.
-- **A hand-built graph:** it ran through `App`'s parameters and needed hand-written ViewModel factories.
+- **A hand-built graph:** it ran through `App`'s parameters; ViewModels would need hand-written factories.
 - **Hilt or Koin Annotations:** compile-time checks, but Hilt is Android-only and both need annotation processing.
 
 ## Consequences
