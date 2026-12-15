@@ -25,7 +25,7 @@ What Tyba runs on, how each build is made, and how the interface differs between
 
 ## Stack
 
-- UI: one Compose Multiplatform UI (Android and JVM desktop) in Material 3, adaptive. Libraries are chosen in `gradle/libs.versions.toml`: Room, Coil, JetBrains navigation, DataStore, WorkManager (Android downloads), Ktor (HTTP, and the point where the extension host allowlist is enforced), quickjs-kt (extensions), Media3 on Android.
+- UI: one Compose Multiplatform UI (Android and JVM desktop) in Material 3, adaptive. Libraries are chosen in `gradle/libs.versions.toml`: Room (the library and the settings, [ADR 0025](adr/0025-settings-are-room-rows.md)), Coil, JetBrains navigation, WorkManager (Android downloads), Ktor (HTTP, and the point where the extension host allowlist is enforced), quickjs-kt (extensions), Media3 on Android.
 - Desktop player: libmpv through mpv_kmp, using the render API in software mode into a Compose canvas. Separate audio and video streams from an extension are joined as one `edl://` URL, because `audio-files` starts about 7 s out of sync.
 - JDK: Temurin 25 everywhere (toolchains, CI images, Flatpak job, the Windows and macOS runtimes). Every launcher passes `-XX:+UseCompactObjectHeaders`. The Flatpak launcher (`packaging/flatpak/tyba.sh`) trains an AOT cache in the first session of at least 20 s and uses it afterwards; it cannot use the one-step `-XX:AOTCacheOutput` because `jpackage` strips `bin/java`.
 - Android: minimum API 29, so every device-sync socket can enforce TLS 1.3 (`TLSv1.3` only, see `sharedLogic/src/commonMain/kotlin/sync/Identity.kt`).
