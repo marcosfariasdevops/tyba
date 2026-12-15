@@ -424,7 +424,8 @@ public class ExtensionRuntime private constructor(
                     asyncFunction("webViewLoad") { args ->
                         if (!hasWebView) throw ExtensionRejected("${ext.manifest.id} does not declare webview capability")
                         val backend = webView?.takeIf { it.available } ?: throw ExtensionRejected("No WebView engine is available on this device")
-                        val proxies = webViewProxies ?: throw ExtensionRejected("No WebView engine is available on this device")
+                        // why: a backend without proxies is a wiring bug of the caller, not a device without a WebView engine
+                        val proxies = checkNotNull(webViewProxies) { "The extension runtime was loaded with a WebView backend but no WebView proxies" }
                         val rawReq = lenientJson.decodeFromString<WebViewRequest>(args[0] as String)
                         val canonicalUrl = policy.canonicalAllowedUrl(rawReq.url)
                         val cappedTimeout = (rawReq.timeoutMillis ?: callTimeoutMillis).coerceIn(1L, callTimeoutMillis)
