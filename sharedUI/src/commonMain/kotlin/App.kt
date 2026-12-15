@@ -507,43 +507,46 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             navIcon()
                         }
                     }
+                    val back = navigator::back
+                    val pages = entryProvider<NavKey> {
+                        entry<FeedRoute> {
+                            Tab(tabs, FeedRoute) {
+                                FeedScreen(
+                                    onPlay = player::open,
+                                    onOpenSubscriptions = navigator::openSubscriptions,
+                                    onSearchSources = { q ->
+                                        search.field.submit(q, BrowsePlace.Home)
+                                        navigator.showSearch()
+                                    },
+                                )
+                            }
+                        }
+                        entry<SubscriptionsRoute> { SubscriptionsScreen(onManageGroups = { navigator.openGroups() }, onBack = back) }
+                        entry<GroupsRoute> { GroupsScreen(onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
+                        entry<LibraryRoute> { Tab(tabs, LibraryRoute) { LibraryScreen(onPlay = player::open, onPlayFrom = player::open, onShowPlayer = { player.expanded = true }) } }
+                        entry<BrowseRoute> { Tab(tabs, BrowseRoute) { BrowseScreen(search, onPlay = player::open) } }
+                        entry<ChannelRoute> { route -> ChannelScreen(route, onPlay = player::open, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
+                        entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back) }
+                        entry<MediaLinkRoute> { route -> MediaLinkScreen(route, onPlay = player::open, onBack = back) }
+                        entry<RemotePlaylistRoute> { route -> RemotePlaylistScreen(route, onPlay = player::open, onBack = back) }
+                        entry<TagRoute> { route -> TagScreen(route, onPlay = player::open, onBack = back) }
+                        entry<BrowseSourceRoute> { route -> BrowseSourceScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseSectionRoute> { route -> BrowseSectionScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseResultsRoute> { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<FailedSubscriptionsRoute> { FailedSubscriptionsScreen(onBack = back) }
+                        entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
+                        entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, lock = lockUi, onJoinWatch = { watchUi.enteringLink = true }) } }
+                    }
+                    // why: above NavigationSuiteScaffold, whose content App composes in either branch of the rail check, so crossing the rail/bar
+                    // breakpoint keeps every entry's saved state
+                    val shownEntries = rememberShownEntries(navState, pages)
                     val content: @Composable (Modifier) -> Unit = { modifier ->
                         Column(modifier) {
                             Box(Modifier.weight(1f)) {
                                 Surface(Modifier.fillMaxSize()) {
-                                    val back = navigator::back
-                                    val pages = entryProvider<NavKey> {
-                                        entry<FeedRoute> {
-                                            Tab(tabs, FeedRoute) {
-                                                FeedScreen(
-                                                    onPlay = player::open,
-                                                    onOpenSubscriptions = navigator::openSubscriptions,
-                                                    onSearchSources = { q ->
-                                                        search.field.submit(q, BrowsePlace.Home)
-                                                        navigator.showSearch()
-                                                    },
-                                                )
-                                            }
-                                        }
-                                        entry<SubscriptionsRoute> { SubscriptionsScreen(onManageGroups = { navigator.openGroups() }, onBack = back) }
-                                        entry<GroupsRoute> { GroupsScreen(onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
-                                        entry<LibraryRoute> { Tab(tabs, LibraryRoute) { LibraryScreen(onPlay = player::open, onPlayFrom = player::open, onShowPlayer = { player.expanded = true }) } }
-                                        entry<BrowseRoute> { Tab(tabs, BrowseRoute) { BrowseScreen(search, onPlay = player::open) } }
-                                        entry<ChannelRoute> { route -> ChannelScreen(route, onPlay = player::open, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
-                                        entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back) }
-                                        entry<MediaLinkRoute> { route -> MediaLinkScreen(route, onPlay = player::open, onBack = back) }
-                                        entry<RemotePlaylistRoute> { route -> RemotePlaylistScreen(route, onPlay = player::open, onBack = back) }
-                                        entry<TagRoute> { route -> TagScreen(route, onPlay = player::open, onBack = back) }
-                                        entry<BrowseSourceRoute> { route -> BrowseSourceScreen(search, route, onPlay = player::open, onBack = back) }
-                                        entry<BrowseSectionRoute> { route -> BrowseSectionScreen(search, route, onPlay = player::open, onBack = back) }
-                                        entry<BrowseResultsRoute> { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
-                                        entry<FailedSubscriptionsRoute> { FailedSubscriptionsScreen(onBack = back) }
-                                        entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
-                                        entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, lock = lockUi, onJoinWatch = { watchUi.enteringLink = true }) } }
-                                    }
                                     // why: the app owns its back stacks (docs/ui.md); NavDisplay shows them and hands system back, predictive back included, to the navigator
                                     NavDisplay(
-                                        entries = rememberShownEntries(navState, pages),
+                                        entries = shownEntries,
                                         onBack = back,
                                         transitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },
                                         popTransitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },

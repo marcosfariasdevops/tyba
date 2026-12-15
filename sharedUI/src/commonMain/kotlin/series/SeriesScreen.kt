@@ -218,7 +218,7 @@ import kotlin.time.Clock
 
 /** A series page (ADR 0019); [title] and [poster] fill the header while the series loads. */
 @Serializable
-data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null) : PushedRoute
+internal data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null) : PushedRoute
 
 /** A series page (ADR 0019): everything it shows and does is [viewModel]'s; an entry's tap goes to [onPlay]. */
 @OptIn(ExperimentalLayoutApi::class)

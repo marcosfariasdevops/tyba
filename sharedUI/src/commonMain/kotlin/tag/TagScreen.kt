@@ -68,7 +68,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** The works a source lists under one of its tags (docs/library.md). */
 @Serializable
-data class TagRoute(val source: String, val tagId: String, val name: String) : PushedRoute
+internal data class TagRoute(val source: String, val tagId: String, val name: String) : PushedRoute
 
 /**
  * A series' genres and tags as chips (docs/library.md). A tag with an id opens its works when [browsable] (the source implements `tagged`);

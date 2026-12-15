@@ -93,7 +93,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable
-data class RemotePlaylistRoute(
+internal data class RemotePlaylistRoute(
     val source: String,
     val playlistId: String,
     val title: String,

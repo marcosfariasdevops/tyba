@@ -15,8 +15,7 @@ import kotlin.reflect.KClass
 
 /** A page pushed over a top-level place, which the [Navigator] pops when another destination is selected. */
 // why: not sealed, a sealed interface takes subtypes from its own package only and each route lives in its feature package (ADR 0002); PushedRoutesTest lists them
-// why: public, as the routes of the pages a ViewModel is made for are, so the platform modules' Koin checks can name them as parameters
-interface PushedRoute : NavKey
+internal interface PushedRoute : NavKey
 
 /** One [PushedRoute] type: its class, its [serializer] for the saved back stack ([navKeys]) and the [name] diagnostics record for its page. */
 internal class PushedKind<T : PushedRoute>(val type: KClass<T>, val name: String, val serializer: KSerializer<T>)

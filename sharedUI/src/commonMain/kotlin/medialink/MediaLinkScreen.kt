@@ -179,7 +179,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** A media link's page (ADR 0006). */
 @Serializable
-data class MediaLinkRoute(val id: Long, val name: String? = null) : PushedRoute
+internal data class MediaLinkRoute(val id: Long, val name: String? = null) : PushedRoute
 
 /** What the media link page asks of its ViewModel; each is one of [MediaLinkViewModel]'s functions or values. */
 internal class MediaLinkEvents(
