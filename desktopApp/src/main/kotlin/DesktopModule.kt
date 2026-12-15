@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopCacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDataDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopSyncHost
@@ -18,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -41,6 +44,7 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<Path>(BooksDir) { File(desktopDataDir(), "books").toOkioPath() }
     single<SyncHost> { desktopSyncHost(appVersion) }
     single<SyncSockets> { JsseSyncSockets() }
+    single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<Tunnel> { desktopTunnel() }
     single { DesktopPlayerPlatform(scope, window = window) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }

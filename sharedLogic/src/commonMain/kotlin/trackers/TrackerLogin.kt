@@ -35,6 +35,8 @@ public class TrackerLogin internal constructor(
     private val prefs: PrefStore,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
+    /** The platform's receivers for a loopback client's redirect. */
+    private val redirects: LoopbackRedirects,
 ) {
     private val pending = concurrentMap<TrackerService, Pending>()
 
@@ -53,6 +55,12 @@ public class TrackerLogin internal constructor(
             malAuthorizeUrl(client.clientId, client.redirect, verifier, state)
         }
     }
+
+    /**
+     * Starts the receiver a loopback client's sign-in comes back to ([TrackerConfig.loopback]), on [TrackerRedirects.LOOPBACK_PORT]; start it
+     * before the browser opens, so the redirect cannot arrive first. Throws [okio.IOException] when the port is taken.
+     */
+    public fun openRedirect(): LoopbackRedirect = redirects.open(TrackerRedirects.LOOPBACK_PORT)
 
     /** Drops a waiting sign-in of [service]. */
     public fun cancel(service: TrackerService) {

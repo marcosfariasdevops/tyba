@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
@@ -88,7 +87,7 @@ private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: S
                     waiting = scope.launch {
                         val ok = try {
                             // why: the receiver binds before the browser opens, so the redirect cannot arrive early
-                            val receiver = LoopbackRedirect()
+                            val receiver = model.openTrackerRedirect()
                             uri.openWeb(url)
                             receiver.await()?.let { model.completeTrackerLogin(it) } is TrackerLoginResult.SignedIn
                         } catch (e: CancellationException) {
