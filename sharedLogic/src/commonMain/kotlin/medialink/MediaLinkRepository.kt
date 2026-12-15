@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
@@ -37,7 +38,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -271,15 +271,12 @@ internal class RoomMediaLinkRepository(
     }
 
     /** An unfollowed member's first page: a channel's first uploads page, a series' latest section's first page; never throws. */
-    private suspend fun fetchUnfollowed(member: MediaLinkMember): Fetched = try {
+    private suspend fun fetchUnfollowed(member: MediaLinkMember): Fetched = runCatchingExceptions {
         when (member.kind) {
             SubscriptionKind.CHANNEL -> fetchChannel(member)
             SubscriptionKind.SERIES -> fetchSeries(member)
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: the failure is reported, never fatal here; CancellationException is rethrown above
+    }.getOrElse { e ->
         Fetched(emptyList(), e.errorText())
     }
 

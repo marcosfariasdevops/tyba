@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
@@ -36,7 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -388,17 +388,14 @@ public class RoomHistoryRepository(
 
     override suspend fun pushProgress(item: PlayItem, partId: String, positionMillis: Long, finished: Boolean) {
         if (item.type != ContentType.AUDIOBOOK || item.source == RSS_SOURCE) return
-        try {
+        runCatchingExceptions {
             val seconds = positionMillis / MILLIS.toDouble()
             val told = sourceCalls.callSourceOrNull(item.source, item.sourceId) { rt -> rt.hasProgress().also { if (it) rt.setProgress(item.itemId, partId, seconds, finished) } } == true
             if (told) {
                 val pref = remoteSyncPref(item.source, item.itemId)
                 prefs.set(pref, prefs.prefValue(pref).copy(pushedPartId = partId, pushedSeconds = seconds))
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.onFailure { e ->
             println("(tyba.audiobook) saving progress of ${item.itemId} failed: ${e.errorText()}")
         }
     }

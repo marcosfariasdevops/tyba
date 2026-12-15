@@ -3,12 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -160,12 +160,9 @@ public class SeriesSections internal constructor(
         val run = own.async(start = CoroutineStart.LAZY) {
             val empty = SectionWalk(entries, source, EntryRef(series.id, series.title, section.id, section.number), series = series)
             if (mutable.value.pages[section.id] == null) cached(empty.ref)?.let { putPage(section.id, SectionPage(it)) }
-            val page = try {
+            val page = runCatchingExceptions {
                 SectionPage(load(empty), generation)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            }.getOrElse { e ->
                 SectionPage(mutable.value.pages[section.id]?.walk ?: empty, generation, e.errorText())
             }
             putPage(section.id, page)
@@ -182,12 +179,11 @@ public class SeriesSections internal constructor(
         if (!paging.add(sectionId)) return
         own.launch {
             try {
-                putPage(sectionId, SectionPage(next(cur.walk), cur.generation))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                putPage(sectionId, SectionPage(SectionWalk(entries, source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText()))
+                runCatchingExceptions {
+                    putPage(sectionId, SectionPage(next(cur.walk), cur.generation))
+                }.onFailure { e ->
+                    putPage(sectionId, SectionPage(SectionWalk(entries, source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText()))
+                }
             } finally {
                 paging.remove(sectionId)
             }

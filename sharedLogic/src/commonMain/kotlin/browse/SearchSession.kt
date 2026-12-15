@@ -3,12 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagePuller
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -163,21 +163,20 @@ public class SearchSession internal constructor(
     private fun fetch(query: String, sources: List<String>, more: Boolean, asked: Int, gen: Int) {
         scope.launch {
             try {
-                val page = run(cache, query, sources, more)
-                if (gen == generation) {
-                    edit {
-                        if (page.items.isEmpty() && asked > 0 && page.failed.size >= asked) {
-                            it.copy(results = page.items, cursors = page.cursors, error = page.failed.values.joinToString("; "), failed = emptyMap())
-                        } else {
-                            it.copy(results = page.items, cursors = page.cursors, failed = page.failed)
+                runCatchingExceptions {
+                    val page = run(cache, query, sources, more)
+                    if (gen == generation) {
+                        edit {
+                            if (page.items.isEmpty() && asked > 0 && page.failed.size >= asked) {
+                                it.copy(results = page.items, cursors = page.cursors, error = page.failed.values.joinToString("; "), failed = emptyMap())
+                            } else {
+                                it.copy(results = page.items, cursors = page.cursors, failed = page.failed)
+                            }
                         }
                     }
+                }.onFailure { e ->
+                    if (gen == generation) edit { it.copy(error = e.errorText()) }
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                if (gen == generation) edit { it.copy(error = e.errorText()) }
             } finally {
                 if (gen == generation) edit { it.copy(loading = false) }
             }

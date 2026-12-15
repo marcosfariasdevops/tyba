@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagePuller
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
@@ -14,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -344,12 +344,9 @@ public class BrowseCatalog internal constructor(
     }
 
     private suspend fun fetchSections(source: String) {
-        source(source).sections = try {
+        source(source).sections = runCatchingExceptions {
             Result.success(loadSections(source))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             Result.failure(e)
         }
     }
@@ -357,14 +354,11 @@ public class BrowseCatalog internal constructor(
     private suspend fun fetchFirst(key: ShelfKey) {
         val (source, section) = key
         val (ext, sid) = parseSourceKey(source)
-        loads(key).first = try {
+        loads(key).first = runCatchingExceptions {
             val page = loadPage(source, section, null)
             val items = page.items.map { SourcedItem(ext, it, sid) }.distinctBy { it.item.id }
             FeedState(items, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             FeedState(loading = false, error = e.errorText())
         }
         publish(key)
@@ -489,14 +483,11 @@ public class BrowseCatalog internal constructor(
             val (source, section) = key
             val (ext, sid) = parseSourceKey(source)
             scope.launch {
-                raw = try {
+                raw = runCatchingExceptions {
                     val page = loadPage(source, section, r.cursor)
                     val items = page.items.map { SourcedItem(ext, it, sid) }
                     FeedState((r.items + items).distinctBy { it.item.id }, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                    // why: the failure is reported, never fatal here; CancellationException is rethrown above
+                }.getOrElse { e ->
                     r.copy(loading = false, error = e.errorText())
                 }
                 publish()

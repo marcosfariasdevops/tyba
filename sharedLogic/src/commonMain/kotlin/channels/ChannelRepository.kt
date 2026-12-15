@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BUSY_GAP_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -172,7 +173,7 @@ internal class RoomChannelRepository(
         val entry = CacheEntry.channelHeader(source, creatorId)
         val cached = sourceCalls.read(entry)?.let { Cached(it.value.toInfo(source).copy(creatorId = creatorId), it.fresh) }
         if (cached?.fresh == true) return cached.value.let { it.copy(avatar = it.avatar ?: local.avatar) }
-        return try {
+        return runCatchingExceptions {
             val c = sourceCalls.callSourceOrNull(source) { it.creator(creatorId) } ?: return local
             sourceCalls.write(entry, c)
             if (sub != null) {
@@ -181,10 +182,7 @@ internal class RoomChannelRepository(
                 db.rememberCreatorIds(clock, source, c, creatorId)
             }
             c.toInfo(source, local.avatar).copy(creatorId = creatorId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             val msg = e.errorText()
             cached?.value?.copy(error = msg)
                 ?: local.copy(hasUploads = true, tabs = listOf(CreatorTab.VIDEOS), error = msg)

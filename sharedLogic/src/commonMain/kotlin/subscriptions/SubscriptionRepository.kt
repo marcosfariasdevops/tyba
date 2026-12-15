@@ -4,6 +4,7 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -109,16 +110,13 @@ internal class RoomSubscriptionRepository(
         // why: subscribe inserts the row first; it is gone only if the subscription was removed again meanwhile, and then there is nothing to fetch for
         val sub = db.subscriptions().get(source, creator.id) ?: return
         val details = channelRepository.supportsCreator(source)
-        val error = try {
+        val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt ->
                 feedWrites.store(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
                 if (details) fetchDetails(rt, source, creator.id)
             }
             null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             e.errorText()
         }
         db.subscriptions().setRefreshed(source, creator.id, now, error)
