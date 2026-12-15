@@ -138,10 +138,13 @@ internal class TrackerPush(
             prefs.set(pushedPref, persisted)
         }
 
-        suspend fun trySend(w: PushWork, entry: TrackerEntry): Sent = runCatchingExceptions {
+        suspend fun trySend(w: PushWork, entry: TrackerEntry): Sent = runCatchingContained {
             sendEntry(service, account.token, account.clientId, w, entry)
             Sent.OK
         }.getOrElse { e ->
+            // why: an Error out of one work's send (a stack overflow in a reply) belongs to that work: it is logged and skipped like a refusal, so it does not end the pass or the MAL pass after it; a VM failure leaves
+            if (e !is Exception) CrashReports.error("trackers", e)
+            if (e.isFatal()) throw e
             // why: only a refusal of this one work is skipped; overload and network errors end the pass so the runner backs off
             when {
                 e is TrackerAuthException -> Sent.AUTH

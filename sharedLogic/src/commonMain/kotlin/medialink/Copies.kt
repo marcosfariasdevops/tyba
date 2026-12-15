@@ -2,9 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import androidx.sqlite.SQLiteException
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedMatch
@@ -97,11 +97,11 @@ internal class Copies(
     /** Device sync applied a batch that touched [tables]: rebuilds the match groups when it touched their inputs (docs/library.md). */
     suspend fun rematchAfterSync(tables: Set<String>) {
         if (tables.none { it in MATCH_INPUTS }) return
-        try {
+        runCatchingContained {
             rematchAll()
-        } catch (e: SQLiteException) {
+        }.onFailure { e ->
             CrashReports.error("matches", e)
-            // why: stale groups only show a copy twice until the next feed write rebuilds them; it is one Room transaction over our own tables, so the database is what can fail
+            // why: stale groups only show a copy twice until the next feed write rebuilds them; the rows come from a peer through sync (a content type from a newer app that Room's reader throws for), and a failure here that left would end the session before its cursor moves, so that peer's changes would never arrive
         }
     }
 
