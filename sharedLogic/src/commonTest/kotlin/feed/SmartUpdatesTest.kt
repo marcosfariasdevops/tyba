@@ -1,25 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ChannelSignals
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.DAY_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HOUR_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MAX_UNCHECKED_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UNWATCHED
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadCadence
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.Watch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.nextCheckAt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.planRound
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.sourceLimitError
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.sourceLimitRetryAt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.uploadCadence
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.watchTiers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

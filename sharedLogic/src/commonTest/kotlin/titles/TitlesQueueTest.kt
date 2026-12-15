@@ -1,7 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.titles
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesQueue
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent

@@ -1,9 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.stream
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.parseFeed
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine

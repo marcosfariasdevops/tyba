@@ -1,11 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.titles
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesSeenLanguagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesStaleBeforePref
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async

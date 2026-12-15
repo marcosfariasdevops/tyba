@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
@@ -6,11 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.feedFilterOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.saved
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
