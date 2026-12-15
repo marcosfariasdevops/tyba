@@ -4,11 +4,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.creatorChannels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

@@ -474,7 +474,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     private suspend fun accepts(c: PooledConnection, ch: Change, pk: String): Boolean {
         val key = Json.parseToJsonElement(pk).jsonArray
         return when (ch.table) {
-            "settings" -> !key[0].jsonPrimitive.content.startsWith(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX)
+            "settings" -> !key[0].jsonPrimitive.content.startsWith(io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX)
 
             "repos" -> {
                 val url = key[0].jsonPrimitive.content

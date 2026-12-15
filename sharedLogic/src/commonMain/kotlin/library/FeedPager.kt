@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagePuller
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi

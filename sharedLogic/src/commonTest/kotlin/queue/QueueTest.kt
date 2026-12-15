@@ -2,9 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.queue
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MAX_PLAYED
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.played
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex

@@ -63,8 +63,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture

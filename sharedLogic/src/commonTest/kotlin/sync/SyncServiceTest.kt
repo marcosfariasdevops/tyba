@@ -5,9 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads

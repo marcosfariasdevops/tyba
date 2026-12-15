@@ -6,7 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest

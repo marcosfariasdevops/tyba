@@ -11,8 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode

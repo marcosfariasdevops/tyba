@@ -4,6 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate

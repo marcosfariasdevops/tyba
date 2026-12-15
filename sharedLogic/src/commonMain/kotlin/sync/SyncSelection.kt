@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

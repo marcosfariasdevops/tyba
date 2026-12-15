@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveWorkLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 
 /**
  * A work's reading languages and the order its entries are listed in (docs/library.md). [SeriesRepository] and [SeriesFeed] both read them,

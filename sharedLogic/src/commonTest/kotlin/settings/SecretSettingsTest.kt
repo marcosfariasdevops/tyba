@@ -9,12 +9,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_ID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault

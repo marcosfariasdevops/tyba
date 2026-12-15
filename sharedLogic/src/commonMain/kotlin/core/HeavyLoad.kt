@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
@@ -7,7 +7,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HOUR_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged

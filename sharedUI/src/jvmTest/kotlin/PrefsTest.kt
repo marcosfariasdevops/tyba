@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

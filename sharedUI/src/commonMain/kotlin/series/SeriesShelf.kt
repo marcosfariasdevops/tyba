@@ -91,11 +91,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EntryTranslations
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfWalk
@@ -104,8 +106,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeTitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPrefOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPresetsOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout

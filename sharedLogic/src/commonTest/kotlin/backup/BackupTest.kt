@@ -24,6 +24,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupInterval
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupIntervalPref
@@ -34,12 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Backup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MAX_BACKUP_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
@@ -48,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupsToPrune
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encodeBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope

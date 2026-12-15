@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PortalAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight

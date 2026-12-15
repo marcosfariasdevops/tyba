@@ -36,8 +36,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.TocEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost

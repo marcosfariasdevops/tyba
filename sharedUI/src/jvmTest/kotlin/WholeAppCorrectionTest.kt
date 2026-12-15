@@ -13,9 +13,9 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionIntensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionType
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark

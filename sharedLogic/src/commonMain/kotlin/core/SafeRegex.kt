@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 // why: a stored rule can arrive by backup or sync without validate(), so a catastrophic pattern must not stall a feed or a search; 50 ms is far above a normal match
 private const val REGEX_BUDGET_NANOS = 50_000_000L

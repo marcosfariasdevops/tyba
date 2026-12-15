@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
+
 /** How the reader holds the screen (Android only): [SYSTEM] follows the device's rotation, the others lock it. */
 public enum class ReaderOrientation { SYSTEM, PORTRAIT, LANDSCAPE }
 

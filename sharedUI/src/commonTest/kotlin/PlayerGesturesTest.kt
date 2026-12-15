@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.DragKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.dimAlpha

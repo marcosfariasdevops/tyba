@@ -6,9 +6,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidSyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.androidSyncHost
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.androidTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost

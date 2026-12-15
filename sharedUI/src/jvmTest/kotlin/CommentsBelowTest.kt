@@ -35,9 +35,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads

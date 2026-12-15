@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+
 /** Categories the user hid from the chips (by their source name); backed up. */
 public val HiddenCategoriesPref: Pref<Set<String>> = Pref(
     "groups.hiddenCategories",

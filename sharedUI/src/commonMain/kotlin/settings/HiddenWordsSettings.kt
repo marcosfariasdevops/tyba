@@ -21,10 +21,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWordsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

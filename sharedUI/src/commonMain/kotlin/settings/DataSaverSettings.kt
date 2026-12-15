@@ -6,9 +6,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

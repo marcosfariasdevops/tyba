@@ -101,7 +101,9 @@ import coil3.size.Scale
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CropBordersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FirstPageAlonePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GrayscalePref
@@ -112,13 +114,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref

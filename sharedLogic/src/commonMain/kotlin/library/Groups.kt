@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.UserRegex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.regexProblem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.userRegexOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 
 /** What a group rule can look at (docs/library.md). */

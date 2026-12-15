@@ -8,11 +8,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopCacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDataDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopSyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopCacheDir
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopDataDir
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopSyncHost
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost

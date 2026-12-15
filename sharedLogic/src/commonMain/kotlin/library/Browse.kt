@@ -2,11 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
-
-public data class SourcedItem(val source: String, val item: Item, val sourceId: String? = null) {
-    val key: String get() = sourceKey(source, sourceId)
-}
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 
 /** [cursors]: next cursor per source that has more; [failed]: error message per source that failed this round. */
 public data class SearchPage(val items: List<SourcedItem>, val cursors: Map<String, String>, val failed: Map<String, String>)
@@ -33,8 +29,3 @@ internal fun <K> dedupe(items: List<SourcedItem>, key: (SourcedItem) -> K): List
 }
 
 internal class SourceResult(val key: String, val source: String, val sourceId: String?, val items: List<Item>, val cursor: String?, val error: String?)
-
-public fun Item.toPlayItem(source: String, sourceId: String? = null): PlayItem = PlayItem(
-    source, id, type, title, url, creator?.id, creator?.name, thumbnail, durationSeconds, membersOnly = membersOnly,
-    sourceId = sourceId, entry = entry, kind = kind, stats = stats, unavailable = unavailable, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating,
-)

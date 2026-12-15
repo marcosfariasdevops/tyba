@@ -7,12 +7,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -53,16 +53,16 @@ import kotlin.concurrent.atomics.AtomicReference
 public const val SYNC_PORT: Int = 47110
 
 /** Whether this device syncs: it listens, announces itself and dials its group. Turned on by pairing. */
-public val SyncOnPref: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref<Boolean> = boolPref("device.sync.on", PrefScope.DEVICE, false)
+public val SyncOnPref: io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref<Boolean> = boolPref("device.sync.on", PrefScope.DEVICE, false)
 
 /** Android only (ADR 0007): keep sync running with the app off screen, in a foreground service. Off by default. */
-public val SyncReachablePref: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref<Boolean> = boolPref("device.sync.reachable", PrefScope.DEVICE, false)
+public val SyncReachablePref: io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref<Boolean> = boolPref("device.sync.reachable", PrefScope.DEVICE, false)
 
 /** Whether device sync should run: it is on, and either the platform allows it now (the app is on screen) or this device is kept reachable. */
 public fun syncShouldRun(on: Boolean, allowed: Boolean, reachable: Boolean): Boolean = on && (allowed || reachable)
 
 /** The name the other devices show for this one; unset reads as the platform's name. */
-public val DeviceNamePref: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref<String?> = optionalStringPref("device.sync.name", PrefScope.DEVICE)
+public val DeviceNamePref: io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref<String?> = optionalStringPref("device.sync.name", PrefScope.DEVICE)
 internal val IdentityPref = optionalStringPref("device.sync.identity", PrefScope.DEVICE)
 
 public enum class PeerProblem {

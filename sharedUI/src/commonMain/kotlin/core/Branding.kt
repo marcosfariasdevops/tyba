@@ -11,7 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageLadder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Branding
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.DeArrowConfig
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.AppViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow

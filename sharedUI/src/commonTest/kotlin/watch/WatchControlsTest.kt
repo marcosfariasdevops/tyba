@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.watch
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import kotlin.test.Test
 import kotlin.test.assertEquals

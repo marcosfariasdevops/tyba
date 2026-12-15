@@ -4,8 +4,6 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow

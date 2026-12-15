@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.WRITE_BATCH
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
@@ -20,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VIDEO_CATEGORY_SETTING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WRITE_BATCH
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newestFirst
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph

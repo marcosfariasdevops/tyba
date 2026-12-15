@@ -1,8 +1,12 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.item
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FINISHED_FRACTION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RESUME_MAX_FRACTION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RESUME_MIN_LENGTH_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RESUME_MIN_MILLIS
 
 /** A comic chapter's place for a label: [page] is 1-based, as in "p. 8/20". */
 public data class PageLabel(val page: Int, val count: Int)

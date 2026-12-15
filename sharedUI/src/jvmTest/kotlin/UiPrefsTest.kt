@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.checkModulePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.checkModulePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.HideSubscribedInSearchPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibrarySection

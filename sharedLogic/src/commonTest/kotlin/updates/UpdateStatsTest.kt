@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.updates
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -8,12 +11,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchTier
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceOnly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextCheckAt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.deviceOnly
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first

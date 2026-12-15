@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_ID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
@@ -11,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviderCurrentP
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.AllPrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SAMPLE_ID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref

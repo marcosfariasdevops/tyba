@@ -6,6 +6,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberItems
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.copyGroups
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesContinue
