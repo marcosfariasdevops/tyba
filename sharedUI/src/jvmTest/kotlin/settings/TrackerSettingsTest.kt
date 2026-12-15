@@ -13,7 +13,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -21,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell

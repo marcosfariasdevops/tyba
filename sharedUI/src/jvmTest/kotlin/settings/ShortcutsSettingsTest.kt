@@ -16,13 +16,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.ShortcutsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell

@@ -2,10 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlin.test.Test
 import kotlin.test.assertEquals

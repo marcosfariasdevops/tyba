@@ -16,7 +16,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_shorts
@@ -28,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_privacy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_watching
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_section_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.runBlocking

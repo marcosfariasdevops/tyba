@@ -6,7 +6,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -15,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_delete_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_dismiss
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath

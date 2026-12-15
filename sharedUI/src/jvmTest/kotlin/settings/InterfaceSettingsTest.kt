@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemVolumePref
@@ -31,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_phone
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_brightness_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
