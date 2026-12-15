@@ -5,8 +5,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -38,6 +42,25 @@ class PeerRecordsTest {
         assertEquals(5_000L, gone.lastSeenAtMillis)
         assertEquals(3L to 5L, gone.details.sent to gone.details.received)
         assertEquals("0.14.2", gone.details.app)
+    }
+
+    @Test fun aConnectionCancelledWhileItEndsStillRecordsItsEnd() = runBlocking<Unit> {
+        member()
+        records.connected("p", dialed = true, address = "10.0.0.2:47110", inboundHost = null, hello = null)
+        now = 5_000
+        // why: stop() cancels the session's job, and the session reports its end from a finally
+        val session = launch {
+            try {
+                awaitCancellation()
+            } finally {
+                records.disconnected("p", current = true)
+            }
+        }
+        yield()
+        session.cancelAndJoin()
+        val gone = peer()
+        assertEquals(false, gone.status.connected)
+        assertEquals(5_000L, gone.lastSeenAtMillis)
     }
 
     @Test fun aReconnectStartsTheCountsOverAndKeepsWhatItLearned() = runBlocking<Unit> {
