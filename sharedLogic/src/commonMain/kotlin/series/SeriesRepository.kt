@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SeriesGrouping
@@ -41,7 +42,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -202,16 +202,13 @@ internal class RoomSeriesRepository(
         val entry = CacheEntry.series(source, seriesId)
         val cached = sourceCalls.read(entry)
         if (cached?.fresh == true) return SeriesInfo(source, cached.value, sub != null)
-        return try {
+        return runCatchingExceptions {
             val languages = workLanguages(source, seriesId, cached?.value?.languages)
             val s = sourceCalls.callSource(source) { it.series(seriesId, languages) }
             sourceCalls.write(entry, s)
             if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) db.rememberSeriesIds(clock, source, s, seriesId)
             SeriesInfo(source, s, sub != null)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             SeriesInfo(source, cached?.value ?: sub?.toSeries() ?: Series(seriesId, seriesId, ""), sub != null, e.errorText())
         }
     }
@@ -246,13 +243,10 @@ internal class RoomSeriesRepository(
         val sub = db.subscriptions().get(source, series.id) ?: return created
         db.rememberSeriesIds(clock, source, series)
         val now = clock()
-        val error = try {
+        val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series)) }
             null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             e.errorText()
         }
         db.subscriptions().setRefreshed(source, series.id, now, error)
@@ -267,12 +261,9 @@ internal class RoomSeriesRepository(
     private suspend fun continueAfter(last: HistoryEntry): SeriesContinue? {
         if (!last.finished) return SeriesContinue(last.toPlayItem(), resume = true)
         val ref = last.entry ?: return null
-        val next = try {
+        val next = runCatchingExceptions {
             nextEntry(last.source, ref, last.itemId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             println("(tyba.series) continue after ${last.itemId} failed: ${e.errorText()}")
             null
         }

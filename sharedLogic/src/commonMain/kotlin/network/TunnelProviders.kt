@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
@@ -144,11 +145,9 @@ public class TunnelProviders(
         } catch (e: IOException) {
             return ProviderAdd.Failed(ProviderFailure.NETWORK, e.message)
         }
-        val servers = try {
+        val servers = runCatchingExceptions {
             fetchProviderServers(outside, ProviderKind.MULLVAD, clock())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        }.getOrElse { e ->
             // why: the device was registered a moment ago; leaving it would use up one of the account's device slots
             runCatching { api.removeDevice(api.token(account.accountNumber), account.deviceId) }
             return e.listFailure()
@@ -165,12 +164,9 @@ public class TunnelProviders(
             WindscribeImport.NoPresharedKey -> return ProviderAdd.Failed(ProviderFailure.NO_PRESHARED_KEY)
         }
         if (prefs.prefValue(TunnelProviderPref) != null) remove(outside)
-        val servers = try {
+        val servers = runCatchingExceptions {
             fetchProviderServers(outside, ProviderKind.WINDSCRIBE, clock())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             return e.listFailure()
         }
         storeProvider(account, servers)

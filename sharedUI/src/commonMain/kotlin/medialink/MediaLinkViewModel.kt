@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelUploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -45,7 +46,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PlaylistArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.playlistArt
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -263,12 +263,12 @@ internal class MediaLinkViewModel(
         refreshing.value = true
         viewModelScope.launch {
             try {
-                members.forEach { feed.refreshSubscription(it.source, it.creatorId) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a member that fails to refresh shows on its own tab, so the failure is only logged here
-                println("(tyba.medialink) refresh failed: ${e.errorText()}")
+                runCatchingExceptions {
+                    members.forEach { feed.refreshSubscription(it.source, it.creatorId) }
+                }.onFailure { e ->
+                    // why: a member that fails to refresh shows on its own tab, so the failure is only logged here
+                    println("(tyba.medialink) refresh failed: ${e.errorText()}")
+                }
             } finally {
                 refreshing.value = false
             }
@@ -307,12 +307,10 @@ internal class MediaLinkViewModel(
     private fun act(block: suspend () -> Unit) {
         error.value = null
         viewModelScope.launch {
-            try {
+            runCatchingExceptions {
                 block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a failed action is shown in Edit members, never fatal; CancellationException is rethrown above
+            }.onFailure { e ->
+                // why: a failed action is shown in Edit members, never fatal
                 error.value = e.errorText()
             }
         }

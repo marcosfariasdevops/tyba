@@ -5,11 +5,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagePuller
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -170,24 +170,23 @@ public class ChannelTabs(
         change(tab) { it.copy(loading = true, loadingMore = more, error = null) }
         scope.launch {
             try {
-                val next = fetch(tab, if (more) st.value.cursor else null)
-                val old = st.value.page
-                val page = if (more && old != null) {
-                    TabPage(
-                        (old.items + next.items).distinctBy { it.id },
-                        (old.playlists + next.playlists).distinctBy { it.id },
-                        (old.posts + next.posts).distinctBy { it.id },
-                        next.nextCursor,
-                    )
-                } else {
-                    next
+                runCatchingExceptions {
+                    val next = fetch(tab, if (more) st.value.cursor else null)
+                    val old = st.value.page
+                    val page = if (more && old != null) {
+                        TabPage(
+                            (old.items + next.items).distinctBy { it.id },
+                            (old.playlists + next.playlists).distinctBy { it.id },
+                            (old.posts + next.posts).distinctBy { it.id },
+                            next.nextCursor,
+                        )
+                    } else {
+                        next
+                    }
+                    change(tab) { it.copy(page = page, cursor = next.nextCursor) }
+                }.onFailure { e ->
+                    change(tab) { it.copy(error = e.errorText(), page = it.page ?: TabPage()) }
                 }
-                change(tab) { it.copy(page = page, cursor = next.nextCursor) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                change(tab) { it.copy(error = e.errorText(), page = it.page ?: TabPage()) }
             } finally {
                 change(tab) { it.copy(loading = false, loadingMore = false) }
             }

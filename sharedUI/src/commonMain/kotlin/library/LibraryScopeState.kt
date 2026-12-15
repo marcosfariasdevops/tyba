@@ -43,10 +43,9 @@ internal class LibraryScopeState(selection: FeedFilter = FeedFilter()) {
 
     companion object {
         /** Saves the selection as [FeedFilter.saved] does; the choices are loaded again. */
-        @Suppress("UNCHECKED_CAST")
         val Saver: Saver<LibraryScopeState, Any> = Saver(
             save = { it.picked.saved() },
-            restore = { LibraryScopeState(feedFilterOf(it as List<Any?>)) },
+            restore = { LibraryScopeState(feedFilterOf(it as List<*>)) },
         )
     }
 }

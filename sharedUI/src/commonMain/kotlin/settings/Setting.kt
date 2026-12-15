@@ -507,6 +507,7 @@ internal class Setting private constructor(
     val id: String = "${section.name}/${title.key}"
 
     /** The [pref] as the type its row reads: a boolean for a switch, the choice's type for a choice. */
+    // why: the settings of every type share one list, so a Setting holds its Pref without the type; the row that reads it names the type it wrote, and no check at run time can tell (erasure)
     @Suppress("UNCHECKED_CAST")
     fun <T> prefOf(): Pref<T> = checkNotNull(pref as Pref<T>?) { "$id carries no Pref" }
 

@@ -99,8 +99,8 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null, res
 // why: mirrors the cap the manager keeps; the constant is private to its file
 private const val KEPT = 500
 
-// why: an Error (out of memory, a broken JVM) is not the failure of one download, so a test throws one of its own
-private class Fatal : Error("fatal")
+// why: an Error that is not a VM failure (a stack overflow from source data, an assertion in a parser) is one item's failure, so a test throws one of its own
+private class ItemError : Error("item")
 
 class ManagerTest {
     private val threads = TestThreads()
@@ -190,21 +190,39 @@ class ManagerTest {
         assertEquals(1, r.attempts)
     }
 
-    @Test fun anErrorFromTheSourceIsCountedAsAnAttemptSoTheItemEventuallyFails() = runTest {
-        val t = Env(resolve = { throw Fatal() })
+    @Test fun anErrorThatIsNotFatalIsOneFailedAttemptAndDoesNotLeave() = runTest {
+        val t = Env(resolve = { throw ItemError() })
         t.m.download(item("1"))
         for ((i, delay) in listOf(30_000L, 60_000L, 120_000L).withIndex()) {
-            assertFailsWith<Fatal> { t.m.runNext() }
+            assertTrue(t.m.runNext(), "the Error stays in process: it is not a VM failure, so it does not end the app")
             val r = t.row("1")
-            assertEquals(DownloadStatus.QUEUED, r.status, "the attempt is recorded before the Error leaves, so a relaunch does not replay it at once")
+            assertEquals(DownloadStatus.QUEUED, r.status, "the attempt is recorded, so a relaunch does not replay it at once")
             assertEquals(i + 1, r.attempts)
             assertEquals(t.now + delay, r.retryAtMillis)
             t.now = r.retryAtMillis
         }
-        assertFailsWith<Fatal> { t.m.runNext() }
+        assertTrue(t.m.runNext())
         assertEquals(DownloadStatus.FAILED, t.row("1").status)
         assertNotNull(t.row("1").error)
         assertFalse(t.m.runNext())
+    }
+
+    @Test fun aVmFailureIsRecordedAsAnAttemptAndThenLeaves() = runTest {
+        val t = Env(resolve = { throw OutOfMemoryError("test") })
+        t.m.download(item("1"))
+        assertFailsWith<OutOfMemoryError> { t.m.runNext() }
+        val r = t.row("1")
+        assertEquals(DownloadStatus.QUEUED, r.status, "recorded before it leaves, so a relaunch does not claim it again at once")
+        assertEquals(1, r.attempts)
+    }
+
+    @Test fun aStackOverflowFromTheSourceIsOneFailedAttemptAndStays() = runTest {
+        val t = Env(resolve = { throw StackOverflowError() })
+        t.m.download(item("1"))
+        assertTrue(t.m.runNext())
+        val r = t.row("1")
+        assertEquals(DownloadStatus.QUEUED, r.status)
+        assertEquals(1, r.attempts)
     }
 
     @Test fun aCancelledDownloadIsNotAFailedAttempt() = runTest {

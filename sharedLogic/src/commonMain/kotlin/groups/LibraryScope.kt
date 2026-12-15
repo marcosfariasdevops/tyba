@@ -66,13 +66,15 @@ public fun FeedFilter.within(choices: ScopeChoices?): LibraryScope {
 public fun FeedFilter.saved(): List<Any?> = listOf(groupId, types.map { it.name }, sources.toList(), categories.toList(), frequencies.map { it.name })
 
 /** The selection [saved] wrote. */
-@Suppress("UNCHECKED_CAST")
 public fun feedFilterOf(saved: List<Any?>): FeedFilter = FeedFilter(
     saved[0] as Long?,
-    (saved[1] as List<String>).map(ContentType::valueOf).toSet(),
-    (saved[2] as List<String>).toSet(),
-    (saved[3] as List<String>).toSet(),
-    (saved[4] as List<String>).map(UploadFrequency::valueOf).toSet(),
+    saved[1].strings().map(ContentType::valueOf).toSet(),
+    saved[2].strings().toSet(),
+    saved[3].strings().toSet(),
+    saved[4].strings().map(UploadFrequency::valueOf).toSet(),
 )
+
+// why: a saved state holds plain lists, so each element is checked as it is read; a cast to List<String> would not be
+private fun Any?.strings(): List<String> = (this as List<*>).map { it as String }
 
 private fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v

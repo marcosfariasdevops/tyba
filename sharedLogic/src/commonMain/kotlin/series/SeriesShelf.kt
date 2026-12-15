@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SeriesGrouping
@@ -14,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -186,12 +186,11 @@ public class SeriesShelf internal constructor(
         if (page.walk.cursor == null || !paging.add(id)) return
         scope.launch {
             val next = try {
-                ShelfPage(page.walk.more(), page.generation, null)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                ShelfPage(SectionWalk(entries, source, page.walk.ref, page.walk.items), page.generation, e.errorText())
+                runCatchingExceptions {
+                    ShelfPage(page.walk.more(), page.generation, null)
+                }.getOrElse { e ->
+                    ShelfPage(SectionWalk(entries, source, page.walk.ref, page.walk.items), page.generation, e.errorText())
+                }
             } finally {
                 paging -= id
             }
@@ -258,13 +257,10 @@ public class SeriesShelf internal constructor(
         // why: a reload keeps the volumes it already has while the chapters are walked again
         raw.update { if (it.walked != null) it.copy(walkError = null) else it.copy(walk = ShelfWalk.WALKING, walkError = null) }
         val job = scope.launch {
-            try {
+            runCatchingExceptions {
                 val all = entries.allChapters(source, series)
                 raw.update { it.copy(walk = ShelfWalk.DONE, walked = all, walkError = null) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            }.onFailure { e ->
                 raw.update { it.copy(walk = ShelfWalk.FAILED, walked = null, walkError = e.errorText()) }
             }
         }
@@ -294,12 +290,9 @@ public class SeriesShelf internal constructor(
             }
             setPage(
                 section.id,
-                try {
+                runCatchingExceptions {
                     ShelfPage(empty.load(), gen, null)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                    // why: the failure is reported, never fatal here; CancellationException is rethrown above
+                }.getOrElse { e ->
                     ShelfPage(raw.value.pages[section.id]?.walk ?: empty, gen, e.errorText())
                 },
             )
