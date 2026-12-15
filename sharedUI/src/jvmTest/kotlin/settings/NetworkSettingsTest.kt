@@ -53,10 +53,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListStack
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
@@ -241,7 +241,7 @@ class NetworkSettingsTest {
 
     private fun ComposeUiTest.tunnelHelpLearnMore(desktop: Boolean) {
         val graph = tunnelGraph()
-        val stack = ListStack()
+        val stack = NavState()
         val title = str(Res.string.net_wireguard_tunnel)
         setContent {
             TestHost(graph, shell = testShell(stack = stack, expanded = desktop), desktop = desktop) {
@@ -255,7 +255,7 @@ class NetworkSettingsTest {
         }
         onNodeWithContentDescription(str(Res.string.help_for, title)).also { if (desktop) it.performScrollTo() }.performClick()
         onNodeWithTag("help-learn-more").performClick()
-        assertEquals(Routes.TUNNEL_INFO, stack.top)
+        assertEquals(TunnelInfoRoute, stack.top)
     }
 
     @Test

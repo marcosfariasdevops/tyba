@@ -28,12 +28,12 @@ class ReduceMotionTest {
     private fun firstIndexAfterReselect(reduce: Boolean): Int {
         var index = -1
         runComposeUiTest {
-            val shell = testShell(stack = ListStack(Routes.LIBRARY))
+            val shell = testShell(stack = NavState().apply { switchTo(LibraryRoute) })
             lateinit var state: androidx.compose.foundation.lazy.grid.LazyGridState
             setContent {
                 TestHost(testGraph(), Accessibility(reduceMotion = reduce), shell) {
                     state = rememberLazyGridState(initialFirstVisibleItemIndex = 150)
-                    ScrollToTopOnReselect(Routes.LIBRARY, state)
+                    ScrollToTopOnReselect(LibraryRoute, state)
                     LazyVerticalGrid(GridCells.Fixed(2), state = state) { items((0 until 200).toList()) { Text("item $it") } }
                 }
             }

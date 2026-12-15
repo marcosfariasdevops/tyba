@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.serialization.NavBackStackSerializer
+import androidx.savedstate.serialization.decodeFromSavedState
+import androidx.savedstate.serialization.encodeToSavedState
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceRoute
@@ -8,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRout
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
+import kotlinx.serialization.PolymorphicSerializer
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,7 +31,7 @@ class PushedRoutesTest {
         BrowseResultsRoute("s", "q"),
     )
 
-    @Test fun everyPushedRouteIsInTheRegistryThatTopReads() {
+    @Test fun everyPushedRouteIsInTheRegistry() {
         val registered: Set<KClass<*>> = pushedKinds.map { it.type }.toSet()
         assertEquals(registered, samples().map { it::class }.toSet())
     }
@@ -46,20 +52,29 @@ class PushedRoutesTest {
         )
     }
 
-    @Test fun topLevelScreensAreNamedByTheirFirstSegment() {
-        val named = listOf(Routes.FEED, Routes.SUBSCRIPTIONS, Routes.GROUPS, Routes.LIBRARY, Routes.BROWSE, Routes.SETTINGS, Routes.FAILED_SUBSCRIPTIONS, Routes.TUNNEL_INFO).map(::topLevelScreenName)
+    @Test fun placePagesAreNamedByTheirPlace() {
+        val named = placePages.map(::screenName)
         assertEquals(listOf("feed", "feed", "feed", "library", "browse", "settings", "settings", "settings"), named)
     }
 
     @Test fun selectingADestinationPopsEveryPushedRoute() {
         for (route in samples()) {
-            val stack = ListStack()
+            val stack = NavState()
             val nav = Navigator(stack, Overlays())
             nav.openSubscriptions()
             nav.openChannel(ChannelRoute("s", "c"))
-            stack.navigate(route)
+            stack.push(route)
             nav.select(Destination.Feed)
-            assertEquals(listOf<Any>(Routes.FEED), stack.routes, "select left ${route::class.simpleName} on the stack")
+            assertEquals(listOf<NavKey>(FeedRoute), stack.shown, "select left ${route::class.simpleName} on the stack")
         }
     }
+
+    @Test fun everyRouteSurvivesTheSavedBackStack() {
+        val serializer = NavBackStackSerializer(PolymorphicSerializer(NavKey::class))
+        val stack = NavBackStack<NavKey>(*(placePages + samples()).toTypedArray())
+        val saved = encodeToSavedState(serializer, stack, navStackConfiguration)
+        assertEquals(stack.toList(), decodeFromSavedState(serializer, saved, navStackConfiguration).toList())
+    }
+
+    private val placePages = listOf(FeedRoute, SubscriptionsRoute, GroupsRoute, LibraryRoute, BrowseRoute, SettingsRoute, FailedSubscriptionsRoute, TunnelInfoRoute)
 }

@@ -20,8 +20,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -29,7 +31,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_rss
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PostCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
@@ -51,30 +52,30 @@ class ChannelListDialogTest {
 
     @Test fun listsEachChannelAndOpensTheTappedOne() = runDesktopComposeUiTest(1000, 800) {
         val graph = testGraph(testDatabase())
-        val opened = mutableListOf<ChannelRoute>()
+        val stack = NavState()
         setContent {
-            TestHost(graph, shell = testShell(expanded = true, openChannel = { opened += it })) {
+            TestHost(graph, shell = testShell(expanded = true, stack = stack)) {
                 ChannelListScreen(listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))), onDismiss = {})
             }
         }
         waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Beta").assertExists()
         onNodeWithText("Alpha").performClick()
-        waitUntil { opened.isNotEmpty() }
-        assertEquals("a", opened.single().creatorId)
+        waitUntil { stack.channels.isNotEmpty() }
+        assertEquals("a", stack.channels.single().creatorId)
     }
 
     @Test fun anItemWithOneChannelOpensItsPageInsteadOfTheList() = runDesktopComposeUiTest(1000, 800) {
         val graph = testGraph(testDatabase())
-        val opened = mutableListOf<ChannelRoute>()
+        val stack = NavState()
         var dismissed = false
         setContent {
-            TestHost(graph, shell = testShell(expanded = true, openChannel = { opened += it })) {
+            TestHost(graph, shell = testShell(expanded = true, stack = stack)) {
                 ChannelListScreen("rss", "v1", listOf(CreatorRef("a", "Alpha")), onDismiss = { dismissed = true })
             }
         }
-        waitUntil { opened.isNotEmpty() }
-        assertEquals("a", opened.single().creatorId)
+        waitUntil { stack.channels.isNotEmpty() }
+        assertEquals("a", stack.channels.single().creatorId)
         assertTrue(dismissed)
         onNodeWithTag("channel-list-dialog").assertDoesNotExist()
     }

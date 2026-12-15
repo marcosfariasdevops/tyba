@@ -24,9 +24,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testSubscriptionsViewModel
@@ -168,15 +168,15 @@ class ChipChannelsDialogTest {
             graph.groups.grouped().first().groups.first { it.id == id }
         }
         val grouped = runBlocking { graph.groups.grouped().first() }
-        val opened = mutableListOf<ChannelRoute>()
+        val stack = NavState()
         setContent {
-            TestHost(graph, shell = testShell(expanded = true, openChannel = { opened += it })) {
+            TestHost(graph, shell = testShell(expanded = true, stack = stack)) {
                 ChipChannelsDialog(grouped, emptyMap(), ChipInspect.UserGroup(group), onDismiss = {}, onManage = {})
             }
         }
         waitUntil { onAllNodesWithText("Lofi beats").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Lofi beats").performClick()
-        waitUntil { opened.isNotEmpty() }
-        assertEquals("rss", opened.single().source)
+        waitUntil { stack.channels.isNotEmpty() }
+        assertEquals("rss", stack.channels.single().source)
     }
 }

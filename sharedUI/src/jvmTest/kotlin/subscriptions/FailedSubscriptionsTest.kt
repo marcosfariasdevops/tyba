@@ -15,8 +15,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListStack
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FailedSubscriptionsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_empty
@@ -77,9 +77,9 @@ class FailedSubscriptionsTest {
     @Test
     fun settingsEntryOpensPage() = runComposeUiTest {
         val graph = seeded(testDatabase())
-        val stack = ListStack()
+        val stack = NavState()
         setContent { TestHost(graph, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("failed-entry").performClick()
-        assertEquals(Routes.FAILED_SUBSCRIPTIONS, stack.top)
+        assertEquals(FailedSubscriptionsRoute, stack.top)
     }
 }

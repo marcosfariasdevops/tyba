@@ -54,7 +54,7 @@ class MediaLinkViewModelTest {
         return graph.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
     }
 
-    private fun TestScope.viewModel(id: Long, handle: SavedStateHandle = mediaLinkHandle(MediaLinkRoute(id))): MediaLinkViewModel = testMediaLinkViewModel(graph, MediaLinkRoute(id), handle).also { vm ->
+    private fun TestScope.viewModel(id: Long, handle: SavedStateHandle = SavedStateHandle()): MediaLinkViewModel = testMediaLinkViewModel(graph, MediaLinkRoute(id), handle).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
         backgroundScope.launch { vm.items.collect {} }
@@ -89,7 +89,7 @@ class MediaLinkViewModelTest {
 
     @Test fun theTabAndTheOpenDialogAreRestoredFromTheSavedState() = runTest {
         val id = link()
-        val handle = mediaLinkHandle(MediaLinkRoute(id))
+        val handle = SavedStateHandle()
         val vm = viewModel(id, handle)
         vm.selectTab("rss/CHANNEL/https://h/alpha")
         vm.showEditMembers(true)
