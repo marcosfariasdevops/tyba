@@ -19,10 +19,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
@@ -45,7 +45,7 @@ internal fun UpdatesScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBa
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val rounds = state.rounds
     val gridState = rememberLazyGridState()
-    ScrollToTopOnReselect(Routes.LIBRARY, gridState)
+    ScrollToTopOnReselect(LibraryRoute, gridState)
     val unread = state.unread
 
     val scroll = rememberBarScroll()

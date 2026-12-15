@@ -1,9 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.tag
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -44,7 +42,7 @@ internal data class TagUiState(
 
 /**
  * The works a source lists under one tag, paged through [series], each with its status from [itemStatus]; [actions] are its items' menu. The tag is the
- * destination's [TagRoute], read from [handle]; the first page loads when the ViewModel is made.
+ * destination's [route], a Koin parameter ([tagParameters]); the first page loads when the ViewModel is made.
  */
 internal class TagViewModel(
     private val series: SeriesRepository,
@@ -52,9 +50,8 @@ internal class TagViewModel(
     actions: ItemActions,
     layout: LayoutDensityUseCase,
     private val prefs: PrefStore,
-    handle: SavedStateHandle,
+    private val route: TagRoute,
 ) : ViewModel() {
-    private val route = handle.toRoute<TagRoute>()
     private val paging = MutableStateFlow(Paging())
     private val density = layout.density(LayoutScreen.BROWSE)
 

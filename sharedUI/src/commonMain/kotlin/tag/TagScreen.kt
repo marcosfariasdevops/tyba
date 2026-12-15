@@ -68,7 +68,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** The works a source lists under one of its tags (docs/library.md). */
 @Serializable
-internal data class TagRoute(val source: String, val tagId: String, val name: String) : PushedRoute
+data class TagRoute(val source: String, val tagId: String, val name: String) : PushedRoute
 
 /**
  * A series' genres and tags as chips (docs/library.md). A tag with an id opens its works when [browsable] (the source implements `tagged`);
@@ -110,7 +110,7 @@ private class TagEvents(
 
 /** The tag page (docs/library.md): the works [route]'s source lists under the tag, from [viewModel]; a card's tap goes to [onPlay]. */
 @Composable
-internal fun TagScreen(route: TagRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: TagViewModel = koinViewModel()) {
+internal fun TagScreen(route: TagRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: TagViewModel = koinViewModel(parameters = tagParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val events = remember(viewModel) { TagEvents(viewModel::refresh, viewModel::loadMore, viewModel::setDensity, viewModel::sfwOff, viewModel.menu) }
     TagContent(state, events, route, onPlay, onBack)

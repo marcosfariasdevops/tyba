@@ -179,7 +179,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** A media link's page (ADR 0006). */
 @Serializable
-internal data class MediaLinkRoute(val id: Long, val name: String? = null) : PushedRoute
+data class MediaLinkRoute(val id: Long, val name: String? = null) : PushedRoute
 
 /** What the media link page asks of its ViewModel; each is one of [MediaLinkViewModel]'s functions or values. */
 internal class MediaLinkEvents(
@@ -211,7 +211,7 @@ internal class MediaLinkEvents(
  * [viewModel]'s; an item plays through [onPlay].
  */
 @Composable
-internal fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: MediaLinkViewModel = koinViewModel()) {
+internal fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: MediaLinkViewModel = koinViewModel(parameters = mediaLinkParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val items by viewModel.items.collectAsStateWithLifecycle()
     val events = remember(viewModel) {

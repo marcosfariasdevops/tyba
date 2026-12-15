@@ -39,7 +39,9 @@ dependencies {
     testImplementation(libs.room.runtime)
     testImplementation(libs.coroutines.test)
     // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
-    testImplementation(libs.navigation.compose)
+    testImplementation(libs.lifecycle.runtime.compose)
+    // why: DesktopModuleTest names SavedStateHandle, which Koin hands a ViewModel at its destination
+    testImplementation(libs.lifecycle.viewmodel.savedstate)
     testImplementation(libs.sqlite.bundled)
     // why: a journey's heap step reads the size of the app's image memory cache
     testImplementation(libs.coil.compose)

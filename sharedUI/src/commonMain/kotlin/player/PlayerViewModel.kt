@@ -103,7 +103,7 @@ internal data class PlayerUiState(
 )
 
 /**
- * The player's state over its repositories and the shared use cases (docs/ui.md): App's, as the player is drawn outside the NavHost, so it follows
+ * The player's state over its repositories and the shared use cases (docs/ui.md): App's, as the player is drawn outside NavDisplay, so it follows
  * the item the screen shows ([show]) rather than a route. The reads of each item restart when the item changes; the Subscribe dialog closes with it.
  * Its items' menus do what [menu] says and its texts' links what [links] say.
  */
