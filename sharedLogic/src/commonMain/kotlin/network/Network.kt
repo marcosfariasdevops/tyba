@@ -13,8 +13,8 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readBuffer
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import kotlinx.io.readByteArray
 import okio.IOException
 import kotlin.time.Duration.Companion.milliseconds
@@ -168,6 +168,19 @@ public object AppNetwork {
     /** Set by [startAppNetwork]; tests set and clear it themselves. */
     @Volatile internal var tunnelHooks: TunnelControl? = null
 
+    /** The start-up coroutine of [startAppNetwork] that applies the stored settings; null where none runs, as in tests that set [settings] themselves. */
+    @Volatile internal var startup: Job? = null
+
+    /** True while a connection may not leave directly: the stored settings have not applied yet, or a proxy, resolver or tunnel is set. */
+    public val routed: Boolean get() = startup.let { it != null && (!it.isCompleted || it.isCancelled) } || settings.routed
+
+    /** Waits until the stored settings apply; throws [IOException] when they could not be read, so the connection fails closed. */
+    internal suspend fun awaitStored() {
+        val job = startup ?: return
+        job.join()
+        if (job.isCancelled) throw IOException("The network settings could not be read")
+    }
+
     // why: built after settings, so its clients and the process-wide SOCKS5 login read them from the first request
     internal val engine: NetworkEngine = networkEngine()
 
@@ -179,10 +192,11 @@ public object AppNetwork {
     }
 
     /**
-     * While a tunnel is on, waits for it to be up and for [settings] to hold its live route, and throws [TunnelDownException] when it is not.
-     * Does nothing without a tunnel, or when the route in use is the live one.
+     * Waits for the stored settings ([awaitStored]); then, while a tunnel is on, waits for it to be up and for [settings] to hold its live
+     * route, and throws [TunnelDownException] when it is not. Returns at once without a tunnel, or when the route in use is the live one.
      */
-    internal fun ensureTunnel() {
+    internal suspend fun ensureTunnel() {
+        awaitStored()
         val t = settings.tunnel ?: return
         val hooks = tunnelHooks
         if (hooks == null) {
@@ -195,8 +209,7 @@ public object AppNetwork {
         while (until.hasNotPassedNow()) {
             val now = settings.tunnel ?: return
             if (now.port != null && now.port == hooks.route.value?.port) return
-            // why: callers are OkHttp and socket threads, which block here as they did on Thread.sleep
-            runBlocking { delay(TUNNEL_POLL) }
+            delay(TUNNEL_POLL)
         }
         throw TunnelDownException(hooks.downMessage())
     }

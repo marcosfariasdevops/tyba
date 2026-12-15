@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import kotlinx.coroutines.runBlocking
 import okio.IOException
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -11,7 +12,7 @@ import kotlin.concurrent.thread
 
 private const val HEAD_TIMEOUT = 30_000
 
-private class SocketLoopbackProxy(private val dial: (String, Int) -> Upstream, private val allowHost: (String) -> Boolean) : LoopbackProxy {
+private class SocketLoopbackProxy(private val dial: suspend (String, Int) -> Upstream, private val allowHost: (String) -> Boolean) : LoopbackProxy {
     private val login = ProxyLogin()
     override val user: String get() = login.user
     override val password: String get() = login.password
@@ -40,7 +41,8 @@ private class SocketLoopbackProxy(private val dial: (String, Int) -> Upstream, p
             is ProxyStep.Refuse -> return out.write(s.reply.toByteArray())
             is ProxyStep.Dial -> s
         }
-        val upstream = runCatching { dial(step.host, step.port) }.getOrElse { return out.write(gatewayFailure(it).toByteArray()) }
+        // why: each connection has a thread of its own that blocks on its sockets, so it also waits there for the dial to connect
+        val upstream = runCatching { runBlocking { dial(step.host, step.port) } }.getOrElse { return out.write(gatewayFailure(it).toByteArray()) }
         upstream.use { opened ->
             require(opened is SocketUpstream)
             val up = opened.socket
@@ -55,7 +57,7 @@ private class SocketLoopbackProxy(private val dial: (String, Int) -> Upstream, p
     }
 }
 
-public actual fun openLoopbackProxy(dial: (String, Int) -> Upstream, allowHost: (String) -> Boolean): LoopbackProxy = SocketLoopbackProxy(dial, allowHost)
+public actual fun openLoopbackProxy(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean): LoopbackProxy = SocketLoopbackProxy(dial, allowHost)
 
 /** The request or response head up to the blank line, read without taking a byte past it; null if the stream ends first. */
 public fun readHead(input: InputStream, max: Int = 64 * 1024): String? {
