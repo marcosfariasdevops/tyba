@@ -22,6 +22,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
@@ -74,6 +78,8 @@ class KoinModulesTest {
         single { SyncHost() }
         single<SyncSockets> { FakeSyncSockets() }
         single<LoopbackRedirects> { FakeLoopbackRedirects() }
+        single<NetworkEngine.Factory> { NetworkEngine.Factory { FakeNetworkEngine() } }
+        single<LoopbackProxies> { FakeLoopbackProxies() }
         single(CacheDir) { FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache" }
         single(BooksDir) { FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books" }
         single<PlayerEngine> { f.engine }
@@ -89,11 +95,13 @@ class KoinModulesTest {
         module { includes(sharedLogicModules + uiModule) }.verify(
             // why: the HttpClient's engine is the one appHttpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
             // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir); TrackerConfig holds the build's tracker clients,
-            // which each platform module declares, like the sync sockets and the loopback redirects
+            // which each platform module declares, like the sync sockets, the loopback redirects, the network engine and the loopback proxies
             extraTypes = listOf(
                 SyncHost::class,
                 SyncSockets::class,
                 LoopbackRedirects::class,
+                NetworkEngine.Factory::class,
+                LoopbackProxies::class,
                 PlayerEngine::class,
                 DownloadHost::class,
                 PlayerPlatform::class,
