@@ -47,9 +47,9 @@ The model review is not part of the gate either, and how deep it goes follows fr
 
 | Tier | Agent | Claude Code | Codex effort | Antigravity | Why |
 |---|---|---|---|---|---|
-| `skip` | none | | | | docs, and strings whose placeholders stay the same: nothing that runs can break |
-| `light` | `reviewer-light` | Sonnet 5.5, low | low | flash | index 26 in 2.5 min; Haiku 5.5 at medium scores 25 with more tokens and time |
-| `standard` | `reviewer` | Opus 5.5, medium | medium | main model | index 48, 7 points over Sonnet 5.5 at high with fewer tokens in the same time |
+| `skip` | none | | | | docs, strings whose placeholders stay the same, and metainfo or desktop file lines that are only release entries or translations: nothing that runs can break |
+| `light` | `reviewer-light` | Sonnet 5.5, low | low | flash | agent setup, dev scripts, tests, a `version=` bump in `gradle.properties`; index 26 in 2.5 min; Haiku 5.5 at medium scores 25 with more tokens and time |
+| `standard` | `reviewer` | Sonnet 5.5, medium | medium | main model | 7 index points under Opus 5.5 at medium, at a fraction of the cost; the gate, not the review, catches regressions in code, and what needs depth is `deep` |
 | `deep` | `reviewer-deep` | Opus 5.5, xhigh | high | main model | index 58; high to xhigh gains 6 points, max only 1 more |
 
 Two more workflows sit outside the gate. In pull request comments, repository owners, members and collaborators can use `/review`, `/improve`, `/describe` and `/ask` to run PR-Agent with DeepSeek (`.github/workflows/pr-agent.yml`). The job skips if `DEEPSEEK_API_KEY` is unavailable. `.github/workflows/milestones.yml` closes a milestone once its last issue is closed and its integration branch, if it has one, has merged into `dev`; it checks again when that branch's pull request into `dev` merges.

@@ -3,7 +3,9 @@
 # answer: skip (docs other than ADRs, READMEs, string resources whose placeholders stay the same), light (agent rules, skills, dev
 # machine scripts, tests only), standard (code, and any path it does not know) or deep (decisions, formats, build, gate and release
 # setup, security). The highest tier of any path wins. A string resource whose placeholders change counts as code, since a wrong
-# placeholder crashes the app at run time.
+# placeholder crashes the app at run time. A packaging file whose changed lines are only release entries or translated text (the
+# metainfo's <release> and xml:lang lines, the desktop file's Name[ll]= lines) is skip, and a root gradle.properties that changes
+# only version= is light, so a release or a translation is not deep (#1082); any other line of those files keeps them deep.
 # Prints three lines: tier=<tier>, agent=<the reviewer agent to run, empty for skip> and reason=<the deciding path>: <why>. A diff it
 # cannot read (colour, a quoted path or one with a space, no diff header, an empty pull request diff) counts as code.
 # Usage: sh scripts/dev/review-tier.sh [--label <n>] <git range> | -   (-: a unified diff on stdin)
@@ -39,7 +41,8 @@ else
 fi
 
 # The paths of the diff, both sides of a rename, then the string resources whose placeholders changed, marked "placeholders <path>",
-# and "unreadable" for a diff it cannot read. A string's placeholders are compared by its name, and a new string with a placeholder
+# the packaging files and root gradle.properties whose changed lines are all harmless (above), marked "harmless <path>", and
+# "unreadable" for a diff it cannot read. A string's placeholders are compared by its name, and a new string with a placeholder
 # counts as a change, since its index may point past the arguments; plural items, which have no name, by the multiset of each
 # file's removed and added items.
 paths=$(printf '%s\n' "$diff" | awk '
@@ -59,9 +62,28 @@ paths=$(printf '%s\n' "$diff" | awk '
         a = substr($3, 3); b = substr($4, 3)
         print a; if (b != a) print b
         file = b; strings = (file ~ /\/values[^\/]*\/strings[^\/]*\.xml$/)
+        kind = ""
+        if (a == b && file ~ /^packaging\/.*\.metainfo\.xml$/) kind = "metainfo"
+        else if (a == b && file ~ /^packaging\/.*\.desktop$/) kind = "desktop"
+        else if (a == b && file == "gradle.properties") kind = "properties"
         next
     }
     /^(---|\+\+\+) / { next }
+    kind != "" && /^[-+]/ {
+        line = substr($0, 2); changed[file] = 1
+        if (line ~ /^[ \t]*$/) next
+        if (kind == "metainfo") {
+            # why: release entries and text only; a tag with any other name (launchable, url, content_rating, provides) stays deep
+            if (line ~ /^[ \t]*<\/?releases>[ \t]*$/ || line ~ /^[ \t]*<release( [^<>]*)?\/?>[ \t]*$/ || line ~ /^[ \t]*<\/release>[ \t]*$/) next
+            if (line ~ /^[ \t]*<\/?(description|ul|ol)( xml:lang="[^"<>]*")?>[ \t]*$/) next
+            if (line ~ /^[ \t]*<(p|li)( xml:lang="[^"<>]*")?>[^<>]*<\/(p|li)>[ \t]*$/) next
+            if (line ~ /^[ \t]*<(name|summary|developer_name|caption|keyword) xml:lang="[^"<>]*">[^<>]*<\/(name|summary|developer_name|caption|keyword)>[ \t]*$/) next
+        } else if (kind == "desktop") {
+            if (line ~ /^(Name|GenericName|Comment|Keywords)\[[A-Za-z_@.]+\]=/) next
+        } else if (line ~ /^version=[0-9A-Za-z.+-]+$/) next
+        unsafe[file] = 1
+        next
+    }
     strings && /^[-+]/ {
         side = substr($0, 1, 1); line = substr($0, 2)
         if (match(line, /name="[^"]*"/)) {
@@ -78,13 +100,20 @@ paths=$(printf '%s\n' "$diff" | awk '
         for (f in olditems) if (holders(olditems[f]) != holders(newitems[f])) bad[f] = 1
         for (f in newitems) if (holders(olditems[f]) != holders(newitems[f])) bad[f] = 1
         for (f in bad) print "placeholders " f
+        for (f in changed) if (!(f in unsafe)) print "harmless " f
     }')
 
 placeholders=$(printf '%s\n' "$paths" | sed -n 's/^placeholders //p')
+harmless=$(printf '%s\n' "$paths" | sed -n 's/^harmless //p')
 
 # tier_of <path>: "<rank> <tier> <why>", rank 0 to 3
 tier_of() {
     case " $(printf '%s' "$placeholders" | tr '\n' ' ') " in *" $1 "*) echo "2 standard a string's placeholders changed"; return ;; esac
+    case " $(printf '%s' "$harmless" | tr '\n' ' ') " in
+        *" $1 "*)
+            if [ "$1" = gradle.properties ]; then echo "1 light the release version"; else echo "0 skip release entries or translations"; fi
+            return ;;
+    esac
     case $1 in
         docs/adr/*) echo "3 deep a decision (ADR)" ;;
         extension-api/*) echo "3 deep the versioned extension API (ADR 0004)" ;;
@@ -111,7 +140,7 @@ tier_of() {
 
 rank=-1 tier=skip reason="nothing to review"
 if printf '%s\n' "$paths" | grep -qx unreadable; then rank=2 tier=standard reason="the diff: it cannot be read, so it counts as code"; fi
-for path in $(printf '%s\n' "$paths" | grep -v -e '^placeholders ' -e '^unreadable$' || true); do
+for path in $(printf '%s\n' "$paths" | grep -v -e '^placeholders ' -e '^harmless ' -e '^unreadable$' || true); do
     # shellcheck disable=SC2046 # tier_of prints the rank, the tier and the reason as words
     set -- $(tier_of "$path")
     [ "$1" -gt "$rank" ] || continue
