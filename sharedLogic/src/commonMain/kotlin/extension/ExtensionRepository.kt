@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.currentImagePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.imagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.underHeavyLoad
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension

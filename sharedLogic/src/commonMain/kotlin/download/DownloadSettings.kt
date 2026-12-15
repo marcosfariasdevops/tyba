@@ -57,7 +57,7 @@ public val RemovedDownloadsPref: Pref<List<RemovedDownload>> = Pref(
     PrefScope.DEVICE,
     emptyList(),
     { Json.encodeToString(removedCodec, it) },
-) { v -> runCatching { Json.decodeFromString(removedCodec, v) }.getOrElse { legacyRemoved(v) } }
+) { v -> readStoredOrNull { Json.decodeFromString(removedCodec, v) } ?: legacyRemoved(v) }
 
 // why: before #71 the value was one "source/itemId" key per line, with no title
 private fun legacyRemoved(v: String): List<RemovedDownload> = v.lines().mapNotNull { line ->

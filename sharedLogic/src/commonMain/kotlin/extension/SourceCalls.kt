@@ -7,6 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheDao
@@ -78,7 +80,8 @@ public class SourceCalls internal constructor(
         onOutcome: suspend (K, CallOutcome) -> Unit,
         each: suspend (ExtensionRuntime, K) -> Unit,
     ) {
-        val rt = runCatchingExceptions { extensions.openRuntime(source) }.getOrElse { e ->
+        // why: a batch runs from the scheduled feed refresh, so what one item's script throws, an Error from the engine included (a stack overflow), is that item's failure: an Error that left would end every refresh
+        val rt = runCatchingContained { extensions.openRuntime(source) }.getOrElse { e ->
             // why: the failure is reported, never fatal here; a cancellation is not caught
             CrashReports.error("extension", e)
             val failed = CallOutcome.Failed(e.errorText())
@@ -91,7 +94,7 @@ public class SourceCalls internal constructor(
         }
         rt.use {
             for (k in items) {
-                val outcome = runCatchingExceptions<CallOutcome> {
+                val outcome = runCatchingContained<CallOutcome> {
                     each(rt, k)
                     CallOutcome.Ok
                 }.getOrElse { e ->

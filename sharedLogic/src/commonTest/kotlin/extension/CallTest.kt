@@ -20,6 +20,9 @@ import kotlin.test.assertTrue
 private const val BUNDLE = """globalThis.extension = { async uploads(id) { if (id === "bad") throw new Error("boom"); return { items: [] }; } };"""
 private const val REPO = "https://repo.test/index.json"
 
+// why: a stack overflow in the script engine is an Error, not an Exception, so a test throws one of its own
+private class ItemFatal : Error("fatal")
+
 class CallTest {
     private suspend fun graph(signedOk: Boolean = true): TestGraph {
         val keys = Keys()
@@ -62,6 +65,13 @@ class CallTest {
         val o = outcomes(graph(signedOk = false), "c.ext", listOf("a", "b"))
         assertTrue(o.all { it is CallOutcome.Failed })
         assertEquals(1, o.toSet().size)
+    }
+
+    @Test fun batchAnErrorFromOneItemFailsThatItemOnly() = runBlocking<Unit> {
+        val o = outcomes(graph(), "c.ext", listOf("a", "bad", "c")) { rt, id -> if (id == "bad") throw ItemFatal() else rt.uploads(id) }
+        assertEquals(CallOutcome.Ok, o[0])
+        assertTrue(o[1] is CallOutcome.Failed)
+        assertEquals(CallOutcome.Ok, o[2])
     }
 
     @Test fun batchCancellationPropagates() = runBlocking<Unit> {

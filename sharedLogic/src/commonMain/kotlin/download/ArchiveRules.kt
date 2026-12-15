@@ -49,4 +49,4 @@ public val ArchiveRulesPref: Pref<List<ArchiveRule>> = Pref(
     PrefScope.SYNCED,
     emptyList(),
     { Json.encodeToString(rulesCodec, it) },
-) { runCatching { Json.decodeFromString(rulesCodec, it) }.getOrNull() }
+) { readStoredOrNull { Json.decodeFromString(rulesCodec, it) } }

@@ -53,10 +53,6 @@ class CancellationTest {
         assertFailsWith<CallFatal> { graph().sourceCalls.callSource("c.ext") { throw CallFatal() } }
     }
 
-    @Test fun batchErrorPropagates() = runBlocking<Unit> {
-        assertFailsWith<CallFatal> { graph().sourceCalls.forEachOfSource("c.ext", listOf("a"), { _, _ -> }) { _, _ -> throw CallFatal() } }
-    }
-
     @Test fun cancelledPlaylistLookupDoesNotReturn() = runBlocking<Unit> {
         val l = graph()
         val resolver = resolver(l, this)
