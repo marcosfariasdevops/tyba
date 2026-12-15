@@ -14,10 +14,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FolderSummary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.FolderSummary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources

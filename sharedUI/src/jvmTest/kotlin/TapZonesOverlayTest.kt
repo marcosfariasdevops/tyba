@@ -9,8 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZones
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.TapZonesOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberTapZonesHint
 import kotlinx.coroutines.flow.first

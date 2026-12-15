@@ -13,12 +13,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.newestFirst
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleCondition
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.TitleCondition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.TitleOp
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient

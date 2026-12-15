@@ -64,8 +64,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.pointerIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarksScreen

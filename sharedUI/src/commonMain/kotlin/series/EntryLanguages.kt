@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EntryTranslations
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguageFlag
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing

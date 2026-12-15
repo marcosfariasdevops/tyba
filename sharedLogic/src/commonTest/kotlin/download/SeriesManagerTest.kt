@@ -18,8 +18,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads

@@ -23,10 +23,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberContinue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository

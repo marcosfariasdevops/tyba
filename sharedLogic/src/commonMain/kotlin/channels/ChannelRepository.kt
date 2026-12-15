@@ -40,8 +40,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberCreatorIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberCreatorIds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow

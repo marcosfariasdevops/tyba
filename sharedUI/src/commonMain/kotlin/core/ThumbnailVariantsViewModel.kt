@@ -5,9 +5,9 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.SaveThumbnailVariantsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body

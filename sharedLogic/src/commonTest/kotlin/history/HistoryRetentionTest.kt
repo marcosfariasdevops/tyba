@@ -5,12 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.effectiveRetention
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.retentionCutoff
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

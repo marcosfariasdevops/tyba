@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.toEntity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toEntity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref

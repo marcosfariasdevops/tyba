@@ -2,10 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.externalIdOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hashPrefix
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

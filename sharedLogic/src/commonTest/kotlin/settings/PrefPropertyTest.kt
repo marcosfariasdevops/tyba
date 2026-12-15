@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.props
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.kotest.property.Arb

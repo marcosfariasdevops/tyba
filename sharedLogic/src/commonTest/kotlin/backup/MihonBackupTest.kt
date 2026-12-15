@@ -1,22 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDomains
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_MIHON_INDEX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPath
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decodeMihonBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchByHost
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchByName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mihonIndexUrl
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseMihonIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sampleMihonBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tachibk
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerDate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerScheme
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerScore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerStatus
 import kotlinx.datetime.TimeZone
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream

@@ -34,10 +34,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapRegions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZones
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.tapRegions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing

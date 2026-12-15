@@ -36,7 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPresets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EpisodeBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray

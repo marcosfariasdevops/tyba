@@ -82,12 +82,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.resumes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PodcastExtras
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decodeTranscripts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseChaptersJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rankTranscripts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.transcriptToVtt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
@@ -104,6 +98,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.AniListClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ExternalRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get

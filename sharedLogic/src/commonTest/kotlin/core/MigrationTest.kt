@@ -35,7 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeenDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.SeenDevice
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json

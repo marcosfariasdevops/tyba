@@ -8,13 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesShelf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfWalk
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeTitle
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph

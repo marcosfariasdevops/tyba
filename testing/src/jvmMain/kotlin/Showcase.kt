@@ -28,7 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.Watch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage

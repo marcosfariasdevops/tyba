@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SeriesGrouping
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupSizeRange
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

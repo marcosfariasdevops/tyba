@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PanelTab
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.cueAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.panelTabs

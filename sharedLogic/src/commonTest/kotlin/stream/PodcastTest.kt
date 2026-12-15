@@ -5,15 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.parseFeed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PodcastExtras
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decodeTranscripts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encodeTranscripts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseChaptersJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseVttCues
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rankTranscripts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.transcriptToVtt
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine

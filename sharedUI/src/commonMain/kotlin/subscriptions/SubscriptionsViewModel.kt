@@ -20,9 +20,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.feedFilterOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.saved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.LinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload

@@ -17,8 +17,8 @@ import coil3.size.Scale
 import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageFit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
 import io.gitlab.marcosfariasdev.tyba.sharedui.fixture

@@ -14,9 +14,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesUnsupported
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore

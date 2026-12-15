@@ -4,16 +4,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.CategoryTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ImportExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonMapping
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourceHosts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourceMatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourcePick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.defaultCategoryTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonMapping
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceHosts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.defaultCategoryTargets
 
 /** What the Mihon mapping screen edits (docs/backup.md), before anything is written. [extensions]: what a source can go to; [tags]: the tags in use. */
 internal class MihonImportDraft(val preview: MihonPreview, val extensions: List<ImportExtension>, val tags: List<String>) {
