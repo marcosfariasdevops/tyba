@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageLadder
@@ -54,7 +54,7 @@ internal fun rememberThumbnailCandidates(item: PlayItem): List<String> {
     val ctx = LocalBranding.current
     // why: the stored quality on the first frame, so a card does not start one image request with the default and then another (#434)
     val quality by remember(ctx, item.source) { ctx?.quality(item.source) ?: emptyFlow() }
-        .collectAsState(remember(ctx, item.source) { ctx?.qualityNow(item.source) ?: ImageKind.THUMBNAIL.default })
+        .collectAsStateWithLifecycle(remember(ctx, item.source) { ctx?.qualityNow(item.source) ?: ImageKind.THUMBNAIL.default })
     return remember(branding?.thumbnail, item.thumbnails, quality, item.thumbnail) {
         (listOfNotNull(branding?.thumbnail) + imageLadder(item.thumbnails, ImageKind.THUMBNAIL, quality) + listOfNotNull(item.thumbnail)).distinct()
     }

@@ -31,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +48,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
@@ -161,8 +161,8 @@ internal fun LibraryScreen(
     viewModel: LibraryViewModel = koinViewModel(),
     tracking: TrackingViewModel = koinViewModel(),
 ) {
-    val state by viewModel.uiState.collectAsState()
-    val tracked = tracking.uiState.collectAsState().value.rows.orEmpty()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val tracked = tracking.uiState.collectAsStateWithLifecycle().value.rows.orEmpty()
     val section = state.picked ?: state.start
     val trackStatus = state.trackStatus
     val trackTag = state.trackTag

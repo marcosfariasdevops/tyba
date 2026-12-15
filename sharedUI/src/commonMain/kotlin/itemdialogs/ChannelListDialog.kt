@@ -11,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
@@ -66,7 +66,7 @@ private fun ChannelListScreen(opening: ChannelListOpening, onDismiss: () -> Unit
     // why: Koin keeps a ViewModel under its key until the owner is cleared, so each opening of the list takes a key of its own
     val session = rememberSaveable { Random.nextLong() }
     val viewModel: ChannelListViewModel = koinViewModel(key = "channel-list-$session", parameters = channelListParameters(opening))
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val shell = LocalShell.current
     val open: (ChannelTarget) -> Unit = { target ->
         onDismiss()

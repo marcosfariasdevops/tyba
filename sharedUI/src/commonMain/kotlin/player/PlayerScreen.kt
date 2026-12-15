@@ -89,7 +89,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -132,6 +131,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -259,11 +259,11 @@ internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Mo
     val controller = player.controller
     val platform = player.platform
     val engine = platform.engine
-    val np by controller.nowPlaying.collectAsState()
-    val es by engine.state.collectAsState()
-    val fullscreen by platform.windowMode.fullscreen.collectAsState()
-    val inPip by platform.windowMode.inPictureInPicture.collectAsState()
-    val state by viewModel.uiState.collectAsState()
+    val np by controller.nowPlaying.collectAsStateWithLifecycle()
+    val es by engine.state.collectAsStateWithLifecycle()
+    val fullscreen by platform.windowMode.fullscreen.collectAsStateWithLifecycle()
+    val inPip by platform.windowMode.inPictureInPicture.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     SideEffect { viewModel.show(np) }
     val settings = state.settings
     val gestures = settings.gestures
@@ -732,21 +732,21 @@ private fun Controls(
     onCloseDrawer: () -> Unit,
 ) {
     val chapters = n.chapters
-    val c = controller.controls.collectAsState().value ?: controlState(n, es)
+    val c = controller.controls.collectAsStateWithLifecycle().value ?: controlState(n, es)
     val frames = player.platform.frames
     val preview = remember(frames, n.item) { frames?.let { SeekPreview(it) } }
     LaunchedEffect(preview) { preview?.run() }
-    val abLoop by controller.abLoop.collectAsState()
+    val abLoop by controller.abLoop.collectAsStateWithLifecycle()
     val subtitleDelayRange = player.platform.engine.subtitleDelayRange
-    val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsState()
+    val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsStateWithLifecycle()
     // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only once the page scrolls to them
     DisposableEffect(comments.below) {
         comments.below?.nearEnd()
         onDispose {}
     }
     val timedBelow = remember(belowState) { belowState.threads.flatMap { listOf(it.comment) + it.replies } }
-    val sleep by controller.sleepTimer.state.collectAsState()
-    val options = controller.options.collectAsState().value.orEmpty()
+    val sleep by controller.sleepTimer.state.collectAsStateWithLifecycle()
+    val options = controller.options.collectAsStateWithLifecycle().value.orEmpty()
     val sleepLabel = when (val st = sleep) {
         SleepState.Off -> stringResource(Res.string.player_sleep_off)
         is SleepState.Counting -> formatTime(st.remainingMillis)
@@ -1219,8 +1219,8 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerCh
             Text(stringResource(Res.string.player_comments), Modifier.padding(top = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-comments"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 if (below != null) {
-                    val end by below.end.collectAsState()
-                    val loaded by below.loaded.collectAsState()
+                    val end by below.end.collectAsStateWithLifecycle()
+                    val loaded by below.loaded.collectAsStateWithLifecycle()
                     if (loaded == 0 && end == ListEnd.BUTTON) {
                         Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
                             FilledTonalButton(below::loadMore, Modifier.testTag("comments-load")) { Text(stringResource(Res.string.comments_load)) }

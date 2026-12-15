@@ -269,4 +269,13 @@ class ArchitectureTest {
         assertTrue(files.size > 10, "found only ${files.size} files: is the source path right?")
         assertNone("build rows from Setting, not a resource title", files.flatMap { f -> rows.findAll(f.text).map { f.name + ": " + it.value.lines().joinToString(" ") }.toList() })
     }
+
+    // why: collectAsState keeps collecting while a screen is in the background; the official guidance for Android and Compose Multiplatform is collectAsStateWithLifecycle (lifecycle-runtime-compose)
+    @Test fun sharedUiCollectsFlowsWithLifecycle() {
+        val collectAsState = Regex("""\bcollectAsState\b""")
+        val files = project.files.filter { f -> "/sharedUI/src/" in f.path && mainSets.any { f.path.contains(it) } }
+        assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
+        val found = files.filter { collectAsState.containsMatchIn(it.text) }.map { it.path.substringAfter("/sharedUI/src/") }
+        assertNone("collect flows with collectAsStateWithLifecycle, not collectAsState", found)
+    }
 }

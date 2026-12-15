@@ -27,7 +27,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +41,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
@@ -177,9 +177,9 @@ internal fun WatchNotices(ui: WatchTogetherViewModel, notices: Notices) {
 
 @Composable
 internal fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
-    val active by ui.watch.active.collectAsState()
+    val active by ui.watch.active.collectAsStateWithLifecycle()
     val host = (active as? ActiveWatch.Hosting)?.host
-    val requests = host?.requests?.collectAsState()?.value.orEmpty()
+    val requests = host?.requests?.collectAsStateWithLifecycle()?.value.orEmpty()
     DisposableEffect(active, session) {
         if (ui.invitation?.first !== host) ui.closeInvite()
         if (ui.participants !== session) ui.participants = null
@@ -307,7 +307,7 @@ private fun WatchLinkConfirmation(link: String, active: ActiveWatch?, working: B
 
 @Composable
 private fun WatchJoinDialog(join: WatchJoin, onLeave: () -> Unit, onDismiss: () -> Unit) {
-    val state by join.guest.state.collectAsState()
+    val state by join.guest.state.collectAsStateWithLifecycle()
     var hostName by remember { mutableStateOf(join.invite.hostName) }
     val message = watchJoinMessage(state, hostName)
     val dismiss by rememberUpdatedState(onDismiss)
@@ -390,7 +390,7 @@ private fun WatchCode(code: String) {
 @Composable
 internal fun WatchSessionChip(watch: WatchControls, modifier: Modifier = Modifier) {
     val current = watch.session ?: return
-    val state by current.state.collectAsState()
+    val state by current.state.collectAsStateWithLifecycle()
     val snapshot = state ?: return
     val waiting = snapshot.waitingFor.firstOrNull()?.takeIf { snapshot.stalled }
     val label = if (waiting != null) {
@@ -435,8 +435,8 @@ internal class WatchControls(
 /** [WatchControls] over [ui]: its running session, and a start only while none is active. */
 @Composable
 internal fun rememberWatchControls(ui: WatchTogetherViewModel): WatchControls {
-    val active by ui.watch.active.collectAsState()
-    val session by ui.watch.session.collectAsState()
+    val active by ui.watch.active.collectAsStateWithLifecycle()
+    val session by ui.watch.session.collectAsStateWithLifecycle()
     return remember(ui, active, session) {
         WatchControls(session, { ui.participants = it }, if (active == null) ui::start else null)
     }
@@ -490,7 +490,7 @@ private fun WatchParticipantsSheet(
     onEnd: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val state by session.state.collectAsState()
+    val state by session.state.collectAsStateWithLifecycle()
     val snapshot = state ?: return
     val isHost = snapshot.hostId == session.selfId
     val creator = (active as? ActiveWatch.Hosting)?.host

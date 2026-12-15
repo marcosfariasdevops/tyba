@@ -54,7 +54,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +74,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -224,7 +224,7 @@ internal data class SeriesRoute(val source: String, val seriesId: String, val ti
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: SeriesViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val info = state.info
     val sub = state.subscription
     val followed = state.followed
@@ -555,7 +555,7 @@ internal fun rememberSeriesBody(
     val scope = rememberCoroutineScope()
     val holder = remember(source, seriesId) { sections.sections(scope, source, seriesId, savedSection, savedVolume, selectable) }
     DisposableEffect(holder) { onDispose { holder.close() } }
-    val st by holder.state.collectAsState()
+    val st by holder.state.collectAsStateWithLifecycle()
     val series = info?.series
     DisposableEffect(holder, series) {
         holder.show(series)
@@ -578,7 +578,7 @@ internal fun rememberSeriesBody(
             settled()
         }
     }
-    val shelfState = st.shelf?.state?.collectAsState()?.value
+    val shelfState = st.shelf?.state?.collectAsStateWithLifecycle()?.value
     val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
     val type = series?.type ?: fallbackType
     val comic = type?.readable == true

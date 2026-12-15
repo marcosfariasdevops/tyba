@@ -19,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowControls
@@ -50,8 +50,8 @@ import org.jetbrains.compose.resources.stringResource
 fun PipOverlay(player: PlayerUi, window: WindowControls?, modifier: Modifier = Modifier) {
     val platform = player.platform
     val controller = player.controller
-    val es by platform.engine.state.collectAsState()
-    val np by controller.nowPlaying.collectAsState()
+    val es by platform.engine.state.collectAsStateWithLifecycle()
+    val np by controller.nowPlaying.collectAsStateWithLifecycle()
     var visible by remember { mutableStateOf(true) }
     var interaction by remember { mutableIntStateOf(0) }
     LaunchedEffect(interaction, es.playing) {

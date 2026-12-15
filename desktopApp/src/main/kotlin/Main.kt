@@ -205,7 +205,9 @@ fun main() {
         }
         val keymap by remember(prefs) { prefs.prefState(ShortcutsPref) }.collectAsState()
         val trayShown = shown.trayShown
-        val devices = trayDevices(deviceSync)
+        // why: the tray sits under application {}, outside any window, so there is no lifecycle owner and the list must stay live while the window is hidden to the tray
+        val syncOverview by remember(deviceSync) { deviceSync.overview() }.collectAsState(null)
+        val devices = trayDevices(syncOverview)
         val show = {
             scope.launch { visibility.show() }
             Unit

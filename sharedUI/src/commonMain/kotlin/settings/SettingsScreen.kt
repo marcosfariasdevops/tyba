@@ -68,7 +68,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +99,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
@@ -417,9 +417,9 @@ internal fun SettingsScreen(
 ) {
     val model = settingsViewModel.model
     val title = stringResource(Res.string.nav_settings)
-    val devices by devicesViewModel.uiState.collectAsState()
+    val devices by devicesViewModel.uiState.collectAsStateWithLifecycle()
     // why: collected by the dialog that reads it, so nothing runs for the pairing flow while no dialog is open
-    val pairing: @Composable () -> PairingUiState = { pairingViewModel.uiState.collectAsState().value }
+    val pairing: @Composable () -> PairingUiState = { pairingViewModel.uiState.collectAsStateWithLifecycle().value }
     val devicesEvents = remember(devicesViewModel, onJoinWatch) {
         DevicesEvents(
             devicesViewModel::setSyncOn,

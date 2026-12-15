@@ -3,10 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -69,5 +69,5 @@ internal fun rememberTabMemory(): TabMemory {
 @Composable
 internal fun <T> rememberRetained(slot: String, params: Any? = null, initial: T, flow: () -> Flow<T>): State<T> {
     val memory = rememberTabMemory()
-    return remember(memory, slot, params) { memory.state(slot, params, initial, flow) }.collectAsState()
+    return remember(memory, slot, params) { memory.state(slot, params, initial, flow) }.collectAsStateWithLifecycle()
 }
