@@ -6,14 +6,18 @@ import kotlin.test.assertTrue
 
 class FatalTest {
     @Test fun aVmFailureIsFatal() {
-        assertTrue(OutOfMemoryError().isFatal())
-        assertTrue(StackOverflowError().isFatal())
-        assertTrue(InternalError().isFatal())
+        assertTrue(OutOfMemoryError("test").isFatal())
+        assertTrue(InternalError("test").isFatal())
+        assertTrue(UnknownError("test").isFatal())
     }
 
-    @Test fun aBrokenClassPathIsFatal() {
-        assertTrue(NoClassDefFoundError().isFatal())
-        assertTrue(UnsatisfiedLinkError().isFatal())
+    @Test fun aStackOverflowIsNotFatal() {
+        assertFalse(StackOverflowError().isFatal(), "it has unwound when caught, and a source's own data can cause it, on every launch")
+    }
+
+    @Test fun aClassThatDoesNotLinkIsNotFatal() {
+        assertFalse(NoClassDefFoundError("test").isFatal(), "an extension that does not link fails that source")
+        assertFalse(UnsatisfiedLinkError("test").isFatal())
     }
 
     @Test fun anErrorThatIsNotAVmFailureIsNot() {
@@ -28,6 +32,6 @@ class FatalTest {
     }
 
     @Test fun aCauseDoesNotMakeItFatal() {
-        assertFalse(AssertionError("parser", OutOfMemoryError()).isFatal())
+        assertFalse(AssertionError("parser", OutOfMemoryError("test")).isFatal())
     }
 }

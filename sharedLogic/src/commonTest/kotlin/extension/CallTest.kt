@@ -74,6 +74,30 @@ class CallTest {
         assertEquals(CallOutcome.Ok, o[2])
     }
 
+    @Test fun batchAStackOverflowFailsThatItemOnly() = runBlocking<Unit> {
+        val o = outcomes(graph(), "c.ext", listOf("a", "bad", "c")) { rt, id -> if (id == "bad") throw StackOverflowError() else rt.uploads(id) }
+        assertEquals(CallOutcome.Ok, o[0])
+        assertTrue(o[1] is CallOutcome.Failed)
+        assertEquals(CallOutcome.Ok, o[2])
+    }
+
+    @Test fun batchAClassThatDoesNotLinkFailsThatItemOnly() = runBlocking<Unit> {
+        val o = outcomes(graph(), "c.ext", listOf("a", "bad", "c")) { rt, id -> if (id == "bad") throw NoClassDefFoundError("test") else rt.uploads(id) }
+        assertEquals(CallOutcome.Ok, o[0])
+        assertTrue(o[1] is CallOutcome.Failed)
+        assertEquals(CallOutcome.Ok, o[2])
+    }
+
+    @Test fun batchAVmFailureLeavesAfterItsOutcomeIsReported() = runBlocking<Unit> {
+        val out = mutableListOf<CallOutcome>()
+        assertFailsWith<OutOfMemoryError> {
+            graph().sourceCalls.forEachOfSource("c.ext", listOf("a", "bad", "c"), { _, o -> out += o }) { rt, id -> if (id == "bad") throw OutOfMemoryError("test") else rt.uploads(id) }
+        }
+        assertEquals(2, out.size, "the item after it is not run")
+        assertEquals(CallOutcome.Ok, out[0])
+        assertTrue(out[1] is CallOutcome.Failed)
+    }
+
     @Test fun batchCancellationPropagates() = runBlocking<Unit> {
         assertFailsWith<CancellationException> { outcomes(graph(), "c.ext", listOf("a")) { _, _ -> throw CancellationException("stop") } }
     }

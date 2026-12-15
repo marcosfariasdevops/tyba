@@ -17,13 +17,24 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+
+// why: an Error that is not an Exception (a stack overflow, an assertion) out of one push, so a test throws one of its own
+private class PushError : Error("push")
 
 class TrackerPushTest {
     private class Call(val method: HttpMethod, val url: String, val body: String, val auth: String?)
@@ -219,6 +230,24 @@ class TrackerPushTest {
         assertEquals(1, saves().size)
         assertEquals(setOf(anilist), report.failed)
         assertEquals(false, library.prefs.prefValue(trackerAccountPref(anilist))!!.needsLogin)
+    }
+
+    @Test fun anErrorFromAPushDoesNotEndTheRunLoop() = runBlocking<Unit> {
+        signIn(anilist)
+        work("a")
+        link("a", "anilist", "1")
+        val reached = CompletableDeferred<Unit>()
+        duringAniList = {
+            reached.complete(Unit)
+            throw PushError()
+        }
+        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val loop = scope.launch { library.trackerPush.run() }
+        withTimeout(30_000) { reached.await() }
+        delay(500)
+        assertTrue(loop.isActive, "the loop is the app's, started at launch: an Error ends a push, not it")
+        assertEquals(emptyMap(), library.prefs.prefValue(trackerPushedPref(anilist)))
+        scope.cancel()
     }
 
     @Test fun aSignOutDuringASendIsNotWrittenBack() = runBlocking {

@@ -55,6 +55,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -204,6 +205,24 @@ class ManagerTest {
         assertEquals(DownloadStatus.FAILED, t.row("1").status)
         assertNotNull(t.row("1").error)
         assertFalse(t.m.runNext())
+    }
+
+    @Test fun aVmFailureIsRecordedAsAnAttemptAndThenLeaves() = runTest {
+        val t = Env(resolve = { throw OutOfMemoryError("test") })
+        t.m.download(item("1"))
+        assertFailsWith<OutOfMemoryError> { t.m.runNext() }
+        val r = t.row("1")
+        assertEquals(DownloadStatus.QUEUED, r.status, "recorded before it leaves, so a relaunch does not claim it again at once")
+        assertEquals(1, r.attempts)
+    }
+
+    @Test fun aStackOverflowFromTheSourceIsOneFailedAttemptAndStays() = runTest {
+        val t = Env(resolve = { throw StackOverflowError() })
+        t.m.download(item("1"))
+        assertTrue(t.m.runNext())
+        val r = t.row("1")
+        assertEquals(DownloadStatus.QUEUED, r.status)
+        assertEquals(1, r.attempts)
     }
 
     @Test fun aCancelledDownloadIsNotAFailedAttempt() = runTest {
