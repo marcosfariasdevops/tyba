@@ -16,7 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_EPUB_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubPackage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -398,7 +399,7 @@ public class DownloadManager(
     private suspend fun process(e: DownloadEntry) {
         // why: a pause between claim and the job's registration found no job to cancel, so the row is checked here
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) return
-        runCatchingExceptions {
+        runCatchingContained {
             val dir = currentLocation().path.toPath().also { it.mkdirs() }
             val base = fileBase(e)
             if (e.kind == DownloadKind.ARCHIVE) evictArchive()
@@ -436,15 +437,23 @@ public class DownloadManager(
             }
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         }.onFailure { t ->
-            // why: what the source, the network or the disk throws is one failed attempt, recorded on the row; a cancellation and an Error leave
-            val row = dao.get(e.source, e.itemId)?.takeIf { it.status == DownloadStatus.RUNNING } ?: return
-            val attempts = row.attempts + 1
-            val next = nextStatus(DownloadStatus.RUNNING, DownloadEvent.FAIL, attempts)
-            if (next == DownloadStatus.QUEUED) {
-                dao.requeueIfRunning(e.source, e.itemId, attempts, clock() + retryDelayMillis(attempts))
-            } else {
-                dao.failIfRunning(e.source, e.itemId, attempts, t.message ?: t::class.simpleName)
-            }
+            // why: what the source, the network or the disk throws is one failed attempt, recorded on the row. An Error is recorded too, and then
+            // leaves: a row still RUNNING would go back to QUEUED on the next launch and be claimed again at once, so an item that always throws
+            // one would end every launch; counted, it fails after its retries. A cancellation leaves without a record
+            if (t !is Exception) CrashReports.error("download", t)
+            withContext(NonCancellable) { recordFailedAttempt(e, t) }
+            if (t !is Exception) throw t
+        }
+    }
+
+    private suspend fun recordFailedAttempt(e: DownloadEntry, t: Throwable) {
+        val row = dao.get(e.source, e.itemId)?.takeIf { it.status == DownloadStatus.RUNNING } ?: return
+        val attempts = row.attempts + 1
+        val next = nextStatus(DownloadStatus.RUNNING, DownloadEvent.FAIL, attempts)
+        if (next == DownloadStatus.QUEUED) {
+            dao.requeueIfRunning(e.source, e.itemId, attempts, clock() + retryDelayMillis(attempts))
+        } else {
+            dao.failIfRunning(e.source, e.itemId, attempts, t.message ?: t::class.simpleName)
         }
     }
 
@@ -585,8 +594,8 @@ public class DownloadManager(
             .filter { it.type.paged && it.entry != null }
             .distinctUntilChangedBy { downloadKey(it.source, it.itemId) }
             .collectLatest { row ->
-                // why: a source error must not end the watch; the next chapter opened tries again
-                runCatchingExceptions { readAlong(row) }
+                // why: a source error, an Error included, must not end the watch, the runner loop or the archive watcher it runs beside; the next chapter opened tries again
+                runCatchingContained { readAlong(row) }.onFailure { if (it !is Exception) CrashReports.error("download-read-along", it) }
             }
     }
 

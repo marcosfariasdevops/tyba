@@ -74,19 +74,12 @@ internal fun Path.renameOver(target: Path): Boolean = try {
 }
 
 /**
- * [block]'s result; when it throws anything, [undo] runs first and the same exception goes on.
+ * [block]'s result; when it throws anything, [undo] runs first and the same exception goes on. A `return` out of [block] is not a failure.
  *
  * why: a copy that fails half way must leave nothing behind, and the failure still belongs to the caller, so the cleanup cannot be a catch
- * that names the exceptions; a `finally` that runs only after a failure does it for an exception, a cancellation and an Error alike.
+ * that names the exceptions; this runs [undo] for an exception, a cancellation and an Error alike and throws the same one again.
  */
-internal inline fun <T> undoOnFailure(undo: () -> Unit, block: () -> T): T {
-    var done = false
-    try {
-        return block().also { done = true }
-    } finally {
-        if (!done) undo()
-    }
-}
+internal inline fun <T> undoOnFailure(undo: () -> Unit, block: () -> T): T = runCatching(block).onFailure { undo() }.getOrThrow()
 
 /**
  * [block]'s result, or null when what it reads is gone, damaged or of another shape.

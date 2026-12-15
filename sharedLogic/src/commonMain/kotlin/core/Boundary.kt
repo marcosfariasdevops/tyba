@@ -13,3 +13,12 @@ import kotlinx.coroutines.CancellationException
  */
 @PublishedApi
 internal inline fun <T> runCatchingExceptions(block: () -> T): Result<T> = runCatching(block).onFailure { if (it is CancellationException || it !is Exception) throw it }
+
+/**
+ * [block]'s result, with anything it throws, an [Error] included, as the failure; only a [CancellationException] is not caught.
+ *
+ * why: for a loop, a queue or a batch that has to outlive one bad run, where an Error that left would stop every run after it (a background
+ * loop) or come back on every launch (a persisted queue). The caller says what an Error costs it: it records it, goes on, or records it and
+ * rethrows it. [runCatchingExceptions] is the default, for a call whose caller is not such a loop.
+ */
+internal inline fun <T> runCatchingContained(block: () -> T): Result<T> = runCatching(block).onFailure { if (it is CancellationException) throw it }
