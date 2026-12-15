@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -18,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestCore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
+import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +57,7 @@ class FeedViewModelTest {
     private val made = mutableListOf<FeedViewModel>()
 
     @AfterTest fun reset() {
-        made.forEach { it.viewModelScope.cancel() }
+        joinViewModels(made)
         Dispatchers.resetMain()
     }
 

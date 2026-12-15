@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -23,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AutoloadUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -30,7 +30,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -56,7 +55,7 @@ class PlayerViewModelTest {
     private val made = mutableListOf<ViewModel>()
 
     @AfterTest fun reset() {
-        made.forEach { it.viewModelScope.cancel() }
+        joinViewModels(made)
         Dispatchers.resetMain()
     }
 

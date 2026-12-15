@@ -15,6 +15,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
@@ -109,9 +111,12 @@ import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
@@ -221,6 +226,13 @@ internal class TestWindowMode : WindowMode {
         _inPictureInPicture.value = false
     }
 }
+
+/**
+ * Cancels the scopes of [viewModels] and waits for their work to end; a ViewModel test calls it before `resetMain`. Work still running on
+ * another thread, such as an extension call on its runtime's dispatcher, resumes through Main when it ends, and would fail a later test
+ * with uncaught exceptions once Main is reset.
+ */
+internal fun joinViewModels(viewModels: List<ViewModel>): Unit = runBlocking { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
 
 /** The item actions over [graph], as Koin builds them (docs/ui.md). */
 internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads)
