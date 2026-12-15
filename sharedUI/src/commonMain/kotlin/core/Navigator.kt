@@ -52,10 +52,9 @@ internal class Navigator(
     val atBrowse: Boolean get() = here == BrowseRoute
     fun highlighted(d: Destination): Boolean = d == lastDestination && !inSettings
 
-    // why: a pushed page or a Settings page keeps the destination it was opened over selected
+    // why: the place showing is the destination, whatever page tops its stack; Settings keeps the destination it was opened over selected
     private fun moved() {
-        val root = (here as? PlaceRoute)?.root ?: return
-        Destination.entries.firstOrNull { it.root == root }?.let { lastDestination = it }
+        Destination.entries.firstOrNull { it.root == stack.current }?.let { lastDestination = it }
     }
 
     fun select(d: Destination) {
