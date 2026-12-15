@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.book
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
@@ -11,13 +10,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
+import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -47,7 +46,7 @@ class BookReaderViewModelTest {
     private val made = mutableListOf<ViewModel>()
 
     @AfterTest fun reset() {
-        made.forEach { it.viewModelScope.cancel() }
+        joinViewModels(made)
         Dispatchers.resetMain()
     }
 

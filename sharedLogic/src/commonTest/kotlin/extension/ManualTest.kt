@@ -116,6 +116,14 @@ class ManualTest {
         assertEquals("1", l.db.extensions().storeOf("test.ext").single().value)
     }
 
+    // why: the test graph's background scope is Unconfined, so its work runs on the caller as its database does; a write on another thread resumes its awaiting caller there, after the test that made it may have ended
+    @Test fun storeWritesRunOnTheBackgroundScope() {
+        val l = testGraph()
+        var written = false
+        l.storeWrites.trySend { written = true }
+        assertTrue(written, "the write runs at once on the graph's Unconfined background scope")
+    }
+
     @Test fun readsArchives() {
         assertEquals(CODE, readExtensionArchive(zip("manifest.json" to m, "index.js" to CODE)).bundleBytes.decodeToString())
         val folder = arrayOf("ext/manifest.json" to m, "ext/src/index.js" to "src", "ext/dist/index.js" to CODE)

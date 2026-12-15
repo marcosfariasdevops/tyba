@@ -1,16 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -36,7 +35,7 @@ class RemotePlaylistViewModelTest {
     private val made = mutableListOf<ViewModel>()
 
     @AfterTest fun reset() {
-        made.forEach { it.viewModelScope.cancel() }
+        joinViewModels(made)
         Dispatchers.resetMain()
     }
 
