@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.architecture
 
+import com.lemonappdev.konsist.api.KoModifier
 import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 import com.lemonappdev.konsist.api.declaration.KoFunctionDeclaration
@@ -258,6 +259,20 @@ class ArchitectureTest {
         val call = Regex("""\brunBlocking\b""")
         val found = files.filter { f -> call.containsMatchIn(commentsAndStrings.replace(f.text, " ")) }.map { "${it.moduleName}: ${it.name}" }
         assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain", found)
+    }
+
+    // why: the Kotlin docs keep expect/actual for small stateless functions and call expected classes Beta; a platform service with state or
+    // dependencies is an interface in commonMain whose implementation the platform's Koin module binds, with a fake in :testing (ADR 0002).
+    // Room's KMP setup makes TybaDatabaseConstructor the one expected type
+    @Test fun platformServicesAreInterfacesTheKoinGraphBinds() {
+        val expectFunctions = project.functions().filter { it.hasExpectModifier }
+        assertTrue(expectFunctions.size > 50, "found only ${expectFunctions.size} expect functions: is the project root right?")
+        val types = project.classes(includeNested = true).filter { it.hasExpectModifier }.map { "${it.containingFile.name}: ${it.name}" } +
+            project.interfaces(includeNested = true).filter { it.hasExpectModifier }.map { "${it.containingFile.name}: ${it.name}" } +
+            project.objects(includeNested = true).filter { it.hasModifier(KoModifier.EXPECT) && it.parents().none { p -> p.name.substringBefore('<') == "RoomDatabaseConstructor" } }.map { "${it.containingFile.name}: ${it.name}" }
+        assertNone("declare a platform service as an interface the platform Koin module binds, not an expect type", types)
+        val reaching = expectFunctions.filter { f -> (listOfNotNull(f.receiverType?.name) + f.parameters.map { it.type.name }).any { it == "Scope" } }.map { it.where() }
+        assertNone("an expect fun that reads the Koin graph is a service: bind it in the platform Koin module instead", reaching)
     }
 
     // why: a row written from a title string instead of a Setting would not be in the catalogue, so the search could not find it
