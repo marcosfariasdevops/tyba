@@ -10,6 +10,14 @@ change() {
     printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-%s\n+%s\n' "$1" "$1" "$1" "$1" "${2:-old}" "${3:-new}"
 }
 
+# add <path> <line>...: a unified diff that adds the lines to one file
+add() {
+    f=$1
+    shift
+    printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1,%s @@\n' "$f" "$f" "$f" "$f" "$#"
+    printf '+%s\n' "$@"
+}
+
 # tier_of <diff>: the tier= line review-tier.sh prints for the diff
 tier_of() {
     printf '%s\n' "$1" | sh "$tier" - | sed -n 's/^tier=//p'
@@ -35,6 +43,27 @@ is "a strings file below a values directory" "$(change sharedUI/src/commonMain/c
 is "a topic string file whose placeholder changed" "$(change sharedUI/src/commonMain/composeResources/values/strings_about.xml '    <string name="a">%1$s</string>' '    <string name="a">%2$s</string>')" standard
 is "a string whose placeholder changed" "$(change sharedUI/src/commonMain/composeResources/values/strings.xml '    <string name="a">%1$s</string>' '    <string name="a">%1$d</string>')" standard
 is "a string that lost a placeholder" "$(change androidApp/src/main/res/values-zh/strings.xml '    <string name="a">%1$s %2$s</string>' '    <string name="a">%1$s</string>')" standard
+
+# A release adds a line to the metainfo and bumps the version; a translation adds translated lines. Nothing that runs changes, so
+# neither is deep, but any other line of those files still is
+meta=packaging/flatpak/io.gitlab.marcosfariasdev.tyba.metainfo.xml
+desk=packaging/flatpak/io.gitlab.marcosfariasdev.tyba.desktop
+is "a metainfo release line" "$(add $meta '    <release version="1.0.0" date="2026-12-15" />')" skip
+is "a metainfo release with notes" "$(add $meta '    <release version="1.0.0" date="2026-12-15">' '      <description>' '        <p>Faster feed.</p>' '        <ul>' '          <li>Fixed the queue.</li>' '        </ul>' '      </description>' '    </release>')" skip
+is "a translated metainfo summary" "$(add $meta '  <summary xml:lang="pt">Agregador de vídeo</summary>' '  <p xml:lang="zh">内容聚合器</p>')" skip
+is "a metainfo launchable" "$(add $meta '  <launchable type="desktop-id">x.desktop</launchable>')" deep
+is "a metainfo homepage" "$(add $meta '  <url type="homepage">https://example.org</url>')" deep
+is "the metainfo app name" "$(change $meta '  <name>Tyba</name>' '  <name>Other</name>')" deep
+is "a release line and a content rating" "$(add $meta '    <release version="1.0.0" date="2026-12-15" />' '  <content_rating type="oars-1.1" />')" deep
+is "a translated desktop name" "$(add $desk 'Name[pt]=Tyba' 'Comment[zh_CN]=内容聚合器' 'Keywords[pt]=vídeo;')" skip
+is "the desktop Exec line" "$(change $desk 'Exec=tyba' 'Exec=tyba --x')" deep
+is "a translated desktop Exec" "$(add $desk 'Exec[pt]=sh')" deep
+is "the version bump" "$(change gradle.properties 'version=0.9.0' 'version=1.0.0')" light
+is "another Gradle property" "$(change gradle.properties 'org.gradle.caching=true' 'org.gradle.caching=false')" deep
+is "the version and another Gradle property" "$(change gradle.properties 'version=0.9.0' 'version=1.0.0'; change gradle.properties 'org.gradle.caching=true' 'org.gradle.caching=false')" deep
+is "a module's gradle.properties version" "$(change sharedLogic/gradle.properties 'version=0.9.0' 'version=1.0.0')" standard
+is "a release" "$(change CHANGELOG.md; change gradle.properties 'version=0.9.0' 'version=1.0.0'; add $meta '    <release version="1.0.0" date="2026-12-15" />')" light
+is "a metainfo moved" "$(printf 'diff --git a/%s b/packaging/x.metainfo.xml\nrename from %s\nrename to packaging/x.metainfo.xml\n' $meta $meta)" deep
 
 is "the root AGENTS.md" "$(change AGENTS.md)" light
 is "a nested AGENTS.md" "$(change sharedUI/AGENTS.md)" light
