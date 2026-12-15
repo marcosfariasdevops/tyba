@@ -202,6 +202,44 @@ for case in "light|1" "deep|0"; do
     expect "a tier ${case%|*} approval of a deep head exits ${case#*|}" [ "$code" = "${case#*|}" ]
 done
 
+# A later round needs only the tier of what changed since a review at the pull request's tier (#1088)
+for case in "sharedLogic/src/jvmTest/kotlin/a/FooTest.kt|0" ".github/workflows/y.yml|1"; do
+    new_repo
+    base_has_tier
+    git checkout -q -b feat/9-x
+    mkdir -p .github/workflows && echo a > .github/workflows/x.yml && git add .github && git commit -q -m "ci: x"
+    c1=$(git rev-parse HEAD)
+    p=${case%|*}
+    mkdir -p "$(dirname "$p")" && echo b > "$p" && git add "$p" && git commit -q -m "test: y"
+    c2=$(git rev-parse HEAD)
+    git push -q origin HEAD:refs/pull/9/head
+    git checkout -q dev
+    reviews="[{\"author\":{\"login\":\"me\"},\"body\":\"Verdict: request changes, reviewed by M (V), round 1, risk low, tier deep, commit $c1\\\\nsummary\",\"commit\":{\"oid\":\"$c1\"}},{\"author\":{\"login\":\"me\"},\"body\":\"Verdict: approve, reviewed by M (V), round 2, risk low, tier light, commit $c2\\\\nsummary\",\"commit\":{\"oid\":\"$c2\"}}]"
+    gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x "$c2" '' '' | sed "s|\"reviews\":\[\]|\"reviews\":$reviews|")")"
+    gh_rule 0 'pr edit *' "true"
+    gh_rule 0 'pr merge *' "true"
+    sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+    expect "a light approval after a deep review of a change to $p exits ${case#*|}" [ "$code" = "${case#*|}" ]
+done
+
+# An approval whose verdict names another commit than the head does not merge it: a push during the review moved the head
+new_repo
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "$approve, commit abc1234" head)")"
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "an approval of another commit exits 1" [ "$code" = 1 ]
+expect "an approval of another commit is not merged" ! gh_called 'pr merge*'
+
+# A base copy of review-tier.sh older than the rounds prints no review=, so the round needs the pull request's tier
+new_repo
+mkdir -p scripts/dev
+printf '#!/bin/sh\necho tier=deep\necho agent=reviewer-deep\n' > scripts/dev/review-tier.sh
+git add scripts && git commit -q -m "chore: old review tier" && git push -q origin dev
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "Verdict: approve, reviewed by M (V), round 2, risk low, tier light" head)")"
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "a light approval under an old base copy of a deep head exits 1" [ "$code" = 1 ]
+
 # --wait: queues auto-merge, waits until GitHub merged it, then cleans up
 new_repo
 merged_branch feat/9-x "$tmp/wt"
