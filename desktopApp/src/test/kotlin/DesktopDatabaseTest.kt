@@ -41,7 +41,8 @@ class DesktopDatabaseTest {
         } finally {
             koin.get<CoroutineScope>(BackgroundScope).cancel()
             scope.cancel()
-            koin.get<TybaDatabase>().close()
+            // why: getOrNull, so a graph that cannot build the database reports that failure, not a second one from here
+            koin.getOrNull<TybaDatabase>()?.close()
             koin.close()
             dir.deleteRecursively()
         }
