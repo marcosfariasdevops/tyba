@@ -16,7 +16,8 @@ for c in 'rg -n "a|b" src' "grep -E 'x;y' f" "gh pr view 1 --json files --jq '.f
     'cd /x && git diff dev...HEAD | head' 'sh scripts/dev/review-tier.sh --pr 12' "sh $top/scripts/dev/review-tier.sh --pr 12" \
     'mktemp --suffix=.md' 'ls 2>&1 | head' "rg -e 'a&&b' -e \"c||d\" ." 'rg -n "a > b" src' \
     "gh pr view 1 --json files --jq '.files[] | select(.additions > 1)'" 'wc -l < f' 'git diff 2>/dev/null | head' 'git log > /dev/null' \
-    'gh pr review 12 --comment --body-file /tmp/tmp.x.md' "find . -name '*.kt'" "awk '{ print \$1 }' f" 'git branch -a'; do
+    'gh pr review 12 --comment --body-file /tmp/tmp.x.md' "find . -name '*.kt'" "awk '{ print \$1 }' f" 'git branch -a' \
+    "git branch --list 'fix/*'" 'git log --oneline -3' 'sort -u f' 'printf %s x'; do
     expect "reviewer allows: $c" run reviewer "$c"
 done
 for c in 'rg "a" ; rm x' 'echo "$(rm -rf x)"' 'echo $(rm x)' 'echo `rm x`' 'cat <(rm x)' '(rm x)' 'echo "a" && rm x' \
@@ -33,11 +34,23 @@ for c in 'rg "a" ; rm x' 'echo "$(rm -rf x)"' 'echo $(rm x)' 'echo `rm x`' 'cat 
     'sed s/a/b/ f $(echo -i)' "find . -name '*.kt' \$(echo -delete)" 'gh pr review 1 -b " -c " $(echo --approve)' \
     "find . -path \"$nl"'ls " -o -delete' 'cat x >&f' 'cat x > f' 'cat x >> f' 'sort -o f x' 'rg --pre rm x' 'printf -v x y' \
     'sed --in-place s/a/b/ f' 'sed -ni p f' 'gh pr review 1 -ab x' 'find . -fprint f' 'git branch -D x' 'ls *' 'mktemp -p .' \
-    "rm$soh"x 'git grep -Orm x' 'git diff --output=f' 'echo ~'; do
+    "rm$soh"x 'git grep -Orm x' 'git diff --output=f' 'echo ~' \
+    'echo x </dev/null>f' 'echo x < /dev/null>f' 'cat <>f' 'printf -vx y' "printf -v'a[1]' %s 1" \
+    'gh pr review 1 --comment --comment=false --approve=true' 'gh pr review 1 --comment --request-changes=true' \
+    'sed --in s/a/b/ f' 'sort --out=f x' 'sort -mo f x' 'sort --compress-program=rm x' 'git grep --open-files=rm x' 'git diff --ext x' \
+    'git branch newbranch' 'git branch -a newbranch' 'gh pr review 1 -c -a' 'gh pr review 1 -c -ca'; do
     expect "reviewer blocks: $c" ! run reviewer "$c"
 done
 for c in 'rg -n "a|b" src' 'git -C /x log --oneline' "awk '{ print \$1 }' f"; do
     expect "read-only allows: $c" run read-only "$c"
+done
+
+# write <role> <path>: the hook allows a Write of the path
+write() { jq -n --arg p "$2" '{tool_name: "Write", tool_input: {file_path: $p, content: "x"}}' | (cd "$top" && sh "$hook" "$1" 2>/dev/null); }
+tmpdir=$(dirname "$(mktemp -u)")
+expect "reviewer writes the review body in the temporary directory" write reviewer "$tmpdir/tmp.review.md"
+for p in "$top/x.md" "$HOME/.gitconfig" "$top/../other-worktree/scripts/dev/review-tier.sh" "$tmpdir/../etc/x"; do
+    expect "reviewer may not write: $p" ! write reviewer "$p"
 done
 for c in 'sh scripts/dev/review-tier.sh --pr 12' 'mktemp' 'echo "$(ls)"' 'gh pr view 1'; do
     expect "read-only blocks: $c" ! run read-only "$c"
