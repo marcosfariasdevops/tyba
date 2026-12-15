@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
@@ -36,7 +37,8 @@ private const val USAGE = """usage: tyba-harness <command>
 An <ext-dir> holds manifest.json, dist/index.js and tests/."""
 
 fun main(args: Array<String>): Unit = runBlocking {
-    val code = runCatching { run(args.toList()) }.getOrElse {
+    // why: the command line reports any failure, an Error included, as its one line and exit code 1
+    val code = runCatchingContained { run(args.toList()) }.getOrElse {
         System.err.println("error: ${it.message}")
         1
     }
@@ -146,7 +148,8 @@ internal suspend fun replayAll(dirs: List<ExtensionDir>, settings: Map<String, S
         }
         for (case in cases) {
             total++
-            val result = runCatching { replay(ext, json.decodeFromString(case.readText()), given) }
+            // why: a case that fails, whatever the extension throws, is one failed case and the run goes on
+            val result = runCatchingContained { replay(ext, json.decodeFromString(case.readText()), given) }
             if (result.isSuccess) {
                 println("ok   ${ext.manifest.id} ${case.nameWithoutExtension}")
             } else {

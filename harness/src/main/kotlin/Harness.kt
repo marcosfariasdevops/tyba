@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -311,7 +312,7 @@ suspend fun recordChatLive(
             }
         }
     } finally {
-        withContext(NonCancellable) { runCatching { conn.close() } }
+        withContext(NonCancellable) { runCatchingContained { conn.close() } }
     }
 }
 
