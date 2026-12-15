@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
@@ -21,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository

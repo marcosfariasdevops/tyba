@@ -5,12 +5,12 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository

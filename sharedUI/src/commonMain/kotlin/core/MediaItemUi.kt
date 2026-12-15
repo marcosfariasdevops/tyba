@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Immutable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 

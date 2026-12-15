@@ -5,12 +5,12 @@ import androidx.compose.ui.Modifier
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController

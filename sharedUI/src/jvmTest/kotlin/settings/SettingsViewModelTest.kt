@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsViewModel
 import kotlinx.coroutines.CompletableDeferred

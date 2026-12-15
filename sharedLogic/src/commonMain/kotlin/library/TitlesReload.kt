@@ -2,6 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls

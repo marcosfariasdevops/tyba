@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
 
 /**
  * The item fields every row that snapshots an item carries, under the names its columns already have.

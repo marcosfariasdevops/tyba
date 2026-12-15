@@ -80,9 +80,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.reduced
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock

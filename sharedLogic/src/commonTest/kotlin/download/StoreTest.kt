@@ -4,10 +4,10 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.test.runTest

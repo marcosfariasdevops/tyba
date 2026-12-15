@@ -3,9 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy

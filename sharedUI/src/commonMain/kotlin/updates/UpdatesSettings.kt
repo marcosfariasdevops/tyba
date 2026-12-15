@@ -44,6 +44,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheck
@@ -52,7 +53,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOverview

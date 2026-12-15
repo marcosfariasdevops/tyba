@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 
 public data class FeedFilter(
     val groupId: Long? = null,

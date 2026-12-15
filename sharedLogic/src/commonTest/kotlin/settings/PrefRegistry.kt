@@ -188,7 +188,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VolumeBoostPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretScrubPendingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceNamePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref

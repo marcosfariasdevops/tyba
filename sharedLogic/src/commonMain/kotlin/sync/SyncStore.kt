@@ -7,13 +7,15 @@ import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncLogEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json

@@ -115,8 +115,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.positionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.screenOfPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.stepBookTextSize
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref

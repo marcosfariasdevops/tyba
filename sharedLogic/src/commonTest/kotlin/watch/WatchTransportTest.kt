@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import app.cash.turbine.test
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.BYE_NOT_PAIRED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Change
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity

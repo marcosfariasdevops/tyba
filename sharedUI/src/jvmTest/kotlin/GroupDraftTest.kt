@@ -2,13 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.saveable.SaverScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupDraft
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph

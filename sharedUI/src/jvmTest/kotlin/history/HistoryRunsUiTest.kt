@@ -9,11 +9,11 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -34,7 +34,7 @@ class HistoryRunsUiTest {
         assertEquals("2", chapterRangesText(listOf(2.0)))
     }
 
-    private fun seed(db: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase) = runBlocking {
+    private fun seed(db: io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase) = runBlocking {
         (1..3).forEach { n ->
             db.history().upsert(HistoryEntry("s", "c$n", ContentType.COMIC, "Chapter $n", "u", lastWatchedAtMillis = n + 1L, entry = EntryRef("cm", "Moon Saga", null, 1, n.toDouble())))
         }

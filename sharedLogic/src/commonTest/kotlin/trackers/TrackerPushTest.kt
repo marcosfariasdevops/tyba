@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackerPush
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph

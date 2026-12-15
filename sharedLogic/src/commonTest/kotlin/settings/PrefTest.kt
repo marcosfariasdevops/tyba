@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRule
@@ -32,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAVER_VIDEO_SETTING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_TRIGGER_SETTING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UI_LAYOUT_SETTING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout

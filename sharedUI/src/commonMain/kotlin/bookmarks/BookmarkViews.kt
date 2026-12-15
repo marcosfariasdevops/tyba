@@ -34,8 +34,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BOOKMARK_NOTE_MAX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookPercent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn

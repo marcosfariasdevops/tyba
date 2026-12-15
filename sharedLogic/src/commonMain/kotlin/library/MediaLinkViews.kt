@@ -1,6 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 

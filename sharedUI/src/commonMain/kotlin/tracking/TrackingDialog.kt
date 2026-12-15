@@ -92,10 +92,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength

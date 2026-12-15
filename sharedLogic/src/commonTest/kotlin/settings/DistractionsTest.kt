@@ -5,15 +5,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideShortsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.candidate
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph

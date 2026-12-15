@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+
 /** What the Feed shows below its bars: skeletons, one of its empty states, or the items. */
 public enum class FeedView { LOADING, NO_SUBSCRIPTIONS, FILTERED_EMPTY, ALL_WATCHED, NO_ITEMS, ITEMS }
 

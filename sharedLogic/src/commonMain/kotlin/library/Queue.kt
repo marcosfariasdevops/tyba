@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
+
 /** Played entries kept above the pointer; the oldest are trimmed when advancing. */
 public const val MAX_PLAYED: Int = 50
 

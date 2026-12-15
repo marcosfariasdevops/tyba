@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DEFAULT_ARCHIVE_CAP_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadsRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
@@ -10,7 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.seriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen

@@ -40,6 +40,10 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.desktop.TestApp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCardPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnection
@@ -47,20 +51,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoCategoryPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
@@ -542,8 +542,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         val pairedPhone = Scenario { f ->
             val now = System.currentTimeMillis()
-            f.db.sync().putDevice(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice("pixel", "Pixel 8", "cert", now - 41L * 86_400_000))
-            f.db.sync().putPeer(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPeer("pixel", address = "100.101.7.3", lastAddress = "192.168.1.42:47110", lastSeenAtMillis = now - 120_000))
+            f.db.sync().putDevice(io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice("pixel", "Pixel 8", "cert", now - 41L * 86_400_000))
+            f.db.sync().putPeer(io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer("pixel", address = "100.101.7.3", lastAddress = "192.168.1.42:47110", lastSeenAtMillis = now - 120_000))
             f.db.settings().put(Setting("device.sync.seen", """{"pixel":${now - 3_600_000}}"""))
             f.db.settings().put(
                 Setting(

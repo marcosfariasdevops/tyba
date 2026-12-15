@@ -11,8 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.defaultEntryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.defaultSectionTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.entryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.sectionTerm
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets

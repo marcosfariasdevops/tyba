@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MatchedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer

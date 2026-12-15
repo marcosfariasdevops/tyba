@@ -16,11 +16,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceStats
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UNWATCHED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadCadence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WeeklySlot

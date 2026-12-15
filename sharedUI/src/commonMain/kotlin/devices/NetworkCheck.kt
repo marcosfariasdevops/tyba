@@ -34,12 +34,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.AddressSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.LocalAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Probe
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Reach
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.Available
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.offersFrom
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.updateFor

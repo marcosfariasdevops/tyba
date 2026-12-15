@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+
 /** Longest note kept; a longer one is cut. */
 public const val BOOKMARK_NOTE_MAX: Int = 200
 

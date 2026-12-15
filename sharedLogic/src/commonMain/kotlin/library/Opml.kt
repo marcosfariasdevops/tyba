@@ -3,6 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
 
 public data class OpmlFeed(val xmlUrl: String, val title: String, val htmlUrl: String?)
 public data class Opml(val feeds: List<OpmlFeed>, val folders: List<Pair<String, List<String>>>)

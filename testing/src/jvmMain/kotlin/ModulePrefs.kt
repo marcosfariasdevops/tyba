@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RemoteSync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohActivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider

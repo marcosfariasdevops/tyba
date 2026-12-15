@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomCover
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomCoverDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnailDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnailDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CUSTOM_COVER_MAX_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CoverRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomCover
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomCoverDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PinnedThumbnail
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PinnedThumbnailDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredThumbnail
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredThumbnailDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeImage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map

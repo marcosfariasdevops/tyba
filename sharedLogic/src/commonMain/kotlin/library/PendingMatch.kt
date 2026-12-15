@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
 import kotlin.math.abs
 
 /** Each of [pending] with the item of [items] it names: by chapter link first, then by number when exactly one item not yet matched has it. */
