@@ -293,6 +293,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { graph.prefs }
     single { graph.http }
     single { graph.networkPreferences }
+    single { graph.network }
     single { graph.lockSecrets }
     // why: coreModule's, syncModule's and watchModule's, which this graph leaves out
     single { graph.syncHost }
