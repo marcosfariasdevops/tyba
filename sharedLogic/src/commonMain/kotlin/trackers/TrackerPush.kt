@@ -143,8 +143,8 @@ internal class TrackerPush(
             Sent.OK
         }.getOrElse { e ->
             // why: an Error out of one work's send (a stack overflow in a reply) belongs to that work: it is logged and skipped like a refusal, so it does not end the pass or the MAL pass after it; a VM failure leaves
-            if (e !is Exception) CrashReports.error("trackers", e)
             if (e.isFatal()) throw e
+            if (e !is Exception) CrashReports.error("trackers", e)
             // why: only a refusal of this one work is skipped; overload and network errors end the pass so the runner backs off
             when {
                 e is TrackerAuthException -> Sent.AUTH
@@ -221,8 +221,8 @@ internal class TrackerPush(
                 while (true) {
                     // why: this loop starts with the app, so an Error out of one push (a stack overflow in a tracker's reply) would end it, the start-up coroutine it shares and, on Android, the process, on every launch; it is logged and the push waits its backoff like a failed one. Only a VM failure leaves
                     val report = runCatchingContained { pushOnce() }.onFailure { e ->
-                        if (e !is Exception) CrashReports.error("trackers", e)
                         if (e.isFatal()) throw e
+                        if (e !is Exception) CrashReports.error("trackers", e)
                     }.getOrNull()
                     if (report != null && report.failed.isEmpty()) break
                     delay(wait)
