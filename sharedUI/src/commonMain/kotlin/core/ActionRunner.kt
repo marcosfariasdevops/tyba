@@ -8,8 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -43,12 +43,9 @@ internal class ActionRunner(
         error = null
         failed = null
         return scope.launch {
-            try {
+            runCatchingExceptions {
                 block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            }.onFailure { e ->
                 val text = describe(e)
                 failed = block
                 val sink = report

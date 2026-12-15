@@ -6,6 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.last24h
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -195,11 +197,9 @@ internal class RoomFeedRepository(
 
     override fun fetchMissingAvatarsLater(): Job = synchronized(this) {
         avatarJob?.takeIf { it.isActive } ?: backgroundScope.launch {
-            try {
+            runCatchingContained {
                 fetchMissingAvatars()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            }.onFailure { e ->
                 // why: a background pass must not fail its caller; the error log keeps the cause for the user to export
                 CrashReports.error("avatars", e)
                 // a failed sweep must not crash the scope; the next run retries
@@ -262,7 +262,7 @@ internal class RoomFeedRepository(
     }
 
     /** Fetches and stores [sub]'s details and, when it has none, its avatar; true when an avatar was saved. */
-    private suspend fun fetchAvatar(rt: ExtensionRuntime, sub: Subscription): Boolean = try {
+    private suspend fun fetchAvatar(rt: ExtensionRuntime, sub: Subscription): Boolean = runCatchingExceptions {
         val c = rt.creator(sub.creatorId)
         db.storeDetails(clock, sub.source, sub.creatorId, c)
         val avatar = c.avatar
@@ -272,9 +272,7 @@ internal class RoomFeedRepository(
         } else {
             false
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    }.getOrElse { e ->
         // why: a channel that has its avatar only lacked a description; its refresh says whether it is healthy
         if (sub.avatar == null) db.subscriptions().setError(sub.source, sub.creatorId, e.errorText())
         false

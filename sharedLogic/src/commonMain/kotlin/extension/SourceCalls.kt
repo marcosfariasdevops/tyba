@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFatal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
@@ -72,7 +73,7 @@ public class SourceCalls internal constructor(
     /**
      * Opens [source] once and runs [each] for every item in order; one item's failure does not stop the rest.
      * Not installed: every item is [CallOutcome.NotInstalled]. Opening throws: every item is [CallOutcome.Failed] with that text.
-     * [onOutcome] runs after each item. CancellationException always propagates; the runtime is closed at the end.
+     * [onOutcome] runs after each item. CancellationException always propagates, and so does a fatal Error ([isFatal]), after its item's outcome; the runtime is closed at the end.
      */
     public suspend fun <K> forEachOfSource(
         source: String,
@@ -80,12 +81,13 @@ public class SourceCalls internal constructor(
         onOutcome: suspend (K, CallOutcome) -> Unit,
         each: suspend (ExtensionRuntime, K) -> Unit,
     ) {
-        // why: a batch runs from the scheduled feed refresh, so what one item's script throws, an Error from the engine included (a stack overflow), is that item's failure: an Error that left would end every refresh
+        // why: a batch runs from the scheduled feed refresh, so what one item's script throws, an Error from the engine included (a stack overflow, a class that does not link), is that item's failure: an Error that left would end every refresh
         val rt = runCatchingContained { extensions.openRuntime(source) }.getOrElse { e ->
             // why: the failure is reported, never fatal here; a cancellation is not caught
             CrashReports.error("extension", e)
             val failed = CallOutcome.Failed(e.errorText())
             for (k in items) onOutcome(k, failed)
+            if (e.isFatal()) throw e
             return
         }
         if (rt == null) {
@@ -94,15 +96,18 @@ public class SourceCalls internal constructor(
         }
         rt.use {
             for (k in items) {
+                var fatal: Throwable? = null
                 val outcome = runCatchingContained<CallOutcome> {
                     each(rt, k)
                     CallOutcome.Ok
                 }.getOrElse { e ->
-                    // why: the failure is reported, never fatal here; a cancellation is not caught
+                    // why: the item's failure is reported and the rest go on, unless the VM itself failed (isFatal): then the batch ends after this outcome
                     CrashReports.error("extension", e)
+                    if (e.isFatal()) fatal = e
                     CallOutcome.Failed(e.errorText())
                 }
                 onOutcome(k, outcome)
+                fatal?.let { throw it }
             }
         }
     }

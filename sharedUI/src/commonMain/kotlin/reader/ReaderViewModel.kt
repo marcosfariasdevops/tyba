@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.resolvedReadingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
@@ -23,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -171,15 +171,10 @@ internal class ReaderViewModel(
         loading?.cancel()
         load.value = ChapterLoad.Loading
         loading = viewModelScope.launch {
-            load.value = try {
+            load.value = runCatchingExceptions {
                 ChapterLoad.Ready(series.chapterPages(chapter.source, chapter.itemId), startPage ?: history.resumePage(chapter))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (ignored: PagesUnsupported) {
-                ChapterLoad.Unsupported
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                ChapterLoad.Failed(e.errorText(), watchLoadFailure(e))
+            }.getOrElse { e ->
+                if (e is PagesUnsupported) ChapterLoad.Unsupported else ChapterLoad.Failed(e.errorText(), watchLoadFailure(e))
             }
         }
     }
@@ -198,12 +193,9 @@ internal class ReaderViewModel(
     }
 }
 
-private suspend fun <T> neighbour(find: suspend () -> T?): T? = try {
+private suspend fun <T> neighbour(find: suspend () -> T?): T? = runCatchingExceptions {
     find()
-} catch (e: CancellationException) {
-    throw e
-} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-    // why: the failure is reported, never fatal here; CancellationException is rethrown above
+}.getOrElse { e ->
     println("(tyba.reader) chapter lookup failed: ${e.errorText()}")
     null
 }

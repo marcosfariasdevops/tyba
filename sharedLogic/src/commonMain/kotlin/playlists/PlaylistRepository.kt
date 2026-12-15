@@ -5,6 +5,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
@@ -305,13 +306,11 @@ internal class RoomPlaylistRepository(
     override suspend fun resolvePlaylistLink(url: String): Pair<String, PlaylistRef>? {
         val link = url.trim()
         if (link.isEmpty()) return null
-        var failure: Exception? = null
+        var failure: Throwable? = null
         for (ext in db.extensions().observeInstalled().first()) {
-            try {
+            runCatchingExceptions {
                 sourceCalls.callSourceOrNull(ext.id) { rt -> rt.resolvePlaylist(link)?.let { return ext.id to it } }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            }.onFailure { e ->
                 // why: the extension knew the link but the playlist failed (private, deleted); its reason beats "no extension knows it"
                 failure = e
             }

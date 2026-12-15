@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SettingsDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
@@ -27,7 +28,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -186,13 +186,10 @@ public class RoomBrowseRepository(
         targets.map { (s, c) ->
             async {
                 val (ext, sid) = parseSourceKey(s)
-                try {
+                runCatchingExceptions {
                     val page = search(ext, query, c, sid)
                     SourceResult(s, ext, sid, page.items, page.nextCursor, null)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                    // why: the failure is reported, never fatal here; CancellationException is rethrown above
+                }.getOrElse { e ->
                     SourceResult(s, ext, sid, emptyList(), null, e.errorText())
                 }
             }

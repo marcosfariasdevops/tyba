@@ -85,6 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
@@ -201,7 +202,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -695,12 +695,9 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
     // why: the entries load once per series; a new loader lambda must not load them again
     val currentLoad by rememberUpdatedState(loadChapters)
     val loaded by produceState<Result<List<SeriesChapter>>?>(null, seriesId) {
-        value = try {
+        value = runCatchingExceptions {
             Result.success(currentLoad())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             Result.failure(e)
         }
     }

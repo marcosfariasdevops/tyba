@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TRANSCRIPTS_DIR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -258,14 +259,8 @@ public class RoomStreamRepository(
         return PodcastExtras(chapters, vtt)
     }
 
-    private suspend fun fetchText(url: String): String? = try {
-        http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString()
-    } catch (e: CancellationException) {
-        // why: a cancelled caller must stop, not get null extras back
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-        null
-    }
+    // why: a podcast feed's chapters and transcript are optional, so what an outsider's server or file throws leaves them out
+    private suspend fun fetchText(url: String): String? = runCatchingExceptions { http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString() }.getOrNull()
 
     /**
      * Asks [rt] for its place in audiobook [item] and adopts it when newer ([HistoryRepository.adoptProgress]). A failure or a slow answer is
@@ -273,14 +268,11 @@ public class RoomStreamRepository(
      */
     internal suspend fun pullProgress(rt: ExtensionRuntime, item: PlayItem, parts: List<Part>, dispatcher: CoroutineDispatcher = Dispatchers.Default) {
         if (item.type != ContentType.AUDIOBOOK || parts.isEmpty()) return
-        try {
+        runCatchingExceptions {
             // why: on a real dispatcher, so the timeout is real time also under runTest's virtual clock, as in the runtime's own calls
             val remote = withContext(dispatcher) { withTimeoutOrNull(PULL_TIMEOUT_MILLIS) { if (rt.hasProgress()) rt.progress(item.itemId) else null } } ?: return
             history.adoptProgress(item, parts, remote)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.onFailure { e ->
             println("(tyba.audiobook) progress of ${item.itemId} failed: ${e.errorText()}")
         }
     }
@@ -560,11 +552,9 @@ public class RoomStreamRepository(
         val book = localAudiobook(item.source, item.itemId) ?: return null
         val parts = book.detail.parts
         if (part == null) {
-            try {
+            runCatchingExceptions {
                 sourceCalls.callSourceOrNull(item.source, item.sourceId) { pullProgress(it, item, parts) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            }.onFailure { e ->
                 // why: offline the source is often unreachable; the book plays from disk at the local place
                 println("(tyba.audiobook) progress of ${item.itemId} failed: ${e.errorText()}")
             }

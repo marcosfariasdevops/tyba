@@ -4,6 +4,7 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CreatorCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -441,7 +442,7 @@ internal class RoomGroupRepository(
                 val pending = if (channels) ofSource.filter { it.category == null && (!heavy || (it.lastRefreshMillis != null && !it.failed)) } else emptyList()
                 val items = if (videos) db.feed().uncategorized(source, clock() - VIDEO_WINDOW_MILLIS, VIDEO_BATCH) else emptyList()
                 if (pending.isEmpty() && items.isEmpty()) continue
-                try {
+                runCatchingContained {
                     sourceCalls.callSourceOrNull(source) { rt ->
                         var failures = 0
                         for (sub in pending) {
@@ -463,9 +464,7 @@ internal class RoomGroupRepository(
                             }
                         }
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                }.onFailure { e ->
                     // why: a background pass must not fail its caller; the error log keeps the cause for the user to export
                     CrashReports.error("auto-category", e)
                 }
