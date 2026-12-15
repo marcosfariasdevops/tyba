@@ -4,12 +4,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.coreUiModule
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemDialogsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.downloadsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.extensionModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.feedModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.itemDialogsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.libraryModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.mediaLinkModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.mihonModule

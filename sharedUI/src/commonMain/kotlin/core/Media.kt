@@ -173,6 +173,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ThumbnailVariantsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

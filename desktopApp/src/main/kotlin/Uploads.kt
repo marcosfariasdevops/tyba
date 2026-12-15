@@ -11,8 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NEW_UPLOADS_SHOWN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.newUploadsSummary
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.openActionLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.openActionLabel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
