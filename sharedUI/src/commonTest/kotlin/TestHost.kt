@@ -389,21 +389,21 @@ internal fun TestHost(
 }
 
 /**
- * [androidx.compose.ui.test.v2.runComposeUiTest] with a Main dispatcher: `Dispatchers.setMain(Dispatchers.Unconfined)` before the test.
+ * [androidx.compose.ui.test.v2.runComposeUiTest] with a Main dispatcher: `Dispatchers.setMain(main)` before the test, [main] being `Dispatchers.Unconfined` unless a test passes another.
  * `collectAsStateWithLifecycle` collects on `Dispatchers.Main.immediate`, and the tests exclude `kotlinx-coroutines-swing`, so without a Main a screen
  * test fails. Work runs inline on the calling thread and `delay` keeps real time. Main stays set after the test, so a coroutine that finishes late still finds it;
  * a ViewModel test sets and resets Main itself. A test that sets Main itself around a screen uses the library's `runComposeUiTest`.
  */
 // why: the public kotlinx-coroutines-test API; a JUnit extension would not reach the JVM run, which is on JUnit 4 (kotlin-test-junit through :testing), and a ServiceLoader factory rests on coroutines internals
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
-internal fun runComposeUiTest(block: suspend ComposeUiTest.() -> Unit) {
-    Dispatchers.setMain(Dispatchers.Unconfined)
+internal fun runComposeUiTest(main: CoroutineDispatcher = Dispatchers.Unconfined, block: suspend ComposeUiTest.() -> Unit) {
+    Dispatchers.setMain(main)
     runV2ComposeUiTest(block = block)
 }
 
 /** [androidx.compose.ui.test.v2.runDesktopComposeUiTest] of a [width] by [height] pixel window, with the Main dispatcher of [runComposeUiTest]. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
-internal fun runDesktopComposeUiTest(width: Int = 1024, height: Int = 768, block: suspend DesktopComposeUiTest.() -> Unit) {
-    Dispatchers.setMain(Dispatchers.Unconfined)
+internal fun runDesktopComposeUiTest(width: Int = 1024, height: Int = 768, main: CoroutineDispatcher = Dispatchers.Unconfined, block: suspend DesktopComposeUiTest.() -> Unit) {
+    Dispatchers.setMain(main)
     runV2DesktopComposeUiTest(width, height, block = block)
 }
