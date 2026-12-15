@@ -22,7 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.ShortcutsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -61,7 +61,7 @@ class ShortcutsSettingsTest {
         assertFalse(Setting.shortcutsResetAll.shownOn(desktop = false))
     }
 
-    @Test fun theAddBoxIsAButtonWithAFullTouchTarget() = runDesktopComposeUiTest(1100, 900) {
+    @Test fun theAddBoxIsAButtonWithAFullTouchTarget() = runComposeUiTest(1100, 900) {
         show(testGraph())
         onNodeWithTag("key-add-Quit").performScrollTo()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
@@ -69,7 +69,7 @@ class ShortcutsSettingsTest {
             .assertWidthIsAtLeast(48.dp)
     }
 
-    @Test fun listsEveryActionUnderItsGroupWithItsKeys() = runDesktopComposeUiTest(1100, 900) {
+    @Test fun listsEveryActionUnderItsGroupWithItsKeys() = runComposeUiTest(1100, 900) {
         show(testGraph())
         // why: "App" and "Playback" are also category names in the side list, so a heading is found by being among the matches
         for (name in listOf("App", "Navigation", "Windows", "Playback", "Seeking", "View")) check(onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()) { name }
@@ -78,7 +78,7 @@ class ShortcutsSettingsTest {
         onNodeWithText("Reset all shortcuts").assertExists()
     }
 
-    @Test fun recordingAKeyReplacesItAndTheRowCanBeReset() = runDesktopComposeUiTest(1100, 900) {
+    @Test fun recordingAKeyReplacesItAndTheRowCanBeReset() = runComposeUiTest(1100, 900) {
         val graph = testGraph()
         show(graph)
         record("key-Quit-0")
@@ -89,7 +89,7 @@ class ShortcutsSettingsTest {
         waitUntil { graph.keymap() == Keymap.Default }
     }
 
-    @Test fun escCancelsAndBackspaceRemovesTheKey() = runDesktopComposeUiTest(1100, 900) {
+    @Test fun escCancelsAndBackspaceRemovesTheKey() = runComposeUiTest(1100, 900) {
         val graph = testGraph()
         show(graph)
         record("key-ToggleMute-0")
@@ -101,7 +101,7 @@ class ShortcutsSettingsTest {
         waitUntil { graph.keymap().keys(Shortcut.ToggleMute).isEmpty() }
     }
 
-    @Test fun plusAddsASecondKey() = runDesktopComposeUiTest(1100, 900) {
+    @Test fun plusAddsASecondKey() = runComposeUiTest(1100, 900) {
         val graph = testGraph()
         show(graph)
         record("key-add-ToggleMute")
@@ -109,7 +109,7 @@ class ShortcutsSettingsTest {
         waitUntil { graph.keymap().keys(Shortcut.ToggleMute) == listOf(KeyCombo("m"), KeyCombo("n")) }
     }
 
-    @Test fun aKeyInUseNamesItsOwnerAndReplaceMovesIt() = runDesktopComposeUiTest(1100, 900) {
+    @Test fun aKeyInUseNamesItsOwnerAndReplaceMovesIt() = runComposeUiTest(1100, 900) {
         val graph = testGraph()
         show(graph)
         record("key-add-GoFeed")
@@ -122,7 +122,7 @@ class ShortcutsSettingsTest {
         assertEquals(listOf(KeyCombo("1", ctrl = true), KeyCombo("q", ctrl = true)), graph.keymap().keys(Shortcut.GoFeed))
     }
 
-    @Test fun aFixedKeyCannotBeTakenAndAnAppActionNeedsAModifier() = runDesktopComposeUiTest(1100, 900) {
+    @Test fun aFixedKeyCannotBeTakenAndAnAppActionNeedsAModifier() = runComposeUiTest(1100, 900) {
         val graph = testGraph()
         show(graph)
         record("key-add-ToggleMute")
@@ -136,7 +136,7 @@ class ShortcutsSettingsTest {
         assertEquals(Keymap.Default, graph.keymap())
     }
 
-    @Test fun theHelpDialogShowsTheKeysInEffect() = runDesktopComposeUiTest(1000, 900) {
+    @Test fun theHelpDialogShowsTheKeysInEffect() = runComposeUiTest(1000, 900) {
         val moved = Keymap.Default.replace(Shortcut.Quit, 0, KeyCombo("x", ctrl = true))
         setContent { TestHost(testGraph(), desktop = true) { ShortcutsDialog(moved) {} } }
         waitForIdle()
