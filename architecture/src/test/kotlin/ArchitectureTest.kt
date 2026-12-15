@@ -320,4 +320,14 @@ class ArchitectureTest {
             .map { (f, _) -> "${f.moduleName}: ${f.name}" }
         assertNone("call the wrapper of sharedUI's TestHost, or set Main yourself with setMain and resetMain", found)
     }
+
+    // why: #1073, the Android host runs sharedUI's commonTest on Robolectric, which a class gets through UiTest's runner (JUnit 4 inherits
+    // @RunWith); a screen test without it fails there only, with a framework class that is not mocked or a missing Android actual
+    @Test fun sharedUiScreenTestsExtendUiTest() {
+        val composes = Regex("""\brunComposeUiTest\b""")
+        val tests = project.classes().filter { "/sharedUI/src/commonTest/" in it.path && !it.path.endsWith("/TestHost.kt") && composes.containsMatchIn(commentsAndStrings.replace(it.text, " ")) }
+        assertTrue(tests.size > 100, "found only ${tests.size} screen test classes: is the source path right?")
+        val found = tests.filter { c -> c.parents().none { it.name == "UiTest" } }.map { "${it.containingFile.name}: ${it.name}" }
+        assertNone("extend UiTest (sharedUI's TestHost), so the Android host runs the screen test on Robolectric", found)
+    }
 }
