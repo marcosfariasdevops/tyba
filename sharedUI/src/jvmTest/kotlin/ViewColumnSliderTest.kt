@@ -12,10 +12,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view

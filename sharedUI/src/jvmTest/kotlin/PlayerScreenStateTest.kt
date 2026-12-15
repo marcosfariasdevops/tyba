@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController

@@ -16,11 +16,11 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CropBordersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GrayscalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDim
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDimPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref

@@ -9,9 +9,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionIntensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionType
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrectionType
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.corrected

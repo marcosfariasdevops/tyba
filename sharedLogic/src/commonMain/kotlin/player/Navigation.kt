@@ -4,10 +4,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository

@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.restoreRemovedDownload
@@ -23,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview

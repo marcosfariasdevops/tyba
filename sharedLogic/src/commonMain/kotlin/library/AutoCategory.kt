@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.WriteBatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
@@ -9,6 +10,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.newCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 
 public const val AUTO_CATEGORY_SETTING: String = "groups.autoCategory"
 public const val VIDEO_CATEGORY_SETTING: String = "feed.videoCategories"

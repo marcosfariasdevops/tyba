@@ -1,5 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
+
 /** Settings › Updates › Notifications: tell the user about new uploads from subscriptions; the app also checks for them in the background. */
 public val NewUploadsPref: Pref<Boolean> = boolPref("notify.newUploads", PrefScope.SYNCED, false)
 

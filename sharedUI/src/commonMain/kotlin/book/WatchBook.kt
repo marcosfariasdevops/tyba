@@ -30,7 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.offsetOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.pageOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.positionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.screenOfPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness

@@ -31,7 +31,7 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dearrow_title

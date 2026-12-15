@@ -12,7 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import kotlinx.coroutines.flow.Flow
 
 /** A saved spot inside an item. The item's display fields travel with it, so the Library lists it without the feed. */

@@ -6,9 +6,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 
 /** The queue as the player's panels show it (docs/player.md): its [entries], and what a panel does to them. */
 internal class PlayerQueue(

@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.lruMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
+
 public const val SEARCH_CACHE_TTL_MILLIS: Long = 10 * 60 * 1000L
 
 /** Result lists kept per (query, source), and merges kept; the ones used last stay (#134). */

@@ -7,6 +7,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagsText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone

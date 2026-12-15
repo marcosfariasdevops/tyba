@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageLabel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PageLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

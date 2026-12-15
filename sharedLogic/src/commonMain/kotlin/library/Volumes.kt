@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 
 /** What kind of volume a [Volume] is. */
 public enum class VolumeKind { SOURCE, NUMBERED, BLOCK, CUSTOM, LOOSE }

@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.UpNext
 import kotlinx.coroutines.flow.Flow
 
 /** Autoload and up next (docs/ui.md): whether a list pulls its next page by itself, and the related items the player lists next, less the hidden ones. */

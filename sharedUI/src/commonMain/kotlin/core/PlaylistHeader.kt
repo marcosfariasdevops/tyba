@@ -30,9 +30,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.Mosaic
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction as ItemOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
 internal enum class HeaderButtonStyle { PRIMARY, TONAL, OUTLINED }
 

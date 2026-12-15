@@ -35,11 +35,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.OpensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.opensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BOOKMARK_NOTE_MAX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookPercent
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatTime

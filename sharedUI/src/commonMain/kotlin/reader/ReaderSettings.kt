@@ -36,6 +36,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CropBordersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FirstPageAlonePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GrayscalePref
@@ -49,8 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
@@ -59,7 +59,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
@@ -68,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReadingModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop

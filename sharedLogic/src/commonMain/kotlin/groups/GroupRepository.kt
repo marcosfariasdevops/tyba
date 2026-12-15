@@ -32,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HEAVY_CATEGORY_PAUSE_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenCategoriesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScopeChoices
@@ -48,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberUrlId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

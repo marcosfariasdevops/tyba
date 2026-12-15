@@ -11,7 +11,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TEXT
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
@@ -20,8 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSettin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseCatalog
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CATALOG_LOADS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CATALOG_LOADS_PER_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeSetupError

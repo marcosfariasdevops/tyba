@@ -39,7 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ARCHIVE_LENGTH_STOPS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing

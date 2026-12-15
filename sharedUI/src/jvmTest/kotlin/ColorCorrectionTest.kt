@@ -5,8 +5,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionIntensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionType
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaHighContrast

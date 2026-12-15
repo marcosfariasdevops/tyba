@@ -1,19 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Measure
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hasDuration
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.measure
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seeksByTime
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Measure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.OpensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.archivable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.hasDuration
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.measure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.opensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.portraitArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.resumes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.seeksByTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.squareArt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

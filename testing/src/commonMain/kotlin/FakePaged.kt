@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.testing
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A [PagedList] whose state a test sets directly; [nearEnds] counts the calls to [nearEnd]. */

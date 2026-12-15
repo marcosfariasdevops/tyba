@@ -2,7 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyNow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.last24h
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
@@ -18,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AVATAR_CONCURRENCY
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelSignals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_PAGE
@@ -35,11 +38,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOverview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UNWATCHED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.heavyNow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.last24h
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextCheckAt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.planRound
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storeDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException

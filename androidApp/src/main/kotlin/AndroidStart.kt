@@ -9,7 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.notify.isCharging
 import io.gitlab.marcosfariasdev.tyba.reach.Reachable
 import io.gitlab.marcosfariasdev.tyba.reach.SyncNetworkMonitor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackMetered
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.trackMetered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.startAppNetwork

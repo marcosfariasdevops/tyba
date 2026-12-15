@@ -1,17 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheWindow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReuseHeadersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheWindow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Cached
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isFresh
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import kotlinx.coroutines.CancellationException

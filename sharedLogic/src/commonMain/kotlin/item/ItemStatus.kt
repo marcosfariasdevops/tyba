@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.item
 
 /** What every list shows on an item: watched (finished), the watch progress bar, the downloaded badge. */
 public data class ItemStatus(val watched: Boolean = false, val progress: Float? = null, val downloaded: Boolean = false) {

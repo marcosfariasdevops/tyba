@@ -3,7 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Appearance
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.thumbnailQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.thumbnailQualityNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -13,11 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentGateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.DeArrowConfig
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Appearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.appearance
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thumbnailQuality
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thumbnailQualityNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchorPref

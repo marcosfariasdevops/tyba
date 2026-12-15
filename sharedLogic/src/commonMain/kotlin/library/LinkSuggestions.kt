@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.hasDuration
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
 
 /** Names this similar or more (edit distance over the longer length) are the same channel name (docs/library.md). */
