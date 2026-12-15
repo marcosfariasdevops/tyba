@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
@@ -17,7 +18,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import okio.Path.Companion.toOkioPath
 import org.koin.dsl.koinApplication
@@ -40,7 +40,7 @@ class RepositoryModuleTest {
                         single(BooksDir) { dir.resolve("books").toOkioPath() }
                         single { SyncHost() }
                         single<SyncSockets> { JsseSyncSockets() }
-                        single<LoopbackRedirects> { SocketLoopbackRedirects(Dispatchers.IO) }
+                        single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
                     },
             )
         }.koin

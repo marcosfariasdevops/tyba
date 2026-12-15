@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -20,7 +19,7 @@ class LoopbackRedirectTest {
     @AfterTest
     fun closeThreads() = threads.close()
 
-    private fun open(): LoopbackRedirect = SocketLoopbackRedirects(Dispatchers.IO).open(port = 0)
+    private fun open(): LoopbackRedirect = SocketLoopbackRedirects(threads.dispatcher).open(port = 0)
 
     private suspend fun get(port: Int, path: String): Pair<Int, String> = withContext(threads.dispatcher) {
         val c = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection

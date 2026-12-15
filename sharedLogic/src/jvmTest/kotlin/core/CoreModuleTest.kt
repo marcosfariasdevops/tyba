@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
@@ -106,7 +105,7 @@ class CoreModuleTest {
                         single(BooksDir) { dir.resolve("books").toOkioPath() }
                         single { SyncHost() }
                         single<SyncSockets> { JsseSyncSockets() }
-                        single<LoopbackRedirects> { SocketLoopbackRedirects(Dispatchers.IO) }
+                        single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
                     },
             )
         }.koin
