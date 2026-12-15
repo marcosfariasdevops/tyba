@@ -3,9 +3,9 @@
 # answer: skip (docs other than ADRs, READMEs, string resources whose placeholders stay the same), light (agent rules, skills, dev
 # machine scripts, tests only), standard (code, and any path it does not know) or deep (decisions, formats, build, gate and release
 # setup, security). The highest tier of any path wins. A string resource whose placeholders change counts as code, since a wrong
-# placeholder crashes the app at run time. A packaging file whose changed lines are only release entries or translated text (the
-# metainfo's <release> and xml:lang lines, the desktop file's Name[ll]= lines) is skip, and a root gradle.properties that changes
-# only version= is light, so a release or a translation is not deep (#1082); any other line of those files keeps them deep.
+# placeholder crashes the app at run time. A packaging file whose changed lines are only release notes or translated text (the
+# metainfo's <release> entries, description text and xml:lang lines, the desktop file's Name[ll]= lines) is skip, so a translation
+# or hand-written release notes are not deep (#1082); any other line of those files, or a tag left unclosed, keeps them deep.
 # Prints three lines: tier=<tier>, agent=<the reviewer agent to run, empty for skip> and reason=<the deciding path>: <why>. A diff it
 # cannot read (colour, a quoted path or one with a space, no diff header, an empty pull request diff) counts as code.
 # Usage: sh scripts/dev/review-tier.sh [--label <n>] <git range> | -   (-: a unified diff on stdin)
@@ -41,7 +41,7 @@ else
 fi
 
 # The paths of the diff, both sides of a rename, then the string resources whose placeholders changed, marked "placeholders <path>",
-# the packaging files and root gradle.properties whose changed lines are all harmless (above), marked "harmless <path>", and
+# the packaging files whose changed lines are all harmless (above), marked "harmless <path>", and
 # "unreadable" for a diff it cannot read. A string's placeholders are compared by its name, and a new string with a placeholder
 # counts as a change, since its index may point past the arguments; plural items, which have no name, by the multiset of each
 # file's removed and added items.
@@ -58,14 +58,13 @@ paths=$(printf '%s\n' "$diff" | awk '
     /[^ \t]/ { text = 1 }
     /^diff --git / {
         headers = 1
-        if (NF != 4 || $3 !~ /^a\// || $4 !~ /^b\// || index($0, "\"")) { unreadable = 1; file = ""; strings = 0; next }
+        if (NF != 4 || $3 !~ /^a\// || $4 !~ /^b\// || index($0, "\"")) { unreadable = 1; file = ""; strings = 0; kind = ""; next }
         a = substr($3, 3); b = substr($4, 3)
         print a; if (b != a) print b
         file = b; strings = (file ~ /\/values[^\/]*\/strings[^\/]*\.xml$/)
         kind = ""
         if (a == b && file ~ /^packaging\/.*\.metainfo\.xml$/) kind = "metainfo"
         else if (a == b && file ~ /^packaging\/.*\.desktop$/) kind = "desktop"
-        else if (a == b && file == "gradle.properties") kind = "properties"
         next
     }
     /^(---|\+\+\+) / { next }
@@ -73,14 +72,25 @@ paths=$(printf '%s\n' "$diff" | awk '
         line = substr($0, 2); changed[file] = 1
         if (line ~ /^[ \t]*$/) next
         if (kind == "metainfo") {
-            # why: release entries and text only; a tag with any other name (launchable, url, content_rating, provides) stays deep
-            if (line ~ /^[ \t]*<\/?releases>[ \t]*$/ || line ~ /^[ \t]*<release( [^<>]*)?\/?>[ \t]*$/ || line ~ /^[ \t]*<\/release>[ \t]*$/) next
-            if (line ~ /^[ \t]*<\/?(description|ul|ol)( xml:lang="[^"<>]*")?>[ \t]*$/) next
+            # why: release entries and text only; a tag with any other name (releases, launchable, url, content_rating, provides)
+            # stays deep. A block tag on its own line must open and close on the same side of the diff (END), so a lone
+            # </description> or a removed <description> that leaves its text outside it is not skip
+            if (line ~ /^[ \t]*<release [^<>]*\/>[ \t]*$/) next
+            if (line ~ /^[ \t]*<(release [^<>]*|(description|ul|ol)( xml:lang="[^"<>]*")?)>[ \t]*$/) {
+                t = line; sub(/^[ \t]*</, "", t); sub(/[ >].*/, "", t)
+                depth[file, substr($0, 1, 1), t]++
+                next
+            }
+            if (line ~ /^[ \t]*<\/(release|description|ul|ol)>[ \t]*$/) {
+                t = line; sub(/^[ \t]*<\//, "", t); sub(/>.*/, "", t)
+                if (--depth[file, substr($0, 1, 1), t] < 0) unsafe[file] = 1
+                next
+            }
             if (line ~ /^[ \t]*<(p|li)( xml:lang="[^"<>]*")?>[^<>]*<\/(p|li)>[ \t]*$/) next
             if (line ~ /^[ \t]*<(name|summary|developer_name|caption|keyword) xml:lang="[^"<>]*">[^<>]*<\/(name|summary|developer_name|caption|keyword)>[ \t]*$/) next
         } else if (kind == "desktop") {
             if (line ~ /^(Name|GenericName|Comment|Keywords)\[[A-Za-z_@.]+\]=/) next
-        } else if (line ~ /^version=[0-9A-Za-z.+-]+$/) next
+        }
         unsafe[file] = 1
         next
     }
@@ -100,6 +110,7 @@ paths=$(printf '%s\n' "$diff" | awk '
         for (f in olditems) if (holders(olditems[f]) != holders(newitems[f])) bad[f] = 1
         for (f in newitems) if (holders(olditems[f]) != holders(newitems[f])) bad[f] = 1
         for (f in bad) print "placeholders " f
+        for (key in depth) if (depth[key] != 0) { split(key, k, SUBSEP); unsafe[k[1]] = 1 }
         for (f in changed) if (!(f in unsafe)) print "harmless " f
     }')
 
@@ -110,9 +121,7 @@ harmless=$(printf '%s\n' "$paths" | sed -n 's/^harmless //p')
 tier_of() {
     case " $(printf '%s' "$placeholders" | tr '\n' ' ') " in *" $1 "*) echo "2 standard a string's placeholders changed"; return ;; esac
     case " $(printf '%s' "$harmless" | tr '\n' ' ') " in
-        *" $1 "*)
-            if [ "$1" = gradle.properties ]; then echo "1 light the release version"; else echo "0 skip release entries or translations"; fi
-            return ;;
+        *" $1 "*) echo "0 skip release notes or translations"; return ;;
     esac
     case $1 in
         docs/adr/*) echo "3 deep a decision (ADR)" ;;
