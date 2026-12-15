@@ -6,13 +6,13 @@
 # placeholder crashes the app at run time. A packaging file whose changed lines are only release notes or translated text (the
 # metainfo's <release> entries, description text and xml:lang lines, the desktop file's Name[ll]= lines) is skip, so a translation
 # or hand-written release notes are not deep (#1082); any other line of those files, or a tag left open, keeps them deep. Below
-# deep, by what changed (#1088): a migration test is a test; a file moved with no change adds no tier unless one of its paths is deep;
+# deep, by what changed (#1088): a migration test is a test; a file moved with no change is light unless one of its paths is deep;
 # a module build file whose changed lines are only dependency declarations is code; an edit to an existing ADR outside its decision
 # section and status line is code (git's markdown diff driver names the heading each hunk sits under; without one it stays deep).
 # Prints tier=<tier>, agent=<the reviewer agent to run now, empty for skip>, reason=<the deciding path>: <why> and review=<the tier
-# this round needs>. With --pr, once a review by the pull request's author at its tier or above names commit <c> on the branch, the
-# round reviews only what changed since: review= is the tier of <c>..head, at least light and at most the pull request's tier, and
-# since=<c> follows. A diff it cannot read (colour, a quoted path or one with a space, no diff header, an empty pull request diff)
+# this round needs>. With --pr, once a verdict by the pull request's author at its tier or above names commit <c> on the branch
+# ("..., tier <t>, commit <c>"), the round reviews only what changed since in the files the pull request changes: review= is that
+# tier, at least light and at most the pull request's tier, and since=<c> follows. A diff it cannot read (colour, a quoted path or one with a space, no diff header, an empty pull request diff)
 # counts as code.
 # Usage: sh scripts/dev/review-tier.sh [--label <n>] <git range> | -   (-: a unified diff on stdin)
 #        sh scripts/dev/review-tier.sh --pr <n> [--head <commit>]   (from git when origin has the pull request's head, else gh pr diff;
@@ -85,12 +85,13 @@ tier_of() {
             return ;;
     esac
     case $1 in
-        */src/*Test/*Migration*.kt | */src/test/*Migration*.kt | *Migration*Test.kt | */src/*Test/*/schemas/* | */src/test/*/schemas/*)
-            echo "1 light tests" ;;
         docs/adr/*) echo "3 deep a decision (ADR)" ;;
         extension-api/*) echo "3 deep the versioned extension API (ADR 0004)" ;;
-        */schemas/*.json | *Migration*.kt) echo "3 deep a Room schema or migration" ;;
         build-logic/* | *build.gradle.kts | settings.gradle.kts | gradle/* | gradle.properties | .editorconfig) echo "3 deep the build setup" ;;
+        # why: after the deep directories, so a migration test in build-logic or the extension API stays deep
+        */src/*Test/*Migration*.kt | */src/test/*Migration*.kt | *Migration*Test.kt | */src/*Test/*/schemas/* | */src/test/*/schemas/*)
+            echo "1 light tests" ;;
+        */schemas/*.json | *Migration*.kt) echo "3 deep a Room schema or migration" ;;
         .github/workflows/* | .github/actions/* | scripts/ci/* | scripts/check/* | scripts/hooks/* | config/* | .gitleaks.toml) echo "3 deep the gate" ;;
         # why: the release workflow runs these with the signing secrets and a token that writes the release
         scripts/release/* | scripts/package/*) echo "3 deep the release and packaging scripts" ;;
@@ -148,6 +149,7 @@ classify() {
         /^diff --git / {
             headers = 1
             flush()
+            pure = 0
             if (NF != 4 || $3 !~ /^a\// || $4 !~ /^b\// || index($0, "\"")) { unreadable = 1; file = ""; strings = 0; kind = ""; next }
             a = substr($3, 3); b = substr($4, 3)
             pa = a; pb = b
@@ -155,7 +157,7 @@ classify() {
             kind = ""
             if (a == b && file ~ /^packaging\/.*\.metainfo\.xml$/) kind = "metainfo"
             else if (a == b && file ~ /^packaging\/.*\.desktop$/) kind = "desktop"
-            else if (a == b && file ~ /\/build\.gradle\.kts$/ && file !~ /^build-logic\//) kind = "dependencies"
+            else if (a == b && file ~ /\/build\.gradle\.kts$/ && file !~ /^(build-logic|extension-api)\//) kind = "dependencies"
             else if (a == b && file ~ /^docs\/adr\/[^\/]*\.md$/) kind = "adr"
             section = ""
             next
@@ -240,9 +242,10 @@ classify() {
         consider "$path" $(tier_of "$path")
     done
     for path in $(printf '%s\n' "$paths" | sed -n 's/^moved //p'); do
-        # why: a move changes nothing that runs, except where the place itself is what counts (a workflow, a hook, the build)
+        # why: a move with no change is light, since where a resource or a source set file sits can still change what ships, and deep
+        # where the place itself is the setup (a workflow, a hook, the build)
         found=$(tier_of "$path")
-        [ "${found%% *}" = 3 ] || found="0 skip a move with no change"
+        [ "${found%% *}" = 3 ] || found="1 light a move with no change"
         # shellcheck disable=SC2086 # the rank, the tier and the reason as words
         consider "$path" $found
     done
@@ -263,20 +266,27 @@ review=$tier
 since=''
 if [ -n "$head" ] && [ "$tier" != skip ]; then
     # why: the last review by the author's account (the reviewer posts as that account) at the pull request's tier or above covers
-    # everything up to its commit, so this round needs only the tier of what came after it
-    reviewed=$(printf '%s' "$info" | jq -r '.author.login as $me | .reviews[]? | select(.author.login == $me)
+    # everything up to the commit its verdict line names, so this round needs only the tier of what came after it. The commit GitHub
+    # attaches to a review is the head when it was posted, which a push during the review moves past what the reviewer read, so a
+    # verdict that names no commit anchors nothing
+    reviewed=$(printf '%s' "$info" | jq -r '.author.login as $me | .reviews[]? | select(.author.login == $me and .state != "DISMISSED")
         | (.body | split("\n")[0]) as $v | select($v | startswith("Verdict: "))
-        | "\(.commit.oid) \([$v | scan("tier ([a-z]+)")] | .[0][0] // "standard")"' 2> /dev/null) || reviewed=''
+        | ([$v | scan("commit ([0-9a-f]{7,40})")] | .[0][0]) as $c | select($c != null)
+        | "\($c) \([$v | scan("tier ([a-z]+)")] | .[0][0] // "standard")"' 2> /dev/null) || reviewed=''
     # shellcheck disable=SC2086 # commit and tier pairs, as words
     set -- $reviewed
     while [ $# -ge 2 ]; do
         [ "$(rank_of "$2")" -lt "$rank" ] || since=$1
         shift 2
     done
-    if [ -n "$since" ] && [ "$(git rev-parse -q --verify "$since^{commit}" 2> /dev/null)" != "$head" ] &&
-        git merge-base --is-ancestor "$since" "$head" 2> /dev/null; then
+    [ -z "$since" ] || since=$(git rev-parse -q --verify "$since^{commit}" 2> /dev/null) || since=''
+    if [ -n "$since" ] && [ "$since" != "$head" ] && git merge-base --is-ancestor "$since" "$head" 2> /dev/null; then
         full=$rank full_tier=$tier full_reason=$reason
-        diff=$(git_diff "$since" "$head")
+        # why: only the paths the pull request changes, so a merge of its base after the review brings in no one else's change
+        mine=$(printf '%s\n' "$paths" | sed -e '/^placeholders /d' -e '/^harmless /d' -e '/^unreadable$/d' -e 's/^moved //' | sort -u)
+        diff=''
+        # shellcheck disable=SC2086 # one path per word; a path with a space makes the diff unreadable above, so none reaches here
+        [ -z "$mine" ] || diff=$(GIT_LITERAL_PATHSPECS=1 git_diff "$since" "$head" -- $mine)
         classify
         [ "$rank" -ge 1 ] || rank=1
         [ "$rank" -le "$full" ] || rank=$full

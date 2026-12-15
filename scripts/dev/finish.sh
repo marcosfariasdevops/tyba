@@ -137,6 +137,16 @@ if [ "$state" = OPEN ]; then
     since=$(printf '%s\n' "$out" | sed -n 's/^since=/, the change since /p')
     case $verdict in
         "Verdict: approve"*)
+            # why: GitHub attaches a review to the head when it is posted, so a push during the review would carry the approval to
+            # code the reviewer never read; the commit the verdict names must be the head (#1088)
+            named=$(printf '%s' "$verdict" | sed -n 's/.*commit \([0-9a-f]\{7,40\}\).*/\1/p')
+            case $(printf '%s' "$json" | jq -r .headRefOid) in
+                "$named"*) ;;
+                *)
+                    echo "finish.sh: #$pr was approved at commit $named, not at its head; review the head again" >&2
+                    exit 1
+                    ;;
+            esac
             # why: a verdict without a tier predates the tiers, when every review was a standard one
             reviewed=$(printf '%s' "$verdict" | sed -n 's/.*tier \([a-z]*\).*/\1/p')
             if [ "$(rank "${reviewed:-standard}")" -lt "$(rank "$need")" ]; then
