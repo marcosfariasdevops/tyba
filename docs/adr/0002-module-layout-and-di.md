@@ -7,26 +7,27 @@ AGP 9 no longer lets the KMP plugin share a module with `com.android.application
 
 ## Decision
 - Each entry point is its own module over shared KMP libraries.
-- `commonMain` is platform-neutral and holds no JDK API (`java.*`, `javax.*`). Platform code lives in `androidMain` and `jvmMain` behind `expect`/`actual`; common code uses multiplatform libraries.
-- The default hierarchy template applies, plus one custom group: `jvmSharedMain`, an intermediate source set of the JVM and Android targets (`tyba.kmp.library`), for an `actual` identical on both. A pair that differs stays in `jvmMain` and `androidMain`.
+- `commonMain` is platform-neutral, without JDK APIs (`java.*`, `javax.*`), and uses multiplatform libraries. Following the Kotlin docs, `expect`/`actual` holds small stateless functions; a platform service with state or dependencies is a `commonMain` interface the platform Koin module binds, faked in `testing`. No `expect` types (Room's constructor aside); `ArchitectureTest` checks.
+- The default hierarchy template applies, plus `jvmSharedMain`, the intermediate source set of the JVM and Android targets (`tyba.kmp.library`), for code identical on both; code that differs stays in `jvmMain` and `androidMain`.
 - Directories are relative to the module's base package, not the full package chain.
-- `sharedLogic` and `sharedUI` group code by feature, one package per feature (`history/`, `feed/`, `subscriptions/`) with its models, repository, Koin module, ViewModel and screens; shared code in `core/`, Room entities, DAOs, the database, converters, migrations and views in `database/`; `ArchitectureTest` holds each file there.
+- `sharedLogic` and `sharedUI` have one package per feature (`history/`, `feed/`) with its models, repository, Koin module, ViewModel and screens; shared code goes in `core/`, every Room declaration in `database/`; `ArchitectureTest` checks.
 - Shared Gradle setup lives in `build-logic` convention plugins, so a new module declares one plugin.
 - Data lives in repositories, one per data type: an interface over its Room DAOs, declared in Koin.
-- Koin builds the graph with its DSL, without annotations or KSP: a module per domain in `sharedLogic`, `uiModule` in `sharedUI` (including each feature's module), a platform module per app. Classes take their dependencies as constructor parameters; no facade (the former `Library`) hands out the graph. The entry points call `startKoin`; `App` takes the graph with `koinInject` and each destination its ViewModel with `koinViewModel`, and no other composable reaches the container.
+- Koin builds the graph with its DSL, without annotations or KSP: a module per domain in `sharedLogic`, `uiModule` in `sharedUI`, a platform module per app. Classes take their dependencies as constructor parameters; no facade hands out the graph. `App` takes the graph with `koinInject`, each destination its ViewModel with `koinViewModel`; no other composable reaches the container.
 - Destinations keep state in a multiplatform `ViewModel` with a `SavedStateHandle`.
 
 Modules, packages and conventions: [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 ## Alternatives
-- **Mirror the full package path in directories:** a mechanical move for no compile-time or runtime difference.
-- **Gradle feature modules:** not taken for now: every domain shares one Room `TybaDatabase`, so the gain is build time against a large move. Revisit once the packages are clean.
+- **Mirror the full package path in directories:** a mechanical move with no build or runtime gain.
+- **Gradle feature modules:** not taken for now: every domain shares one Room `TybaDatabase`, so the gain is build time against a large move.
 - **A hand-built graph:** it ran through `App`'s parameters; ViewModels would need hand-written factories.
+- **`expect` factories for services:** cannot be faked or injected.
 - **Hilt or Koin Annotations:** compile-time checks, but Hilt is Android-only and both need annotation processing.
 
 ## Consequences
-- JDK-backed code needs a multiplatform library or `expect`/`actual` before sharing.
+- JDK-backed code needs a multiplatform library, an `expect` function or a Koin-bound interface before sharing.
 - IDE new-package helpers do not line up with the package.
-- A missing definition fails at runtime; the module tests catch it in CI.
+- A missing definition fails at runtime; the module tests catch it.
 - `App` keeps as parameters only what an Activity or window provides.
 - Nothing persisted depends on package names.
