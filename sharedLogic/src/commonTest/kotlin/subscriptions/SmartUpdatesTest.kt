@@ -1,14 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelSignals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HOUR_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MAX_UNCHECKED_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UNWATCHED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadCadence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Watch

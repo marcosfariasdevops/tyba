@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.updates
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
@@ -9,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateRound
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore

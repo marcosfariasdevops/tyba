@@ -22,8 +22,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog

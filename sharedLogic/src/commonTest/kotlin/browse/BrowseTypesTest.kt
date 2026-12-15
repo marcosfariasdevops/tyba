@@ -3,12 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BROWSE_TYPE_ORDER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelfLabelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem

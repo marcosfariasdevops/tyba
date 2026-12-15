@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem

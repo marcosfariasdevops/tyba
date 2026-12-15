@@ -6,6 +6,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
@@ -21,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Cached
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
@@ -31,16 +36,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideShortsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.candidate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberCreatorIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storeDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem

@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine

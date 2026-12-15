@@ -6,6 +6,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RefreshLease
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper

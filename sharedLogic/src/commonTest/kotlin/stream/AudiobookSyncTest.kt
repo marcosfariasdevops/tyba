@@ -3,15 +3,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeProgressServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.RoomStreamRepository
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.io.encoding.Base64

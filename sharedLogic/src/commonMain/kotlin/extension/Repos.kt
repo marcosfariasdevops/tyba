@@ -2,10 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder

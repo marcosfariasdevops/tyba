@@ -12,14 +12,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeWebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_hint

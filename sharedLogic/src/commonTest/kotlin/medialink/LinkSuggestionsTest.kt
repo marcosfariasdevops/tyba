@@ -2,21 +2,21 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DismissedLinksPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionEvidence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.firstCopies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.forCopy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkPairKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchGroups
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
@@ -27,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.similarNames
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.similarTitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.similarity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceOrder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first

@@ -22,11 +22,11 @@ import coil3.annotation.DelicateCoilApi
 import coil3.request.ImageRequest
 import com.github.takahirom.roborazzi.RoborazziOptions
 import io.github.takahirom.roborazzi.captureRoboImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

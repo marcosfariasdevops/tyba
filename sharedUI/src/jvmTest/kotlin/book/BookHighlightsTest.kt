@@ -19,8 +19,8 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost

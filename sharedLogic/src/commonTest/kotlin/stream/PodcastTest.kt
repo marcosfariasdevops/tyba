@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.stream
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PodcastExtras
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decodeTranscripts

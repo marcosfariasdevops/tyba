@@ -12,10 +12,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibrarySection

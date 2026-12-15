@@ -149,11 +149,11 @@ import coil3.request.transformations
 import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemFeedback

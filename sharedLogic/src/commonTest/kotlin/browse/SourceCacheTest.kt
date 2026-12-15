@@ -5,10 +5,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CACHE_KEEP_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
@@ -18,7 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isFresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.lruMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneCaches
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking

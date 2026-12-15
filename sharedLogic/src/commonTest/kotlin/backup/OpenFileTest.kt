@@ -1,12 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UnlockOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sampleMihonBackup
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph

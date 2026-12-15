@@ -48,7 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity

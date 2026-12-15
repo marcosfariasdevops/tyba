@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_CACHE_TTL_MILLIS

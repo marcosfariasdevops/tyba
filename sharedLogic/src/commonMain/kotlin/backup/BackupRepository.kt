@@ -7,6 +7,18 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
@@ -32,8 +44,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_KDF
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExportRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDomains
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
@@ -42,7 +52,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonMapping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotImported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotImportedReason
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PendingProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ResolvedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
@@ -51,12 +60,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceHosts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.absoluteLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupsToPrune
@@ -70,7 +73,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isEncryptedBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isMihonBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchByHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchByName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeFeedUrl
@@ -83,9 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseOpml
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseTakeout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerScheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerScore

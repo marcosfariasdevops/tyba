@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BACKUP_PASSWORD_MIN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BACKUP_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Backup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WrongBackupPassword
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decryptBackup

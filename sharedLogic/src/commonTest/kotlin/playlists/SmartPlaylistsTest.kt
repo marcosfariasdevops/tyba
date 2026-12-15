@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleCondition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph

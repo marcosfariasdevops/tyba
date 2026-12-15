@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.updates
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdatesDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ParsedFeed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UPDATES_KEEP_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdateRound
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupRounds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped

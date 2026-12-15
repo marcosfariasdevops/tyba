@@ -1,59 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import androidx.room.Dao
-import androidx.room.Entity
-import androidx.room.Query
-import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
-import kotlinx.coroutines.flow.Flow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 
 /** What kind of volume a [Volume] is. */
 public enum class VolumeKind { SOURCE, NUMBERED, BLOCK, CUSTOM, LOOSE }
 
 /** One volume on a comic's shelf. [itemIds] are its chapters' item ids in list order (empty for SOURCE: its chapters are paged per section). */
 public data class Volume(val id: String, val kind: VolumeKind, val title: String?, val number: Int?, val itemIds: List<String>)
-
-/** A volume the user made (docs/library.md), keyed by [source], [seriesId] and [id]. */
-@Entity(tableName = "custom_volumes", primaryKeys = ["source", "seriesId", "id"])
-public data class CustomVolume(
-    val source: String,
-    val seriesId: String,
-    val id: String,
-    val title: String,
-    val position: Int,
-    val fromNumber: Double? = null,
-    val toNumber: Double? = null,
-    /** Chapters moved here by hand; they win over any range. */
-    val itemIds: List<String> = emptyList(),
-    val updatedAtMillis: Long = 0,
-)
-
-@Dao
-public interface CustomVolumeDao {
-    @Query("SELECT * FROM custom_volumes WHERE source = :source AND seriesId = :seriesId ORDER BY position")
-    public fun observe(source: String, seriesId: String): Flow<List<CustomVolume>>
-
-    @Query("SELECT * FROM custom_volumes WHERE source = :source AND seriesId = :seriesId ORDER BY position")
-    public suspend fun list(source: String, seriesId: String): List<CustomVolume>
-
-    @Query("SELECT * FROM custom_volumes")
-    public suspend fun listAll(): List<CustomVolume>
-
-    @Upsert public suspend fun upsert(volume: CustomVolume)
-
-    @Upsert public suspend fun upsertAll(volumes: List<CustomVolume>)
-
-    @Query("DELETE FROM custom_volumes WHERE source = :source AND seriesId = :seriesId AND id = :id")
-    public suspend fun delete(source: String, seriesId: String, id: String)
-
-    @Query("DELETE FROM custom_volumes WHERE source = :source AND seriesId = :seriesId")
-    public suspend fun deleteSeries(source: String, seriesId: String)
-
-    @Query("DELETE FROM custom_volumes")
-    public suspend fun deleteAll()
-}
 
 /** The block size pref: chapters per volume when the source has no volumes. */
 public val VolumeBlockPref: Pref<Int> = Pref("reader.volumeBlock", PrefScope.SYNCED, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in GroupSizeRange } }

@@ -1,27 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import androidx.room.Dao
-import androidx.room.Entity
-import androidx.room.Query
-import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
-import kotlinx.coroutines.flow.Flow
-
-/** Where an [ExternalId] came from (ADR 0006). */
-public enum class ExternalIdOrigin { URL, EXTENSION, USER, SERVICE }
-
-/** An id of a local thing ([localKey]) in another catalogue ([scheme]), such as a series' id on a tracker (ADR 0006). */
-@Entity(tableName = "external_ids", primaryKeys = ["localKey", "scheme"])
-public data class ExternalId(
-    val localKey: String,
-    val scheme: String,
-    val id: String,
-    val origin: ExternalIdOrigin,
-    val confirmed: Boolean,
-    val updatedAtMillis: Long,
-)
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 
 /** The [ExternalId.localKey] of each local thing that can have external ids (ADR 0006). */
 public object LocalKeys {
@@ -72,31 +58,6 @@ public fun externalIdOf(url: String): ExternalRef? {
 /** The first 5 lowercase hex digits of SHA-256 over "scheme:id" (ADR 0006): what a lookup sends instead of the id. */
 public fun hashPrefix(scheme: String, id: String): String = sha256Of("$scheme:$id".encodeToByteArray())
     .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(5)
-
-@Dao
-public interface ExternalIdDao {
-    @Query("SELECT * FROM external_ids WHERE localKey = :localKey ORDER BY scheme")
-    public fun observe(localKey: String): Flow<List<ExternalId>>
-
-    @Query("SELECT * FROM external_ids WHERE localKey = :localKey AND scheme = :scheme")
-    public suspend fun get(localKey: String, scheme: String): ExternalId?
-
-    @Query("SELECT * FROM external_ids WHERE localKey LIKE 'tracked|%'")
-    public fun observeTracked(): Flow<List<ExternalId>>
-
-    @Query("SELECT * FROM external_ids ORDER BY localKey, scheme")
-    public suspend fun list(): List<ExternalId>
-
-    @Upsert public suspend fun put(row: ExternalId)
-
-    @Upsert public suspend fun putAll(rows: List<ExternalId>)
-
-    @Query("DELETE FROM external_ids WHERE localKey = :localKey AND scheme = :scheme")
-    public suspend fun delete(localKey: String, scheme: String)
-
-    @Query("DELETE FROM external_ids")
-    public suspend fun deleteAll()
-}
 
 // why: an automatic id never beats one the user or the service gave, and the extension's own claim beats a guess from the url
 private fun ExternalIdOrigin.rank(): Int = when (this) {

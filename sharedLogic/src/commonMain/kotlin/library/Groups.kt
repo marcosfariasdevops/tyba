@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+
 /** What a group rule can look at (docs/library.md). */
 public enum class RuleField {
     /** The subscription's name; a media link's name is never matched (ADR 0006). */

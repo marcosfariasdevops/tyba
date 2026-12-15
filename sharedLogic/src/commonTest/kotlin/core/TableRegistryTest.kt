@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRole
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.IdPolicy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SyncRole
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TABLES_AT_20
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BackupRole
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.IdPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncRole
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TABLES_AT_20
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -27,7 +27,7 @@ private class SchemaTable(val columns: Map<String, String>, val pk: List<String>
 class TableRegistryTest {
     /** The jvm test task runs in core/. */
     private val dir: File by lazy {
-        File("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase").also {
+        File("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase").also {
             if (!it.isDirectory) fail("schema folder not found at ${it.absolutePath} (working directory ${System.getProperty("user.dir")}, expected core/)")
         }
     }

@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
@@ -10,9 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HEAVY_SUBSCRIPTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HOUR_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HourCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceStats
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.currentImagePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceOnly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.heavyLoad

@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HEAVY_SUBSCRIPTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SOURCE_LIMIT_PREFIX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.heavyNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore

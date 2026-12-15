@@ -17,7 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkNoteDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing

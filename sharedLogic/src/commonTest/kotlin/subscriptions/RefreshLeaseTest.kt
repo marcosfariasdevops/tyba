@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshLease
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RefreshLease
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.leaseAllows
 import kotlin.test.Test

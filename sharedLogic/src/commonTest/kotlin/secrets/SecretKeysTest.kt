@@ -10,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviderCurrentPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.isSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.AllPrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService

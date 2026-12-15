@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_MIHON_INDEX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPath
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decodeMihonBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchByHost
