@@ -68,6 +68,49 @@ is "a release with notes and a changelog" "$(change CHANGELOG.md; add $meta '   
 is "a release line and a Gradle property" "$(add $meta '    <release version="1.0.0" date="2026-12-15" />'; change gradle.properties 'org.gradle.caching=true' 'org.gradle.caching=false')" deep
 is "a metainfo moved" "$(printf 'diff --git a/%s b/packaging/x.metainfo.xml\nrename from %s\nrename to packaging/x.metainfo.xml\n' $meta $meta)" deep
 
+# What changed decides, not only where (#1088): a migration test is a test, a pure move adds no tier unless one of its paths is deep, a
+# module's dependency lines are code, and an ADR edit outside its decision and status is code
+is "a migration test" "$(change sharedLogic/src/commonTest/kotlin/core/MigrationTest.kt)" light
+is "a migration test by its name" "$(change sharedLogic/src/jvmTest/kotlin/a/Migration27To28Test.kt)" light
+is "a schema in test resources" "$(change sharedLogic/src/commonTest/resources/schemas/a/1.json)" light
+# move <from> <to> [<similarity>]: a rename as git diff --find-renames and gh pr diff print it
+move() {
+    printf 'diff --git a/%s b/%s\nsimilarity index %s\nrename from %s\nrename to %s\n' "$1" "$2" "${3:-100%}" "$1" "$2"
+}
+is "a pure move of code" "$(move sharedLogic/src/commonMain/kotlin/library/A.kt sharedLogic/src/commonMain/kotlin/feed/A.kt)" skip
+is "a pure move and a code change" "$(move sharedLogic/src/commonMain/kotlin/library/A.kt sharedLogic/src/commonMain/kotlin/feed/A.kt; change sharedLogic/src/commonMain/kotlin/a/Foo.kt)" standard
+is "a move that changes content" "$(move sharedLogic/src/commonMain/kotlin/library/A.kt sharedLogic/src/commonMain/kotlin/feed/A.kt 92%)" standard
+is "a pure move into the workflows" "$(move docs/a.yml .github/workflows/a.yml)" deep
+is "a pure move out of build-logic" "$(move build-logic/convention/src/main/kotlin/A.kt sharedLogic/src/commonMain/kotlin/A.kt)" deep
+is "a module dependency line" "$(add sharedLogic/build.gradle.kts '            implementation(libs.ktor.client.core)' '            api(projects.extensionApi)')" standard
+is "a removed module dependency line" "$(change sharedUI/build.gradle.kts '            implementation(libs.a)' '            implementation(libs.b)')" standard
+is "a module plugin line" "$(add sharedLogic/build.gradle.kts '    alias(libs.plugins.kover)')" deep
+is "a detekt plugin dependency" "$(add sharedLogic/build.gradle.kts '    detektPlugins(libs.detekt.formatting)')" deep
+is "a dependency and another build line" "$(add sharedLogic/build.gradle.kts '            implementation(libs.a)' '    jvmToolchain(21)')" deep
+is "a dependency line in the root build file" "$(add build.gradle.kts '    implementation(libs.a)')" deep
+is "a dependency line in build-logic" "$(add build-logic/convention/build.gradle.kts '    implementation(libs.a)')" deep
+# adr <section of the hunk header> <line>...: a diff of an ADR whose hunk lines follow the header as given (' ' context, '+', '-')
+adr() {
+    f=docs/adr/0017-github-forge.md
+    s=$1
+    shift
+    printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -5,2 +5,2 @@%s\n' "$f" "$f" "$f" "$f" "${s:+ $s}"
+    printf '%s\n' "$@"
+}
+is "an ADR context edit" "$(adr '## Context' '-Old words.' '+New words.')" standard
+is "an ADR consequence edit" "$(adr '## Consequences' ' Kept.' '+Added.')" standard
+is "an ADR decision edit" "$(adr '## Decision' '-- Old.' '+- New.')" deep
+is "an ADR edit with no section" "$(adr '' '-Old.' '+New.')" deep
+is "an ADR status line" "$(adr '# 0017: GitHub is the only forge' '-Status: accepted' '+Status: superseded')" deep
+is "an ADR edit after the decision heading" "$(adr '## Context' ' Last context line.' ' ' ' ## Decision' '+- New.')" deep
+is "an ADR heading renamed" "$(adr '## Context' '-## Consequences' '+## Results')" deep
+is "a new ADR" "$(printf 'diff --git a/docs/adr/0030-x.md b/docs/adr/0030-x.md\nnew file mode 100644\n--- /dev/null\n+++ b/docs/adr/0030-x.md\n@@ -0,0 +1 @@ ## Context\n+x\n')" deep
+is "a deleted ADR" "$(printf 'diff --git a/docs/adr/0017-github-forge.md b/docs/adr/0017-github-forge.md\ndeleted file mode 100644\n--- a/docs/adr/0017-github-forge.md\n+++ /dev/null\n@@ -1 +0,0 @@ ## Context\n-x\n')" deep
+# A block tag open across an unchanged line or a hunk boundary wraps lines that are not release notes (round 3 of #1084)
+is "a description removed around unchanged text" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,3 +1,1 @@\n-      <description>\n         <p>x</p>\n-      </description>\n' $meta $meta $meta $meta)" deep
+is "a list added around an unchanged url" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,1 +1,3 @@\n+  <ul>\n   <url type="homepage">https://example.org</url>\n+  </ul>\n' $meta $meta $meta $meta)" deep
+is "a block tag open across hunks" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +1,2 @@\n+  <ul>\n@@ -9 +10,2 @@\n+  </ul>\n' $meta $meta $meta $meta)" deep
+
 is "the root AGENTS.md" "$(change AGENTS.md)" light
 is "a nested AGENTS.md" "$(change sharedUI/AGENTS.md)" light
 is "a skill" "$(change .agents/skills/tyba-flow/SKILL.md)" light
@@ -153,5 +196,67 @@ gh_rule 0 'pr edit 9 *' "true"
 expect "--label prints the range's tier" has "$(sh "$tier" --label 9 HEAD~1..HEAD)" "tier=skip"
 expect "--label labels the pull request" gh_called 'pr edit 9 *--add-label review:skip*'
 expect "--label reads no pull request diff" ! gh_called 'pr diff*'
+
+# --pr reads the pull request from git when origin has its head (#1059: gh pr diff refuses over 300 files), and a later round
+# reviews what changed since the last review at the pull request's tier (#1088)
+# pr_view <head> <reviews JSON>: gh pr view answers for pull request 9 into dev, opened by me
+pr_view() {
+    gh_rule 0 'pr view 9 *' "printf '%s\\n' '{\"baseRefName\":\"dev\",\"headRefOid\":\"$1\",\"author\":{\"login\":\"me\"},\"reviews\":$2}'"
+}
+# review_json <author> <tier> <commit>: one review whose first line is a verdict at the tier
+review_json() {
+    printf '{"author":{"login":"%s"},"body":"Verdict: request changes, reviewed by M (V), round 1, risk low, tier %s\\nsummary","commit":{"oid":"%s"}}' "$1" "$2" "$3"
+}
+# commit_file <path>: commits a new file at the path and prints the commit
+commit_file() {
+    mkdir -p "$(dirname "$1")" && echo "$1" > "$1" && git add "$1" && git commit -q -m "chore: $1" && git rev-parse HEAD
+}
+# round <first path> <second path> <reviews JSON, with C1 for the first commit>: sets out to what review-tier.sh --pr 9 prints on a
+# branch of two commits, c1 and c2
+round() {
+    new_repo
+    git checkout -q -b feat/9-x
+    c1=$(commit_file "$1")
+    c2=$(commit_file "$2")
+    git push -q origin HEAD:refs/pull/9/head
+    git checkout -q dev
+    pr_view "$c2" "$(printf '%s' "$3" | sed "s/C1/$c1/g")"
+    gh_rule 0 'pr edit 9 *' "true"
+    out=$(sh "$tier" --pr 9 2> /dev/null) || true
+}
+code=sharedLogic/src/commonMain/kotlin/a/Foo.kt
+test=sharedLogic/src/jvmTest/kotlin/a/FooTest.kt
+flow=.github/workflows/x.yml
+round $code $test "[]"
+expect "--pr reads the diff from git" ! gh_called 'pr diff*'
+expect "--pr from git prints the tier" has "$out" "tier=standard"
+expect "a first round reviews at the tier" has "$out" "review=standard"
+expect "a first round names no commit" ! has "$out" "since="
+round $code $test "[$(review_json me standard C1)]"
+expect "a round after a review at the tier reviews the change since" has "$out" "review=light"
+expect "that round names the reviewed commit" has "$out" "since=$c1"
+expect "that round names its agent" has "$out" "agent=reviewer-light"
+expect "that round keeps the pull request's tier" has "$out" "tier=standard"
+round $flow $code "[$(review_json me deep C1)]"
+expect "code after a deep review is a standard round" has "$out" "review=standard"
+round $code $flow "[$(review_json me standard C1)]"
+expect "a deep change after a standard review is a deep round" has "$out" "review=deep"
+round $code docs/a.md "[$(review_json me standard C1)]"
+expect "a docs change after a review is still a light round" has "$out" "review=light"
+round $code $test "[$(review_json me light C1)]"
+expect "a review below the tier does not count" has "$out" "review=standard"
+round $code $test "[$(review_json other standard C1)]"
+expect "a review by another account does not count" has "$out" "review=standard"
+round $code $test "[$(review_json me standard 0000000000000000000000000000000000000000)]"
+expect "a reviewed commit missing from the branch does not count" has "$out" "review=standard"
+# --head: the commit pr.sh just pushed, before GitHub's head catches up
+new_repo
+git checkout -q -b feat/9-x
+c1=$(commit_file $code)
+c2=$(commit_file $flow)
+git push -q origin HEAD:refs/pull/9/head
+pr_view "$c1" "[]"
+gh_rule 0 'pr edit 9 *' "true"
+expect "--head classifies that commit" has "$(sh "$tier" --pr 9 --head HEAD 2> /dev/null || true)" "tier=deep"
 
 finish_tests
