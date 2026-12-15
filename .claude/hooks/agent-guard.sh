@@ -23,13 +23,13 @@ is_code() { printf '%s' "$1" | grep -Eq '(^|/)src/[A-Za-z]*Main/|(^|/)src/main/'
 
 # words <command>: each simple command on one line, its words separated by the unit separator (0x1f), quotes removed, exactly as bash
 # will pass them. It exits 3 on anything outside single quotes that bash would expand or that it does not model, so no word can change
-# after the check: $, a backtick, a backslash, braces, glob characters, ~, #, a here-document, >& to a file, a control character, an
-# unclosed quote, a parenthesis (a subshell, a process substitution, arithmetic); and $, a backtick or a backslash inside double quotes. A newline inside quotes becomes a blank. An unquoted > or < is
-# written as 0x1c or 0x1d, so a redirection is told apart from a quoted > in a pattern. ; | & ( ) and newlines
-# outside quotes end a command
+# after the check: $, a backtick, a backslash, braces, glob characters, ~, #, a parenthesis (a subshell, a process substitution,
+# arithmetic), a here-document, >& to a file, a control character, an unclosed quote; and $, a backtick or a backslash inside double
+# quotes. A newline inside quotes becomes a blank. An unquoted > or < is written as 0x1c or 0x1d, so a redirection is told apart from a
+# quoted > in a pattern, and only unquoted digits right before it stay in its word. ; | & and newlines outside quotes end a command
 words() {
   printf '%s' "$1" | awk '
-    function endword() { if (inword) line = line (line == "" ? "" : "\037") word; word = ""; inword = 0 }
+    function endword() { if (inword) line = line (line == "" ? "" : "\037") word; word = ""; inword = 0; quoted = 0 }
     function endcmd() { endword(); if (line != "") out = out line "\n"; line = "" }
     { s = s (NR > 1 ? "\n" : "") $0 }
     END {
@@ -44,11 +44,13 @@ words() {
           else word = word (c == "\n" ? " " : c)
           continue
         }
-        if (c == "\047") { q = "S"; inword = 1; continue }
-        if (c == "\"") { q = "D"; inword = 1; continue }
+        if (c == "\047") { q = "S"; inword = 1; quoted = 1; continue }
+        if (c == "\"") { q = "D"; inword = 1; quoted = 1; continue }
         if (index("$`\\{}*?[]~#", c)) exit 3
         if (c == "<" && nx == "<") exit 3
         if (c == ">" && nx == "&" && substr(s, i + 2, 1) !~ /[0-9]/) exit 3
+        # why: only unquoted digits right before > or < name a file descriptor; any other word before it is an argument of its own
+        if ((c == ">" || c == "<") && inword && (quoted || word !~ /^[0-9]+$/)) endword()
         if (c == ">") { word = word "\034"; inword = 1; continue }
         if (c == "<") { word = word "\035"; inword = 1; continue }
         if (c == "&" && (substr(s, i - 1, 1) == ">" || substr(s, i - 1, 1) == "<")) { word = word c; inword = 1; continue }
@@ -78,10 +80,10 @@ check_command() {
     ls | cat | head | tail | wc | grep | cut | tr | jq | file | stat | pwd | echo | diff | realpath | dirname | basename | true | awk) ;;
     uniq)
       for w; do [ "$w" != -- ] || deny "uniq -- would take a name like -x as its output file"; done
-      [ "$(for w; do case $w in -*) ;; *) echo ;; esac; done | wc -l)" -le 2 ] || deny "uniq writes its second file" ;;
+      [ "$(for w; do case $w in -?*) ;; *) echo ;; esac; done | wc -l)" -le 2 ] || deny "uniq writes its second file" ;;
     # why: GNU tools take any unique prefix of a long option and group short flags, so the checks match prefixes and clusters
     sort) for w; do case $w in --o* | --co* | -o* | -[!-]*o*) deny "sort -o and --compress-program write a file or run a command" ;; esac; done ;;
-    rg) for w; do case $w in --pre | --pre=*) deny "rg --pre runs a command" ;; esac; done ;;
+    rg) for w; do case $w in --pre | --pre=* | --hos*) deny "rg --pre and --hostname-bin run a command" ;; esac; done ;;
     printf) case ${2:-} in -v*) deny "printf -v assigns a variable" ;; esac ;;
     sed) for w; do case $w in --i* | -i* | -[!-]*i*) deny "sed -i edits files" ;; esac; done ;;
     git)
