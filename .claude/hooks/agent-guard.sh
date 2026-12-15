@@ -2,7 +2,7 @@
 # PreToolUse hook for the agent roles in .claude/agents: sh .claude/hooks/agent-guard.sh read-only|reviewer|test-writer|implementer
 # Reads the tool call as JSON on stdin and denies it (exit 2, reason on stderr) when the role must not make it:
 # - read-only: no edits; Bash only through read-only commands, without redirections into files
-# - reviewer: read-only, plus command substitution, mktemp, sh scripts/dev/review-tier.sh, files written outside the repository, and gh to read the pull request, its issue and CI and to post
+# - reviewer: read-only, plus mktemp, sh scripts/dev/review-tier.sh --pr <n>, files written outside the repository, and gh to read the pull request, its issue and CI and to post
 #   one comment review
 # - test-writer: never sees implementation (src/<target>Main, src/main), only tests and the testing module
 # - implementer: never sees tests (src/<target>Test, src/test, *Test.kt, testing/)
@@ -76,6 +76,8 @@ review_tier() {
     *) [ -z "$has_cd" ] || return 1; script=$cwd/$1 ;;
   esac
   script=$(realpath -m "$script")
+  # why: the reviewer may write files in the temporary directory, so a worktree there is not trusted
+  case $script in "$(realpath -m "${TMPDIR:-/tmp}")"/*) return 1 ;; esac
   git -C "$hookroot" worktree list --porcelain | sed -n 's|^worktree \(.*\)|\1/scripts/dev/review-tier.sh|p' | while IFS= read -r w; do
     realpath -m "$w"
   done | grep -Fxq "$script"
@@ -87,10 +89,11 @@ check_command() {
     find) for w; do case $w in -delete | -exec | -execdir | -ok | -okdir | -fprint | -fprint0 | -fprintf | -fls) deny "find may only list" ;; esac; done ;;
     ls | cat | head | tail | wc | grep | uniq | cut | tr | jq | file | stat | pwd | echo | diff | realpath | dirname | basename | true | awk)
       [ "$1" != uniq ] || [ "$(for w; do case $w in -*) ;; *) echo ;; esac; done | wc -l)" -le 2 ] || deny "uniq writes its second file" ;;
-    sort) for w; do case $w in -o* | --output*) deny "sort -o writes a file" ;; esac; done ;;
+    # why: GNU tools take any unique prefix of a long option and group short flags, so the checks match prefixes and clusters
+    sort) for w; do case $w in --o* | --co* | -o* | -[!-]*o*) deny "sort -o and --compress-program write a file or run a command" ;; esac; done ;;
     rg) for w; do case $w in --pre | --pre=*) deny "rg --pre runs a command" ;; esac; done ;;
-    printf) [ "${2:-}" != -v ] || deny "printf -v assigns a variable" ;;
-    sed) for w; do case $w in --in-place* | -i* | -[!-]*i*) deny "sed -i edits files" ;; esac; done ;;
+    printf) case ${2:-} in -v*) deny "printf -v assigns a variable" ;; esac ;;
+    sed) for w; do case $w in --i* | -i* | -[!-]*i*) deny "sed -i edits files" ;; esac; done ;;
     git)
       shift
       if [ "${1:-}" = -C ]; then
@@ -99,13 +102,19 @@ check_command() {
       fi
       sub=${1:-}
       case $sub in log | show | diff | grep | status | blame | rev-parse | ls-files | branch | merge-base | describe) ;; *) deny "git $sub is not read-only" ;; esac
-      for w; do case $w in --output* | -O* | --open-files-in-pager* | --ext-diff) deny "git $w writes a file or runs a command" ;; esac; done
-      [ "$sub" != branch ] || for w; do
-        case $w in
-          branch | -a | -r | -l | -v | -vv | --all | --remotes | --list | --show-current | --contains | --merged | --no-merged | --sort=* | --format=* | --points-at) ;;
-          -*) deny "git branch may only list" ;;
-        esac
-      done ;;
+      for w; do case $w in --ou* | --op* | -O* | --ext*) deny "git $w writes a file or runs a command" ;; esac; done
+      if [ "$sub" = branch ]; then
+        list=
+        shift
+        for w; do
+          case $w in
+            -l | --list) list=1 ;;
+            -a | -r | -v | -vv | --all | --remotes | --show-current | --sort=* | --format=* | --contains=* | --merged=* | --no-merged=* | --points-at=* | --color=* | --no-color) ;;
+            -*) deny "git branch may only list" ;;
+            *) [ -n "$list" ] || deny "git branch <name> creates a branch: list with --list <pattern>" ;;
+          esac
+        done
+      fi ;;
     cd) ;;
     mktemp)
       [ "$role" = reviewer ] || deny "$1 is not read-only"
@@ -120,7 +129,15 @@ check_command() {
         "pr view" | "pr diff" | "pr checks" | "issue view" | "run view" | "run list") ;;
         "pr review")
           comment=
-          for w; do case $w in --approve | --request-changes | -[!-]*a* | -[!-]*r*) deny "post a --comment review only" ;; --comment | -c) comment=1 ;; esac; done
+          for w; do
+            case $w in
+              --a* | --r* | --comment=*) deny "post a --comment review only" ;;
+              --comment) comment=1 ;;
+              --*) ;;
+              -*a* | -*r*) deny "post a --comment review only" ;;
+              -c) comment=1 ;;
+            esac
+          done
           [ -n "$comment" ] || deny "post the review with gh pr review <n> --comment" ;;
         *) deny "gh ${2:-} ${3:-} is not allowed: read the pull request, its issue and CI, and post one comment review" ;;
       esac ;;
@@ -147,6 +164,7 @@ read_only_bash() {
     redirect=
     for w; do
       if [ -n "$redirect" ]; then
+        case $w in *"$gt"* | *"$lt"*) deny "no redirection into files" ;; esac
         [ "$redirect" = "<" ] || [ "$w" = /dev/null ] || deny "no redirection into files"
         redirect=
         continue
@@ -154,6 +172,7 @@ read_only_bash() {
       case $w in
         "$gt" | "1$gt" | "2$gt") redirect='>' ;;
         "$lt") redirect='<' ;;
+        "$lt"*"$gt"* | "$lt"*"$lt"*) deny "no redirection into files" ;;
         "$gt/dev/null" | "1$gt/dev/null" | "2$gt/dev/null" | "2$gt&1" | "1$gt&2" | "$gt&2" | "$lt"?*) ;;
         *"$gt"* | *"$lt"*) deny "no redirection into files" ;;
         *) argv="$argv$us$w" ;;
@@ -175,7 +194,9 @@ case $role in
       Bash) read_only_bash "$command" ;;
       Write)
         [ "$role" = reviewer ] || deny "no edits"
-        case $(realpath -m "$path") in "$root"/*) deny "write the review outside the repository (mktemp)" ;; esac ;;
+        # why: only the review body is written, to a mktemp file; anywhere else (a worktree, ~/.gitconfig) could change what runs
+        tmp=$(realpath -m "${TMPDIR:-/tmp}")
+        case $(realpath -m "$path") in "$tmp"/*) ;; *) deny "write the review body only to a file from mktemp, in $tmp" ;; esac ;;
       Edit | MultiEdit | NotebookEdit) deny "no edits" ;;
     esac ;;
   test-writer)
