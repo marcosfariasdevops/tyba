@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -68,9 +69,11 @@ class ExtensionAudienceUiTest {
         }
         requestedExtensionPage.value = null
         setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, {}, null, lock = null, onJoinWatch = {}) } }
+        // why: the installed list and the open page come from the database through the screen's ViewModel, which waitForIdle does not wait for
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(shown, substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(shown, substring = true).assertIsDisplayed()
         onNodeWithText(absent, substring = true).assertDoesNotExist()
-        onNodeWithText("Test extension").performClick()
+        openInstalledExtension("Test extension")
         onNodeWithText(shown, substring = true).assertIsDisplayed()
         onNodeWithText(absent, substring = true).assertDoesNotExist()
     }

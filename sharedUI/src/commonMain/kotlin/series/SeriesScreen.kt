@@ -692,9 +692,11 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
     var set by rememberSaveable { mutableStateOf(ChapterSet.UNREAD) }
     // why: 0 is "all"; a primitive state avoids boxing a nullable Int
     var limit by rememberSaveable { mutableIntStateOf(10) }
+    // why: the entries load once per series; a new loader lambda must not load them again
+    val currentLoad by rememberUpdatedState(loadChapters)
     val loaded by produceState<Result<List<SeriesChapter>>?>(null, seriesId) {
         value = try {
-            Result.success(loadChapters())
+            Result.success(currentLoad())
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {

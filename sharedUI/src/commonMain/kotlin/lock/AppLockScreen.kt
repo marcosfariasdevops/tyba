@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -194,10 +195,12 @@ private fun AttemptField(
     var busy by remember { mutableStateOf(false) }
     var retryAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { retryAt = secrets.retryAt() }
+    // why: the countdown reads the latest clock without restarting on a new lambda
+    val currentClock by rememberUpdatedState(clock)
     val now by produceState(clock(), retryAt) {
         while (value < retryAt) {
             delay(1_000)
-            value = clock()
+            value = currentClock()
         }
     }
     val waiting = now < retryAt

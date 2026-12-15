@@ -4,6 +4,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -52,9 +54,7 @@ class ExtensionWebViewUiTest {
         }
         requestedExtensionPage.value = null
         setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, {}, null, lock = null, onJoinWatch = {}) } }
-        waitForIdle()
-        onNodeWithText(name, substring = true).performClick()
-        waitForIdle()
+        openInstalledExtension(name)
         block(graph)
     }
 
@@ -79,6 +79,8 @@ class ExtensionWebViewUiTest {
             },
         )
         openExt(withWebView, "wv", "WebExt", fake) { graph ->
+            // why: whether the WebView can open is the page's own state, which loads after the page shows
+            waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodes(hasTestTag("ext-webview-open") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText(s(Res.string.ext_webview_hint)).performScrollTo().assertIsDisplayed()
             onNodeWithTag("ext-webview-open").performScrollTo().assertIsEnabled().performClick()
             // why: openInteractiveWebView binds a loopback proxy socket and persists cookies through Room before updating UI state

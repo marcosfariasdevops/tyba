@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -42,9 +43,10 @@ class ExtensionSettingsTest {
         val lib = testGraph()
         setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettingsScreen() } } }
         onNodeWithText(s(Res.string.ext_repos_title)).performClick()
-        onNodeWithText(s(Res.string.ext_repo_url_label)).assertExists()
+        // why: the open page lives in ExtensionsViewModel's state, whose scope runs on the real Main dispatcher and not the test's clock
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(s(Res.string.ext_repo_url_label)).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithContentDescription(s(Res.string.nav_back)).performClick()
-        onNodeWithText(s(Res.string.ext_repo_url_label)).assertDoesNotExist()
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(s(Res.string.ext_repo_url_label)).fetchSemanticsNodes().isEmpty() }
         onNodeWithText(s(Res.string.ext_add_title)).assertExists()
     }
 
@@ -52,6 +54,6 @@ class ExtensionSettingsTest {
     fun aSearchResultsSectionOpensItsPage() = runComposeUiTest {
         val lib = testGraph()
         setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettingsScreen(SettingsSection.AVAILABLE) } } }
-        onNodeWithText(s(Res.string.ext_manual_section)).assertExists()
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(s(Res.string.ext_manual_section)).fetchSemanticsNodes().isNotEmpty() }
     }
 }
