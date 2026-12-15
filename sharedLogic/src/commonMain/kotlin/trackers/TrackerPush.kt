@@ -2,7 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFatal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -14,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ResponseException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -214,13 +216,11 @@ internal class TrackerPush(
             .collectLatest {
                 var wait = 1.minutes
                 while (true) {
-                    val report = try {
-                        pushOnce()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        null
-                    }
+                    // why: this loop starts with the app, so an Error out of one push (a stack overflow in a tracker's reply) would end it, the start-up coroutine it shares and, on Android, the process, on every launch; it is logged and the push waits its backoff like a failed one. Only a VM failure leaves
+                    val report = runCatchingContained { pushOnce() }.onFailure { e ->
+                        if (e !is Exception) CrashReports.error("trackers", e)
+                        if (e.isFatal()) throw e
+                    }.getOrNull()
                     if (report != null && report.failed.isEmpty()) break
                     delay(wait)
                     wait = (wait * 2).coerceAtMost(1.hours)

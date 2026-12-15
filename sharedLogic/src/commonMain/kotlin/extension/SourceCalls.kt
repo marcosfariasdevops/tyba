@@ -81,7 +81,7 @@ public class SourceCalls internal constructor(
         onOutcome: suspend (K, CallOutcome) -> Unit,
         each: suspend (ExtensionRuntime, K) -> Unit,
     ) {
-        // why: a batch runs from the scheduled feed refresh, so what one item's script throws, an Error from the engine included (a stack overflow), is that item's failure: an Error that left would end every refresh
+        // why: a batch runs from the scheduled feed refresh, so what one item's script throws, an Error from the engine included (a stack overflow, a class that does not link), is that item's failure: an Error that left would end every refresh
         val rt = runCatchingContained { extensions.openRuntime(source) }.getOrElse { e ->
             // why: the failure is reported, never fatal here; a cancellation is not caught
             CrashReports.error("extension", e)

@@ -2,5 +2,5 @@
 
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
-// why: the same set as Arrow's NonFatal, minus what Kotlin code never throws (ThreadDeath, an interrupt, a control-flow Throwable)
-public actual fun Throwable.isFatal(): Boolean = this is VirtualMachineError || this is LinkageError
+// why: Arrow's NonFatal set, but a StackOverflowError is the item's (a source's data can cause it, on every launch), and a LinkageError fails the source that does not link
+public actual fun Throwable.isFatal(): Boolean = this is VirtualMachineError && this !is StackOverflowError

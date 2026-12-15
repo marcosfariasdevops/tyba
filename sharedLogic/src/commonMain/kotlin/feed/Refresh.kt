@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.WriteBatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyLoad
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyNow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFatal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
@@ -213,8 +214,10 @@ internal class Refresh(
                     if (prefs.prefValue(SyncOnPref) && deviceSync.isRunning) {
                         runCatchingContained {
                             deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS)
-                        }.onFailure { _ ->
-                            // why: the catch-up only helps the smart refresh skip channels, so a failure must not stop the round
+                        }.onFailure { e ->
+                            // why: the catch-up only helps the smart refresh skip channels, so a failure must not stop the round; an Error is logged, and only a VM failure leaves
+                            if (e !is Exception) CrashReports.error("refresh-sync", e)
+                            if (e.isFatal()) throw e
                         }
                     }
                     if (prefs.prefValue(SyncOnPref) && prefs.prefValue(SyncType.FEED.onPref)) {
@@ -395,7 +398,10 @@ private class Round(
                         runCatchingContained {
                             ok(sub, uploads.rss(sub))
                         }.onFailure { e ->
+                            // why: as forEachOfSource does for the other sources of the round: an Error is logged and fails this subscription, and a VM failure leaves after that
+                            if (e !is Exception) CrashReports.error("refresh", e)
                             fail(sub, e.errorText())
+                            if (e.isFatal()) throw e
                         }
                     }
                 }

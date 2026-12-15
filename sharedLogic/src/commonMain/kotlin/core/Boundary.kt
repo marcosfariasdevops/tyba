@@ -25,11 +25,12 @@ public inline fun <T> runCatchingContained(block: () -> T): Result<T> = runCatch
 
 /**
  * Whether this is an [Error] that leaves the process unable to go on, so a loop that contains the other Errors still lets it leave: on the
- * JVM and Android a `VirtualMachineError` (out of memory, a stack overflow, an internal error) or a `LinkageError` (a class that cannot load).
- * Any other Error (an assertion, a `NotImplementedError`, a script engine's own) belongs to the one item that threw it, and an [Exception] is
- * never fatal.
+ * JVM and Android a `VirtualMachineError` (out of memory, an internal error, an unknown error) except a `StackOverflowError`. Any other
+ * Error (a stack overflow, a class that does not link, an assertion, a `NotImplementedError`, a script engine's own) belongs to the one item
+ * that threw it, and an [Exception] is never fatal.
  *
- * why: a stack overflow from one source's data or an assertion in a parser is that item's failure, and ending the app for it, up to once per
- * item, is worse than counting it as a failed attempt; a broken VM is not an item's failure, so it leaves.
+ * why: a stack overflow has unwound when it is caught and a source's own data can cause it (a deeply nested value), so letting it leave would
+ * end a scheduled refresh on every launch while that channel is due; a `LinkageError` from an extension that does not link fails that source,
+ * not the app. What is left is the VM itself failing, which is not an item's failure, so it leaves.
  */
 public expect fun Throwable.isFatal(): Boolean
