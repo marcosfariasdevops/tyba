@@ -13,11 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
-import io.gitlab.marcosfariasdev.tyba.sharedui.testChannelViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.testFailedSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
-import io.gitlab.marcosfariasdev.tyba.sharedui.testGroupsViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.testSubscriptionsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first

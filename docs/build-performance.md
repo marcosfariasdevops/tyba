@@ -140,7 +140,7 @@ The nightly (`.github/workflows/nightly.yml`) runs its jobs side by side: `fuzz`
 | `release-builds` | about 6 min | `assembleRelease` 3 min 8 s, `proguardReleaseJars` 1 min 26 s, smoke test 45 s |
 | `pitest` per group | 1.5 to 14 min | `subtitle-lock-crash` 98 s, `trackers` 96 s, `player` 821 s; the packages that held `library.*` are in no group, since their run was cut off by the 40-minute budget with timed-out minions |
 
-A package glob such as `groups.A*` also matches `AutoCategoryTest`, and a mutated test helper hangs (135 of 162 minions timed out on a local run); `--mutableCodePaths` therefore limits PIT to the main classes. PIT also leaves out Room's `*_Impl` and kotlinx.serialization's `$$serializer` classes, and a timeout costs 2 s plus the test time instead of 4 s.
+A package glob such as `groups.A*` also matches `AutoCategoryTest`, and a mutated test helper hangs (135 of 162 minions timed out on a local run of the former `library.A*` glob, before the code moved out of `library`); `--mutableCodePaths` therefore limits PIT to the main classes. PIT also leaves out Room's `*_Impl` and kotlinx.serialization's `$$serializer` classes, and a timeout costs 2 s plus the test time instead of 4 s.
 
 Timeouts: `fuzz` 30 min, `release-builds` 30 min, `pitest` 50 min (a 40-minute budget plus setup).
 

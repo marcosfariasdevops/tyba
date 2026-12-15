@@ -60,11 +60,6 @@ class CoreUseCasesTest {
         assertEquals(SearchKeys("!", mapOf("ext" to "yt")), SearchKeysUseCase(graph.prefs, graph.browse).keys().first { it.trigger == "!" && it.overrides.isNotEmpty() })
     }
 
-    @Test fun upNextIsEmptyWithoutRelatedItems() = runTest {
-        val graph = testGraph()
-        assertTrue(AutoloadUseCase(graph.channels).upNext(null, "s").first().items.isEmpty())
-    }
-
     @Test fun theTitlesLanguageCountStartsAtNoChange() = runTest {
         assertEquals(0, TitlesChangesUseCase(testGraph().titles).changes("s").first())
     }

@@ -13,7 +13,6 @@ internal val coreUiModule: Module = module {
     factoryOf(::ItemStatusUseCase)
     factory { ItemActions(get(), get(), get(), get(), get()) }
     factoryOf(::LinkTrustUseCase)
-    factoryOf(::AutoloadUseCase)
     factoryOf(::ContentGateUseCase)
     factoryOf(::LayoutDensityUseCase)
     factoryOf(::InstalledSourcesUseCase)

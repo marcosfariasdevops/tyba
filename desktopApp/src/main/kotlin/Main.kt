@@ -56,13 +56,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.appVersion
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.inTrayNotice
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.outOfMemoryNotice
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.trayTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.trayDevices
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.inTrayNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.outOfMemoryNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.trayTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.MainScope

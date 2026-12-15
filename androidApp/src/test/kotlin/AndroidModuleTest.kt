@@ -4,7 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelListOpening
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListOpening
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SmartEditorStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderOpen
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
