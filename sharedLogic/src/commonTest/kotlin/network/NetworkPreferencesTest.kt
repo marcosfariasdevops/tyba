@@ -4,8 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -82,7 +83,8 @@ class NetworkPreferencesTest {
             AppNetwork.ensureTunnel()
             assertEquals(proxy, AppNetwork.settings.proxy)
         } finally {
-            lib.scope.cancel()
+            // why: waits for the watch() collector, so an emission already running cannot put the proxy back after the reset below
+            lib.scope.coroutineContext.job.cancelAndJoin()
             AppNetwork.startup = null
             AppNetwork.tunnelHooks = null
             AppNetwork.apply(NetworkSettings())

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -18,6 +19,7 @@ class TunnelControlTest {
     private fun conf(host: String) = "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = $host:51820\n"
 
     @AfterTest fun reset() {
+        AppNetwork.startup = null
         AppNetwork.apply(NetworkSettings())
         AppNetwork.tunnelHooks = null
     }
@@ -39,6 +41,22 @@ class TunnelControlTest {
         lib.tunnelControl.switchAfterBlock()
         assertEquals(TunnelState.Up("a"), lib.tunnelControl.state.value)
         assertEquals(listOf("a", "b", "a"), tunnel.started)
+    }
+
+    // why: the server's address is looked up as the tunnel starts, so it must go to the stored resolver, never the system's
+    @Test fun `the tunnel starts only once the stored settings apply`() = runBlocking {
+        val tunnel = FakeTunnel()
+        val startup = Job()
+        AppNetwork.startup = startup
+        val lib = lib(tunnel)
+        lib.tunnelControl.importServer("a.conf", conf("a.example"))
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it == TunnelState.Connecting("a") }
+        delay(300)
+        assertEquals(emptyList(), tunnel.started)
+        startup.complete()
+        lib.tunnelControl.reach { it == TunnelState.Up("a") }
+        assertEquals(listOf("a"), tunnel.started)
     }
 
     @Test fun `adding another server leaves a running tunnel alone`() = runBlocking {
