@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_EPUB_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubPackage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -50,7 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -305,17 +305,13 @@ public class DownloadManager(
     // why: every file is copied first and the rows are saved together, so a failure on one file leaves every row and the chosen folder on the old location
     private suspend fun moveFiles(done: List<DownloadEntry>, target: Path) {
         val moved = mutableListOf<Pair<DownloadEntry, DownloadEntry>>()
-        try {
+        undoOnFailure({ moved.forEach { (old, copy) -> store.discardCopy(old, copy) } }) {
             for (e in done) store.copyTo(e, target)?.let { moved += e to it }
             db.useWriterConnection { tx ->
                 tx.immediateTransaction<Unit> {
                     for ((_, copy) in moved) dao.upsert(copy)
                 }
             }
-        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
-            // why: puts the old location back as it was, then rethrows the same exception
-            moved.forEach { (old, copy) -> store.discardCopy(old, copy) }
-            throw t
         }
         moved.forEach { (old, copy) -> store.deleteOriginals(old, copy) }
     }
@@ -402,7 +398,7 @@ public class DownloadManager(
     private suspend fun process(e: DownloadEntry) {
         // why: a pause between claim and the job's registration found no job to cancel, so the row is checked here
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) return
-        try {
+        runCatchingExceptions {
             val dir = currentLocation().path.toPath().also { it.mkdirs() }
             val base = fileBase(e)
             if (e.kind == DownloadKind.ARCHIVE) evictArchive()
@@ -439,10 +435,8 @@ public class DownloadManager(
                 return
             }
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
-        } catch (c: CancellationException) {
-            throw c
-        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.onFailure { t ->
+            // why: what the source, the network or the disk throws is one failed attempt, recorded on the row; a cancellation and an Error leave
             val row = dao.get(e.source, e.itemId)?.takeIf { it.status == DownloadStatus.RUNNING } ?: return
             val attempts = row.attempts + 1
             val next = nextStatus(DownloadStatus.RUNNING, DownloadEvent.FAIL, attempts)
@@ -591,13 +585,8 @@ public class DownloadManager(
             .filter { it.type.paged && it.entry != null }
             .distinctUntilChangedBy { downloadKey(it.source, it.itemId) }
             .collectLatest { row ->
-                try {
-                    readAlong(row)
-                } catch (c: CancellationException) {
-                    throw c
-                } catch (@Suppress("TooGenericExceptionCaught") _: Throwable) {
-                    // why: a source error must not end the watch; the next chapter opened tries again
-                }
+                // why: a source error must not end the watch; the next chapter opened tries again
+                runCatchingExceptions { readAlong(row) }
             }
     }
 

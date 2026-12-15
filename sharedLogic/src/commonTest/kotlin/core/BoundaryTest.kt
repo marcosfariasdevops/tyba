@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

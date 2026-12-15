@@ -73,6 +73,35 @@ internal fun Path.renameOver(target: Path): Boolean = try {
     false
 }
 
+/**
+ * [block]'s result; when it throws anything, [undo] runs first and the same exception goes on.
+ *
+ * why: a copy that fails half way must leave nothing behind, and the failure still belongs to the caller, so the cleanup cannot be a catch
+ * that names the exceptions; a `finally` that runs only after a failure does it for an exception, a cancellation and an Error alike.
+ */
+internal inline fun <T> undoOnFailure(undo: () -> Unit, block: () -> T): T {
+    var done = false
+    try {
+        return block().also { done = true }
+    } finally {
+        if (!done) undo()
+    }
+}
+
+/**
+ * [block]'s result, or null when what it reads is gone, damaged or of another shape.
+ *
+ * why: a stored file or value may come from an older version, a restored backup or a write that did not finish. Reading it throws an
+ * [IOException], decoding it a SerializationException, which is an [IllegalArgumentException]; nothing else is expected, so nothing else is caught.
+ */
+internal inline fun <T : Any> readStoredOrNull(block: () -> T): T? = try {
+    block()
+} catch (_: IOException) {
+    null
+} catch (_: IllegalArgumentException) {
+    null
+}
+
 /** Copies this file to [target], replacing it and creating the folders above it. */
 internal fun Path.copyFileTo(target: Path) {
     target.parent?.mkdirs()
