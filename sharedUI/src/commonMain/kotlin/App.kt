@@ -537,8 +537,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
                         entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, lock = lockUi, onJoinWatch = { watchUi.enteringLink = true }) } }
                     }
-                    // why: above NavigationSuiteScaffold, whose content App composes in either branch of the rail check, so crossing the rail/bar
-                    // breakpoint keeps every entry's saved state
+                    // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
                     val shownEntries = rememberShownEntries(navState, pages)
                     val content: @Composable (Modifier) -> Unit = { modifier ->
                         Column(modifier) {
@@ -592,24 +591,14 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                             // why: the destinations and Settings sit as one group in the middle of the rail
                             navigationItemVerticalArrangement = Arrangement.Center,
                         ) {
-                            if (rail) {
-                                // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
-                                val navInsets = Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
-                                // why: docs/ui.md, the content is a rounded card on the chrome; the desktop window buttons sit in the chrome above it, without a title bar
-                                Column(Modifier.fillMaxSize()) {
-                                    if (desktop?.window != null) {
-                                        WindowButtonStrip()
-                                    } else {
-                                        Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
-                                    }
-                                    Box(Modifier.weight(1f).padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large)) { content(Modifier.fillMaxSize().then(navInsets)) }
+                            // why: docs/ui.md, with a rail the desktop window buttons sit in the chrome above the card, without a title bar
+                            ShellFrame(rail, header = {
+                                when {
+                                    !rail -> WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
+                                    desktop?.window != null -> WindowButtonStrip()
+                                    else -> Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
                                 }
-                            } else {
-                                Column(Modifier.fillMaxSize()) {
-                                    WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
-                                    content(Modifier.weight(1f))
-                                }
-                            }
+                            }, content = content)
                         }
                         // why: docs/reader.md, a comic chapter reads over the whole app, as the expanded player plays over it
                         ReaderScreen(player, together)
@@ -680,5 +669,20 @@ private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unre
 
             else -> icon()
         }
+    }
+}
+
+/**
+ * The frame around the pages: [header], then [content]; with [rail], [content] is a rounded card on the chrome (docs/ui.md).
+ * [content] keeps one slot for the rail and the bar, so a window crossing the breakpoint keeps every page's saved state.
+ */
+@Composable
+internal fun ShellFrame(rail: Boolean, header: @Composable () -> Unit, content: @Composable (Modifier) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        header()
+        val card = if (rail) Modifier.padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large) else Modifier
+        // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
+        val navInsets = if (rail) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)) else Modifier
+        Box(Modifier.weight(1f).then(card)) { content(Modifier.fillMaxSize().then(navInsets)) }
     }
 }
