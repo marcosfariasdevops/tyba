@@ -1,8 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import kotlinx.coroutines.Job
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.IOException
 import java.net.ServerSocket
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -13,6 +18,7 @@ import kotlin.test.assertTrue
 
 class OutsideTunnelTest {
     @AfterTest fun reset() {
+        AppNetwork.startup = null
         AppNetwork.apply(NetworkSettings())
         AppNetwork.tunnelHooks = null
     }
@@ -52,6 +58,28 @@ class OutsideTunnelTest {
         assertEquals("ok", get(okHttpEngine.outsideTunnel, "http://example.invalid/"))
         assertTrue(heads.single().startsWith("GET http://example.invalid/"), heads.toString())
         proxy.close()
+    }
+
+    @Test fun `outsideTunnel waits for the stored settings before it connects`() {
+        val heads = mutableListOf<String>()
+        val origin = server(heads)
+        val startup = Job()
+        AppNetwork.startup = startup
+        val reply = CompletableFuture.supplyAsync { get(okHttpEngine.outsideTunnel, "http://127.0.0.1:${origin.localPort}/") }
+        assertFailsWith<TimeoutException> { reply.get(300, TimeUnit.MILLISECONDS) }
+        assertTrue(heads.isEmpty(), heads.toString())
+        startup.complete()
+        assertEquals("ok", reply.get(10, TimeUnit.SECONDS))
+        origin.close()
+    }
+
+    @Test fun `outsideTunnel fails closed when the stored settings cannot be read`() {
+        val heads = mutableListOf<String>()
+        val origin = server(heads)
+        AppNetwork.startup = Job().apply { completeExceptionally(IllegalStateException("unreadable")) }
+        assertFailsWith<IOException> { get(okHttpEngine.outsideTunnel, "http://127.0.0.1:${origin.localPort}/") }
+        assertTrue(heads.isEmpty(), heads.toString())
+        origin.close()
     }
 
     @Test fun `no proxy outside the tunnel when only a tunnel is set`() {

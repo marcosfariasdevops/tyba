@@ -24,7 +24,8 @@ internal interface NetworkEngine {
     fun lookup(host: String): List<IpAddress>
 
     /**
-     * Opens a connection to [host]:[port] the way the app dials: through the tunnel or proxy, or to the resolver's addresses.
+     * Opens a connection to [host]:[port] the way the app dials: through the tunnel or proxy, or to the resolver's addresses; blocks while it
+     * connects, and the caller has waited for the route first ([AppNetwork.ensureTunnel]).
      * With [publicOnly] and no proxy or tunnel, a public name that resolves only to local addresses is refused (ADR 0003).
      */
     fun dial(host: String, port: Int, publicOnly: Boolean): Upstream

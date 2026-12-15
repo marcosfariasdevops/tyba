@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 /** The proxy and DNS-over-HTTPS settings (docs/network.md), stored in the device settings, and [AppNetwork] kept on them. */
 public class NetworkPreferences(
@@ -106,6 +105,13 @@ public class NetworkPreferences(
     /** The stored proxy with its login. */
     public suspend fun storedProxy(): ProxySetting? = prefs.prefValue(ProxyPref)?.withLogin(prefs.prefValue(ProxyUserPref), prefs.prefValue(ProxyPasswordPref))
 
+    /** Applies the stored settings once, then keeps [AppNetwork] on them as they change; the job completes once the stored ones apply. */
+    internal fun start(): Job = scope.launch {
+        applyStored()
+        // why: started only now, so a change it applies can never be overwritten by the older stored snapshot
+        watch()
+    }
+
     /** Keeps [AppNetwork] on the stored settings as they change. */
     public fun watch(): Job = scope.launch {
         // why: the resolver in use is remembered, so a custom URL that arrives later has one to fall back to
@@ -122,12 +128,11 @@ public class NetworkPreferences(
     }
 }
 
-// why: the stored proxy and resolver are read before anything can make a request, so the first one cannot go around them
+// why: the stored proxy, resolver and tunnel apply in a start-up coroutine that every connection waits for (AppNetwork.awaitStored), so the first request cannot go around them and no thread waits on the database; it is set before the tunnel control starts, so the control's own requests wait too
 
 /** Puts [AppNetwork] on the stored proxy, resolver and tunnel and keeps it there; the platform runs it once per process, before the app's first request. */
 public fun startAppNetwork(tunnelControl: TunnelControl, network: NetworkPreferences) {
     AppNetwork.tunnelHooks = tunnelControl
+    AppNetwork.startup = network.start()
     tunnelControl.start()
-    runBlocking { network.applyStored() }
-    network.watch()
 }

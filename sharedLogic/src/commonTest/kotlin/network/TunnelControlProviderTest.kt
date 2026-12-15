@@ -114,10 +114,10 @@ class TunnelControlProviderTest {
         val lib = lib(FakeTunnel())
         lib.prefs.set(TunnelOnPref, true)
         lib.tunnelControl.reach { it == TunnelState.Up("ca-1") }
-        assertTrue(lib.tunnelControl.canSwitch)
+        assertTrue(lib.tunnelControl.canSwitch())
         lib.prefs.set(TunnelFilterPref, ServerFilter("de"))
         lib.tunnelControl.reach { it == TunnelState.Up("de-1") }
-        assertFalse(lib.tunnelControl.canSwitch)
+        assertFalse(lib.tunnelControl.canSwitch())
         assertEquals(1, lib.tunnelControl.providerCandidates().size)
     }
 

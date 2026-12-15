@@ -22,7 +22,7 @@ class DesktopModuleTest {
     @OptIn(KoinExperimentalAPI::class)
     @Test
     fun thePlatformModuleCompletesTheSharedOnes() {
-        module { includes(listOf(desktopModule(CoroutineScope(EmptyCoroutineContext), "test") { null }) + sharedLogicModules + uiModule) }.verify(
+        module { includes(listOf(desktopModule(CoroutineScope(EmptyCoroutineContext), { "test" }) { null }) + sharedLogicModules + uiModule) }.verify(
             // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (appHttpClient
             // picks it), DesktopPlayerPlatform's window (the `() -> WindowState?` main hands desktopModule) and TrackerConfig's clients
             // (from the build's ids) and loopback (the literal true). DownloadManager,

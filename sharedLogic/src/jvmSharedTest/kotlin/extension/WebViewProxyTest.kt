@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelDownException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
+import kotlinx.coroutines.runBlocking
 import java.io.BufferedInputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -110,7 +111,7 @@ class WebViewProxyTest {
 
         // Active-but-down tunnel must fail closed
         AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        assertFailsWith<TunnelDownException> { dialWebViewUpstream("example.org", 443) }
+        assertFailsWith<TunnelDownException> { runBlocking { dialWebViewUpstream("example.org", 443) } }
         WebViewProxy(policy).use { proxy ->
             val downReply = send(proxy, "CONNECT example.org:443 HTTP/1.1\r\nProxy-Authorization: ${proxy.authorization()}\r\n\r\n")
             assertTrue(downReply.orEmpty().startsWith("HTTP/1.1 502"))
@@ -120,7 +121,7 @@ class WebViewProxyTest {
     @Test fun dialWebViewUpstreamBlocksDnsRebindingToLoopbackForPublicDomains() {
         // PublicOnlyDns rejects a public name resolving to loopback/LAN, even when the host is in manifest domains
         assertFailsWith<UnknownHostException> {
-            dialWebViewUpstream("localhost.localdomain", 443)
+            runBlocking { dialWebViewUpstream("localhost.localdomain", 443) }
         }
         val policy = WebViewPolicy("ext", listOf("example.org"))
         WebViewProxy(policy).use { proxy ->

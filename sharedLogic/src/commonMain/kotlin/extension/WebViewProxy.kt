@@ -11,8 +11,12 @@ import okio.IOException
  * - Active-but-down WireGuard tunnel throws [io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelDownException].
  * - Active HTTP/SOCKS5 proxy or tunnel routes through [io.gitlab.marcosfariasdev.tyba.sharedlogic.network.dialLikeApp].
  * - Direct/DoH mode resolves through [publicOnly] over [AppNetwork.lookup] so public domains cannot rebind to LAN/loopback.
+ * Waits for the stored settings and the tunnel first, then connects on the caller's thread.
  */
-public fun dialWebViewUpstream(host: String, port: Int): Upstream = AppNetwork.engine.dial(host, port, publicOnly = true)
+public suspend fun dialWebViewUpstream(host: String, port: Int): Upstream {
+    AppNetwork.ensureTunnel()
+    return AppNetwork.engine.dial(host, port, publicOnly = true)
+}
 
 /**
  * Per-session authenticated loopback HTTP proxy enforcing [policy] and routing via [dial] ([AppNetwork]).
@@ -20,7 +24,7 @@ public fun dialWebViewUpstream(host: String, port: Int): Upstream = AppNetwork.e
  */
 public class WebViewProxy(
     public val policy: WebViewPolicy,
-    dial: (String, Int) -> Upstream = ::dialWebViewUpstream,
+    dial: suspend (String, Int) -> Upstream = ::dialWebViewUpstream,
 ) : Closeable {
     private val proxy = openLoopbackProxy(
         dial = { host, port ->

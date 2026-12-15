@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import java.io.InputStream
 import java.net.ServerSocket
@@ -98,6 +99,6 @@ class TunnelRouteTest {
 
     @Test fun `dialLikeApp fails closed the same way`() {
         AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        assertFailsWith<TunnelDownException> { dialLikeApp("example.invalid", 443) }
+        assertFailsWith<TunnelDownException> { runBlocking { dialLikeApp("example.invalid", 443) } }
     }
 }

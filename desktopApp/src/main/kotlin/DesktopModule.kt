@@ -30,7 +30,7 @@ import org.koin.dsl.module
 import java.io.File
 
 /** The desktop's platform module (ADR 0002): what the shared modules take from this platform, each built once per process. */
-internal fun desktopModule(scope: CoroutineScope, appVersion: String, window: () -> WindowState?): Module = module {
+internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> String, window: () -> WindowState?): Module = module {
     single<CoroutineScope>(AppScope) { scope }
     // why: the core module's files: the database and books under XDG_DATA_HOME/tyba, the cache under XDG_CACHE_HOME/tyba; resolving the
     // database file creates the data dir, since Room does not make a missing parent directory
