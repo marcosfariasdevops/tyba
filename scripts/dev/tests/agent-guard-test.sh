@@ -11,6 +11,8 @@ soh=$(printf '\001')
 
 # run <role> <command>: the hook allows the Bash call, made from the top of this checkout
 run() { jq -n --arg c "$2" --arg d "$top" '{tool_name: "Bash", cwd: $d, tool_input: {command: $c}}' | (cd "$top" && sh "$hook" "$1" 2>/dev/null); }
+# denied <role> <command>: the hook denies the call with exit 2, the only code Claude Code treats as a denial (a crash is no denial)
+denied() { run "$@" && code=0 || code=$?; [ "$code" = 2 ]; }
 
 for c in 'rg -n "a|b" src' "grep -E 'x;y' f" "gh pr view 1 --json files --jq '.files[] | .path'" 'git -C /x log --oneline' \
     'cd /x && git diff dev...HEAD | head' "sh $top/scripts/dev/review-tier.sh --pr 12" \
@@ -42,8 +44,8 @@ for c in 'rg "a" ; rm x' 'echo "$(rm -rf x)"' 'echo $(rm x)' 'echo `rm x`' 'cat 
     '>/dev/null cd /tmp/x && sh scripts/dev/review-tier.sh --pr 1' "((true '+PWD[1]'))" "git grep -nO'sh -c id' x" 'uniq -- in -x' \
     'sh scripts/dev/review-tier.sh --pr 12' "sh '1'>/dev/null $top/scripts/dev/review-tier.sh --pr 1" \
     "sh ''1>&2 $top/scripts/dev/review-tier.sh --pr 1" "git branch '2'>/dev/null" 'uniq f "2"> /dev/null' 'uniq - /tmp/x' \
-    'rg --hostname-bin=x a'; do
-    expect "reviewer blocks: $c" ! run reviewer "$c"
+    'rg --hostname-bin=x a' 'file -C -m x' 'file --compile -m x' 'file -bC -m x'; do
+    expect "reviewer blocks: $c" denied reviewer "$c"
 done
 for c in 'rg -n "a|b" src' 'git -C /x log --oneline' "awk '{ print \$1 }' f"; do
     expect "read-only allows: $c" run read-only "$c"
@@ -51,13 +53,14 @@ done
 
 # write <role> <path>: the hook allows a Write of the path
 write() { jq -n --arg p "$2" '{tool_name: "Write", tool_input: {file_path: $p, content: "x"}}' | (cd "$top" && sh "$hook" "$1" 2>/dev/null); }
+write_denied() { write "$@" && code=0 || code=$?; [ "$code" = 2 ]; }
 tmpdir=$(dirname "$(mktemp -u)")
 expect "reviewer writes the review body in the temporary directory" write reviewer "$tmpdir/tmp.review.md"
 for p in "$top/x.md" "$HOME/.gitconfig" "$top/../other-worktree/scripts/dev/review-tier.sh" "$tmpdir/../etc/x"; do
-    expect "reviewer may not write: $p" ! write reviewer "$p"
+    expect "reviewer may not write: $p" write_denied reviewer "$p"
 done
 for c in 'sh scripts/dev/review-tier.sh --pr 12' 'mktemp' 'echo "$(ls)"' 'gh pr view 1'; do
-    expect "read-only blocks: $c" ! run read-only "$c"
+    expect "read-only blocks: $c" denied read-only "$c"
 done
 
 finish_tests
