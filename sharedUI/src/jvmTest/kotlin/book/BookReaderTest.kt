@@ -31,6 +31,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFont
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFontPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
@@ -286,6 +288,8 @@ class BookReaderTest {
         val graph = testGraph()
         val words = List(4000) { "word" }.chunked(40).joinToString("") { "<p>${it.joinToString(" ")}</p>" }
         writeBook(graph, "pace", "c1.xhtml" to words)
+        // why: the default Serif is whatever the machine has, so the words on a page, and with them the pace, would differ per machine; Literata is bundled
+        runBlocking { graph.prefs.set(BookFontPref, BookFont.LITERATA) }
         var now = 0L
         val saved = bookReadingClock
         bookReadingClock = { now }
@@ -295,12 +299,12 @@ class BookReaderTest {
             waitForText("word")
             onRoot().performKeyInput { pressKey(Key.M) }
             waitForText("Book · 20 min left")
-            repeat(2) {
-                now += 60_000
+            repeat(3) {
+                now += 120_000
                 tapRightEdge()
                 waitForIdle()
             }
-            // why: a page of text per minute is far slower than the default pace, so the estimate must grow
+            // why: a page of about 160 words in two minutes is far slower than the default pace, so the estimate must grow; it does whether or not the first page was shown after the time index was built (the index comes from the IO dispatcher)
             val minutes = onNodeWithText("Book · ", substring = true).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
             assertTrue(minutes.substringAfter("Book · ").substringBefore(" min").toInt() > 20, minutes)
         } finally {
