@@ -94,7 +94,7 @@ internal class DbExtensionStore(
 public class StoreWrites(scope: CoroutineScope) {
     // why: a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
     private val channel = Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
-        // why: on the scope's own dispatcher (IoDispatcher in the app), so a test graph's Unconfined scope runs a write on its caller as its database does
+        // why: on the scope's own dispatcher (BackgroundScope's IoDispatcher in the app), so a test graph's Unconfined scope runs a write on its caller as its database does
         scope.launch {
             for (write in ch) {
                 try {
