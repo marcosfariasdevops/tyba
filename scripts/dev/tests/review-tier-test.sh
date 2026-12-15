@@ -60,6 +60,8 @@ is "the desktop Exec line" "$(change $desk 'Exec=tyba' 'Exec=tyba --x')" deep
 is "a translated desktop Exec" "$(add $desk 'Exec[pt]=sh')" deep
 is "a lone closing description" "$(add $meta '  </description>')" deep
 is "a removed releases tag" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +0,0 @@\n-  <releases>\n' $meta $meta $meta $meta)" deep
+is "tags closed out of order" "$(add $meta '    <release version="1.0.0" date="2026-12-15">' '      <description>' '    </release>' '      </description>')" deep
+is "a removed description tag" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1 +0,0 @@\n-  <description>\n' $meta $meta $meta $meta)" deep
 is "an added releases block" "$(add $meta '  <releases>' '  </releases>')" deep
 is "a description moved around its text" "$(printf 'diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n@@ -1,3 +1,3 @@\n-  <description>\n+  </description>\n   <p>x</p>\n-  </description>\n+  <description>\n' $meta $meta $meta $meta)" deep
 is "a release with notes and a changelog" "$(change CHANGELOG.md; add $meta '    <release version="1.0.0" date="2026-12-15">' '      <description>' '        <p>x</p>' '      </description>' '    </release>')" skip
