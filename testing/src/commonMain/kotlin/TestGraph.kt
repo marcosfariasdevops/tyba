@@ -13,7 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.appClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -172,7 +171,7 @@ public class TestGraph(public val koin: Koin) {
  */
 public fun TestGraph(
     db: TybaDatabase,
-    http: HttpClient = appClient(),
+    http: HttpClient? = null,
     extensionHttp: HttpFetcher? = null,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     clock: () -> Long = { System.currentTimeMillis() },
@@ -211,7 +210,7 @@ public fun TestGraph(
                 startupModule,
                 module {
                     single<TybaDatabase> { db }
-                    single<HttpClient> { http }
+                    http?.let { h -> single<HttpClient> { h } }
                     extensionHttp?.let { e -> single<HttpFetcher> { e } }
                     single<CoroutineScope>(BackgroundScope) { scope }
                     single<() -> Long>(Clock) { clock }

@@ -44,8 +44,5 @@ public interface NetworkEngine {
 
 internal expect fun networkEngine(): NetworkEngine
 
-/** A Ktor client on [AppNetwork]'s [route]; with [publicOnlyDns] a public name keeps only its public addresses (ADR 0004). */
-public fun appHttpClient(route: Route = Route.APP, publicOnlyDns: Boolean = false, block: HttpClientConfig<*>.() -> Unit = {}): HttpClient = AppNetwork.httpClient(route, publicOnlyDns, block)
-
 /** [text] as a normalised https URL with a host; null when it is not one. */
 internal expect fun httpsUrlOrNull(text: String): String?

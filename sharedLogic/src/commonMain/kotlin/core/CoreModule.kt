@@ -11,7 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoreWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -49,8 +48,8 @@ public val CacheDir: Qualifier = named("cacheDir")
 /** The app's own copies of books opened from this device (docs/reader.md), never a downloads location. The platform module binds it. */
 public val BooksDir: Qualifier = named("booksDir")
 
-/** The app's HTTP client: a non-2xx response throws, and a request gives up after 30 s. */
-public fun appClient(): HttpClient = appHttpClient {
+/** The app's HTTP client on [network]: a non-2xx response throws, and a request gives up after 30 s. */
+public fun appClient(network: AppNetwork): HttpClient = network.httpClient {
     expectSuccess = true
     install(HttpTimeout) { requestTimeoutMillis = 30_000 }
 }
@@ -98,7 +97,7 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { get<TybaDatabase>().pendingProgress() }
     single { get<TybaDatabase>().trackerRecords() }
     single { get<TybaDatabase>().sync() }
-    single { appClient() }
+    single { appClient(get()) }
     single<HttpFetcher> { KtorFetcher(get<AppNetwork>()) }
     single(IoDispatcher) { ioDispatcher }
     single(DefaultDispatcher) { defaultDispatcher }

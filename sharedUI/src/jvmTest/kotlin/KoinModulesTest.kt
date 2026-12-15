@@ -93,7 +93,7 @@ class KoinModulesTest {
     @Test
     fun everyConstructorDependencyIsDeclared() {
         module { includes(sharedLogicModules + uiModule) }.verify(
-            // why: the HttpClient's engine is the one appHttpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
+            // why: the HttpClient's engine is the one AppNetwork.httpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
             // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir); TrackerConfig holds the build's tracker clients,
             // which each platform module declares, like the sync sockets, the loopback redirects, the network engine and the loopback proxies
             extraTypes = listOf(
