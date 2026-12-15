@@ -67,7 +67,7 @@ internal val androidModule: Module = module {
             watchTogether = get(),
         )
     }
-    single { AndroidPlayerPlatform(androidContext()) } bind PlayerPlatform::class
+    single { AndroidPlayerPlatform(androidContext(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<AndroidPlayerPlatform>().engine }
     single<DownloadHost> { AndroidDownloadHost(androidContext()) }
     single { TrackerConfig(TrackerClientIds.ANILIST_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.ANILIST_ANDROID) }, TrackerClientIds.MAL_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.MAL_ANDROID) }, loopback = false) }

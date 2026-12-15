@@ -40,6 +40,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.gitlab.marcosfariasdev.tyba.book.AndroidBookReadAloud
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
@@ -68,9 +69,10 @@ import kotlin.math.roundToInt
 
 class AndroidPlayerPlatform internal constructor(
     private val context: Context,
+    network: AppNetwork,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : PlayerPlatform {
-    val media3 = Media3Engine(context)
+    val media3 = Media3Engine(context, network)
     override val engine = media3
     internal val speech by lazy { AndroidBookReadAloud(context) }
     override val bookReadAloud: BookReadAloud get() = speech
