@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FREQUENCY_OF_GAP
 import kotlinx.coroutines.flow.Flow
 
 // why: source and id settle ties, so a bigger limit only appends and never reorders what is on screen. NULL sorts smallest, so in a DESC

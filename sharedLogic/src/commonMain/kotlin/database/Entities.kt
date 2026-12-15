@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hasDuration
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 

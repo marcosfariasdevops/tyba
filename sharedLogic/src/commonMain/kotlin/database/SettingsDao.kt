@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
 import kotlinx.coroutines.flow.Flow
 
 @Dao
