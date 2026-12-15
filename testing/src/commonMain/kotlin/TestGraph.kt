@@ -38,7 +38,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModul
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
@@ -123,6 +128,8 @@ public class TestGraph(public val koin: Koin) {
     public val device: DeviceState by lazy { koin.get() }
     public val syncHost: SyncHost by lazy { koin.get() }
     public val syncSockets: SyncSockets by lazy { koin.get() }
+    public val network: AppNetwork by lazy { koin.get() }
+    public val loopbackProxies: LoopbackProxies by lazy { koin.get() }
     public val networkPolicy: NetworkPolicy by lazy { koin.get() }
     public val networkPreferences: NetworkPreferences by lazy { koin.get() }
     public val tunnelControl: TunnelControl by lazy { koin.get() }
@@ -161,8 +168,8 @@ public class TestGraph(public val koin: Koin) {
 
 /**
  * A [TestGraph] over [db], each piece of the core graph a parameter with the value the app's own definition gives it (`coreModule`), except
- * the directories, which go to the temp dir. The platform's services ([syncSockets], [loopbackRedirects]) are the real ones unless the test
- * passes a fake from :testing.
+ * the directories, which go to the temp dir. The platform's services ([syncSockets], [loopbackRedirects], [networkEngine],
+ * [loopbackProxies]) are the real ones unless the test passes a fake from :testing.
  */
 public fun TestGraph(
     db: TybaDatabase,
@@ -183,6 +190,8 @@ public fun TestGraph(
     secretVault: SecretVault? = null,
     syncSockets: SyncSockets = JsseSyncSockets(),
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(ioDispatcher),
+    networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
+    loopbackProxies: LoopbackProxies? = null,
 ): TestGraph {
     val prefs = PrefStore(db, scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
@@ -216,6 +225,8 @@ public fun TestGraph(
                     single { syncHost }
                     single { syncSockets }
                     single { loopbackRedirects }
+                    single { networkEngine }
+                    single<LoopbackProxies> { loopbackProxies ?: SocketLoopbackProxies(get()) }
                     tunnel?.let { t -> single<Tunnel> { t } }
                     relayPeers?.let { r -> single<RelayPeers> { r } }
                 },
@@ -239,6 +250,8 @@ public fun testGraph(
     secretVault: SecretVault? = null,
     syncSockets: SyncSockets = JsseSyncSockets(),
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(Dispatchers.IO),
+    networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
+    loopbackProxies: LoopbackProxies? = null,
 ): TestGraph = TestGraph(
     db,
     http,
@@ -252,4 +265,6 @@ public fun testGraph(
     secretVault = secretVault,
     syncSockets = syncSockets,
     loopbackRedirects = loopbackRedirects,
+    networkEngine = networkEngine,
+    loopbackProxies = loopbackProxies,
 )

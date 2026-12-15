@@ -23,9 +23,10 @@ public class RelayProxy(public val deviceId: String, public val deviceName: Stri
     internal fun close() = loopback.close()
 }
 
-/** The platform clients of one [RelayProxy]: the app's client with the proxy and its login. */
-internal interface RelayClients {
-    fun httpClient(block: HttpClientConfig<*>.() -> Unit): HttpClient
+/** The platform clients of one [RelayProxy]: the app's client with the proxy and its login ([io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies.relayClients]). */
+public fun interface RelayClients {
+    /** A Ktor client through the proxy; [block] configures it. */
+    public fun httpClient(block: HttpClientConfig<*>.() -> Unit): HttpClient
 }
 
 internal expect fun relayClients(proxy: LoopbackProxy): RelayClients

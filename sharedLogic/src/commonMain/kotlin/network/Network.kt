@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
@@ -159,7 +160,7 @@ public data class NetworkSettings(
 
 /**
  * The one network every request of the app goes through, so a proxy or a resolver change applies everywhere at once.
- * Clients from [appHttpClient] read the current settings at each new connection; [apply] closes idle ones.
+ * Clients from [httpClient] read the current settings at each new connection; [apply] closes idle ones.
  */
 public object AppNetwork {
     @Volatile public var settings: NetworkSettings = NetworkSettings()
@@ -216,6 +217,9 @@ public object AppNetwork {
 
     /** [host]'s addresses through the chosen resolver. Local names always ask the system, a public resolver cannot know them. */
     public fun lookup(host: String): List<IpAddress> = engine.lookup(host)
+
+    /** A Ktor client on [route]; with [publicOnlyDns] a public name keeps only its public addresses (ADR 0004). [block] configures it. */
+    public fun httpClient(route: Route = Route.APP, publicOnlyDns: Boolean = false, block: HttpClientConfig<*>.() -> Unit = {}): HttpClient = engine.httpClient(route, publicOnlyDns, block)
 
     public fun apply(next: NetworkSettings) {
         if (next == settings) return

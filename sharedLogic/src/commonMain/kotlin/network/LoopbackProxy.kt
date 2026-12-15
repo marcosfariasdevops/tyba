@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayClients
 import okio.IOException
 import kotlin.io.encoding.Base64
 
@@ -24,6 +25,18 @@ public interface LoopbackProxy : AutoCloseable {
     public fun authorization(): String
 
     override fun close()
+}
+
+/** Opens the app's loopback proxies and the clients that go through one; the platform modules bind it (ADR 0002). */
+public interface LoopbackProxies {
+    /**
+     * Opens a [LoopbackProxy] on 127.0.0.1 whose connections [dial] opens; a target [allowHost] refuses gets `403 Forbidden` before any
+     * dial (ADR 0003). It listens from the first read of [LoopbackProxy.port].
+     */
+    public fun open(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean = { true }): LoopbackProxy
+
+    /** The app's clients through [proxy], with its login: the far end resolves the names, so the resolver here is not asked (ADR 0007). */
+    public fun relayClients(proxy: LoopbackProxy): RelayClients
 }
 
 /**

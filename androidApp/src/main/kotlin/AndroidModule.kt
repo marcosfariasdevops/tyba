@@ -11,6 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
@@ -48,6 +52,8 @@ internal val androidModule: Module = module {
     single<SyncHost> { androidSyncHost(androidContext()) }
     single<SyncSockets> { JsseSyncSockets() }
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
+    single<NetworkEngine.Factory> { OkHttpNetworkEngine }
+    single<LoopbackProxies> { SocketLoopbackProxies(get()) }
     single<Tunnel> { androidTunnel(androidContext()) }
     single {
         AndroidStart(

@@ -15,6 +15,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
@@ -47,6 +51,8 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<SyncHost> { desktopSyncHost(appVersion) }
     single<SyncSockets> { JsseSyncSockets() }
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
+    single<NetworkEngine.Factory> { OkHttpNetworkEngine }
+    single<LoopbackProxies> { SocketLoopbackProxies(get()) }
     single<Tunnel> { desktopTunnel() }
     single { DesktopPlayerPlatform(scope, window = window) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }

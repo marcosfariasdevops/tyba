@@ -47,7 +47,7 @@ class OutsideTunnelTest {
         AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
         val url = "http://127.0.0.1:${origin.localPort}/"
         assertFailsWith<TunnelDownException> { get(AppNetwork.okHttp(), url) }
-        assertEquals("ok", get(okHttpEngine.outsideTunnel, url))
+        assertEquals("ok", get(AppNetwork.okHttpEngine.outsideTunnel, url))
         origin.close()
     }
 
@@ -55,7 +55,7 @@ class OutsideTunnelTest {
         val heads = mutableListOf<String>()
         val proxy = server(heads)
         AppNetwork.apply(NetworkSettings(proxy = ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort), tunnel = TunnelRoute(null)))
-        assertEquals("ok", get(okHttpEngine.outsideTunnel, "http://example.invalid/"))
+        assertEquals("ok", get(AppNetwork.okHttpEngine.outsideTunnel, "http://example.invalid/"))
         assertTrue(heads.single().startsWith("GET http://example.invalid/"), heads.toString())
         proxy.close()
     }
@@ -65,7 +65,7 @@ class OutsideTunnelTest {
         val origin = server(heads)
         val startup = Job()
         AppNetwork.startup = startup
-        val reply = CompletableFuture.supplyAsync { get(okHttpEngine.outsideTunnel, "http://127.0.0.1:${origin.localPort}/") }
+        val reply = CompletableFuture.supplyAsync { get(AppNetwork.okHttpEngine.outsideTunnel, "http://127.0.0.1:${origin.localPort}/") }
         assertFailsWith<TimeoutException> { reply.get(300, TimeUnit.MILLISECONDS) }
         assertTrue(heads.isEmpty(), heads.toString())
         startup.complete()
@@ -77,13 +77,13 @@ class OutsideTunnelTest {
         val heads = mutableListOf<String>()
         val origin = server(heads)
         AppNetwork.startup = Job().apply { completeExceptionally(IllegalStateException("unreadable")) }
-        assertFailsWith<IOException> { get(okHttpEngine.outsideTunnel, "http://127.0.0.1:${origin.localPort}/") }
+        assertFailsWith<IOException> { get(AppNetwork.okHttpEngine.outsideTunnel, "http://127.0.0.1:${origin.localPort}/") }
         assertTrue(heads.isEmpty(), heads.toString())
         origin.close()
     }
 
     @Test fun `no proxy outside the tunnel when only a tunnel is set`() {
         AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        assertNull(okHttpEngine.proxyOutsideTunnel())
+        assertNull(AppNetwork.okHttpEngine.proxyOutsideTunnel())
     }
 }

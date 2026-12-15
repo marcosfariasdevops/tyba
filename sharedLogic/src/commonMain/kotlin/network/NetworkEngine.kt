@@ -12,29 +12,40 @@ public enum class Route {
     OUTSIDE_TUNNEL,
 }
 
-/** The platform half of [AppNetwork]: its HTTP stack, resolver and sockets. Common code reaches it only through [AppNetwork]. */
-internal interface NetworkEngine {
+/**
+ * The platform half of [AppNetwork]: its HTTP stack, resolver and sockets, which read the network's settings at each new connection.
+ * The platform modules bind its [Factory] (ADR 0002); common code reaches it only through [AppNetwork].
+ */
+public interface NetworkEngine {
     /** Takes [settings]' resolver; [AppNetwork.apply] calls it before [AppNetwork.settings] holds [settings]. */
-    fun reconfigure(settings: NetworkSettings)
+    public fun reconfigure(settings: NetworkSettings)
 
     /** Drops idle connections, so the next request uses the settings just applied. */
-    fun evictConnections()
+    public fun evictConnections()
 
     /** [host]'s addresses through the chosen resolver; local names and IP literals never reach a public resolver. */
-    fun lookup(host: String): List<IpAddress>
+    public fun lookup(host: String): List<IpAddress>
 
     /**
      * Opens a connection to [host]:[port] the way the app dials: through the tunnel or proxy, or to the resolver's addresses; blocks while it
      * connects, and the caller has waited for the route first ([AppNetwork.ensureTunnel]).
      * With [publicOnly] and no proxy or tunnel, a public name that resolves only to local addresses is refused (ADR 0003).
      */
-    fun dial(host: String, port: Int, publicOnly: Boolean): Upstream
+    public fun dial(host: String, port: Int, publicOnly: Boolean): Upstream
+
+    /** A Ktor client on [route]; with [publicOnlyDns] a public name keeps only its public addresses (ADR 0004). [block] configures it. */
+    public fun httpClient(route: Route, publicOnlyDns: Boolean, block: HttpClientConfig<*>.() -> Unit): HttpClient
+
+    /** Builds the engine of one [AppNetwork], over the settings that network holds. */
+    public fun interface Factory {
+        public fun create(network: AppNetwork): NetworkEngine
+    }
 }
 
 internal expect fun networkEngine(): NetworkEngine
 
 /** A Ktor client on [AppNetwork]'s [route]; with [publicOnlyDns] a public name keeps only its public addresses (ADR 0004). */
-public expect fun appHttpClient(route: Route = Route.APP, publicOnlyDns: Boolean = false, block: HttpClientConfig<*>.() -> Unit = {}): HttpClient
+public fun appHttpClient(route: Route = Route.APP, publicOnlyDns: Boolean = false, block: HttpClientConfig<*>.() -> Unit = {}): HttpClient = AppNetwork.httpClient(route, publicOnlyDns, block)
 
 /** [text] as a normalised https URL with a host; null when it is not one. */
 internal expect fun httpsUrlOrNull(text: String): String?
