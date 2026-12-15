@@ -42,9 +42,8 @@ class NavStateTest {
 
     /** A page that counts its taps in saved state, as a screen keeps its scroll, and shows which ViewModel it holds. */
     @Composable
-    private fun Page(key: NavKey) {
+    private fun Page(key: NavKey, model: PageModel = viewModel { PageModel(++models) }) {
         var taps by rememberSaveable { mutableIntStateOf(0) }
-        val model = viewModel { PageModel(++models) }
         Text("$key: $taps, model ${model.number}", Modifier.clickable { taps++ })
     }
 
