@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.library
+package io.gitlab.marcosfariasdev.tyba.database
 
 import android.app.Application
 import androidx.room.Room
