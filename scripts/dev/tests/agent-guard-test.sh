@@ -17,7 +17,7 @@ for c in 'rg -n "a|b" src' "grep -E 'x;y' f" "gh pr view 1 --json files --jq '.f
     'mktemp --suffix=.md' 'ls 2>&1 | head' "rg -e 'a&&b' -e \"c||d\" ." 'rg -n "a > b" src' \
     "gh pr view 1 --json files --jq '.files[] | select(.additions > 1)'" 'wc -l < f' 'git diff 2>/dev/null | head' 'git log > /dev/null' \
     'gh pr review 12 --comment --body-file /tmp/tmp.x.md' "find . -name '*.kt'" "awk '{ print \$1 }' f" 'git branch -a' \
-    "git branch --list 'fix/*'" 'git log --oneline -3' 'sort -u f' 'printf %s x'; do
+    "git branch --list 'fix/*'" 'git log --oneline -3' 'sort -u f' 'printf %s x' 'echo "2"> /dev/null' 'git status 2>/dev/null'; do
     expect "reviewer allows: $c" run reviewer "$c"
 done
 for c in 'rg "a" ; rm x' 'echo "$(rm -rf x)"' 'echo $(rm x)' 'echo `rm x`' 'cat <(rm x)' '(rm x)' 'echo "a" && rm x' \
@@ -40,7 +40,9 @@ for c in 'rg "a" ; rm x' 'echo "$(rm -rf x)"' 'echo $(rm x)' 'echo `rm x`' 'cat 
     'sed --in s/a/b/ f' 'sort --out=f x' 'sort -mo f x' 'sort --compress-program=rm x' 'git grep --open-files=rm x' 'git diff --ext x' \
     'git branch newbranch' 'git branch -a newbranch' 'gh pr review 1 -c -a' 'gh pr review 1 -c -ca' \
     '>/dev/null cd /tmp/x && sh scripts/dev/review-tier.sh --pr 1' "((true '+PWD[1]'))" "git grep -nO'sh -c id' x" 'uniq -- in -x' \
-    'sh scripts/dev/review-tier.sh --pr 12'; do
+    'sh scripts/dev/review-tier.sh --pr 12' "sh '1'>/dev/null $top/scripts/dev/review-tier.sh --pr 1" \
+    "sh ''1>&2 $top/scripts/dev/review-tier.sh --pr 1" "git branch '2'>/dev/null" 'uniq f "2"> /dev/null' 'uniq - /tmp/x' \
+    'rg --hostname-bin=x a'; do
     expect "reviewer blocks: $c" ! run reviewer "$c"
 done
 for c in 'rg -n "a|b" src' 'git -C /x log --oneline' "awk '{ print \$1 }' f"; do
