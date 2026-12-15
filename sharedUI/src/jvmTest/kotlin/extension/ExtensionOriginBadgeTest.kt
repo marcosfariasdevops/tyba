@@ -20,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.openInstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph

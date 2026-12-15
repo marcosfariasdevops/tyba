@@ -21,7 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
-import io.gitlab.marcosfariasdev.tyba.sharedui.fixture
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.fixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
