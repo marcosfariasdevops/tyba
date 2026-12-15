@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -37,6 +39,8 @@ class CancellationTest {
         return l
     }
 
+    private fun resolver(l: TestGraph, scope: CoroutineScope, dispatcher: CoroutineDispatcher = Dispatchers.Default) = LinkResolver(l.sourceCalls, l.db.extensions(), scope, dispatcher)
+
     @Test fun callSourceCancellationPropagates() = runBlocking<Unit> {
         assertFailsWith<CancellationException> { graph().sourceCalls.callSource("c.ext") { throw CancellationException("stop") } }
     }
@@ -55,7 +59,7 @@ class CancellationTest {
 
     @Test fun cancelledPlaylistLookupDoesNotReturn() = runBlocking<Unit> {
         val l = graph()
-        val resolver = LinkResolver(l.sourceCalls, l.db.extensions(), this, Dispatchers.Default)
+        val resolver = resolver(l, this)
         val claim = LinkClaim("c.ext", null, UrlTarget(UrlKind.PLAYLIST, "p1"))
         var returned = false
         val job = launch {
