@@ -10,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -100,7 +99,7 @@ class ManualTest {
     }
 
     @Test fun aStoreWriteThatThrowsAnErrorDoesNotStopTheWritesAfterIt() = runBlocking<Unit> {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> })
+        val scope = CoroutineScope(SupervisorJob() + threads.dispatcher + CoroutineExceptionHandler { _, _ -> })
         val writes = StoreWrites(scope)
         val ran = CompletableDeferred<Unit>()
         writes.trySend { throw WriteFatal() }
