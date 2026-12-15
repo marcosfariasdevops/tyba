@@ -47,6 +47,7 @@ class TrackerPushTest {
     private var aniListStatus: (String) -> HttpStatusCode = { HttpStatusCode.OK }
     private var duringAniList: suspend () -> Unit = {}
     private var failingWith: (String) -> Throwable? = { null }
+    private var duringToken: suspend () -> Unit = {}
 
     private val library: TestGraph = testGraph(
         http = HttpClient(
@@ -60,7 +61,10 @@ class TrackerPushTest {
                         respond("""{"data":{"SaveMediaListEntry":{"id":1}}}""", aniListStatus(call.body), json)
                     }
 
-                    req.url.encodedPath.endsWith("/token") -> respond("""{"access_token":"new","refresh_token":"newr","expires_in":3600}""", HttpStatusCode.OK, json)
+                    req.url.encodedPath.endsWith("/token") -> {
+                        duringToken()
+                        respond("""{"access_token":"new","refresh_token":"newr","expires_in":3600}""", HttpStatusCode.OK, json)
+                    }
 
                     req.url.encodedPath.endsWith("/my_list_status") -> respond("{}", malPatch, json)
 
@@ -257,12 +261,13 @@ class TrackerPushTest {
         assertEquals(false, library.prefs.prefValue(trackerAccountPref(anilist))!!.needsLogin)
     }
 
-    @Test fun anErrorFromAPushDoesNotEndTheRunLoop() = runBlocking<Unit> {
-        signIn(anilist)
-        work("a")
-        link("a", "anilist", "1")
+    @Test fun anErrorOutOfAPushDoesNotEndTheRunLoop() = runBlocking<Unit> {
+        signIn(mal, expiresAt = now + 3_600_000L)
+        work("c")
+        link("c", "mal", "11")
         val reached = CompletableDeferred<Unit>()
-        duringAniList = {
+        // why: the token refresh runs before any work is sent, outside trySend, so its Error reaches run()
+        duringToken = {
             reached.complete(Unit)
             throw PushError()
         }
@@ -271,8 +276,8 @@ class TrackerPushTest {
         withTimeout(30_000) { reached.await() }
         delay(1_500)
         assertTrue(loop.isActive, "the loop is the app's, started at launch: an Error ends a push, not it")
-        assertEquals(1, saves().size, "the failed work is not sent again at once")
-        assertEquals(emptyMap(), library.prefs.prefValue(trackerPushedPref(anilist)))
+        assertEquals(1, calls.count { it.url.endsWith("/token") }, "the push waits its backoff and is not sent again at once")
+        assertTrue(calls.none { it.method == HttpMethod.Patch })
         scope.cancel()
     }
 
