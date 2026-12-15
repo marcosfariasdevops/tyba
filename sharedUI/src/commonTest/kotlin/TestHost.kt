@@ -125,6 +125,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
@@ -408,20 +409,26 @@ internal fun runDesktopComposeUiTest(width: Int = 1024, height: Int = 768, main:
 
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun withScreenTestMain(main: CoroutineDispatcher, test: () -> Unit) {
+    // why: a TestDispatcher is a Delay on virtual time, which ScreenTestMain does not pass on, so a test that wants one sets Main itself and uses the library's runComposeUiTest
+    require(main !is TestDispatcher) { "a screen test takes a plain Main dispatcher; to run on a TestDispatcher set Main yourself and call the library's runComposeUiTest" }
     val screenMain = ScreenTestMain(main)
     Dispatchers.setMain(screenMain)
     try {
-        test()
+        // why: the test's own failure comes first; a coroutine that will not end is added to it, and is the failure only when the test passed
+        val failure = runCatching(test).exceptionOrNull()
+        val ending = runCatching { screenMain.end() }.exceptionOrNull()
+        failure?.let { ending?.let(it::addSuppressed) }
+        (failure ?: ending)?.let { throw it }
     } finally {
-        try {
-            screenMain.end()
-        } finally {
-            Dispatchers.resetMain()
-        }
+        Dispatchers.resetMain()
     }
 }
 
-/** [delegate] as the Main of one screen test, remembering each coroutine that ran on it so [end] can cancel the ones still running. */
+/**
+ * [delegate] as the Main of one screen test, remembering each coroutine dispatched on it so [end] can cancel the ones still running.
+ */
+// why: a coroutine is noted when it first asks this dispatcher whether it must dispatch; one started UNDISPATCHED that parks in a delay before any later dispatch is not tracked
+// (it would need a hook where the coroutine starts), and such a coroutine is not among the leaks seen in sharedUI's screen tests
 private class ScreenTestMain(private val delegate: CoroutineDispatcher) : CoroutineDispatcher() {
     private val jobs: MutableSet<Job> = ConcurrentHashMap.newKeySet()
 

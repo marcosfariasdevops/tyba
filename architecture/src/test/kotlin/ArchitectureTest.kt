@@ -297,8 +297,8 @@ class ArchitectureTest {
     }
 
     // why: the library's runComposeUiTest has no Main dispatcher, and collectAsStateWithLifecycle collects on Main.immediate, so a screen test on it passes after another test left
-    // a Main set and fails when it runs alone. sharedUI's TestHost wrappers set Main before the screen and reset it after, so a leak fails the test that caused it; only a test that sets Main
-    // itself may call the library's function (kotlinx-coroutines-test: setMain and resetMain per test)
+    // a Main set and fails when it runs alone. sharedUI's TestHost wrappers set Main before the screen, end the coroutines that ran on it and reset it after, so nothing a screen
+    // test leaves running reaches a later test; only a test that sets Main itself may call the library's function (kotlinx-coroutines-test: setMain and resetMain per test)
     @Test fun screenTestsRunOnTheWrapperOrSetMainThemselves() {
         val library = Regex("""\bandroidx\.compose\.ui\.test\.(?:v2\.)?run(?:Desktop)?ComposeUiTest\b""")
         val setsMain = Regex("""\bsetMain\(""")
