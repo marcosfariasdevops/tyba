@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,11 +19,13 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
+import io.gitlab.marcosfariasdev.tyba.sharedui.ShellFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
@@ -115,5 +119,37 @@ class NavStateTest {
         showing("$BrowseRoute: 0, model 3")
         state.switchTo(LibraryRoute)
         showing("$LibraryRoute: 1, model 2")
+    }
+
+    @Test fun theSameRouteAtTheSameIndexInTwoPlacesKeepsAViewModelOfItsOwn() = runComposeUiTest {
+        val state = NavState()
+        show(state)
+        state.push(channel)
+        showing("$channel: 0, model 2")
+        tap("$channel: 0, model 2")
+        state.switchTo(LibraryRoute)
+        showing("$LibraryRoute: 0, model 3")
+        state.push(channel)
+        showing("$channel: 0, model 4")
+        state.switchTo(FeedRoute)
+        showing("$channel: 1, model 2")
+    }
+
+    // why: a window crossing the rail/bar breakpoint changes App's frame around NavDisplay
+    @Test fun crossingTheRailAndBarBreakpointKeepsThePagesState() = runComposeUiTest {
+        val state = NavState()
+        var rail by mutableStateOf(false)
+        setContent {
+            val entries = rememberShownEntries(state) { key -> NavEntry(key) { Page(key) } }
+            ShellFrame(rail, header = { if (rail) Spacer(Modifier.height(8.dp)) else Text("Tyba") }) { modifier ->
+                NavDisplay(entries = entries, modifier = modifier, onBack = state::pop)
+            }
+        }
+        showing("$FeedRoute: 0, model 1")
+        tap("$FeedRoute: 0, model 1")
+        rail = true
+        showing("$FeedRoute: 1, model 1")
+        rail = false
+        showing("$FeedRoute: 1, model 1")
     }
 }

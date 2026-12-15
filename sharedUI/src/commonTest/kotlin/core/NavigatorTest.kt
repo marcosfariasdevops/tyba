@@ -160,6 +160,18 @@ class NavigatorTest {
         assertEquals(expected, stack.shown)
     }
 
+    @Test fun aPageOpenedOverSettingsKeepsSettingsHighlighted() {
+        nav.openSettings()
+        nav.openFailedSubscriptions()
+        nav.openChannel(channel)
+        assertTrue(nav.inSettings)
+        Destination.entries.forEach { assertFalse(nav.highlighted(it)) }
+        nav.select(Destination.Library)
+        assertFalse(nav.inSettings)
+        assertEquals(listOf<NavKey>(FeedRoute, LibraryRoute), stack.shown)
+        assertEquals(listOf<NavKey>(SettingsRoute), stack.stack(SettingsRoute))
+    }
+
     @Test fun settingsKeepsTheDestinationItWasOpenedFrom() {
         nav.select(Destination.Library)
         nav.openSettings()
