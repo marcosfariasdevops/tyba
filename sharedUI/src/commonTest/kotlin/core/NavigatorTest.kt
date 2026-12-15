@@ -103,6 +103,27 @@ class NavigatorTest {
         assertEquals(listOf<NavKey>(FeedRoute, LibraryRoute, channel), stack.shown)
     }
 
+    @Test fun backToThePageTheFeedWasLeftOnForSettingsHighlightsTheFeed() {
+        nav.openChannel(channel)
+        nav.openSettings()
+        nav.select(Destination.Library)
+        nav.back()
+        assertEquals(channel, stack.top)
+        assertTrue(nav.highlighted(Destination.Feed))
+        assertFalse(nav.highlighted(Destination.Library))
+    }
+
+    @Test fun leavingSettingsForThePageAPlaceWasLeftOnHighlightsThatPlace() {
+        nav.openChannel(channel)
+        nav.openSettings()
+        nav.select(Destination.Library)
+        nav.openSettings()
+        nav.select(Destination.Feed)
+        assertEquals(channel, stack.top)
+        assertTrue(nav.highlighted(Destination.Feed))
+        assertFalse(nav.highlighted(Destination.Library))
+    }
+
     @Test fun settingsIsANavigationDestination() {
         nav.select(Destination.Library)
         nav.openSettings()
