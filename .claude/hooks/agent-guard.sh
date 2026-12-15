@@ -77,7 +77,8 @@ review_tier() {
 check_command() {
   case $1 in
     find) for w; do case $w in -delete | -exec | -execdir | -ok | -okdir | -fprint | -fprint0 | -fprintf | -fls) deny "find may only list" ;; esac; done ;;
-    ls | cat | head | tail | wc | grep | cut | tr | jq | file | stat | pwd | echo | diff | realpath | dirname | basename | true | awk) ;;
+    ls | cat | head | tail | wc | grep | cut | tr | jq | stat | pwd | echo | diff | realpath | dirname | basename | true | awk) ;;
+    file) for w; do case $w in --c* | -C* | -[!-]*C*) deny "file -C writes a compiled magic file" ;; esac; done ;;
     uniq)
       for w; do [ "$w" != -- ] || deny "uniq -- would take a name like -x as its output file"; done
       [ "$(for w; do case $w in -?*) ;; *) echo ;; esac; done | wc -l)" -le 2 ] || deny "uniq writes its second file" ;;
@@ -185,7 +186,7 @@ case $role in
       Write)
         [ "$role" = reviewer ] || deny "no edits"
         # why: only the review body is written, to a mktemp file; elsewhere (this checkout, a worktree, ~/.gitconfig) a write could change
-        # what the allowed commands run
+        # what the allowed commands run. A git repository written in the temporary directory still can, through its config (#1049)
         tmp=$(realpath -m "${TMPDIR:-/tmp}")
         case $(realpath -m "$path") in "$tmp"/*) ;; *) deny "write the review body only to a file from mktemp, in $tmp" ;; esac ;;
       Edit | MultiEdit | NotebookEdit) deny "no edits" ;;
