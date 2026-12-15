@@ -118,12 +118,15 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.koin.compose.KoinIsolatedContext
@@ -132,6 +135,8 @@ import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import java.util.Collections
 import java.util.WeakHashMap
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.CoroutineContext
 import androidx.compose.ui.test.v2.runComposeUiTest as runV2ComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest as runV2DesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
@@ -389,21 +394,51 @@ internal fun TestHost(
 }
 
 /**
- * [androidx.compose.ui.test.v2.runComposeUiTest] with a Main dispatcher: `Dispatchers.setMain(main)` before the test, [main] being `Dispatchers.Unconfined` unless a test passes another.
+ * [androidx.compose.ui.test.v2.runComposeUiTest] with a Main dispatcher: `Dispatchers.setMain(main)` before the test and `resetMain` after it, [main] being `Dispatchers.Unconfined` unless a test passes another.
  * `collectAsStateWithLifecycle` collects on `Dispatchers.Main.immediate`, and the tests exclude `kotlinx-coroutines-swing`, so without a Main a screen
- * test fails. Work runs inline on the calling thread and `delay` keeps real time. Main stays set after the test, so a coroutine that finishes late still finds it;
- * a ViewModel test sets and resets Main itself. A test that sets Main itself around a screen uses the library's `runComposeUiTest`.
+ * test fails. Work runs inline on the calling thread and `delay` keeps real time. The coroutines that ran on Main end with the test, before Main is reset: a ViewModel
+ * a screen took lives in a store nothing clears, and one still waiting in a `delay` would reach for the reset Main inside a later test. A test that sets Main itself around a screen uses the library's `runComposeUiTest`.
  */
 // why: the public kotlinx-coroutines-test API; a JUnit extension would not reach the JVM run, which is on JUnit 4 (kotlin-test-junit through :testing), and a ServiceLoader factory rests on coroutines internals
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
-internal fun runComposeUiTest(main: CoroutineDispatcher = Dispatchers.Unconfined, block: suspend ComposeUiTest.() -> Unit) {
-    Dispatchers.setMain(main)
-    runV2ComposeUiTest(block = block)
-}
+internal fun runComposeUiTest(main: CoroutineDispatcher = Dispatchers.Unconfined, block: suspend ComposeUiTest.() -> Unit) = withScreenTestMain(main) { runV2ComposeUiTest(block = block) }
 
 /** [androidx.compose.ui.test.v2.runDesktopComposeUiTest] of a [width] by [height] pixel window, with the Main dispatcher of [runComposeUiTest]. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
-internal fun runDesktopComposeUiTest(width: Int = 1024, height: Int = 768, main: CoroutineDispatcher = Dispatchers.Unconfined, block: suspend DesktopComposeUiTest.() -> Unit) {
-    Dispatchers.setMain(main)
-    runV2DesktopComposeUiTest(width, height, block = block)
+internal fun runDesktopComposeUiTest(width: Int = 1024, height: Int = 768, main: CoroutineDispatcher = Dispatchers.Unconfined, block: suspend DesktopComposeUiTest.() -> Unit) = withScreenTestMain(main) { runV2DesktopComposeUiTest(width, height, block = block) }
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun withScreenTestMain(main: CoroutineDispatcher, test: () -> Unit) {
+    // why: a TestDispatcher is a Delay on virtual time, which ScreenTestMain does not pass on, so a test that wants one sets Main itself and uses the library's runComposeUiTest
+    require(main !is TestDispatcher) { "a screen test takes a plain Main dispatcher; to run on a TestDispatcher set Main yourself and call the library's runComposeUiTest" }
+    val screenMain = ScreenTestMain(main)
+    Dispatchers.setMain(screenMain)
+    try {
+        // why: the test's own failure comes first; a coroutine that will not end is added to it, and is the failure only when the test passed
+        val failure = runCatching(test).exceptionOrNull()
+        val ending = runCatching { screenMain.end() }.exceptionOrNull()
+        failure?.let { ending?.let(it::addSuppressed) }
+        (failure ?: ending)?.let { throw it }
+    } finally {
+        Dispatchers.resetMain()
+    }
+}
+
+/**
+ * [delegate] as the Main of one screen test, remembering each coroutine dispatched on it so [end] can cancel the ones still running.
+ */
+// why: a coroutine is noted when it first asks this dispatcher whether it must dispatch; one started UNDISPATCHED that parks in a delay before any later dispatch is not tracked
+// (it would need a hook where the coroutine starts), and such a coroutine is not among the leaks seen in sharedUI's screen tests
+private class ScreenTestMain(private val delegate: CoroutineDispatcher) : CoroutineDispatcher() {
+    private val jobs: MutableSet<Job> = ConcurrentHashMap.newKeySet()
+
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean {
+        context[Job]?.let { job -> if (jobs.add(job)) job.invokeOnCompletion { jobs.remove(job) } }
+        return delegate.isDispatchNeeded(context)
+    }
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) = delegate.dispatch(context, block)
+
+    // why: bounded, like joinViewModels, so a coroutine that ignores cancellation fails this test instead of hanging the whole run
+    fun end() = runBlocking { withTimeout(5_000) { jobs.toList().forEach { it.cancelAndJoin() } } }
 }

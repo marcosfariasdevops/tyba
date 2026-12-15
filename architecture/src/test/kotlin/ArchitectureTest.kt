@@ -295,4 +295,19 @@ class ArchitectureTest {
         val found = files.filter { collectAsState.containsMatchIn(it.text) }.map { it.path.substringAfter("/sharedUI/src/") }
         assertNone("collect flows with collectAsStateWithLifecycle, not collectAsState", found)
     }
+
+    // why: the library's runComposeUiTest has no Main dispatcher, and collectAsStateWithLifecycle collects on Main.immediate, so a screen test on it passes after another test left
+    // a Main set and fails when it runs alone. sharedUI's TestHost wrappers set Main before the screen, end the coroutines that ran on it and reset it after, so nothing a screen
+    // test leaves running reaches a later test; only a test that sets Main itself may call the library's function (kotlinx-coroutines-test: setMain and resetMain per test)
+    @Test fun screenTestsRunOnTheWrapperOrSetMainThemselves() {
+        val library = Regex("""\bandroidx\.compose\.ui\.test\.(?:v2\.)?run(?:Desktop)?ComposeUiTest\b""")
+        val setsMain = Regex("""\bsetMain\(""")
+        val code = project.files.associateWith { commentsAndStrings.replace(it.text, " ") }
+        val users = code.filterValues { library.containsMatchIn(it) }
+        assertTrue(users.size >= 3, "found only ${users.size} files on the library's runComposeUiTest: is the pattern right?")
+        val found = users
+            .filter { (f, text) -> !f.path.endsWith("/sharedUI/src/commonTest/kotlin/TestHost.kt") && !setsMain.containsMatchIn(text) }
+            .map { (f, _) -> "${f.moduleName}: ${f.name}" }
+        assertNone("call the wrapper of sharedUI's TestHost, or set Main yourself with setMain and resetMain", found)
+    }
 }

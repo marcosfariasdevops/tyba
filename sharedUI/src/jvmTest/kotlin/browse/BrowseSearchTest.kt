@@ -26,24 +26,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** Browse's search on a real compact window (a full-screen search view) and a medium one (a docked dropdown). */
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class BrowseSearchTest {
-    // why: viewModelScope runs on Main, which the JVM test classpath has none of
-    @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
-
-    @AfterTest fun reset() = Dispatchers.resetMain()
-
     private val a = BrowseSource("a", null, "Alpha", null, setOf(Capability.SEARCH))
     private val b = BrowseSource("b", null, "Beta", null, setOf(Capability.SEARCH))
     private val submitted = mutableStateListOf<String>()
