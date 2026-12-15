@@ -99,6 +99,6 @@ class TunnelRouteTest {
 
     @Test fun `dialLikeApp fails closed the same way`() {
         AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        assertFailsWith<TunnelDownException> { runBlocking { dialLikeApp("example.invalid", 443) } }
+        assertFailsWith<TunnelDownException> { runBlocking { AppNetwork.dialLikeApp("example.invalid", 443) } }
     }
 }

@@ -32,5 +32,3 @@ internal class OkHttpRelayClients(private val network: AppNetwork, private val p
         block()
     }
 }
-
-internal actual fun relayClients(proxy: LoopbackProxy): RelayClients = OkHttpRelayClients(AppNetwork, proxy)

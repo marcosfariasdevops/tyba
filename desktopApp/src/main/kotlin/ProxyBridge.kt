@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.dialLikeApp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.openLoopbackProxy
 
 /**
@@ -10,7 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.openLoopbackProxy
  * so they point here and every connection is dialed the way [AppNetwork] dials: through the SOCKS or HTTP proxy,
  * the WireGuard tunnel, or to addresses from the DNS-over-HTTPS resolver.
  */
-internal class ProxyBridge(dial: suspend (String, Int) -> Upstream = ::dialLikeApp) {
+internal class ProxyBridge(dial: suspend (String, Int) -> Upstream = { host, port -> AppNetwork.dialLikeApp(host, port) }) {
     private val proxy = openLoopbackProxy(dial)
 
     /**

@@ -221,6 +221,16 @@ public object AppNetwork {
     /** A Ktor client on [route]; with [publicOnlyDns] a public name keeps only its public addresses (ADR 0004). [block] configures it. */
     public fun httpClient(route: Route = Route.APP, publicOnlyDns: Boolean = false, block: HttpClientConfig<*>.() -> Unit = {}): HttpClient = engine.httpClient(route, publicOnlyDns, block)
 
+    /**
+     * Opens a connection to [host]:[port] the way the app dials: through its SOCKS or HTTP proxy, or to addresses from its resolver.
+     * Waits for the stored settings and the tunnel ([ensureTunnel]), then connects on the caller's thread.
+     */
+    public suspend fun dialLikeApp(host: String, port: Int): Upstream {
+        // why: fails closed while a tunnel is on but not up, like the shared client (ADR 0009)
+        ensureTunnel()
+        return engine.dial(host, port, publicOnly = false)
+    }
+
     /** A Ktor client on the route outside the tunnel, with a 30 s request timeout; never through the tunnel (ADR 0009). */
     public val outsideTunnelHttp: HttpClient by lazy {
         httpClient(Route.OUTSIDE_TUNNEL) { install(HttpTimeout) { requestTimeoutMillis = 30_000 } }

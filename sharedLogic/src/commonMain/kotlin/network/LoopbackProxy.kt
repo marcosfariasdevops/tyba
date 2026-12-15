@@ -45,9 +45,6 @@ public interface LoopbackProxies {
  */
 public expect fun openLoopbackProxy(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean = { true }): LoopbackProxy
 
-/** [openLoopbackProxy] that allows every host. */
-public fun LoopbackProxy(dial: suspend (String, Int) -> Upstream): LoopbackProxy = openLoopbackProxy(dial)
-
 /** The login of one proxy run: [user], a random [password], and the [authorization] it takes. */
 internal class ProxyLogin {
     val user: String = "tyba"
@@ -110,14 +107,4 @@ public fun hostPort(target: String, default: Int): Pair<String, Int> = if (targe
     target.substringBefore(']').removePrefix("[") to (target.substringAfter("]:", "").toIntOrNull() ?: default)
 } else {
     target.substringBeforeLast(':') to (target.substringAfterLast(':', "").toIntOrNull() ?: default)
-}
-
-/**
- * Opens a connection to [host]:[port] the way [AppNetwork] dials: through its SOCKS or HTTP proxy, or to addresses from its resolver.
- * Waits for the stored settings and the tunnel ([AppNetwork.ensureTunnel]), then connects on the caller's thread.
- */
-public suspend fun dialLikeApp(host: String, port: Int): Upstream {
-    // why: fails closed while a tunnel is on but not up, like the shared client (ADR 0009)
-    AppNetwork.ensureTunnel()
-    return AppNetwork.engine.dial(host, port, publicOnly = false)
 }
