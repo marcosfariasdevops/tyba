@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
@@ -85,16 +86,13 @@ private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: S
                 val url = model.beginTrackerLogin(service, client)
                 if (config.loopback) {
                     waiting = scope.launch {
-                        val ok = try {
+                        // why: user-triggered (a tap); a sign-in that fails, whatever the browser, the receiver or the tracker throws, shows as failed
+                        val ok = runCatchingExceptions {
                             // why: the receiver binds before the browser opens, so the redirect cannot arrive early
                             val receiver = model.openTrackerRedirect()
                             uri.openWeb(url)
                             receiver.await()?.let { model.completeTrackerLogin(it) } is TrackerLoginResult.SignedIn
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            false
-                        }
+                        }.getOrDefault(false)
                         failed = !ok
                         waiting = null
                     }

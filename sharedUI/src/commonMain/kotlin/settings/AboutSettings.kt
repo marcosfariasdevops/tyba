@@ -31,6 +31,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 import com.mikepenz.aboutlibraries.ui.compose.produceLibraries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -62,7 +63,7 @@ private val NativeProjects = listOf(
 private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, DIAGNOSTICS }
 
 @Composable
-private fun aboutFile(name: String): String? = produceState<String?>(null) { value = runCatching { Res.readBytes("files/about/$name").decodeToString() }.getOrDefault("") }.value
+private fun aboutFile(name: String): String? = produceState<String?>(null) { value = runCatchingContained { Res.readBytes("files/about/$name").decodeToString() }.getOrDefault("") }.value
 
 @Composable
 internal fun AboutSettings(shown: SettingsSection?) {

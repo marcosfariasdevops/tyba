@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.shell
 
 import androidx.compose.runtime.Composable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_summary
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.out_of_memory_notice
@@ -42,4 +43,4 @@ suspend fun outOfMemoryNotice(crashLog: String): String = getString(Res.string.o
 suspend fun openActionLabel(): String = getString(Res.string.tray_open)
 
 /** The version the About page shows, or "unknown" when it cannot be read; the desktop puts it in crash reports. */
-suspend fun appVersion(): String = runCatching { Res.readBytes("files/about/version.txt").decodeToString().trim() }.getOrDefault("unknown")
+suspend fun appVersion(): String = runCatchingContained { Res.readBytes("files/about/version.txt").decodeToString().trim() }.getOrDefault("unknown")

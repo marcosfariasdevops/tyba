@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
@@ -116,11 +117,10 @@ private fun LinkBody(work: TrackedWork, service: TrackerService, current: String
                     selected = null
                     scope.launch {
                         try {
-                            results = events.search(service, query.trim(), work.type == ContentType.COMIC)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            failed = true
+                            // why: user-triggered (a tap); a search the tracker cannot answer, whatever it throws, shows as failed
+                            runCatchingExceptions {
+                                results = events.search(service, query.trim(), work.type == ContentType.COMIC)
+                            }.onFailure { failed = true }
                         } finally {
                             searching = false
                         }

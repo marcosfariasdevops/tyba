@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** gsettings' answer for enable-animations as "reduced": false means reduced, null means unreadable. */
@@ -33,6 +34,6 @@ private fun readReducedMotion(): Boolean = try {
         p.destroy()
         false
     }
-} catch (_: Exception) {
+} catch (_: IOException) {
     false
 }

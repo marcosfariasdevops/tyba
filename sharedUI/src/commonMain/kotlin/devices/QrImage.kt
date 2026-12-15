@@ -10,6 +10,7 @@ import com.google.zxing.NotFoundException
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
 // why: null when there is no code to read (#224).
@@ -29,11 +30,7 @@ internal fun decodeQr(width: Int, height: Int, argb: IntArray): String? {
 
 // why: null when the bytes are no image or hold no code; PNG, JPEG and WebP decode.
 internal fun decodeQrImage(bytes: ByteArray): String? {
-    val image: ImageBitmap = try {
-        bytes.decodeToImageBitmap()
-    } catch (_: Exception) {
-        return null
-    }
+    val image: ImageBitmap = runCatchingExceptions { bytes.decodeToImageBitmap() }.getOrElse { return null }
     val pixels = IntArray(image.width * image.height)
     image.readPixels(pixels)
     return decodeQr(image.width, image.height, pixels)

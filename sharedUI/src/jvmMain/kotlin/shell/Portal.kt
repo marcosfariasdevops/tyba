@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** The desktop's appearance as the portal reports it: [accent] null = none; [colorScheme] 0 none, 1 dark, 2 light. */
@@ -43,7 +44,7 @@ private fun gdbus(args: List<String>): String? = try {
         p.destroy()
         null
     }
-} catch (_: Exception) {
+} catch (_: IOException) {
     null
 }
 
@@ -63,7 +64,7 @@ internal fun portalAppearance(ioDispatcher: CoroutineDispatcher = Dispatchers.IO
     send(current)
     val process = try {
         ProcessBuilder(listOf("gdbus", "monitor") + PORTAL).redirectError(ProcessBuilder.Redirect.DISCARD).start()
-    } catch (_: Exception) {
+    } catch (_: IOException) {
         null
     }
     if (process != null) {
@@ -81,7 +82,9 @@ internal fun portalAppearance(ioDispatcher: CoroutineDispatcher = Dispatchers.IO
                         send(current)
                     }
                 }
-            } catch (_: Exception) { }
+            } catch (_: IOException) {
+                // why: destroying the process when the flow ends closes the pipe being read, which reads as an IOException; a cancellation is not caught
+            }
         }
     }
     awaitClose { process?.destroy() }

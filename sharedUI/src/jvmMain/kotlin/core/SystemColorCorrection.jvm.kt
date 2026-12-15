@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 private const val REG_KEY = "HKCU\\Software\\Microsoft\\ColorFiltering"
@@ -73,7 +74,7 @@ private fun runCapture(vararg command: String): Pair<Int, String>? = try {
         p.destroyForcibly()
         null
     }
-} catch (_: Exception) {
+} catch (_: IOException) {
     null
 }
 
@@ -87,7 +88,7 @@ private fun readSystemCorrection(): OsCorrection {
         isKde() -> try {
             val file = kwinrcFile()
             parseKwinrc(if (file.exists()) file.readText() else "")
-        } catch (_: Exception) {
+        } catch (_: IOException) {
             OsCorrection.Unknown
         }
 
@@ -109,7 +110,7 @@ internal actual fun systemColorCorrection(ioDispatcher: CoroutineDispatcher): Os
 private fun start(vararg command: String): Boolean = try {
     ProcessBuilder(*command).redirectErrorStream(true).start()
     true
-} catch (_: Exception) {
+} catch (_: IOException) {
     false
 }
 

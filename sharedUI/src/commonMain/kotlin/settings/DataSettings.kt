@@ -63,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.UnlockOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupFileName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -170,7 +171,8 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     val autoSections = rememberPref(model.prefs, AutoBackupSectionsPref).value
     var pickingAutoSections by remember { mutableStateOf(false) }
     LaunchedEffect(folderValue) {
-        folderName = if (folderValue == null) null else runCatching { folder(model.prefs)?.name }.getOrNull()
+        // why: the chosen folder is the user's (a removed drive, a revoked grant), so what it throws means no name to show; a cancellation is not caught
+        folderName = if (folderValue == null) null else runCatchingContained { folder(model.prefs)?.name }.getOrNull()
     }
 
     fun launchOp(block: suspend () -> String) {
