@@ -179,7 +179,7 @@ public data class UpdateEntry(
     override val contentRating: ContentRating? = null,
 ) : ItemRow
 
-/** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
+/** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see channels/Channel.kt). */
 @Entity(tableName = "channel_cache", primaryKeys = ["source", "creatorId", "key"])
 public data class ChannelCacheEntry(val source: String, val creatorId: String, val key: String, val json: String, val fetchedAtMillis: Long)
 

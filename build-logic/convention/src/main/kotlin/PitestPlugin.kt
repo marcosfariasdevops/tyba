@@ -16,7 +16,7 @@ import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
- * Mutation testing with PIT over a Kotlin Multiplatform module's jvm target: `./gradlew :<module>:pitest [-Ppitest.packages=library.*,sync.*]
+ * Mutation testing with PIT over a Kotlin Multiplatform module's jvm target: `./gradlew :<module>:pitest [-Ppitest.packages=history.*,sync.*]
  * [-Ppitest.targetTests=*HandoffTest] [-Ppitest.threshold=50]`. Packages are under `io.gitlab.marcosfariasdev.tyba.<project name, lowercase, no dashes>`;
  * below the threshold's percentage of killed mutants it fails. Reports to build/reports/pitest.
  */

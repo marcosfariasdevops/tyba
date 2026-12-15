@@ -13,8 +13,8 @@ cd "$(dirname "$0")/../.."
 state=${NIGHTLY_STATE:-${RUNNER_TEMP:-/tmp}/tyba-nightly}
 
 # why: the threshold is each group's percentage of killed mutants (docs/testing.md). Raise it when a group's score rises, never lower
-# it. It sits 2 points under the measured score, since timed-out mutants vary a little. sync.* and library.* are left out because their
-# mutation runs do not finish within the budget (docs/testing.md).
+# it. It sits 2 points under the measured score, since timed-out mutants vary a little. sync.* is left out because its
+# mutation run does not finish within the budget (docs/testing.md); the packages that held library.* are in no group yet.
 # why: WatchPlaybackTest exercises PlayerController during a watch session. The optional last column adds tests without mutating their packages.
 groups='
 subtitle-lock-crash subtitle.*,lock.*,crash.* 67
