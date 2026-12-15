@@ -73,17 +73,19 @@ paths=$(printf '%s\n' "$diff" | awk '
         if (line ~ /^[ \t]*$/) next
         if (kind == "metainfo") {
             # why: release entries and text only; a tag with any other name (releases, launchable, url, content_rating, provides)
-            # stays deep. A block tag on its own line must open and close on the same side of the diff (END), so a lone
+            # stays deep. A block tag on its own line must open and close in order on the same side of the diff (END), so a lone
             # </description> or a removed <description> that leaves its text outside it is not skip
             if (line ~ /^[ \t]*<release [^<>]*\/>[ \t]*$/) next
             if (line ~ /^[ \t]*<(release [^<>]*|(description|ul|ol)( xml:lang="[^"<>]*")?)>[ \t]*$/) {
                 t = line; sub(/^[ \t]*</, "", t); sub(/[ >].*/, "", t)
-                depth[file, substr($0, 1, 1), t]++
+                open[file, substr($0, 1, 1)] = open[file, substr($0, 1, 1)] " " t
                 next
             }
             if (line ~ /^[ \t]*<\/(release|description|ul|ol)>[ \t]*$/) {
                 t = line; sub(/^[ \t]*<\//, "", t); sub(/>.*/, "", t)
-                if (--depth[file, substr($0, 1, 1), t] < 0) unsafe[file] = 1
+                s = open[file, substr($0, 1, 1)]
+                n = length(s) - length(t) - 1
+                if (n < 0 || substr(s, n + 1) != " " t) unsafe[file] = 1; else open[file, substr($0, 1, 1)] = substr(s, 1, n)
                 next
             }
             if (line ~ /^[ \t]*<(p|li)( xml:lang="[^"<>]*")?>[^<>]*<\/(p|li)>[ \t]*$/) next
@@ -110,7 +112,7 @@ paths=$(printf '%s\n' "$diff" | awk '
         for (f in olditems) if (holders(olditems[f]) != holders(newitems[f])) bad[f] = 1
         for (f in newitems) if (holders(olditems[f]) != holders(newitems[f])) bad[f] = 1
         for (f in bad) print "placeholders " f
-        for (key in depth) if (depth[key] != 0) { split(key, k, SUBSEP); unsafe[k[1]] = 1 }
+        for (key in open) if (open[key] != "") { split(key, k, SUBSEP); unsafe[k[1]] = 1 }
         for (f in changed) if (!(f in unsafe)) print "harmless " f
     }')
 
