@@ -141,8 +141,8 @@ class NavStateTest {
         var rail by mutableStateOf(false)
         setContent {
             val entries = rememberShownEntries(state) { key -> NavEntry(key) { Page(key) } }
-            ShellFrame(rail, header = { if (rail) Spacer(Modifier.height(8.dp)) else Text("Tyba") }) { modifier ->
-                NavDisplay(entries = entries, modifier = modifier, onBack = state::pop)
+            ShellFrame(rail, header = { if (rail) Spacer(Modifier.height(8.dp)) else Text("Tyba") }) {
+                NavDisplay(entries = entries, onBack = state::pop)
             }
         }
         showing("$FeedRoute: 0, model 1")
