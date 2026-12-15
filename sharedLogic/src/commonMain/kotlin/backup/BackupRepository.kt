@@ -6,6 +6,8 @@ import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
@@ -157,12 +159,10 @@ internal class RoomBackupRepository(
         val interval = prefs.prefValue(AutoBackupIntervalPref).millis
         val recent = listOf(AutoBackupLastPref, AutoBackupTriedPref).mapNotNull { prefs.prefValue(it)?.toLongOrNull() }.maxOrNull()
         if (recent != null && clock() - recent < interval) return false
-        try {
+        runCatchingContained {
             folder.write(backupFileName(clock()), export(prefs.prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.onFailure { e ->
+            // why: scheduled, so a failed try is recorded for an Error too (an out of memory while it exports): left out, a backup that always fails would end every launch. The failure then leaves for the worker to report
             prefs.set(AutoBackupTriedPref, clock().toString())
             CrashReports.error("autobackup", e)
             throw e
@@ -226,7 +226,7 @@ internal class RoomBackupRepository(
 
     override suspend fun exportOpml(): String = db.groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
 
-    override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = try {
+    override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = runCatchingExceptions {
         when {
             isMihonBackup(name) -> ImportOutcome.Mihon(previewMihon(bytes))
 
@@ -237,10 +237,7 @@ internal class RoomBackupRepository(
 
             else -> importFile(name, bytes)
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: the failure is reported, never fatal here; CancellationException is rethrown above
+    }.getOrElse { e ->
         ImportOutcome.Rejected(e.errorText())
     }
 

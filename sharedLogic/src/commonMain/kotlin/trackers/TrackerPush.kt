@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -57,7 +58,7 @@ private class PushWork(val key: String, val work: TrackedWork, val remoteId: Str
 private enum class Sent { OK, AUTH, STOP, SKIP }
 
 // why: Whether the tracker is overloaded or unreachable, so the rest of the pass would fail the same way.
-private fun Exception.stopsPass(): Boolean = when (this) {
+private fun Throwable.stopsPass(): Boolean = when (this) {
     is TrackerApiException -> status == TOO_MANY_REQUESTS || (status ?: 0) >= SERVER_ERROR
     is ResponseException -> response.status.value.let { it == TOO_MANY_REQUESTS || it >= SERVER_ERROR }
     is IOException -> true
@@ -135,50 +136,48 @@ internal class TrackerPush(
             prefs.set(pushedPref, persisted)
         }
 
-        suspend fun trySend(w: PushWork, entry: TrackerEntry): Sent = try {
+        suspend fun trySend(w: PushWork, entry: TrackerEntry): Sent = runCatchingExceptions {
             sendEntry(service, account.token, account.clientId, w, entry)
             Sent.OK
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: TrackerAuthException) {
-            Sent.AUTH
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        }.getOrElse { e ->
             // why: only a refusal of this one work is skipped; overload and network errors end the pass so the runner backs off
-            if (e.stopsPass()) Sent.STOP else Sent.SKIP
+            when {
+                e is TrackerAuthException -> Sent.AUTH
+                e.stopsPass() -> Sent.STOP
+                else -> Sent.SKIP
+            }
         }
 
         try {
-            if (service == TrackerService.MAL && account.refreshToken != null && account.expiresAtMillis - clock() < refreshWithin.inWholeMilliseconds) refresh()
-            if (superseded) return sent to true
-            for (w in works) {
-                val record = if (w.key !in pushed) db.trackerRecords().forWork(w.work.source, w.work.seriesId).firstOrNull { it.service == service.scheme } else null
-                val entry = trackerEntry(w.work, record)
-                val fingerprint = entry.fingerprint()
-                if (pushed[w.key] == fingerprint) continue
-                if (attempted++ > 0) delay(pace)
-                var outcome = trySend(w, entry)
-                if (outcome == Sent.AUTH) {
-                    // why: a MAL token can die before its stated expiry; one refresh and one retry tell that from a revoked sign-in
-                    if (service != TrackerService.MAL || refreshed || !refresh()) return signInAgain()
-                    outcome = trySend(w, entry)
-                    if (outcome == Sent.AUTH) return signInAgain()
+            runCatchingExceptions {
+                if (service == TrackerService.MAL && account.refreshToken != null && account.expiresAtMillis - clock() < refreshWithin.inWholeMilliseconds) refresh()
+                if (superseded) return sent to true
+                for (w in works) {
+                    val record = if (w.key !in pushed) db.trackerRecords().forWork(w.work.source, w.work.seriesId).firstOrNull { it.service == service.scheme } else null
+                    val entry = trackerEntry(w.work, record)
+                    val fingerprint = entry.fingerprint()
+                    if (pushed[w.key] == fingerprint) continue
+                    if (attempted++ > 0) delay(pace)
+                    var outcome = trySend(w, entry)
+                    if (outcome == Sent.AUTH) {
+                        // why: a MAL token can die before its stated expiry; one refresh and one retry tell that from a revoked sign-in
+                        if (service != TrackerService.MAL || refreshed || !refresh()) return signInAgain()
+                        outcome = trySend(w, entry)
+                        if (outcome == Sent.AUTH) return signInAgain()
+                    }
+                    when (outcome) {
+                        Sent.STOP -> return sent to false
+                        Sent.SKIP -> continue
+                        else -> Unit
+                    }
+                    sent++
+                    pushed[w.key] = fingerprint
+                    if (++unflushed % PUSHED_FLUSH_EVERY == 0) flush()
                 }
-                when (outcome) {
-                    Sent.STOP -> return sent to false
-                    Sent.SKIP -> continue
-                    else -> Unit
-                }
-                sent++
-                pushed[w.key] = fingerprint
-                if (++unflushed % PUSHED_FLUSH_EVERY == 0) flush()
+            }.onFailure { e ->
+                // why: a failed refresh or read ends this pass; the runner retries it with backoff
+                return if (e is TrackerAuthException) signInAgain() else sent to false
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: TrackerAuthException) {
-            return signInAgain()
-        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-            // why: a failed refresh or read ends this pass; the runner retries it with backoff
-            return sent to false
         } finally {
             if (!superseded) withContext(NonCancellable) { flush() }
         }

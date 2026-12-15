@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
@@ -13,7 +14,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -642,17 +642,17 @@ public class SyncService(
         runCatching {
             val tls = syncTls(identity())
             val socket = tls.syncSocket()
+            // why: the socket is closed unless it leaves in a Connection, whatever ended the dial
+            var handedOver = false
             try {
                 socket.connect(target, CONNECT_TIMEOUT_MILLIS)
                 socket.soTimeout = READ_TIMEOUT_MILLIS
                 socket.startHandshake()
                 // why: an address can lead back to this device (a VPN that gives every client the same one); the next address may reach the peer
                 if (deviceIdOf(socket.peerCertificate()) == identity().id) error("dialed itself")
-                Connection(socket, dialed = true, ioDispatcher)
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: cleans up, then rethrows the same exception
-                socket.close()
-                throw e
+                Connection(socket, dialed = true, ioDispatcher).also { handedOver = true }
+            } finally {
+                if (!handedOver) socket.close()
             }
         }.getOrNull()
     }
@@ -666,100 +666,100 @@ public class SyncService(
 
     private suspend fun handleConnection(c: Connection, pairing: Boolean, expect: String?, address: String?, onAdmitted: () -> Unit) {
         try {
-            val me = identity()
-            if (!c.dialed) {
-                withContext(ioDispatcher) {
-                    c.socket.soTimeout = greetingTimeoutMillis
-                    c.socket.startHandshake()
+            runCatchingContained {
+                val me = identity()
+                if (!c.dialed) {
+                    withContext(ioDispatcher) {
+                        c.socket.soTimeout = greetingTimeoutMillis
+                        c.socket.startHandshake()
+                    }
                 }
-            }
-            c.peerCert = c.socket.peerCertificate()
-            c.peerId = deviceIdOf(c.peerCert)
-            if (!greets(c.peerId, me.id, expect)) return
-            // why: a peer that just paired dials as soon as it has stored this device, maybe before this side has stored it (#542)
-            if (!c.dialed) pairingSession.awaitStored(c.peerId)
-            val pairingOpen = pairingSession.acceptsRequest
-            // why: ADR 0007, a device outside the group learns the name and nothing else; app and platform go to members only
-            val knownMember = dao.device(c.peerId) != null
-            val mine = Message.Hello(
-                name(),
-                DB_VERSION,
-                pairing = if (c.dialed) pairing else pairingOpen,
-                app = if (knownMember) syncHost.appVersion() else null,
-                platform = syncHost.description.takeIf { knownMember },
-            )
-            val greeting = greet(c.channel, mine) ?: return
-            val hello = when (greeting) {
-                is Greeting.Tunnel -> null
-                is Greeting.Ready -> greeting.hello
-                is Greeting.Mismatch -> greeting.hello
-            }
-            if (hello != null) {
-                c.peerName = hello.name
-                c.peerHello = hello
-            }
-            val member = hello != null && dao.device(c.peerId) != null
-            when (val a = admission(greeting, c.dialed, pairing, pairingOpen, member)) {
-                Admission.Drop -> return
-
-                Admission.Tunnel -> return relay(c, (greeting as Greeting.Tunnel).request)
-
-                is Admission.Mismatch -> {
-                    if (a.pairingFailed) pairingSession.fail(PairingFailure.VERSION)
-                    records.mismatched(c.peerId, checkNotNull(hello) { "a mismatch carries the greeting" }, a.problem, address)
-                    return
+                c.peerCert = c.socket.peerCertificate()
+                c.peerId = deviceIdOf(c.peerCert)
+                if (!greets(c.peerId, me.id, expect)) return
+                // why: a peer that just paired dials as soon as it has stored this device, maybe before this side has stored it (#542)
+                if (!c.dialed) pairingSession.awaitStored(c.peerId)
+                val pairingOpen = pairingSession.acceptsRequest
+                // why: ADR 0007, a device outside the group learns the name and nothing else; app and platform go to members only
+                val knownMember = dao.device(c.peerId) != null
+                val mine = Message.Hello(
+                    name(),
+                    DB_VERSION,
+                    pairing = if (c.dialed) pairing else pairingOpen,
+                    app = if (knownMember) syncHost.appVersion() else null,
+                    platform = syncHost.description.takeIf { knownMember },
+                )
+                val greeting = greet(c.channel, mine) ?: return
+                val hello = when (greeting) {
+                    is Greeting.Tunnel -> null
+                    is Greeting.Ready -> greeting.hello
+                    is Greeting.Mismatch -> greeting.hello
                 }
-
-                Admission.PairingClosedThere -> {
-                    pairingSession.fail(PairingFailure.CLOSED)
-                    return
+                if (hello != null) {
+                    c.peerName = hello.name
+                    c.peerHello = hello
                 }
+                val member = hello != null && dao.device(c.peerId) != null
+                when (val a = admission(greeting, c.dialed, pairing, pairingOpen, member)) {
+                    Admission.Drop -> return
 
-                is Admission.Pair -> {
-                    c.socket.soTimeout = PAIRING_TIMEOUT_MILLIS
-                    val peer = PairingPeer(c.peerId, c.peerName, c.peerCert)
-                    if (a.claim) pairingSession.answerRequest(c.channel, me, peer) else pairingSession.exchange(c.channel, me, peer, dialed = c.dialed, address = address)
-                    return
+                    Admission.Tunnel -> return relay(c, (greeting as Greeting.Tunnel).request)
+
+                    is Admission.Mismatch -> {
+                        if (a.pairingFailed) pairingSession.fail(PairingFailure.VERSION)
+                        records.mismatched(c.peerId, checkNotNull(hello) { "a mismatch carries the greeting" }, a.problem, address)
+                        return
+                    }
+
+                    Admission.PairingClosedThere -> {
+                        pairingSession.fail(PairingFailure.CLOSED)
+                        return
+                    }
+
+                    is Admission.Pair -> {
+                        c.socket.soTimeout = PAIRING_TIMEOUT_MILLIS
+                        val peer = PairingPeer(c.peerId, c.peerName, c.peerCert)
+                        if (a.claim) pairingSession.answerRequest(c.channel, me, peer) else pairingSession.exchange(c.channel, me, peer, dialed = c.dialed, address = address)
+                        return
+                    }
+
+                    is Admission.Reject -> {
+                        c.channel.send(Message.Bye(a.reason))
+                        // why: let the peer read Bye and close first so its startup frames do not hit a closed socket and trigger TCP RST (#566)
+                        drainAfterBye(c.channel)
+                        return
+                    }
+
+                    Admission.Admit -> {}
                 }
-
-                is Admission.Reject -> {
-                    c.channel.send(Message.Bye(a.reason))
-                    // why: let the peer read Bye and close first so its startup frames do not hit a closed socket and trigger TCP RST (#566)
-                    drainAfterBye(c.channel)
-                    return
+                c.admit()
+                if (!register(c, me.id)) return
+                onAdmitted()
+                val started = clock()
+                var bye: String? = null
+                var threw = false
+                try {
+                    runCatchingContained {
+                        records.connected(c.peerId, c.dialed, address, c.socket.remoteHost?.substringBefore('%'), c.peerHello)
+                        bye = peers.sync(c.channel, c.peerId, checkNotNull(hello) { "an admitted peer sent a hello" }) { sessions[c.peerId] === c }
+                    }.onFailure { e ->
+                        // why: a session that threw counts as failed below, a cancellation does not; the failure itself goes on to the handler of the whole connection
+                        threw = true
+                        throw e
+                    }
+                } finally {
+                    // why: a session that ends in a Bye or an error at once is no success, or a peer that refuses us would be dialed every round (docs/sync.md)
+                    // why: a session either side restarts on purpose (syncNow here, the peer's Bye) is no failed dial, and the next one starts at once
+                    val restart = bye == BYE_RESTART || c.peerId in restarting
+                    if (c.dialed && !restart && sessionFailed(bye != null, threw, clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
+                    val current = sessions.removeIf(c.peerId, c)
+                    records.disconnected(c.peerId, current)
+                    if (current && (restarting.remove(c.peerId) || restart)) kick.trySend(Unit)
                 }
-
-                Admission.Admit -> {}
+            }.onFailure { e ->
+                CrashReports.error("sync", e)
+                if (pairing) pairingSession.fail(PairingFailure.PROTOCOL)
             }
-            c.admit()
-            if (!register(c, me.id)) return
-            onAdmitted()
-            val started = clock()
-            var bye: String? = null
-            var threw = false
-            try {
-                records.connected(c.peerId, c.dialed, address, c.socket.remoteHost?.substringBefore('%'), c.peerHello)
-                bye = peers.sync(c.channel, c.peerId, checkNotNull(hello) { "an admitted peer sent a hello" }) { sessions[c.peerId] === c }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                threw = true
-                throw e
-            } finally {
-                // why: a session that ends in a Bye or an error at once is no success, or a peer that refuses us would be dialed every round (docs/sync.md)
-                // why: a session either side restarts on purpose (syncNow here, the peer's Bye) is no failed dial, and the next one starts at once
-                val restart = bye == BYE_RESTART || c.peerId in restarting
-                if (c.dialed && !restart && sessionFailed(bye != null, threw, clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
-                val current = sessions.removeIf(c.peerId, c)
-                records.disconnected(c.peerId, current)
-                if (current && (restarting.remove(c.peerId) || restart)) kick.trySend(Unit)
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
-            CrashReports.error("sync", e)
-            if (pairing) pairingSession.fail(PairingFailure.PROTOCOL)
         } finally {
             c.close()
         }
@@ -789,6 +789,8 @@ public class SyncService(
         val session = sessions[deviceId] ?: throw TunnelException(BYE_NOT_CONNECTED)
         val offered = offers.value[deviceId]?.takeIf { it.relay && it.port > 0 } ?: throw TunnelException(BYE_RELAY_OFF)
         val c = connect(PeerAddress(session.socket.remoteHost ?: throw TunnelException(BYE_UNREACHABLE), offered.port)) ?: throw TunnelException(BYE_UNREACHABLE)
+        // why: the connection is closed unless its socket leaves as the tunnel's upstream, whatever ended the setup
+        var handedOver = false
         try {
             if (deviceIdOf(c.socket.peerCertificate()) != deviceId) throw TunnelException(BYE_UNREACHABLE)
             c.channel.send(Message.Tunnel(host, port))
@@ -800,11 +802,9 @@ public class SyncService(
                 else -> throw TunnelException(BYE_UNREACHABLE)
             }
             c.socket.soTimeout = 0
-            return c.socket.asUpstream()
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: cleans up, then rethrows the same exception
-            c.close()
-            throw e
+            return c.socket.asUpstream().also { handedOver = true }
+        } finally {
+            if (!handedOver) c.close()
         }
     }
 

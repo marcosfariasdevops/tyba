@@ -8,6 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.WriteBatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyLoad
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyNow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.withCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
@@ -142,11 +144,9 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
         val gate = refresh.gatekeeper.contentGateNow()
         val items = all.filter { gate.visibility(it).let { v -> v == ContentVisibility.SHOW || (!gate.sfwMode && v != ContentVisibility.HIDE) } }
         if (items.isEmpty()) return
-        try {
+        runCatchingContained {
             refresh.device.onNewUploads?.invoke(items)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        }.onFailure { e ->
             CrashReports.error("new-uploads", e)
             // why: a notification that cannot be posted is lost, the items are still in the feed
         }
@@ -211,12 +211,9 @@ internal class Refresh(
                 withContext(own) {
                     // why: a feed another device refreshed a moment ago arrives first, so the smart refresh skips those channels
                     if (prefs.prefValue(SyncOnPref) && deviceSync.isRunning) {
-                        try {
+                        runCatchingContained {
                             deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS)
-                        } catch (e: CancellationException) {
-                            // why: a stop or a cancelled caller must end the round, not be read as a failed catch-up
-                            throw e
-                        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                        }.onFailure { _ ->
                             // why: the catch-up only helps the smart refresh skip channels, so a failure must not stop the round
                         }
                     }
@@ -276,11 +273,9 @@ internal class Refresh(
     fun later(mode: RefreshMode, trigger: RefreshTrigger): Job? {
         if (lock.isLocked) return null
         return scope.launch {
-            try {
+            runCatchingContained {
                 round(mode, trigger) {}
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            }.onFailure { e ->
                 CrashReports.error("refresh", e)
                 // why: a failed background round is dropped; the next round retries
             }
@@ -290,13 +285,10 @@ internal class Refresh(
     suspend fun one(source: String, creatorId: String): String? {
         val sub = db.subscriptions().get(source, creatorId) ?: return "not subscribed"
         var items = emptyList<FeedItem>()
-        val error = try {
+        val error = runCatchingExceptions {
             items = if (source == RSS_SOURCE) uploads.rss(sub) else sourceCalls.callSource(source) { rt -> uploads.of(rt, sub) }
             null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             e.errorText()
         }
         RefreshWrites(this).run {
@@ -315,11 +307,9 @@ internal class Refresh(
             source,
             scope.launch {
                 delay((at - clock()).coerceAtLeast(0))
-                try {
+                runCatchingContained {
                     round(RefreshMode.SMART, RefreshTrigger.USER) {}
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                }.onFailure { e ->
                     CrashReports.error("refresh", e)
                     // why: a failed retry waits for the next round
                 }
@@ -402,12 +392,9 @@ private class Round(
             val jobs = rss.map { sub ->
                 async {
                     gate.withPermit {
-                        try {
+                        runCatchingContained {
                             ok(sub, uploads.rss(sub))
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+                        }.onFailure { e ->
                             fail(sub, e.errorText())
                         }
                     }

@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.client.HttpClient
 import io.ktor.http.Url
 import io.ktor.http.parseQueryString
-import kotlinx.coroutines.CancellationException
 
 /** A service's OAuth client id and the redirect registered for it in this build. */
 public data class TrackerClient(val clientId: String, val redirect: String)
@@ -99,14 +99,12 @@ public class TrackerLogin internal constructor(
         }
     }
 
-    private suspend fun guarded(service: TrackerService, account: suspend () -> TrackerAccount): TrackerLoginResult = try {
+    private suspend fun guarded(service: TrackerService, account: suspend () -> TrackerAccount): TrackerLoginResult = runCatchingExceptions {
         val a = account()
         prefs.set(trackerAccountPref(service), a)
         pending.remove(service)
         TrackerLoginResult.SignedIn(service, a.userName)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    }.getOrElse { e ->
         // why: the exception text can quote the request, so only its type is reported
         TrackerLoginResult.Failed(service, e::class.simpleName ?: "error")
     }
