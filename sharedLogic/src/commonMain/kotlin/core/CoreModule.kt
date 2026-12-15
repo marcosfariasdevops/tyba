@@ -108,7 +108,7 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { Pacers() }
     single<ChatConnector> { KtorChatConnector() }
     // why: one queue for the extensions' store and WebView session writes, shared by the repository and the runtimes it opens
-    single { StoreWrites(get(BackgroundScope), get(IoDispatcher)) }
+    single { StoreWrites(get(BackgroundScope)) }
     single { PrefStore(get(), get(BackgroundScope)) }
     single { DeviceState() }
     single { NetworkPolicy(get(), get(), get(), get(Clock), get()) }
