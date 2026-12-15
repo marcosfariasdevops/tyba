@@ -76,6 +76,10 @@ private fun runCapture(vararg command: String): Pair<Int, String>? = try {
     }
 } catch (_: IOException) {
     null
+} catch (_: InterruptedException) {
+    // why: the caller's thread was interrupted while it waited on the process; keep the flag and answer as for a missing tool
+    Thread.currentThread().interrupt()
+    null
 }
 
 private fun readSystemCorrection(): OsCorrection {

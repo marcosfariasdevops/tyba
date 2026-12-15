@@ -118,6 +118,10 @@ private fun freedesktopNotify(title: String, body: String, openLabel: String): L
     if (p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() == 0) Regex("""uint32 (\d+)""").find(out)?.groupValues?.get(1)?.toLong() else null
 } catch (ignored: IOException) {
     null
+} catch (_: InterruptedException) {
+    // why: the caller's thread was interrupted while it waited on the process; keep the flag and answer as for a missing tool
+    Thread.currentThread().interrupt()
+    null
 }
 
 /** [s] as a GVariant text string, so gdbus never reads a title like "[Live] x" as an array. */

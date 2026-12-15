@@ -36,4 +36,8 @@ private fun readReducedMotion(): Boolean = try {
     }
 } catch (_: IOException) {
     false
+} catch (_: InterruptedException) {
+    // why: the caller's thread was interrupted while it waited on the process; keep the flag and answer as for a missing tool
+    Thread.currentThread().interrupt()
+    false
 }
