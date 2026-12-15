@@ -7,11 +7,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlin.test.Test
 
-class EntryStatusTest {
+class EntryStatusTest : UiTest() {
     private fun chapter(stats: ItemStats? = null, unavailable: String? = null) = PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u", stats = stats, unavailable = unavailable)
 
     @OptIn(ExperimentalTestApi::class)

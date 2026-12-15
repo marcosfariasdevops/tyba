@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.TitleOp
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,7 @@ import kotlin.test.assertTrue
 /** SmartPlaylistEditorViewModel (docs/ui.md): the draft, when it counts as changed, and its restore from the SavedStateHandle. */
 // why: the repositories are too large to fake for these cases, so the ViewModel runs over the real in-memory ones of testGraph()
 @OptIn(ExperimentalCoroutinesApi::class)
-class SmartPlaylistEditorViewModelTest {
+class SmartPlaylistEditorViewModelTest : UiTest() {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

@@ -13,11 +13,12 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
-class SettingRowsTest {
+class SettingRowsTest : UiTest() {
     @Test
     fun aSwitchRowIsOneToggleableSwitchNodeCarryingItsTitleAndHint() = runComposeUiTest {
         var on by mutableStateOf(false)

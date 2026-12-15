@@ -15,11 +15,12 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
-class ConnectedTabsTest {
+class ConnectedTabsTest : UiTest() {
     @Test
     fun eachButtonIsOneTabSelectedOrNotWithoutAnOnOffState() = runComposeUiTest {
         setContent {

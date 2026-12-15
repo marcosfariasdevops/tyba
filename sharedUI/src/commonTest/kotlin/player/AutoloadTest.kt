@@ -9,22 +9,26 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagePuller
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedFooter
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class AutoloadTest {
+class AutoloadTest : UiTest() {
     private fun run(auto: Boolean, busy: Boolean): Pair<Int, ComposeCheck> {
         var calls = 0
         lateinit var check: ComposeCheck
         runComposeUiTest {
             setContent {
                 TestHost(testGraph()) {
-                    val scope = rememberCoroutineScope()
+                    // why: the puller reads autoload before the first update, as PagePullerTest's runCurrent does; the composition's own dispatcher
+                    // runs on the next frame on Android, after the footer has composed
+                    val scope = rememberCoroutineScope { Dispatchers.Unconfined }
                     val list = remember { PagePuller(scope, flowOf(auto), { busy }) { calls++ }.also { it.update(hasMore = true, loading = false, loaded = 0) } }
                     LazyVerticalGrid(GridCells.Fixed(1)) { pagedFooter(list) }
                 }

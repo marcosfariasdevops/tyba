@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_read_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -22,7 +23,7 @@ import kotlin.test.assertTrue
 
 /** #253: the end transition page is a stop, and a pending page shows a placeholder. */
 @OptIn(ExperimentalTestApi::class)
-class ReaderTransitionTest {
+class ReaderTransitionTest : UiTest() {
     private fun layout(pages: Int) = readerLayout(List(pages) { null }, spread = false, rtl = false, firstPageAlone = true)
 
     @Test fun landingOnTheEndPageOpensNothing() {

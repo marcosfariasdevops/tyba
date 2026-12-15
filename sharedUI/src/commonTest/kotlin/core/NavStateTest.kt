@@ -26,6 +26,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
 import io.gitlab.marcosfariasdev.tyba.sharedui.ShellFrame
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
@@ -36,7 +37,7 @@ import kotlin.test.assertNotSame
 
 /** The composable half of the back stacks: what [rememberNavState] saves and what [rememberShownEntries] keeps apart (docs/ui.md). */
 @OptIn(ExperimentalTestApi::class)
-class NavStateTest {
+class NavStateTest : UiTest() {
     private val channel = ChannelRoute("src", "c1", "Channel")
 
     /** A page's ViewModel, numbered in the order the pages made theirs. */

@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -43,7 +44,7 @@ import kotlin.test.assertTrue
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 @OptIn(ExperimentalTestApi::class)
-class TrackerLinkDialogTest {
+class TrackerLinkDialogTest : UiTest() {
     private val bodies = mutableListOf<String>()
     private val work = TrackedWork(source = "s", seriesId = "1", type = ContentType.COMIC, title = "Moon Saga", addedAtMillis = 0, updatedAtMillis = 0)
 

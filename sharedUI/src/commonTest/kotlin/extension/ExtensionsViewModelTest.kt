@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionExtensionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -23,7 +24,7 @@ import kotlin.test.assertNull
 
 /** ExtensionsViewModel over the in-memory library (docs/ui.md): the open page and extension live in its SavedStateHandle. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ExtensionsViewModelTest {
+class ExtensionsViewModelTest : UiTest() {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 

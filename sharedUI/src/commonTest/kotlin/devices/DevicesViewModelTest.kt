@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +27,7 @@ import kotlin.test.assertTrue
 
 /** DevicesViewModel over a test library's sync service, host and prefs (docs/ui.md): what Settings › Devices shows, and the open device in its SavedStateHandle. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class DevicesViewModelTest {
+class DevicesViewModelTest : UiTest() {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
