@@ -12,8 +12,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -26,6 +29,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -104,6 +109,30 @@ class SyncServiceTest {
     @AfterTest fun stop() = runBlocking {
         nodes.forEach { it.sync.stop() }
         threads.close()
+    }
+
+    @Test fun aStartCancelledWhileItBindsLeavesNothingBound() = runBlocking<Unit> {
+        // why: UploadsWorker and the keep-alive service cancel a start that is under way; what it opened must not outlive it
+        var cancelOnce = true
+        val discovery = object : Discovery {
+            override val found: StateFlow<List<Found>> = MutableStateFlow(emptyList())
+            override fun start(deviceId: String, name: String, port: Int) {
+                if (cancelOnce) {
+                    cancelOnce = false
+                    throw CancellationException("the start was cancelled")
+                }
+            }
+            override fun stop() {}
+        }
+        val a = node("Desktop", host = SyncHost(discovery = discovery, deviceName = "Desktop"))
+        assertFailsWith<CancellationException> { a.sync.start() }
+        assertNull(a.sync.boundPort.value)
+        assertFalse(a.sync.isRunning)
+        a.sync.start()
+        assertNotNull(a.sync.boundPort.value)
+        assertTrue(a.sync.isRunning)
+        a.sync.stop()
+        assertNull(a.sync.boundPort.value)
     }
 
     @Test fun idleConnectionsDoNotHoldOffPairing() = runBlocking<Unit> {
