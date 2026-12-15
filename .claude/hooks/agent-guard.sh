@@ -2,8 +2,8 @@
 # PreToolUse hook for the agent roles in .claude/agents: sh .claude/hooks/agent-guard.sh read-only|reviewer|test-writer|implementer
 # Reads the tool call as JSON on stdin and denies it (exit 2, reason on stderr) when the role must not make it:
 # - read-only: no edits; Bash only through read-only commands, without redirections into files
-# - reviewer: read-only, plus mktemp, sh scripts/dev/review-tier.sh --pr <n>, files written outside the repository, and gh to read the pull request, its issue and CI and to post
-#   one comment review
+# - reviewer: read-only, plus mktemp, sh <this checkout>/scripts/dev/review-tier.sh --pr <n>, writes in the temporary directory only, and gh
+#   to read the pull request, its issue and CI and to post one comment review
 # - test-writer: never sees implementation (src/<target>Main, src/main), only tests and the testing module
 # - implementer: never sees tests (src/<target>Test, src/test, *Test.kt, testing/)
 set -euf
@@ -13,11 +13,8 @@ tool=$(printf '%s' "$input" | jq -r '.tool_name // ""')
 path=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_input.notebook_path // .tool_input.path // ""')
 pattern=$(printf '%s' "$input" | jq -r '.tool_input.pattern // .tool_input.glob // ""')
 command=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
-root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 hookroot=$(cd "$(dirname "$0")/../.." && pwd)
-cwd=$(printf '%s' "$input" | jq -r '.cwd // ""')
 blanks=$(printf ' \t\nx'); blanks=${blanks%x}
-[ -n "$cwd" ] || cwd=$(pwd)
 
 deny() { echo "$role: $1" >&2; exit 2; }
 
@@ -27,9 +24,9 @@ is_code() { printf '%s' "$1" | grep -Eq '(^|/)src/[A-Za-z]*Main/|(^|/)src/main/'
 # words <command>: each simple command on one line, its words separated by the unit separator (0x1f), quotes removed, exactly as bash
 # will pass them. It exits 3 on anything outside single quotes that bash would expand or that it does not model, so no word can change
 # after the check: $, a backtick, a backslash, braces, glob characters, ~, #, a here-document, >& to a file, a control character, an
-# unclosed quote; and $, a backtick or a backslash inside double quotes. A newline inside quotes becomes a blank. An unquoted > or < is
+# unclosed quote, a parenthesis (a subshell, a process substitution, arithmetic); and $, a backtick or a backslash inside double quotes. A newline inside quotes becomes a blank. An unquoted > or < is
 # written as 0x1c or 0x1d, so a redirection is told apart from a quoted > in a pattern. ; | & ( ) and newlines
-# outside quotes end a command, so a subshell or a process substitution is checked as its own command
+# outside quotes end a command
 words() {
   printf '%s' "$1" | awk '
     function endword() { if (inword) line = line (line == "" ? "" : "\037") word; word = ""; inword = 0 }
@@ -56,7 +53,8 @@ words() {
         if (c == "<") { word = word "\035"; inword = 1; continue }
         if (c == "&" && (substr(s, i - 1, 1) == ">" || substr(s, i - 1, 1) == "<")) { word = word c; inword = 1; continue }
         if (c == " " || c == "\t") { endword(); continue }
-        if (index(";|&()\n", c)) { endcmd(); continue }
+        if (c == "(" || c == ")") exit 3
+        if (index(";|&\n", c)) { endcmd(); continue }
         word = word c; inword = 1
       }
       if (q != "") exit 3
@@ -65,30 +63,22 @@ words() {
     }'
 }
 
-# review_tier <path> <args...>: the path is scripts/dev/review-tier.sh of one of the worktrees of the repository this hook lives in, and
-# the arguments are --pr <n> only (other flags reach gh pr edit); a relative path counts only from the call's own directory, with no cd
-# in the command, since the reviewer may write files outside the repository
+# review_tier <path> <args...>: the path is scripts/dev/review-tier.sh of the checkout this hook lives in, by its absolute path (the
+# reviewer writes only in the temporary directory, so it cannot change that file, and a relative path depends on a cd the hook cannot
+# follow), and the arguments are --pr <n> only (other flags reach gh pr edit)
 review_tier() {
-  [ $# -eq 3 ] && [ "$2" = --pr ] || return 1
+  [ $# -eq 3 ] && [ "$2" = --pr ] && [ "$1" = "$hookroot/scripts/dev/review-tier.sh" ] || return 1
   case $3 in '' | *[!0-9]*) return 1 ;; esac
-  case $1 in
-    /*) script=$1 ;;
-    *) [ -z "$has_cd" ] || return 1; script=$cwd/$1 ;;
-  esac
-  script=$(realpath -m "$script")
-  # why: the reviewer may write files in the temporary directory, so a worktree there is not trusted
-  case $script in "$(realpath -m "${TMPDIR:-/tmp}")"/*) return 1 ;; esac
-  git -C "$hookroot" worktree list --porcelain | sed -n 's|^worktree \(.*\)|\1/scripts/dev/review-tier.sh|p' | while IFS= read -r w; do
-    realpath -m "$w"
-  done | grep -Fxq "$script"
 }
 
 # check_command <word...>: one simple command, redirections already taken out
 check_command() {
   case $1 in
     find) for w; do case $w in -delete | -exec | -execdir | -ok | -okdir | -fprint | -fprint0 | -fprintf | -fls) deny "find may only list" ;; esac; done ;;
-    ls | cat | head | tail | wc | grep | uniq | cut | tr | jq | file | stat | pwd | echo | diff | realpath | dirname | basename | true | awk)
-      [ "$1" != uniq ] || [ "$(for w; do case $w in -*) ;; *) echo ;; esac; done | wc -l)" -le 2 ] || deny "uniq writes its second file" ;;
+    ls | cat | head | tail | wc | grep | cut | tr | jq | file | stat | pwd | echo | diff | realpath | dirname | basename | true | awk) ;;
+    uniq)
+      for w; do [ "$w" != -- ] || deny "uniq -- would take a name like -x as its output file"; done
+      [ "$(for w; do case $w in -*) ;; *) echo ;; esac; done | wc -l)" -le 2 ] || deny "uniq writes its second file" ;;
     # why: GNU tools take any unique prefix of a long option and group short flags, so the checks match prefixes and clusters
     sort) for w; do case $w in --o* | --co* | -o* | -[!-]*o*) deny "sort -o and --compress-program write a file or run a command" ;; esac; done ;;
     rg) for w; do case $w in --pre | --pre=*) deny "rg --pre runs a command" ;; esac; done ;;
@@ -102,7 +92,7 @@ check_command() {
       fi
       sub=${1:-}
       case $sub in log | show | diff | grep | status | blame | rev-parse | ls-files | branch | merge-base | describe) ;; *) deny "git $sub is not read-only" ;; esac
-      for w; do case $w in --ou* | --op* | -O* | --ext*) deny "git $w writes a file or runs a command" ;; esac; done
+      for w; do case $w in --ou* | --op* | -O* | -[!-]*O* | --ext*) deny "git $w writes a file or runs a command" ;; esac; done
       if [ "$sub" = branch ]; then
         list=
         shift
@@ -122,7 +112,7 @@ check_command() {
       for w; do case $w in -d | --directory | -u | --dry-run | -q | --quiet | --suffix=*) ;; *) deny "mktemp takes only -d and --suffix, in the system temporary directory" ;; esac; done ;;
     sh)
       shift
-      { [ "$role" = reviewer ] && review_tier "$@"; } || deny "sh runs only scripts/dev/review-tier.sh --pr <n>, for the reviewer" ;;
+      { [ "$role" = reviewer ] && review_tier "$@"; } || deny "sh runs only $hookroot/scripts/dev/review-tier.sh --pr <n>, by that absolute path, for the reviewer" ;;
     gh)
       [ "$role" = reviewer ] || deny "gh is not read-only"
       case "${2:-} ${3:-}" in
@@ -151,8 +141,6 @@ read_only_bash() {
   us=$(printf '\037')
   gt=$(printf '\034')
   lt=$(printf '\035')
-  has_cd=
-  ! printf '%s\n' "$parts" | grep -Eq "^cd($us|\$)" || has_cd=1
   printf '%s\n' "$parts" | while IFS= read -r line; do
     IFS=$us
     # shellcheck disable=SC2086 # split on the unit separator only
@@ -194,7 +182,8 @@ case $role in
       Bash) read_only_bash "$command" ;;
       Write)
         [ "$role" = reviewer ] || deny "no edits"
-        # why: only the review body is written, to a mktemp file; anywhere else (a worktree, ~/.gitconfig) could change what runs
+        # why: only the review body is written, to a mktemp file; elsewhere (this checkout, a worktree, ~/.gitconfig) a write could change
+        # what the allowed commands run
         tmp=$(realpath -m "${TMPDIR:-/tmp}")
         case $(realpath -m "$path") in "$tmp"/*) ;; *) deny "write the review body only to a file from mktemp, in $tmp" ;; esac ;;
       Edit | MultiEdit | NotebookEdit) deny "no edits" ;;
