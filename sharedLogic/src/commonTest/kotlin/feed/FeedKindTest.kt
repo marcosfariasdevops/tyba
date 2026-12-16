@@ -92,12 +92,12 @@ class FeedKindTest {
 
     @Test fun aTieGoesToTheTypeOfTheNewestItem() {
         val rows = listOf(row("a", ContentType.VIDEO, 2, newest = 10), row("a", ContentType.MUSIC, 2, newest = 20))
-        assertEquals(mapOf(FeedKind.MUSIC to 1), familyCounts(rows))
+        assertEquals(mapOf<FeedKind?, Int>(FeedKind.MUSIC to 1), familyCounts(rows))
     }
 
     @Test fun theSameCreatorIdOnTwoSourcesCountsTwice() {
         val rows = listOf(row("a", ContentType.VIDEO, 1, source = "x"), row("a", ContentType.COMIC, 1, source = "y"))
-        assertEquals(mapOf(FeedKind.VIDEOS to 1, FeedKind.COMICS to 1), familyCounts(rows))
+        assertEquals(mapOf<FeedKind?, Int>(FeedKind.VIDEOS to 1, FeedKind.COMICS to 1), familyCounts(rows))
     }
 
     @Test fun noRowsCountNothing() {

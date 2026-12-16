@@ -44,19 +44,19 @@ class SubscriptionFamiliesTest {
         val l = testGraph()
         l.db.subscriptions().insertIgnore(listOf(Subscription("s", "a", "a")))
         l.db.feed().upsertAll(listOf(item("a", "a1", ContentType.VIDEO, 1), item("a", "a2", ContentType.COMIC, 2)))
-        assertEquals(mapOf(FeedKind.COMICS to 1), l.feed.subscriptionFamilies().first())
+        assertEquals(mapOf<FeedKind?, Int>(FeedKind.COMICS to 1), l.feed.subscriptionFamilies().first())
     }
 
     @Test fun theFlowFollowsTheSubscriptions() = runBlocking<Unit> {
         val l = testGraph()
         l.db.subscriptions().insertIgnore(listOf("a", "b").map { Subscription("s", it, it) })
         l.db.feed().upsertAll(listOf(item("a", "a1", ContentType.VIDEO, 1)))
-        assertEquals(mapOf(FeedKind.VIDEOS to 1), l.feed.subscriptionFamilies().first())
+        assertEquals(mapOf<FeedKind?, Int>(FeedKind.VIDEOS to 1), l.feed.subscriptionFamilies().first())
 
         l.db.feed().upsertAll(listOf(item("b", "b1", ContentType.COMIC, 2)))
-        assertEquals(mapOf(FeedKind.VIDEOS to 1, FeedKind.COMICS to 1), withTimeout(WAIT_MILLIS) { l.feed.subscriptionFamilies().first { FeedKind.COMICS in it } })
+        assertEquals(mapOf<FeedKind?, Int>(FeedKind.VIDEOS to 1, FeedKind.COMICS to 1), withTimeout(WAIT_MILLIS) { l.feed.subscriptionFamilies().first { FeedKind.COMICS in it } })
 
         l.db.subscriptions().delete("s", "a")
-        assertEquals(mapOf(FeedKind.COMICS to 1), withTimeout(WAIT_MILLIS) { l.feed.subscriptionFamilies().first { FeedKind.VIDEOS !in it } })
+        assertEquals(mapOf<FeedKind?, Int>(FeedKind.COMICS to 1), withTimeout(WAIT_MILLIS) { l.feed.subscriptionFamilies().first { FeedKind.VIDEOS !in it } })
     }
 }
