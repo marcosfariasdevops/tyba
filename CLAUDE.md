@@ -39,7 +39,7 @@ A job that takes more than about two minutes (the Flatpak build, a `tyba-gradle`
 
 ## Hooks
 
-These enforce rules instead of relying on this file. A denial is the rule working: change the approach, never work around it.
+These enforce rules instead of relying on this file. A denial is the rule working: change the approach, never work around it. Report one only when the instructions told you to take the denied action (`AGENTS.md`, "Harness problems").
 
 - `.claude/hooks/gradle-guard.sh`: denies the local Gradle runs `AGENTS.md` forbids; compile tasks through `tyba-gradle` pass.
 - `.claude/hooks/agent-guard.sh`: holds the `Explore`, `reviewer` (each tier), `test-writer` and `implementer` agents to their roles.
