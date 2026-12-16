@@ -16,12 +16,15 @@ gh release download v1.14.9 -R SagerNet/sing-box -p 'sing-box-1.14.9-linux-amd64
 gh attestation verify sing-box-1.14.9-linux-amd64.tar.gz -R SagerNet/sing-box   # Sigstore provenance, build.yml on stable, 45705f2
 gh release download v1.1.3 -R windtf/wireproxy -p 'wireproxy_linux_*.tar.gz' -p checksums.txt
 sha256sum -c --ignore-missing checksums.txt                                       # wireproxy publishes checksums only
+git clone --depth 1 --branch v1.14.9 https://github.com/SagerNet/sing-box.git    # HEAD is 45705f2, the attested revision
+cd sing-box && CGO_ENABLED=0 go build -trimpath -tags with_gvisor,with_wireguard,badlinkname,tfogo_checklinkname0 \
+    -ldflags "$(cat release/LDFLAGS) -s -w -buildid=" -o sing-box-min ./cmd/sing-box   # GOOS=android GOARCH=arm64 for Android
 python3 -I measure.py --sing-box "sing-box minimal=<bin>" --sing-box "sing-box release=<bin>" --wireproxy <bin> --runs 10
 ```
 
 ## Results
 
-The full output, with each failure's last log lines, is in [results-linux-amd64.md](results-linux-amd64.md).
+The full output, with each failure's last log lines, is in [results-linux-amd64.md](results-linux-amd64.md) (clients give up after 30 s, sing-box logs at INFO) and [results-failures-linux-amd64.md](results-failures-linux-amd64.md) (`--failures-only --client-timeout 200 --log-level debug`, which shows each engine's own timeout and sing-box's handshake retries).
 
 | | wireproxy 1.1.3 | sing-box minimal | sing-box release |
 |---|---|---|---|
@@ -32,7 +35,7 @@ The full output, with each failure's last log lines, is in [results-linux-amd64.
 | RSS idle | 13.1 MiB | 39.1 MiB | 55.2 MiB |
 | RSS after a 16 MiB download | 46.7 MiB | 49.0 MiB | 65.7 MiB |
 
-The release sing-box also ships `libcronet.so` (12.4 MB) for its naive outbound. Start times are to the SOCKS port and to the first HTTP answer from the host through the local peer; Tyba's readiness check is not comparable across engines (wireproxy pings 1.1.1.1 for `/readyz`, 82 ms; sing-box has no readiness endpoint, so the spike fetches a 204 page through the tunnel, 266 ms, DNS included).
+The release sing-box also ships `libcronet.so` (12.4 MB) for its naive outbound. Start times are to the SOCKS port and to the first HTTP answer from the host through the local peer; Tyba's readiness check is not comparable across engines (wireproxy pings 1.1.1.1 for `/readyz`, 82 ms; sing-box has none unless its Clash API runs, whose delay test could replace `CheckAlive` at the cost of a second listener, so the spike fetches a 204 page through the tunnel, 266 ms, DNS included).
 
 Failure reporting:
 
@@ -49,7 +52,7 @@ Both run wireguard-go on gVisor's netstack, so a dead tunnel behaves the same: t
 
 Unmeasured: no device or emulator was run. From the release and the source:
 
-- The CLI path stays what Tyba does for wireproxy: the android-arm64 release binary (an NDK PIE) goes into `jniLibs` per ABI and runs from `nativeLibraryDir`. Each ABI then carries 26 to 29 MB compressed instead of 4 MB, about 90 MB more in the universal APK, or 14 MB per ABI with the minimal build, which Tyba would then have to build with Go.
+- The CLI path stays what Tyba does for wireproxy: the android-arm64 release binary (an NDK PIE) goes into `jniLibs` per ABI and runs from `nativeLibraryDir`. Each ABI then carries 26 to 29 MB compressed instead of 4 MB (14 MB with the minimal build, which Tyba would then have to build with Go), about 90 MB more in the universal APK. `useLegacyPackaging` also extracts it at install, so the device stores 83 MB (44 MB minimal) instead of 9.6 MB.
 - `libbox` (in-process) is published only inside SagerNet's own apps: the release has no AAR, and building one needs Go, the NDK and SagerNet's gomobile fork (`make lib_android`), the Go build ADR 0009 keeps out. Its `PlatformInterface` has 27 methods shaped around `VpnService` (`OpenTun`, interface and neighbour monitors), most of which a proxy-only app would stub.
 
 ## Not measured

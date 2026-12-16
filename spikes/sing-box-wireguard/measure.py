@@ -73,10 +73,10 @@ def peer_config(private_key, client_public, port):
     }
 
 
-def sing_box_config(private_key, server_public, endpoint_port, socks_port, password):
+def sing_box_config(private_key, server_public, endpoint_port, socks_port, password, level="info"):
     """What Tyba would write for sing-box: the same interface and peer as wireproxyConfig, a mixed inbound instead of [Socks5]."""
     return {
-        "log": {"level": "info", "timestamp": True},
+        "log": {"level": level, "timestamp": True},
         "dns": {
             # why: like wireproxy's DNS line, names resolve inside the tunnel; ipv4_only matches ResolveStrategy = ipv4
             "servers": [{"type": "udp", "tag": "tunnel", "server": "1.1.1.1", "detour": "wg"}],
@@ -169,8 +169,8 @@ def proc_kib(pid, field):
 
 
 class Engine:
-    def __init__(self, name, binary, kind, work):
-        self.name, self.binary, self.kind, self.work = name, binary, kind, work
+    def __init__(self, name, binary, kind, work, level="info"):
+        self.name, self.binary, self.kind, self.work, self.level = name, binary, kind, work, level
 
     def launch(self, private_key, server_public, endpoint_port, info_port=None):
         self.socks = free_port()
@@ -178,7 +178,7 @@ class Engine:
         if self.kind == "sing-box":
             path = os.path.join(self.work, f"{self.name}.json")
             with open(path, "w") as f:
-                json.dump(sing_box_config(private_key, server_public, endpoint_port, self.socks, self.password), f)
+                json.dump(sing_box_config(private_key, server_public, endpoint_port, self.socks, self.password, self.level), f)
             cmd = [self.binary, "run", "-c", path, "--disable-color"]
         else:
             path = os.path.join(self.work, f"{self.name}.conf")
@@ -286,6 +286,8 @@ def main():
     ap.add_argument("--wireproxy", required=True)
     ap.add_argument("--peer", help="sing-box binary for the local WireGuard server (default: the first --sing-box)")
     ap.add_argument("--runs", type=int, default=10)
+    ap.add_argument("--failures-only", action="store_true", help="skip the start and memory runs")
+    ap.add_argument("--log-level", default="info", help="sing-box's log level (debug shows handshake retries)")
     ap.add_argument("--client-timeout", type=float, default=30, help="seconds a client waits in a failure (200 shows the engine's own)")
     args = ap.parse_args()
     peer_bin = args.peer or args.sing_box[0].split("=", 1)[-1]
@@ -303,27 +305,30 @@ def main():
     peer = subprocess.Popen([peer_bin, "run", "-c", os.path.join(work, "peer.json")], stdout=peer_log, stderr=subprocess.STDOUT)
     time.sleep(1)
     labelled = [b.split("=", 1) if "=" in b else (f"sing-box-{i}", b) for i, b in enumerate(args.sing_box)]
-    engines = [Engine(label, b, "sing-box", work) for label, b in labelled]
+    engines = [Engine(label, b, "sing-box", work, args.log_level) for label, b in labelled]
     engines.append(Engine("wireproxy", args.wireproxy, "wireproxy", work))
     try:
-        print(f"Host {host}, {os.cpu_count()} CPUs, {args.runs} runs per engine, medians.\n")
-        print("| Engine | Binary | Listening (ms) | First answer through the tunnel (ms) | Tyba readiness (ms) | RSS idle (MiB) "
-              "| RSS after 16 MiB (MiB) | Peak RSS (MiB) |")
-        print("|---|---|---|---|---|---|---|---|")
-        for e in engines:
-            rows = [startup(e, keys, peer_port, host, http_port) for _ in range(args.runs)]
+        runs = "failures only" if args.failures_only else f"{args.runs} runs per engine, medians"
+        print(f"Host {host}, {os.cpu_count()} CPUs, {runs}; client timeout {args.client_timeout:.0f} s, "
+              f"sing-box log level {args.log_level}.\n")
+        if not args.failures_only:
+            print("| Engine | Binary | Listening (ms) | First answer through the tunnel (ms) | Tyba readiness (ms) | RSS idle (MiB) "
+                  "| RSS after 16 MiB (MiB) | Peak RSS (MiB) |")
+            print("|---|---|---|---|---|---|---|---|")
+            for e in engines:
+                rows = [startup(e, keys, peer_port, host, http_port) for _ in range(args.runs)]
 
-            def med(key, scale=1.0):
-                values = [r[key] for r in rows if r[key] is not None]
-                missing = len(rows) - len(values)
-                text = f"{statistics.median(values) / scale:.1f}" if values else "never"
-                return text + (f" ({missing} timed out)" if missing and values else "")
+                def med(key, scale=1.0):
+                    values = [r[key] for r in rows if r[key] is not None]
+                    missing = len(rows) - len(values)
+                    text = f"{statistics.median(values) / scale:.1f}" if values else "never"
+                    return text + (f" ({missing} timed out)" if missing and values else "")
 
-            size = os.path.getsize(e.binary) / 1e6
-            ok = all(r["blob_ok"] for r in rows)
-            print(f"| {e.name} | {size:.1f} MB | {med('listen')} | {med('first')} | {med('ready')} | {med('rss_idle', 1024)} | "
-                  f"{med('rss_load', 1024)} | {med('hwm', 1024)}{'' if ok else ' (download failed)'} |")
-        print()
+                size = os.path.getsize(e.binary) / 1e6
+                ok = all(r["blob_ok"] for r in rows)
+                print(f"| {e.name} | {size:.1f} MB | {med('listen')} | {med('first')} | {med('ready')} | {med('rss_idle', 1024)} | "
+                      f"{med('rss_load', 1024)} | {med('hwm', 1024)}{'' if ok else ' (download failed)'} |")
+            print()
         scenarios = [
             "silent endpoint (nothing on the port)", "wrong server public key", "malformed private key",
             "closed port behind the tunnel", "unknown name",

@@ -18,7 +18,7 @@ Proxy types, resolver presets, tunnel sources, rotation and limits are in [docs/
 - Rebuilding clients on change or applying on restart: clients live for the whole session, and a restart-only setting leaks until it is applied.
 - SOCKS for mpv and ffmpeg directly: neither speaks SOCKS for http(s) or DoH.
 - A system VPN or VpnService: device-wide, needs privileges. wireguard-go or sing-box's libbox through gomobile, or Mullvad GotaTun, would add a Go or Rust build to the repo.
-- sing-box instead of wireproxy (#1178): the same wireguard-go on gVisor, so failures look alike, but 42 to 82 MB against 10, 39 MiB idle against 13, no readiness endpoint, a config format that changes between versions. Worth it only for another protocol or failover.
+- sing-box instead of wireproxy (#1178): the same wireguard-go on gVisor, failing alike, but 42 to 82 MB against 10, 39 MiB idle against 13, readiness only through the Clash API, a config format that changes between versions. Worth it only for another protocol or failover.
 - Windscribe login by username and password: the API is unofficial.
 
 ## Consequences
