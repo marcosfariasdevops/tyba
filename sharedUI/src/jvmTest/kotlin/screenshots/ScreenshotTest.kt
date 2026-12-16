@@ -22,16 +22,20 @@ import coil3.annotation.DelicateCoilApi
 import coil3.request.ImageRequest
 import com.github.takahirom.roborazzi.RoborazziOptions
 import io.github.takahirom.roborazzi.captureRoboImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
@@ -105,12 +109,14 @@ class ScreenshotTest {
         check(same >= 8) { "the screen $what never stopped changing" }
     }
 
-    private fun shot(width: Width, dark: Boolean, name: String, steps: ComposeUiTest.() -> Unit = {}) {
+    private fun shot(width: Width, dark: Boolean, name: String, seedMore: suspend (TybaDatabase, Showcase) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit = {}) {
         val thumbs = Thumbs(File(work, "thumbs"))
         val showcase = Showcase(thumbs, now = NOW)
-        val fixture = testFixture(testDatabase()) { d, _ -> TestGraph(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
+        val db = testDatabase()
+        val fixture = testFixture(db) { d, _ -> TestGraph(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
         runBlocking {
             fixture.seed(showcase.subscriptions + showcase.feed + showcase.playlists + showcase.history)
+            seedMore(db, showcase)
             fixture.graph.prefs.set(ThemePalettePref, ThemePalette.TYBA)
             fixture.graph.prefs.set(ThemeModePref, if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
         }
@@ -131,9 +137,15 @@ class ScreenshotTest {
         runBlocking { fixture.close() }
     }
 
-    private fun every(name: String, steps: ComposeUiTest.() -> Unit = {}) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, steps) } }
+    private fun every(name: String, seedMore: suspend (TybaDatabase, Showcase) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit = {}) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, seedMore, steps) } }
 
     @Test fun feed() = every("feed")
+
+    // why: the showcase's music items carry no release kind, so this shot gives them one (the other screens keep the showcase as it is)
+    @Test fun feedMusic() = every("feed-music", seedMore = { db, showcase ->
+        val kinds = listOf(ReleaseKind.ALBUM, ReleaseKind.SINGLE, ReleaseKind.TRACK, ReleaseKind.EP)
+        db.feed().upsertAll(showcase.items.filter { it.type == ContentType.MUSIC }.mapIndexed { n, it -> it.copy(releaseKind = kinds[n % kinds.size]) })
+    }) { open(s(Res.string.feed_kind_music), description = true) }
 
     @Test fun library() = every("library") { open(s(Res.string.nav_library)) }
 
