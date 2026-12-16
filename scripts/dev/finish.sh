@@ -126,11 +126,16 @@ if [ "$state" = OPEN ]; then
     # draft check, whose advice to mark the pull request ready would be wrong here
     m=$(printf '%s' "$json" | jq -r .headRefName | sed -n 's|^milestone/\([0-9][0-9]*\)-.*|\1|p')
     if [ -n "$m" ] && [ "$base" = dev ]; then
-        open=$(gh api "repos/{owner}/{repo}/milestones/$m" | jq -r .open_issues)
-        if [ "$open" != 0 ]; then
-            echo "finish.sh: milestone $m has $open open issues; its branch merges into dev only once they are closed" >&2
-            exit 1
-        fi
+        open=$(gh api "repos/{owner}/{repo}/milestones/$m" | jq -r '.open_issues // empty') || open=
+        # why: a lookup that failed must stop the merge like an open issue does, never pass as none
+        case $open in
+            '' | *[!0-9]*) echo "finish.sh: could not read milestone $m, so #$pr is not merged" >&2; exit 1 ;;
+            0) ;;
+            *)
+                echo "finish.sh: milestone $m has $open open issues (gh issue list --milestone $m); its branch merges into dev only once they are closed" >&2
+                exit 1
+                ;;
+        esac
     fi
     if [ "$(printf '%s' "$json" | jq -r .isDraft)" = true ]; then
         echo "finish.sh: #$pr is a draft; mark it ready once the review findings are applied (gh pr ready $pr)" >&2
