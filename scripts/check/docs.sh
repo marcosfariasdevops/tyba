@@ -3,7 +3,8 @@
 # directory of the repo (or that sits next to the Markdown file, as in a skill), must name a file or directory that
 # exists. CHANGELOG.md and the generated About changelog are history and are left out, and so are paths a build or a
 # tool writes (any `build/` directory and the ones in `generated`). Skills pinned in skills-lock.json are left out as well:
-# they are upstream copies that skills.sh rewrites on update, and their links point into the upstream repo. Also fails on
+# they are upstream copies that skills.sh rewrites on update, and their links point into the upstream repo. So are the delegated-run records in .agent-delegate/, whose paths a later
+# merge can remove. Also fails on
 # an ADR over 450 words, and while docs/adr/README.md is not what scripts/check/adr-index.sh prints. Prints one line per miss and exits 1 if there is any.
 # Usage: sh scripts/check/docs.sh [<base ref>]
 # With a base ref (CI passes the pull request's base), it passes at once when nothing it reads changed in the working tree since the
