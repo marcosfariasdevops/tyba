@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_kept
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_other
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingText
@@ -85,5 +87,14 @@ class SettingsSearchTest {
             SettingText(s, getString(s.title), s.searchHint?.let { getString(it) }, getString(s.section.category.title), null)
         }
         all.forEach { t -> assertTrue(searchSettings(t.title, all).any { it.setting === t.setting }, t.setting.id) }
+    }
+
+    @Test fun keptAndOtherLanguageRowsAreFoundBySearch() = runBlocking {
+        val titles = Setting.all.filter { it.section == SettingsSection.TITLES }.map { s ->
+            SettingText(s, getString(s.title), s.searchHint?.let { getString(it) }, getString(s.section.category.title), getString(s.section.title))
+        }
+        assertEquals(2, titles.size)
+        assertEquals(getString(Res.string.lang_kept), searchSettings(getString(Res.string.lang_kept), titles).first().title)
+        assertEquals(getString(Res.string.lang_other), searchSettings(getString(Res.string.lang_other), titles).first().title)
     }
 }
