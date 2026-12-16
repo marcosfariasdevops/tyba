@@ -244,6 +244,11 @@ internal object Tables {
         Table("feed_items", BackupRole.Left("cache; the next refresh refetches"), SyncRole.Synced(SyncType.FEED)),
         Table("channel_cache", BackupRole.Left("cache"), SyncRole.Synced(SyncType.FEED)),
         Table(
+            "text_variants",
+            BackupRole.Left("cache; text variants are fetched from the source again when needed"),
+            SyncRole.Local("a cache of text fetched from the source on this device"),
+        ),
+        Table(
             "refresh_lease",
             BackupRole.Left("which device refreshes the group's feed now; sync state"),
             SyncRole.Synced(SyncType.FEED),

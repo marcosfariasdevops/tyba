@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
@@ -49,6 +50,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -123,7 +126,14 @@ internal class PlayerViewModel(
     private val itemActions: ItemActions,
     linkTrust: LinkTrustUseCase,
     private val autoload: AutoloadUseCase,
+    titleLanguagesUseCase: TitleLanguagesUseCase,
 ) : ViewModel() {
+    /** The stored languages the user reads, raw (comma-separated); screens resolve them against the app language. */
+    val keptLanguages: StateFlow<String> = prefs.prefState(KeptLanguagesPref)
+
+    /** The details chip's title language state and events, over the session use case. */
+    val titleLanguages: TitleLanguageActions = TitleLanguageActions(titleLanguagesUseCase, viewModelScope)
+
     /** What the menus of the player's items do. */
     val menu: ItemMenuEvents = itemActions.menuEvents()
 

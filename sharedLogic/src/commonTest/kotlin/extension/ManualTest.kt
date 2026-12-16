@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
@@ -169,7 +170,7 @@ class ManualTest {
 
     @Test fun anOlderMajorAsksToUpdateTheExtensionBeforeDecoding() {
         val old = manifestJson("1.40.0").replace(""","audience":"general"""", "")
-        assertEquals("test.ext targets API 1.40.0; update the extension (this app speaks 2.1.0)", rejection(old))
+        assertEquals("test.ext targets API 1.40.0; update the extension (this app speaks $API_VERSION)", rejection(old))
     }
 
     @Test fun aMissingAudienceHasAnUpdateMessage() {

@@ -221,7 +221,7 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 - Explore pages live in `channel_cache` with the source as owner (empty `creatorId`, keys `explore:sections` and `explore:feed:<section>`) and travel with the feed cache sync type, so a peer's fetch serves this device.
 - Pull-style refreshes still ask the source: a channel page's refresh, feed refresh rounds, every page after the first.
 - Rebuildable files go to the platform cache dir (`CacheDir`: `$XDG_CACHE_HOME/tyba`, in the Flatpak `~/.var/app/<id>/cache/tyba`; Android's `cacheDir`): images (Coil, 256 MB), converted subtitles, podcast transcripts.
-- At start and then once a day (`pruneCaches`, from `AppStartup`), `channel_cache` rows (by `fetchedAtMillis`) and the converted subtitle and podcast transcript files older than 30 days are pruned; images stay under Coil's 256 MB limit. Search stays in memory (10 min), bounded to the last 64 lists.
+- At start and then once a day (`pruneCaches`, from `AppStartup`), `channel_cache` rows (by `fetchedAtMillis`), `text_variants` rows (the cached title and description of an item per language, [docs/library.md](library.md#languages-and-titles), by `fetchedAtMillis`) and the converted subtitle and podcast transcript files older than 30 days are pruned; images stay under Coil's 256 MB limit. Search stays in memory (10 min), bounded to the last 64 lists.
 - A new upload can take up to the page window to show on a channel page unless the user refreshes; the feed is unaffected.
 
 How opening a channel or Explore page decides between the cache and the source (`SourceCalls.read` in `extension/SourceCalls.kt` and `isFresh` in `SourceCache.kt`; `SourceCalls.cachedOrFetch` for the one-read case):

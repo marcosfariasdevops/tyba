@@ -314,11 +314,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_keep
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_record
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_record_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_kept
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_kept_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_other
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_other_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_reading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_reading_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.library_start
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.library_start_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_title
@@ -598,7 +600,8 @@ internal class Setting private constructor(
         val langTitle = add(SettingsSection.LANGUAGE, Res.string.lang_title, Res.string.lang_hint)
         val playbackAudio = add(SettingsSection.AUDIO, Res.string.playback_audio, Res.string.playback_audio_hint)
         val playbackCaptions = add(SettingsSection.CAPTIONS, Res.string.playback_captions, Res.string.playback_captions_hint)
-        val titlesLanguage = add(SettingsSection.TITLES, Res.string.lang_titles, Res.string.lang_titles_hint)
+        val keptLanguages = add(SettingsSection.TITLES, Res.string.lang_kept, Res.string.lang_kept_hint)
+        val otherLanguages = add(SettingsSection.TITLES, Res.string.lang_other, Res.string.lang_other_hint)
         val readingLanguages = add(SettingsSection.READING, Res.string.lang_reading, Res.string.lang_reading_hint)
 
         val distractionsShorts = add(SettingsSection.DISTRACTIONS, Res.string.distractions_shorts, Res.string.distractions_shorts_hint, pref = HideShortsPref)

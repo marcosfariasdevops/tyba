@@ -123,6 +123,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalRetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTitleLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalWindowControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
@@ -136,6 +137,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscriptionsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tab
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TabMemories
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
@@ -283,6 +285,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val shell = koinViewModel<AppViewModel>()
     val io = koinInject<CoroutineDispatcher>(IoDispatcher)
     val books = koinInject<LocalBookRepository>()
+    val titleLanguages = koinInject<TitleLanguagesUseCase>()
     val hasBookCopy: suspend (String) -> Boolean = remember(books, io) { { id -> withContext(io) { books.hasCopy(id) } } }
     val language by shell.language.collectAsStateWithLifecycle()
     val manifests by shell.manifests.collectAsStateWithLifecycle()
@@ -563,7 +566,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val branding = remember(shell, deArrow) { shell.branding(deArrow) }
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {

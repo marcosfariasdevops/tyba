@@ -10,10 +10,19 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CONTENT_LANGUAGES
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DialogMaxHeight
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageEntryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.pickerLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
@@ -31,6 +40,8 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class LanguagePickerTest : UiTest() {
     private fun reading(graph: TestGraph) = runBlocking { graph.prefs.prefValue(ReadingLanguagesPref) }
+    private fun kept(graph: TestGraph) = runBlocking { graph.prefs.prefValue(KeptLanguagesPref) }
+    private fun other(graph: TestGraph) = runBlocking { graph.prefs.prefValue(OtherLanguagesPref) }
 
     @Test fun contentPickersOfferEveryIsoLanguageAndTheRegionsSourcesUse() {
         assertTrue(CONTENT_LANGUAGES.size > 150, "only ${CONTENT_LANGUAGES.size}")
@@ -87,9 +98,47 @@ class LanguagePickerTest : UiTest() {
     @Test fun aSingleChoiceSearchesAndSaves() = runComposeUiTest(1200, 1400) {
         val graph = testGraph()
         setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.TITLES, SettingsSection.TITLES) } }
-        onNodeWithTag("titles-language").performClick()
+        onNodeWithTag("other-languages").performClick()
         onNodeWithTag("language-search").performTextInput("galic")
         onNodeWithTag("language-gl").performClick()
-        waitUntil { runBlocking { graph.prefs.prefValue(TitlesLanguagePref) } == "gl" }
+        waitUntil { other(graph) == "gl" }
+    }
+
+    @Test fun pickingTwoKeptLanguagesStoresThemInOrder() = runComposeUiTest(1200, 1400) {
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(KeptLanguagesPref, "en") }
+        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.TITLES, SettingsSection.TITLES) } }
+        onNodeWithTag("kept-languages").performClick()
+        onNodeWithTag("language-search").performTextInput("japanese")
+        onNodeWithTag("language-ja").performClick()
+        waitUntil { kept(graph) == "en,ja" }
+        onNodeWithTag("language-search").performTextClearance()
+        onNodeWithTag("language-search").performTextInput("portugal")
+        onNodeWithTag("language-pt-pt").performClick()
+        waitUntil { kept(graph) == "en,ja,pt-PT" }
+    }
+
+    @Test fun pickingKeepOriginalStoresItInOtherLanguages() = runComposeUiTest(1200, 1400) {
+        val graph = testGraph()
+        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.TITLES, SettingsSection.TITLES) } }
+        onNodeWithTag("other-languages").performClick()
+        onNodeWithText("Keep original").performClick()
+        waitUntil { other(graph) == ORIGINAL_TEXT }
+    }
+
+    @Test fun otherLanguagesShowsTheLegacyTitlesLanguageUntilChosen() = runComposeUiTest(1200, 1400) {
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(TitlesLanguagePref, ORIGINAL_TEXT) }
+        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.TITLES, SettingsSection.TITLES) } }
+        onNodeWithText("Keep original").assertExists()
+    }
+
+    @Test fun pickingTheAppLanguageStoresItInOtherLanguages() = runComposeUiTest(1200, 1400) {
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(OtherLanguagesPref, "ja") }
+        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.TITLES, SettingsSection.TITLES) } }
+        onNodeWithTag("other-languages").performClick()
+        onNodeWithTag("language-extra-app").performClick()
+        waitUntil { other(graph) == APP_LANGUAGE }
     }
 }

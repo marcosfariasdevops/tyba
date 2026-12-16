@@ -149,7 +149,7 @@ public val repositoryModule: Module get() = module {
         )
     }
     single<ArtworkRepository> { RoomArtworkRepository(get(), get(), get(), get(Clock)) }
-    single<SourceCalls> { SourceCalls(get(), get(), get(), get(), get(), get(Clock)) }
+    single<SourceCalls> { SourceCalls(get(), get(), get(), get(), get(), get(), get(Clock)) }
     // why: lazy, since the feed's reads go through the channels, which read the gate
     single<ContentGatekeeper> { ContentGatekeeper(get(), get(), inject()) }
     single { WorkLanguages(get(), get()) }

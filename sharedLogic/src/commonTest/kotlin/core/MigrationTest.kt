@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolderMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RefreshLease
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.builtinPlaylistId
@@ -530,6 +531,19 @@ class MigrationTest {
         assertEquals("a", db.pinnedThumbnails().observe("rss", "i").first()?.variantId)
         db.pinnedThumbnails().delete("rss", "i")
         assertEquals(null, db.pinnedThumbnails().observe("rss", "i").first())
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v51To52AddsTextVariantsAndKeepsData() = runBlocking<Unit> {
+        val file = fileAt(51) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        assertEquals(listOf("C"), db.subscriptions().list().map { it.name })
+        val row = TextVariant("a.ext", "v", "pt-BR", "Original", "Descrição", 5)
+        db.textVariants().upsert(row)
+        assertEquals(row, db.textVariants().get("a.ext", "v", "pt-BR"))
         db.close()
         file.delete()
     }

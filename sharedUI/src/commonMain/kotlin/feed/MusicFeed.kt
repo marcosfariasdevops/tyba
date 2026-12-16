@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
@@ -126,7 +127,8 @@ private fun MusicCard(item: ItemRow, ui: MediaItemUi, onClick: () -> Unit) {
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
     val candidates = rememberThumbnailCandidates(ui.item)
-    val title = if (blurred) item.title.masked() else item.title
+    val shown = rememberCardTitle(ui.item, item.title)
+    val title = if (blurred) shown.masked() else shown
     val artist = item.creatorName?.let { if (blurred) it.masked() else it }
     val label = listOfNotNull(title, artist).joinToString(", ")
     Column(

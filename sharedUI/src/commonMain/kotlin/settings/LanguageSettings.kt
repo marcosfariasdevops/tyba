@@ -12,10 +12,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.intl.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.otherLanguagesRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.translate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
@@ -39,7 +42,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_captions_app
-import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 
 /** Appearance & accessibility › App language. */
@@ -86,10 +88,25 @@ internal fun CaptionsLanguageSection(model: SettingsModel, shown: SettingsSectio
 /** Content & filters › Titles and descriptions. */
 @Composable
 internal fun TitlesLanguageSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TITLES, shown) {
-    val titles = rememberPref(model.prefs, TitlesLanguagePref)
+    val kept = rememberPref(model.prefs, KeptLanguagesPref)
+    val other = rememberPref(model.prefs, OtherLanguagesPref)
+    val legacy = rememberPref(model.prefs, TitlesLanguagePref)
+    val appTag = Locale.current.toLanguageTag()
     val app = Locale.current.language
+    LanguagesRow(
+        Setting.keptLanguages,
+        CONTENT_LANGUAGES,
+        keptLanguagesFor(kept.value, appTag),
+        Modifier.testTag("kept-languages"),
+    ) { kept.set(it.joinToString(",")) }
     val extras = listOf(APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)), ORIGINAL_TEXT to stringResource(Res.string.lang_titles_original))
-    LanguageRow(Setting.titlesLanguage, CONTENT_LANGUAGES, titles.value.ifEmpty { APP_LANGUAGE }, extras = extras, modifier = Modifier.testTag("titles-language")) { titles.set(it) }
+    LanguageRow(
+        Setting.otherLanguages,
+        CONTENT_LANGUAGES,
+        otherLanguagesRule(other.value, legacy.value),
+        extras = extras,
+        modifier = Modifier.testTag("other-languages"),
+    ) { picked -> other.set(picked.ifEmpty { APP_LANGUAGE }) }
 }
 
 /** Content & filters › Reading languages. */

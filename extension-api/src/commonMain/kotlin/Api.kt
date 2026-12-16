@@ -450,6 +450,12 @@ public data class Item(
     val narrators: List<String> = emptyList(),
     /** Every distinct thumbnail variant the source offers (API 1.38.0); empty means [thumbnail] and [thumbnails] are all there is. */
     val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
+    /** The title as the creator wrote it (API 2.1.0), set when [title] is a translation. */
+    val originalTitle: String? = null,
+    /** The BCP 47 tag of the original title and description (API 2.1.0). */
+    val originalLanguage: String? = null,
+    /** The BCP 47 tag of [title] as sent by the source (API 2.1.0). */
+    val textLanguage: String? = null,
     /** The optional release kind for [ContentType.MUSIC] items, since API 2.1.0. */
     val releaseKind: ReleaseKind? = null,
 )
@@ -533,6 +539,19 @@ public data class Detail(
     val partsKind: PartsKind = PartsKind.PARTS,
     /** Who reads an audiobook aloud (API 1.35.0); empty: the host shows [Item.narrators]. */
     val narrators: List<String> = emptyList(),
+    /** The description as the creator wrote it (API 2.1.0), when the source provides it. */
+    val originalDescription: String? = null,
+    /** The language tags the source can translate this item's text into (API 2.1.0), in source order. */
+    val textLanguages: List<String> = emptyList(),
+)
+
+/** An item's text in the requested language (API 2.1.0), returned by `localizedText(itemId, language)`. */
+@Serializable
+public data class LocalizedText(
+    /** The title in the requested language (API 2.1.0). */
+    val title: String,
+    /** The description in the requested language (API 2.1.0), if available. */
+    val description: String? = null,
 )
 
 /**

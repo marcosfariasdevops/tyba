@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.pruneCaches
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
@@ -82,6 +83,7 @@ public class AppStartup internal constructor(
     /** [CacheDir][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir]. */
     private val cacheDir: Path,
     private val channelCache: ChannelCacheDao,
+    private val textVariants: TextVariantDao,
     private val syncHost: SyncHost,
     private val trackerPush: TrackerPush,
     private val prefs: PrefStore,
@@ -119,7 +121,7 @@ public class AppStartup internal constructor(
         scope.launch {
             while (true) {
                 attempt { history.prune(clock()) }
-                attempt { pruneCaches(channelCache, cacheDir, ioDispatcher, clock()) }
+                attempt { pruneCaches(channelCache, textVariants, cacheDir, ioDispatcher, clock()) }
                 delay(1.days)
             }
         }
@@ -190,6 +192,7 @@ public val startupModule: Module get() = module {
             ioDispatcher = get(IoDispatcher),
             cacheDir = get(CacheDir),
             channelCache = get(),
+            textVariants = get(),
             syncHost = get(),
             trackerPush = get(),
             prefs = get(),
