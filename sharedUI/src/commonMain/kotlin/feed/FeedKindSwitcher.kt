@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_automatic
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_automatic_as
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_dynamic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_label
@@ -50,11 +51,12 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The Feed's most prominent control (docs/ui.md): one connected button group above the chips, its buttons a radio group. On a compact width only
  * the selected button keeps its label, each icon still carrying its kind's name as its description; from medium every button shows icon and label.
- * The caller hides it while [kinds] is empty.
+ * The Automatic button names what it resolved to ("Automatic · Comics", [resolved]) in its label, description and tooltip, and plain "Automatic"
+ * while that is Dynamic. The caller hides it while [kinds] is empty.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, compact: Boolean, onPick: (FeedKind) -> Unit) {
+internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, resolved: FeedKind, compact: Boolean, onPick: (FeedKind) -> Unit) {
     val groupLabel = stringResource(Res.string.feed_kind_label)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs).selectableGroup()
@@ -63,7 +65,7 @@ internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, compact: Bo
     ) {
         kinds.forEachIndexed { i, k ->
             val on = k == kind
-            val label = stringResource(k.label)
+            val label = if (k == FeedKind.AUTOMATIC && resolved.types.isNotEmpty()) stringResource(Res.string.feed_kind_automatic_as, stringResource(resolved.label)) else stringResource(k.label)
             // why: on a compact width the labelled button takes the width its label needs and the icon-only ones share the rest, so the label
             // is never cut; from medium every button shares the width alike
             val width = if (compact && on) Modifier else Modifier.weight(1f)
