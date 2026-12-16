@@ -13,7 +13,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 /** A keyring holding at most the one vault key item; [locked] keeps it from being read, as a locked collection whose prompt was dismissed. */
-private class FakeKeyring(var item: String? = null) : Keyring {
+private class InMemoryKeyring(var item: String? = null) : Keyring {
     var locked = false
     var failing = false
     var lookups = 0
@@ -39,7 +39,7 @@ private val AAD = "device.net.proxy.password".encodeToByteArray()
 /** The Linux vault: one AES-256 key kept as one keyring item, read once per run, never overwritten. */
 class LinuxSecretVaultTest {
     @Test fun theFirstSealMakesTheKeyAndStoresItOnce() = runTest {
-        val keyring = FakeKeyring()
+        val keyring = InMemoryKeyring()
         val vault = keyringVault(keyring, Dispatchers.Unconfined)
         val sealed = vault.seal("hunter2".encodeToByteArray(), AAD)
         vault.seal("other".encodeToByteArray(), AAD)
@@ -50,7 +50,7 @@ class LinuxSecretVaultTest {
     }
 
     @Test fun anotherRunOpensWithTheStoredKey() = runTest {
-        val keyring = FakeKeyring()
+        val keyring = InMemoryKeyring()
         val sealed = keyringVault(keyring, Dispatchers.Unconfined).seal("hunter2".encodeToByteArray(), AAD)
         val next = keyringVault(keyring, Dispatchers.Unconfined)
         assertContentEquals("hunter2".encodeToByteArray(), next.open(sealed, AAD))
@@ -58,9 +58,9 @@ class LinuxSecretVaultTest {
     }
 
     @Test fun aLockedKeyIsNeverOverwrittenAndPromptsOnce() = runTest {
-        val first = FakeKeyring()
+        val first = InMemoryKeyring()
         val sealed = keyringVault(first, Dispatchers.Unconfined).seal("hunter2".encodeToByteArray(), AAD)
-        val keyring = FakeKeyring(first.item).apply { locked = true }
+        val keyring = InMemoryKeyring(first.item).apply { locked = true }
         val vault = keyringVault(keyring, Dispatchers.Unconfined)
         assertFailsWith<SecretVaultException> { vault.open(sealed, AAD) }
         assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
@@ -70,7 +70,7 @@ class LinuxSecretVaultTest {
     }
 
     @Test fun aStoreThatFailsIsNotAskedAgainThisRun() = runTest {
-        val keyring = FakeKeyring().apply { failing = true }
+        val keyring = InMemoryKeyring().apply { failing = true }
         val vault = keyringVault(keyring, Dispatchers.Unconfined)
         assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
         keyring.failing = false
@@ -82,15 +82,15 @@ class LinuxSecretVaultTest {
     }
 
     @Test fun anItemThatIsNotAKeyFails() = runTest {
-        val vault = keyringVault(FakeKeyring("not a key"), Dispatchers.Unconfined)
+        val vault = keyringVault(InMemoryKeyring("not a key"), Dispatchers.Unconfined)
         assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
-        val short = keyringVault(FakeKeyring(Base64.getEncoder().encodeToString(ByteArray(16))), Dispatchers.Unconfined)
+        val short = keyringVault(InMemoryKeyring(Base64.getEncoder().encodeToString(ByteArray(16))), Dispatchers.Unconfined)
         assertFailsWith<SecretVaultException> { short.seal("x".encodeToByteArray(), AAD) }
     }
 
     @Test fun noStoreOnTheBusMeansNoVault() {
-        assertNull(linuxSecretVault(inFlatpak = false, storeOnBus = { false }, keyring = { FakeKeyring() }))
-        assertNull(linuxSecretVault(inFlatpak = true, storeOnBus = { false }, keyring = { FakeKeyring() }))
+        assertNull(linuxSecretVault(inFlatpak = false, storeOnBus = { false }, keyring = { InMemoryKeyring() }))
+        assertNull(linuxSecretVault(inFlatpak = true, storeOnBus = { false }, keyring = { InMemoryKeyring() }))
     }
 
     @Test fun noLibsecretMeansNoVault() {
@@ -99,13 +99,13 @@ class LinuxSecretVaultTest {
 
     @Test fun theFlatpakAsksThePortalAndTheHostAsksTheSecretService() {
         val asked = mutableListOf<Boolean>()
-        assertNotNull(linuxSecretVault(inFlatpak = true, storeOnBus = { asked.add(it) }, keyring = { FakeKeyring() }))
-        assertNotNull(linuxSecretVault(inFlatpak = false, storeOnBus = { asked.add(it) }, keyring = { FakeKeyring() }))
+        assertNotNull(linuxSecretVault(inFlatpak = true, storeOnBus = { asked.add(it) }, keyring = { InMemoryKeyring() }))
+        assertNotNull(linuxSecretVault(inFlatpak = false, storeOnBus = { asked.add(it) }, keyring = { InMemoryKeyring() }))
         assertEquals(listOf(true, false), asked)
     }
 
     @Test fun onlyLinuxHasAVaultForNow() {
-        val linux = keyringVault(FakeKeyring())
+        val linux = keyringVault(InMemoryKeyring())
         assertSame(linux, desktopSecretVault("Linux") { linux })
         assertNull(desktopSecretVault("Mac OS X") { error("not Linux") })
         assertNull(desktopSecretVault("Windows 11") { error("not Linux") })
