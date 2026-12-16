@@ -39,6 +39,8 @@ expect "a command run from another tool counts" stops implementer "$t"
 transcript "$t" "rg -F 'gh pr review' .agents" "grep -n 'scripts/dev/ci.sh 12' AGENTS.md"
 expect "reviewer is sent back after only searching for the command" held reviewer "$t"
 expect "implementer is sent back after only searching for the command" held implementer "$t"
+jq -nc '{type: "assistant", message: {content: [{type: "tool_use", name: "Write", input: {file_path: "/tmp/r.md", content: "gh pr review 12 --comment"}}]}}' > "$t"
+expect "text written to a file does not count as a run" held reviewer "$t"
 transcript "$t" 'cd /x && sh /x/scripts/dev/ci.sh --full-log 12'
 expect "a CI run after cd counts" stops test-writer "$t"
 
