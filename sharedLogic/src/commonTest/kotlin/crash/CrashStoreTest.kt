@@ -100,7 +100,8 @@ class CrashStoreTest {
     @Test fun theTunnelLogIsExportedAndDeletedWithTheErrorLog() {
         val log = ErrorLog(File(dir, "logs").toOkioPath(), clock = { now })
         assertEquals(File(dir, "logs/wireproxy.log"), log.tunnel.toFile())
-        log.tunnel.toFile().apply { parentFile.mkdirs() }.writeText("handshake\n")
+        File(dir, "logs").mkdirs()
+        log.tunnel.toFile().writeText("handshake\n")
         assertEquals(listOf(log.tunnel), log.files())
         log.deleteAll()
         assertFalse(log.tunnel.toFile().exists())
