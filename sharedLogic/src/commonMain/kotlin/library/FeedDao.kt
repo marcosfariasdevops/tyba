@@ -28,6 +28,9 @@ internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
     "AND (:anySource OR m.preferredSource IN (:sources)) AND (:anyGroupSource OR m.preferredSource IN (:groupSources)) " +
     "AND EXISTS (SELECT 1 FROM feed_items p WHERE p.source = m.preferredSource AND p.itemId = m.preferredItemId))"
 
+/** How many items of [type] one subscription holds in the feed, and the time of the newest, for the Automatic feed type (docs/library.md). */
+public data class SubscriptionTypeCount(val source: String, val creatorId: String, val type: ContentType, val items: Int, val newestMillis: Long)
+
 /** One known upload's publish time, for the upload cadence. */
 public data class PublishedAt(val source: String, val creatorId: String, val publishedAtMillis: Long)
 
@@ -184,4 +187,11 @@ public interface FeedDao {
     /** The content types the feed holds, each once, for the Feed's kind switcher. */
     @Query("SELECT DISTINCT type FROM feed_items")
     public fun observeTypes(): Flow<List<ContentType>>
+
+    /** Each subscription's item count per content type with the time of its newest item, for the Automatic feed type; subscriptions with no items have no row. */
+    @Query(
+        "SELECT source, creatorId, type, COUNT(*) AS items, MAX(COALESCE(publishedAtMillis, fetchedAtMillis)) AS newestMillis " +
+            "FROM feed_items GROUP BY source, creatorId, type",
+    )
+    public fun observeTypeCounts(): Flow<List<SubscriptionTypeCount>>
 }

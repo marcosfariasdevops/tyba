@@ -277,7 +277,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 filters = {
                     Column {
                         if (state.kinds.isNotEmpty()) {
-                            FeedKindSwitcher(state.kinds, state.kind, compact = !paneSizeClass(width).atLeastMedium, onPick = viewModel::setKind)
+                            FeedKindSwitcher(state.kinds, state.kind, state.resolved, compact = !paneSizeClass(width).atLeastMedium, onPick = viewModel::setKind)
                         }
                         if (subs == null) {
                             ChipBarSkeleton()
@@ -285,7 +285,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             FilterBar(
                                 filter,
                                 FeedNarrowing(sources, installed, filter.selection.sources, { viewModel.select(filter.toggleSource(it)) }, state.hideWatched, viewModel::hideWatched),
-                                state.kind,
+                                state.effective,
                                 onInspect = viewModel::inspect,
                             ) { viewModel.select(it) }
                         }

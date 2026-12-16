@@ -175,6 +175,68 @@ class FeedViewModelTest {
         assertEquals(FeedKind.VIDEOS, graph.prefs.pref(FeedKindPref).first())
     }
 
+    private suspend fun follow(creator: String, type: ContentType) {
+        db.subscriptions().upsert(Subscription("rss", creator, "Channel $creator"))
+        db.feed().upsertAll(listOf(item("$creator-1", "Item of $creator", 1, type, creator)))
+    }
+
+    @Test fun automaticNarrowsToComicsWhenNineOfTenSubscriptionsAreComics() = runTest {
+        repeat(9) { follow("comic$it", ContentType.COMIC) }
+        follow("video", ContentType.VIDEO)
+        val vm = viewModel()
+
+        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.items?.size == 9 }
+        assertEquals(FeedKind.AUTOMATIC, state.kind)
+        assertEquals(FeedKind.COMICS, state.effective)
+        assertTrue(state.items.orEmpty().all { it.type == ContentType.COMIC })
+        assertEquals(FeedKind.AUTOMATIC, graph.prefs.pref(FeedKindPref).first())
+    }
+
+    @Test fun automaticOverEightyPercentIsExactAtEightOfTen() = runTest {
+        repeat(8) { follow("comic$it", ContentType.COMIC) }
+        repeat(2) { follow("video$it", ContentType.VIDEO) }
+        assertEquals(FeedKind.COMICS, viewModel().uiState.first { it.resolved == FeedKind.COMICS }.resolved)
+    }
+
+    @Test fun automaticResolvesToDynamicAndShowsEverythingWhenNoFamilyHoldsEightyPercent() = runTest {
+        repeat(5) { follow("comic$it", ContentType.COMIC) }
+        repeat(5) { follow("video$it", ContentType.VIDEO) }
+        val state = viewModel().uiState.first { it.items?.size == 10 }
+        assertEquals(FeedKind.DYNAMIC, state.resolved)
+        assertEquals(FeedKind.DYNAMIC, state.effective)
+    }
+
+    @Test fun aFeedWithOnlyComicsHidesTheSwitcherAndShowsTheComicsFeed() = runTest {
+        repeat(3) { follow("comic$it", ContentType.COMIC) }
+        val state = viewModel().uiState.first { it.resolved == FeedKind.COMICS && it.items?.size == 3 }
+        assertTrue(state.kinds.isEmpty())
+        assertEquals(FeedKind.AUTOMATIC, state.kind)
+    }
+
+    @Test fun pickingDynamicOverridesWhatAutomaticResolvedTo() = runTest {
+        repeat(9) { follow("comic$it", ContentType.COMIC) }
+        follow("video", ContentType.VIDEO)
+        val vm = viewModel()
+        vm.uiState.first { it.resolved == FeedKind.COMICS && it.items?.size == 9 }
+
+        vm.setKind(FeedKind.DYNAMIC)
+
+        val state = vm.uiState.first { it.kind == FeedKind.DYNAMIC && it.items?.size == 10 }
+        assertEquals(FeedKind.DYNAMIC, state.effective)
+        assertEquals(FeedKind.COMICS, state.resolved)
+    }
+
+    @Test fun automaticFollowsTheSubscriptionsWhenTheyChange() = runTest {
+        repeat(4) { follow("comic$it", ContentType.COMIC) }
+        val vm = viewModel()
+        vm.uiState.first { it.resolved == FeedKind.COMICS && it.items?.size == 4 }
+
+        repeat(4) { follow("video$it", ContentType.VIDEO) }
+
+        val state = vm.uiState.first { it.resolved == FeedKind.DYNAMIC && it.items?.size == 8 }
+        assertEquals(FeedKind.DYNAMIC, state.effective)
+    }
+
     @Test fun theStripsChannelClearsWhenThePicksChange() = runTest {
         seed(item("a", "A", 1))
         val handle = SavedStateHandle()
