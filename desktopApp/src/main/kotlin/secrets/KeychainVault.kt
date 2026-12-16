@@ -50,7 +50,7 @@ private val USER_DECISIONS = setOf(KeychainStatus.USER_CANCELED, KeychainStatus.
 
 /**
  * The macOS vault (#808): AES-256-GCM under a key the Keychain holds as a generic password item.
- * A denied or cancelled prompt, or any other failure, throws [SecretVaultException], which SecretSettings reads as "no store";
+ * A denied or cancelled prompt, or any other failure, throws [SecretVaultException], which SecretSettings shows as `UNAVAILABLE` (secret writes refused);
  * a deleted item makes a new key on the next use, so what the old one sealed is "key lost".
  */
 internal fun keychainVault(
@@ -120,7 +120,7 @@ private interface CoreFoundation : Library {
     fun CFStringCreateWithCString(alloc: Pointer?, value: String, encoding: Int): Pointer?
     fun CFDataCreate(alloc: Pointer?, bytes: ByteArray, length: Long): Pointer?
     fun CFDataGetLength(data: Pointer): Long
-    fun CFDataGetBytePtr(data: Pointer): Pointer
+    fun CFDataGetBytePtr(data: Pointer): Pointer?
     fun CFDictionaryCreate(alloc: Pointer?, keys: Array<Pointer>, values: Array<Pointer>, count: Long, keyCallbacks: Pointer?, valueCallbacks: Pointer?): Pointer?
     fun CFRelease(ref: Pointer)
 }
@@ -150,7 +150,9 @@ private object SecurityKeychain : Keychain {
             KeychainStatus.SUCCESS -> {
                 val data = out.value ?: return@withRefs KeychainRead.NoData
                 refs += data
-                KeychainRead.Found(cf.CFDataGetBytePtr(data).getByteArray(0, cf.CFDataGetLength(data).toInt()))
+                // why: empty data has no byte pointer; that is an item without a key, not a crash
+                val bytes = cf.CFDataGetBytePtr(data) ?: return@withRefs KeychainRead.NoData
+                KeychainRead.Found(bytes.getByteArray(0, cf.CFDataGetLength(data).toInt()))
             }
 
             KeychainStatus.ITEM_NOT_FOUND -> KeychainRead.NotFound

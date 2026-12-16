@@ -41,10 +41,10 @@ private const val ASIDE_INFIX = ".lost-"
 /**
  * The Windows vault (#809): AES-256-GCM under a key that DPAPI protects, the blob kept in [dataDir] next to the database.
  * An open tries `vault.key` first, then the set-aside `vault.key.lost-<millis>` blobs newest first. A blob that does not open
- * (a copy to another user, a profile not loaded yet) is "key lost": the old `vault.key` is moved aside as `vault.key.lost-<millis>`,
- * only the last 3 are kept and none is deleted, and a new key is made on the next use. So a key moved aside while its profile was
- * away opens again once that profile comes back (ADR 0023). A blob that cannot be read or written, or DPAPI failing to run, throws
- * [SecretVaultException], "no store". The Credential Manager (`CredWrite`) was the alternative; DPAPI has no size limit and no roaming.
+ * (the data copied to another user or profile) is "key lost": the old `vault.key` is moved aside as `vault.key.lost-<millis>`,
+ * the newest 3 are kept and older ones deleted, and a new key is made on the next use. So a key moved aside opens again if the data
+ * goes back to its user (ADR 0023). A blob that cannot be read or written, or DPAPI failing to run, throws [SecretVaultException]:
+ * the vault is unavailable and secret writes are refused. The Credential Manager (`CredWrite`) was the alternative; DPAPI has no size limit and no roaming.
  */
 internal fun dpapiVault(
     dataDir: File,
