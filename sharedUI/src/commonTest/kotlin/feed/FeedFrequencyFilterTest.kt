@@ -11,6 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -42,5 +44,28 @@ class FeedFrequencyFilterTest : UiTest() {
         onNode(hasText("Rarely")).performClick()
 
         onNode(hasContentDescription("Rare upload", substring = true)).assertExists()
+    }
+
+    @Test fun theMusicFeedOffersOnlyMonthlyAndRarely() = runComposeUiTest(1600, 900) {
+        val db = testDatabase()
+        val lib = testGraph(db)
+        val now = System.currentTimeMillis()
+        val day = 24 * 60 * 60 * 1000L
+        runBlocking {
+            lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
+            lib.prefs.set(FeedKindPref, FeedKind.MUSIC)
+            db.subscriptions().upsert(Subscription("rss", "band", "Band", uploadGapMillis = 30 * day, family = "MUSIC"))
+            db.feed().upsertAll(
+                (0 until 4).map {
+                    FeedItem("rss", "m$it", "band", "Band", ContentType.MUSIC, "Song $it", "m$it", publishedAtMillis = now - it * day, fetchedAtMillis = now)
+                },
+            )
+        }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        onNode(hasText("Monthly")).assertExists()
+        onNode(hasText("Rarely")).assertExists()
+        onNode(hasText("Daily")).assertDoesNotExist()
+        onNode(hasText("Weekly")).assertDoesNotExist()
+        onNode(hasText("Biweekly")).assertDoesNotExist()
     }
 }

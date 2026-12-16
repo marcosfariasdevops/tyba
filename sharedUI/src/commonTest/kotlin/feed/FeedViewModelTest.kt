@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -26,6 +27,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
@@ -586,6 +589,77 @@ class FeedViewModelTest : UiTest() {
         assertNull(vm.uiState.first { it.channel == null }.channel)
     }
 
+    @Test fun aFrequencyPickOutsideTheOfferedBucketsStaysSavedButDoesNotApply() = runTest {
+        db.subscriptions().upsert(Subscription("rss", "comic", "Comic", uploadGapMillis = 30 * DAY, family = "COMIC"))
+        db.subscriptions().upsert(Subscription("rss", "video", "Video", uploadGapMillis = 30 * DAY, family = "VIDEO"))
+        db.feed().upsertAll(
+            listOf(
+                item("c", "Comic update", 1, ContentType.COMIC, creator = "comic"),
+                item("v", "Video update", 2, creator = "video"),
+            ),
+        )
+        graph.prefs.set(FeedKindPref, FeedKind.COMICS)
+        val handle = SavedStateHandle(mapOf("frequencies" to arrayListOf("DAILY")))
+        val vm = viewModel(handle)
+        val comics = vm.uiState.first { it.kind == FeedKind.COMICS && it.items != null }
+        assertEquals(listOf(UploadFrequency.MONTHLY), comics.frequencies)
+        assertEquals(setOf(UploadFrequency.DAILY), comics.selection.frequencies)
+        assertFalse(comics.narrowed)
+        assertEquals(listOf("Comic update"), comics.items.orEmpty().map { it.title })
+
+        vm.setKind(FeedKind.DYNAMIC)
+
+        val dynamic = vm.uiState.first { it.kind == FeedKind.DYNAMIC && it.items?.size == 2 }
+        assertEquals(listOf(UploadFrequency.MONTHLY, UploadFrequency.RARELY), dynamic.frequencies)
+        assertEquals(setOf(UploadFrequency.DAILY), dynamic.selection.frequencies)
+        assertFalse(dynamic.narrowed)
+        assertEquals(listOf("Video update", "Comic update"), dynamic.items.orEmpty().map { it.title })
+    }
+
+    @Test fun automaticAndDynamicOfferOnlyTheBucketsPresentAmongTheSubscriptions() = runTest {
+        db.subscriptions().upsert(Subscription("rss", "daily", "Daily", uploadGapMillis = DAY, family = "VIDEO"))
+        db.subscriptions().upsert(Subscription("rss", "weekly", "Weekly", uploadGapMillis = 2 * DAY, family = "COMIC"))
+        db.subscriptions().upsert(Subscription("rss", "monthly", "Monthly", uploadGapMillis = 30 * DAY, family = "MUSIC"))
+        db.subscriptions().upsert(Subscription("rss", "rare", "Rare", family = "MUSIC"))
+        db.feed().upsertAll(
+            listOf(
+                item("d", "Daily upload", 4, creator = "daily"),
+                item("w", "Weekly update", 3, ContentType.COMIC, creator = "weekly"),
+                item("m", "Monthly release", 2, ContentType.MUSIC, creator = "monthly"),
+                item("r", "Rare release", 1, ContentType.MUSIC, creator = "rare"),
+            ),
+        )
+        val vm = viewModel()
+        val automatic = vm.uiState.first { it.resolved == FeedKind.DYNAMIC && it.items?.size == 4 }
+        assertEquals(FeedKind.AUTOMATIC, automatic.kind)
+        assertEquals(FeedKind.DYNAMIC, automatic.effective)
+        assertEquals(listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY), automatic.frequencies)
+
+        vm.setKind(FeedKind.VIDEOS)
+        val videos = vm.uiState.first { it.kind == FeedKind.VIDEOS && it.items?.singleOrNull()?.title == "Daily upload" }
+        assertEquals(listOf(UploadFrequency.DAILY), videos.frequencies)
+
+        vm.setKind(FeedKind.DYNAMIC)
+        val dynamic = vm.uiState.first { it.kind == FeedKind.DYNAMIC && it.items?.size == 4 }
+        assertEquals(listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY), dynamic.frequencies)
+    }
+
+    @Test fun aTypeFeedAppliesTheFrequencyBucketsItOffers() = runTest {
+        db.subscriptions().upsert(Subscription("rss", "comic", "Comic", uploadGapMillis = 30 * DAY, family = "COMIC"))
+        db.subscriptions().upsert(Subscription("rss", "video", "Video", uploadGapMillis = 30 * DAY, family = "VIDEO"))
+        db.feed().upsertAll(
+            listOf(
+                item("c", "Comic update", 1, ContentType.COMIC, creator = "comic"),
+                item("v", "Video update", 2, creator = "video"),
+            ),
+        )
+        graph.prefs.set(FeedKindPref, FeedKind.COMICS)
+        val handle = SavedStateHandle(mapOf("frequencies" to arrayListOf("MONTHLY")))
+        val state = viewModel(handle).uiState.first { it.kind == FeedKind.COMICS && it.items != null }
+        assertEquals(listOf("Comic update"), state.items.orEmpty().map { it.title })
+        assertTrue(state.narrowed)
+    }
+
     @Test fun aSavedPickThatNoLongerExistsReadsAsNoPick() = runTest {
         val handle = SavedStateHandle(mapOf("types" to arrayListOf("VIDEO", "GONE"), "frequencies" to arrayListOf("GONE")))
         assertEquals(FeedFilter(types = setOf(ContentType.VIDEO)), viewModel(handle).uiState.value.selection)
@@ -640,6 +714,23 @@ class FeedViewModelTest : UiTest() {
         graph.history.markWatched(chapter("a1", "w1", 10, 1.0).toPlayItem())
         val state = vm.uiState.first { it.works.singleOrNull()?.unread == 1 }
         assertEquals("a2", state.works.single().next.itemId)
+    }
+
+    @Test fun theComicsKindOffersNoVideoCategory() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0))
+        graph.prefs.set(VideoCategoriesPref, true)
+        db.itemCategories().putAll(listOf(ItemCategory("rss", "v", "Gaming"), ItemCategory("rss", "a1", "Story")))
+        val vm = viewModel()
+
+        val comics = vm.uiState.first { it.kind == FeedKind.COMICS && it.choices != null && it.items?.isNotEmpty() == true }
+
+        assertEquals(listOf("Story"), comics.choices?.categories)
+        assertFalse("Gaming" in comics.choices?.categories.orEmpty())
+
+        vm.setKind(FeedKind.VIDEOS)
+
+        val videos = vm.uiState.first { it.kind == FeedKind.VIDEOS && it.choices?.categories == listOf("Gaming") }
+        assertFalse("Story" in videos.choices?.categories.orEmpty())
     }
 
     @Test fun theListFilterOfATypeFeedHoldsTheKindsTypesAndKeepsTheSavedPicksApart() = runTest {

@@ -74,7 +74,7 @@ public fun resolveAutomatic(counts: Map<FeedKind?, Int>): FeedKind {
 
 /** The subscriptions per family for [rows]: each subscription counts once, by its most common content type, a tie going to the type of its newest item. */
 internal fun familyCounts(rows: List<SubscriptionTypeCount>): Map<FeedKind?, Int> = rows.groupBy { it.source to it.creatorId }.values
-    .map { types -> types.maxWith(compareBy<SubscriptionTypeCount> { it.items }.thenBy { it.newestMillis }).type.feedKind() }
+    .map { types -> dominantType(types, { it.type }, { it.items }, { it.newestMillis })?.feedKind() }
     .groupingBy { it }.eachCount()
 
 /** What the Feed opens on at every app start: the kind left open last ([LAST_USED]) or one fixed kind. */

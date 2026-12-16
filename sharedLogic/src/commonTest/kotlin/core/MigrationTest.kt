@@ -535,6 +535,24 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v52To53AddsFamilyAndKeepsTheGap() = runBlocking<Unit> {
+        val file = fileAt(52) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, uploadGapMillis) VALUES ('rss', 'c', 'C', 1, 86400000)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            val sub = db.subscriptions().list().single()
+            assertEquals("C", sub.name)
+            assertEquals(86_400_000L, sub.uploadGapMillis)
+            assertNull(sub.family)
+            db.subscriptions().setUploadGap("rss", "c", 86_400_000L, "MUSIC")
+            assertEquals("MUSIC", db.subscriptions().get("rss", "c")?.family)
+        } finally {
+            db.close()
+            file.delete()
+        }
+    }
+
     @Test fun v51To52AddsTextVariantsAndKeepsData() = runBlocking<Unit> {
         val file = fileAt(51) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")

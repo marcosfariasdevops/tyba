@@ -19,6 +19,8 @@
     <string name="feed_frequency_daily">每天</string>
     <string name="feed_frequency_few_per_week">每周几次</string>
     <string name="feed_frequency_weekly">每周</string>
+    <string name="feed_frequency_biweekly">每两周</string>
+    <string name="feed_frequency_monthly">每月</string>
     <string name="feed_frequency_rarely">很少</string>
     <string name="subs_upload_gap">约每 %1$s</string>
     <string name="feed_hide_watched">隐藏已看</string>
@@ -34,7 +36,7 @@
     <string name="item_menu_audio_only">仅音频</string>
     <string name="item_menu_more_downloads">更多下载选项</string>
     <string name="item_menu_save">保存</string>
-    <string name="feed_frequency_help">按频道近期上传的常见间隔分组：每天（一天半以内）、每周几次（最多 4 天）、每周（最多 2 周）、很少（更久，或上传太少无法判断）。\n\n选择多个时，显示属于任一所选频率的频道。</string>
+    <string name="feed_frequency_help">按媒体类别和近期上传的常见间隔分组；比该类别第一个档位更短的间隔计入该档位。视频：每天（最多一天半）、每周几次（最多 4 天）、每周（最多 2 周）、很少（更久，或上传太少无法判断）。漫画、播客、书籍、有声书和视频剧集：每周（最多 10 天，包括更短间隔）、每两周（最多 20 天）、每月（最多 45 天）、很少（更久，或上传太少无法判断）。音乐（按发行，不按单曲）：每月（最多 4 个月，包括更短间隔）、很少（更久，或上传太少无法判断）。\n\n选择多个时，显示属于任一所选频率的订阅。每个动态只提供它显示的订阅所落入的频率（每天、每周几次、每周、每两周、每月、很少）：自动和混合统计所有订阅，类型动态统计其类别下的订阅（包括剧集）。某个动态不提供的频率会保留已保存的选择，但在有动态提供它之前不会生效。</string>
     <string name="feed_view">视图</string>
     <string name="feed_filter_sources_count">%1$d 个来源</string>
     <string name="feed_kind_automatic">自动</string>

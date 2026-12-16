@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.comicWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.musicShelves
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredFrequencies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredKinds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.resolveAutomatic
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.shown
@@ -143,6 +144,8 @@ internal data class FeedUiState(
     val kind: FeedKind = FeedKind.AUTOMATIC,
     /** What Automatic resolves to from the subscriptions; [FeedKind.DYNAMIC] while none leads. */
     val resolved: FeedKind = FeedKind.DYNAMIC,
+    /** The frequency chips the effective kind offers (docs/ui.md): the buckets present among the subscriptions it shows, in bucket order. */
+    val frequencies: List<UploadFrequency> = emptyList(),
     /** The highlight groups of the row (below expanded) and the pane (from it); empty hides both, and only the effective Dynamic kind shows them. */
     val highlights: List<HighlightGroup> = emptyList(),
     /** The picked highlight group, which limits the list to its subscriptions; null when none is picked or the row is hidden. */
@@ -164,8 +167,14 @@ internal data class FeedUiState(
     /** The layout the Dynamic feed picked by itself: Highlights while there are groups, else Unified; every other kind is Unified. */
     val layout: FeedLayout get() = if (highlights.isEmpty()) FeedLayout.UNIFIED else FeedLayout.HIGHLIGHTS
 
-    /** Whether a pick narrows the list; a type feed hides the saved type picks, so they do not count while it shows. */
-    val narrowed: Boolean get() = highlight != null || (if (effective.types.isEmpty()) selection else selection.copy(types = emptySet())) != FeedFilter()
+    /** Whether a pick narrows the list; picks the effective kind does not offer (a type feed's hidden types and any frequency outside its offered buckets) stay saved but do not count while it shows. */
+    val narrowed: Boolean get() {
+        val visible = selection.copy(
+            types = if (effective.types.isEmpty()) selection.types else emptySet(),
+            frequencies = selection.frequencies.filter { it in frequencies }.toSet(),
+        )
+        return highlight != null || visible != FeedFilter()
+    }
 
     /** The selection within [choices], with its chips and toggles. */
     val scope: LibraryScope get() = selection.within(choices)
@@ -218,13 +227,20 @@ internal class FeedViewModel(
     // why: Automatic shows what the subscriptions resolve to, also while the switcher is hidden because one family is followed
     // why: a fixed start gives the kind at every app start; a pick in the switcher lasts in the handle, like Library's section, and the stored kind is what LAST_USED opens on
     private val picked = MutableStateFlow(handle.get<String>(KIND)?.let { n -> FeedKind.entries.firstOrNull { it.name == n } })
-    private val feedKinds = combine(prefs.pref(FeedKindPref), prefs.pref(FeedStartPref), picked, feed.followedTypes(), feed.subscriptionFamilies()) { stored, start, pick, followed, families ->
+    private val feedKinds = combine(
+        combine(prefs.pref(FeedKindPref), prefs.pref(FeedStartPref), picked) { stored, start, pick -> Triple(stored, start, pick) },
+        combine(feed.followedTypes(), feed.subscriptionFamilies(), subscriptions.all()) { followed, families, subs -> Triple(followed, families, subs) },
+    ) { (stored, start, pick), (followed, families, subs) ->
         val kinds = offeredKinds(followed)
-        FeedKinds(kinds, startKind(stored, start, pick).takeIf { it in kinds } ?: FeedKind.AUTOMATIC, resolveAutomatic(families))
+        val kind = startKind(stored, start, pick).takeIf { it in kinds } ?: FeedKind.AUTOMATIC
+        val resolved = resolveAutomatic(families)
+        FeedKinds(kinds, kind, resolved, offeredFrequencies(kind.shown(resolved), subs))
     }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
-        FeedKinds(emptyList(), startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, picked.value), FeedKind.DYNAMIC),
+        startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, picked.value).let { kind ->
+            FeedKinds(emptyList(), kind, FeedKind.DYNAMIC, offeredFrequencies(kind.shown(FeedKind.DYNAMIC), emptyList()))
+        },
     )
 
     private val resumed = MutableStateFlow(true)
@@ -258,7 +274,7 @@ internal class FeedViewModel(
                 .filter { it }.collect { setHighlight(null) }
         }
         viewModelScope.launch {
-            combine(feedKinds.map { it.effective }.distinctUntilChanged(), pickedKeys) { _, keys -> keys }.collect { keys ->
+            combine(feedKinds.map { it.effective to it.frequencies }.distinctUntilChanged(), pickedKeys) { _, keys -> keys }.collect { keys ->
                 highlightKeys = keys
                 pager.setFilter(narrowed(selection.value), query.trim())
             }
@@ -284,10 +300,14 @@ internal class FeedViewModel(
     private val listPart = combine(pager.items, pager.end, pager.more, feedKinds, shelves) { items, end, more, kinds, shelves ->
         // why: saved with each page so a restored process asks for as many items as were shown
         handle[LIMIT] = pager.limit
-        ListPart(items, end, more, pager.limit, kinds.kinds, kinds.kind, kinds.resolved, shelves)
+        ListPart(items, end, more, pager.limit, kinds.kinds, kinds.kind, kinds.resolved, kinds.frequencies, shelves)
     }
 
-    private val sourcePart = combine(groups.grouped(), groups.scopeChoices().onEach(::offer), selection) { grouped, choices, picked ->
+    // why: the chips follow the kind the list shows, so a type feed offers only its own groups and categories; a stale pick drops through within
+    private val choices = feedKinds.map { it.effective }.distinctUntilChanged()
+        .flatMapLatest { kind -> groups.scopeChoices(kind).onEach(::offer) }
+
+    private val sourcePart = combine(groups.grouped(), choices, selection) { grouped, choices, picked ->
         SourcePart(grouped.subscriptions, grouped.extensions, choices, picked, grouped)
     }
 
@@ -311,10 +331,10 @@ internal class FeedViewModel(
     val uiState: StateFlow<FeedUiState> = combine(listPart, sourcePart, flagsPart, viewPart, shownPart) { l, s, f, v, shown ->
         FeedUiState(
             l.items, l.end, l.more, l.limit, s.subscriptions, s.installed, s.selection, s.choices, f.hideWatched, f.archiveOffer, f.running, f.imports, v.channel,
-            inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources, l.kinds, l.kind, l.resolved,
+            inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources, l.kinds, l.kind, l.resolved, l.frequencies,
             f.highlighted.groups, f.highlighted.kind, l.shelves, v.shelf, worksOf(l, s, shown.statuses), v.comicsDensity,
             // why: built from this snapshot's own values, not the pager's fields, so the filter cannot lag the state it sits in
-            narrowed(s.selection, l.kind.shown(l.resolved), f.highlighted.keys),
+            narrowed(s.selection, l.kind.shown(l.resolved), l.frequencies, f.highlighted.keys),
         )
     }.stateIn(
         viewModelScope,
@@ -327,7 +347,8 @@ internal class FeedViewModel(
             statuses = status.statusesNow(),
             kind = feedKinds.value.kind,
             resolved = feedKinds.value.resolved,
-            listFilter = narrowed(selection.value, feedKinds.value.effective, highlightKeys),
+            frequencies = feedKinds.value.frequencies,
+            listFilter = narrowed(selection.value, feedKinds.value.effective, feedKinds.value.frequencies, highlightKeys),
         ),
     )
 
@@ -473,10 +494,14 @@ internal class FeedViewModel(
         pick(null)
     }
 
-    private fun narrowed(f: FeedFilter): FeedFilter = narrowed(f, feedKinds.value.effective, highlightKeys)
+    private fun narrowed(f: FeedFilter): FeedFilter = narrowed(f, feedKinds.value.effective, feedKinds.value.frequencies, highlightKeys)
 
-    /** [f] with its types replaced by the [kind]'s, so a type feed narrows the list while [f] keeps the user's own picks saved, and limited to the picked highlight group's [keys]. */
-    private fun narrowed(f: FeedFilter, kind: FeedKind, keys: Set<SubKey>): FeedFilter = kind.types.let { types -> if (types.isEmpty()) f else f.copy(types = types) }.copy(subscriptions = keys)
+    /** [f] with its types replaced by the [kind]'s and frequencies kept only from the ones it offers, so an unoffered pick narrows nothing while [f] keeps the user's own picks saved, and limited to the picked highlight group's [keys]. */
+    private fun narrowed(f: FeedFilter, kind: FeedKind, offered: List<UploadFrequency>, keys: Set<SubKey>): FeedFilter = f.copy(
+        types = kind.types.ifEmpty { f.types },
+        frequencies = f.frequencies.filter { it in offered }.toSet(),
+        subscriptions = keys,
+    )
 
     // why: read off the pager's rows, so the cards follow the gate, the hidden words and every pick of the Feed; a chapter counts as unread by the Hide watched predicate
     private fun worksOf(l: ListPart, s: SourcePart, statuses: ItemStatuses): List<ComicWork> {
@@ -521,9 +546,9 @@ internal class FeedViewModel(
 
     private fun startKind(stored: FeedKind, start: FeedStart, pick: FeedKind?): FeedKind = pick ?: start.kind ?: stored
 
-    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val shelves: List<MusicShelfContent>)
+    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>, val shelves: List<MusicShelfContent>)
 
-    private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind) {
+    private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>) {
         val effective: FeedKind get() = kind.shown(resolved)
     }
 

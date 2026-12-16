@@ -150,9 +150,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_sources_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_biweekly
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_daily
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_few_per_week
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_monthly
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_rarely
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_weekly
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip
@@ -331,6 +333,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 filter,
                                 FeedNarrowing(sources, installed, filter.selection.sources, { viewModel.select(filter.toggleSource(it)) }, state.hideWatched, viewModel::hideWatched),
                                 state.effective,
+                                state.frequencies,
                                 onInspect = viewModel::inspect,
                             ) { viewModel.select(it) }
                         }
@@ -599,7 +602,7 @@ private fun narrowingSegment(n: FeedNarrowing) = ChipSegment(
 
 // why: on a narrow row, categories and frequencies go behind the filter icon first, then groups, then types
 @Composable
-private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedKind, onInspect: (ChipInspect) -> Unit, onChange: (FeedFilter) -> Unit) {
+private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedKind, frequencies: List<UploadFrequency>, onInspect: (ChipInspect) -> Unit, onChange: (FeedFilter) -> Unit) {
     val filter = scope.selection
     val groups = scope.groups.orEmpty()
     val types = ChipSegment(
@@ -629,7 +632,7 @@ private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedK
             // why: a type feed already narrows the types, so its chips would only repeat the switcher
             if (kind.types.isEmpty()) types else null,
             narrowingSegment(narrowing),
-            frequencySegment(filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
+            frequencySegment(frequencies, filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
             categorySegment(scope.categories, filter.categories, stringResource(Res.string.groups_categories), onInspect = { onInspect(ChipInspect.AutoCategory(it)) }) { c -> onChange(scope.toggleCategory(c)) },
         ),
     )
@@ -639,12 +642,14 @@ private val UploadFrequency.label get() = when (this) {
     UploadFrequency.DAILY -> Res.string.feed_frequency_daily
     UploadFrequency.FEW_PER_WEEK -> Res.string.feed_frequency_few_per_week
     UploadFrequency.WEEKLY -> Res.string.feed_frequency_weekly
+    UploadFrequency.BIWEEKLY -> Res.string.feed_frequency_biweekly
+    UploadFrequency.MONTHLY -> Res.string.feed_frequency_monthly
     UploadFrequency.RARELY -> Res.string.feed_frequency_rarely
 }
 
 @Composable
-private fun frequencySegment(picked: Set<UploadFrequency>, onToggle: (UploadFrequency) -> Unit) = ChipSegment(
-    UploadFrequency.entries.map { f ->
+private fun frequencySegment(offered: List<UploadFrequency>, picked: Set<UploadFrequency>, onToggle: (UploadFrequency) -> Unit) = ChipSegment(
+    offered.map { f ->
         val on = f in picked
         RowChip("frequency/$f", on) {
             FilterChip(

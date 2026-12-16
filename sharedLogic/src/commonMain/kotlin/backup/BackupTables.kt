@@ -275,6 +275,7 @@ private fun Subscription.filledFrom(other: Subscription) = copy(
     category = category ?: other.category,
     alwaysArchiveSinceMillis = alwaysArchiveSinceMillis ?: other.alwaysArchiveSinceMillis,
     uploadGapMillis = uploadGapMillis ?: other.uploadGapMillis,
+    family = family ?: other.family,
     description = description ?: other.description,
     tags = tags.ifEmpty { other.tags },
 )
