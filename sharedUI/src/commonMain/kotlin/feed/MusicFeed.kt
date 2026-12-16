@@ -79,7 +79,9 @@ private val QUICK_PICK_COVER = 48.dp
 private val QUICK_PICK_WIDTH = 300.dp
 private val QUICK_PICK_HEIGHT = 64.dp
 private const val QUICK_PICK_ROWS = 4
-private val QUICK_PICK_GRID_HEIGHT = QUICK_PICK_HEIGHT * QUICK_PICK_ROWS + Spacing.xs * (QUICK_PICK_ROWS - 1)
+
+// why: a grid holding fewer picks than four rows takes only the rows it fills, so no empty band sits above the next shelf
+private fun quickPickGridHeight(rows: Int) = QUICK_PICK_HEIGHT * rows + Spacing.xs * (rows - 1)
 private val ARTIST_AVATAR = 96.dp
 private val ARTIST_WIDTH = 112.dp
 
@@ -193,11 +195,12 @@ private fun CardsRow(items: List<ItemRow>, statuses: ItemStatuses, margin: Dp, o
 @Composable
 private fun QuickPicksRow(items: List<ItemRow>, statuses: ItemStatuses, margin: Dp, onPlay: (PlayItem) -> Unit) {
     val state = rememberLazyGridState()
+    val rows = items.size.coerceIn(1, QUICK_PICK_ROWS)
     HorizontalScrollFrame(state) {
         LazyHorizontalGrid(
-            rows = GridCells.Fixed(QUICK_PICK_ROWS),
+            rows = GridCells.Fixed(rows),
             state = state,
-            modifier = Modifier.height(QUICK_PICK_GRID_HEIGHT),
+            modifier = Modifier.height(quickPickGridHeight(rows)),
             contentPadding = PaddingValues(horizontal = (margin - Spacing.sm).coerceAtLeast(0.dp)),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
