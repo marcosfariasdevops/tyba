@@ -148,6 +148,8 @@ globalThis.extension = {
         onNodeWithText("More languages").performClick()
         waitUntilAtLeastOneExists(hasTestTag("language-picker"), 5_000)
         waitUntilAtLeastOneExists(hasTestTag("language-fr"), 5_000)
+        onNodeWithTag("language-fr").performClick()
+        waitUntilAtLeastOneExists(hasText("French series"), 5_000)
     }
 
     @Test fun moreLanguagesIsAnInlineButtonOnAMediumPage() = runComposeUiTest(700, 900) {
