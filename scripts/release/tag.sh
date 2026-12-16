@@ -1,23 +1,23 @@
 #!/bin/sh
-# Tags the next release from the Conventional Commits since the last tags, on master, as an annotated tag whose message
+# Tags the next release from the Conventional Commits since the last release, on master, as an annotated tag whose message
 # holds the release notes (scripts/release/changelog.sh reads them back for Settings > About, scripts/release/github.sh for the
 # GitHub release). Pushing the tag runs .github/workflows/release.yml.
-#   sh scripts/release/tag.sh [--dry-run] [--push] [--channel alpha|beta|stable]
-# The version: feat bumps the minor, fix and perf the patch, a breaking change the major (the minor while below 1.0),
-# from the last stable tag; alpha and beta add -<channel>.N, counting up from the tags of that version.
+#   sh scripts/release/tag.sh [--dry-run] [--push]
+# The version: feat bumps the minor, fix and perf the patch, a breaking change the major (the minor while below 1.0), from the
+# last X.Y.Z tag. The notes list the changes since that tag.
+# why: plain X.Y.Z only (#1159): a 0.x version already says the app is not stable, and -alpha.N tags only counted up while every
+# one repeated all the changes since the last stable release
 set -eu
 cd "$(dirname "$0")/../.."
-dry=0 push=0 channel=alpha
+dry=0 push=0
 while [ $# -gt 0 ]; do
   case $1 in
     --dry-run) dry=1 ;;
     --push) push=1 ;;
-    --channel) channel=$2; shift ;;
-    *) echo "usage: sh scripts/release/tag.sh [--dry-run] [--push] [--channel alpha|beta|stable]" >&2; exit 2 ;;
+    *) echo "usage: sh scripts/release/tag.sh [--dry-run] [--push]" >&2; exit 2 ;;
   esac
   shift
 done
-case $channel in alpha | beta | stable) ;; *) echo "channel must be alpha, beta or stable" >&2; exit 2 ;; esac
 
 tags() { git -c versionsort.suffix=- tag -l 'v[0-9]*' --sort=-v:refname; }
 newest=$(tags | head -n 1)
@@ -103,12 +103,7 @@ else
     *) echo "nothing to release: no feat, fix, perf or breaking commits since $stable"; exit 0 ;;
   esac
 fi
-if [ "$channel" = stable ]; then
-  version=$core
-else
-  last=$(tags | sed -n "s/^v$(printf '%s' "$core" | sed 's/\./\\./g')-$channel\.\([0-9][0-9]*\)$/\1/p" | sort -n | tail -n 1)
-  version=$core-$channel.$((${last:-0} + 1))
-fi
+version=$core
 tag=v$version
 if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   echo "$tag already exists" >&2
@@ -116,16 +111,13 @@ if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
 fi
 highest=$(printf '%s\n%s\n' "$newest" "$tag" | sed 's/^v//' | sed '/^$/d' | awk -F- '{ print $1 (NF > 1 ? "~" $2 : "") "\t" $0 }' | sort -V | tail -n 1 | cut -f 2)
 if [ -n "$newest" ] && [ "v$highest" != "$tag" ]; then
-  echo "$tag sorts below the existing tag $newest; release on that channel or tag by hand" >&2
+  echo "$tag sorts below the existing tag $newest; tag by hand" >&2
   exit 1
 fi
 
 notes=$(log "$stable" | summarize notes)
 [ -n "$notes" ] || notes="Release $version contains maintenance changes only."
-if [ "$channel" != stable ]; then notes="$channel release: not every module is stable yet
-
-$notes"; fi
-echo "next release $tag (channel $channel, previous ${newest:-none})"
+echo "next release $tag (previous ${newest:-none})"
 echo
 printf '%s\n' "$notes"
 [ "$dry" = 1 ] && exit 0
@@ -133,5 +125,6 @@ printf '%s\n' "$notes"
 branch=$(git symbolic-ref --short -q HEAD || true)
 [ "$branch" = master ] || { echo "release from master (on ${branch:-a detached HEAD})" >&2; exit 1; }
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "the working tree has uncommitted changes" >&2; exit 1; }
-printf '%s\n\n%s\n' "$tag" "$notes" | git tag -a "$tag" -F -
+# why: verbatim, since git's default cleanup drops every line that starts with # as a comment, the ## headings included (#1159)
+printf '%s\n\n%s\n' "$tag" "$notes" | git tag -a --cleanup=verbatim "$tag" -F -
 if [ "$push" = 1 ]; then git push origin "$tag"; else echo "tagged $tag; push it with git push origin $tag"; fi
