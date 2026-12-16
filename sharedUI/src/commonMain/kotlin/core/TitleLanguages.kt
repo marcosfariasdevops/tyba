@@ -129,14 +129,13 @@ private fun rememberTitleLanguage(
     kept: List<String>,
 ): TitleLanguageUi {
     val notices = LocalNotices.current
-    val itemKey = key
-    val stateFlow = remember(actions, itemKey) {
-        itemKey?.let { actions?.state(it) } ?: flowOf(TitleLanguageState())
+    val stateFlow = remember(actions, key) {
+        key?.let { actions?.state(it) } ?: flowOf(TitleLanguageState())
     }
     val state by stateFlow.collectAsStateWithLifecycle(TitleLanguageState())
     val version by remember(actions) { actions?.variantsVersion ?: flowOf(0) }.collectAsStateWithLifecycle(0)
-    val choices = remember(actions, itemKey, input, kept, version) {
-        if (actions != null && itemKey != null && input != null) actions.choices(itemKey, input, kept) else emptyList()
+    val choices = remember(actions, key, input, kept, version) {
+        if (actions != null && key != null && input != null) actions.choices(key, input, kept) else emptyList()
     }
     val baseLanguage = remember(input, choices) {
         input?.textLanguage?.takeIf { it.isNotBlank() }
@@ -146,26 +145,26 @@ private fun rememberTitleLanguage(
     }
     val current = state.pick ?: baseLanguage
 
-    LaunchedEffect(actions, itemKey, input, kept) {
-        if (actions != null && itemKey != null && input != null) actions.refresh(itemKey, kept)
+    LaunchedEffect(actions, key, input, kept) {
+        if (actions != null && key != null && input != null) actions.refresh(key, kept)
     }
     // why: a card's Show original or Show translation sets the pick without its text, so the page loads it; the effect collects the state
     // rather than keying on it, since the load sets loading and a key on it would cancel the load it started
-    LaunchedEffect(actions, itemKey, input) {
-        if (actions == null || itemKey == null || input == null) return@LaunchedEffect
-        actions.state(itemKey).collect { s ->
+    LaunchedEffect(actions, key, input) {
+        if (actions == null || key == null || input == null) return@LaunchedEffect
+        actions.state(key).collect { s ->
             val pick = s.pick
-            if (pick != null && !s.loading && !pick.equals(s.loadedLanguage, ignoreCase = true)) actions.load(itemKey, pick)
+            if (pick != null && !s.loading && !pick.equals(s.loadedLanguage, ignoreCase = true)) actions.load(key, pick)
         }
     }
-    LaunchedEffect(actions, itemKey, state.failure) {
+    LaunchedEffect(actions, key, state.failure) {
         val failed = state.failure ?: return@LaunchedEffect
         notices.show(getString(Res.string.title_language_unavailable, languageName(failed)))
-        if (itemKey != null) actions?.failureShown(itemKey)
+        if (key != null) actions?.failureShown(key)
     }
 
     val choose: (String) -> Unit = { language ->
-        if (actions != null && itemKey != null && !language.equals(state.pick, ignoreCase = true)) actions.select(itemKey, language)
+        if (actions != null && key != null && !language.equals(state.pick, ignoreCase = true)) actions.select(key, language)
     }
     val cycle: () -> Unit = {
         if (current != null && choices.isNotEmpty()) {

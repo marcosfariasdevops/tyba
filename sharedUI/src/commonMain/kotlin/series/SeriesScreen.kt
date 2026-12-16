@@ -296,7 +296,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
         val scroll = rememberBarScroll(BarKind.Small)
         val workLanguageAction = series?.takeIf { it.languages.size >= 2 }
         val bellAction = sub?.takeIf { followed }
-        // why: docs/ui.md, on a compact page the chip's More languages button moves to the overflow menu
+        // why: docs/library.md, on a compact page the chip's More languages button moves to the overflow menu
         val chipMoreInline = !compactPage
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
