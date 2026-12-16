@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 // why: the library's own constants are internal to sharedLogic
 private const val HOUR = 3_600_000L
@@ -139,9 +140,10 @@ class FeedHighlightsTest {
         val lib = seeded(drowned = false)
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
-        onNodeWithTag("feed-highlights-pane").assertDoesNotExist()
+        // why: the scaffold stays when the groups go and hides its pane, so the pane and its handle are not displayed rather than absent
+        assertTrue(onAllNodes(hasTestTag("feed-highlights-pane")).fetchSemanticsNodes().all { it.boundsInRoot.isEmpty })
+        assertTrue(onAllNodes(hasTestTag("feed-grid-pane-handle")).fetchSemanticsNodes().all { it.boundsInRoot.isEmpty })
         onNodeWithTag("feed-highlights").assertDoesNotExist()
-        onNodeWithTag("feed-grid-pane-handle").assertDoesNotExist()
     }
 
     @Test fun theRowIsHiddenWithNothingDrowned() = runDesktopComposeUiTest(500, 900) {
