@@ -66,6 +66,19 @@ private class UnsealingCrypt32(private val plaintext: ByteArray) : Crypt32 {
     }
 }
 
+private class ProtectingCrypt32(private val blob: ByteArray) : Crypt32 {
+    var input: DataBlob? = null
+
+    override fun CryptProtectData(dataIn: DataBlob, description: Pointer?, entropy: DataBlob, reserved: Pointer?, prompt: Pointer?, flags: Int, dataOut: DataBlob): Boolean {
+        input = dataIn
+        dataOut.cbData = blob.size
+        dataOut.pbData = Memory(blob.size.toLong()).also { it.write(0, blob, 0, blob.size) }
+        return true
+    }
+
+    override fun CryptUnprotectData(dataIn: DataBlob, description: Pointer?, entropy: DataBlob, reserved: Pointer?, prompt: Pointer?, flags: Int, dataOut: DataBlob): Boolean = false
+}
+
 private class RecordingKernel32 : Kernel32 {
     val freed = mutableListOf<Pointer?>()
 
@@ -137,7 +150,7 @@ class DpapiVaultTest {
     @Test fun aSetAsideBlobOpensAgainWhenItsStoreComesBackAfterAKeyLost() = runTest {
         val dir = dir()
         val sealed = dpapiVault(dir, InMemoryDpapi("alice"), counting(), io = UnconfinedTestDispatcher(testScheduler)).seal(plain, aad)
-        // a transient failure: the profile is not loaded, so alice's blob reads as not opening and a new key is made
+        // another DPAPI identity (the data copied to another user): alice's blob does not open and a new key is made
         val transient = InMemoryDpapi("alice-unloaded")
         dpapiVault(dir, transient, random = { size -> ByteArray(size) { 7 } }, io = UnconfinedTestDispatcher(testScheduler)).seal(plain, aad)
         assertContentEquals(plain, dpapiVault(dir, InMemoryDpapi("alice"), random = { size -> ByteArray(size) { 9 } }, io = UnconfinedTestDispatcher(testScheduler)).open(sealed, aad))
@@ -271,6 +284,17 @@ class DpapiVaultTest {
         assertTrue(e.message.orEmpty().contains("error 42"))
         assertEquals(emptyList(), dir.list().orEmpty().toList())
         assertEquals(1, kernel32.freed.size)
+    }
+
+    @Test fun aProtectThatSucceedsIgnoresAStaleLastErrorFreesOnceAndWipesItsInput() {
+        val kernel32 = RecordingKernel32()
+        val crypt32 = ProtectingCrypt32(byteArrayOf(4, 5, 6))
+        // why: Win32 leaves GetLastError undefined on success, so a non-zero value must not turn a success into a failure
+        val port: Dpapi = WindowsDpapi(loadCrypt32 = { crypt32 }, loadKernel32 = { kernel32 }, lastError = { 87 })
+        assertContentEquals(byteArrayOf(4, 5, 6), port.protect(byteArrayOf(1, 2, 3), DPAPI_ENTROPY))
+        assertEquals(1, kernel32.freed.size)
+        val input = assertNotNull(assertNotNull(crypt32.input).pbData)
+        assertContentEquals(byteArrayOf(0, 0, 0), input.getByteArray(0, 3))
     }
 
     @Test fun unprotectZeroesThePlaintextBeforeFreeingTheOutput() {
