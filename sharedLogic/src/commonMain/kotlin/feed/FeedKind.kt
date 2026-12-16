@@ -76,5 +76,22 @@ internal fun familyCounts(rows: List<SubscriptionTypeCount>): Map<FeedKind?, Int
     .map { types -> types.maxWith(compareBy<SubscriptionTypeCount> { it.items }.thenBy { it.newestMillis }).type.feedKind() }
     .groupingBy { it }.eachCount()
 
+/** What the Feed opens on at every app start: the kind left open last ([LAST_USED]) or one fixed kind. */
+public enum class FeedStart {
+    LAST_USED,
+    AUTOMATIC,
+    DYNAMIC,
+    VIDEOS,
+    COMICS,
+    MUSIC,
+    ;
+
+    /** The kind this start fixes; null for [LAST_USED], which keeps the saved one. */
+    public val kind: FeedKind? get() = FeedKind.entries.firstOrNull { it.name == name }
+}
+
 /** The Feed's kind on this device; its own pick, independent of the type filter, Automatic by default. */
 public val FeedKindPref: Pref<FeedKind> = enumPref("device.feed.kind", PrefScope.DEVICE, FeedKind.AUTOMATIC)
+
+/** What the Feed opens on at every app start, on this device; a kind picked later lasts until the app closes. */
+public val FeedStartPref: Pref<FeedStart> = enumPref("device.feed.start", PrefScope.DEVICE, FeedStart.LAST_USED)

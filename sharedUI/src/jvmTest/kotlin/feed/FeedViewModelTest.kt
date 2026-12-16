@@ -8,6 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
@@ -235,6 +237,56 @@ class FeedViewModelTest {
         vm.openShelf(MusicShelf.NEW_RELEASES)
         vm.setKind(FeedKind.AUTOMATIC)
         assertNull(vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.shelf == null }.shelf)
+    }
+
+    private suspend fun followVideosAndComics() {
+        follow("video", ContentType.VIDEO)
+        follow("comic", ContentType.COMIC)
+    }
+
+    @Test fun aFixedStartWinsOverTheSavedKind() = runTest {
+        followVideosAndComics()
+        graph.prefs.set(FeedKindPref, FeedKind.COMICS)
+        graph.prefs.set(FeedStartPref, FeedStart.VIDEOS)
+
+        val state = viewModel().uiState.first { it.kind == FeedKind.VIDEOS && it.items?.singleOrNull()?.type == ContentType.VIDEO }
+
+        assertEquals(FeedKind.VIDEOS, state.effective)
+        assertEquals(FeedKind.COMICS, graph.prefs.pref(FeedKindPref).first())
+    }
+
+    @Test fun aSessionPickLastsOverAFixedStartUntilTheFeedIsLeftForGood() = runTest {
+        followVideosAndComics()
+        graph.prefs.set(FeedStartPref, FeedStart.VIDEOS)
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.uiState.first { FeedKind.COMICS in it.kinds && it.kind == FeedKind.VIDEOS }
+
+        vm.setKind(FeedKind.COMICS)
+
+        vm.uiState.first { it.kind == FeedKind.COMICS && it.items?.singleOrNull()?.type == ContentType.COMIC }
+        assertEquals(FeedKind.COMICS, viewModel(handle.restored()).uiState.first { it.kind == FeedKind.COMICS }.kind)
+        assertEquals(FeedKind.VIDEOS, viewModel().uiState.first { it.kind == FeedKind.VIDEOS }.kind)
+    }
+
+    @Test fun anAutomaticStartOpensOnAutomaticWhateverWasLeftOpen() = runTest {
+        followVideosAndComics()
+        graph.prefs.set(FeedKindPref, FeedKind.MUSIC)
+        graph.prefs.set(FeedStartPref, FeedStart.AUTOMATIC)
+
+        assertEquals(FeedKind.AUTOMATIC, viewModel().uiState.first { it.kind == FeedKind.AUTOMATIC && it.kinds.isNotEmpty() }.kind)
+    }
+
+    @Test fun lastUsedKeepsTheSavedKindAndStoresThePick() = runTest {
+        followVideosAndComics()
+        graph.prefs.set(FeedKindPref, FeedKind.VIDEOS)
+        val vm = viewModel()
+        vm.uiState.first { it.kind == FeedKind.VIDEOS && it.items?.singleOrNull()?.type == ContentType.VIDEO }
+
+        vm.setKind(FeedKind.COMICS)
+
+        vm.uiState.first { it.kind == FeedKind.COMICS }
+        assertEquals(FeedKind.COMICS, graph.prefs.pref(FeedKindPref).first())
     }
 
     private suspend fun follow(creator: String, type: ContentType) {

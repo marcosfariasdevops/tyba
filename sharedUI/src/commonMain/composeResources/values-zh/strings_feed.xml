@@ -50,4 +50,7 @@
     <string name="music_shelf_see_all">查看全部</string>
     <string name="music_shelf_see_all_named">查看全部：%1$s</string>
     <string name="music_shelf_back">所有货架</string>
+    <string name="feed_start">动态打开时显示</string>
+    <string name="feed_start_hint">应用启动时动态显示的类型。在动态中选择的类型会保留到应用关闭。</string>
+    <string name="feed_start_last_used">上次使用</string>
 </resources>

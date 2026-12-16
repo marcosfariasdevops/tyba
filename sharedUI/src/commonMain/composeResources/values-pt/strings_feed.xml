@@ -50,4 +50,7 @@
     <string name="music_shelf_see_all">Ver tudo</string>
     <string name="music_shelf_see_all_named">Ver tudo em %1$s</string>
     <string name="music_shelf_back">Todas as prateleiras</string>
+    <string name="feed_start">Abrir o Feed em</string>
+    <string name="feed_start_hint">O tipo que o Feed mostra quando o app abre. Um tipo escolhido no Feed vale até o app fechar.</string>
+    <string name="feed_start_last_used">Último usado</string>
 </resources>
