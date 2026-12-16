@@ -33,7 +33,8 @@ public data class FeedShare(val itemsPerDay: Double, val share: Double, val drow
 /**
  * Each subscription's [FeedShare] by key: a channel posting hourly takes most of the Feed, so a weekly one next to it falls under 1%.
  * A channel is drowned under [DROWNED_CHANNEL_SHARE] when it posts weekly or rarely, a series under [DROWNED_SERIES_SHARE]; a
- * subscription alone in the Feed is never drowned, since nothing else buries it.
+ * subscription alone in the Feed is never drowned, since nothing else buries it. A subscription with no known gap yet (new, or a series
+ * not walked) has no volume, so next to any other it is drowned: the highlights show it until its gap is known.
  */
 public fun feedShares(subscriptions: List<Subscription>): Map<SubKey, FeedShare> {
     val distinct = subscriptions.distinctBy { it.key }
@@ -68,7 +69,10 @@ internal class RoomFeedShares(
     // why: a round rewrites every upload gap when it ends, so the shares wait for it instead of reading one mid-round
     private val refreshState: RefreshState,
 ) : FeedShares {
-    override fun shares(): Flow<Map<SubKey, FeedShare>> = combine(db.subscriptions().observe(), refreshState.updates.map { it.running }.distinctUntilChanged()) { subs, running -> subs to running }
+    override fun shares(): Flow<Map<SubKey, FeedShare>> = combine(
+        db.subscriptions().observe(),
+        refreshState.updates.map { it.running }.distinctUntilChanged(),
+    ) { subs, running -> subs to running }
         .filter { (_, running) -> !running }
         .map { (subs, _) -> feedShares(subs) }
         .distinctUntilChanged()
