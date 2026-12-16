@@ -181,15 +181,9 @@ public class TitlesReload internal constructor(
      * causes one reload.
      */
     internal suspend fun noteLanguage(source: String, language: String) {
-        val noted = if ('|' in language) {
-            language
-        } else {
-            val appTag = java.util.Locale.getDefault().toLanguageTag()
-            noted(language, keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), appTag))
-        }
         val seen = prefs.prefValue(titlesSeenLanguagePref(source))
-        if (seen == noted) return
-        prefs.set(titlesSeenLanguagePref(source), noted)
+        if (seen == language) return
+        prefs.set(titlesSeenLanguagePref(source), language)
         if (seen.isEmpty()) return
         prefs.set(titlesStaleBeforePref(source), clock())
         changes.tryEmit(source)

@@ -64,7 +64,7 @@ public fun chooseText(item: Item, kept: List<String>): Item {
 /** The title and description to show for [detail] (docs/library.md): each field independently switches to the original when its language is in [kept]. */
 public fun chooseText(detail: Detail, kept: List<String>): Detail {
     if (!isRead(detail.item.originalLanguage, kept)) return detail
-    val item = detail.item.originalTitle?.let { detail.item.copy(title = it) } ?: detail.item
+    val item = chooseText(detail.item, kept)
     val description = detail.originalDescription ?: detail.description
     return detail.copy(item = item, description = description)
 }
