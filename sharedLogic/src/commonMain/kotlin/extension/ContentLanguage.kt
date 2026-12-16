@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
@@ -67,6 +68,19 @@ public fun chooseText(detail: Detail, kept: List<String>): Detail {
     val item = chooseText(detail.item, kept)
     val description = detail.originalDescription ?: detail.description
     return detail.copy(item = item, description = description)
+}
+
+/** The title and description to show for [series] (docs/library.md): each field independently switches to the original when its language is in [kept]. */
+public fun chooseText(series: Series, kept: List<String>): Series {
+    if (!isRead(series.originalLanguage, kept)) return series
+    val originalTitle = series.originalTitle
+    val originalDescription = series.originalDescription
+    if (originalTitle == null && originalDescription == null) return series
+    return series.copy(
+        title = originalTitle ?: series.title,
+        description = originalDescription ?: series.description,
+        textLanguage = if (originalTitle != null) series.originalLanguage else series.textLanguage,
+    )
 }
 
 private fun primaryLanguage(tag: String): String = tag.trim().substringBefore('-').substringBefore('_').lowercase()

@@ -20,15 +20,19 @@ internal val coreUiModule: Module get() = module {
     factoryOf(::InstalledSourcesUseCase)
     factoryOf(::TitlesChangesUseCase)
     factoryOf(::SearchKeysUseCase)
-    // why: TitleLanguagesUseCase takes the two source reads as interfaces so its tests pass fakes; the app answers both from SourceCalls
+    // why: TitleLanguagesUseCase takes the source reads as interfaces so its tests pass fakes; the app answers them from SourceCalls
     single<LocalizedTextFetcher> {
         val calls = get<SourceCalls>()
         LocalizedTextFetcher { source, itemId, language -> calls.localizedText(source, itemId, language) }
     }
     single<CachedVariantsFetcher> {
         val calls = get<SourceCalls>()
-        CachedVariantsFetcher { source, itemId -> calls.cachedVariants(source, itemId) }
+        CachedVariantsFetcher { source, itemId, kind -> calls.cachedVariants(source, itemId, kind) }
+    }
+    single<SeriesLocalizedTextFetcher> {
+        val calls = get<SourceCalls>()
+        SeriesLocalizedTextFetcher { source, seriesId, language -> calls.localizedSeriesText(source, seriesId, language) }
     }
     // why: one instance keeps the session's title language picks across detail pages (ADR 0026); nothing persists them
-    single { TitleLanguagesUseCase(get(), get()) }
+    single { TitleLanguagesUseCase(get(), get(), get()) }
 }

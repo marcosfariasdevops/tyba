@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba
 
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloadHost
 import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.secrets.KeystoreVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
@@ -17,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
@@ -49,6 +51,8 @@ internal val androidCoreModule: Module = module {
 internal val androidModule: Module = module {
     includes(androidCoreModule)
     single<CoroutineScope>(AppScope) { MainScope() }
+    // why: ADR 0023, the vault seals the secret settings at rest; it reaches the Keystore only on the first seal or open
+    single<SecretVault> { KeystoreVault() }
     single<SyncHost> { androidSyncHost(androidContext()) }
     single<SyncSockets> { JsseSyncSockets() }
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }

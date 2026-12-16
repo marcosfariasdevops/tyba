@@ -1,14 +1,18 @@
 package io.gitlab.marcosfariasdev.tyba
 
+import io.gitlab.marcosfariasdev.tyba.secrets.KeystoreVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiParameterTypes
 import io.ktor.client.engine.HttpClientEngine
 import org.koin.core.annotation.KoinExperimentalAPI
+import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.koin.test.verify.verify
 import kotlin.test.Test
+import kotlin.test.assertIs
 
 /** Android's platform module declares every type the shared modules take from it (ADR 0002), checked without a device. */
 class AndroidModuleTest {
@@ -24,5 +28,11 @@ class AndroidModuleTest {
             // uiParameterTypes are what the shared destinations pass to Koin.
             extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class) + uiParameterTypes,
         )
+    }
+
+    @Test
+    fun thePlatformModuleSealsSecretsWithTheKeystore() {
+        // why: ADR 0023, wiring the vault is what turns sealing on; building it must not touch the Keystore, which only a device has
+        assertIs<KeystoreVault>(koinApplication { modules(androidModule) }.koin.get<SecretVault>())
     }
 }
