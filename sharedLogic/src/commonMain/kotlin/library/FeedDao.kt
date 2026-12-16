@@ -164,7 +164,7 @@ public interface FeedDao {
     public fun observeCount(): Flow<Int>
 
     // why: the unseen test and the switches are the Feed's (FEED_WHERE). [members] are the `feedKey`s of the subscriptions to read; [sources]
-    // and [creators] are the same pairs apart, so the (source, creatorId) index narrows the scan and the pair check keeps it exact
+    // and [creators] are the same pairs apart, so the (source, creatorId, ...) index narrows the scan by its first two columns and the pair check keeps it exact
     @Query(
         "SELECT f.* FROM feed_items f WHERE f.source IN (:sources) AND f.creatorId IN (:creators) AND (f.source || char(31) || f.creatorId) IN (:members) " +
             "AND (:showShorts OR f.short = 0) AND (:showLives OR f.type != 'LIVE') AND (:showMembersOnly OR f.membersOnly = 0) " +

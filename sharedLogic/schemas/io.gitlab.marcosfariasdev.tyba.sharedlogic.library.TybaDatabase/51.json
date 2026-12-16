@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 51,
-    "identityHash": "c03ceb03ca27db92df558d42559d1f1c",
+    "identityHash": "d7848f455e82cf1d050bfd3c1f1c4a13",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -513,15 +513,17 @@
         },
         "indices": [
           {
-            "name": "index_feed_items_source_creatorId_type",
+            "name": "index_feed_items_source_creatorId_type_publishedAtMillis_fetchedAtMillis",
             "unique": false,
             "columnNames": [
               "source",
               "creatorId",
-              "type"
+              "type",
+              "publishedAtMillis",
+              "fetchedAtMillis"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_feed_items_source_creatorId_type` ON `${TABLE_NAME}` (`source`, `creatorId`, `type`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_feed_items_source_creatorId_type_publishedAtMillis_fetchedAtMillis` ON `${TABLE_NAME}` (`source`, `creatorId`, `type`, `publishedAtMillis`, `fetchedAtMillis`)"
           },
           {
             "name": "index_feed_items_publishedAtMillis",
@@ -3198,7 +3200,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c03ceb03ca27db92df558d42559d1f1c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd7848f455e82cf1d050bfd3c1f1c4a13')"
     ]
   }
 }
