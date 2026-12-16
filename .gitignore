@@ -16,3 +16,6 @@ __pycache__/
 
 # JVM crash dumps
 hs_err_pid*.log
+
+# Delegate skill runs and handoffs (local only)
+.agent-delegate/
