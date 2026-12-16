@@ -197,7 +197,8 @@ public class TunnelControl internal constructor(
         for (port in ports) {
             try {
                 val route = t.start(account.copy(port = port).config(server))
-                // why: an account replaced while this one started must not take its port
+                // why: the first port is already the remembered one (or the config's), so only another port that answered is written;
+                // an account replaced while this one started must not take its port
                 if (port != first && prefs.prefValue(TunnelProviderPref) == account) prefs.set(TunnelWindscribePortPref, port)
                 return route
             } catch (e: TunnelNoAnswerException) {
