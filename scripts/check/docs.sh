@@ -29,7 +29,8 @@ generated=' androidApp/src/release/generated '
 vendored=$(sed -n 's|^    "\([^"]*\)": {$|.agents/skills/\1/|p' skills-lock.json)
 tops=$(git ls-files | sed -n 's|^\([^/]*\)/.*|\1|p' | sort -u | tr '\n' ' ')
 
-git ls-files '*.md' | grep -v -e '^CHANGELOG\.md$' -e '/composeResources/' | grep -vF -e "${vendored:-//none//}" | while IFS= read -r file; do
+# why: .agent-delegate/ holds records of past delegated runs (tyba-flow); a path a handoff named can be gone after a later merge
+git ls-files '*.md' | grep -v -e '^CHANGELOG\.md$' -e '/composeResources/' -e '^\.agent-delegate/' | grep -vF -e "${vendored:-//none//}" | while IFS= read -r file; do
     awk -v tops=" $tops" -v generated="$generated" '
         /^[ \t]*(```|~~~)/ { fenced = !fenced; next }
         fenced { next }
