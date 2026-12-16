@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
@@ -248,6 +249,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single<BrowseRepository> { graph.browse }
     single<ExtensionRepository> { graph.extensions }
     single<FeedRepository> { graph.feed }
+    single<FeedHighlights> { graph.get() }
     single<StreamRepository> { graph.streams }
     single<ChannelRepository> { graph.channels }
     single<SubscriptionRepository> { graph.subscriptions }

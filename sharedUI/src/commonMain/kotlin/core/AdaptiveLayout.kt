@@ -90,6 +90,9 @@ internal val SidePaneAnchors = listOf(
     PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
 )
 
+/** Only the main pane of a supporting-pane scaffold, so a page can hide its side pane and keep its main pane where it is in the composition. */
+internal val SidePaneMainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden, PaneAdaptedValue.Hidden)
+
 /** Both panes of a supporting-pane scaffold beside each other, the third hidden. */
 internal val SidePaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
 

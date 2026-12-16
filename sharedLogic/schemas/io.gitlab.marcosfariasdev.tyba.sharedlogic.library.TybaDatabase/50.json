@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 50,
-    "identityHash": "48d1045f0fdef37a69d01d068bd8b961",
+    "identityHash": "bd07b4b520adadffe0a947475792b610",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -378,7 +378,7 @@
       },
       {
         "tableName": "feed_items",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `creatorName` TEXT NOT NULL, `type` TEXT NOT NULL, `title` TEXT NOT NULL, `url` TEXT NOT NULL, `thumbnail` TEXT, `durationSeconds` INTEGER, `publishedAtMillis` INTEGER, `fetchedAtMillis` INTEGER NOT NULL, `membersOnly` INTEGER NOT NULL DEFAULT 0, `short` INTEGER NOT NULL DEFAULT 0, `chaptersUrl` TEXT, `transcripts` TEXT, `episode` TEXT, `thumbnails` TEXT NOT NULL DEFAULT '[]', `creators` TEXT NOT NULL DEFAULT '[]', `thumbnailVariants` TEXT NOT NULL DEFAULT '[]', `contentRating` TEXT, PRIMARY KEY(`source`, `itemId`), FOREIGN KEY(`source`, `creatorId`) REFERENCES `subscriptions`(`source`, `creatorId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `creatorName` TEXT NOT NULL, `type` TEXT NOT NULL, `title` TEXT NOT NULL, `url` TEXT NOT NULL, `thumbnail` TEXT, `durationSeconds` INTEGER, `publishedAtMillis` INTEGER, `fetchedAtMillis` INTEGER NOT NULL, `membersOnly` INTEGER NOT NULL DEFAULT 0, `short` INTEGER NOT NULL DEFAULT 0, `chaptersUrl` TEXT, `transcripts` TEXT, `episode` TEXT, `thumbnails` TEXT NOT NULL DEFAULT '[]', `creators` TEXT NOT NULL DEFAULT '[]', `thumbnailVariants` TEXT NOT NULL DEFAULT '[]', `contentRating` TEXT, `releaseKind` TEXT, PRIMARY KEY(`source`, `itemId`), FOREIGN KEY(`source`, `creatorId`) REFERENCES `subscriptions`(`source`, `creatorId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "source",
@@ -496,6 +496,11 @@
           {
             "fieldPath": "contentRating",
             "columnName": "contentRating",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "releaseKind",
+            "columnName": "releaseKind",
             "affinity": "TEXT"
           }
         ],
@@ -1462,55 +1467,6 @@
             "source",
             "creatorId",
             "key"
-          ]
-        }
-      },
-      {
-        "tableName": "text_variants",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `language` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT, `fetchedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `itemId`, `language`))",
-        "fields": [
-          {
-            "fieldPath": "source",
-            "columnName": "source",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "itemId",
-            "columnName": "itemId",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "language",
-            "columnName": "language",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "title",
-            "columnName": "title",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "description",
-            "columnName": "description",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "fetchedAtMillis",
-            "columnName": "fetchedAtMillis",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "source",
-            "itemId",
-            "language"
           ]
         }
       },
@@ -3241,7 +3197,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '48d1045f0fdef37a69d01d068bd8b961')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'bd07b4b520adadffe0a947475792b610')"
     ]
   }
 }
