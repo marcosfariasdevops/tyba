@@ -12,7 +12,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class WireproxyOutputLogTest {
-    private val file = File(createTempDirectory("wireproxy-log").toFile(), "logs/wireproxy.log")
+    private val dir = createTempDirectory("wireproxy-log").toFile()
+    private val file = File(dir, "logs/wireproxy.log")
 
     @Test fun `keeps the output and leaves out the lines that name hosts`() {
         WireproxyOutputLog(file).use { log ->
@@ -40,11 +41,11 @@ class WireproxyOutputLogTest {
     }
 
     @Test fun `the tunnel writes the output of a run that fails`() = runBlocking {
-        val bin = File(file.parentFile.parentFile, "fake-wireproxy").apply {
+        val bin = File(dir, "fake-wireproxy").apply {
             writeText("#!/bin/sh\necho 'handshake did not complete'\nexit 1\n")
             setExecutable(true)
         }
-        val tunnel = WireproxyTunnel({ bin }, File(file.parentFile.parentFile, "work"), { listOf(InetAddress.getLoopbackAddress()) }, { file })
+        val tunnel = WireproxyTunnel({ bin }, File(dir, "work"), { listOf(InetAddress.getLoopbackAddress()) }, { file })
         val key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
         val server = parseWireGuardConfig("x", "[Interface]\nPrivateKey = $key\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = 127.0.0.1:51820\n")
         assertFailsWith<TunnelDownException> { tunnel.start(server) }
