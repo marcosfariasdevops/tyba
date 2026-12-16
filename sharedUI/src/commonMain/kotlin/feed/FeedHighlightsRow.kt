@@ -75,11 +75,7 @@ internal fun FeedHighlightsRow(groups: List<HighlightGroup>, picked: HighlightKi
 
 @Composable
 private fun HighlightCard(group: HighlightGroup, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val counts = stringResource(
-        Res.string.feed_highlight_counts,
-        pluralStringResource(Res.plurals.feed_highlight_works, group.works, group.works),
-        pluralStringResource(Res.plurals.feed_highlight_new, group.items, group.items),
-    )
+    val counts = highlightCounts(group)
     Surface(
         selected,
         onClick,
@@ -118,7 +114,15 @@ private fun CoverStack(covers: List<String>) {
     }
 }
 
-private val HighlightKind.label: StringResource
+/** The group's counts as the row's cards and the pane's sections say them: "3 works · 7 new". */
+@Composable
+internal fun highlightCounts(group: HighlightGroup): String = stringResource(
+    Res.string.feed_highlight_counts,
+    pluralStringResource(Res.plurals.feed_highlight_works, group.works, group.works),
+    pluralStringResource(Res.plurals.feed_highlight_new, group.items, group.items),
+)
+
+internal val HighlightKind.label: StringResource
     get() = when (this) {
         HighlightKind.SERIES -> Res.string.feed_highlight_series
         HighlightKind.COMICS -> Res.string.feed_highlight_comics

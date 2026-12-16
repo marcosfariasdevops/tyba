@@ -40,6 +40,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
@@ -107,6 +110,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneMainOnly
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
@@ -120,6 +126,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
@@ -196,7 +203,7 @@ private const val LOAD_AHEAD = 40
  * The Feed destination (docs/ui.md): the subscriptions' items by day, filtered by the scope bar and the search, all [viewModel]'s; an item's tap
  * and a copy's Play on go to [onPlay].
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}, viewModel: FeedViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsState()
@@ -207,9 +214,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         viewModel.resume()
         onDispose { viewModel.pause() }
     }
-    // why: the row is the only surface that shows the highlight groups today, so the ViewModel reads them and keeps a pick only while it shows; a side pane (#745) counts here too
-    val highlightsRowShown = !LocalShell.current.window.atLeastExpanded
-    LaunchedEffect(viewModel, highlightsRowShown) { viewModel.showHighlights(highlightsRowShown) }
+    // why: the Dynamic feed picked its layout by itself (docs/ui.md): with groups, the row below the expanded width class and the pane from it
+    val expandedWindow = LocalShell.current.window.atLeastExpanded
+    val highlighted = state.layout == FeedLayout.HIGHLIGHTS
     val searched = search.query.trim()
     val items = state.items
     val feedEnd = state.end
@@ -369,106 +376,124 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     onAll = onOpenSubscriptions,
                 )
             }
-            // why: below the expanded width class only; the row stays while a pick empties the grid, so its card can be tapped again
-            if (state.highlights.isNotEmpty() && highlightsRowShown) {
+            // why: below the expanded width class only (the pane takes over from it); the row stays while a pick empties the grid, so its card can be tapped again
+            if (highlighted && !expandedWindow) {
                 FeedHighlightsRow(state.highlights, state.highlight, viewModel::pickHighlight)
             }
-            RefreshBox(refreshing, ::refresh) {
-                val current = items
-                val cards = comics && !density.list
-                val layout = if (cards) comicsGridLayout(density, width) else gridLayout(density, width)
-                val feedList = StoredList.Feed(filter.selection, state.limit, searched)
-                // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
-                // why: the shelves read the page the pager has loaded, on purpose and with no paging tail, so the Feed's filters apply to them as to the grid
-                // why: cards the content gate hides are dropped here, so a shelf of only hidden cards leaves no header and all-empty shelves fall to the empty state
-                val shelves = state.shelves.takeIf { state.effective == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
-                val open = shelves.firstOrNull { it.shelf == state.shelf }
-                BackHandler(enabled = open != null) { viewModel.openShelf(null) }
-                if (open != null) {
-                    MediaGrid(layout, gridState, margin) {
-                        sectionHeader("shelf/${open.shelf}", layout, trailing = { TextButton({ viewModel.openShelf(null) }, Modifier.testTag("music-back")) { Text(stringResource(Res.string.music_shelf_back)) } }) { stringResource(open.shelf.label) }
-                        items(open.items, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> feedEntry(item, (item as? FeedItem)?.publishedAtMillis, layout) }
-                    }
-                } else if (shelves.isNotEmpty()) {
-                    MusicShelves(shelves, state.statuses, margin, onPlay, viewModel::openShelf)
-                } else {
-                    when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
-                        FeedView.LOADING ->
-                            MediaGrid(layout, margin = margin) { loadingSkeletons(layout, portrait = comics) }
-
-                        FeedView.NO_SUBSCRIPTIONS ->
-                            EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
-
-                        FeedView.FILTERED_EMPTY -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
-                            if (searched.isNotEmpty()) {
-                                EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
-                            } else {
-                                EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = viewModel::clearFilters)
-                            }
+            // why: the grid sits in the main pane when the highlights are a pane beside it, so its layout follows the pane's own width
+            val body: @Composable (Dp) -> Unit = { gridWidth ->
+                RefreshBox(refreshing, ::refresh) {
+                    val current = items
+                    val cards = comics && !density.list
+                    val layout = if (cards) comicsGridLayout(density, gridWidth) else gridLayout(density, gridWidth)
+                    val feedList = StoredList.Feed(filter.selection, state.limit, searched)
+                    // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
+                    // why: the shelves read the page the pager has loaded, on purpose and with no paging tail, so the Feed's filters apply to them as to the grid
+                    // why: cards the content gate hides are dropped here, so a shelf of only hidden cards leaves no header and all-empty shelves fall to the empty state
+                    val shelves = state.shelves.takeIf { state.effective == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
+                    val open = shelves.firstOrNull { it.shelf == state.shelf }
+                    BackHandler(enabled = open != null) { viewModel.openShelf(null) }
+                    if (open != null) {
+                        MediaGrid(layout, gridState, margin) {
+                            sectionHeader("shelf/${open.shelf}", layout, trailing = { TextButton({ viewModel.openShelf(null) }, Modifier.testTag("music-back")) { Text(stringResource(Res.string.music_shelf_back)) } }) { stringResource(open.shelf.label) }
+                            items(open.items, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> feedEntry(item, (item as? FeedItem)?.publishedAtMillis, layout) }
                         }
+                    } else if (shelves.isNotEmpty()) {
+                        MusicShelves(shelves, state.statuses, margin, onPlay, viewModel::openShelf)
+                    } else {
+                        when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
+                            FeedView.LOADING ->
+                                MediaGrid(layout, margin = margin) { loadingSkeletons(layout, portrait = comics) }
 
-                        FeedView.ALL_WATCHED ->
-                            EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { viewModel.hideWatched(false) })
+                            FeedView.NO_SUBSCRIPTIONS ->
+                                EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
 
-                        FeedView.NO_ITEMS -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
-                            EmptyState(
-                                if (comics) Icons.AutoMirrored.Outlined.MenuBook else Icons.Outlined.Subscriptions,
-                                stringResource(if (comics) Res.string.feed_empty_comics else Res.string.feed_empty_no_items),
-                                actionLabel = stringResource(Res.string.feed_refresh),
-                                onAction = ::refresh,
-                            )
-                        }
-
-                        FeedView.ITEMS -> if (current != null) {
-                            val zone = remember { TimeZone.currentSystemDefault() }
-                            val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsState(remember(zone) { viewModel.today(zone) })
-                            val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
-                            if (cards) {
-                                val works = remember(state.works, channelFilter) { channelFilter?.let { key -> state.works.filter { "${it.key.source}/${it.key.creatorId}" == key } } ?: state.works }
-                                // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with nothing unread says so
-                                if (works.isEmpty() && !more) {
-                                    EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.feed_empty_comics), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
+                            FeedView.FILTERED_EMPTY -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
+                                if (searched.isNotEmpty()) {
+                                    EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
                                 } else {
-                                    MediaGrid(layout, gridState, margin) {
-                                        comicWorkCards(works, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.next.toPlayItem()) })
-                                        pagedTail(pager, more, feedEnd, works.size, layout, portrait = true)
-                                    }
+                                    EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = viewModel::clearFilters)
                                 }
-                            } else {
-                                val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
-                                MediaGrid(layout, gridState, margin) {
-                                    days.forEach { (day, dayItems) ->
-                                        sectionHeader("day/$day", layout) { dayLabel(day) }
-                                        items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
-                                            val play = remember(item) { item.toPlayItem() }
-                                            // why: the Comics feed's rows show the work's cover, not the chapter's thumbnail; a tap and the menu still act on the chapter itself
-                                            val cover = if (comics) avatars[item.source to item.creatorId] else null
-                                            val ui = remember(play, cover, state.statuses) { state.statuses.of(if (cover == null) play else play.copy(thumbnail = cover, thumbnails = emptyList(), thumbnailVariants = emptyList())) }
-                                            val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
-                                            val creator = creatorLine(play, extras.copies)
-                                            val open = remember(play, onPlay) { { onPlay(play) } }
-                                            val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
-                                            MediaEntry(
-                                                ui,
-                                                viewModel.menu,
-                                                open,
-                                                layout,
-                                                meta = metaLine(if (comics) item.entry?.seriesTitle ?: creator else creator, item.publishedAtMillis),
-                                                compactMeta = creator,
-                                                actions = extras.actions,
-                                                source = extras.source,
-                                                creatorAvatar = if (comics) null else avatar,
-                                                portrait = comics,
-                                                copies = extras.copies,
-                                            )
+                            }
+
+                            FeedView.ALL_WATCHED ->
+                                EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { viewModel.hideWatched(false) })
+
+                            FeedView.NO_ITEMS -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
+                                EmptyState(
+                                    if (comics) Icons.AutoMirrored.Outlined.MenuBook else Icons.Outlined.Subscriptions,
+                                    stringResource(if (comics) Res.string.feed_empty_comics else Res.string.feed_empty_no_items),
+                                    actionLabel = stringResource(Res.string.feed_refresh),
+                                    onAction = ::refresh,
+                                )
+                            }
+
+                            FeedView.ITEMS -> if (current != null) {
+                                val zone = remember { TimeZone.currentSystemDefault() }
+                                val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsState(remember(zone) { viewModel.today(zone) })
+                                val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
+                                if (cards) {
+                                    val works = remember(state.works, channelFilter) { channelFilter?.let { key -> state.works.filter { "${it.key.source}/${it.key.creatorId}" == key } } ?: state.works }
+                                    // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with nothing unread says so
+                                    if (works.isEmpty() && !more) {
+                                        EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.feed_empty_comics), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
+                                    } else {
+                                        MediaGrid(layout, gridState, margin) {
+                                            comicWorkCards(works, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.next.toPlayItem()) })
+                                            pagedTail(pager, more, feedEnd, works.size, layout, portrait = true)
                                         }
                                     }
-                                    pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                } else {
+                                    val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                                    MediaGrid(layout, gridState, margin) {
+                                        days.forEach { (day, dayItems) ->
+                                            sectionHeader("day/$day", layout) { dayLabel(day) }
+                                            items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
+                                                val play = remember(item) { item.toPlayItem() }
+                                                // why: the Comics feed's rows show the work's cover, not the chapter's thumbnail; a tap and the menu still act on the chapter itself
+                                                val cover = if (comics) avatars[item.source to item.creatorId] else null
+                                                val ui = remember(play, cover, state.statuses) { state.statuses.of(if (cover == null) play else play.copy(thumbnail = cover, thumbnails = emptyList(), thumbnailVariants = emptyList())) }
+                                                val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
+                                                val creator = creatorLine(play, extras.copies)
+                                                val open = remember(play, onPlay) { { onPlay(play) } }
+                                                val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
+                                                MediaEntry(
+                                                    ui,
+                                                    viewModel.menu,
+                                                    open,
+                                                    layout,
+                                                    meta = metaLine(if (comics) item.entry?.seriesTitle ?: creator else creator, item.publishedAtMillis),
+                                                    compactMeta = creator,
+                                                    actions = extras.actions,
+                                                    source = extras.source,
+                                                    creatorAvatar = if (comics) null else avatar,
+                                                    portrait = comics,
+                                                    copies = extras.copies,
+                                                )
+                                            }
+                                        }
+                                        pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                    }
                                 }
                             }
                         }
                     }
                 }
+            }
+            if (expandedWindow) {
+                // why: the highlights show as Material's supporting pane from the expanded width class, the grid in the main pane, resized on the same anchors as every side pane;
+                // the scaffold stays when the groups come and go (the pane hides in the Unified layout), so the grid and its pull-to-refresh keep their state
+                SidePaneScaffold(
+                    calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2),
+                    if (highlighted) SidePaneBeside else SidePaneMainOnly,
+                    "feed-grid",
+                    "feed-highlights-pane",
+                    Modifier.fillMaxSize(),
+                    main = { BoxWithConstraints(Modifier.fillMaxSize()) { body(maxWidth) } },
+                    side = { FeedHighlightsPane(state.highlights, state.highlight, viewModel::pickHighlight) },
+                )
+            } else {
+                body(width)
             }
         }
     }

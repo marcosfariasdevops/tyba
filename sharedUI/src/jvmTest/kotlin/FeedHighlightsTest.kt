@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -23,12 +24,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 // why: the library's own constants are internal to sharedLogic
 private const val HOUR = 3_600_000L
 private const val DAY = 24 * HOUR
 
-/** The Feed's highlights row (docs/ui.md): the drowned subscriptions as cards above the grid below the expanded width class. */
+/** The Feed's highlights (docs/ui.md): the drowned subscriptions as cards above the grid below the expanded width class, a supporting pane beside it from there. */
 @OptIn(ExperimentalTestApi::class)
 class FeedHighlightsTest {
     private val now = System.currentTimeMillis()
@@ -78,7 +80,7 @@ class FeedHighlightsTest {
         onNodeWithTag("feed-highlight-RARE_CHANNELS").assertIsNotSelected()
     }
 
-    @Test fun aPickEndsWhenTheWindowWidensAndTheRowHides() = runDesktopComposeUiTest(500, 900) {
+    @Test fun aPickSurvivesTheWindowWideningToThePaneAndNarrowingBackToTheRow() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded(drowned = true)
         var shell by mutableStateOf(testShell())
         setContent { TestHost(lib, shell = shell) { FeedScreen({}, onOpenSubscriptions = {}) } }
@@ -89,8 +91,58 @@ class FeedHighlightsTest {
 
         shell = testShell(rail = true)
 
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-section-RARE_CHANNELS"))
+        onNodeWithTag("feed-highlights").assertDoesNotExist()
+        onNodeWithTag("feed-highlight-section-RARE_CHANNELS").assertIsSelected()
+        onNode(hasContentDescription("Hourly upload", substring = true)).assertDoesNotExist()
+        onNode(hasContentDescription("Weekly upload", substring = true)).assertExists()
+
+        shell = testShell()
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-RARE_CHANNELS"))
+        onNodeWithTag("feed-highlights-pane").assertDoesNotExist()
+        onNodeWithTag("feed-highlight-RARE_CHANNELS").assertIsSelected()
+        onNode(hasContentDescription("Hourly upload", substring = true)).assertDoesNotExist()
+    }
+
+    @Test fun thePaneListsEveryGroupWithItsWorksOnAnExpandedWindow() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = true)
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-section-RARE_CHANNELS"))
+        onNodeWithTag("feed-highlights-pane").assertExists()
+        onNodeWithTag("feed-highlights").assertDoesNotExist()
+        onNodeWithTag("feed-highlight-section-RARE_CHANNELS").assertTextEquals("Rare channels", "1 work · 1 new")
+        onNodeWithTag("feed-highlight-section-PODCASTS").assertTextEquals("Podcasts", "1 work · 1 new")
+        onNodeWithTag("feed-highlight-work-rss-weekly").assertTextEquals("Weekly", "1 new")
+        onNodeWithTag("feed-highlight-work-rss-pod").assertTextEquals("Pod", "1 new")
         waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
-        waitUntilAtLeastOneExists(hasContentDescription("Pod upload", substring = true))
+    }
+
+    @Test fun tappingASectionHeaderNarrowsTheGridAndTappingItAgainClears() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = true)
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-section-RARE_CHANNELS"))
+        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
+        onNodeWithTag("feed-highlight-section-RARE_CHANNELS").assertIsNotSelected().performClick()
+
+        waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-highlight-section-RARE_CHANNELS").assertIsSelected()
+        onNode(hasContentDescription("Weekly upload", substring = true)).assertExists()
+        onNode(hasContentDescription("Pod upload", substring = true)).assertDoesNotExist()
+
+        onNodeWithTag("feed-highlight-section-RARE_CHANNELS").performClick()
+
+        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
+        onNodeWithTag("feed-highlight-section-RARE_CHANNELS").assertIsNotSelected()
+    }
+
+    @Test fun thePaneIsAbsentOnAnExpandedWindowWithNothingDrowned() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = false)
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
+        // why: the scaffold stays when the groups go and hides its pane, so the pane and its handle are not displayed rather than absent
+        assertTrue(onAllNodes(hasTestTag("feed-highlights-pane")).fetchSemanticsNodes().all { it.boundsInRoot.isEmpty })
+        assertTrue(onAllNodes(hasTestTag("feed-grid-pane-handle")).fetchSemanticsNodes().all { it.boundsInRoot.isEmpty })
         onNodeWithTag("feed-highlights").assertDoesNotExist()
     }
 
