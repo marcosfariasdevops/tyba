@@ -4,7 +4,8 @@
 # Usage: live.sh start <name>          foreground: run it from a call with a short timeout so it moves to the background
 #        live.sh doctor <name>         is this instance ours, up, healthy, and which build is it?
 #        live.sh shot <name> <label>   screenshot of the active window to build/verify/live-<name>/<label>.png
-#        live.sh stop <name>           kills only the instance on this data dir, removes the data dir, keeps the screenshotsset -eu
+#        live.sh stop <name>           kills only the instance on this data dir, removes the data dir, keeps the screenshots
+set -eu
 APP=io.gitlab.marcosfariasdev.tyba
 root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 usage() { sed -n '4,7p' "$0" >&2; exit 2; }
