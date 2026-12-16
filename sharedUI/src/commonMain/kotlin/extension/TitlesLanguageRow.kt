@@ -24,8 +24,8 @@ private const val ROMANIZED = "-ro"
 private val ROMANIZABLE = listOf("ja", "ko", "zh")
 
 /**
- * The extension page's "Titles language" row (docs/library.md): the source's own pick [own] (`sourceTitlesLanguagePref`), or the global
- * default [global] (`TitlesLanguagePref`); [onSet] stores a pick. [sourceLanguages] are the tags the source publishes in.
+ * The extension page's "Other languages" row (docs/library.md): the source's own pick [own] (`sourceTitlesLanguagePref`), or the global
+ * default [global] (the other-languages rule); [onSet] stores a pick. [sourceLanguages] are the tags the source publishes in.
  */
 @Composable
 internal fun TitlesLanguageRow(sourceLanguages: List<String>, own: String, global: String, onSet: (String) -> Unit) {

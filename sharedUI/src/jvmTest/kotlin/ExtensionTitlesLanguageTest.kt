@@ -9,6 +9,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
@@ -21,7 +23,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** docs/library.md: the extension page's "Titles language" row picks one source's language. */
+/** docs/library.md: the extension page's "Other languages" row picks one source's language. */
 @OptIn(ExperimentalTestApi::class)
 class ExtensionTitlesLanguageTest {
     private val manifest = """{"id":"e","name":"Ext","version":"1","minApi":"2.0.0","audience":"general","domains":["a.example"],"capabilities":[],"languages":["ja"]}"""
@@ -38,21 +40,31 @@ class ExtensionTitlesLanguageTest {
         // why: the extensions load on the ViewModel's scope, which runs on the real Main dispatcher and not the test's clock, so wait for the row and the page
         waitUntil { onAllNodesWithText("Ext", substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Ext", substring = true).performClick()
-        waitUntil { onAllNodesWithText("Titles language").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { onAllNodesWithText("Other languages").fetchSemanticsNodes().isNotEmpty() }
         block(graph)
     }
 
     @Test fun pickingOriginalThenTheDefaultSavesAndClearsTheOverride() = page { graph ->
-        onNodeWithText("Titles language").performClick()
-        onNodeWithText("Original").performClick()
+        onNodeWithText("Other languages").performClick()
+        onNodeWithText("Keep original").performClick()
         waitUntil { runBlocking { graph.prefs.prefValue(sourceTitlesLanguagePref("e")) } == ORIGINAL_TEXT }
-        onNodeWithText("Titles language").performClick()
+        onNodeWithText("Other languages").performClick()
         onNodeWithText("Use default", substring = true).performClick()
         waitUntil { runBlocking { graph.prefs.prefValue(sourceTitlesLanguagePref("e")) } == "" }
     }
 
+    @Test fun theDefaultLabelFollowsTheLegacySettingUntilTheNewRuleIsSet() = page { graph ->
+        runBlocking { graph.prefs.set(TitlesLanguagePref, ORIGINAL_TEXT) }
+        onNodeWithText("Other languages").performClick()
+        waitUntil { onAllNodesWithText("Use default (Keep original)").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Use default (Keep original)").performClick()
+        runBlocking { graph.prefs.set(OtherLanguagesPref, "ja") }
+        onNodeWithText("Other languages").performClick()
+        waitUntil { onAllNodesWithText("Use default (Japanese", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test fun aSourceThatPublishesInJapaneseOffersItRomanized() = page {
-        onNodeWithText("Titles language").performClick()
+        onNodeWithText("Other languages").performClick()
         // why: the dialog's list is lazy, so scroll the option into view first
         onAllNodes(hasScrollAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performScrollToNode(hasText("Japanese (romanized)"))
         onNodeWithText("Japanese (romanized)").assertExists()
