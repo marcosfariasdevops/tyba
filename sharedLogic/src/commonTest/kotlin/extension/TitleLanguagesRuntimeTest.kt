@@ -1,0 +1,79 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** API 2.1.0: `localizedText` and the `keptLanguages` global (ADR 0026). */
+class TitleLanguagesRuntimeTest {
+    private val olderBundle = "globalThis.extension = { search: () => ({ items: [] }) };"
+
+    private suspend fun rt(c: String) = ExtensionRuntime.load(VerifiedExtension(manifest(), c), { error("no http") }, MemoryStore())
+
+    @Test fun localizedTextPassesTheItemAndLanguageAndDecodesTheResult() = runTest {
+        val bundle = """
+        globalThis.extension = {
+          async localizedText(itemId, language) {
+            if (language === "ja") return null;
+            if (language === "fr") return;
+            if (language === "en") return { title: itemId + "|" + language };
+            return { title: itemId + "|" + language, description: "Translated description" };
+          },
+        };
+        """
+        rt(bundle).use {
+            assertTrue(it.hasLocalizedText())
+            assertEquals(LocalizedText("v|pt-BR", "Translated description"), it.localizedText("v", "pt-BR"))
+            assertEquals(LocalizedText("v|en"), it.localizedText("v", "en"))
+            assertNull(it.localizedText("v", "ja"))
+            assertNull(it.localizedText("v", "fr"))
+        }
+    }
+
+    @Test fun localizedTextIsAbsentFromOlderBundles() = runTest {
+        rt(olderBundle).use {
+            assertFalse(it.hasLocalizedText())
+            assertNull(it.localizedText("v", "en"))
+        }
+    }
+
+    private val languageBundle = """
+    globalThis.extension = {
+      series(id) {
+        const writable = Object.getOwnPropertyDescriptor(globalThis, "keptLanguages").writable;
+        return {
+          id, url: "u",
+          title: JSON.stringify(keptLanguages) + "|" + Object.isFrozen(keptLanguages) + "|" + writable,
+          description: readingLanguages.join(","),
+        };
+      },
+    };
+    """
+
+    @Test fun keptLanguagesDefaultsToAnEmptyFrozenArray() = runTest {
+        rt(languageBundle).use {
+            assertEquals("[]|true|false", it.series("s").title)
+        }
+    }
+
+    @Test fun keptLanguagesIsReadOnlyAndIndependentOfTheReadingLanguagesOverride() = runTest {
+        ExtensionRuntime.load(
+            VerifiedExtension(manifest(), languageBundle),
+            { error("no http") },
+            MemoryStore(),
+            filter = ContentFilter(readingLanguages = listOf("en")),
+            keptLanguages = listOf("pt-BR", "ja"),
+        ).use {
+            val overridden = it.series("s", languages = listOf("es-419"))
+            val defaults = it.series("s")
+            assertEquals("""["pt-BR","ja"]|true|false""", overridden.title)
+            assertEquals(overridden.title, defaults.title)
+            assertEquals("es-419", overridden.description)
+            assertEquals("en", defaults.description)
+        }
+    }
+}

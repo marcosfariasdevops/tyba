@@ -2,12 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelDownException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
+import kotlinx.coroutines.runBlocking
 import java.io.BufferedInputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -15,7 +18,6 @@ import java.net.Socket
 import java.net.UnknownHostException
 import java.util.Base64
 import kotlin.concurrent.thread
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -23,7 +25,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WebViewProxyTest {
-    @AfterTest fun resetNetwork() = AppNetwork.apply(NetworkSettings())
+    private val network = AppNetwork(OkHttpNetworkEngine)
+    private val proxies = SocketLoopbackProxies(network)
 
     private fun send(proxy: WebViewProxy, requestHead: String): String? = Socket("127.0.0.1", proxy.port).use { s ->
         s.getOutputStream().write(requestHead.toByteArray())
@@ -33,7 +36,7 @@ class WebViewProxyTest {
     @Test fun proxyRequiresAuthAndEnforcesAllowlistOnConnectAndPlainHttp() {
         val policy = WebViewPolicy("ext", listOf("example.org"), exactHosts = listOf("nas"))
         var dialed: Pair<String, Int>? = null
-        WebViewProxy(policy) { h, p ->
+        WebViewProxy(policy, proxies) { h, p ->
             dialed = h to p
             val s = ServerSocket(0)
             s.close()
@@ -73,8 +76,8 @@ class WebViewProxyTest {
             }
         }
 
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", upstream.localPort, "u", "p")))
-        WebViewProxy(policy).use { proxy ->
+        network.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", upstream.localPort, "u", "p")))
+        WebViewProxies(network, proxies).open(policy).use { proxy ->
             val auth = "Proxy-Authorization: ${proxy.authorization()}"
             Socket("127.0.0.1", proxy.port).use { s ->
                 s.getOutputStream().write("CONNECT sub.example.org:443 HTTP/1.1\r\n$auth\r\n\r\n".toByteArray())
@@ -97,7 +100,7 @@ class WebViewProxyTest {
             }
         }
         val policy = WebViewPolicy("ext", listOf("example.org"))
-        WebViewProxy(policy) { _, _ ->
+        WebViewProxy(policy, proxies) { _, _ ->
             Socket().apply { connect(InetSocketAddress("127.0.0.1", origin.localPort)) }.let { Upstream(it, BufferedInputStream(it.getInputStream())) }
         }.use { proxy ->
             Socket("127.0.0.1", proxy.port).use { s ->
@@ -109,9 +112,9 @@ class WebViewProxyTest {
         origin.close()
 
         // Active-but-down tunnel must fail closed
-        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        assertFailsWith<TunnelDownException> { dialWebViewUpstream("example.org", 443) }
-        WebViewProxy(policy).use { proxy ->
+        network.apply(NetworkSettings(tunnel = TunnelRoute(null)))
+        assertFailsWith<TunnelDownException> { runBlocking { network.dialWebViewUpstream("example.org", 443) } }
+        WebViewProxies(network, proxies).open(policy).use { proxy ->
             val downReply = send(proxy, "CONNECT example.org:443 HTTP/1.1\r\nProxy-Authorization: ${proxy.authorization()}\r\n\r\n")
             assertTrue(downReply.orEmpty().startsWith("HTTP/1.1 502"))
         }
@@ -120,10 +123,10 @@ class WebViewProxyTest {
     @Test fun dialWebViewUpstreamBlocksDnsRebindingToLoopbackForPublicDomains() {
         // PublicOnlyDns rejects a public name resolving to loopback/LAN, even when the host is in manifest domains
         assertFailsWith<UnknownHostException> {
-            dialWebViewUpstream("localhost.localdomain", 443)
+            runBlocking { network.dialWebViewUpstream("localhost.localdomain", 443) }
         }
         val policy = WebViewPolicy("ext", listOf("example.org"))
-        WebViewProxy(policy).use { proxy ->
+        WebViewProxies(network, proxies).open(policy).use { proxy ->
             assertEquals("127.0.0.1:${proxy.port}", proxy.hostPort())
             assertTrue(proxy.address().startsWith("http://"))
         }

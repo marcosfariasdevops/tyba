@@ -89,12 +89,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -116,9 +114,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -132,79 +128,65 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleBackgroundAlphaPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColors
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsMusicPlayer
-import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
-import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
-import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelListDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalKeymap
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
-import io.gitlab.marcosfariasdev.tyba.sharedui.OnScrim
-import io.gitlab.marcosfariasdev.tyba.sharedui.Scrim
-import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneAnchors
-import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneScaffold
-import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
-import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
-import io.gitlab.marcosfariasdev.tyba.sharedui.WindowTitleBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
-import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
-import io.gitlab.marcosfariasdev.tyba.sharedui.categoryIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.categoryLabelOrSourceName
-import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
-import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLink
-import io.gitlab.marcosfariasdev.tyba.sharedui.levitatedSheet
-import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.nowPlayingEntryLine
-import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
-import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
-import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberChannelTargets
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberWatchStart
+import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkNoteDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Scrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneAnchors
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.nowPlayingEntryLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_at
@@ -257,30 +239,44 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 
+/**
+ * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the music page. App draws it outside
+ * NavDisplay, so [viewModel] is App's and follows the item playing. [together] is Watch together's session and start, from App.
+ */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = Modifier, titleBar: Boolean = false) {
+internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = Modifier, titleBar: Boolean = false, together: WatchControls, viewModel: PlayerViewModel = koinViewModel()) {
     val reduce = reduceMotion()
     val controller = player.controller
     val platform = player.platform
     val engine = platform.engine
-    val np by controller.nowPlaying.collectAsState()
-    val es by engine.state.collectAsState()
-    val fullscreen by platform.windowMode.fullscreen.collectAsState()
-    val inPip by platform.windowMode.inPictureInPicture.collectAsState()
-    val gestures by remember(player.library) { player.library.gestures() }.collectAsState(GestureSettings())
+    val np by controller.nowPlaying.collectAsStateWithLifecycle()
+    val es by engine.state.collectAsStateWithLifecycle()
+    val fullscreen by platform.windowMode.fullscreen.collectAsStateWithLifecycle()
+    val inPip by platform.windowMode.inPictureInPicture.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val keptStored by viewModel.keptLanguages.collectAsStateWithLifecycle()
+    val kept = keptLanguagesFor(keptStored, Locale.current.toLanguageTag())
+    SideEffect { viewModel.show(np) }
+    val settings = state.settings
+    val gestures = settings.gestures
     val levels = platform.levels
-    val systemVolume = rememberPref(player.library, SystemVolumePref).value
-    val systemBrightness = rememberPref(player.library, SystemBrightnessPref).value
+    val systemVolume = settings.systemVolume
+    val systemBrightness = settings.systemBrightness
     DisposableEffect(levels, systemBrightness) {
         levels.playerShown(true, systemBrightness)
         onDispose { levels.playerShown(false, systemBrightness) }
@@ -289,7 +285,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val snackbar = notices.host
     val scope = rememberCoroutineScope()
     val collapseTo = rememberUpdatedState(onCollapse)
-    val s = remember(player) { PlayerScreenState(player, scope, { collapseTo.value() }) }
+    val s = remember(player, viewModel) { PlayerScreenState(player, scope, { collapseTo.value() }, { viewModel.watchSession }, viewModel::addBookmark) }
     // why: the side panel is the supporting pane of Material's supporting-pane layout: beside the video where the window has room for two panes, a bottom sheet under the video otherwise
     val window = currentWindowAdaptiveInfoV2()
     val directive = calculatePaneScaffoldDirective(window)
@@ -336,10 +332,14 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     }
     val focus = remember { FocusRequester() }
     val playing = es.playing
-    val commentsMode = rememberPref(player.library, CommentsModePref).value
-    val comments = rememberCommentsUi(player.library, np, commentsMode, es.positionMillis)
+    val comments = commentsUi(np, state.comments, settings.commentsMode, settings.commentOrder, viewModel::setCommentOrder)
+    LoadTimedComments(comments.track, es.positionMillis)
     val bookmarkItem = np?.item
-    val bookmarks by remember(player.library, bookmarkItem) { bookmarkItem?.let { player.library.bookmarkRepository.of(it) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
+    val bookmarks = state.bookmarks
+    val queue = remember(viewModel, state.queue) { viewModel.queueOf(state.queue, scope, player::open) }
+    val marks = remember(viewModel, s, bookmarks) { PlayerBookmarks(bookmarks, s::addBookmark, viewModel::setBookmarkNote, viewModel::deleteBookmark) }
+    val done = remember(viewModel, state.entryProgress, state.partProgress) { PartsDone(state.entryProgress, state.partProgress, viewModel::markPartHeard) }
+    val channel = PlayerChannel(state.subscriptions, state.channelTargets, state.subscribing, state.groups, viewModel::showSubscribe, viewModel::subscribe, viewModel::unsubscribe)
 
     val translated = stringResource(Res.string.player_subtitles_translated, "%s")
     SideEffect { controller.translatedLabel = { translated.replace("%s", displayLanguage(it)) } }
@@ -381,7 +381,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
         return
     }
 
-    val actionsHost = remember(player) { PlayerActionsHost(player, scope, notices) }
+    val votes = rememberUpdatedState(state.votes)
+    val upNext = rememberUpdatedState(state.upNext)
+    val togetherNow = rememberUpdatedState(together)
+    val actionsHost = remember(player, viewModel) { PlayerActionsHost(player::open, { player.controller.engine.state.value.positionMillis }, { togetherNow.value }, scope, notices, viewModel.menu, viewModel.links, viewModel::playerContext, { votes.value }, { upNext.value }) }
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) {
         Box(keys.fillMaxSize()) {
@@ -389,7 +392,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
             if (n != null && !fullscreen && n.showsMusicPlayer) {
                 Column(Modifier.fillMaxSize()) {
                     if (titleBar) WindowTitleBar()
-                    Box(Modifier.weight(1f)) { MusicPlayer(player, n, es, s::collapse) }
+                    Box(Modifier.weight(1f)) { MusicPlayer(player, n, es, queue, s::collapse) }
                 }
             } else {
                 val fitLabel = stringResource(Res.string.player_aspect_fit)
@@ -516,7 +519,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 onStats = s::toggleStats,
                                                 onFocusWithin = { s.controlsFocused = it },
                                                 controller = controller,
-                                                scope = scope,
+                                                queue = queue,
+                                                segmentColors = state.segmentColors,
+                                                subtitleAppearance = settings.subtitles,
+                                                onCommentsMode = viewModel::setCommentsMode,
                                                 centerPlay = s.touch,
                                                 onChapters = {
                                                     if (panelHidden) {
@@ -565,8 +571,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                 val page = rememberScrollState()
                 val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
                 // why: the width the panel was dragged to stays for the next video and the next session
-                val panelWidth = rememberPref(player.library, PlayerPanelWidthPref)
-                val savedAnchorIndex = panelWidth.value.coerceIn(SidePaneAnchors.indices)
+                val panelWidth by rememberUpdatedState(settings.panelWidth)
+                val savedAnchorIndex = panelWidth.coerceIn(SidePaneAnchors.indices)
                 val savedAnchor = SidePaneAnchors[savedAnchorIndex]
                 val expansion = rememberPaneExpansionState(keyProvider = paneValue, anchors = SidePaneAnchors, initialAnchoredIndex = savedAnchorIndex)
                 var settledWidthPx by remember { mutableIntStateOf(0) }
@@ -574,7 +580,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                 LaunchedEffect(expansion) {
                     snapshotFlow { expansion.currentAnchor }.collect { a ->
                         if (multiPane && !panelHidden && panelOpen && currentWidthPx > 0 && (settledWidthPx == 0 || currentWidthPx == settledWidthPx)) {
-                            SidePaneAnchors.indexOf(a).takeIf { it >= 0 && it != panelWidth.value }?.let(panelWidth::set)
+                            SidePaneAnchors.indexOf(a).takeIf { it >= 0 && it != panelWidth }?.let(viewModel::setPanelWidth)
                         }
                     }
                 }
@@ -625,7 +631,14 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                         val videoWidth = if (framed) minOf(maxWidth - inner * 2, videoHeight * 16f / 9f) else maxWidth
                                         Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
                                             video(Modifier.height(videoHeight).width(videoWidth).then(if (framed) Modifier.clip(MaterialTheme.shapes.large) else Modifier))
-                                            if (n != null) VideoDetails(n, comments, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth().then(if (framed) Modifier else Modifier.padding(Spacing.md)))
+                                            if (n != null) {
+                                                VideoDetails(
+                                                    n, comments, channel, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page,
+                                                    Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth().then(if (framed) Modifier else Modifier.padding(Spacing.md)),
+                                                    titleLanguages = viewModel.titleLanguages,
+                                                    kept = kept,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -635,7 +648,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                             val levitated = !multiPane
                             Surface(Modifier.fillMaxSize(), shape = if (levitated || !framed) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
                                 BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
-                                    if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
+                                    if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, marks, queue, done, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
                                 }
                             }
                         },
@@ -722,7 +735,10 @@ private fun Controls(
     onStats: () -> Unit,
     onFocusWithin: (Boolean) -> Unit,
     controller: PlayerController,
-    scope: CoroutineScope,
+    queue: PlayerQueue,
+    segmentColors: Map<SegmentCategory, Long>,
+    subtitleAppearance: SubtitleAppearance,
+    onCommentsMode: (CommentsMode) -> Unit,
     centerPlay: Boolean,
     onChapters: () -> Unit,
     onOpenDrawer: (PlayerDrawerTab) -> Unit,
@@ -730,26 +746,21 @@ private fun Controls(
     onCloseDrawer: () -> Unit,
 ) {
     val chapters = n.chapters
-    val library = player.library
-    val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
-    val c = controller.controls.collectAsState().value ?: controlState(n, es)
+    val c = controller.controls.collectAsStateWithLifecycle().value ?: controlState(n, es)
     val frames = player.platform.frames
     val preview = remember(frames, n.item) { frames?.let { SeekPreview(it) } }
     LaunchedEffect(preview) { preview?.run() }
-    val abLoop by controller.abLoop.collectAsState()
-    val subScale by remember(library) { library.pref(SubtitleScalePref) }.collectAsState(1f)
-    val subBgAlpha by remember(library) { library.pref(SubtitleBackgroundAlphaPref) }.collectAsState(0.65f)
-    val subtitleAppearance = SubtitleAppearance(subScale, subBgAlpha)
+    val abLoop by controller.abLoop.collectAsStateWithLifecycle()
     val subtitleDelayRange = player.platform.engine.subtitleDelayRange
-    val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsState()
+    val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsStateWithLifecycle()
     // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only once the page scrolls to them
     DisposableEffect(comments.below) {
         comments.below?.nearEnd()
         onDispose {}
     }
     val timedBelow = remember(belowState) { belowState.threads.flatMap { listOf(it.comment) + it.replies } }
-    val sleep by controller.sleepTimer.state.collectAsState()
-    val options = controller.options.collectAsState().value.orEmpty()
+    val sleep by controller.sleepTimer.state.collectAsStateWithLifecycle()
+    val options = controller.options.collectAsStateWithLifecycle().value.orEmpty()
     val sleepLabel = when (val st = sleep) {
         SleepState.Off -> stringResource(Res.string.player_sleep_off)
         is SleepState.Counting -> formatTime(st.remainingMillis)
@@ -802,7 +813,7 @@ private fun Controls(
             val insertAfterQuality = options.any { it.id == OptionId.QUALITY }
             val insertBeforeId = if (insertAfterQuality) null else options.firstOrNull { it.id == OptionId.SPEED || it.id == OptionId.AUDIO_ONLY }?.id
             val insertedInLoop = insertAfterQuality || insertBeforeId != null
-            val watchStart = rememberWatchStart(n.item, position = { controller.engine.state.value.positionMillis })
+            val watchStart = LocalPlayerActions.current.together().start(n.item, position = { controller.engine.state.value.positionMillis })
             val watchLabel = stringResource(Res.string.watch_together)
             val optionRows = buildList {
                 options.forEach { row ->
@@ -814,7 +825,7 @@ private fun Controls(
                                 Icons.AutoMirrored.Filled.Comment,
                                 stringResource(Res.string.player_comments),
                                 stringResource(commentsModeLabel(comments.mode)),
-                                CommentsMode.entries.map { m -> OptRow.Choice(stringResource(commentsModeLabel(m)), m == comments.mode) { saveCommentsMode(scope, library, m) } },
+                                CommentsMode.entries.map { m -> OptRow.Choice(stringResource(commentsModeLabel(m)), m == comments.mode) { onCommentsMode(m) } },
                             ),
                         )
                     }
@@ -937,7 +948,7 @@ private fun Controls(
                     optionRows = optionRows,
                     subtitleAppearance = subtitleAppearance,
                     subtitleDelayRange = subtitleDelayRange,
-                    library = library,
+                    queue = queue,
                     onSelectTab = onOpenDrawer,
                     onClose = onCloseDrawer,
                     onOpenTranslate = { setMenu(Menu.Translate) },
@@ -949,7 +960,6 @@ private fun Controls(
                         if (chapterAt(ms, chapters) != chapterAt(es.positionMillis, chapters)) onChapterSeek()
                         controller.seekTo(ms)
                     },
-                    onPlayQueue = { scope.launch { library.playFromQueue(it.id)?.let(player::open) } },
                 )
             }
             if (!failed) {
@@ -1090,6 +1100,9 @@ private fun LevelBar(level: Float, icon: ImageVector, label: String, modifier: M
     }
 }
 
+// why: a panel plays an entry through the screen's scope, as opening it expands the player and the panel may leave
+private fun PlayerViewModel.queueOf(entries: List<QueueEntry>, scope: CoroutineScope, open: (PlayItem) -> Unit) = PlayerQueue(entries, { e -> scope.launch { playFromQueue(e.id)?.let(open) } }, ::clearPlayed, ::clearQueue, ::moveInQueue, ::removeFromQueue, ::restoreToQueue)
+
 @Composable
 private fun CompositionLocalWhite(content: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(
     androidx.compose.material3.LocalContentColor provides Color.White,
@@ -1097,7 +1110,7 @@ private fun CompositionLocalWhite(content: @Composable () -> Unit) = androidx.co
 )
 
 /** The channel picture for the player page: the detail's own creator, else the subscription's saved one (a feed item carries neither). */
-internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying, subs: List<io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription>): String? = n.detail?.item?.creator?.avatar
+internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying, subs: List<io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription>): String? = n.detail?.item?.creator?.avatar
     ?: subs.firstOrNull { it.source == n.item.source && it.creatorId == n.item.creatorId }?.avatar
 
 /**
@@ -1107,9 +1120,20 @@ internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.p
  * Comments sit in the page's own scroll ([page]), which loads their pages.
  */
 @Composable
-internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit, onUseChapters: (String, String, List<Chapter>) -> Unit, onStopChapters: () -> Unit, page: ScrollState, modifier: Modifier = Modifier) {
-    val library = LocalPlayerUi.current.library
-    val subs by remember(library) { library.subscriptions.all() }.collectAsState(emptyList())
+internal fun VideoDetails(
+    n: NowPlaying,
+    comments: CommentsUi,
+    channel: PlayerChannel,
+    onSeek: (Long) -> Unit,
+    onUseChapters: (String, String, List<Chapter>) -> Unit,
+    onStopChapters: () -> Unit,
+    page: ScrollState,
+    modifier: Modifier = Modifier,
+    titleLanguages: TitleLanguageActions? = null,
+    kept: List<String> = emptyList(),
+) {
+    val subs = channel.subscriptions.orEmpty()
+    val host = LocalPlayerActions.current
     val below = comments.below
     // why: the user's pick wins; until then the description opens by itself only once the item is known to have no comments below
     var picked by remember(n.item) { mutableStateOf<Boolean?>(null) }
@@ -1117,17 +1141,23 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
     val reduce = reduceMotion()
     // why: a multi-channel item opens the channel list instead of jumping to the primary (docs/library.md)
     var channelsDialog by remember(n.item) { mutableStateOf<List<ChannelTarget>?>(null) }
-    var subscribing by remember(n.item) { mutableStateOf(false) }
     var confirmUnsub by remember(n.item) { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    val d = n.detail
+    val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, d?.item, d, kept)
     Column(modifier.padding(top = Spacing.md)) {
         Column(Modifier.padding(top = Spacing.xs)) {
-            Text(rememberBranded(n.item).title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    titleLanguage.text?.title ?: rememberBranded(n.item).title,
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                if (titleLanguage.visible) TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm))
+            }
             partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 ?: nowPlayingEntryLine(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        val d = n.detail
         val toggle: @Composable () -> Unit = {
             val state = stringResource(if (expanded) Res.string.player_description_expanded else Res.string.player_description_collapsed)
             val label = stringResource(if (expanded) Res.string.player_description_hide else Res.string.player_description_show)
@@ -1139,17 +1169,10 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
         }
         // why: docs/ui.md, views, date and category sit under the channel's name; docs/player.md, the description's arrow ends the channel row
         val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
-        val targets = rememberChannelTargets(n.item.source, n.item.itemId, n.item.creatorChannels())
+        val targets = channel.targets
         val primary = targets.singleOrNull()
         // why: while the flow has not emitted the control is hidden, so an already-followed channel never flashes Subscribe
-        val isSubscribed by produceState<Boolean?>(null, primary) {
-            val one = primary
-            if (one == null) {
-                value = false
-            } else {
-                library.subscriptions.of(one.source, one.creator.id).collect { value = it != null }
-            }
-        }
+        val isSubscribed = if (primary == null) false else channel.subscriptions?.any { it.source == primary.source && it.creatorId == primary.creator.id }
         val openChannel = if (targets.size > 1) {
             { channelsDialog = targets }
         } else {
@@ -1169,7 +1192,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                             if (isSubscribed == true) {
                                 OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
                             } else {
-                                FilledTonalButton({ subscribing = true }) { Text(stringResource(Res.string.channel_subscribe)) }
+                                FilledTonalButton({ channel.onSubscribing(primary) }) { Text(stringResource(Res.string.channel_subscribe)) }
                             }
                         }
                         toggle()
@@ -1186,7 +1209,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                 toggle()
             }
         }
-        if (subscribing) primary?.let { SubscribeDialog(library, it.source, it.creator, onDismiss = { subscribing = false }) }
+        channel.subscribing?.let { t -> SubscribeDialog(channel.groups, t.source, t.creator, onDismiss = { channel.onSubscribing(null) }) { ids, names -> channel.onSubscribe(t, ids, names) } }
         if (confirmUnsub) {
             primary?.let { one ->
                 ConfirmDialog(
@@ -1194,12 +1217,12 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                     text = stringResource(Res.string.subs_unsub_body, one.creator.name),
                     confirmLabel = stringResource(Res.string.subs_unsubscribe),
                     destructive = true,
-                    onConfirm = { scope.launch { library.subscriptions.remove(one.source, one.creator.id) } },
+                    onConfirm = { channel.onUnsubscribe(one) },
                     onDismiss = { confirmUnsub = false },
                 )
             }
         }
-        channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
+        channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
         // why: docs/library.md, who reads an audiobook sits next to its author
         n.narrators.takeIf { it.isNotEmpty() }?.let { names ->
             Text(
@@ -1215,9 +1238,10 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
             exit = if (reduce) ExitTransition.None else shrinkVertically() + fadeOut(),
         ) {
             Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-description"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                val text = d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
+                val translated = titleLanguage.text?.description?.let { withoutChapterLines(it, d?.chapters.orEmpty()) }?.takeIf { it.isNotBlank() }
+                val text = translated ?: d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
                 when {
-                    text != null -> LinkedText(text, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
+                    text != null -> LinkedText(text, LinkContext(n.item.source, n.item.sourceId), host.links, host.menu, host.open, Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
                     d == null && n.error == null -> DetailsLoading()
                     else -> Text(stringResource(Res.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -1229,15 +1253,15 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
             Text(stringResource(Res.string.player_comments), Modifier.padding(top = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-comments"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 if (below != null) {
-                    val end by below.end.collectAsState()
-                    val loaded by below.loaded.collectAsState()
+                    val end by below.end.collectAsStateWithLifecycle()
+                    val loaded by below.loaded.collectAsStateWithLifecycle()
                     if (loaded == 0 && end == ListEnd.BUTTON) {
                         Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
                             FilledTonalButton(below::loadMore, Modifier.testTag("comments-load")) { Text(stringResource(Res.string.comments_load)) }
                         }
                     } else {
                         CommentsBelow(
-                            below, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
+                            below, n.item, onSeek, page, remember(host) { CommentLinks(host.links, host.menu, host.open) }, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
                             chapters = n.commentChapters, onUseChapters = { c, list -> onUseChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = onStopChapters,
                         )
                     }

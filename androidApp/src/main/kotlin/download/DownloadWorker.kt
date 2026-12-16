@@ -10,10 +10,11 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.sample
@@ -26,6 +27,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params),
     KoinComponent {
     override suspend fun doWork(): Result {
+        get<AndroidStart>()
         // after a process death this recreates the manager, whose start() resumes queued rows
         val m = AndroidDownloads.start(applicationContext, get())
         setForeground(info(emptyList()))

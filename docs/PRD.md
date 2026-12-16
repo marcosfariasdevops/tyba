@@ -33,13 +33,13 @@ A content aggregator for **video, live, podcasts, audiobooks, comics and books**
 - Audiobook sources (API 1.35.0): an audiobook's chapters play one after another as one work, with its narrators next to the author, the time left in the whole book, chapters marked heard, and the place resumed per book; a source that keeps the listening position syncs it both ways, the newer place winning ([docs/library.md](library.md)).
 - Chapter counts and unavailable chapters (API 1.29.0): a source can show an entry's views, likes and comments beside its chapter, and mark an entry it lists but cannot open, with a reason; the app keeps it listed, marks it and never opens it.
 - Tags (API 1.31.0): a series' genres and tags show as chips on its page; a source that lists works by tag opens them from the chip.
-- Titles and descriptions in a preferred language (the app language by default, or as the creator wrote them), for sources that translate them ([docs/library.md](library.md)).
+- Titles and descriptions as the creator wrote them when written in a language the user reads, else in one chosen language (the app language by default) or as written, with a per-title switch between the languages a source offers ([docs/library.md](library.md#languages-and-titles)).
 - Reading languages and an age rating limit: sources that publish in several languages show entries in the user's, and items rated above the limit, or adult sources below Erotica, are hidden; a work can override them from its page ([docs/library.md](library.md)).
 - Comments and live chat, read-only ([ADR 0011](adr/0011-comments-and-live-chat.md)). Extensions that declare `webview` (API 1.39.0) can extract pages headlessly or open an isolated interactive browser session to sign in, sharing cookies and `User-Agent` back to the extension while upholding the domain allowlist and `AppNetwork` routing ([ADR 0003](adr/0003-extensions-are-sandboxed-scripts.md)).
 
 ### Library
 - Podcasts via native RSS and OPML. RSS is an open standard, not a source.
-- One merged, chronological Subscriptions feed with filters by type (video/live/podcast) and by source, plus per-source browse tabs. The source filter and hide watched are chips beside the other filters, View holds the layout options as on every screen, and Refresh all is in the bar's overflow menu ([docs/ui.md](ui.md)). The Feed's own search filters it locally, and hands the same query to Browse search across the sources. No recommendation algorithm.
+- One merged, chronological Subscriptions feed with filters by type (video/live/podcast) and by source, plus per-source browse tabs. The source filter and hide watched are chips beside the other filters, View holds the layout options as on every screen, and Refresh all is in the bar's overflow menu ([docs/ui.md](ui.md)). The Feed's own search filters it locally, and hands the same query to Browse search across the sources. The Music feed's picks (new releases, continue listening, more from the artists played most) run on local history and subscriptions only, with no remote profiling.
 - User-created groups: all channels, or an optional rule (terms or a regex over the channel's name, description, tags or item categories; new subscriptions that match join on their own) plus channels added by hand, minus channels banned; a rule can leave out the channels of other groups ([docs/library.md](library.md)); optionally narrowed by type and source. OPML export writes a rule group's current channels as a plain folder. A channel can be in several groups; the editor shows which. Group chips sit above the type/source chips.
 - Auto categories (Settings > Library & feed > Subscriptions, By channel) belong to the app, apart from user groups: never adopted into a user group of the same name, shown as category chips only, and listed under their own section in Manage groups, where each can be hidden from the chips, copied into a new user group, or have channels removed for good. Turning categorization off hides them without deleting them; *Clear categories* deletes them.
 - Liked and Disliked built-in playlists (mutually exclusive), beside Watch later.
@@ -101,7 +101,7 @@ Out of scope: casting.
 ## Testing
 - Unit tests in `:sharedLogic`: feed merge, archive eviction, imports, manifest and signature checks.
 - An extension harness runs an extension's JS against recorded HTTP responses, so CI never hits live sites.
-- The player is covered by a manual checklist: DASH with separate A/V, live HLS, podcast MP3 ([checklist](player-checklist.md)).
+- The player is tested by hand on each GitHub release, guided by its changelog.
 - UI tests in `:sharedUI` run screens with Compose's test rules on the JVM; the `verify-tyba` skill drives the real desktop app for end-to-end checks.
 
 ## Infrastructure

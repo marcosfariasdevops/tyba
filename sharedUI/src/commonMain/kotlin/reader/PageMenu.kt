@@ -28,11 +28,11 @@ import coil3.request.SuccessResult
 import coil3.size.Size
 import coil3.toBitmap
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_copy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_share
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,10 +40,11 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The page [page] of a chapter as PNG bytes, decoded at its own size; null when it cannot be loaded or encoded. */
 internal suspend fun pagePng(loader: ImageLoader, context: PlatformContext, page: PageImage, headers: Map<String, String>, dispatcher: CoroutineDispatcher = Dispatchers.Default): ByteArray? = withContext(dispatcher) {
-    runCatching {
+    // why: user-triggered (a page menu); decoding a page that is too large or damaged can fail with an Error as well, and that is no PNG, not a crash
+    runCatchingContained {
         val result = loader.execute(pageRequest(context, page, headers).newBuilder().size(Size.ORIGINAL).build())
         (result as? SuccessResult)?.image?.toBitmap()?.let(::encodePng)
-    }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+    }.getOrNull()
 }
 
 /** The page a menu was asked for, and where the pointer was (in the reader's coordinates). */

@@ -2,19 +2,16 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.advanceQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.navigationQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.retreatQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.pointerIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import kotlinx.coroutines.flow.Flow
 
 internal const val PLAYED_CAP = 50
@@ -40,24 +37,21 @@ internal interface NavigationSource {
     suspend fun moreEntries(np: NowPlaying, ref: EntryRef): EntriesPage?
 }
 
-/** [NavigationSource] over the Library: its queue table and [SectionWalk]. */
-internal class LibraryNavigation(private val library: Library) : NavigationSource {
-    override val queue: Flow<List<QueueEntry>> = library.navigationQueue()
+/** [NavigationSource] over the repositories: the queue and the series' [SectionWalk]. */
+internal class RepositoryNavigation(private val queueRepository: QueueRepository, private val series: SeriesRepository) : NavigationSource {
+    override val queue: Flow<List<QueueEntry>> = queueRepository.navigationQueue()
 
-    override suspend fun advanceQueue(): PlayItem? = library.advanceQueue()
+    override suspend fun advanceQueue(): PlayItem? = queueRepository.advanceQueue()
 
-    override suspend fun retreatQueue(playing: PlayItem): PlayItem? = library.retreatQueue(playing)
+    override suspend fun retreatQueue(playing: PlayItem): PlayItem? = queueRepository.retreatQueue(playing)
 
-    private fun walkOf(np: NowPlaying, ref: EntryRef) = SectionWalk(library, np.item.source, ref, np.entries, np.entriesCursor)
+    private fun walkOf(np: NowPlaying, ref: EntryRef) = SectionWalk(series, np.item.source, ref, np.entries, np.entriesCursor)
 
     override suspend fun nextEntry(np: NowPlaying): PlayItem? {
         val ref = np.entryRef ?: return null
-        val item = try {
+        val item = runCatchingExceptions {
             walkOf(np, ref).next(np.item.itemId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             println("(tyba.player) next entry failed: ${e.errorText()}")
             null
         }
@@ -66,12 +60,9 @@ internal class LibraryNavigation(private val library: Library) : NavigationSourc
 
     override suspend fun previousEntry(np: NowPlaying): PlayItem? {
         val ref = np.entryRef ?: return null
-        val item = try {
+        val item = runCatchingExceptions {
             walkOf(np, ref).previous(np.item.itemId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             println("(tyba.player) previous entry failed: ${e.errorText()}")
             null
         }
@@ -79,12 +70,9 @@ internal class LibraryNavigation(private val library: Library) : NavigationSourc
     }
 
     override suspend fun entries(item: PlayItem, ref: EntryRef): EntriesPage? {
-        val walk = try {
-            SectionWalk(library, item.source, ref).load(item.itemId, cached = true)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        val walk = runCatchingExceptions {
+            SectionWalk(series, item.source, ref).load(item.itemId, cached = true)
+        }.getOrElse { e ->
             println("(tyba.player) section ${ref.seriesId}/${ref.sectionId} failed: ${e.errorText()}")
             return null
         }
@@ -92,12 +80,9 @@ internal class LibraryNavigation(private val library: Library) : NavigationSourc
     }
 
     override suspend fun moreEntries(np: NowPlaying, ref: EntryRef): EntriesPage? {
-        val walk = try {
+        val walk = runCatchingExceptions {
             walkOf(np, ref).more()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             println("(tyba.player) section ${ref.seriesId}/${ref.sectionId} page failed: ${e.errorText()}")
             return null
         }

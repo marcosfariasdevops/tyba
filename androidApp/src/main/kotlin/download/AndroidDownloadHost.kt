@@ -47,6 +47,7 @@ class AndroidDownloadHost(
     override suspend fun mux(video: Path, audio: Path, out: Path) = withContext(ioDispatcher) {
         val ex = arrayOf(MediaExtractor(), MediaExtractor())
         var muxer: MediaMuxerCompat? = null
+        var finished = false
         try {
             ex[0].setDataSource(video.toString())
             ex[1].setDataSource(audio.toString())
@@ -88,11 +89,10 @@ class AndroidDownloadHost(
                 e.advance()
             }
             muxer.stop()
-        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
-            // why: cleans up, then rethrows the same exception
-            out.toFile().delete()
-            throw t
+            finished = true
         } finally {
+            // why: a mux that did not finish, whatever ended it (a failure, a cancellation), leaves no partial file; the failure goes on to the caller
+            if (!finished) out.toFile().delete()
             runCatching { muxer?.release() }
             ex.forEach { it.release() }
         }

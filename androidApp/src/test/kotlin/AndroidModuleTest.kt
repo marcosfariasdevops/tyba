@@ -1,9 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.uiParameterTypes
+import io.ktor.client.engine.HttpClientEngine
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
 import org.koin.test.verify.verify
@@ -16,11 +17,12 @@ class AndroidModuleTest {
     @Test
     fun thePlatformModuleCompletesTheSharedOnes() {
         module { includes(listOf(androidModule) + sharedLogicModules + uiModule) }.verify(
-            // why: the plain values the definitions supply themselves, not from the graph: Library's db (openLibrary opens it) and
-            // TrackerConfig's clients (from the build's ids) and loopback (the literal false). AndroidPlayerPlatform's constructor is
-            // internal, which verify() does not check; DownloadManager, PlayerController and PlayerUi take only graph types, the
-            // interface definitions have no constructor, and parameters with defaults are skipped.
-            extraTypes = listOf(TybaDatabase::class, TrackerClient::class, Boolean::class),
+            // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (AppNetwork.httpClient
+            // picks it) and TrackerConfig's clients (from the build's ids) and loopback (the literal false). AndroidPlayerPlatform's
+            // and AndroidStart's constructors are internal, which verify() does not check;
+            // DownloadManager, PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
+            // uiParameterTypes are what the shared destinations pass to Koin.
+            extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class) + uiParameterTypes,
         )
     }
 }

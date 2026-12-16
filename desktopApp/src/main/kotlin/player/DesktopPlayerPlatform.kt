@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.freeScreenshotName
@@ -30,8 +31,15 @@ import kotlinx.coroutines.launch
 import org.jetbrains.skia.Image
 import java.io.File
 
-class DesktopPlayerPlatform(scope: CoroutineScope, io: CoroutineDispatcher = Dispatchers.IO, window: () -> WindowState?) : PlayerPlatform {
-    val mpv = MpvEngine(scope)
+/** The desktop's player: mpv over [network], its own connections through [proxy] (the loopback bridge) while it is set. */
+class DesktopPlayerPlatform(
+    scope: CoroutineScope,
+    io: CoroutineDispatcher = Dispatchers.IO,
+    window: () -> WindowState?,
+    network: AppNetwork,
+    proxy: () -> String?,
+) : PlayerPlatform {
+    val mpv = MpvEngine(scope, network, proxy)
     override val engine: PlayerEngine get() = mpv
 
     @Composable

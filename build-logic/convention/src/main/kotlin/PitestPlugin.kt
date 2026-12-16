@@ -16,7 +16,7 @@ import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
- * Mutation testing with PIT over a Kotlin Multiplatform module's jvm target: `./gradlew :<module>:pitest [-Ppitest.packages=library.*,sync.*]
+ * Mutation testing with PIT over a Kotlin Multiplatform module's jvm target: `./gradlew :<module>:pitest [-Ppitest.packages=history.*,sync.*]
  * [-Ppitest.targetTests=*HandoffTest] [-Ppitest.threshold=50]`. Packages are under `io.gitlab.marcosfariasdev.tyba.<project name, lowercase, no dashes>`;
  * below the threshold's percentage of killed mutants it fails. Reports to build/reports/pitest.
  */
@@ -83,7 +83,7 @@ class PitestArguments(
         // why: a mutant that loops forever costs the timeout and a new minion; the tests take milliseconds, so 2 s is ample (default 4 s)
         "--timeoutConst", "2000",
         "--classPath", classpath.files.joinToString(","),
-        // why: without it a package glob such as library.A* also mutates the tests (AutoCategoryTest), whose mutants hang
+        // why: without it a package glob such as groups.A* also mutates the tests (AutoCategoryTest), whose mutants hang
         "--mutableCodePaths", mutable.files.joinToString(","),
         "--sourceDirs", sources.files.joinToString(","),
         "--reportDir", reportDir.get().asFile.path,

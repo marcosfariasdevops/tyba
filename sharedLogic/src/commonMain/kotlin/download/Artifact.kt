@@ -2,12 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.STORED_AS_IS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.forEngine
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.CancellationException
 import okio.Path
 import okio.Path.Companion.toPath
 
@@ -66,7 +66,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
             DownloadChoice.Unavailable -> error("unreachable")
         }
         val subs = pickSubtitles(streams.subtitles, language).mapNotNull { s ->
-            runCatching {
+            runCatchingExceptions {
                 val lang = s.language.replace(Regex("[^A-Za-z0-9-]"), "_")
                 val sub = dir / "$base.$lang.sub.part"
                 sub.deleteQuietly()
@@ -76,9 +76,10 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
                 if (sub.size() > 10L shl 20) {
                     sub.deleteQuietly()
                     totalFile(sub).deleteQuietly()
-                    return@runCatching null
+                    return@runCatchingExceptions null
                 }
-                val out = runCatching { forEngine(sub.readText(), s.format, s.url, STORED_AS_IS) }.getOrNull()
+                // why: a converter parses text from the source, and one that cannot read it leaves the subtitle as it came
+                val out = runCatchingExceptions { forEngine(sub.readText(), s.format, s.url, STORED_AS_IS) }.getOrNull()
                 if (out != null) {
                     val f = dir / "$base.$lang.${out.format.extension}"
                     f.deleteQuietly()
@@ -95,7 +96,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
                     totalFile(sub).deleteQuietly()
                     s.copy(url = f.toString())
                 }
-            }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            }.getOrNull()
         }
         val file = dir / "$base.$ext"
         file.deleteQuietly()

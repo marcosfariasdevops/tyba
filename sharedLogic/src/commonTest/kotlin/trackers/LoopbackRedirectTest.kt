@@ -19,6 +19,8 @@ class LoopbackRedirectTest {
     @AfterTest
     fun closeThreads() = threads.close()
 
+    private fun open(): LoopbackRedirect = SocketLoopbackRedirects(threads.dispatcher).open(port = 0)
+
     private suspend fun get(port: Int, path: String): Pair<Int, String> = withContext(threads.dispatcher) {
         val c = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
         try {
@@ -29,7 +31,7 @@ class LoopbackRedirectTest {
     }
 
     @Test fun aQueryRedirectIsReturned() = runBlocking {
-        val server = LoopbackRedirect(port = 0)
+        val server = open()
         val bindings = (server as SocketLoopbackRedirect).boundAddresses
         assertTrue(InetAddress.getByName("127.0.0.1") in bindings)
         assertTrue(bindings.all { it == InetAddress.getByName("127.0.0.1") || it == InetAddress.getByName("::1") })
@@ -42,7 +44,7 @@ class LoopbackRedirectTest {
     }
 
     @Test fun aFragmentRedirectGoesThroughThePage() = runBlocking {
-        val server = LoopbackRedirect(port = 0)
+        val server = open()
         val url = async { server.await() }
         val (code, page) = get(server.port, "/callback")
         assertEquals(200, code)
@@ -52,7 +54,7 @@ class LoopbackRedirectTest {
     }
 
     @Test fun aTimeoutReturnsNullAndFreesThePort() = runBlocking {
-        val server = LoopbackRedirect(port = 0)
+        val server = open()
         assertNull(server.await(timeoutMillis = 200))
         // why: the server's own sockets, not the OS port: another server in the test JVM can bind the freed ephemeral port before any check through it (#315)
         assertTrue(server.isClosed)

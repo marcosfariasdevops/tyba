@@ -2,42 +2,33 @@ package io.gitlab.marcosfariasdev.tyba.testing
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.declineArchiveOffer
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Watch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleBuiltin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.Watch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage
@@ -167,15 +158,15 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
 
     /** Twelve channels over three sources plus [channel], in three groups. */
     public val subscriptions: Scenario = Scenario { f ->
-        // why: Library's subscribe and import fetch uploads or stamp the time added, and these rows keep theirs
+        // why: the subscription repository's subscribe and import fetch uploads or stamp the time added, and these rows keep theirs
         f.db.subscriptions().insertIgnore(subs + channel)
-        groups.forEach { (n, ids) -> f.library.groups.create(n, members = (subs + channel).filter { it.creatorId in ids }.map { it.key }) }
+        groups.forEach { (n, ids) -> f.graph.groups.create(n, members = (subs + channel).filter { it.creatorId in ids }.map { it.key }) }
     }
 
     /** Forty uploads with source categories, a category group per category with Travel & Events hidden, and per-video categories on. */
     public val feed: Scenario = Scenario { f ->
         val db = f.db
-        // why: no Library API stores uploads, categories or category groups; refresh and categorizing fetch them
+        // why: no repository API stores uploads, categories or category groups; refresh and categorizing fetch them
         db.feed().upsertAll(items)
         items.forEachIndexed { i, it -> if (it.source != RSS_SOURCE) db.itemCategories().put(ItemCategory(it.source, it.itemId, categories[i % categories.size])) }
         subs.forEachIndexed { i, s -> if (s.source != RSS_SOURCE) db.subscriptions().setCategory(s.source, s.creatorId, categories[i % categories.size]) }
@@ -183,22 +174,22 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
             val id = db.groups().insert(Group(name = c, position = groups.size + i, autoCategory = c))
             db.groups().addMembers(ofCategory.map { GroupMember(id, it.source, it.creatorId) })
         }
-        f.library.groups.setCategoryHidden("Travel & Events", true)
-        f.library.set(VideoCategoriesPref, true)
-        f.library.declineArchiveOffer()
+        f.graph.groups.setCategoryHidden("Travel & Events", true)
+        f.graph.prefs.set(VideoCategoriesPref, true)
+        f.graph.prefs.declineArchiveOffer()
     }
 
     /** Likes, dislikes, Watch later, three playlists of the user's and one synced from fake-channel. */
     public val playlists: Scenario = Scenario { f ->
-        val lib = f.library
-        lib.toggleBuiltin(BuiltinPlaylist.LIKED, items[20].toPlayItem())
-        lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[21].toPlayItem())
-        lib.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[22].toPlayItem())
-        items.drop(23).take(5).forEach { lib.toggleBuiltin(BuiltinPlaylist.LIKED, it.toPlayItem()) }
-        lib.builtinPlaylist(BuiltinPlaylist.WATCH_LATER).id.let { wl -> items.drop(28).take(7).forEach { lib.addToPlaylist(wl, it.toPlayItem()) } }
-        lib.createPlaylist("Retro computing").let { p -> listOf(3, 11, 19, 27, 35, 2, 10).forEach { lib.addToPlaylist(p, items[it].toPlayItem()) } }
-        lib.createPlaylist("Podcasts to finish").let { p -> items.filter { it.type == ContentType.PODCAST }.take(4).forEach { lib.addToPlaylist(p, it.toPlayItem()) } }
-        lib.createPlaylist("Empty for later")
+        val lib = f.graph
+        lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, items[20].toPlayItem())
+        lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[21].toPlayItem())
+        lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.DISLIKED, items[22].toPlayItem())
+        items.drop(23).take(5).forEach { lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, it.toPlayItem()) }
+        lib.playlistRepository.builtinPlaylist(BuiltinPlaylist.WATCH_LATER).id.let { wl -> items.drop(28).take(7).forEach { lib.playlistRepository.addToPlaylist(wl, it.toPlayItem()) } }
+        lib.playlistRepository.createPlaylist("Retro computing").let { p -> listOf(3, 11, 19, 27, 35, 2, 10).forEach { lib.playlistRepository.addToPlaylist(p, items[it].toPlayItem()) } }
+        lib.playlistRepository.createPlaylist("Podcasts to finish").let { p -> items.filter { it.type == ContentType.PODCAST }.take(4).forEach { lib.playlistRepository.addToPlaylist(p, it.toPlayItem()) } }
+        lib.playlistRepository.createPlaylist("Empty for later")
         // why: addSyncedPlaylist fetches the remote playlist
         f.db.playlists().insert(Playlist(name = "Synced starters", createdAtMillis = now, remoteSource = "fake-channel", remoteId = "starters", syncedAtMillis = now)).let { p ->
             f.db.playlists().insertEntries(listOf(4, 12, 20).mapIndexed { i, n -> items[n].let { PlaylistEntry(p, it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds, i, now) } })
@@ -239,7 +230,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         }
     }
 
-    public val queue: Scenario = Scenario { f -> items.drop(10).take(4).forEach { f.library.enqueue(it.toPlayItem()) } }
+    public val queue: Scenario = Scenario { f -> items.drop(10).take(4).forEach { f.graph.queueRepository.enqueue(it.toPlayItem()) } }
 
     /** One download per state, manual and archive, one pinned, one audio-only and one running with no known size. */
     public val downloads: Scenario = Scenario { f ->
@@ -294,7 +285,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     /** A repo with Fake Tube and Fake Live installed (not runnable); Fake Live allows user domains and has two mirrors. */
     public val extensions: Scenario = Scenario { f ->
         val repo = "https://extensions.example.org/index.json"
-        // why: Library installs only what it fetches from a repo
+        // why: the extension repository installs only what it fetches from a repo
         f.db.extensions().insertRepos(listOf(Repo(repo, Base64.getEncoder().encodeToString(ByteArray(32) { it.toByte() }), now - 20 * 24 * HOUR)))
         listOf("fake-tube" to "Fake Tube", "fake-live" to "Fake Live").forEach { (id, n) ->
             val m = """{"id":"$id","name":"$n","version":"1.2.0","minApi":"2.0.0","audience":"general","domains":["$id.example.com"],${if (id == "fake-live") "\"userDomains\":true," else ""}"capabilities":["search","feed","streams","detail"]}"""
@@ -317,13 +308,13 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
             val msg = signedMessage(manifest, bundle)
             val sig = ByteArray(Ed25519.SIGNATURE_SIZE).also { Ed25519.sign(secret, 0, msg, 0, msg.size, it, 0) }
             val b64 = Base64.getEncoder()
-            // why: Library installs only what it fetches from a repo
+            // why: the extension repository installs only what it fetches from a repo
             f.db.extensions().insertRepos(listOf(Repo(repoUrl, b64.encodeToString(public), now - 20 * 24 * HOUR)))
             f.db.extensions().upsertInstalled(InstalledExtension(id, repoUrl, name, "1.0.0", manifest.decodeToString(), bundle.decodeToString(), b64.encodeToString(sig), now - 10 * 24 * HOUR))
         }
         install("fake-channel", "Fake Channel", "https://fixtures.example.org/index.json")
         install("fake-sources", "Fake Sources", "https://fixtures-sources.example.org/index.json")
-        checkNotNull(f.library.openRuntime("fake-channel")) { "fake-channel is not installed" }.use { check(it.creator("fc-full").tabs.size == 5) }
+        checkNotNull(f.graph.extensions.openRuntime("fake-channel")) { "fake-channel is not installed" }.use { check(it.creator("fc-full").tabs.size == 5) }
     }
 
     /** Every scenario above, in the order they build on each other. */
@@ -332,17 +323,17 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     public companion object {
         /** A fixed palette and dark mode, so shots do not change with the host's accent or light/dark setting, and the reader's tap-zones overlay already shown, so it does not cover the first page. */
         public val stableLook: Scenario = Scenario { f ->
-            f.library.set(TapZonesSeenPref, true)
-            f.library.set(ThemePalettePref, ThemePalette.TYBA)
-            f.library.set(ThemeModePref, ThemeMode.DARK)
+            f.graph.prefs.set(TapZonesSeenPref, true)
+            f.graph.prefs.set(ThemePalettePref, ThemePalette.TYBA)
+            f.graph.prefs.set(ThemeModePref, ThemeMode.DARK)
         }
 
         /** Audio-only playback over a queue of six music tracks, for the music player. */
         public fun musicQueue(thumbs: Thumbs): Scenario = Scenario { f ->
-            f.library.set(io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref, true)
-            f.library.clearQueue()
+            f.graph.prefs.set(io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref, true)
+            f.graph.queueRepository.clearQueue()
             listOf("Paper Lanterns" to "Kite Season", "Glasshouse" to "Mira Vale", "Low Orbit" to "Neon Harbor", "Saltwater Radio" to "The Quiet Fleet", "Northbound" to "Kite Season", "Amber Hours" to "Mira Vale")
-                .forEachIndexed { i, (t, a) -> f.library.enqueue(PlayItem("rss", "q$i", ContentType.MUSIC, t, "https://x/q$i", "a$i", a, thumbs.square(i + 2), 180L + i * 17)) }
+                .forEachIndexed { i, (t, a) -> f.graph.queueRepository.enqueue(PlayItem("rss", "q$i", ContentType.MUSIC, t, "https://x/q$i", "a$i", a, thumbs.square(i + 2), 180L + i * 17)) }
         }
     }
 }

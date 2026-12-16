@@ -2,15 +2,21 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import java.io.ByteArrayOutputStream
@@ -27,6 +33,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val CODE = """globalThis.extension = { async uploads(id) { return { items: [] }; } };"""
+
+// why: an Error (out of memory, a broken JVM) is not an Exception, so a test throws one of its own
+private class WriteFatal : Error("fatal")
 
 class ManualTest {
     private val threads = TestThreads()
@@ -84,15 +93,28 @@ class ManualTest {
     }
 
     @Test fun storeWritesAreVisibleToTheNextRuntime() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         val code = """globalThis.extension = { async uploads(id) { if (id !== "0" && store.get("seen") !== String(Number(id) - 1)) throw new Error("lost " + id); store.set("seen", id); return { items: [] }; } };"""
-        l.installUnsigned(parseUnsignedExtension(manifestBytes, code.encodeToByteArray()), approved = setOf("example.org"))
-        repeat(40) { i -> l.openRuntime("test.ext")!!.use { it.uploads(i.toString()) } }
+        l.extensions.installUnsigned(parseUnsignedExtension(manifestBytes, code.encodeToByteArray()), approved = setOf("example.org"))
+        repeat(40) { i -> l.extensions.openRuntime("test.ext")!!.use { it.uploads(i.toString()) } }
+    }
+
+    @Test fun aStoreWriteThatThrowsAnErrorDoesNotStopTheWritesAfterIt() = runBlocking<Unit> {
+        val scope = CoroutineScope(SupervisorJob() + threads.dispatcher + CoroutineExceptionHandler { _, _ -> })
+        val writes = StoreWrites(scope)
+        val ran = CompletableDeferred<Unit>()
+        writes.trySend { throw WriteFatal() }
+        writes.trySend { ran.complete(Unit) }
+        try {
+            withTimeout(10_000) { ran.await() }
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test fun awaitingStoreWritesWaitsForAWriteStuckInTheDatabase() = runBlocking<Unit> {
-        val l = testLibrary()
-        l.installUnsigned(parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray()), approved = setOf("example.org"))
+        val l = testGraph()
+        l.extensions.installUnsigned(parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray()), approved = setOf("example.org"))
         val held = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         launch(threads.dispatcher) {
@@ -104,8 +126,8 @@ class ManualTest {
             }
         }
         held.await()
-        DbExtensionStore("test.ext", emptyList(), l).set("seen", "1")
-        val flushed = async { l.awaitStoreWrites() }
+        DbExtensionStore("test.ext", emptyList(), l.db.extensions(), l.storeWrites).set("seen", "1")
+        val flushed = async { l.storeWrites.await() }
         try {
             // why: the write cannot finish while the transaction holds the writer, so the wait must not either
             assertNull(withTimeoutOrNull(300) { flushed.await() })
@@ -114,6 +136,14 @@ class ManualTest {
         }
         flushed.await()
         assertEquals("1", l.db.extensions().storeOf("test.ext").single().value)
+    }
+
+    // why: the test graph's background scope is Unconfined, so its work runs on the caller as its database does; a write on another thread resumes its awaiting caller there, after the test that made it may have ended
+    @Test fun storeWritesRunOnTheBackgroundScope() {
+        val l = testGraph()
+        var written = false
+        l.storeWrites.trySend { written = true }
+        assertTrue(written, "the write runs at once on the graph's Unconfined background scope")
     }
 
     @Test fun readsArchives() {
@@ -140,7 +170,7 @@ class ManualTest {
 
     @Test fun anOlderMajorAsksToUpdateTheExtensionBeforeDecoding() {
         val old = manifestJson("1.40.0").replace(""","audience":"general"""", "")
-        assertEquals("test.ext targets API 1.40.0; update the extension (this app speaks 2.0.0)", rejection(old))
+        assertEquals("test.ext targets API 1.40.0; update the extension (this app speaks $API_VERSION)", rejection(old))
     }
 
     @Test fun aMissingAudienceHasAnUpdateMessage() {
@@ -160,36 +190,36 @@ class ManualTest {
     }
 
     @Test fun installsRunsAndStaysOutOfBackups() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
-        assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.installUnsigned(ext))
-        assertEquals(InstallResult.Installed, l.installUnsigned(ext, approved = setOf("example.org")))
+        assertEquals(InstallResult.NeedsApproval(setOf("example.org")), l.extensions.installUnsigned(ext))
+        assertEquals(InstallResult.Installed, l.extensions.installUnsigned(ext, approved = setOf("example.org")))
         assertTrue(l.db.extensions().installed("test.ext")!!.isLocal)
-        l.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
-        assertEquals(InstallResult.Installed, l.installUnsigned(ext))
-        assertFalse(LOCAL_REPO in l.exportBackup().decodeToString())
-        l.uninstall("test.ext")
-        assertEquals(null, l.openRuntime("test.ext"))
+        l.extensions.openRuntime("test.ext")!!.use { assertEquals(0, it.uploads("x").items.size) }
+        assertEquals(InstallResult.Installed, l.extensions.installUnsigned(ext))
+        assertFalse(LOCAL_REPO in l.backup.export().decodeToString())
+        l.extensions.uninstall("test.ext")
+        assertEquals(null, l.extensions.openRuntime("test.ext"))
     }
 
     @Test fun unsignedApprovalCoversOnlyTheDomainsShown() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         val two = lenientJson.encodeToString(manifest(domains = listOf("example.org", "b.org"))).encodeToByteArray()
         val ext = parseUnsignedExtension(two, CODE.encodeToByteArray())
-        assertEquals(InstallResult.NeedsApproval(setOf("example.org", "b.org")), l.installUnsigned(ext, approved = setOf("example.org")))
+        assertEquals(InstallResult.NeedsApproval(setOf("example.org", "b.org")), l.extensions.installUnsigned(ext, approved = setOf("example.org")))
         assertEquals(null, l.db.extensions().installed("test.ext"))
     }
 
     @Test fun grantsDoNotOutliveUninstall() = runBlocking<Unit> {
-        val l = testLibrary()
+        val l = testGraph()
         val dao = l.db.extensions()
         val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
-        l.installUnsigned(ext, approved = setOf("example.org"))
+        l.extensions.installUnsigned(ext, approved = setOf("example.org"))
         dao.addGrants(listOf(Grant("test.ext", "video.example.org")))
-        l.uninstall("test.ext")
+        l.extensions.uninstall("test.ext")
         assertTrue(dao.grantsOf("test.ext").isEmpty())
         dao.addGrants(listOf(Grant("test.ext", "video.example.org")))
-        l.installUnsigned(ext, approved = setOf("example.org"))
+        l.extensions.installUnsigned(ext, approved = setOf("example.org"))
         assertTrue(dao.grantsOf("test.ext").isEmpty())
     }
 
@@ -207,7 +237,7 @@ class ManualTest {
     }
 
     @Test fun anExtensionStoreHasATotalCap() = runBlocking<Unit> {
-        val store = DbExtensionStore("test.ext", emptyList(), testLibrary())
+        val store = testGraph().let { l -> DbExtensionStore("test.ext", emptyList(), l.db.extensions(), l.storeWrites) }
         val chunk = "a".repeat(1024 * 1024)
         repeat(7) { store.set("k$it", chunk) }
         assertFailsWith<ExtensionRejected> { repeat(3) { store.set("j$it", chunk) } }
