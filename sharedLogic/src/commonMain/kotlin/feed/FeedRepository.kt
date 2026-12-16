@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
@@ -99,6 +100,15 @@ public interface FeedRepository {
 
     /** The subscriptions per family, for Automatic (docs/library.md): each counts once by its most common content type; null is the family of podcasts, books and audiobooks. Again whenever the feed changes. */
     public fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>>
+
+    /**
+     * The history entries per family last opened within [AUTOMATIC_WINDOW_MILLIS] before the repository's clock, for Automatic (docs/library.md):
+     * each counts once by its content type's [feedKind]; null is the family of podcasts, books and audiobooks. Again whenever history changes.
+     */
+    public fun consumedFamilies(): Flow<Map<FeedKind?, Int>>
+
+    /** Like [consumedFamilies], reading the window from [now]. */
+    public fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind?, Int>>
 
     /**
      * Fetches creator() for every subscription without an avatar or a stored description whose source supports it, at most [AVATAR_CONCURRENCY]
@@ -199,6 +209,16 @@ internal class RoomFeedRepository(
     override fun followedTypes(): Flow<Set<ContentType>> = db.feed().observeTypes().map { it.toSet() }.distinctUntilChanged()
 
     override fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>> = db.feed().observeTypeCounts().map(::familyCounts).distinctUntilChanged()
+
+    override fun consumedFamilies(): Flow<Map<FeedKind?, Int>> = consumedFamilies(clock)
+
+    // why: the DAO query takes the window start, so every history or subscription write re-reads it with the current clock instead of keeping the
+    // one first read
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind?, Int>> = combine(db.history().observeCount(), db.subscriptions().observe()) { _, _ -> Unit }
+        .flatMapLatest { db.history().observeTypeCountsSince(now() - AUTOMATIC_WINDOW_MILLIS) }
+        .map(::historyFamilyCounts)
+        .distinctUntilChanged()
 
     override suspend fun fetchMissingAvatars(): Int = coroutineScope {
         val gate = Semaphore(AVATAR_CONCURRENCY)

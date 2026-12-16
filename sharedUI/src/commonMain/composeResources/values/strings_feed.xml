@@ -47,6 +47,7 @@
     <string name="feed_kind_music">Music</string>
     <string name="feed_kind_label">Feed type</string>
     <string name="feed_highlights_label">Highlights</string>
+    <string name="feed_also_new_label">Also new</string>
     <string name="feed_highlight_series">Series</string>
     <string name="feed_highlight_comics">Comics</string>
     <string name="feed_highlight_books">Books</string>

@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlights_label
 import org.jetbrains.compose.resources.pluralStringResource
@@ -47,7 +48,7 @@ private val WORK_COVER_HEIGHT = 44.dp
  * header (the label and counts, one selectable node) over the list of its works. A tap on a header calls [onPick] with its kind; [picked] is the selected one.
  */
 @Composable
-internal fun FeedHighlightsPane(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, modifier: Modifier = Modifier) {
+internal fun FeedHighlightsPane(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, modifier: Modifier = Modifier, alsoNew: Boolean = false) {
     Surface(
         modifier.fillMaxSize().padding(end = LocalGridMargin.current, bottom = Spacing.lg),
         shape = MaterialTheme.shapes.extraLarge,
@@ -56,7 +57,7 @@ internal fun FeedHighlightsPane(groups: List<HighlightGroup>, picked: HighlightK
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Spacing.sm)) {
             item(key = "title", contentType = "title") {
                 Text(
-                    stringResource(Res.string.feed_highlights_label),
+                    stringResource(if (alsoNew) Res.string.feed_also_new_label else Res.string.feed_highlights_label),
                     Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                 )
