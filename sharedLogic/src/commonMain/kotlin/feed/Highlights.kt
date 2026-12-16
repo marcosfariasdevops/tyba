@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.feedKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
@@ -111,10 +112,23 @@ internal fun unseenOf(rows: List<FeedItem>, gate: ContentGate): Map<SubKey, Unse
         )
     }
 
-/** The Dynamic feed's highlights: the drowned subscriptions with new items, grouped by what they are. */
+/** The Feed's highlight groups: the Dynamic feed's drowned subscriptions and Automatic's Also new subscriptions, with new items, grouped by what they are. */
 public interface FeedHighlights {
     /** The [HighlightGroup]s now: recomputed when the shares, the subscriptions, the feed, what was watched or the content gate change. */
     public fun highlights(): Flow<List<HighlightGroup>>
+
+    /**
+     * The Also new [HighlightGroup]s while Automatic resolves to [main]: subscriptions of another family and subscriptions of [main]
+     * whose upload frequency is [UploadFrequency.RARELY] for that family, with unseen items, under the same gate and distraction rules.
+     */
+    public fun alsoNew(main: FeedKind): Flow<List<HighlightGroup>>
+}
+
+// why: a subscription is Also new when it is of another family, or of the main family and Rarely; a missing stored family falls back to its items
+internal fun Subscription.alsoNew(main: FeedKind, fromItems: ContentType? = null): Boolean {
+    val type = familyType() ?: fromItems ?: return false
+    if (type.feedKind() != main) return true
+    return uploadFrequency(uploadGapMillis?.takeIf { it > 0 }, type, kind) == UploadFrequency.RARELY
 }
 
 internal class RoomFeedHighlights(
@@ -123,19 +137,30 @@ internal class RoomFeedHighlights(
     private val gatekeeper: ContentGatekeeper,
     private val channels: ChannelRepository,
 ) : FeedHighlights {
-    // why: only the drowned subscriptions' unseen items are read (they are low volume), so the gate and the Feed's distraction rules run
+    override fun highlights(): Flow<List<HighlightGroup>> = groupsOf(
+        combine(shares.shares(), db.subscriptions().observe(), channels.distractions()) { shareOf, subs, d ->
+            subs.filter { shareOf[it.key]?.drowned == true } to d
+        },
+    )
+
+    override fun alsoNew(main: FeedKind): Flow<List<HighlightGroup>> = groupsOf(
+        combine(db.subscriptions().observe(), db.feed().observeTypeCounts(), channels.distractions()) { subs, counts, d ->
+            val families = counts.groupBy { SubKey(it.source, it.creatorId) }.mapValues { (_, rows) -> dominantSubscriptionType(rows) }
+            subs.filter { it.alsoNew(main, families[it.key]) } to d
+        },
+    )
+
+    // why: only the selected subscriptions' unseen items are read (they are low volume), so the gate and the Feed's distraction rules run
     // on the rows themselves and a hidden item can neither count nor lend its thumbnail as a cover
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun highlights(): Flow<List<HighlightGroup>> = combine(shares.shares(), db.subscriptions().observe(), channels.distractions()) { shareOf, subs, d ->
-        subs.filter { shareOf[it.key]?.drowned == true } to d
-    }.distinctUntilChanged().flatMapLatest { (drowned, d) ->
-        if (drowned.isEmpty()) {
+    private fun groupsOf(selected: Flow<Pair<List<Subscription>, Distractions>>): Flow<List<HighlightGroup>> = selected.distinctUntilChanged().flatMapLatest { (subs, d) ->
+        if (subs.isEmpty()) {
             flowOf(emptyList())
         } else {
-            val keys = drowned.map { it.key }
+            val keys = subs.map { it.key }
             // why: a refresh writes feed_items many times, so the read settles like the Feed's (the first read stays immediate)
             val rows = db.feed().observeUnseenOf(
-                members = drowned.map { it.key.feedKey() },
+                members = keys.map { it.feedKey() },
                 sources = keys.map { it.source }.distinct(),
                 creators = keys.map { it.creatorId }.distinct(),
                 showShorts = !d.hideShorts,
@@ -144,7 +169,7 @@ internal class RoomFeedHighlights(
             ).settled()
             combine(rows, gatekeeper.contentGate()) { unseenRows, gate ->
                 val unseen = unseenOf(unseenRows.filterNot { d.hides(Surface.FEED, it.candidate()) }, gate)
-                highlightGroups(drowned.mapNotNull { sub -> unseen[sub.key]?.let { DrownedWork(sub, it.dominantType, it.newItems, it.newestMillis, it.cover, it.blurred) } })
+                highlightGroups(subs.mapNotNull { sub -> unseen[sub.key]?.let { DrownedWork(sub, it.dominantType, it.newItems, it.newestMillis, it.cover, it.blurred) } })
             }
         }
     }.distinctUntilChanged()

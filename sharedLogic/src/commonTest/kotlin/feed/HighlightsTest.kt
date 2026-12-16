@@ -240,6 +240,28 @@ class HighlightsTest {
         assertEquals(listOf("c1.png"), groups[0].covers)
     }
 
+    @Test fun alsoNewGroupsOtherFamiliesAndRareMainFamilySubscriptionsWithUnseenItems() = runBlocking<Unit> {
+        val l = testGraph()
+        val subs = l.db.subscriptions()
+        subs.upsert(Subscription("s", "comic-rare", "Comic rare", uploadGapMillis = 50 * DAY_MILLIS, family = "COMIC"))
+        subs.upsert(Subscription("s", "comic-weekly", "Comic weekly", uploadGapMillis = 2 * DAY_MILLIS, family = "COMIC"))
+        subs.upsert(Subscription("s", "video", "Video", uploadGapMillis = HOUR_MILLIS, family = "VIDEO"))
+        subs.upsert(Subscription("s", "pod", "Pod", uploadGapMillis = 50 * DAY_MILLIS, family = "PODCAST"))
+        l.db.feed().upsertAll(
+            listOf(
+                item("comic-rare", "c1", ContentType.COMIC, 10),
+                item("comic-weekly", "c2", ContentType.COMIC, 20),
+                item("video", "v1", ContentType.VIDEO, 30),
+                item("pod", "p1", ContentType.PODCAST, 40),
+            ),
+        )
+        val groups = l.get<FeedHighlights>().alsoNew(FeedKind.COMICS).first()
+        assertEquals(listOf(HighlightKind.COMICS, HighlightKind.PODCASTS, HighlightKind.RARE_CHANNELS), groups.map { it.kind })
+        assertEquals(listOf("comic-rare"), groups.first { it.kind == HighlightKind.COMICS }.entries.map { it.key.creatorId })
+        assertEquals(listOf("pod"), groups.first { it.kind == HighlightKind.PODCASTS }.entries.map { it.key.creatorId })
+        assertEquals(listOf("video"), groups.first { it.kind == HighlightKind.RARE_CHANNELS }.entries.map { it.key.creatorId })
+    }
+
     @Test fun theFeedsDistractionRulesApplyToTheUnseenItems() = runBlocking<Unit> {
         val l = testGraph()
         l.db.subscriptions().upsert(Subscription("s", "hourly", "hourly", uploadGapMillis = HOUR_MILLIS))

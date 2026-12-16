@@ -47,6 +47,7 @@
     <string name="feed_kind_music">音乐</string>
     <string name="feed_kind_label">动态类型</string>
     <string name="feed_highlights_label">精选</string>
+    <string name="feed_also_new_label">还有新内容</string>
     <string name="feed_highlight_series">剧集</string>
     <string name="feed_highlight_comics">漫画</string>
     <string name="feed_highlight_books">书籍</string>

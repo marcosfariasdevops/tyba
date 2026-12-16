@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_counts
@@ -57,8 +58,8 @@ private val COVER_OVERLAP = 20.dp
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FeedHighlightsRow(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, modifier: Modifier = Modifier) {
-    val label = stringResource(Res.string.feed_highlights_label)
+internal fun FeedHighlightsRow(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, modifier: Modifier = Modifier, alsoNew: Boolean = false) {
+    val label = stringResource(if (alsoNew) Res.string.feed_also_new_label else Res.string.feed_highlights_label)
     // why: an uncontained carousel keeps every card at its own width, so the small cards are not stretched or masked as a multi-browse one would
     HorizontalUncontainedCarousel(
         state = rememberCarouselState { groups.size },
