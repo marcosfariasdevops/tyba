@@ -12,6 +12,7 @@
     <string name="appearance_layout">Layout</string>
     <string name="appearance_layout_hint">O botão de layout de cada tela altera esta mesma configuração</string>
     <string name="appearance_screen_feed">Feed</string>
+    <string name="appearance_screen_feed_comics">Feed de quadrinhos</string>
     <string name="appearance_screen_history">Histórico</string>
     <string name="appearance_screen_downloads">Downloads</string>
     <string name="appearance_screen_browse">Explorar</string>
