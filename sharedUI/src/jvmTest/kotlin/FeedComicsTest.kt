@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,7 +19,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
@@ -31,6 +35,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.ComicWorkCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.comicWorkKey
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.onScreenChannels
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -103,6 +110,56 @@ class FeedComicsTest {
         waitUntilAtLeastOneExists(hasContentDescription("Chapter 5.0", substring = true))
         onNodeWithTag("comic-work-rss/w1").assertDoesNotExist()
         onNodeWithContentDescription("Chapter 4.0", substring = true).assertExists()
+    }
+
+    // why: four adult-rated comic works and a video channel, so Automatic resolves to Comics (at least 80%) and the switcher offers Comics; SFW hides what is adult
+    private fun sfwHidesTheComics(kind: FeedKind): TestGraph = testDatabase().let { db ->
+        val lib = testGraph(db)
+        val now = System.currentTimeMillis()
+        runBlocking {
+            (1..4).forEach { n -> db.subscriptions().upsert(Subscription("rss", "w$n", "Work $n", kind = SubscriptionKind.SERIES)) }
+            db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
+            db.feed().upsertAll(
+                (1..4).map { n ->
+                    FeedItem(
+                        "rss", "c$n", "w$n", "Creator $n", ContentType.COMIC, "Chapter $n", "c$n", publishedAtMillis = now, fetchedAtMillis = now,
+                        entry = EntryRef("w$n", "Work $n", section = 1, number = 1.0), contentRating = ContentRating.EROTICA,
+                    )
+                } + FeedItem("rss", "v1", "vid", "Vid", ContentType.VIDEO, "A video upload", "v1", publishedAtMillis = now, fetchedAtMillis = now),
+            )
+            lib.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+            lib.prefs.set(SfwStylePref, SfwStyle.HIDE)
+            lib.prefs.set(SfwModePref, true)
+            lib.prefs.set(FeedKindPref, kind)
+        }
+        lib
+    }
+
+    @Test fun whenSfwHidesEveryComicThePickedComicsKindSaysSoAndNotThatThereAreNoNewChapters() = runDesktopComposeUiTest(1300, 900) {
+        setContent { TestHost(sfwHidesTheComics(FeedKind.COMICS)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("gate-empty"))
+        onNodeWithText("Everything here is hidden while SFW mode is on.").assertExists()
+        onNodeWithText("No new chapters.").assertDoesNotExist()
+    }
+
+    @Test fun whenSfwHidesEveryComicAutomaticResolvedToComicsSaysSoToo() = runDesktopComposeUiTest(1300, 900) {
+        setContent { TestHost(sfwHidesTheComics(FeedKind.AUTOMATIC)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("gate-empty"))
+        onNodeWithText("Everything here is hidden while SFW mode is on.").assertExists()
+        onNodeWithText("No new chapters.").assertDoesNotExist()
+    }
+
+    private fun comicItem(id: String, work: String) = FeedItem("rss", id, work, "Creator of $work", ContentType.COMIC, "Chapter $id", id, publishedAtMillis = 1, fetchedAtMillis = 1)
+
+    @Test fun aCardOnScreenReloadsTheTitlesOfItsWorkLikeAChapterRowDoes() {
+        val items = listOf(comicItem("a1", "w1"), comicItem("a2", "w1"), comicItem("b1", "w2"), comicItem("c1", "w3"))
+        val works = listOf("w1", "w2", "w3").map { w -> ComicWork(SubKey("rss", w), "Work $w", null, 1, 1, items.first { it.creatorId == w }) }
+        // why: the grid's keys of a card (work/…) and of a chapter row (source/itemId) are different strings
+        val cards = setOf<Any?>(comicWorkKey(works[0]), comicWorkKey(works[2]))
+        assertEquals(listOf(SubKey("rss", "w1"), SubKey("rss", "w3")), onScreenChannels(cards, items, works))
+        val rows = setOf<Any?>("rss/a2", "rss/b1")
+        assertEquals(listOf(SubKey("rss", "w1"), SubKey("rss", "w2")), onScreenChannels(rows, items, works))
+        assertEquals(emptyList(), onScreenChannels(emptySet(), items, works))
     }
 
     private fun adultWork(): ComicWork {

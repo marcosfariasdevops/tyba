@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -200,6 +201,16 @@ internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not pro
 
 @Composable
 internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
+    val reselected = LocalShell.current.nav.reselected
+    val reduce = reduceMotion()
+    LaunchedEffect(reselected, state, reduce) {
+        reselected.collect { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
+    }
+}
+
+/** [ScrollToTopOnReselect] for a list that is a column, such as the Music feed's shelves. */
+@Composable
+internal fun ScrollToTopOnReselect(route: String, state: LazyListState) {
     val reselected = LocalShell.current.nav.reselected
     val reduce = reduceMotion()
     LaunchedEffect(reselected, state, reduce) {
