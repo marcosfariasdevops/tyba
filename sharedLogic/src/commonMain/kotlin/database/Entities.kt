@@ -45,6 +45,8 @@ public data class Subscription(
     val category: String? = null,
     /** The median gap between the channel's known uploads ([io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.uploadCadence]), kept for the feed's frequency filter; null under 3 known uploads. */
     val uploadGapMillis: Long? = null,
+    /** The content type most of its feed items have ([ContentType.name]), which picks the frequency buckets; null before a round writes it or without items. */
+    val family: String? = null,
     /** Whether this channel's new uploads notify: follow [io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref], always, or never; stored as 0, 1 and 2 (the old muted/on flag was 0 and 1). */
     @ColumnInfo(defaultValue = "1") val notify: NotifyMode = NotifyMode.DEFAULT,
     /** The channel's description on its source, for group rules (docs/library.md); null = not fetched yet, "" = it has none. */
@@ -458,6 +460,14 @@ public class Converters {
 
     // why: a kind from a newer version reads as a channel, not a crash
     @TypeConverter public fun toKind(v: String): SubscriptionKind = SubscriptionKind.entries.firstOrNull { it.name == v } ?: SubscriptionKind.CHANNEL
+
+    @TypeConverter public fun fromTextVariantKind(v: TextVariantKind): String = when (v) {
+        TextVariantKind.ITEM -> "item"
+        TextVariantKind.SERIES -> "series"
+    }
+
+    // why: a kind from a newer version reads as an item, not a crash
+    @TypeConverter public fun toTextVariantKind(v: String): TextVariantKind = if (v.equals("series", ignoreCase = true)) TextVariantKind.SERIES else TextVariantKind.ITEM
 
     @TypeConverter public fun fromTrackStatus(v: TrackStatus): String = v.name
 

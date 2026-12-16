@@ -76,23 +76,30 @@ internal class FeedWrites(
 
     private suspend fun storeUploadGapsOf(items: List<FeedItem>) = storeUploadGaps(items.map { SubKey(it.source, it.creatorId) })
 
-    /** Stores the upload gap of each subscribed channel in [keys] from its known uploads; call after writing its feed items. */
+    /** Stores the upload gap and family of each subscribed channel in [keys] from its known uploads; call after writing its feed items. */
     private suspend fun storeUploadGaps(keys: Collection<SubKey>) {
         for (k in keys.distinct()) {
-            db.subscriptions().setUploadGap(k.source, k.creatorId, uploadCadence(db.feed().publishedTimesOf(k.source, k.creatorId))?.typicalGapMillis)
+            val family = dominantType(db.feed().typeCountsOf(k.source, k.creatorId))
+            val times = uploadTimes(db.feed().publishedTimesOf(k.source, k.creatorId), family)
+            db.subscriptions().setUploadGap(k.source, k.creatorId, uploadCadence(times)?.typicalGapMillis, family?.name)
         }
     }
 
-    // why: after a round every gap is recomputed from the feed, which fills the column after the upgrade and follows items the round pruned
+    private class UploadUpdate(val key: SubKey, val gap: Long?, val family: String?)
+
+    // why: after a round every gap is recomputed from the feed, which fills the columns after the upgrade and follows items the round pruned
     suspend fun storeAllUploadGaps() {
         val times = db.feed().publishedTimes().groupBy({ SubKey(it.source, it.creatorId) }, { it.publishedAtMillis })
+        val families = db.feed().typeCounts().groupBy({ SubKey(it.source, it.creatorId) }, { it })
         val changed = db.subscriptions().list().mapNotNull { sub ->
-            val gap = times[sub.key]?.let(::uploadCadence)?.typicalGapMillis
-            if (gap != sub.uploadGapMillis) sub.key to gap else null
+            val family = families[sub.key]?.let(::dominantSubscriptionType)
+            val gap = times[sub.key]?.let { uploadTimes(it, family) }?.let(::uploadCadence)?.typicalGapMillis
+            val name = family?.name
+            if (gap != sub.uploadGapMillis || name != sub.family) UploadUpdate(sub.key, gap, name) else null
         }
         if (changed.isEmpty()) return
         db.useWriterConnection { tx ->
-            tx.immediateTransaction { for ((k, gap) in changed) db.subscriptions().setUploadGap(k.source, k.creatorId, gap) }
+            tx.immediateTransaction { for (u in changed) db.subscriptions().setUploadGap(u.key.source, u.key.creatorId, u.gap, u.family) }
         }
     }
 }
