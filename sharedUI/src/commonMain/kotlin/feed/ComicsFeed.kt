@@ -122,7 +122,7 @@ internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: () -
     val tag = "${work.key.source}/${work.key.creatorId}"
     Column(modifier.testTag("comic-work-$tag").clip(shape).contrastOutline(shape).background(hoverTone(interaction)).padding(Spacing.sm)) {
         Column(
-            Modifier.clip(MaterialTheme.shapes.medium).clickable(interaction, LocalIndication.current, onClickLabel = stringResource(Res.string.comics_work_open, work.name), role = Role.Button, onClick = onOpen),
+            Modifier.clip(MaterialTheme.shapes.medium).clickable(interaction, LocalIndication.current, onClickLabel = stringResource(Res.string.comics_work_open, if (blurred) work.name.masked() else work.name), role = Role.Button, onClick = onOpen),
         ) {
             Box {
                 Thumbnail(
@@ -148,7 +148,7 @@ internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: () -
         }
         FilledTonalButton(
             onContinue,
-            Modifier.fillMaxWidth().padding(top = Spacing.sm).semantics { contentDescription = spoken },
+            Modifier.fillMaxWidth().padding(top = Spacing.sm).semantics { contentDescription = if (blurred) spoken.masked() else spoken },
             contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.xs),
         ) {
             Icon(Icons.Default.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))

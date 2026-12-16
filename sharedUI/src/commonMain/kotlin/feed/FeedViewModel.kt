@@ -372,7 +372,20 @@ internal class FeedViewModel(
     private fun narrowed(f: FeedFilter): FeedFilter = feedKinds.value.effective.types.let { types -> if (types.isEmpty()) f else f.copy(types = types) }
 
     // why: read off the pager's rows, so the cards follow the gate, the hidden words and every pick of the Feed; a chapter counts as unread by the Hide watched predicate
-    private fun worksOf(l: ListPart, s: SourcePart, statuses: ItemStatuses): List<ComicWork> = if (l.kind.shown(l.resolved) == FeedKind.COMICS) comicWorks(l.items.orEmpty(), s.subscriptions) { statuses.of(it.toPlayItem()).status.watched } else emptyList()
+    private fun worksOf(l: ListPart, s: SourcePart, statuses: ItemStatuses): List<ComicWork> {
+        if (l.kind.shown(l.resolved) != FeedKind.COMICS) return emptyList()
+        val items = l.items.orEmpty()
+        // why: a status tick (playback progress) re-emits the statuses far more often than a chapter turns read, so the works are regrouped only when the rows, the subscriptions or a read flag change
+        val watched = items.filterTo(HashSet()) { statuses.of(it.toPlayItem()).status.watched }
+        worksMemo?.takeIf { it.items == items && it.subscriptions == s.subscriptions && it.watched == watched }?.let { return it.works }
+        val works = comicWorks(items, s.subscriptions) { it in watched }
+        worksMemo = WorksMemo(items, s.subscriptions, watched, works)
+        return works
+    }
+
+    private var worksMemo: WorksMemo? = null
+
+    private class WorksMemo(val items: List<FeedItem>, val subscriptions: List<Subscription>, val watched: Set<FeedItem>, val works: List<ComicWork>)
 
     private fun inspectOf(key: String?, choices: ScopeChoices?): ChipInspect? = when {
         key == null || choices == null -> null
