@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
@@ -56,6 +57,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -108,6 +110,9 @@ public interface FeedRepository {
 
     /** [source]'s channels with their tier, cadence and next check, in the order a round walks them. */
     public suspend fun channelUpdates(source: String): List<ChannelUpdate>
+
+    /** The content types the feed holds now, for the kinds the Feed offers (docs/ui.md). */
+    public fun followedTypes(): Flow<Set<ContentType>>
 
     /**
      * Fetches creator() for every subscription without an avatar or a stored description whose source supports it, at most [AVATAR_CONCURRENCY]
@@ -204,6 +209,8 @@ internal class RoomFeedRepository(
             ChannelUpdate(sub, s.watch, s.cadence, nextCheckAt(sub.lastRefreshMillis, s.cadence, s.slot), s.slot)
         }
     }
+
+    override fun followedTypes(): Flow<Set<ContentType>> = db.feed().observeTypes().map { it.toSet() }.distinctUntilChanged()
 
     override suspend fun fetchMissingAvatars(): Int = coroutineScope {
         val gate = Semaphore(AVATAR_CONCURRENCY)

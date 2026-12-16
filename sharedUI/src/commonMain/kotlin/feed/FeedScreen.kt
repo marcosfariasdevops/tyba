@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
@@ -104,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dayLabel
@@ -112,6 +114,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
@@ -272,14 +275,20 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 stringResource(Res.string.nav_feed),
                 scroll = scroll,
                 filters = {
-                    if (subs == null) {
-                        ChipBarSkeleton()
-                    } else if (!subs.isNullOrEmpty()) {
-                        FilterBar(
-                            filter,
-                            FeedNarrowing(sources, installed, filter.selection.sources, { viewModel.select(filter.toggleSource(it)) }, state.hideWatched, viewModel::hideWatched),
-                            onInspect = viewModel::inspect,
-                        ) { viewModel.select(it) }
+                    Column {
+                        if (state.kinds.isNotEmpty()) {
+                            FeedKindSwitcher(state.kinds, state.kind, compact = !paneSizeClass(width).atLeastMedium, onPick = viewModel::setKind)
+                        }
+                        if (subs == null) {
+                            ChipBarSkeleton()
+                        } else if (!subs.isNullOrEmpty()) {
+                            FilterBar(
+                                filter,
+                                FeedNarrowing(sources, installed, filter.selection.sources, { viewModel.select(filter.toggleSource(it)) }, state.hideWatched, viewModel::hideWatched),
+                                state.kind,
+                                onInspect = viewModel::inspect,
+                            ) { viewModel.select(it) }
+                        }
                     }
                 },
                 search = search.spec(
@@ -323,7 +332,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 val current = items
                 val layout = gridLayout(density, width)
                 val feedList = StoredList.Feed(filter.selection, state.limit, searched)
-                when (feedView(current, subs, filter.narrowed || searched.isNotEmpty(), state.hideWatched)) {
+                when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
                     FeedView.LOADING ->
                         MediaGrid(layout, margin = margin) { loadingSkeletons(layout) }
 
@@ -479,7 +488,7 @@ private fun narrowingSegment(n: FeedNarrowing) = ChipSegment(
 
 // why: on a narrow row, categories and frequencies go behind the filter icon first, then groups, then types
 @Composable
-private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, onInspect: (ChipInspect) -> Unit, onChange: (FeedFilter) -> Unit) {
+private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedKind, onInspect: (ChipInspect) -> Unit, onChange: (FeedFilter) -> Unit) {
     val filter = scope.selection
     val groups = scope.groups.orEmpty()
     val types = ChipSegment(
@@ -506,7 +515,8 @@ private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, onInspect: 
     OverflowChipRow(
         listOfNotNull(
             if (groups.isEmpty()) null else groupSegment(groups, filter.groupId, stringResource(Res.string.groups_title), onInspect = { onInspect(ChipInspect.UserGroup(it)) }) { onChange(scope.selectGroup(it)) },
-            types,
+            // why: a type feed already narrows the types, so its chips would only repeat the switcher
+            if (kind.types.isEmpty()) types else null,
             narrowingSegment(narrowing),
             frequencySegment(filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
             categorySegment(scope.categories, filter.categories, stringResource(Res.string.groups_categories), onInspect = { onInspect(ChipInspect.AutoCategory(it)) }) { c -> onChange(scope.toggleCategory(c)) },
