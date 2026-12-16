@@ -9,7 +9,10 @@ import okio.IOException
 public data class TunnelRoute(val port: Int?, val user: String = "", val password: String = "")
 
 /** The tunnel is on but not up: it is starting, failed, or this build has no WireGuard client. */
-public class TunnelDownException(message: String, cause: Throwable? = null) : IOException(message, cause)
+public open class TunnelDownException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/** The server never passed the health check in time: no handshake on its port. The same server may answer on another port (#1177). */
+public class TunnelNoAnswerException(message: String) : TunnelDownException(message)
 
 /** A WireGuard client that serves the app's traffic on a local SOCKS5 port (ADR 0009). */
 public interface Tunnel {
@@ -19,7 +22,10 @@ public interface Tunnel {
     /** The SOCKS5 port of the running tunnel, or null when none runs. */
     public val localPort: Int?
 
-    /** Stops any running server, connects to [server] and returns once traffic flows; throws [TunnelDownException] otherwise. */
+    /**
+     * Stops any running server, connects to [server] and returns once traffic flows; throws [TunnelDownException] otherwise, and
+     * [TunnelNoAnswerException] when the server never answered.
+     */
     public suspend fun start(server: WireGuardConfig): TunnelRoute
 
     /** Moves to [server]; an implementation may change peers in place, the default restarts. */

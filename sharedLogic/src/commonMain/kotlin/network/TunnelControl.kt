@@ -163,14 +163,13 @@ public class TunnelControl internal constructor(
         _route.value = TunnelRoute(null)
         _state.value = TunnelState.Connecting(name)
         runCatchingExceptions {
-            val config = when (target) {
-                is Target.File -> parseWireGuardConfig(name, target.server.config)
-                is Target.Provider -> target.account.config(target.server)
-                Target.NoMatch -> return
-            }
             // why: the tunnel looks its server's address up as it starts, so that lookup goes through the stored resolver, never the system's
             network.awaitStored()
-            val route = t.start(config)
+            val route = when (target) {
+                is Target.File -> t.start(parseWireGuardConfig(name, target.server.config))
+                is Target.Provider -> startProvider(t, target.account, target.server)
+                Target.NoMatch -> return
+            }
             // why: an empty current makes the first candidate current, so a reordered relay list could restart a tunnel that never switched; the target is unchanged, so nothing restarts. Written before Up, because rotate() waits for Up and a later write would put the old server back
             if (target is Target.Provider && prefs.prefValue(TunnelProviderCurrentPref).isEmpty()) prefs.set(TunnelProviderCurrentPref, name)
             _route.value = route
@@ -183,6 +182,29 @@ public class TunnelControl internal constructor(
             _route.value = TunnelRoute(null)
             _state.value = TunnelState.Failed(name, e.message ?: "The tunnel did not start")
         }
+    }
+
+    /**
+     * Starts [server] with [account]'s keys. Some networks drop WireGuard on Windscribe's 443 and 80 while the same server answers on
+     * another of its ports, so a Windscribe server with no answer is tried on each port, the one that answered last first, and the
+     * port that answers is kept for the account (#1177). A Mullvad relay has one port.
+     */
+    private suspend fun startProvider(t: Tunnel, account: ProviderAccount, server: ProviderServer): TunnelRoute {
+        if (account !is WindscribeAccount) return t.start(account.config(server))
+        val first = account.firstPort(prefs.prefValue(TunnelWindscribePortPref))
+        val ports = windscribePorts(first)
+        var noAnswer: TunnelNoAnswerException? = null
+        for (port in ports) {
+            try {
+                val route = t.start(account.copy(port = port).config(server))
+                // why: an account replaced while this one started must not take its port
+                if (port != first && prefs.prefValue(TunnelProviderPref) == account) prefs.set(TunnelWindscribePortPref, port)
+                return route
+            } catch (e: TunnelNoAnswerException) {
+                noAnswer = e
+            }
+        }
+        throw TunnelDownException("No answer from ${server.hostname} on ports ${ports.joinToString()}", noAnswer)
     }
 
     /** True when the tunnel is up within [timeoutMillis]; false as soon as it is known to be down. */

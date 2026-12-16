@@ -69,6 +69,7 @@
     <string name="net_tunnel_provider_mullvad">Mullvad · %1$s</string>
     <string name="net_tunnel_provider_windscribe">Windscribe</string>
     <string name="net_tunnel_provider_servers">%1$d servidores</string>
+    <string name="net_tunnel_provider_servers_port">%1$d servidores · porta %2$d</string>
     <string name="net_tunnel_provider_remove">Remover conta</string>
     <string name="net_tunnel_provider_remove_text">O app esquece a conta, as chaves e os servidores.</string>
     <string name="net_tunnel_provider_remove_mullvad_text">Este aparelho também é removido da sua conta Mullvad.</string>
