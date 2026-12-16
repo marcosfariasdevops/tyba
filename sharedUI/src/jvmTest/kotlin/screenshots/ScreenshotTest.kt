@@ -64,7 +64,7 @@ import kotlin.test.Test
 
 private const val NOW = 1_760_000_000_000L
 
-// why: a source the screenshot graph has installed (the showcase's fake-tube), so no "needs an extension" notice shows over the comics shots
+// why: the showcase's source, and just refreshed (these chapters come hours apart, so an older stamp would make the startup refresh find them due) and no "needs an extension" notice shows over the comics shots
 private const val COMICS_SOURCE = "fake-tube"
 
 private enum class Width(val label: String, val dp: Int, val height: Int, val desktop: Boolean) {
@@ -154,7 +154,7 @@ class ScreenshotTest {
     private suspend fun seedComics(graph: TestGraph, thumbs: Thumbs) {
         val db = graph.db
         val series = listOf(Triple("cm1", "Fixture Comic", 5), Triple("cm2", "Fixture Webtoon", 3), Triple("cm3", "Night Shift", 1))
-        series.forEach { (id, name, cover) -> db.subscriptions().upsert(Subscription(COMICS_SOURCE, id, name, avatar = thumbs.thumb(cover), kind = SubscriptionKind.SERIES)) }
+        series.forEach { (id, name, cover) -> db.subscriptions().upsert(Subscription(COMICS_SOURCE, id, name, avatar = thumbs.thumb(cover), addedAtMillis = NOW - 30 * 3_600_000L, lastRefreshMillis = NOW, kind = SubscriptionKind.SERIES)) }
         val chapters = series.flatMapIndexed { s, (id, name, cover) ->
             (1..4 + s).map { n ->
                 val at = NOW - ((s * 7 + (5 - n)) * 3L + 1) * 3_600_000L

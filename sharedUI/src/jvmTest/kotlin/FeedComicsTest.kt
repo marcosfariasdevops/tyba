@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 /** The Comics feed (docs/ui.md): a cover card per followed work with new chapters, and the View button's list of chapters by day. */
 @OptIn(ExperimentalTestApi::class)
 class FeedComicsTest {
-    private fun seeded() = testDatabase().let { db ->
+    private fun seeded(onlyComics: Boolean = false) = testDatabase().let { db ->
         val lib = testGraph(db)
         val now = System.currentTimeMillis()
         fun chapter(id: String, work: String, number: Double) = FeedItem(
@@ -36,16 +36,12 @@ class FeedComicsTest {
         runBlocking {
             db.subscriptions().upsert(Subscription("rss", "w1", "Work one", kind = SubscriptionKind.SERIES))
             db.subscriptions().upsert(Subscription("rss", "w2", "Work two", kind = SubscriptionKind.SERIES))
-            db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
+            if (!onlyComics) db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
             db.feed().upsertAll(
-                listOf(
-                    chapter("a1", "w1", 4.0),
-                    chapter("a2", "w1", 5.0),
-                    chapter("b1", "w2", 1.0),
-                    FeedItem("rss", "v1", "vid", "Vid", ContentType.VIDEO, "A video upload", "v1", publishedAtMillis = now, fetchedAtMillis = now),
-                ),
+                listOf(chapter("a1", "w1", 4.0), chapter("a2", "w1", 5.0), chapter("b1", "w2", 1.0)) +
+                    listOfNotNull(if (onlyComics) null else FeedItem("rss", "v1", "vid", "Vid", ContentType.VIDEO, "A video upload", "v1", publishedAtMillis = now, fetchedAtMillis = now)),
             )
-            lib.prefs.set(FeedKindPref, FeedKind.COMICS)
+            if (!onlyComics) lib.prefs.set(FeedKindPref, FeedKind.COMICS)
         }
         lib
     }
@@ -61,6 +57,13 @@ class FeedComicsTest {
         onNodeWithText("Continue · Ch. 4").assertExists()
         onNodeWithText("Continue · Ch. 1").assertExists()
         onNodeWithText("A video upload").assertDoesNotExist()
+    }
+
+    @Test fun automaticShowsTheCardsWhenItResolvesToComics() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded(onlyComics = true)
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasText("Work one"))
+        onNodeWithTag("comic-work-rss/w1").assertExists()
     }
 
     @Test fun theContinueButtonIsOneLineAndSpeaksTheVolume() = runDesktopComposeUiTest(411, 891) {
