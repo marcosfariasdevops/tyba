@@ -6,6 +6,7 @@ effort: high
 codex-effort: medium
 tools: Read, Grep, Glob, Bash, Write
 guard: reviewer
+max-turns: 100
 variant: reviewer-light model=sonnet effort=low antigravity=flash
 variant: reviewer-deep model=opus effort=xhigh codex-effort=high
 ---
