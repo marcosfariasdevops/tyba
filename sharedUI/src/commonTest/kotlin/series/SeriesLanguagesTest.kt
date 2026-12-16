@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
@@ -50,6 +52,27 @@ globalThis.extension = {
         runBlocking {
             lib.prefs.set(ReadingLanguagesPref, "en")
             lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code(languages).encodeToByteArray()), approved = setOf("c.test"))
+        }
+        return lib
+    }
+
+    private val textCode = """
+const ch = (lang) => ({ id: "c-" + lang, type: "comic", title: "Chapter " + lang, url: "https://c.test/" + lang, language: lang,
+  entry: { seriesId: "m", seriesTitle: "Translated series", sectionId: "v1", section: 1, number: 1 } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Translated series", url: "https://c.test/m", type: "comic", sectionLabel: "volume",
+    description: "Translated description", originalTitle: "Original series", originalLanguage: "ja", textLanguage: "en",
+    originalDescription: "Original description", textLanguages: ["fr"],
+    sections: [ { id: "v1", title: "Volume 1", number: 1, entryCount: 1 } ] }; },
+  async section() { return { items: [ch("en")] }; },
+  async localizedSeriesText(seriesId, language) { return { title: "French series", description: "French description" }; } };"""
+
+    private fun seededTextGraph(): TestGraph {
+        val lib = testGraph(db)
+        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.2.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
+        runBlocking {
+            lib.prefs.set(KeptLanguagesPref, "en")
+            lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), textCode.encodeToByteArray()), approved = setOf("c.test"))
         }
         return lib
     }
@@ -102,5 +125,15 @@ globalThis.extension = {
         assertTrue((bounds.bottom - bounds.top) <= 900.dp, "picker is ${(bounds.bottom - bounds.top)} tall")
         onNodeWithTag("language-list").performScrollToNode(hasTestTag("work-language-gl"))
         onNodeWithTag("work-language-gl").assertExists()
+    }
+
+    @Test fun theSeriesChipCyclesTheHeaderTitleAndDescription() = runComposeUiTest(420, 900) {
+        val lib = seededTextGraph()
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        waitUntilAtLeastOneExists(hasText("Translated series"), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag("title-language-chip"), 5_000)
+        onNodeWithTag("title-language-chip").performClick()
+        waitUntilAtLeastOneExists(hasText("Original series"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Original description"), 5_000)
     }
 }

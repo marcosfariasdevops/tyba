@@ -4,10 +4,14 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,6 +32,18 @@ class TitleLanguagesUseCaseTest {
     )
 
     private fun detail(item: Item) = Detail(item, description = "Translated description", originalDescription = "Original description")
+
+    private fun series(id: String = "m") = Series(
+        id = id,
+        title = "Translated",
+        url = "https://example.org/$id",
+        description = "Translated description",
+        originalTitle = "Original",
+        originalLanguage = "ja",
+        textLanguage = "en",
+        originalDescription = "Original description",
+        textLanguages = listOf("fr", "de"),
+    )
 
     @Test fun selectLoadsThePickedVariantIntoTheState() = runTest {
         val calls = mutableListOf<String>()
@@ -185,5 +201,59 @@ class TitleLanguagesUseCaseTest {
         assertNull(state.pick)
         assertNull(state.text)
         assertNull(state.loadedLanguage)
+    }
+
+    @Test fun seriesChoicesCycleOriginalAndSentWithoutCallingTheSource() = runTest {
+        val calls = mutableListOf<String>()
+        val useCase = TitleLanguagesUseCase({ _, _, language ->
+            calls += language
+            LocalizedText("T-$language", null)
+        })
+        val s = series()
+        assertEquals(listOf("ja", "en"), useCase.choices("s", s, listOf("ja", "en")))
+        val key = titleLanguageKey("s", "series:m")
+        useCase.select(key, "ja")
+        assertEquals(LocalizedText("Original", "Original description"), useCase.state(key).value.text)
+        useCase.select(key, "en")
+        assertEquals(LocalizedText("Translated", "Translated description"), useCase.state(key).value.text)
+        assertEquals(emptyList(), calls)
+    }
+
+    @Test fun seriesKeyIsSeparateFromAnItemWithTheSameId() = runTest {
+        val useCase = TitleLanguagesUseCase({ _, itemId, language -> LocalizedText("$itemId-$language", null) })
+        val base = item()
+        val s = series(id = base.id)
+        useCase.choices("s", base, detail(base), listOf("ja", "en"))
+        useCase.choices("s", s, listOf("ja", "en"))
+        val itemKey = titleLanguageKey("s", "v")
+        val seriesKey = titleLanguageKey("s", "series:v")
+        useCase.select(itemKey, "fr")
+        useCase.select(seriesKey, "de")
+        assertEquals("v-fr", useCase.state(itemKey).value.text?.title)
+        assertEquals("series:v-de", useCase.state(seriesKey).value.text?.title)
+    }
+
+    @Test fun seriesMoreLanguagesFetchThroughLocalizedSeriesText() = runBlocking<Unit> {
+        val graph = testGraph()
+        val manifest = """{"id":"a.ext","name":"A","version":"1.0.0","minApi":"2.2.0","audience":"general","domains":["a.test"],"capabilities":["detail"]}"""
+        val code = """
+            globalThis.extension = {
+              async localizedText(itemId, language) { return { title: "item:" + itemId + ":" + language, description: null }; },
+              async localizedSeriesText(seriesId, language) { return { title: "series:" + seriesId + ":" + language, description: "Series description" }; }
+            };
+        """.trimIndent()
+        graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("a.test"))
+        val useCase = TitleLanguagesUseCase(graph.sourceCalls)
+        useCase.choices("a.ext", series(), listOf("ja", "en"))
+        val key = titleLanguageKey("a.ext", "series:m")
+        useCase.select(key, "fr")
+        val state = useCase.state(key).value
+        assertEquals("series:m:fr", state.text?.title)
+        assertEquals("Series description", state.text?.description)
+    }
+
+    @Test fun aSeriesWithoutTheNewFieldsHasNoChoices() {
+        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
+        assertEquals(emptyList(), useCase.choices("s", Series("m", "Plain", "https://example.org/m"), emptyList()))
     }
 }

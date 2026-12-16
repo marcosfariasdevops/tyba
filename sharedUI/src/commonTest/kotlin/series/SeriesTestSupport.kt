@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
@@ -29,6 +30,7 @@ internal fun testSeriesViewModel(graph: TestGraph, route: SeriesRoute, handle: S
     InstalledSourcesUseCase(graph.extensions, graph.prefs),
     TitlesChangesUseCase(graph.titles),
     LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
+    TitleLanguagesUseCase(graph.sourceCalls),
     route,
     handle,
 )

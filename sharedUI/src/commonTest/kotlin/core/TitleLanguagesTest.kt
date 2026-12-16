@@ -15,6 +15,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -283,5 +285,53 @@ class TitleLanguagesTest : UiTest() {
             onAllNodes(hasContentDescription("Original", substring = true)).fetchSemanticsNodes().isEmpty() &&
                 onAllNodes(hasContentDescription("Translated", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Composable
+    private fun ShowSeries(graph: TestGraph, useCase: TitleLanguagesUseCase, series: Series, kept: List<String>) {
+        TestHost(graph) {
+            val state = rememberTitleLanguage(useCase, "s", series, kept)
+            Column {
+                TitleLanguageChip(state)
+                Text(state.text?.title ?: series.title, Modifier.testTag("shown-title"))
+                Text(state.text?.description ?: series.description.orEmpty(), Modifier.testTag("shown-description"))
+            }
+        }
+    }
+
+    private fun series() = Series(
+        id = "m",
+        title = "Translated",
+        url = "https://example.org/m",
+        description = "Translated description",
+        originalTitle = "Original",
+        originalLanguage = "ja",
+        textLanguage = "en",
+        originalDescription = "Original description",
+        textLanguages = listOf("fr"),
+    )
+
+    @Test fun aSeriesChipRendersWithItsAccessibleNameAndCyclesItsHeader() = runComposeUiTest(600, 400) {
+        val graph = testGraph()
+        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
+        val s = series()
+        setContent { ShowSeries(graph, useCase, s, listOf("ja", "en")) }
+        waitForIdle()
+        onNodeWithTag("title-language-chip").assertExists()
+        onNodeWithContentDescription("Title language: ${languageName("en")}, change").assertExists()
+        onNodeWithTag("title-language-chip").performClick()
+        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Original").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Original description").assertExists()
+    }
+
+    @Test fun aSeriesWithoutTheNewFieldsHasNoChip() = runComposeUiTest(600, 400) {
+        val graph = testGraph()
+        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
+        val s = Series("m", "Plain", "https://example.org/m", description = "Plain description")
+        setContent { ShowSeries(graph, useCase, s, emptyList()) }
+        waitForIdle()
+        onNodeWithTag("title-language-chip").assertDoesNotExist()
+        onNodeWithTag("shown-title").assertTextEquals("Plain")
+        onNodeWithTag("shown-description").assertTextEquals("Plain description")
     }
 }
