@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.comicWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.musicShelves
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredFrequencies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredKinds
@@ -236,14 +237,16 @@ internal class FeedViewModel(
         },
     ) { (stored, start, pick), (followed, families, consumed, subs) ->
         val kinds = offeredKinds(followed)
+        // why: the family Automatic resolves to must be one the switcher offers; with fewer than two families the switcher hides, so the sole family still resolves
+        val offeredFamilies = kinds.filter { it.types.isNotEmpty() }.toSet().ifEmpty { followed.mapNotNull { it.feedKind() }.toSet() }
         val kind = startKind(stored, start, pick).takeIf { it in kinds } ?: FeedKind.AUTOMATIC
-        val resolved = resolveAutomatic(consumed, families)
+        val resolved = resolveAutomatic(consumed, families, offeredFamilies)
         FeedKinds(kinds, kind, resolved, offeredFrequencies(kind.shown(resolved), subs))
     }.stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
         startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, picked.value).let { kind ->
-            FeedKinds(emptyList(), kind, FeedKind.DYNAMIC, offeredFrequencies(kind.shown(FeedKind.DYNAMIC), emptyList()))
+            FeedKinds(emptyList(), kind, FeedKind.DYNAMIC, offeredFrequencies(kind.shown(FeedKind.DYNAMIC), emptyList()), placeholder = true)
         },
     )
 
@@ -287,8 +290,10 @@ internal class FeedViewModel(
         // or the read groups lack it
         viewModelScope.launch {
             var last: GroupsMode? = null
-            combine(groupsMode, read, highlightPick) { mode, groups, pick -> HighlightPick(mode, groups, pick) }
-                .collect { (mode, groups, pick) ->
+            combine(feedKinds, read, highlightPick) { kinds, groups, pick -> HighlightPick(kinds.groupsMode, kinds.placeholder, groups, pick) }
+                .collect { (mode, placeholder, groups, pick) ->
+                    // why: the initial placeholder resolves to Dynamic and must not look like a kind change that drops a restored pick
+                    if (placeholder) return@collect
                     val changed = last != null && last != mode
                     last = mode
                     if (pick != null && (mode == GroupsMode.None || changed || (groups != null && groups.none { it.kind == pick }))) setHighlight(null)
@@ -575,13 +580,13 @@ internal class FeedViewModel(
         data class AlsoNew(val main: FeedKind) : GroupsMode
     }
 
-    private data class HighlightPick(val mode: GroupsMode, val groups: List<HighlightGroup>?, val pick: HighlightKind?)
+    private data class HighlightPick(val mode: GroupsMode, val placeholder: Boolean, val groups: List<HighlightGroup>?, val pick: HighlightKind?)
 
     private data class FeedFamilies(val followed: Set<ContentType>, val families: Map<FeedKind?, Int>, val consumed: Map<FeedKind?, Int>, val subs: List<Subscription>)
 
     private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>, val shelves: List<MusicShelfContent>)
 
-    private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>) {
+    private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>, val placeholder: Boolean = false) {
         val effective: FeedKind get() = kind.shown(resolved)
 
         val groupsMode: GroupsMode get() = when {

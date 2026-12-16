@@ -536,6 +536,57 @@ class FeedViewModelTest : UiTest() {
         assertEquals(FeedKind.AUTOMATIC, graph.prefs.pref(FeedKindPref).first())
     }
 
+    @Test fun automaticResolvesFromConsumptionThroughTheViewModelAndReadsAlsoNew() = runTest {
+        repeat(3) { n ->
+            db.subscriptions().upsert(Subscription("rss", "comic$n", "Comic $n", uploadGapMillis = 50 * DAY, family = "COMIC"))
+        }
+        db.subscriptions().upsert(Subscription("rss", "video", "Video", uploadGapMillis = HOUR, family = "VIDEO"))
+        db.feed().upsertAll(
+            listOf(
+                item("c1", "Comic one", 10, ContentType.COMIC, "comic0"),
+                item("v", "Video", 11, ContentType.VIDEO, "video"),
+            ),
+        )
+        repeat(2) { n ->
+            db.history().upsert(
+                HistoryEntry("rss", "h$n", ContentType.COMIC, "Comic $n", "u$n", creatorId = "comic0", creatorName = "Comic 0", lastWatchedAtMillis = now - 1000),
+            )
+        }
+        val vm = viewModel()
+
+        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.highlights.isNotEmpty() && it.items?.size == 2 }
+
+        assertEquals(FeedKind.AUTOMATIC, state.kind)
+        assertEquals(FeedKind.COMICS, state.effective)
+        assertTrue(state.alsoNew)
+        assertEquals(listOf(HighlightKind.COMICS, HighlightKind.RARE_CHANNELS), state.highlights.map { it.kind })
+    }
+
+    @Test fun aSavedHighlightPickSurvivesTheFirstResolution() = runTest {
+        repeat(3) { n ->
+            db.subscriptions().upsert(Subscription("rss", "comic$n", "Comic $n", uploadGapMillis = 2 * DAY, family = "COMIC"))
+        }
+        db.subscriptions().upsert(Subscription("rss", "comic-rare", "Comic rare", uploadGapMillis = 50 * DAY, family = "COMIC"))
+        db.subscriptions().upsert(Subscription("rss", "video", "Video", uploadGapMillis = HOUR, family = "VIDEO"))
+        db.feed().upsertAll(
+            listOf(
+                item("c1", "Comic one", 10, ContentType.COMIC, "comic0"),
+                item("c2", "Comic two", 11, ContentType.COMIC, "comic1"),
+                item("c3", "Comic three", 12, ContentType.COMIC, "comic2"),
+                item("c4", "Comic rare", 13, ContentType.COMIC, "comic-rare"),
+                item("v", "Video", 14, ContentType.VIDEO, "video"),
+            ),
+        )
+        val handle = SavedStateHandle(mapOf("highlight" to HighlightKind.RARE_CHANNELS.name))
+        val vm = viewModel(handle)
+
+        val loaded = vm.uiState.first { it.resolved == FeedKind.COMICS && it.highlights.size == 2 }
+
+        assertEquals(HighlightKind.RARE_CHANNELS, loaded.highlight)
+        val picked = vm.uiState.first { it.highlight == HighlightKind.RARE_CHANNELS && it.items?.size == 1 }
+        assertEquals(listOf("Video"), picked.items.orEmpty().map { it.title })
+    }
+
     @Test fun automaticOverEightyPercentIsExactAtEightOfTen() = runTest {
         repeat(8) { follow("comic$it", ContentType.COMIC) }
         repeat(2) { follow("video$it", ContentType.VIDEO) }

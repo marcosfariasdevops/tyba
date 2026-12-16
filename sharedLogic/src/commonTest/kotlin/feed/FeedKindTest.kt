@@ -7,6 +7,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class FeedKindTest {
+    private val allFamilies = setOf(FeedKind.VIDEOS, FeedKind.COMICS, FeedKind.MUSIC)
+
     @Test fun lastUsedHasNoKindAndEveryOtherStartIsItsKind() {
         assertEquals(null, FeedStart.LAST_USED.kind)
         assertEquals(FeedKind.entries, FeedStart.entries.mapNotNull { it.kind })
@@ -49,7 +51,7 @@ class FeedKindTest {
     }
 
     @Test fun noSubscriptionsResolveToDynamic() {
-        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), emptyMap()))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), emptyMap(), allFamilies))
     }
 
     @Test fun theSharesAndWindowAreNamed() {
@@ -59,58 +61,66 @@ class FeedKindTest {
     }
 
     @Test fun recentConsumptionWinsOverSubscriptions() {
-        assertEquals(FeedKind.MUSIC, resolveAutomatic(mapOf(FeedKind.MUSIC to 6, FeedKind.VIDEOS to 4), mapOf(FeedKind.VIDEOS to 10)))
-        assertEquals(FeedKind.COMICS, resolveAutomatic(mapOf(FeedKind.COMICS to 3), mapOf(FeedKind.VIDEOS to 9)))
+        assertEquals(FeedKind.MUSIC, resolveAutomatic(mapOf(FeedKind.MUSIC to 6, FeedKind.VIDEOS to 4), mapOf(FeedKind.VIDEOS to 10), allFamilies))
+        assertEquals(FeedKind.COMICS, resolveAutomatic(mapOf(FeedKind.COMICS to 3), mapOf(FeedKind.VIDEOS to 9), allFamilies))
+    }
+
+    @Test fun consumptionOfAFamilyNotOfferedCountsNothingAndFallsBackToSubscriptions() {
+        val offered = setOf(FeedKind.VIDEOS, FeedKind.COMICS)
+        assertEquals(FeedKind.COMICS, resolveAutomatic(mapOf(FeedKind.MUSIC to 10), mapOf(FeedKind.COMICS to 9, FeedKind.VIDEOS to 1), offered))
+        assertEquals(FeedKind.VIDEOS, resolveAutomatic(mapOf(FeedKind.MUSIC to 10), mapOf(FeedKind.VIDEOS to 9, FeedKind.COMICS to 1), offered))
+        assertEquals(FeedKind.COMICS, resolveAutomatic(mapOf(FeedKind.MUSIC to 10, FeedKind.COMICS to 2), emptyMap(), offered))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.MUSIC to 10), offered))
     }
 
     @Test fun exactlySixtyPercentOfConsumptionResolvesToTheFamily() {
-        assertEquals(FeedKind.COMICS, resolveAutomatic(mapOf(FeedKind.COMICS to 6, FeedKind.VIDEOS to 4), emptyMap()))
-        assertEquals(FeedKind.VIDEOS, resolveAutomatic(mapOf(FeedKind.VIDEOS to 3, FeedKind.MUSIC to 2), emptyMap()))
+        assertEquals(FeedKind.COMICS, resolveAutomatic(mapOf(FeedKind.COMICS to 6, FeedKind.VIDEOS to 4), emptyMap(), allFamilies))
+        assertEquals(FeedKind.VIDEOS, resolveAutomatic(mapOf(FeedKind.VIDEOS to 3, FeedKind.MUSIC to 2), emptyMap(), allFamilies))
     }
 
     @Test fun justUnderSixtyPercentOfConsumptionResolvesToDynamic() {
-        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(mapOf(FeedKind.COMICS to 599, FeedKind.VIDEOS to 401), emptyMap()))
-        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(mapOf(FeedKind.COMICS to 6, FeedKind.VIDEOS to 4, null to 1), emptyMap()))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(mapOf(FeedKind.COMICS to 599, FeedKind.VIDEOS to 401), emptyMap(), allFamilies))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(mapOf(FeedKind.COMICS to 6, FeedKind.VIDEOS to 4, null to 1), emptyMap(), allFamilies))
     }
 
     @Test fun withNoConsumptionSubscriptionsResolve() {
-        assertEquals(FeedKind.COMICS, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 8, FeedKind.VIDEOS to 2)))
-        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 7, FeedKind.VIDEOS to 3)))
+        assertEquals(FeedKind.COMICS, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 8, FeedKind.VIDEOS to 2), allFamilies))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 7, FeedKind.VIDEOS to 3), allFamilies))
     }
 
     @Test fun exactlyEightyPercentResolvesToTheFamily() {
-        assertEquals(FeedKind.COMICS, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 8, FeedKind.VIDEOS to 2)))
-        assertEquals(FeedKind.VIDEOS, resolveAutomatic(emptyMap(), mapOf(FeedKind.VIDEOS to 12, FeedKind.MUSIC to 3)))
+        assertEquals(FeedKind.COMICS, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 8, FeedKind.VIDEOS to 2), allFamilies))
+        assertEquals(FeedKind.VIDEOS, resolveAutomatic(emptyMap(), mapOf(FeedKind.VIDEOS to 12, FeedKind.MUSIC to 3), allFamilies))
     }
 
     @Test fun justUnderEightyPercentResolvesToDynamic() {
         // 79.9 percent
-        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.VIDEOS to 799, FeedKind.COMICS to 201)))
-        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 7, FeedKind.VIDEOS to 3)))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.VIDEOS to 799, FeedKind.COMICS to 201), allFamilies))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 7, FeedKind.VIDEOS to 3), allFamilies))
     }
 
     @Test fun aSingleFamilyResolvesToItsOwnKind() {
-        assertEquals(FeedKind.VIDEOS, resolveAutomatic(emptyMap(), mapOf(FeedKind.VIDEOS to 1)))
-        assertEquals(FeedKind.COMICS, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 4)))
-        assertEquals(FeedKind.MUSIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.MUSIC to 9)))
+        assertEquals(FeedKind.VIDEOS, resolveAutomatic(emptyMap(), mapOf(FeedKind.VIDEOS to 1), allFamilies))
+        assertEquals(FeedKind.COMICS, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 4), allFamilies))
+        assertEquals(FeedKind.MUSIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.MUSIC to 9), allFamilies))
     }
 
     @Test fun theOtherFamilyCountsTowardTheTotalButNeverResolves() {
-        assertEquals(FeedKind.COMICS, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 8, null to 2)))
-        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.MUSIC to 1, null to 9)))
-        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(null to 10)))
-        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(mapOf(FeedKind.MUSIC to 1, null to 9), mapOf(FeedKind.VIDEOS to 10)))
+        assertEquals(FeedKind.COMICS, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 8, null to 2), allFamilies))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.MUSIC to 1, null to 9), allFamilies))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(null to 10), allFamilies))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(mapOf(FeedKind.MUSIC to 1, null to 9), mapOf(FeedKind.VIDEOS to 10), allFamilies))
     }
 
     @Test fun consumptionOfOnlyTheOtherFamilyFallsBackToSubscriptions() {
-        assertEquals(FeedKind.COMICS, resolveAutomatic(mapOf(null to 10), mapOf(FeedKind.COMICS to 9, FeedKind.VIDEOS to 1)))
-        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(mapOf(null to 10), mapOf(FeedKind.COMICS to 5, FeedKind.VIDEOS to 5)))
+        assertEquals(FeedKind.COMICS, resolveAutomatic(mapOf(null to 10), mapOf(FeedKind.COMICS to 9, FeedKind.VIDEOS to 1), allFamilies))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(mapOf(null to 10), mapOf(FeedKind.COMICS to 5, FeedKind.VIDEOS to 5), allFamilies))
     }
 
     @Test fun anEmptyFamilyDoesNotCount() {
-        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.VIDEOS to 0)))
-        assertEquals(FeedKind.COMICS, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 2, FeedKind.MUSIC to 0)))
-        assertEquals(FeedKind.COMICS, resolveAutomatic(mapOf(FeedKind.VIDEOS to 0), mapOf(FeedKind.COMICS to 2, FeedKind.MUSIC to 0)))
+        assertEquals(FeedKind.DYNAMIC, resolveAutomatic(emptyMap(), mapOf(FeedKind.VIDEOS to 0), allFamilies))
+        assertEquals(FeedKind.COMICS, resolveAutomatic(emptyMap(), mapOf(FeedKind.COMICS to 2, FeedKind.MUSIC to 0), allFamilies))
+        assertEquals(FeedKind.COMICS, resolveAutomatic(mapOf(FeedKind.VIDEOS to 0), mapOf(FeedKind.COMICS to 2, FeedKind.MUSIC to 0), allFamilies))
     }
 
     private fun row(creator: String, type: ContentType, items: Int, newest: Long = 0, source: String = "s") = SubscriptionTypeCount(source, creator, type, items, newest)

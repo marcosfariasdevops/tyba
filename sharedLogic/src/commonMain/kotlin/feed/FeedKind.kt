@@ -71,22 +71,23 @@ public const val AUTOMATIC_SHARE: Double = 0.8
 
 /**
  * The kind Automatic resolves to: [consumed] is the history entries per family last opened in the window and [subscriptions] the subscriptions
- * per family (null is the "other" family of podcasts, books and audiobooks). Consumption decides when it has at least one entry of a media
- * family: the family holding at least [AUTOMATIC_CONSUMED_SHARE] of all consumed entries wins, else [FeedKind.DYNAMIC]. With no such
- * consumption, the family holding at least [AUTOMATIC_SHARE] of the subscriptions wins, else [FeedKind.DYNAMIC], which also answers for none.
- * The other family counts toward the total but never resolves, since it has no feed of its own; history of only that family falls back to
- * the subscriptions rule.
+ * per family (null is the "other" family of podcasts, books and audiobooks); only a family in [offered], the families the switcher offers,
+ * can win. Consumption decides when it has at least one entry of an offered media family: the family holding at least
+ * [AUTOMATIC_CONSUMED_SHARE] of all consumed entries wins, else [FeedKind.DYNAMIC]. With no such consumption, the family holding at least
+ * [AUTOMATIC_SHARE] of the subscriptions wins, else [FeedKind.DYNAMIC], which also answers for none. The other family counts toward the
+ * total but never resolves, since it has no feed of its own; history of only that family falls back to the subscriptions rule.
  */
-public fun resolveAutomatic(consumed: Map<FeedKind?, Int>, subscriptions: Map<FeedKind?, Int>): FeedKind {
-    val eaten = consumed.filterValues { it > 0 }
-    if (eaten.keys.any { it != null && it.types.isNotEmpty() }) return leading(eaten, AUTOMATIC_CONSUMED_SHARE)
-    return leading(subscriptions.filterValues { it > 0 }, AUTOMATIC_SHARE)
+public fun resolveAutomatic(consumed: Map<FeedKind?, Int>, subscriptions: Map<FeedKind?, Int>, offered: Set<FeedKind>): FeedKind {
+    val eaten = consumed.filter { (kind, n) -> n > 0 && (kind == null || kind in offered) }
+    if (eaten.keys.any { it != null && it.types.isNotEmpty() }) return leading(eaten, AUTOMATIC_CONSUMED_SHARE, offered)
+    val counted = subscriptions.filter { (kind, n) -> n > 0 && (kind == null || kind in offered) }
+    return leading(counted, AUTOMATIC_SHARE, offered)
 }
 
-private fun leading(counts: Map<FeedKind?, Int>, share: Double): FeedKind {
+private fun leading(counts: Map<FeedKind?, Int>, share: Double, offered: Set<FeedKind>): FeedKind {
     val total = counts.values.sum()
     if (total == 0) return FeedKind.DYNAMIC
-    return counts.entries.firstOrNull { (kind, n) -> kind != null && kind.types.isNotEmpty() && n.toDouble() / total >= share }?.key ?: FeedKind.DYNAMIC
+    return counts.entries.firstOrNull { (kind, n) -> kind != null && kind in offered && kind.types.isNotEmpty() && n.toDouble() / total >= share }?.key ?: FeedKind.DYNAMIC
 }
 
 /** The history entries per family for [rows], each content type mapped to its [feedKind]; the other family shares one null key. */
