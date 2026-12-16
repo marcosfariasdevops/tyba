@@ -26,12 +26,14 @@ private const val OUTPUT_LINES = 40
 
 /**
  * A [Tunnel] that runs the `wireproxy` binary (ADR 0009). [binary] finds it, [workDir] holds the config while it starts, and [resolve]
- * looks up the server's endpoint name, because the binary has no resolver configuration on Android.
+ * looks up the server's endpoint name, because the binary has no resolver configuration on Android. [logFile] is where each run's
+ * output goes ([WireproxyOutputLog]); null keeps none.
  */
 public class WireproxyTunnel(
     private val binary: () -> File?,
     private val workDir: File,
     private val resolve: (String) -> List<InetAddress>,
+    private val logFile: () -> File? = { null },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : Tunnel {
     private val lock = Mutex()
@@ -80,11 +82,15 @@ public class WireproxyTunnel(
             process = proc
             hook
             val tail = ArrayDeque<String>()
+            val output = WireproxyOutputLog(logFile())
             thread(isDaemon = true, name = "wireproxy-output") {
-                proc.inputStream.bufferedReader().forEachLine { line ->
-                    synchronized(tail) {
-                        if (tail.size == OUTPUT_LINES) tail.removeFirst()
-                        tail.addLast(line)
+                output.use { log ->
+                    proc.inputStream.bufferedReader().forEachLine { line ->
+                        synchronized(tail) {
+                            if (tail.size == OUTPUT_LINES) tail.removeFirst()
+                            tail.addLast(line)
+                        }
+                        log.line(line)
                     }
                 }
             }

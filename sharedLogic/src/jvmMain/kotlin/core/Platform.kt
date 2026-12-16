@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import androidx.room.Room
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
@@ -23,7 +24,12 @@ public val desktopDatabaseModule: Module get() = module {
 public fun desktopSyncHost(appVersion: suspend () -> String? = { null }): SyncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)
 
 /** The desktop's WireGuard client over wireproxy (ADR 0009), which looks its server up through [network]'s resolver. */
-public fun desktopTunnel(network: AppNetwork): Tunnel = WireproxyTunnel(::desktopWireproxy, File(desktopCacheDir(), "tunnel"), { network.okHttpEngine.lookupInet(it) })
+public fun desktopTunnel(network: AppNetwork): Tunnel = WireproxyTunnel(
+    ::desktopWireproxy,
+    File(desktopCacheDir(), "tunnel"),
+    { network.okHttpEngine.lookupInet(it) },
+    { CrashReports.errors?.tunnel?.toFile() },
+)
 
 // why: the Windows and macOS launchers set tyba.wireproxy, the Flatpak installs /app/bin/wireproxy, and a dev run finds it on PATH (ADR 0009)
 private fun desktopWireproxy(): File? {
