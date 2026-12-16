@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-private class FakeKeychain : Keychain {
+private class InMemoryKeychain : Keychain {
     var item: ByteArray? = null
     var readStatus: Int? = null
     var addStatus: Int = KeychainStatus.SUCCESS
@@ -39,7 +39,7 @@ class KeychainVaultTest {
     private val plain = "hunter2".encodeToByteArray()
 
     @Test fun firstUseAddsA32ByteKeyAndSealsUnderIt() = runTest {
-        val keychain = FakeKeychain()
+        val keychain = InMemoryKeychain()
         val vault = keychainVault(keychain, counting())
         val sealed = vault.seal(plain, aad)
         assertEquals(32, keychain.item?.size)
@@ -48,14 +48,14 @@ class KeychainVaultTest {
     }
 
     @Test fun aNewVaultOnTheSameItemOpensWhatTheOldSealed() = runTest {
-        val keychain = FakeKeychain()
+        val keychain = InMemoryKeychain()
         val sealed = keychainVault(keychain, counting()).seal(plain, aad)
         assertContentEquals(plain, keychainVault(keychain, counting()).open(sealed, aad))
         assertEquals(1, keychain.adds)
     }
 
     @Test fun theKeyIsReadOncePerVaultSoOnePromptServesEveryValue() = runTest {
-        val keychain = FakeKeychain()
+        val keychain = InMemoryKeychain()
         val vault = keychainVault(keychain, counting())
         repeat(3) { vault.seal(plain, aad) }
         assertEquals(1, keychain.reads)
@@ -63,7 +63,7 @@ class KeychainVaultTest {
 
     @Test fun aDeniedOrCancelledPromptIsNoStoreAndIsAskedOnceForTheRun() = runTest {
         for (status in listOf(KeychainStatus.USER_CANCELED, KeychainStatus.AUTH_FAILED, KeychainStatus.INTERACTION_NOT_ALLOWED)) {
-            val keychain = FakeKeychain().apply { readStatus = status }
+            val keychain = InMemoryKeychain().apply { readStatus = status }
             val vault = keychainVault(keychain, counting())
             repeat(3) { assertFailsWith<SecretVaultException> { vault.seal(plain, aad) } }
             assertEquals(1, keychain.reads)
@@ -72,14 +72,14 @@ class KeychainVaultTest {
     }
 
     @Test fun aDeniedAddIsAskedOnceForTheRun() = runTest {
-        val keychain = FakeKeychain().apply { addStatus = KeychainStatus.USER_CANCELED }
+        val keychain = InMemoryKeychain().apply { addStatus = KeychainStatus.USER_CANCELED }
         val vault = keychainVault(keychain, counting())
         repeat(3) { assertFailsWith<SecretVaultException> { vault.seal(plain, aad) } }
         assertEquals(1, keychain.adds)
     }
 
     @Test fun anotherFailureIsAskedAgainNextTime() = runTest {
-        val keychain = FakeKeychain().apply { readStatus = -1 }
+        val keychain = InMemoryKeychain().apply { readStatus = -1 }
         val vault = keychainVault(keychain, counting())
         assertFailsWith<SecretVaultException> { vault.seal(plain, aad) }
         keychain.readStatus = null
@@ -96,7 +96,7 @@ class KeychainVaultTest {
     }
 
     @Test fun aFailedAddIsNoStoreAndNamesTheStatus() = runTest {
-        val keychain = FakeKeychain().apply { addStatus = KeychainStatus.USER_CANCELED }
+        val keychain = InMemoryKeychain().apply { addStatus = KeychainStatus.USER_CANCELED }
         val e = assertFailsWith<SecretVaultException> { keychainVault(keychain, counting()).seal(plain, aad) }
         assertTrue(e.message.orEmpty().contains("-128"))
     }
@@ -120,7 +120,7 @@ class KeychainVaultTest {
     }
 
     @Test fun aDeletedItemIsKeyLostAndTheNextSealMakesANewKey() = runTest {
-        val keychain = FakeKeychain()
+        val keychain = InMemoryKeychain()
         val sealed = keychainVault(keychain, counting()).seal(plain, aad)
         keychain.item = null
         val after = keychainVault(keychain) { size -> ByteArray(size) { 7 } }
@@ -129,13 +129,76 @@ class KeychainVaultTest {
     }
 
     @Test fun anItemOfTheWrongSizeDoesNotSeal() = runTest {
-        val keychain = FakeKeychain().apply { item = ByteArray(5) }
+        val keychain = InMemoryKeychain().apply { item = ByteArray(5) }
         assertFailsWith<SecretVaultException> { keychainVault(keychain, counting()).seal(plain, aad) }
     }
 
     @Test fun aValueBoundToAnotherKeyDoesNotOpen() = runTest {
-        val vault = keychainVault(FakeKeychain(), counting())
+        val vault = keychainVault(InMemoryKeychain(), counting())
         val sealed = vault.seal(plain, aad)
         assertFailsWith<SecretVaultException> { vault.open(sealed, "other".encodeToByteArray()) }
+    }
+
+    @Test fun theDefaultRandomMakesA32ByteKey() = runTest {
+        val keychain = InMemoryKeychain()
+        val vault = keychainVault(keychain)
+        assertContentEquals(plain, vault.open(vault.seal(plain, aad), aad))
+        assertEquals(32, keychain.item?.size)
+    }
+
+    @Test fun theDefaultKeychainIsNoStoreWhereSecurityFrameworkIsMissing() = runTest {
+        val e = assertFailsWith<SecretVaultException> { keychainVault().seal(plain, aad) }
+        assertTrue(e.message.orEmpty().contains("not available"))
+    }
+
+    @Test fun keychainStatusValuesMatchTheSecurityFrameworkOSStatusCodes() {
+        assertEquals(0, KeychainStatus.SUCCESS)
+        assertEquals(-128, KeychainStatus.USER_CANCELED)
+        assertEquals(-25299, KeychainStatus.DUPLICATE_ITEM)
+        assertEquals(-25300, KeychainStatus.ITEM_NOT_FOUND)
+        assertEquals(-25293, KeychainStatus.AUTH_FAILED)
+        assertEquals(-25308, KeychainStatus.INTERACTION_NOT_ALLOWED)
+    }
+
+    @Test fun aDuplicateAddWhoseItemCannotBeReadIsNoStoreAndNamesTheStatus() = runTest {
+        val keychain = object : Keychain {
+            var calls = 0
+            override fun read(): KeychainRead = if (calls++ == 0) KeychainRead.NotFound else KeychainRead.NoData
+            override fun add(key: ByteArray): Int = KeychainStatus.DUPLICATE_ITEM
+        }
+        val e = assertFailsWith<SecretVaultException> { keychainVault(keychain, counting()).seal(plain, aad) }
+        assertTrue(e.message.orEmpty().contains("add failed (OSStatus ${KeychainStatus.DUPLICATE_ITEM})"))
+    }
+
+    @Test fun anAddFailureThatIsNotAUserDecisionIsRetriedAndNamesTheStatus() = runTest {
+        val keychain = InMemoryKeychain().apply { addStatus = KeychainStatus.ITEM_NOT_FOUND }
+        val vault = keychainVault(keychain, counting())
+        repeat(2) { n ->
+            val e = assertFailsWith<SecretVaultException> { vault.seal(plain, aad) }
+            assertTrue(e.message.orEmpty().contains("add failed (OSStatus ${KeychainStatus.ITEM_NOT_FOUND})"))
+            assertEquals(n + 1, keychain.adds)
+        }
+    }
+
+    @Test fun everyReadFailureStatusIsReportedAndOnlyUserDecisionsStayDenied() = runTest {
+        val decisions = listOf(KeychainStatus.USER_CANCELED, KeychainStatus.AUTH_FAILED, KeychainStatus.INTERACTION_NOT_ALLOWED)
+        val others = listOf(KeychainStatus.ITEM_NOT_FOUND, KeychainStatus.DUPLICATE_ITEM, KeychainStatus.SUCCESS, -1)
+        for (status in decisions + others) {
+            val keychain = InMemoryKeychain().apply { readStatus = status }
+            val vault = keychainVault(keychain, counting())
+            val e = assertFailsWith<SecretVaultException> { vault.seal(plain, aad) }
+            assertTrue(e.message.orEmpty().contains("read failed (OSStatus $status)"))
+            assertFailsWith<SecretVaultException> { vault.seal(plain, aad) }
+            assertEquals(if (status in decisions) 1 else 2, keychain.reads)
+        }
+    }
+
+    @Test fun theCachedKeyIsCopiedSoCallersCannotChangeIt() = runTest {
+        val stored = ByteArray(32) { 3 }
+        val keychain = InMemoryKeychain().apply { item = stored }
+        val key = KeychainKey(keychain, counting())
+        val first = key.key()
+        first[0] = 99
+        assertContentEquals(stored, key.key())
     }
 }
