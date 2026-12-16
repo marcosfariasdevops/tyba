@@ -13,9 +13,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredKinds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.resolveAutomatic
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.shown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
@@ -125,13 +129,18 @@ internal data class FeedUiState(
     val kinds: List<FeedKind> = emptyList(),
     /** The picked kind; one the offer no longer holds reads as [FeedKind.AUTOMATIC]. */
     val kind: FeedKind = FeedKind.AUTOMATIC,
-    /** The highlights row's groups; empty hides the row, which only the Automatic and Dynamic kinds show. */
+    /** What Automatic resolves to from the subscriptions; [FeedKind.DYNAMIC] while none leads. */
+    val resolved: FeedKind = FeedKind.DYNAMIC,
+    /** The highlights row's groups; empty hides the row, which only the effective Dynamic kind shows. */
     val highlights: List<HighlightGroup> = emptyList(),
     /** The picked highlight group, which limits the list to its subscriptions; null when none is picked or the row is hidden. */
     val highlight: HighlightKind? = null,
 ) {
+    /** The kind the list shows: the pick, or what Automatic resolved to. */
+    val effective: FeedKind get() = kind.shown(resolved)
+
     /** Whether a pick narrows the list; a type feed hides the saved type picks, so they do not count while it shows. */
-    val narrowed: Boolean get() = highlight != null || (if (kind.types.isEmpty()) selection else selection.copy(types = emptySet())) != FeedFilter()
+    val narrowed: Boolean get() = highlight != null || (if (effective.types.isEmpty()) selection else selection.copy(types = emptySet())) != FeedFilter()
 
     /** The selection within [choices], with its chips and toggles. */
     val scope: LibraryScope get() = selection.within(choices)
@@ -171,7 +180,7 @@ internal class FeedViewModel(
     private val offered = MutableStateFlow<ScopeChoices?>(null)
 
     // why: the picked group, by kind, since its subscriptions change with the highlights; it is the effective pick (picked in highlighted) that narrows the list
-    private val picked = MutableStateFlow(handle.get<String>(HIGHLIGHT)?.let { n -> HighlightKind.entries.firstOrNull { it.name == n } })
+    private val highlightPick = MutableStateFlow(handle.get<String>(HIGHLIGHT)?.let { n -> HighlightKind.entries.firstOrNull { it.name == n } })
     private var highlightKeys: Set<SubKey> = emptySet()
 
     // why: the pager lives as long as this ViewModel, so a return to the Feed shows its last page in the first frame (#433); after process death the saved limit makes the new one
@@ -179,26 +188,33 @@ internal class FeedViewModel(
 
     // why: the offer and the pick are read together, so a kind the feed no longer holds falls back to Automatic without overwriting the pref
     // why: it starts from the stored kind, read from the rows prefState keeps loaded, so a Feed saved on Videos filters its first page and does not open unfiltered for a frame
-    private val feedKinds = combine(prefs.pref(FeedKindPref), feed.followedTypes()) { saved, followed ->
+    // why: Automatic shows what the subscriptions resolve to, also while the switcher is hidden because one family is followed
+    // why: a fixed start gives the kind at every app start; a pick in the switcher lasts in the handle, like Library's section, and the stored kind is what LAST_USED opens on
+    private val picked = MutableStateFlow(handle.get<String>(KIND)?.let { n -> FeedKind.entries.firstOrNull { it.name == n } })
+    private val feedKinds = combine(prefs.pref(FeedKindPref), prefs.pref(FeedStartPref), picked, feed.followedTypes(), feed.subscriptionFamilies()) { stored, start, pick, followed, families ->
         val kinds = offeredKinds(followed)
-        FeedKinds(kinds, saved.takeIf { it in kinds } ?: FeedKind.AUTOMATIC)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, FeedKinds(emptyList(), prefs.prefState(FeedKindPref).value))
+        FeedKinds(kinds, startKind(stored, start, pick).takeIf { it in kinds } ?: FeedKind.AUTOMATIC, resolveAutomatic(families))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        FeedKinds(emptyList(), startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, picked.value), FeedKind.DYNAMIC),
+    )
 
-    // why: only the Automatic and Dynamic kinds show highlights, so a type feed neither reads them nor narrows by a pick; the empty start keeps the Feed
+    // why: only the Dynamic feed (picked, or what Automatic resolved to) shows highlights, so a type feed neither reads them nor narrows by a pick; the empty start keeps the Feed
     // from waiting on them, since the shares hold back while a refresh round runs
-    private val highlighted = feedKinds.map { it.kind in HIGHLIGHT_KINDS }.distinctUntilChanged()
+    private val highlighted = feedKinds.map { it.effective == FeedKind.DYNAMIC }.distinctUntilChanged()
         .flatMapLatest { on -> if (on) highlights.highlights().onStart { emit(emptyList()) } else flowOf(emptyList()) }
-        .combine(picked) { groups, pick -> Highlighted(groups, pick?.takeIf { k -> groups.any { it.kind == k } }) }
+        .combine(highlightPick) { groups, pick -> Highlighted(groups, pick?.takeIf { k -> groups.any { it.kind == k } }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), Highlighted())
 
     // why: read only while a group is picked, so the highlights are not watched for the list alone
-    private val pickedKeys = picked.flatMapLatest { pick -> if (pick == null) flowOf(emptySet()) else highlighted.map { it.keys } }.distinctUntilChanged()
+    private val pickedKeys = highlightPick.flatMapLatest { pick -> if (pick == null) flowOf(emptySet()) else highlighted.map { it.keys } }.distinctUntilChanged()
 
     init {
         pager.setFilter(narrowed(selection.value), query.trim())
         // why: a new kind or highlight pick refilters the pager while the user's own type picks stay untouched in the selection
         viewModelScope.launch {
-            combine(feedKinds.map { it.kind }.distinctUntilChanged(), pickedKeys) { _, keys -> keys }.collect { keys ->
+            combine(feedKinds.map { it.effective }.distinctUntilChanged(), pickedKeys) { _, keys -> keys }.collect { keys ->
                 highlightKeys = keys
                 pager.setFilter(narrowed(selection.value), query.trim())
             }
@@ -216,7 +232,7 @@ internal class FeedViewModel(
     private val listPart = combine(pager.items, pager.end, pager.more, feedKinds) { items, end, more, kinds ->
         // why: saved with each page so a restored process asks for as many items as were shown
         handle[LIMIT] = pager.limit
-        ListPart(items, end, more, pager.limit, kinds.kinds, kinds.kind)
+        ListPart(items, end, more, pager.limit, kinds.kinds, kinds.kind, kinds.resolved)
     }
 
     private val sourcePart = combine(groups.grouped(), groups.scopeChoices().onEach(::offer), selection) { grouped, choices, picked ->
@@ -241,7 +257,7 @@ internal class FeedViewModel(
     val uiState: StateFlow<FeedUiState> = combine(listPart, sourcePart, flagsPart, viewPart, shownPart) { l, s, f, v, shown ->
         FeedUiState(
             l.items, l.end, l.more, l.limit, s.subscriptions, s.installed, s.selection, s.choices, f.hideWatched, f.archiveOffer, f.running, f.imports, v.channel,
-            inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources, l.kinds, l.kind,
+            inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources, l.kinds, l.kind, l.resolved,
             v.highlighted.groups, v.highlighted.kind,
         )
     }.stateIn(
@@ -253,6 +269,7 @@ internal class FeedViewModel(
             density = density.value,
             statuses = status.statusesNow(),
             kind = feedKinds.value.kind,
+            resolved = feedKinds.value.resolved,
         ),
     )
 
@@ -302,15 +319,17 @@ internal class FeedViewModel(
         viewModelScope.launch { prefs.set(LayoutScreen.FEED.pref, density) }
     }
 
-    /** Stores the kind the switcher picked; the list refilters once the pref reaches the state. A highlight pick ends with the kind. */
+    /** Takes the kind the switcher picked: it lasts until the app closes, and is stored as the last used kind; the list refilters once it reaches the state. A highlight pick ends with the kind. */
     fun setKind(kind: FeedKind) {
         setHighlight(null)
+        picked.value = kind
+        handle[KIND] = kind.name
         viewModelScope.launch { prefs.set(FeedKindPref, kind) }
     }
 
     /** Limits the list to the subscriptions of the highlight group [kind], or lifts the limit when it is the picked one. */
     fun pickHighlight(kind: HighlightKind) {
-        setHighlight(kind.takeIf { it != picked.value })
+        setHighlight(kind.takeIf { it != highlightPick.value })
         pick(null)
     }
 
@@ -321,7 +340,7 @@ internal class FeedViewModel(
     }
 
     private fun setHighlight(kind: HighlightKind?) {
-        picked.value = kind
+        highlightPick.value = kind
         handle[HIGHLIGHT] = kind?.name
     }
 
@@ -379,7 +398,7 @@ internal class FeedViewModel(
     }
 
     /** [f] with its types replaced by the kind's, so a type feed narrows the list while [f] keeps the user's own picks saved. */
-    private fun narrowed(f: FeedFilter): FeedFilter = feedKinds.value.kind.types.let { types -> if (types.isEmpty()) f else f.copy(types = types) }.copy(subscriptions = highlightKeys)
+    private fun narrowed(f: FeedFilter): FeedFilter = feedKinds.value.effective.types.let { types -> if (types.isEmpty()) f else f.copy(types = types) }.copy(subscriptions = highlightKeys)
 
     private fun inspectOf(key: String?, choices: ScopeChoices?): ChipInspect? = when {
         key == null || choices == null -> null
@@ -406,9 +425,13 @@ internal class FeedViewModel(
         handle.get<List<String>>(FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
     )
 
-    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind)
+    private fun startKind(stored: FeedKind, start: FeedStart, pick: FeedKind?): FeedKind = pick ?: start.kind ?: stored
 
-    private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind)
+    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind)
+
+    private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind) {
+        val effective: FeedKind get() = kind.shown(resolved)
+    }
 
     private class SourcePart(val subscriptions: List<Subscription>, val installed: List<InstalledExtension>, val choices: ScopeChoices, val selection: FeedFilter, val grouped: GroupedSubscriptions)
 
@@ -433,10 +456,9 @@ internal class FeedViewModel(
         const val CHANNEL = "channel"
         const val INSPECT = "inspect"
         const val LIMIT = "limit"
+        const val KIND = "kind"
         const val HIGHLIGHT = "highlight"
 
-        // why: the kinds that draw the highlights row; a type feed has its own family and shows none
-        val HIGHLIGHT_KINDS = setOf(FeedKind.AUTOMATIC, FeedKind.DYNAMIC)
         const val GROUP_KEY = "g:"
         const val CATEGORY_KEY = "c:"
 

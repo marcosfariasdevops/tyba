@@ -114,6 +114,9 @@ public interface FeedRepository {
     /** The content types the feed holds now, for the kinds the Feed offers (docs/ui.md). */
     public fun followedTypes(): Flow<Set<ContentType>>
 
+    /** The subscriptions per family, for Automatic (docs/library.md): each counts once by its most common content type; null is the family of podcasts, books and audiobooks. Again whenever the feed changes. */
+    public fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>>
+
     /**
      * Fetches creator() for every subscription without an avatar or a stored description whose source supports it, at most [AVATAR_CONCURRENCY]
      * at a time; saves each avatar, description and tags as they arrive (descriptions and tags feed group rules, docs/library.md).
@@ -211,6 +214,8 @@ internal class RoomFeedRepository(
     }
 
     override fun followedTypes(): Flow<Set<ContentType>> = db.feed().observeTypes().map { it.toSet() }.distinctUntilChanged()
+
+    override fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>> = db.feed().observeTypeCounts().map(::familyCounts).distinctUntilChanged()
 
     override suspend fun fetchMissingAvatars(): Int = coroutineScope {
         val gate = Semaphore(AVATAR_CONCURRENCY)
