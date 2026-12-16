@@ -9,7 +9,7 @@ import kotlin.test.assertNull
 
 class AudienceApiTest {
     @Test fun apiVersion() {
-        assertEquals("2.1.0", API_VERSION)
+        assertEquals("2.2.0", API_VERSION)
     }
 
     @Test fun audiencesRoundTripAsLowercase() {

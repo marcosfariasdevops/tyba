@@ -183,6 +183,12 @@ public class ExtensionRuntime private constructor(
      */
     internal var onDetail: (suspend (Detail) -> Detail)? = null
 
+    /**
+     * Host text picking for [SourceCalls] (ADR 0026): the raw series header before choosing, seeded first by the host.
+     * Every runtime method that returns [Series] must pass through [pickSeries].
+     */
+    internal var onSeries: (suspend (Series) -> Series)? = null
+
     private suspend fun pickPage(page: Page<Item>): Page<Item> {
         val pick = onItems ?: return page
         if (page.items.isEmpty()) return page
@@ -198,6 +204,8 @@ public class ExtensionRuntime private constructor(
     }
 
     private suspend fun pickDetail(detail: Detail): Detail = onDetail?.invoke(detail) ?: detail
+
+    private suspend fun pickSeries(series: Series): Series = onSeries?.invoke(series) ?: series
 
     public suspend fun search(query: String, cursor: String? = null): Page<Item> = pickPage(call("search", JsonPrimitive(query), cursor.js()))
 
@@ -254,7 +262,7 @@ public class ExtensionRuntime private constructor(
     public suspend fun hasSeries(): Boolean = implements("series")
 
     /** [languages]: the reading languages for this work (docs/library.md); null keeps the runtime's. */
-    public suspend fun series(id: String, languages: List<String>? = null): Series = call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
+    public suspend fun series(id: String, languages: List<String>? = null): Series = pickSeries(call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) })
 
     /** [seriesRating] supplies the rating for unrated entries in the section. */
     public suspend fun section(
@@ -317,6 +325,12 @@ public class ExtensionRuntime private constructor(
 
     /** The item's text in [language] (API 2.1.0), or null when the bundle offers no such translation or no `localizedText`. */
     public suspend fun localizedText(itemId: String, language: String): LocalizedText? = if (hasLocalizedText()) call<LocalizedText?>("localizedText", JsonPrimitive(itemId), JsonPrimitive(language)) else null
+
+    /** Whether the bundle has `localizedSeriesText` (API 2.2.0). */
+    public suspend fun hasLocalizedSeriesText(): Boolean = implements("localizedSeriesText")
+
+    /** The series' text in [language] (API 2.2.0), or null when the bundle offers no such translation or no `localizedSeriesText`. */
+    public suspend fun localizedSeriesText(seriesId: String, language: String): LocalizedText? = if (hasLocalizedSeriesText()) call<LocalizedText?>("localizedSeriesText", JsonPrimitive(seriesId), JsonPrimitive(language)) else null
 
     public suspend fun chat(id: String): ChatEndpoint {
         val ep = call<ChatEndpoint>("chat", JsonPrimitive(id))
