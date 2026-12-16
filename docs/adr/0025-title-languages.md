@@ -20,4 +20,4 @@ A source such as YouTube translates titles and descriptions into the language it
 ## Consequences
 - A source that sends no original or no language keeps today's behaviour: the text it sends in the target language.
 - Showing originals may cost a source extra requests (YouTube's oEmbed per item), which it already makes for Original today.
-- The old `content.titlesLanguage` migrates once, only while the new rule has no stored value, so a late device cannot undo a synced choice.
+- Nothing is migrated by a write: while the new rule has no stored value, it reads as the old `content.titlesLanguage`, so no device can overwrite a synced choice.
