@@ -38,6 +38,7 @@
     <string name="feed_view">视图</string>
     <string name="feed_filter_sources_count">%1$d 个来源</string>
     <string name="feed_kind_automatic">自动</string>
+    <string name="feed_kind_automatic_as">自动 · %1$s</string>
     <string name="feed_kind_dynamic">动态</string>
     <string name="feed_kind_videos">视频</string>
     <string name="feed_kind_comics">漫画</string>

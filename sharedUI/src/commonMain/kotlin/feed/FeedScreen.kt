@@ -305,7 +305,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 filters = {
                     Column {
                         if (state.kinds.isNotEmpty()) {
-                            FeedKindSwitcher(state.kinds, state.kind, compact = !paneSizeClass(width).atLeastMedium, onPick = viewModel::setKind)
+                            FeedKindSwitcher(state.kinds, state.kind, state.resolved, compact = !paneSizeClass(width).atLeastMedium, onPick = viewModel::setKind)
                         }
                         if (subs == null) {
                             ChipBarSkeleton()
@@ -313,7 +313,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             FilterBar(
                                 filter,
                                 FeedNarrowing(sources, installed, filter.selection.sources, { viewModel.select(filter.toggleSource(it)) }, state.hideWatched, viewModel::hideWatched),
-                                state.kind,
+                                state.effective,
                                 onInspect = viewModel::inspect,
                             ) { viewModel.select(it) }
                         }
@@ -361,7 +361,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 val layout = gridLayout(density, width)
                 val feedList = StoredList.Feed(filter.selection, state.limit, searched)
                 // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
-                val shelves = state.shelves.takeIf { state.kind == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty()
+                val shelves = state.shelves.takeIf { state.effective == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty()
                 val open = shelves.firstOrNull { it.shelf == state.shelf }
                 BackHandler(enabled = open != null) { viewModel.openShelf(null) }
                 if (open != null) {

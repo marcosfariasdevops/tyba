@@ -38,6 +38,7 @@
     <string name="feed_view">Ver</string>
     <string name="feed_filter_sources_count">%1$d fontes</string>
     <string name="feed_kind_automatic">Automático</string>
+    <string name="feed_kind_automatic_as">Automático · %1$s</string>
     <string name="feed_kind_dynamic">Dinâmico</string>
     <string name="feed_kind_videos">Vídeos</string>
     <string name="feed_kind_comics">Quadrinhos</string>

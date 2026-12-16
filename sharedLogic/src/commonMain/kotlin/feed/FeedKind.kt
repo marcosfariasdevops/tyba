@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionTypeCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 
 /**
@@ -49,6 +50,31 @@ public fun offeredKinds(followed: Set<ContentType>): List<FeedKind> {
         }
     }
 }
+
+/**
+ * What a picked [FeedKind] shows: [automatic] (what Automatic resolved to) for Automatic, itself otherwise.
+ */
+public fun FeedKind.shown(automatic: FeedKind): FeedKind = if (this == FeedKind.AUTOMATIC) automatic else this
+
+// why: a share of the subscriptions, not of the items, so a few busy video channels do not outweigh followed works; 80% leaves room for a stray
+// subscription of another family without sending the Feed to Dynamic
+public const val AUTOMATIC_SHARE: Double = 0.8
+
+/**
+ * The kind Automatic resolves to for [counts], the subscriptions per family (null is the "other" family of podcasts, books and audiobooks):
+ * the media family that holds at least [AUTOMATIC_SHARE] of them, else [FeedKind.DYNAMIC], which also answers for no subscriptions.
+ * The other family counts toward the total but never resolves, since it has no feed of its own.
+ */
+public fun resolveAutomatic(counts: Map<FeedKind?, Int>): FeedKind {
+    val total = counts.values.filter { it > 0 }.sum()
+    if (total == 0) return FeedKind.DYNAMIC
+    return counts.entries.firstOrNull { (kind, n) -> kind != null && kind.types.isNotEmpty() && n.toDouble() / total >= AUTOMATIC_SHARE }?.key ?: FeedKind.DYNAMIC
+}
+
+/** The subscriptions per family for [rows]: each subscription counts once, by its most common content type, a tie going to the type of its newest item. */
+internal fun familyCounts(rows: List<SubscriptionTypeCount>): Map<FeedKind?, Int> = rows.groupBy { it.source to it.creatorId }.values
+    .map { types -> types.maxWith(compareBy<SubscriptionTypeCount> { it.items }.thenBy { it.newestMillis }).type.feedKind() }
+    .groupingBy { it }.eachCount()
 
 /** The Feed's kind on this device; its own pick, independent of the type filter, Automatic by default. */
 public val FeedKindPref: Pref<FeedKind> = enumPref("device.feed.kind", PrefScope.DEVICE, FeedKind.AUTOMATIC)
