@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_counts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_paused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_see_all
@@ -178,10 +179,13 @@ private fun WorkTile(kind: HighlightKind, work: HighlightEntry) {
         Column(Modifier.weight(1f)) {
             // why: the name is masked where the content gate blurs every new item, as the Comics card masks it
             Text(terms.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(terms.newLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                Text(terms.cadence, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            }
+            Text(
+                stringResource(Res.string.feed_highlight_counts, terms.newLabel, terms.cadence),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

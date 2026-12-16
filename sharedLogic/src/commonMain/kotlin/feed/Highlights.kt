@@ -162,7 +162,6 @@ internal class RoomFeedHighlights(
     private val gatekeeper: ContentGatekeeper,
     private val channels: ChannelRepository,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
-    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : FeedHighlights {
     override fun highlights(): Flow<List<HighlightGroup>> = groupsOf(
