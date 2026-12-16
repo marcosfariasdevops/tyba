@@ -62,7 +62,7 @@ quiet() {
         return 1
     }
 }
-if changed scripts/dev scripts/check .claude/hooks .claude/settings.json .github/workflows/cache-cleanup.yml; then
+if changed scripts/dev scripts/check scripts/release .claude/hooks .claude/settings.json .github/workflows/cache-cleanup.yml; then
     for t in scripts/dev/tests/*-test.sh; do [ -f "$t" ] && run "$(basename "$t" .sh)" quiet sh "$t"; done
 fi
 if changed scripts/ci/affected.sh scripts/ci/affected-test.sh '*.gradle.kts'; then run affected-test quiet sh scripts/ci/affected-test.sh; fi
