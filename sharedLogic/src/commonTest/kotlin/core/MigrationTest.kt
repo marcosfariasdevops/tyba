@@ -546,7 +546,7 @@ class MigrationTest {
         file.delete()
     }
 
-    @Test fun v50To51IndexesFeedItemsBySourceCreatorAndTypeAndKeepsTheRows() = runBlocking<Unit> {
+    @Test fun v50To51IndexesFeedItemsBySourceCreatorTypeAndTimesAndKeepsTheRows() = runBlocking<Unit> {
         val file = fileAt(50) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
             execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'VIDEO', 't', 'u', 0)")
@@ -556,11 +556,11 @@ class MigrationTest {
         try {
             assertEquals(listOf("i", "j"), db.feed().observe().first().map { it.itemId }.sorted())
             val columns = db.useReaderConnection { c ->
-                c.usePrepared("SELECT name FROM pragma_index_info('index_feed_items_source_creatorId_type') ORDER BY seqno") { st ->
+                c.usePrepared("SELECT name FROM pragma_index_info('index_feed_items_source_creatorId_type_publishedAtMillis_fetchedAtMillis') ORDER BY seqno") { st ->
                     buildList { while (st.step()) add(st.getText(0)) }
                 }
             }
-            assertEquals(listOf("source", "creatorId", "type"), columns)
+            assertEquals(listOf("source", "creatorId", "type", "publishedAtMillis", "fetchedAtMillis"), columns)
             val old = db.useReaderConnection { c ->
                 c.usePrepared("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'index_feed_items_source_creatorId'") { st ->
                     buildList { while (st.step()) add(st.getText(0)) }
