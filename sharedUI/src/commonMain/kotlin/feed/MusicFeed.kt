@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -46,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_continue_listening
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_more_from_artists
@@ -65,6 +67,13 @@ internal val MusicShelf.label: StringResource
         MusicShelf.CONTINUE_LISTENING -> Res.string.music_shelf_continue_listening
         MusicShelf.MORE_FROM_ARTISTS -> Res.string.music_shelf_more_from_artists
     }
+
+/** [this] with the cards the content gate hides taken out and the shelves left with none dropped, so no header is drawn over an empty row. */
+@Composable
+internal fun List<MusicShelfContent>.withoutHiddenCards(): List<MusicShelfContent> {
+    val gate = LocalContentGate.current
+    return remember(this, gate) { mapNotNull { s -> s.items.filter { gate.shows(it.source, it.contentRating) }.takeIf { it.isNotEmpty() }?.let { s.copy(items = it) } } }
+}
 
 /**
  * The Music feed's body (docs/ui.md): one shelf after another, each a title with See all over a row of square cover cards that scrolls sideways.

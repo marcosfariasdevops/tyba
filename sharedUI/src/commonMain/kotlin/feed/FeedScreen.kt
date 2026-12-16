@@ -361,7 +361,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 val layout = gridLayout(density, width)
                 val feedList = StoredList.Feed(filter.selection, state.limit, searched)
                 // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
-                val shelves = state.shelves.takeIf { state.effective == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty()
+                // why: the shelves read the page the pager has loaded, on purpose and with no paging tail, so the Feed's filters apply to them as to the grid
+                // why: cards the content gate hides are dropped here, so a shelf of only hidden cards leaves no header and all-empty shelves fall to the empty state
+                val shelves = state.shelves.takeIf { state.effective == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
                 val open = shelves.firstOrNull { it.shelf == state.shelf }
                 BackHandler(enabled = open != null) { viewModel.openShelf(null) }
                 if (open != null) {
