@@ -32,10 +32,12 @@ public fun uploadFrequency(gapMillis: Long?, family: ContentType? = null, kind: 
     if (gapMillis == null) return UploadFrequency.RARELY
     return when (family) {
         ContentType.MUSIC -> if (gapMillis <= MUSIC_RARE_AFTER_MILLIS) UploadFrequency.MONTHLY else UploadFrequency.RARELY
+
         ContentType.VIDEO, ContentType.LIVE ->
             if (kind == SubscriptionKind.SERIES) comicsFrequency(gapMillis) else videoFrequency(gapMillis)
 
         ContentType.COMIC, ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK -> comicsFrequency(gapMillis)
+
         null -> videoFrequency(gapMillis)
     }
 }
@@ -61,8 +63,7 @@ internal const val PAUSED_GAP_MULTIPLE: Long = 3
 /**
  * The content type most of [rows] have; ties go to the type of the newest item. Null when there are no rows.
  */
-internal fun <T> dominantType(rows: List<T>, type: (T) -> ContentType, items: (T) -> Int, newest: (T) -> Long): ContentType? =
-    rows.maxWithOrNull(compareBy<T> { items(it) }.thenBy { newest(it) })?.let(type)
+internal fun <T> dominantType(rows: List<T>, type: (T) -> ContentType, items: (T) -> Int, newest: (T) -> Long): ContentType? = rows.maxWithOrNull(compareBy<T> { items(it) }.thenBy { newest(it) })?.let(type)
 
 internal fun dominantType(rows: List<TypeCount>): ContentType? = dominantType(rows, { it.type }, { it.items }, { it.newestMillis })
 
@@ -99,8 +100,11 @@ internal fun contentTypeOf(name: String?): ContentType? = name?.let { n -> Conte
  */
 public fun offeredFrequencies(kind: FeedKind?, subscriptions: List<Subscription> = emptyList()): List<UploadFrequency> = when (kind) {
     FeedKind.VIDEOS -> listOf(UploadFrequency.DAILY, UploadFrequency.FEW_PER_WEEK, UploadFrequency.WEEKLY, UploadFrequency.RARELY)
+
     FeedKind.COMICS, null -> listOf(UploadFrequency.WEEKLY, UploadFrequency.BIWEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY)
+
     FeedKind.MUSIC -> listOf(UploadFrequency.MONTHLY, UploadFrequency.RARELY)
+
     FeedKind.AUTOMATIC, FeedKind.DYNAMIC -> {
         val present = subscriptions.mapTo(HashSet()) { it.frequency() }
         UploadFrequency.entries.filter { it in present }
