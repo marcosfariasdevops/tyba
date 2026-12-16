@@ -1097,7 +1097,8 @@ internal fun MediaCard(
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
 
     @Composable fun TitleRow(title: String, modifier: Modifier = Modifier) = Row(modifier) {
-        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // why: a portrait card reserves both title lines so cards in a row end at the same height; a landscape card keeps its one-line minimum
+        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (portrait) 2 else 1, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
         if (!compact) {
             Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
