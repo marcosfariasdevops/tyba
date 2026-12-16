@@ -37,6 +37,37 @@ class TitleLanguagesApiTest {
         assertEquals(emptyList(), detail.textLanguages)
     }
 
+    @Test fun seriesDecodesOriginalAndDisplayedTextMetadata() {
+        val series = Json.decodeFromString(
+            Series.serializer(),
+            """{
+                "id": "s", "title": "Translated series title", "url": "u", "languages": ["ja"],
+                "originalTitle": "Original series title", "originalLanguage": "en-GB", "textLanguage": "pt-BR",
+                "originalDescription": "Original series description", "textLanguages": ["pt-BR", "en", "es-419"]
+            }""",
+        )
+        assertEquals("Translated series title", series.title)
+        assertEquals(listOf("ja"), series.languages)
+        assertEquals("Original series title", series.originalTitle)
+        assertEquals("en-GB", series.originalLanguage)
+        assertEquals("pt-BR", series.textLanguage)
+        assertEquals("Original series description", series.originalDescription)
+        assertEquals(listOf("pt-BR", "en", "es-419"), series.textLanguages)
+    }
+
+    @Test fun anOlderSeriesCanOmitAllTextMetadata() {
+        val series = Json.decodeFromString(
+            Series.serializer(),
+            """{"id":"s","title":"T","url":"u","seasons":[{"id":"season-1","title":"Season 1"}]}""",
+        )
+        assertEquals(listOf("season-1"), series.sections.map { it.id })
+        assertNull(series.originalTitle)
+        assertNull(series.originalLanguage)
+        assertNull(series.textLanguage)
+        assertNull(series.originalDescription)
+        assertEquals(emptyList(), series.textLanguages)
+    }
+
     @Test fun localizedTextDecodesWithAndWithoutADescription() {
         val serializer = LocalizedText.serializer()
         assertEquals(LocalizedText("Title", "Description"), Json.decodeFromString(serializer, """{"title":"Title","description":"Description"}"""))
