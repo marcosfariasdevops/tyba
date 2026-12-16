@@ -1,16 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiParameterTypes
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
 import org.koin.core.annotation.KoinExperimentalAPI
+import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.koin.test.verify.verify
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 /** The desktop's platform module declares every type the shared modules take from it (ADR 0002), checked without opening anything. */
 class DesktopModuleTest {
@@ -18,7 +23,7 @@ class DesktopModuleTest {
     @OptIn(KoinExperimentalAPI::class)
     @Test
     fun thePlatformModuleCompletesTheSharedOnes() {
-        module { includes(listOf(desktopModule(CoroutineScope(EmptyCoroutineContext), { "test" }) { null }) + sharedLogicModules + uiModule) }.verify(
+        module { includes(listOf(desktopModule(CoroutineScope(EmptyCoroutineContext), { "test" }, vault = { null }) { null }) + sharedLogicModules + uiModule) }.verify(
             // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (AppNetwork.httpClient
             // picks it), DesktopPlayerPlatform's window (the `() -> WindowState?` main hands desktopModule) and TrackerConfig's clients
             // (from the build's ids) and loopback (the literal true). DownloadManager,
@@ -26,5 +31,14 @@ class DesktopModuleTest {
             // uiParameterTypes are what the shared destinations pass to Koin.
             extraTypes = listOf(HttpClientEngine::class, Function0::class, TrackerClient::class, Boolean::class) + uiParameterTypes,
         )
+    }
+
+    @Test
+    fun theVaultIsBoundOnlyWhereThePlatformHasOne() {
+        val vault = FakeSecretVault()
+        val bound = koinApplication { modules(desktopModule(CoroutineScope(EmptyCoroutineContext), { "test" }, vault = { vault }) { null }) }.koin
+        assertSame(vault, bound.get<SecretVault>())
+        val none = koinApplication { modules(desktopModule(CoroutineScope(EmptyCoroutineContext), { "test" }, vault = { null }) { null }) }.koin
+        assertNull(none.getOrNull<SecretVault>())
     }
 }

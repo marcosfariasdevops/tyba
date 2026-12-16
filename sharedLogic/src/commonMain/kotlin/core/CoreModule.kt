@@ -110,7 +110,7 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { WebViewProxies(get(), get()) }
     // why: one queue for the extensions' store and WebView session writes, shared by the repository and the runtimes it opens
     single { StoreWrites(get(BackgroundScope)) }
-    single { PrefStore(get(), get(BackgroundScope)) }
+    single { PrefStore(get(), get(BackgroundScope), getOrNull()) }
     single { DeviceState() }
     single { NetworkPolicy(get(), get(), get(), get(Clock), get()) }
 }

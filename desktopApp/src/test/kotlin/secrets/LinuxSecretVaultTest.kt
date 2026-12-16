@@ -1,0 +1,113 @@
+package io.gitlab.marcosfariasdev.tyba.desktop.secrets
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import java.util.Base64
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+
+/** A keyring holding at most the one vault key item; [locked] keeps it from being read, as a locked collection whose prompt was dismissed. */
+private class FakeKeyring(var item: String? = null) : Keyring {
+    var locked = false
+    var failing = false
+    var lookups = 0
+    var stores = 0
+
+    override fun lookup(): String? {
+        lookups++
+        if (failing) throw SecretVaultException("no reply")
+        return item.takeUnless { locked }
+    }
+
+    override fun exists(): Boolean = item != null
+
+    override fun store(text: String) {
+        if (failing) throw SecretVaultException("no reply")
+        stores++
+        item = text
+    }
+}
+
+private val AAD = "device.net.proxy.password".encodeToByteArray()
+
+/** The Linux vault: one AES-256 key kept as one keyring item, read once per run, never overwritten. */
+class LinuxSecretVaultTest {
+    @Test fun theFirstSealMakesTheKeyAndStoresItOnce() = runTest {
+        val keyring = FakeKeyring()
+        val vault = keyringVault(keyring, Dispatchers.Unconfined)
+        val sealed = vault.seal("hunter2".encodeToByteArray(), AAD)
+        vault.seal("other".encodeToByteArray(), AAD)
+        assertEquals(1, keyring.stores)
+        assertEquals(1, keyring.lookups, "the key is read once, so a locked collection prompts once")
+        assertEquals(32, Base64.getDecoder().decode(assertNotNull(keyring.item)).size)
+        assertContentEquals("hunter2".encodeToByteArray(), vault.open(sealed, AAD))
+    }
+
+    @Test fun anotherRunOpensWithTheStoredKey() = runTest {
+        val keyring = FakeKeyring()
+        val sealed = keyringVault(keyring, Dispatchers.Unconfined).seal("hunter2".encodeToByteArray(), AAD)
+        val next = keyringVault(keyring, Dispatchers.Unconfined)
+        assertContentEquals("hunter2".encodeToByteArray(), next.open(sealed, AAD))
+        assertEquals(1, keyring.stores, "the stored key is reused, not replaced")
+    }
+
+    @Test fun aLockedKeyIsNeverOverwrittenAndPromptsOnce() = runTest {
+        val first = FakeKeyring()
+        val sealed = keyringVault(first, Dispatchers.Unconfined).seal("hunter2".encodeToByteArray(), AAD)
+        val keyring = FakeKeyring(first.item).apply { locked = true }
+        val vault = keyringVault(keyring, Dispatchers.Unconfined)
+        assertFailsWith<SecretVaultException> { vault.open(sealed, AAD) }
+        assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
+        assertEquals(0, keyring.stores)
+        assertEquals(first.item, keyring.item)
+        assertEquals(1, keyring.lookups, "a dismissed prompt is not shown again this run")
+    }
+
+    @Test fun aStoreThatFailsIsNotAskedAgainThisRun() = runTest {
+        val keyring = FakeKeyring().apply { failing = true }
+        val vault = keyringVault(keyring, Dispatchers.Unconfined)
+        assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
+        keyring.failing = false
+        assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
+        assertEquals(1, keyring.lookups, "a failed store (a dismissed prompt, a service that does not start) is not asked again this run")
+        val next = keyringVault(keyring, Dispatchers.Unconfined)
+        val sealed = next.seal("x".encodeToByteArray(), AAD)
+        assertContentEquals("x".encodeToByteArray(), next.open(sealed, AAD))
+    }
+
+    @Test fun anItemThatIsNotAKeyFails() = runTest {
+        val vault = keyringVault(FakeKeyring("not a key"), Dispatchers.Unconfined)
+        assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
+        val short = keyringVault(FakeKeyring(Base64.getEncoder().encodeToString(ByteArray(16))), Dispatchers.Unconfined)
+        assertFailsWith<SecretVaultException> { short.seal("x".encodeToByteArray(), AAD) }
+    }
+
+    @Test fun noStoreOnTheBusMeansNoVault() {
+        assertNull(linuxSecretVault(inFlatpak = false, storeOnBus = { false }, keyring = { FakeKeyring() }))
+        assertNull(linuxSecretVault(inFlatpak = true, storeOnBus = { false }, keyring = { FakeKeyring() }))
+    }
+
+    @Test fun noLibsecretMeansNoVault() {
+        assertNull(linuxSecretVault(inFlatpak = false, storeOnBus = { true }, keyring = { null }))
+    }
+
+    @Test fun theFlatpakAsksThePortalAndTheHostAsksTheSecretService() {
+        val asked = mutableListOf<Boolean>()
+        assertNotNull(linuxSecretVault(inFlatpak = true, storeOnBus = { asked.add(it) }, keyring = { FakeKeyring() }))
+        assertNotNull(linuxSecretVault(inFlatpak = false, storeOnBus = { asked.add(it) }, keyring = { FakeKeyring() }))
+        assertEquals(listOf(true, false), asked)
+    }
+
+    @Test fun onlyLinuxHasAVaultForNow() {
+        val linux = keyringVault(FakeKeyring())
+        assertSame(linux, desktopSecretVault("Linux") { linux })
+        assertNull(desktopSecretVault("Mac OS X") { error("not Linux") })
+        assertNull(desktopSecretVault("Windows 11") { error("not Linux") })
+    }
+}
