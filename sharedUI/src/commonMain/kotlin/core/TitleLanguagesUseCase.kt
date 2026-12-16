@@ -40,10 +40,7 @@ internal data class TitleLanguageState(
     val loading: Boolean = false,
     val failure: String? = null,
     val loadedLanguage: String? = null,
-) {
-    /** The failed language to notify ([failure]), named as the failure notice. */
-    val notice: String? get() = failure
-}
+)
 
 /** The key a title language pick is stored under for [source] and [itemId]. */
 internal fun titleLanguageKey(source: String, itemId: String): String = "$source\u0000$itemId"
@@ -123,21 +120,16 @@ internal class TitleLanguagesUseCase(
             if (item.originalTitle != null || originalDescription != null) {
                 val original = LocalizedText(item.originalTitle ?: item.title, originalDescription ?: entry.detail?.description)
                 rememberKnown(key, language)
-                titles.getOrPut(key) { MutableStateFlow(null) }.value = original.title
                 return original
             }
         }
         if (item != null && sameLanguageTag(language, item.textLanguage)) {
             val sent = LocalizedText(item.title, entry.detail?.description)
             rememberKnown(key, language)
-            titles.getOrPut(key) { MutableStateFlow(null) }.value = sent.title
             return sent
         }
         val result = fetcher.fetch(source, itemId, language)
-        if (result != null) {
-            rememberKnown(key, language)
-            titles.getOrPut(key) { MutableStateFlow(null) }.value = result.title
-        }
+        if (result != null) rememberKnown(key, language)
         return result
     }
 
@@ -170,12 +162,13 @@ internal class TitleLanguagesUseCase(
 
     /**
      * Picks [language] for [key] and loads its text into [state], keeping the old text while a variant loads or when the language has
-     * none. A null answer sets [TitleLanguageState.failure] to [language] and restores the pick before it, leaving the text unchanged.
+     * none. A null answer sets [TitleLanguageState.failure] to [language] and restores the pick before it, leaving the text unchanged. A
+     * pick whose text is not loaded yet (a card's [pickTitle]) loads it.
      */
     suspend fun select(key: String, language: String) {
         val flow = stateFlow(key)
         val before = flow.value
-        if (language.equals(before.pick, ignoreCase = true)) return
+        if (language.equals(before.pick, ignoreCase = true) && (before.loading || language.equals(before.loadedLanguage, ignoreCase = true))) return
         val fallback = before.pick
         flow.value = before.copy(pick = language, loading = true, failure = null)
         picks.getOrPut(key) { MutableStateFlow(null) }.value = language
@@ -199,10 +192,14 @@ internal class TitleLanguagesUseCase(
         if (result != null) {
             flow.value = flow.value.copy(pick = language, text = result, loadedLanguage = language, failure = null)
             picks.getOrPut(key) { MutableStateFlow(null) }.value = language
+            // why: set only for the pick that still holds, so a slow fetch overtaken by a later pick leaves the card on the later title
+            titles.getOrPut(key) { MutableStateFlow(null) }.value = result.title
         } else {
             val back = fallback?.takeIf { !it.equals(language, ignoreCase = true) }
             flow.value = flow.value.copy(pick = back, failure = language)
             picks.getOrPut(key) { MutableStateFlow(null) }.value = back
+            // why: with no pick left the card goes back to the item's own title, in step with the page
+            if (back == null) titles.getOrPut(key) { MutableStateFlow(null) }.value = null
         }
     }
 
@@ -223,7 +220,8 @@ internal class TitleLanguagesUseCase(
                 now.copy(pick = null, loading = false, text = null, failure = null, loadedLanguage = null)
             }
 
-            else -> now.copy(pick = language, failure = null)
+            // why: a load for another language still running would keep the spinner and block the page from loading this pick
+            else -> now.copy(pick = language, loading = false, failure = null)
         }
     }
 

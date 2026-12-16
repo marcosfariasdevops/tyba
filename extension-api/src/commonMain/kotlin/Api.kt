@@ -212,6 +212,17 @@ public object ContentTypeSerializer : KSerializer<ContentType> {
     override fun deserialize(decoder: Decoder): ContentType = decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentType.VIDEO }
 }
 
+/** What kind of music release an [Item] is (API 2.1.0): a full album, an EP, a single or one track. Serialized lowercase (`album`, `ep`, `single`, `track`). */
+// why: a newer extension's release kind must not fail a whole page on an older host, so an unknown one reads as TRACK
+@Serializable(with = ReleaseKindSerializer::class)
+public enum class ReleaseKind { ALBUM, EP, SINGLE, TRACK }
+
+public object ReleaseKindSerializer : KSerializer<ReleaseKind> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ReleaseKind", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: ReleaseKind): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): ReleaseKind = decoder.decodeString().let { s -> ReleaseKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ReleaseKind.TRACK }
+}
+
 // why: an unknown kind from a newer extension must not fail the detail on an older host
 @Serializable(with = PartsKindSerializer::class)
 public enum class PartsKind { PARTS, EPISODES }
@@ -445,6 +456,8 @@ public data class Item(
     val originalLanguage: String? = null,
     /** The BCP 47 tag of [title] as sent by the source (API 2.1.0). */
     val textLanguage: String? = null,
+    /** The optional release kind for [ContentType.MUSIC] items, since API 2.1.0. */
+    val releaseKind: ReleaseKind? = null,
 )
 
 @Serializable

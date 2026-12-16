@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AnimationsPref
@@ -141,6 +142,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_brows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_downloads
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_feed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_feed_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_groups
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_history
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_playlist
@@ -274,6 +276,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_search_key
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_start
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_start_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_search_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_brightness
@@ -676,10 +680,12 @@ internal class Setting private constructor(
         val appearancePalette = add(SettingsSection.THEME, Res.string.appearance_palette, Res.string.appearance_palette_hint, pref = ThemePalettePref)
         val appearanceMode = add(SettingsSection.THEME, Res.string.appearance_mode, pref = ThemeModePref)
         val appearanceInterface = add(SettingsSection.LAYOUT, Res.string.appearance_interface, Res.string.appearance_interface_hint, pref = UiLayoutPref)
+        val feedStart = add(SettingsSection.FEED, Res.string.feed_start, Res.string.feed_start_hint, pref = FeedStartPref)
         val libraryStart = add(SettingsSection.LAYOUT, Res.string.library_start, Res.string.library_start_hint, pref = StartSectionPref)
         val closeMinimizes = add(SettingsSection.LAYOUT, Res.string.close_minimizes, searchOnly = Res.string.close_minimizes_hint, pref = CloseMinimizesPref, desktopOnly = true)
         val seriesEpisodesPerGroup = add(SettingsSection.LAYOUT, Res.string.series_season_per_group, Res.string.series_season_per_group_hint, pref = EpisodeBlockPref)
         val appearanceScreenFeed = add(SettingsSection.LAYOUT, Res.string.appearance_screen_feed, searchOnly = Res.string.appearance_layout_hint)
+        val appearanceScreenFeedComics = add(SettingsSection.LAYOUT, Res.string.appearance_screen_feed_comics, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenHistory = add(SettingsSection.LAYOUT, Res.string.appearance_screen_history, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenDownloads = add(SettingsSection.LAYOUT, Res.string.appearance_screen_downloads, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenBrowse = add(SettingsSection.LAYOUT, Res.string.appearance_screen_browse, searchOnly = Res.string.appearance_layout_hint)

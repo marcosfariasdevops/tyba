@@ -177,14 +177,16 @@ public class TitlesReload internal constructor(
     /**
      * Records that [source] runs with [language] (the `<resolved rule>|<kept list>` value from [languages]). A change from the value seen
      * before marks what is stored for [source] as stale ([titlesStaleBeforePref]), tells [changed] and queues its subscriptions. The first
-     * look only records it: what is stored was fetched with it as far as this device knows. An old stored value has no `|`, so an upgrade
-     * causes one reload.
+     * look only records it: what is stored was fetched with it as far as this device knows. A value stored before the read list joined it
+     * has no `|`; with the same rule it counts as seen, so an upgrade reloads nothing.
      */
     internal suspend fun noteLanguage(source: String, language: String) {
         val seen = prefs.prefValue(titlesSeenLanguagePref(source))
         if (seen == language) return
         prefs.set(titlesSeenLanguagePref(source), language)
         if (seen.isEmpty()) return
+        // why: no source sends anything for the read list before it is set, so text fetched under the same rule is still right
+        if ('|' !in seen && seen == language.substringBefore('|')) return
         prefs.set(titlesStaleBeforePref(source), clock())
         changes.tryEmit(source)
         queueStale(source)

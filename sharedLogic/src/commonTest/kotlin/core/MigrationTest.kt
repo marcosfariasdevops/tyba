@@ -1,10 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import androidx.room.Room
+import androidx.room.useReaderConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
@@ -46,6 +48,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
@@ -532,8 +535,8 @@ class MigrationTest {
         file.delete()
     }
 
-    @Test fun v49To50AddsTextVariantsAndKeepsData() = runBlocking<Unit> {
-        val file = fileAt(49) {
+    @Test fun v51To52AddsTextVariantsAndKeepsData() = runBlocking<Unit> {
+        val file = fileAt(51) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
@@ -555,5 +558,49 @@ class MigrationTest {
         assertEquals(emptyList(), item.thumbnailVariants)
         db.close()
         file.delete()
+    }
+
+    @Test fun v50To51IndexesFeedItemsBySourceCreatorTypeAndTimesAndKeepsTheRows() = runBlocking<Unit> {
+        val file = fileAt(50) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'VIDEO', 't', 'u', 0)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'j', 'c', 'C', 'MUSIC', 't', 'u', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            assertEquals(listOf("i", "j"), db.feed().observe().first().map { it.itemId }.sorted())
+            val columns = db.useReaderConnection { c ->
+                c.usePrepared("SELECT name FROM pragma_index_info('index_feed_items_source_creatorId_type_publishedAtMillis_fetchedAtMillis') ORDER BY seqno") { st ->
+                    buildList { while (st.step()) add(st.getText(0)) }
+                }
+            }
+            assertEquals(listOf("source", "creatorId", "type", "publishedAtMillis", "fetchedAtMillis"), columns)
+            val old = db.useReaderConnection { c ->
+                c.usePrepared("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'index_feed_items_source_creatorId'") { st ->
+                    buildList { while (st.step()) add(st.getText(0)) }
+                }
+            }
+            assertEquals(emptyList(), old)
+        } finally {
+            db.close()
+            file.delete()
+        }
+    }
+
+    @Test fun v49To50AddsAReleaseKindThatRoundTrips() = runBlocking<Unit> {
+        val file = fileAt(49) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'MUSIC', 't', 'u', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            val item = db.feed().observe().first().single()
+            assertNull(item.releaseKind)
+            db.feed().upsertAll(listOf(item.copy(releaseKind = ReleaseKind.ALBUM)))
+            assertEquals(ReleaseKind.ALBUM, db.feed().observe().first().single().releaseKind)
+        } finally {
+            db.close()
+            file.delete()
+        }
     }
 }

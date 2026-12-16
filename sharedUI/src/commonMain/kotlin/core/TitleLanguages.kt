@@ -117,6 +117,11 @@ internal fun rememberTitleLanguage(
     LaunchedEffect(actions, source, itemId, item, kept) {
         if (actions != null && item != null) actions.refresh(source, itemId, kept)
     }
+    // why: a card's Show original or Show translation sets the pick without its text, so the page loads it
+    LaunchedEffect(actions, itemKey, item, state.pick, state.loadedLanguage, state.loading) {
+        val pick = state.pick
+        if (actions != null && item != null && pick != null && !state.loading && !pick.equals(state.loadedLanguage, ignoreCase = true)) actions.select(itemKey, pick)
+    }
     LaunchedEffect(actions, itemKey, state.failure) {
         val failed = state.failure ?: return@LaunchedEffect
         notices.show(getString(Res.string.title_language_unavailable, languageName(failed)))

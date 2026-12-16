@@ -102,6 +102,8 @@ internal fun SectionContent(model: SettingsModel, section: SettingsSection, show
 
         SettingsSection.SUBSCRIPTIONS -> SubscriptionsSection(model, shown)
 
+        SettingsSection.FEED -> FeedSection(model, shown)
+
         SettingsSection.NOTIFICATIONS -> NotificationsSection(model, shown)
 
         SettingsSection.UPDATES_SMART -> SmartUpdatesSection(model, shown)

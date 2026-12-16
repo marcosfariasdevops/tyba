@@ -2,17 +2,22 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.screenshots
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -22,16 +27,27 @@ import coil3.annotation.DelicateCoilApi
 import coil3.request.ImageRequest
 import com.github.takahirom.roborazzi.RoborazziOptions
 import io.github.takahirom.roborazzi.captureRoboImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_comics
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_music
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_list
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
@@ -50,6 +66,9 @@ import java.nio.file.Files
 import kotlin.test.Test
 
 private const val NOW = 1_760_000_000_000L
+
+// why: the showcase's source, and just refreshed (these chapters come hours apart, so an older stamp would make the startup refresh find them due) and no "needs an extension" notice shows over the comics shots
+private const val COMICS_SOURCE = "fake-tube"
 
 private enum class Width(val label: String, val dp: Int, val height: Int, val desktop: Boolean) {
     COMPACT("compact", 411, 891, false),
@@ -105,16 +124,18 @@ class ScreenshotTest {
         check(same >= 8) { "the screen $what never stopped changing" }
     }
 
-    private fun shot(width: Width, dark: Boolean, name: String, steps: ComposeUiTest.() -> Unit = {}) {
+    private fun shot(width: Width, dark: Boolean, name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, dp: Int = width.dp, steps: ComposeUiTest.() -> Unit = {}) {
         val thumbs = Thumbs(File(work, "thumbs"))
         val showcase = Showcase(thumbs, now = NOW)
-        val fixture = testFixture(testDatabase()) { d, _ -> TestGraph(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
+        val db = testDatabase()
+        val fixture = testFixture(db) { d, _ -> TestGraph(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
         runBlocking {
             fixture.seed(showcase.subscriptions + showcase.feed + showcase.playlists + showcase.history)
+            seedMore(fixture.graph, thumbs)
             fixture.graph.prefs.set(ThemePalettePref, ThemePalette.TYBA)
             fixture.graph.prefs.set(ThemeModePref, if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
         }
-        runDesktopComposeUiTest(width.dp, width.height) {
+        runDesktopComposeUiTest(dp, width.height) {
             val graph: TestGraph = fixture.graph
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f)) {
@@ -131,9 +152,80 @@ class ScreenshotTest {
         runBlocking { fixture.close() }
     }
 
-    private fun every(name: String, steps: ComposeUiTest.() -> Unit = {}) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, steps) } }
+    private fun every(name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit = {}) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, seedMore, steps = steps) } }
+
+    // why: the showcase feed holds no comics (its comics sit in History and Downloads), so these shots follow three series with a read and unread chapters each; the other screens keep the showcase as it is
+    private suspend fun seedComics(graph: TestGraph, thumbs: Thumbs) {
+        val db = graph.db
+        val series = listOf(Triple("cm1", "Fixture Comic", 5), Triple("cm2", "Fixture Webtoon", 3), Triple("cm3", "Night Shift", 1))
+        series.forEach { (id, name, cover) -> db.subscriptions().upsert(Subscription(COMICS_SOURCE, id, name, avatar = thumbs.thumb(cover), addedAtMillis = NOW - 30 * 3_600_000L, lastRefreshMillis = NOW, kind = SubscriptionKind.SERIES)) }
+        val chapters = series.flatMapIndexed { s, (id, name, cover) ->
+            (1..4 + s).map { n ->
+                val at = NOW - ((s * 7 + (5 - n)) * 3L + 1) * 3_600_000L
+                FeedItem(
+                    COMICS_SOURCE, "$id-c$n", id, name, ContentType.COMIC, "Chapter $n", "https://fake-tube.example.com/comic/$id/$n",
+                    thumbnail = thumbs.thumb(cover), publishedAtMillis = at, fetchedAtMillis = at, entry = EntryRef(id, name, "v1", 1, n.toDouble()),
+                )
+            }
+        }
+        db.feed().upsertAll(chapters)
+        // why: the first chapters of each series are read to the end (one, two and three of them), so the cards count and continue from the rest
+        chapters.filter { it.entry?.number?.let { n -> n <= 1 + (it.creatorId.last() - '1') } == true }.forEach { graph.history.recordProgress(it.toPlayItem(), 24, 24, live = false) }
+    }
+
+    // why: the showcase's music items carry no release kind, so this shot gives them one (the other screens keep the showcase as it is)
+    private suspend fun seedMusic(graph: TestGraph, thumbs: Thumbs) {
+        val kinds = listOf(ReleaseKind.ALBUM, ReleaseKind.SINGLE, ReleaseKind.TRACK, ReleaseKind.EP)
+        graph.db.feed().upsertAll(Showcase(thumbs, now = NOW).items.filter { it.type == ContentType.MUSIC }.mapIndexed { n, it -> it.copy(releaseKind = kinds[n % kinds.size]) })
+    }
 
     @Test fun feed() = every("feed")
+
+    @Test fun feedComics() = every("feed-comics", seedMore = ::seedComics) { open(s(Res.string.feed_kind_comics), description = true) }
+
+    @Test fun feedComicsList() = every("feed-comics-list", seedMore = ::seedComics) {
+        open(s(Res.string.feed_kind_comics), description = true)
+        open(s(Res.string.feed_view), description = true)
+        open(s(Res.string.layout_list))
+        // why: the View options stay open over the list until dismissed; a click on the corner outside the sheet and the menu closes either
+        onAllNodes(isRoot()).onLast().performMouseInput { click(Offset(2f, 2f)) }
+        waitForIdle()
+    }
+
+    @Test fun feedMusic() = every("feed-music", seedMore = ::seedMusic) { open(s(Res.string.feed_kind_music), description = true) }
+
+    // why: the Feed's highlights row (docs/ui.md) needs drowned subscriptions, and the start-up round rewrites every upload gap from the items, so each channel
+    // here has items at the cadence its gap says: two hourly channels bury a weekly one, and a comic series is drowned by its volume alone
+    private suspend fun seedDrowned(graph: TestGraph, thumbs: Thumbs) {
+        val db = graph.db
+        val hour = 3_600_000L
+        val day = 24 * hour
+        fun item(creator: String, name: String, type: ContentType, n: Int, at: Long, thumb: String) = FeedItem("fake-tube", "$creator-$n", creator, name, type, "$name $n", "https://example.com/fake-tube/$creator/$n", thumb, publishedAtMillis = at, fetchedAtMillis = at)
+        db.subscriptions().insertIgnore(
+            listOf(
+                Subscription("fake-tube", "hl-busy-1", "Daily Build Log", addedAtMillis = NOW - 30 * day, lastRefreshMillis = NOW - hour, uploadGapMillis = hour),
+                Subscription("fake-tube", "hl-busy-2", "Hourly Shorts Digest", addedAtMillis = NOW - 30 * day, lastRefreshMillis = NOW - hour, uploadGapMillis = hour),
+                Subscription("fake-tube", "hl-weekly", "Weekly Workshop", addedAtMillis = NOW - 30 * day, lastRefreshMillis = NOW - hour, uploadGapMillis = 7 * day),
+                Subscription("fake-tube", "hl-comic", "Lantern Street", addedAtMillis = NOW - 30 * day, lastRefreshMillis = NOW - hour, uploadGapMillis = 30 * day, kind = SubscriptionKind.SERIES),
+            ),
+        )
+        db.feed().upsertAll(
+            (0 until 24).flatMap { h -> listOf(item("hl-busy-1", "Daily Build Log", ContentType.VIDEO, h, NOW - (h + 1) * hour, thumbs.thumb(h)), item("hl-busy-2", "Hourly Shorts Digest", ContentType.VIDEO, h, NOW - (h + 1) * hour, thumbs.thumb(h + 3))) } +
+                (0 until 4).map { k -> item("hl-weekly", "Weekly Workshop", ContentType.VIDEO, k, NOW - 2 * day - k * 7 * day, thumbs.thumb(k + 1)) } +
+                (0 until 3).map { k -> item("hl-comic", "Lantern Street", ContentType.COMIC, k, NOW - 3 * day - k * 30 * day, thumbs.thumb(k + 4)) },
+        )
+    }
+
+    @Test fun feedHighlights() = Width.entries.forEach { w ->
+        listOf(false, true).forEach { dark ->
+            // why: the medium shots are 840 dp wide, which is already the expanded width class, so the medium shot here is 700 dp, inside the medium class
+            shot(w, dark, "feed-highlights", ::seedDrowned, if (w == Width.MEDIUM) 700 else w.dp) {
+                // why: the row (below expanded) or the pane (expanded) waits for the start-up round to end and for the unseen items to be read
+                val surface = if (w == Width.EXPANDED) "feed-highlights-pane" else "feed-highlights"
+                waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(surface).fetchSemanticsNodes().isNotEmpty() }
+            }
+        }
+    }
 
     @Test fun library() = every("library") { open(s(Res.string.nav_library)) }
 
