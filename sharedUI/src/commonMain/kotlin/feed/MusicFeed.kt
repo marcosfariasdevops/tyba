@@ -80,12 +80,12 @@ private val QUICK_PICK_WIDTH = 300.dp
 private val QUICK_PICK_HEIGHT = 64.dp
 private const val QUICK_PICK_ROWS = 4
 
-// why: a grid holding fewer picks than four rows takes only the rows it fills, so no empty band sits above the next shelf
-
 /** The rows the Quick picks grid takes for [picks]: one per pick, at least one and at most four. */
 internal fun quickPickRows(picks: Int): Int = picks.coerceIn(1, QUICK_PICK_ROWS)
 
+// why: a grid holding fewer picks than four rows takes only the rows it fills, so no empty band sits above the next shelf
 private fun quickPickGridHeight(rows: Int) = QUICK_PICK_HEIGHT * rows + Spacing.xs * (rows - 1)
+
 private val ARTIST_AVATAR = 96.dp
 private val ARTIST_WIDTH = 112.dp
 
