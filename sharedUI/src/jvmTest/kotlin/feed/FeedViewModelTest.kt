@@ -151,6 +151,17 @@ class FeedViewModelTest {
         assertEquals(FeedKind.AUTOMATIC, graph.prefs.pref(FeedKindPref).first())
     }
 
+    @Test fun aTypeFeedDoesNotCountTheHiddenTypePicksAsNarrowing() = runTest {
+        seed(item("a", "A video", 1), item("c", "A podcast", 3, ContentType.PODCAST))
+        val vm = viewModel(SavedStateHandle(mapOf("types" to arrayListOf("PODCAST"))))
+        vm.uiState.first { FeedKind.VIDEOS in it.kinds }
+        assertTrue(vm.uiState.first { it.kind == FeedKind.AUTOMATIC }.narrowed)
+
+        vm.setKind(FeedKind.VIDEOS)
+
+        assertFalse(vm.uiState.first { it.kind == FeedKind.VIDEOS }.narrowed)
+    }
+
     @Test fun anUnavailableSavedKindFallsBackWithoutChangingThePref() = runTest {
         seed(item("a", "A video", 1), item("b", "A comic", 2, ContentType.COMIC))
         graph.prefs.set(FeedKindPref, FeedKind.VIDEOS)
