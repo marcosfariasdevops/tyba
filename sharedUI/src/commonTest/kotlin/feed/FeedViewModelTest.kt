@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -26,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
@@ -638,6 +640,23 @@ class FeedViewModelTest : UiTest() {
         graph.history.markWatched(chapter("a1", "w1", 10, 1.0).toPlayItem())
         val state = vm.uiState.first { it.works.singleOrNull()?.unread == 1 }
         assertEquals("a2", state.works.single().next.itemId)
+    }
+
+    @Test fun theComicsKindOffersNoVideoCategory() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0))
+        graph.prefs.set(VideoCategoriesPref, true)
+        db.itemCategories().putAll(listOf(ItemCategory("rss", "v", "Gaming"), ItemCategory("rss", "a1", "Story")))
+        val vm = viewModel()
+
+        val comics = vm.uiState.first { it.kind == FeedKind.COMICS && it.choices != null && it.items?.isNotEmpty() == true }
+
+        assertEquals(listOf("Story"), comics.choices?.categories)
+        assertFalse("Gaming" in comics.choices?.categories.orEmpty())
+
+        vm.setKind(FeedKind.VIDEOS)
+
+        val videos = vm.uiState.first { it.kind == FeedKind.VIDEOS && it.choices?.categories == listOf("Gaming") }
+        assertFalse("Story" in videos.choices?.categories.orEmpty())
     }
 
     @Test fun theListFilterOfATypeFeedHoldsTheKindsTypesAndKeepsTheSavedPicksApart() = runTest {

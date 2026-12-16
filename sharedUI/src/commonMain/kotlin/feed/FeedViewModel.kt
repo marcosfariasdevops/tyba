@@ -287,7 +287,11 @@ internal class FeedViewModel(
         ListPart(items, end, more, pager.limit, kinds.kinds, kinds.kind, kinds.resolved, shelves)
     }
 
-    private val sourcePart = combine(groups.grouped(), groups.scopeChoices().onEach(::offer), selection) { grouped, choices, picked ->
+    // why: the chips follow the kind the list shows, so a type feed offers only its own groups and categories; a stale pick drops through within
+    private val choices = feedKinds.map { it.effective }.distinctUntilChanged()
+        .flatMapLatest { kind -> groups.scopeChoices(kind).onEach(::offer) }
+
+    private val sourcePart = combine(groups.grouped(), choices, selection) { grouped, choices, picked ->
         SourcePart(grouped.subscriptions, grouped.extensions, choices, picked, grouped)
     }
 
