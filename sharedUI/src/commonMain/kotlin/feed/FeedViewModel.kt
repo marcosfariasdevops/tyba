@@ -313,7 +313,7 @@ internal class FeedViewModel(
             l.items, l.end, l.more, l.limit, s.subscriptions, s.installed, s.selection, s.choices, f.hideWatched, f.archiveOffer, f.running, f.imports, v.channel,
             inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources, l.kinds, l.kind, l.resolved,
             f.highlighted.groups, f.highlighted.kind, l.shelves, v.shelf, worksOf(l, s, shown.statuses), v.comicsDensity,
-            narrowed(s.selection, l.kind.shown(l.resolved), f.highlighted.keys),
+            narrowed(s.selection),
         )
     }.stateIn(
         viewModelScope,
