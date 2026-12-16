@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTitleLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
@@ -35,6 +37,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /** ADR 0025: title languages order, originals without a source call, the chip cycle, more languages and session-only picks. */
@@ -47,29 +50,29 @@ class TitleLanguagesTest {
     @Test fun choicesKeepKnownKeptLanguagesThenOriginalThenSentDedupedByPrimarySubtag() {
         val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
         val sent = item(originalLanguage = "pt", originalTitle = "Original", textLanguage = "en")
-        assertEquals(listOf("pt-BR", "en"), useCase.choices(sent, detail(sent), listOf("pt-BR", "dead")))
+        assertEquals(listOf("pt-BR", "en"), useCase.choices("s", sent, detail(sent), listOf("pt-BR", "dead")))
         val both = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = "en")
-        assertEquals(listOf("ja", "en"), useCase.choices(both, detail(both), listOf("ja", "en")))
+        assertEquals(listOf("ja", "en"), useCase.choices("s", both, detail(both), listOf("ja", "en")))
     }
 
     @Test fun aFetchedVariantIsKnownToChoices() = runBlocking<Unit> {
         val useCase = TitleLanguagesUseCase({ _, _, language -> LocalizedText("T-$language", "D-$language") })
         val sent = item(originalLanguage = "pt", originalTitle = "Original", textLanguage = "en")
-        useCase.choices(sent, detail(sent), emptyList())
+        useCase.choices("s", sent, detail(sent), emptyList())
         useCase.text("s", "v", "fr")
-        assertEquals(listOf("fr", "pt", "en"), useCase.choices(sent, detail(sent), listOf("fr")))
+        assertEquals(listOf("fr", "pt", "en"), useCase.choices("s", sent, detail(sent), listOf("fr")))
     }
 
     @Test fun aCachedVariantIsKnownToChoices() = runBlocking<Unit> {
         val graph = testGraph()
         graph.db.textVariants().upsert(TextVariant("s", "v", "fr", "T", "D", 0))
-        val useCase = TitleLanguagesUseCase(graph.sourceCalls, graph.db.textVariants())
+        val useCase = TitleLanguagesUseCase(graph.sourceCalls)
         val sent = item(originalLanguage = "pt", originalTitle = "Original", textLanguage = "en")
         useCase.refreshVariants("s", "v", listOf("fr"))
-        assertEquals(listOf("fr", "pt", "en"), useCase.choices(sent, detail(sent), listOf("fr")))
+        assertEquals(listOf("fr", "pt", "en"), useCase.choices("s", sent, detail(sent), listOf("fr")))
     }
 
-    @Test fun textReturnsTheOriginalWithoutCallingTheSourceAndCallsItOtherwise() = runBlocking<Unit> {
+    @Test fun textReturnsTheOriginalAndSentTextWithoutCallingTheSourceAndCallsItOtherwise() = runBlocking<Unit> {
         val calls = mutableListOf<String>()
         val useCase = TitleLanguagesUseCase({ _, _, language ->
             calls += language
@@ -77,8 +80,10 @@ class TitleLanguagesTest {
         })
         val sent = item(originalLanguage = "pt", originalTitle = "Original", textLanguage = "en")
         val d = detail(sent, originalDescription = "Original description")
-        useCase.choices(sent, d, emptyList())
+        useCase.choices("s", sent, d, emptyList())
         assertEquals(LocalizedText("Original", "Original description"), useCase.text("s", "v", "pt"))
+        assertEquals(emptyList<String>(), calls)
+        assertEquals(LocalizedText("Translated", "Translated description"), useCase.text("s", "v", "en"))
         assertEquals(emptyList<String>(), calls)
         assertEquals(LocalizedText("T-fr", "D-fr"), useCase.text("s", "v", "fr"))
         assertEquals(listOf("fr"), calls)
@@ -91,6 +96,17 @@ class TitleLanguagesTest {
         assertEquals("ja", useCase.picked("s\u0000v").value)
         val recreated = TitleLanguagesUseCase({ _, _, _ -> null })
         assertNull(recreated.picked("s\u0000v").value)
+    }
+
+    @Test fun aCardMenuNeedsTheOriginalLanguageKnown() = runBlocking<Unit> {
+        val graph = testGraph()
+        graph.db.textVariants().upsert(TextVariant("s", "v", "en", "Translated", "Translated description", 0))
+        graph.db.textVariants().upsert(TextVariant("s", "v", "ja", "Original", "Original description", 0))
+        val useCase = TitleLanguagesUseCase(graph.sourceCalls)
+        val play = PlayItem("s", "v", ContentType.VIDEO, "Translated", "https://example.org/v")
+        assertNull(useCase.cardMenu(play))
+        useCase.choices("s", Item("v", ContentType.VIDEO, "Translated", "https://example.org/v", originalLanguage = "ja"), null, emptyList())
+        assertNotNull(useCase.cardMenu(play))
     }
 
     @Composable
@@ -110,8 +126,7 @@ class TitleLanguagesTest {
         val gate = CompletableDeferred<LocalizedText?>()
         val useCase = TitleLanguagesUseCase({ _, _, language ->
             when (language) {
-                "en" -> gate.await()
-                "fr" -> LocalizedText("French title", "French description")
+                "fr" -> gate.await()
                 else -> null
             }
         })
@@ -124,12 +139,17 @@ class TitleLanguagesTest {
         // why: kept order is ja then en; the shown text starts in en, so the first tap goes to the original
         onNodeWithTag("title-language-chip").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Original").fetchSemanticsNodes().isNotEmpty() }
+        // why: the second tap returns to the sent text, which needs no source call
         onNodeWithTag("title-language-chip").performClick()
+        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Translated").fetchSemanticsNodes().isNotEmpty() }
+        // why: the button beside the chip opens the picker directly and the picked language shows its loading state
+        onNodeWithTag("title-language-menu").performClick()
+        waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-fr").assertExists() }.isSuccess }
+        onNodeWithTag("language-fr").performClick()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("title-language-loading", useUnmergedTree = true).assertExists() }.isSuccess }
-        onNodeWithTag("shown-title").assertExists()
-        gate.complete(LocalizedText("English title", "English description"))
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("English title").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("English description").assertExists()
+        gate.complete(LocalizedText("French title", "French description"))
+        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("French title").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("French description").assertExists()
     }
 
     @Test fun moreLanguagesListsTheDetailsTextLanguages() = runDesktopComposeUiTest(600, 400) {
@@ -145,9 +165,7 @@ class TitleLanguagesTest {
         setContent { Show(graph, useCase, base, d, listOf("ja", "en")) }
         waitForIdle()
         onNodeWithTag("title-language-menu").performClick()
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("More languages").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("More languages").performClick()
-        onNodeWithTag("language-fr").assertExists()
+        waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-fr").assertExists() }.isSuccess }
         onNodeWithTag("language-de").assertExists()
         onNodeWithTag("language-fr").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("French title").fetchSemanticsNodes().isNotEmpty() }
@@ -158,18 +176,16 @@ class TitleLanguagesTest {
         val useCase = TitleLanguagesUseCase({ _, _, language ->
             if (language == "pt-BR") LocalizedText("BR title", "BR description") else null
         })
-        val base = item(originalLanguage = null, originalTitle = null, textLanguage = "pt-BR")
+        val base = item(originalLanguage = null, originalTitle = null, textLanguage = "en")
         val d = Detail(base, description = "Base description", textLanguages = listOf("pt-BR", "pt-PT"))
-        setContent { Show(graph, useCase, base, d, listOf("pt-BR")) }
+        setContent { Show(graph, useCase, base, d, emptyList()) }
         waitForIdle()
         onNodeWithTag("title-language-menu").performClick()
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("More languages").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("More languages").performClick()
+        waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-br").assertExists() }.isSuccess }
         onNodeWithTag("language-pt-br").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("BR title").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("title-language-menu").performClick()
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("More languages").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("More languages").performClick()
+        waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-pt").assertExists() }.isSuccess }
         val key = titleLanguageKey("s", "v")
         onNodeWithTag("language-pt-pt").performClick()
         waitUntil(timeoutMillis = 2_000) { useCase.picked(key).value == "pt-BR" }
@@ -189,8 +205,7 @@ class TitleLanguagesTest {
         setContent { Show(graph, useCase, base, d, emptyList()) }
         waitForIdle()
         onNodeWithTag("title-language-menu").performClick()
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("More languages").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("More languages").performClick()
+        waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-pt").assertExists() }.isSuccess }
         onNodeWithTag("language-pt-pt").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Portugal title").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf("pt-PT"), calls)
@@ -203,9 +218,15 @@ class TitleLanguagesTest {
             graph.db.textVariants().upsert(TextVariant("s", "v", "ja", "Original", "Original description", 0))
         }
         val play = PlayItem("s", "v", ContentType.VIDEO, "Translated", "https://example.org/v")
+        val base = Item("v", ContentType.VIDEO, "Translated", "https://example.org/v", originalTitle = "Original", originalLanguage = "ja", textLanguage = "en")
         setContent {
             TestHost(graph, desktop = true) {
-                var menu by remember { mutableStateOf(true) }
+                val useCase = LocalTitleLanguages.current
+                var menu by remember { mutableStateOf(false) }
+                LaunchedEffect(useCase) {
+                    useCase?.choices("s", base, Detail(base, description = "Translated description", originalDescription = "Original description"), emptyList())
+                    menu = true
+                }
                 val events = remember { testItemActions(graph).menuEvents() }
                 Column {
                     Text("open-menu", Modifier.testTag("open-menu").clickable { menu = true })
