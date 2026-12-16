@@ -220,7 +220,13 @@ internal class FeedViewModel(
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
-        FeedUiState(selection = selection.value, hideWatched = hidden.value, density = density.value, statuses = status.statusesNow(), kind = feedKinds.value.kind),
+        FeedUiState(
+            selection = selection.value,
+            hideWatched = hidden.value,
+            density = density.value,
+            statuses = status.statusesNow(),
+            kind = feedKinds.value.kind,
+        ),
     )
 
     /** What the item menu does on a feed item (docs/ui.md). */
