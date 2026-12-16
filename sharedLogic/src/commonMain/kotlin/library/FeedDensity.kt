@@ -25,6 +25,7 @@ public enum class LayoutScreen(
     public val minCardDp: Int = FEED_MIN_CARD_DP,
 ) {
     FEED("device.feed.density", FeedDensity.AUTO),
+    FEED_COMICS("device.feed.comics.density", FeedDensity.AUTO, COMIC_AUTO_CARD_DP, COMIC_MIN_CARD_DP),
     HISTORY("device.history.density", FeedDensity.AUTO),
     DOWNLOADS("device.downloads.density", FeedDensity.AUTO),
     BROWSE("device.browse.density", FeedDensity.AUTO),
@@ -48,6 +49,10 @@ public enum class LayoutScreen(
 public const val PLAYLIST_AUTO_CARD_DP: Int = 300
 public const val PLAYLIST_MIN_CARD_DP: Int = 240
 public const val CHANNEL_AUTO_CARD_DP: Int = 120
+
+/** The Comics feed's cover cards are portrait pages, so they fit narrower than a video card: auto width and the narrowest a column is allowed. */
+public const val COMIC_AUTO_CARD_DP: Int = 160
+public const val COMIC_MIN_CARD_DP: Int = 120
 public const val CHANNEL_MIN_CARD_DP: Int = 100
 public const val FEED_AUTO_CARD_DP: Int = 260
 

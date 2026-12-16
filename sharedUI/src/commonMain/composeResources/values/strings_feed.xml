@@ -43,4 +43,12 @@
     <string name="feed_kind_comics">Comics</string>
     <string name="feed_kind_music">Music</string>
     <string name="feed_kind_label">Feed type</string>
+    <string name="comics_continue_from">Continue from %1$s</string>
+    <string name="comics_continue_plain">Continue</string>
+    <plurals name="comics_new_chapters">
+        <item quantity="one">%1$d new chapter</item>
+        <item quantity="other">%1$d new chapters</item>
+    </plurals>
+    <string name="comics_work_open">Open %1$s</string>
+    <string name="feed_empty_comics">No new chapters.</string>
 </resources>

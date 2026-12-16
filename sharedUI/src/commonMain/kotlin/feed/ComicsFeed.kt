@@ -1,0 +1,133 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.feed
+
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PORTRAIT_ASPECT
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_from
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_plain
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_new_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_work_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** The grid of the Comics feed (docs/ui.md): the fixed columns [LayoutScreen.FEED_COMICS] fits in [width], in the window's own margin. */
+@Composable
+internal fun comicsGridLayout(density: FeedDensity, width: Dp): GridLayout {
+    val compact = LocalCompactWindow.current
+    return GridLayout(density, width, margin = LocalGridMargin.current, fixedColumns = LayoutScreen.FEED_COMICS.columnsFor(density, width.value.toInt(), compact), compactWindow = compact)
+}
+
+/** Opens [work]: its followed series' or channel's page, or the series its newest unread chapter names when the subscription row is gone. */
+internal fun Navigator.openWork(work: ComicWork, subscription: Subscription?) {
+    val entry = work.next.entry
+    when {
+        subscription != null -> openSubscription(subscription)
+        entry != null -> openSeries(SeriesRoute(work.key.source, entry.seriesId, entry.seriesTitle, work.cover))
+        else -> openChannel(ChannelRoute(work.key.source, work.key.creatorId, work.name, work.cover))
+    }
+}
+
+/** The grid key of a work's card, apart from the keys of chapters so a switch to the list never reuses a card's state. */
+internal fun comicWorkKey(work: ComicWork): String = "work/${work.key.source}/${work.key.creatorId}"
+
+/** [works] as cover cards in a grid: a tap on the cover or name goes to [onOpen], the Continue button to [onContinue]. */
+internal fun LazyGridScope.comicWorkCards(works: List<ComicWork>, onOpen: (ComicWork) -> Unit, onContinue: (ComicWork) -> Unit) {
+    items(works, key = ::comicWorkKey, contentType = { "work" }) { work ->
+        ComicWorkCard(work, { onOpen(work) }, { onContinue(work) })
+    }
+}
+
+/**
+ * One followed work with new chapters (docs/ui.md): its poster with the unread count badge, its name, and a Continue button naming the first unread
+ * chapter. The poster and name open the work; the button is a sibling of that target, so a screen reader reaches both. The gate blurs the cover and
+ * masks the name where it blurs the chapters.
+ */
+@Composable
+internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: () -> Unit, modifier: Modifier = Modifier) {
+    val visibility = LocalContentGate.current.visibility(work.next.source, work.next.contentRating)
+    if (visibility == ContentVisibility.HIDE) return
+    val blurred = visibility == ContentVisibility.BLUR
+    val shape = MaterialTheme.shapes.largeIncreased
+    val interaction = remember { MutableInteractionSource() }
+    val terms = remember { Terms.of(ContentType.COMIC) }
+    val chapter = work.next.entry?.let { entryLabel(terms, it.section, it.number) }
+    val line = if (chapter == null) stringResource(Res.string.comics_continue_plain) else stringResource(Res.string.comics_continue_from, chapter)
+    val count = pluralStringResource(Res.plurals.comics_new_chapters, work.unread, work.unread)
+    val tag = "${work.key.source}/${work.key.creatorId}"
+    Column(modifier.testTag("comic-work-$tag").clip(shape).contrastOutline(shape).background(hoverTone(interaction)).padding(Spacing.sm)) {
+        Column(
+            Modifier.clip(MaterialTheme.shapes.medium).clickable(interaction, LocalIndication.current, onClickLabel = stringResource(Res.string.comics_work_open, work.name), role = Role.Button, onClick = onOpen),
+        ) {
+            Box {
+                Thumbnail(
+                    listOfNotNull(work.cover),
+                    ContentType.COMIC,
+                    Modifier.fillMaxWidth().testTag("comic-cover"),
+                    aspect = PORTRAIT_ASPECT,
+                    itemSource = work.key.source,
+                    decorative = true,
+                    blurred = blurred,
+                )
+                BadgeBox(Modifier.align(Alignment.TopEnd).padding(Spacing.sm).testTag("comic-unread-$tag"), MaterialTheme.colorScheme.primary) {
+                    Text(work.unread.toString(), Modifier.clearAndSetSemantics { contentDescription = count }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
+            Text(
+                if (blurred) work.name.masked() else work.name,
+                Modifier.padding(top = Spacing.sm),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        FilledTonalButton(onContinue, Modifier.fillMaxWidth().padding(top = Spacing.sm), contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.xs)) {
+            Text(if (blurred) line.masked() else line, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}

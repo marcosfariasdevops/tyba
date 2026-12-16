@@ -9,9 +9,11 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.comicWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredKinds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
@@ -34,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -121,6 +124,10 @@ internal data class FeedUiState(
     val kinds: List<FeedKind> = emptyList(),
     /** The picked kind; one the offer no longer holds reads as [FeedKind.AUTOMATIC]. */
     val kind: FeedKind = FeedKind.AUTOMATIC,
+    /** The Comics feed's cards (docs/ui.md): the followed works with new chapters among [items], newest update first; empty outside the Comics kind. */
+    val works: List<ComicWork> = emptyList(),
+    /** The Comics feed's own grid or list, apart from [density]. */
+    val comicsDensity: FeedDensity = LayoutScreen.FEED_COMICS.default,
 ) {
     /** Whether a pick narrows the list; a type feed hides the saved type picks, so they do not count while it shows. */
     val narrowed: Boolean get() = (if (kind.types.isEmpty()) selection else selection.copy(types = emptySet())) != FeedFilter()
@@ -204,9 +211,11 @@ internal class FeedViewModel(
     // why: the channels' categories are read only while an auto-category chip is open
     private val categories = inspecting.flatMapLatest { key -> if (key?.startsWith(CATEGORY_KEY) == true) groups.channelCategories() else flowOf(emptyMap()) }
 
-    private val viewPart = combine(channel, inspecting, categories) { c, i, cats -> ViewPart(c, i, cats) }
-
     private val density = layout.density(LayoutScreen.FEED)
+
+    private val comicsDensity = layout.density(LayoutScreen.FEED_COMICS)
+
+    private val viewPart = combine(channel, inspecting, categories, comicsDensity) { c, i, cats, comics -> ViewPart(c, i, cats, comics) }
 
     private val shownPart = combine(density, gate.sfw(), mediaLinks.matchIndex(), status.statuses(), installedSources.sources()) { d, sfw, matches, statuses, sources ->
         ShownPart(d, sfw, matches, statuses, sources)
@@ -216,6 +225,7 @@ internal class FeedViewModel(
         FeedUiState(
             l.items, l.end, l.more, l.limit, s.subscriptions, s.installed, s.selection, s.choices, f.hideWatched, f.archiveOffer, f.running, f.imports, v.channel,
             inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources, l.kinds, l.kind,
+            worksOf(l, s, shown.statuses), v.comicsDensity,
         )
     }.stateIn(
         viewModelScope,
@@ -224,6 +234,7 @@ internal class FeedViewModel(
             selection = selection.value,
             hideWatched = hidden.value,
             density = density.value,
+            comicsDensity = comicsDensity.value,
             statuses = status.statusesNow(),
             kind = feedKinds.value.kind,
         ),
@@ -273,6 +284,11 @@ internal class FeedViewModel(
     /** Stores the View button's pick as the Feed's layout. */
     fun setDensity(density: FeedDensity) {
         viewModelScope.launch { prefs.set(LayoutScreen.FEED.pref, density) }
+    }
+
+    /** Stores the View button's pick as the Comics feed's layout. */
+    fun setComicsDensity(density: FeedDensity) {
+        viewModelScope.launch { prefs.set(LayoutScreen.FEED_COMICS.pref, density) }
     }
 
     /** Stores the kind the switcher picked; the list refilters once the pref reaches the state. */
@@ -336,6 +352,9 @@ internal class FeedViewModel(
     /** [f] with its types replaced by the kind's, so a type feed narrows the list while [f] keeps the user's own picks saved. */
     private fun narrowed(f: FeedFilter): FeedFilter = feedKinds.value.kind.types.let { types -> if (types.isEmpty()) f else f.copy(types = types) }
 
+    // why: read off the pager's rows, so the cards follow the gate, the hidden words and every pick of the Feed; a chapter counts as unread by the Hide watched predicate
+    private fun worksOf(l: ListPart, s: SourcePart, statuses: ItemStatuses): List<ComicWork> = if (l.kind == FeedKind.COMICS) comicWorks(l.items.orEmpty(), s.subscriptions) { statuses.of(it.toPlayItem()).status.watched } else emptyList()
+
     private fun inspectOf(key: String?, choices: ScopeChoices?): ChipInspect? = when {
         key == null || choices == null -> null
         key.startsWith(GROUP_KEY) -> choices.groups.firstOrNull { it.id == key.removePrefix(GROUP_KEY).toLongOrNull() }?.let { ChipInspect.UserGroup(it) }
@@ -367,7 +386,7 @@ internal class FeedViewModel(
 
     private class SourcePart(val subscriptions: List<Subscription>, val installed: List<InstalledExtension>, val choices: ScopeChoices, val selection: FeedFilter, val grouped: GroupedSubscriptions)
 
-    private class ViewPart(val channel: String?, val inspecting: String?, val categoriesOf: Map<SubKey, Set<String>>)
+    private class ViewPart(val channel: String?, val inspecting: String?, val categoriesOf: Map<SubKey, Set<String>>, val comicsDensity: FeedDensity)
 
     private class ShownPart(val density: FeedDensity, val sfw: SfwToggle, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources)
 

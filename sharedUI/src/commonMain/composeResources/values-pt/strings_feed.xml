@@ -43,4 +43,12 @@
     <string name="feed_kind_comics">Quadrinhos</string>
     <string name="feed_kind_music">Música</string>
     <string name="feed_kind_label">Tipo de feed</string>
+    <string name="comics_continue_from">Continuar de %1$s</string>
+    <string name="comics_continue_plain">Continuar</string>
+    <plurals name="comics_new_chapters">
+        <item quantity="one">%1$d capítulo novo</item>
+        <item quantity="other">%1$d capítulos novos</item>
+    </plurals>
+    <string name="comics_work_open">Abrir %1$s</string>
+    <string name="feed_empty_comics">Nenhum capítulo novo.</string>
 </resources>
