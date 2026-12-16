@@ -120,8 +120,8 @@ private fun MusicCard(item: ItemRow, ui: MediaItemUi, onClick: () -> Unit) {
         Modifier.width(COVER + Spacing.sm * 2).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(Spacing.sm)
             .semantics(mergeDescendants = true) { contentDescription = label }.testTag("music-card"),
     ) {
-        Thumbnail(candidates, ContentType.MUSIC, Modifier.width(COVER), watched = ui.status.watched, shape = MaterialTheme.shapes.medium, aspect = 1f, itemSource = item.source, decorative = true, pinned = ui.pinnedThumbnail, blurred = blurred)
-        Text(title, Modifier.padding(top = Spacing.xs).sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Thumbnail(candidates, ContentType.MUSIC, Modifier.width(COVER), durationSeconds = item.durationSeconds, watched = ui.status.watched, shape = MaterialTheme.shapes.medium, aspect = 1f, itemSource = item.source, decorative = true, pinned = ui.pinnedThumbnail, blurred = blurred, typeBadge = false)
+        Text(title, Modifier.padding(top = Spacing.xs).sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (artist != null) {
             Text(artist, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
