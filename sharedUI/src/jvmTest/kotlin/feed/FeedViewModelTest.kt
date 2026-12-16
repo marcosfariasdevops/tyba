@@ -6,11 +6,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HOUR_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
@@ -88,7 +92,7 @@ class FeedViewModelTest {
     private fun made(handle: SavedStateHandle = SavedStateHandle()): FeedViewModel {
         val core = TestCore(graph)
         return FeedViewModel(
-            graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
+            graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, graph.get<FeedHighlights>(), graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
             core.status, core.actions, core.gate, core.density, core.sources, { now }, handle,
         ).also { made += it }
     }
@@ -173,6 +177,104 @@ class FeedViewModelTest {
         val fallback = vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.items?.singleOrNull()?.type == ContentType.COMIC }
         assertTrue(fallback.kinds.isEmpty())
         assertEquals(FeedKind.VIDEOS, graph.prefs.pref(FeedKindPref).first())
+    }
+
+    // why: the hourly channel takes the Feed, so the weekly one (a rare channel) and the monthly podcast are drowned and make two highlight groups
+    private suspend fun seedDrowned() {
+        db.subscriptions().upsert(Subscription("rss", "hourly", "Hourly", uploadGapMillis = HOUR_MILLIS))
+        db.subscriptions().upsert(Subscription("rss", "weekly", "Weekly", uploadGapMillis = 7 * DAY_MILLIS))
+        db.subscriptions().upsert(Subscription("rss", "pod", "Pod", uploadGapMillis = 30 * DAY_MILLIS))
+        db.feed().upsertAll(
+            listOf(
+                item("h", "Hourly upload", 3, creator = "hourly"),
+                item("w", "Weekly upload", 2, creator = "weekly"),
+                item("p", "Pod episode", 1, ContentType.PODCAST, creator = "pod"),
+            ),
+        )
+    }
+
+    @Test fun theHighlightGroupsAreInTheStateInTheirOrder() = runTest {
+        seedDrowned()
+        val shown = viewModel().uiState.first { it.highlights.size == 2 && it.items?.size == 3 }
+        assertEquals(listOf(HighlightKind.PODCASTS, HighlightKind.RARE_CHANNELS), shown.highlights.map { it.kind })
+        assertNull(shown.highlight)
+        assertFalse(shown.narrowed)
+    }
+
+    @Test fun pickingAHighlightNarrowsTheFeedToItsSubscriptionsAndPickingItAgainClears() = runTest {
+        seedDrowned()
+        val vm = viewModel()
+        vm.uiState.first { it.highlights.size == 2 && it.items?.size == 3 }
+
+        vm.pickHighlight(HighlightKind.RARE_CHANNELS)
+
+        val narrowed = vm.uiState.first { it.highlight == HighlightKind.RARE_CHANNELS && it.items?.size == 1 }
+        assertEquals(listOf("Weekly upload"), narrowed.items.orEmpty().map { it.title })
+        assertTrue(narrowed.narrowed)
+        assertEquals(2, narrowed.highlights.size)
+
+        vm.pickHighlight(HighlightKind.RARE_CHANNELS)
+
+        val cleared = vm.uiState.first { it.highlight == null && it.items?.size == 3 }
+        assertFalse(cleared.narrowed)
+    }
+
+    @Test fun pickingAnotherHighlightReplacesThePick() = runTest {
+        seedDrowned()
+        val vm = viewModel()
+        vm.uiState.first { it.highlights.size == 2 }
+        vm.pickHighlight(HighlightKind.RARE_CHANNELS)
+        vm.uiState.first { it.highlight == HighlightKind.RARE_CHANNELS && it.items?.size == 1 }
+
+        vm.pickHighlight(HighlightKind.PODCASTS)
+
+        assertEquals(listOf("Pod episode"), vm.uiState.first { it.highlight == HighlightKind.PODCASTS && it.items?.size == 1 }.items.orEmpty().map { it.title })
+    }
+
+    @Test fun theHighlightPickIsRestoredFromTheSavedState() = runTest {
+        seedDrowned()
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.uiState.first { it.highlights.size == 2 }
+        vm.pickHighlight(HighlightKind.RARE_CHANNELS)
+        vm.uiState.first { it.highlight == HighlightKind.RARE_CHANNELS && it.items?.size == 1 }
+
+        val back = viewModel(handle.restored()).uiState.first { it.highlight == HighlightKind.RARE_CHANNELS && it.items?.size == 1 }
+
+        assertEquals(listOf("Weekly upload"), back.items.orEmpty().map { it.title })
+    }
+
+    @Test fun clearFiltersAlsoClearsTheHighlightPick() = runTest {
+        seedDrowned()
+        val vm = viewModel()
+        vm.uiState.first { it.highlights.size == 2 }
+        vm.pickHighlight(HighlightKind.RARE_CHANNELS)
+        vm.uiState.first { it.highlight != null && it.items?.size == 1 }
+
+        vm.clearFilters()
+
+        assertFalse(vm.uiState.first { it.highlight == null && it.items?.size == 3 }.narrowed)
+    }
+
+    @Test fun aTypeFeedHasNoHighlightsAndKeepsEveryItemOfItsType() = runTest {
+        seedDrowned()
+        db.feed().upsertAll(listOf(item("c", "A comic", 4, ContentType.COMIC, creator = "hourly")))
+        val vm = viewModel()
+        vm.uiState.first { FeedKind.VIDEOS in it.kinds && it.highlights.isNotEmpty() }
+        vm.pickHighlight(HighlightKind.RARE_CHANNELS)
+        vm.uiState.first { it.highlight != null && it.items?.size == 1 }
+
+        vm.setKind(FeedKind.VIDEOS)
+
+        val videos = vm.uiState.first { it.kind == FeedKind.VIDEOS && it.items?.size == 2 }
+        assertTrue(videos.highlights.isEmpty())
+        assertNull(videos.highlight)
+        assertEquals(listOf("Hourly upload", "Weekly upload"), videos.items.orEmpty().map { it.title })
+
+        vm.setKind(FeedKind.DYNAMIC)
+
+        val dynamic = vm.uiState.first { it.kind == FeedKind.DYNAMIC && it.highlights.isNotEmpty() }
+        assertNull(dynamic.highlight)
     }
 
     @Test fun theStripsChannelClearsWhenThePicksChange() = runTest {
