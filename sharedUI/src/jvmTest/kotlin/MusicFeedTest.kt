@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
@@ -9,8 +10,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
@@ -18,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
@@ -64,6 +69,29 @@ class MusicFeedTest {
         waitUntilAtLeastOneExists(hasTestTag("music-shelf/CONTINUE_LISTENING"))
         onNodeWithTag("music-shelf/NEW_RELEASES").assertExists()
         onNodeWithTag("music-shelf/MORE_FROM_ARTISTS").assertExists()
+    }
+
+    @Test fun aShelfWhoseEveryCardIsHiddenByTheContentGateIsNotShown() = runDesktopComposeUiTest(1300, 900) {
+        val db = testDatabase()
+        val lib = testGraph(db)
+        runBlocking {
+            db.subscriptions().upsert(Subscription("rss", "band", "Band"))
+            db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
+            db.feed().upsertAll(
+                listOf(
+                    FeedItem("rss", "adult", "band", "Band", ContentType.MUSIC, "Adult album", "u1", publishedAtMillis = now, fetchedAtMillis = now, contentRating = ContentRating.PORNOGRAPHIC),
+                    FeedItem("rss", "clip", "vid", "Vid", ContentType.VIDEO, "A video clip", "u3", publishedAtMillis = now, fetchedAtMillis = now),
+                ),
+            )
+            db.history().upsert(HistoryEntry("rss", "old", ContentType.MUSIC, "Half heard song", "u4", creatorId = "other", creatorName = "Other", lastWatchedAtMillis = now - 1000))
+            lib.prefs.set(FeedKindPref, FeedKind.MUSIC)
+        }
+        val hiding = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.HIDE)
+        setContent { TestHost(lib) { CompositionLocalProvider(LocalContentGate provides hiding) { FeedScreen({}, onOpenSubscriptions = {}) } } }
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/CONTINUE_LISTENING"))
+        onNodeWithTag("music-shelf/NEW_RELEASES").assertDoesNotExist()
+        onNodeWithTag("music-shelf/MORE_FROM_ARTISTS").assertDoesNotExist()
+        onAllNodesWithTag("music-card").assertCountEquals(1)
     }
 
     @Test fun otherKindsKeepTheGrid() = runDesktopComposeUiTest(1300, 900) {
