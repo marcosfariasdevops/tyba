@@ -585,7 +585,7 @@ class FeedViewModelTest : UiTest() {
         assertNull(vm.uiState.first { it.channel == null }.channel)
     }
 
-    @Test fun aTypeFeedKeepsOtherFrequencyPicksSavedButDoesNotApplyThem() = runTest {
+    @Test fun aFrequencyPickOutsideTheOfferedBucketsStaysSavedButDoesNotApply() = runTest {
         db.subscriptions().upsert(Subscription("rss", "comic", "Comic", uploadGapMillis = 30 * DAY, family = "COMIC"))
         db.subscriptions().upsert(Subscription("rss", "video", "Video", uploadGapMillis = 30 * DAY, family = "VIDEO"))
         db.feed().upsertAll(
@@ -597,16 +597,47 @@ class FeedViewModelTest : UiTest() {
         graph.prefs.set(FeedKindPref, FeedKind.COMICS)
         val handle = SavedStateHandle(mapOf("frequencies" to arrayListOf("DAILY")))
         val vm = viewModel(handle)
-        val state = vm.uiState.first { it.kind == FeedKind.COMICS && it.items != null }
-        assertEquals(setOf(UploadFrequency.DAILY), state.selection.frequencies)
-        assertFalse(state.narrowed)
-        assertEquals(listOf("Comic update"), state.items.orEmpty().map { it.title })
+        val comics = vm.uiState.first { it.kind == FeedKind.COMICS && it.items != null }
+        assertEquals(listOf(UploadFrequency.WEEKLY, UploadFrequency.BIWEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY), comics.frequencies)
+        assertEquals(setOf(UploadFrequency.DAILY), comics.selection.frequencies)
+        assertFalse(comics.narrowed)
+        assertEquals(listOf("Comic update"), comics.items.orEmpty().map { it.title })
 
         vm.setKind(FeedKind.DYNAMIC)
 
-        val dynamic = vm.uiState.first { it.kind == FeedKind.DYNAMIC && it.items?.isEmpty() == true }
-        assertTrue(dynamic.narrowed)
-        assertEquals(emptyList(), dynamic.items.orEmpty())
+        val dynamic = vm.uiState.first { it.kind == FeedKind.DYNAMIC && it.items?.size == 2 }
+        assertEquals(listOf(UploadFrequency.MONTHLY, UploadFrequency.RARELY), dynamic.frequencies)
+        assertEquals(setOf(UploadFrequency.DAILY), dynamic.selection.frequencies)
+        assertFalse(dynamic.narrowed)
+        assertEquals(listOf("Video update", "Comic update"), dynamic.items.orEmpty().map { it.title })
+    }
+
+    @Test fun automaticAndDynamicOfferOnlyTheBucketsPresentAmongTheSubscriptions() = runTest {
+        db.subscriptions().upsert(Subscription("rss", "daily", "Daily", uploadGapMillis = DAY, family = "VIDEO"))
+        db.subscriptions().upsert(Subscription("rss", "weekly", "Weekly", uploadGapMillis = 2 * DAY, family = "COMIC"))
+        db.subscriptions().upsert(Subscription("rss", "monthly", "Monthly", uploadGapMillis = 30 * DAY, family = "MUSIC"))
+        db.subscriptions().upsert(Subscription("rss", "rare", "Rare", family = "MUSIC"))
+        db.feed().upsertAll(
+            listOf(
+                item("d", "Daily upload", 4, creator = "daily"),
+                item("w", "Weekly update", 3, ContentType.COMIC, creator = "weekly"),
+                item("m", "Monthly release", 2, ContentType.MUSIC, creator = "monthly"),
+                item("r", "Rare release", 1, ContentType.MUSIC, creator = "rare"),
+            ),
+        )
+        val vm = viewModel()
+        val automatic = vm.uiState.first { it.resolved == FeedKind.DYNAMIC && it.items?.size == 4 }
+        assertEquals(FeedKind.AUTOMATIC, automatic.kind)
+        assertEquals(FeedKind.DYNAMIC, automatic.effective)
+        assertEquals(listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY), automatic.frequencies)
+
+        vm.setKind(FeedKind.VIDEOS)
+        val videos = vm.uiState.first { it.kind == FeedKind.VIDEOS && it.items?.singleOrNull()?.title == "Daily upload" }
+        assertEquals(listOf(UploadFrequency.DAILY, UploadFrequency.FEW_PER_WEEK, UploadFrequency.WEEKLY, UploadFrequency.RARELY), videos.frequencies)
+
+        vm.setKind(FeedKind.DYNAMIC)
+        val dynamic = vm.uiState.first { it.kind == FeedKind.DYNAMIC && it.items?.size == 4 }
+        assertEquals(listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY), dynamic.frequencies)
     }
 
     @Test fun aTypeFeedAppliesTheFrequencyBucketsItOffers() = runTest {
