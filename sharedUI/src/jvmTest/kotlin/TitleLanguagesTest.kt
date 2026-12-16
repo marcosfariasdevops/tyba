@@ -230,6 +230,27 @@ class TitleLanguagesTest {
         onNodeWithTag("shown-title").assertTextEquals("Original")
     }
 
+    @Test fun aCardPickThatNeedsTheSourceLoadsOnceOnTheDetailPage() = runDesktopComposeUiTest {
+        val graph = testGraph()
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        val useCase = TitleLanguagesUseCase({ _, _, language ->
+            calls++
+            gate.await()
+            LocalizedText("T-$language", "D-$language")
+        })
+        val base = item()
+        val d = detail(base)
+        useCase.choices("s", base, d, listOf("en"))
+        useCase.pickTitle(titleLanguageKey("s", "v"), "fr", "Titre")
+        setContent { Show(graph, useCase, base, d, listOf("en")) }
+        waitUntil(timeoutMillis = 2_000) { calls >= 1 }
+        waitForIdle()
+        gate.complete(Unit)
+        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("T-fr").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, calls)
+    }
+
     @Test fun aCardMenuShowsTheOriginalAndTranslationAndUpdatesTheCardTitle() = runDesktopComposeUiTest(700, 900) {
         val graph = testGraph()
         runBlocking {
