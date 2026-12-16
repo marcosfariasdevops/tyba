@@ -155,7 +155,9 @@ public interface FeedHighlights {
 internal fun Subscription.alsoNew(main: FeedKind, fromItems: ContentType? = null): Boolean {
     val type = familyType() ?: fromItems ?: return false
     if (type.feedKind() != main) return true
-    return uploadFrequency(uploadGapMillis?.takeIf { it > 0 }, type, kind) == UploadFrequency.RARELY
+    // why: a gap not measured yet is not Rarely, or every new subscription of the main family would leave its feed
+    val gap = uploadGapMillis?.takeIf { it > 0 } ?: return false
+    return uploadFrequency(gap, type, kind) == UploadFrequency.RARELY
 }
 
 internal class RoomFeedHighlights(

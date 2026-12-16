@@ -175,7 +175,7 @@ private fun WorkTile(kind: HighlightKind, work: HighlightEntry) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        HighlightArt(kind, work, wideArtModifier(kind).testTag("feed-highlight-art-${work.key.source}-${work.key.creatorId}"))
+        HighlightArt(kind, work, Modifier.wideArt(kind).testTag("feed-highlight-art-${work.key.source}-${work.key.creatorId}"))
         Column(Modifier.weight(1f)) {
             // why: the name is masked where the content gate blurs every new item, as the Comics card masks it
             Text(terms.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -227,11 +227,11 @@ private fun SeeAll(group: HighlightGroup, onPick: (HighlightKind) -> Unit) {
     ) { Text(visible) }
 }
 
-private fun wideArtModifier(kind: HighlightKind): Modifier = when (kind) {
-    HighlightKind.COMICS, HighlightKind.BOOKS -> Modifier.width(PORTRAIT_WIDTH)
-    HighlightKind.MUSIC, HighlightKind.PODCASTS -> Modifier.size(SQUARE_SIZE)
-    HighlightKind.SERIES -> Modifier.width(SERIES_WIDTH)
-    HighlightKind.VIDEOS -> Modifier.size(VIDEO_AVATAR)
+private fun Modifier.wideArt(kind: HighlightKind): Modifier = when (kind) {
+    HighlightKind.COMICS, HighlightKind.BOOKS -> width(PORTRAIT_WIDTH)
+    HighlightKind.MUSIC, HighlightKind.PODCASTS -> size(SQUARE_SIZE)
+    HighlightKind.SERIES -> width(SERIES_WIDTH)
+    HighlightKind.VIDEOS -> size(VIDEO_AVATAR)
 }
 
 @Composable
