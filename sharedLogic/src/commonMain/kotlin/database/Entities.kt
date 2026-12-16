@@ -45,6 +45,8 @@ public data class Subscription(
     val category: String? = null,
     /** The median gap between the channel's known uploads ([io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.uploadCadence]), kept for the feed's frequency filter; null under 3 known uploads. */
     val uploadGapMillis: Long? = null,
+    /** The content type most of its feed items have ([ContentType.name]), which picks the frequency buckets; null before a round writes it or without items. */
+    val family: String? = null,
     /** Whether this channel's new uploads notify: follow [io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref], always, or never; stored as 0, 1 and 2 (the old muted/on flag was 0 and 1). */
     @ColumnInfo(defaultValue = "1") val notify: NotifyMode = NotifyMode.DEFAULT,
     /** The channel's description on its source, for group rules (docs/library.md); null = not fetched yet, "" = it has none. */

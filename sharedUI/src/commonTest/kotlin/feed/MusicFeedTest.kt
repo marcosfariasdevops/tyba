@@ -24,9 +24,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -62,18 +65,29 @@ class MusicFeedTest : UiTest() {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_RELEASES"))
+        onNodeWithTag("music-shelf/QUICK_PICKS").assertExists()
         onNodeWithTag("music-shelf/NEW_RELEASES").assertExists()
+        onNodeWithTag("music-shelf/ARTISTS").assertExists()
         onNodeWithTag("music-shelf/CONTINUE_LISTENING").assertDoesNotExist()
         onNodeWithTag("music-shelf/MORE_FROM_ARTISTS").assertDoesNotExist()
-        onAllNodesWithTag("music-card").assertCountEquals(2)
+        onNodeWithTag("music-see-all/ARTISTS").assertDoesNotExist()
+        onAllNodesWithTag("music-card").assertCountEquals(1)
+        onAllNodesWithTag("music-quick-pick").assertCountEquals(1)
+        onNodeWithTag("music-artist/band").assertExists()
     }
 
     @Test fun aShelfAppearsOnceItHasItems() = runComposeUiTest(1300, 900) {
         val lib = seeded(heard = true)
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/QUICK_PICKS"))
+        onNodeWithTag("music-shelves").performScrollToIndex(1)
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_RELEASES"))
+        onNodeWithTag("music-shelves").performScrollToIndex(2)
         waitUntilAtLeastOneExists(hasTestTag("music-shelf/CONTINUE_LISTENING"))
-        onNodeWithTag("music-shelf/NEW_RELEASES").assertExists()
-        onNodeWithTag("music-shelf/MORE_FROM_ARTISTS").assertExists()
+        onNodeWithTag("music-shelves").performScrollToIndex(3)
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/MORE_FROM_ARTISTS"))
+        onNodeWithTag("music-shelves").performScrollToIndex(4)
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/ARTISTS"))
     }
 
     @Test fun aShelfWhoseEveryCardIsHiddenByTheContentGateIsNotShown() = runComposeUiTest(1300, 900) {
@@ -84,7 +98,7 @@ class MusicFeedTest : UiTest() {
             db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
             db.feed().upsertAll(
                 listOf(
-                    FeedItem("rss", "adult", "band", "Band", ContentType.MUSIC, "Adult album", "u1", publishedAtMillis = now, fetchedAtMillis = now, contentRating = ContentRating.PORNOGRAPHIC),
+                    FeedItem("rss", "adult", "band", "Band", ContentType.MUSIC, "Adult album", "u1", publishedAtMillis = now, fetchedAtMillis = now, contentRating = ContentRating.PORNOGRAPHIC, releaseKind = ReleaseKind.ALBUM),
                     FeedItem("rss", "clip", "vid", "Vid", ContentType.VIDEO, "A video clip", "u3", publishedAtMillis = now, fetchedAtMillis = now),
                 ),
             )
@@ -94,8 +108,10 @@ class MusicFeedTest : UiTest() {
         val hiding = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.HIDE)
         setContent { TestHost(lib) { CompositionLocalProvider(LocalContentGate provides hiding) { FeedScreen({}, onOpenSubscriptions = {}) } } }
         waitUntilAtLeastOneExists(hasTestTag("music-shelf/CONTINUE_LISTENING"))
+        onNodeWithTag("music-shelf/QUICK_PICKS").assertDoesNotExist()
         onNodeWithTag("music-shelf/NEW_RELEASES").assertDoesNotExist()
         onNodeWithTag("music-shelf/MORE_FROM_ARTISTS").assertDoesNotExist()
+        onNodeWithTag("music-shelf/ARTISTS").assertDoesNotExist()
         onAllNodesWithTag("music-card").assertCountEquals(1)
     }
 
@@ -115,17 +131,35 @@ class MusicFeedTest : UiTest() {
         assertEquals(listOf("album"), played.map { it.itemId })
     }
 
+    @Test fun aQuickPickIsOneNamedButtonThatPlaysItsTrack() = runComposeUiTest(1300, 900) {
+        val lib = seeded()
+        val played = mutableListOf<PlayItem>()
+        setContent { TestHost(lib) { FeedScreen({ played += it }, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("music-quick-pick"))
+        onNode(hasContentDescription("Loose track, Band")).performClick()
+        assertEquals(listOf("track"), played.map { it.itemId })
+    }
+
+    @Test fun tappingAnArtistOpensTheirChannel() = runComposeUiTest(1300, 900) {
+        val lib = seeded()
+        val stack = NavState()
+        setContent { TestHost(lib, shell = testShell(stack = stack)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("music-artist/band"))
+        onNodeWithTag("music-artist/band").performClick()
+        assertEquals(ChannelRoute("rss", "band", "Band"), stack.channels.lastOrNull())
+    }
+
     @Test fun tappingFeedAgainScrollsTheShelvesBackToTheTop() = runComposeUiTest(1300, 260) {
         val lib = seeded(heard = true)
         val shell = testShell()
         setContent { TestHost(lib, shell = shell) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_RELEASES"))
-        onNodeWithTag("music-shelves").performScrollToIndex(2)
-        waitUntil { onAllNodesWithTag("music-shelf/NEW_RELEASES").fetchSemanticsNodes().isEmpty() }
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/QUICK_PICKS"))
+        onNodeWithTag("music-shelves").performScrollToIndex(4)
+        waitUntil { onAllNodesWithTag("music-shelf/QUICK_PICKS").fetchSemanticsNodes().isEmpty() }
 
         shell.nav.select(Destination.Feed)
 
-        waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_RELEASES"))
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/QUICK_PICKS"))
     }
 
     @Test fun seeAllNarrowsTheBodyToAGridOfThatShelf() = runComposeUiTest(1300, 900) {
@@ -136,5 +170,15 @@ class MusicFeedTest : UiTest() {
         waitUntilAtLeastOneExists(hasContentDescription("Half heard song", substring = true))
         onNodeWithTag("music-shelf/NEW_RELEASES").assertDoesNotExist()
         onNode(hasContentDescription("Fresh album", substring = true)).assertDoesNotExist()
+    }
+
+    @Test fun seeAllOnQuickPicksShowsTheTrackGrid() = runComposeUiTest(1300, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("music-see-all/QUICK_PICKS"))
+        onNodeWithTag("music-see-all/QUICK_PICKS").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("Loose track", substring = true))
+        onNodeWithTag("music-shelf/QUICK_PICKS").assertDoesNotExist()
+        onNodeWithTag("music-shelf/NEW_RELEASES").assertDoesNotExist()
     }
 }

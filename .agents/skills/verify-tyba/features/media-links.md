@@ -42,4 +42,4 @@ Preconditions:
 - Add member's search field is prefilled with the link's name. `clear` empties it before `submit`.
 - A card's More menu stays open and swallows the next click. Spend that click on something harmless (`tag link-tab-recent`).
 - The source label differs by screen: Browse cards say "Fake Comics" (the source), while chips, Subscriptions and the preference menu say "Fake Sources" (the extension).
-- Playback is the fake engine. A claim about real playback belongs to the Flatpak test.
+- Playback is the fake engine. A claim about real playback belongs to the user's test of a GitHub release.

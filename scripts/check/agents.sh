@@ -84,15 +84,25 @@ role_as() {
     ' "$1"
 }
 
-# why: a role is a plain prompt any tool can follow; Claude Code needs its own front matter (model, effort, tools, hook), added here
+# why: a role is a plain prompt any tool can follow; Claude Code needs its own front matter (model, effort, tools, hooks), added here.
+# A role's Claude-only keys (#1185): max-turns becomes maxTurns, cache-ttl the prompt cache lifetime (experimental.cacheTtl), 1h for
+# a TDD role, which waits on CI longer than the 5-minute default (a 1h cache write costs more, so a role that does not wait keeps
+# 5m); a role that delivers something (guard reviewer, test-writer, implementer)
+# gets the Stop hook .claude/hooks/agent-stop.sh, which Claude Code runs as SubagentStop
 claude_agent() {
     awk '
         NR == 1 && $0 == "---" { infront = 1; next }
         infront && $0 == "---" { infront = 0; body = 1
             print "---"; print name; print description; print model; if (effort != "") print effort; print tools
+            if (turns != "") print "maxTurns: " turns
+            if (ttl != "") { print "experimental:"; print "  cacheTtl: " ttl }
             matcher = (guard == "read-only" || guard == "reviewer") ? "Bash|Write|Edit|MultiEdit|NotebookEdit" : "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"
             print "hooks:"; print "  PreToolUse:"; print "    - matcher: \"" matcher "\""; print "      hooks:"; print "        - type: command"
             print "          command: sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.sh\" " guard
+            if (guard != "read-only") {
+                print "  Stop:"; print "    - hooks:"; print "        - type: command"
+                print "          command: sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-stop.sh\" " guard
+            }
             print "---"; next }
         infront && /^name:/ { name = $0 }
         infront && /^description:/ { description = $0 }
@@ -100,6 +110,8 @@ claude_agent() {
         infront && /^effort:/ { effort = $0 }
         infront && /^tools:/ { tools = $0 }
         infront && /^guard:/ { guard = $2 }
+        infront && /^max-turns:/ { turns = $2 }
+        infront && /^cache-ttl:/ { ttl = $2 }
         body { print }
     '
 }

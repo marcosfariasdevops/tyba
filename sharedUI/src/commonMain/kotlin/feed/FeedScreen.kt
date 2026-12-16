@@ -150,11 +150,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_sources_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_daily
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_few_per_week
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_rarely
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_weekly
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
@@ -214,15 +210,17 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         viewModel.resume()
         onDispose { viewModel.pause() }
     }
-    // why: the Dynamic feed picked its layout by itself (docs/ui.md): with groups, the row below the expanded width class and the pane from it
+    // why: the Dynamic feed and Automatic resolved to a family pick their layout by themselves (docs/ui.md): with groups, the row below the expanded width class and the pane from it
     val expandedWindow = LocalShell.current.window.atLeastExpanded
     val highlighted = state.layout == FeedLayout.HIGHLIGHTS
+    val alsoNew = state.alsoNew
     val searched = search.query.trim()
     val items = state.items
     val feedEnd = state.end
     val more = state.more
-    // why: the Comics feed keeps its own layout, so the Feed's grid of video cards and the comics' grid of covers each stay as the user left them
-    val comics = state.effective == FeedKind.COMICS
+    // why: the Comics feed keeps its own layout, so the Feed's grid of video cards and the comics' grid of covers each stay as the user left them;
+    // a highlight pick switches its cards to the plain grid of those subscriptions' items, as Dynamic's pick does
+    val comics = state.effective == FeedKind.COMICS && state.highlight == null
     val density = if (comics) state.comicsDensity else state.density
     val subs = state.subscriptions
     val installed = state.installed
@@ -331,6 +329,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 filter,
                                 FeedNarrowing(sources, installed, filter.selection.sources, { viewModel.select(filter.toggleSource(it)) }, state.hideWatched, viewModel::hideWatched),
                                 state.effective,
+                                state.frequencies,
                                 onInspect = viewModel::inspect,
                             ) { viewModel.select(it) }
                         }
@@ -379,12 +378,13 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             }
             // why: below the expanded width class only (the pane takes over from it); the row stays while a pick empties the grid, so its card can be tapped again
             if (highlighted && !expandedWindow) {
-                FeedHighlightsRow(state.highlights, state.highlight, viewModel::pickHighlight)
+                FeedHighlightsRow(state.highlights, state.highlight, viewModel::pickHighlight, alsoNew = alsoNew)
             }
             // why: the grid sits in the main pane when the highlights are a pane beside it, so its layout follows the pane's own width
             val body: @Composable (Dp) -> Unit = { gridWidth ->
                 RefreshBox(refreshing, ::refresh) {
                     val current = items
+                    // why: a highlight pick on the Comics feed switches its cards to the grid of those subscriptions' items, as Dynamic's pick does
                     val cards = comics && !density.list
                     val layout = if (cards) comicsGridLayout(density, gridWidth) else gridLayout(density, gridWidth)
                     // why: the gate is asked about the rows the pager reads (the kind's types and the highlight pick included), not the saved picks, or a hidden kind reads as "nothing new"
@@ -392,7 +392,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
                     // why: the shelves read the page the pager has loaded, on purpose and with no paging tail, so the Feed's filters apply to them as to the grid
                     // why: cards the content gate hides are dropped here, so a shelf of only hidden cards leaves no header and all-empty shelves fall to the empty state
-                    val shelves = state.shelves.takeIf { state.effective == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
+                    // why: a highlight pick on the Music feed switches its shelves to the grid of those subscriptions' items, as Dynamic's pick does
+                    val shelves = state.shelves.takeIf { state.effective == FeedKind.MUSIC && state.highlight == null && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
                     val open = shelves.firstOrNull { it.shelf == state.shelf }
                     BackHandler(enabled = open != null) { viewModel.openShelf(null) }
                     if (open != null) {
@@ -401,7 +402,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             items(open.items, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> feedEntry(item, (item as? FeedItem)?.publishedAtMillis, layout) }
                         }
                     } else if (shelves.isNotEmpty()) {
-                        MusicShelves(shelves, state.statuses, margin, onPlay, viewModel::openShelf)
+                        MusicShelves(shelves, state.statuses, margin, onPlay, viewModel::openShelf, onOpenArtist = { artist ->
+                            shell.nav.openChannel(ChannelRoute(artist.source, artist.creatorId, artist.name, artist.avatar))
+                        })
                     } else {
                         when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
                             FeedView.LOADING ->
@@ -492,7 +495,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     "feed-highlights-pane",
                     Modifier.fillMaxSize(),
                     main = { BoxWithConstraints(Modifier.fillMaxSize()) { body(maxWidth) } },
-                    side = { FeedHighlightsPane(state.highlights, state.highlight, viewModel::pickHighlight) },
+                    side = { FeedHighlightsPane(state.highlights, state.highlight, viewModel::pickHighlight, alsoNew = alsoNew) },
                 )
             } else {
                 body(width)
@@ -597,7 +600,7 @@ private fun narrowingSegment(n: FeedNarrowing) = ChipSegment(
 
 // why: on a narrow row, categories and frequencies go behind the filter icon first, then groups, then types
 @Composable
-private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedKind, onInspect: (ChipInspect) -> Unit, onChange: (FeedFilter) -> Unit) {
+private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedKind, frequencies: List<UploadFrequency>, onInspect: (ChipInspect) -> Unit, onChange: (FeedFilter) -> Unit) {
     val filter = scope.selection
     val groups = scope.groups.orEmpty()
     val types = ChipSegment(
@@ -627,22 +630,15 @@ private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedK
             // why: a type feed already narrows the types, so its chips would only repeat the switcher
             if (kind.types.isEmpty()) types else null,
             narrowingSegment(narrowing),
-            frequencySegment(filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
+            frequencySegment(frequencies, filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
             categorySegment(scope.categories, filter.categories, stringResource(Res.string.groups_categories), onInspect = { onInspect(ChipInspect.AutoCategory(it)) }) { c -> onChange(scope.toggleCategory(c)) },
         ),
     )
 }
 
-private val UploadFrequency.label get() = when (this) {
-    UploadFrequency.DAILY -> Res.string.feed_frequency_daily
-    UploadFrequency.FEW_PER_WEEK -> Res.string.feed_frequency_few_per_week
-    UploadFrequency.WEEKLY -> Res.string.feed_frequency_weekly
-    UploadFrequency.RARELY -> Res.string.feed_frequency_rarely
-}
-
 @Composable
-private fun frequencySegment(picked: Set<UploadFrequency>, onToggle: (UploadFrequency) -> Unit) = ChipSegment(
-    UploadFrequency.entries.map { f ->
+private fun frequencySegment(offered: List<UploadFrequency>, picked: Set<UploadFrequency>, onToggle: (UploadFrequency) -> Unit) = ChipSegment(
+    offered.map { f ->
         val on = f in picked
         RowChip("frequency/$f", on) {
             FilterChip(

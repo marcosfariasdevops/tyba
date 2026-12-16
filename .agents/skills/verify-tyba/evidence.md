@@ -13,5 +13,5 @@ Proof standards:
 - Capture the action and the result: a `shot` before the decisive click and one after it, not just the final screen.
 - Re-observe a mutation from a second view (subscribe in Browse, then find it in Subscriptions) **and** in `library.db` (`subscriptions`, `group_members`, `playlist_items`, `settings`, …).
 - Look at the PNGs yourself before you claim anything. A PASS only means every target appeared.
-- The fake engine, download host and offline start-up are the only stand-ins, and each sits at a production boundary: mpv, the filesystem and muxer, the network. A claim about playback, real downloads or a live source needs the live path or the user's Flatpak test, so say that, and do not count a journey as proof of it.
+- The fake engine, download host and offline start-up are the only stand-ins, and each sits at a production boundary: mpv, the filesystem and muxer, the network. A claim about playback, real downloads or a live source needs the live path or the user's test of a GitHub release, so say that, and do not count a journey as proof of it.
 - Live screenshots (`live.sh shot <name> <label>`) capture the **active** window. Check that the PNG shows Tyba before you cite it.

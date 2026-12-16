@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 private const val WEEK: Long = 7 * DAY_MILLIS
 
-private fun channel(id: String, gap: Long?, kind: SubscriptionKind = SubscriptionKind.CHANNEL) = Subscription("s", id, id, uploadGapMillis = gap, kind = kind)
+private fun channel(id: String, gap: Long?, kind: SubscriptionKind = SubscriptionKind.CHANNEL, family: String? = null) = Subscription("s", id, id, uploadGapMillis = gap, family = family, kind = kind)
 
 private fun sharesOf(vararg subs: Subscription): Map<SubKey, FeedShare> = feedShares(subs.toList())
 
@@ -76,6 +76,30 @@ class FeedShareTest {
         val monthly = sharesOf(channel("hourly", HOUR_MILLIS), channel("monthly", 30 * DAY_MILLIS)).getValue(SubKey("s", "monthly"))
         assertTrue(monthly.share < DROWNED_CHANNEL_SHARE, "share was ${monthly.share}")
         assertTrue(monthly.drowned)
+    }
+
+    @Test fun aWeeklyOtherFamilyChannelUnderTwoPercentIsNotDrowned() {
+        val weekly = sharesOf(channel("hourly", HOUR_MILLIS), channel("weekly", WEEK, family = "PODCAST")).getValue(SubKey("s", "weekly"))
+        assertTrue(weekly.share < DROWNED_CHANNEL_SHARE, "share was ${weekly.share}")
+        assertFalse(weekly.drowned)
+    }
+
+    @Test fun aMonthlyMusicChannelUnderTwoPercentIsNotDrowned() {
+        val monthly = sharesOf(channel("hourly", HOUR_MILLIS), channel("monthly", 60 * DAY_MILLIS, family = "MUSIC")).getValue(SubKey("s", "monthly"))
+        assertTrue(monthly.share < DROWNED_CHANNEL_SHARE, "share was ${monthly.share}")
+        assertFalse(monthly.drowned)
+    }
+
+    @Test fun aRarelyOtherFamilyChannelUnderTwoPercentIsDrowned() {
+        val rare = sharesOf(channel("hourly", HOUR_MILLIS), channel("rare", 50 * DAY_MILLIS, family = "PODCAST")).getValue(SubKey("s", "rare"))
+        assertTrue(rare.share < DROWNED_CHANNEL_SHARE, "share was ${rare.share}")
+        assertTrue(rare.drowned)
+    }
+
+    @Test fun aWeeklyVideoChannelUnderTwoPercentIsDrowned() {
+        val weekly = sharesOf(channel("hourly", HOUR_MILLIS), channel("weekly", WEEK, family = "VIDEO")).getValue(SubKey("s", "weekly"))
+        assertTrue(weekly.share < DROWNED_CHANNEL_SHARE, "share was ${weekly.share}")
+        assertTrue(weekly.drowned)
     }
 
     @Test fun aSeriesUnderTenPercentIsDrowned() {

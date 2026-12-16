@@ -101,7 +101,7 @@ Out of scope: casting.
 ## Testing
 - Unit tests in `:sharedLogic`: feed merge, archive eviction, imports, manifest and signature checks.
 - An extension harness runs an extension's JS against recorded HTTP responses, so CI never hits live sites.
-- The player is covered by a manual checklist: DASH with separate A/V, live HLS, podcast MP3 ([checklist](player-checklist.md)).
+- The player is tested by hand on each GitHub release, guided by its changelog.
 - UI tests in `:sharedUI` run screens with Compose's test rules on the JVM; the `verify-tyba` skill drives the real desktop app for end-to-end checks.
 
 ## Infrastructure

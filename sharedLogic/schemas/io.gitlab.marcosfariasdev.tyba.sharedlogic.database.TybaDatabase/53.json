@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 53,
-    "identityHash": "54030a82103614e5b6c36f394e4d651e",
+    "identityHash": "18e390c5eca7bc678b261651431f9b02",
     "entities": [
       {
         "tableName": "subscriptions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `name` TEXT NOT NULL, `url` TEXT, `avatar` TEXT, `addedAtMillis` INTEGER NOT NULL, `lastRefreshMillis` INTEGER, `lastError` TEXT, `alwaysArchiveSinceMillis` INTEGER, `category` TEXT, `uploadGapMillis` INTEGER, `notify` INTEGER NOT NULL DEFAULT 1, `description` TEXT, `tags` TEXT NOT NULL DEFAULT '', `kind` TEXT NOT NULL DEFAULT 'CHANNEL', PRIMARY KEY(`source`, `creatorId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `name` TEXT NOT NULL, `url` TEXT, `avatar` TEXT, `addedAtMillis` INTEGER NOT NULL, `lastRefreshMillis` INTEGER, `lastError` TEXT, `alwaysArchiveSinceMillis` INTEGER, `category` TEXT, `uploadGapMillis` INTEGER, `family` TEXT, `notify` INTEGER NOT NULL DEFAULT 1, `description` TEXT, `tags` TEXT NOT NULL DEFAULT '', `kind` TEXT NOT NULL DEFAULT 'CHANNEL', PRIMARY KEY(`source`, `creatorId`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -66,6 +66,11 @@
             "fieldPath": "uploadGapMillis",
             "columnName": "uploadGapMillis",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "family",
+            "columnName": "family",
+            "affinity": "TEXT"
           },
           {
             "fieldPath": "notify",
@@ -1475,7 +1480,7 @@
       },
       {
         "tableName": "text_variants",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `language` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT, `fetchedAtMillis` INTEGER NOT NULL, `kind` TEXT NOT NULL DEFAULT 'item', PRIMARY KEY(`source`, `kind`, `itemId`, `language`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `language` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT, `fetchedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `itemId`, `language`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -1511,20 +1516,12 @@
             "columnName": "fetchedAtMillis",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "kind",
-            "columnName": "kind",
-            "affinity": "TEXT",
-            "notNull": true,
-            "defaultValue": "'item'"
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
             "source",
-            "kind",
             "itemId",
             "language"
           ]
@@ -3257,7 +3254,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9018bff5553a32a47d68b7352d8b513c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '18e390c5eca7bc678b261651431f9b02')"
     ]
   }
 }
