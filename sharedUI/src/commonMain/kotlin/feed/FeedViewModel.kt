@@ -64,6 +64,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -200,19 +202,38 @@ internal class FeedViewModel(
         FeedKinds(emptyList(), startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, picked.value), FeedKind.DYNAMIC),
     )
 
-    // why: only the Dynamic feed (picked, or what Automatic resolved to) shows highlights, so a type feed neither reads them nor narrows by a pick; the empty start keeps the Feed
-    // from waiting on them, since the shares hold back while a refresh round runs
-    private val highlighted = feedKinds.map { it.effective == FeedKind.DYNAMIC }.distinctUntilChanged()
-        .flatMapLatest { on -> if (on) highlights.highlights().onStart { emit(emptyList()) } else flowOf(emptyList()) }
-        .combine(highlightPick) { groups, pick -> Highlighted(groups, pick?.takeIf { k -> groups.any { it.kind == k } }) }
+    // why: the screen says whether a surface shows the groups (today the row, later a side pane); null until it says, so a restored pick is not dropped before then
+    private val surface = MutableStateFlow<Boolean?>(null)
+    private val resumed = MutableStateFlow(true)
+    private val dynamic = feedKinds.map { it.effective == FeedKind.DYNAMIC }.distinctUntilChanged()
+
+    // why: the groups are read only while the Feed is the Dynamic one and a surface shows them (no query on an expanded window or under a type feed), and not while the Feed is off
+    // screen; a null is "not read yet", which also keeps the Feed from waiting on them, since the shares hold back while a refresh round runs
+    private val read: StateFlow<List<HighlightGroup>?> = combine(dynamic, surface) { d, s -> d && s == true }.distinctUntilChanged()
+        .flatMapLatest { on ->
+            if (on) {
+                val groups: Flow<List<HighlightGroup>?> = resumed.flatMapLatest { r -> if (r) highlights.highlights() else emptyFlow() }
+                groups.onStart { emit(null) }
+            } else {
+                flowOf(null)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val highlighted = combine(read, highlightPick) { groups, pick -> Highlighted(groups.orEmpty(), pick?.takeIf { k -> groups?.any { it.kind == k } == true }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), Highlighted())
 
-    // why: read only while a group is picked, so the highlights are not watched for the list alone
-    private val pickedKeys = highlightPick.flatMapLatest { pick -> if (pick == null) flowOf(emptySet()) else highlighted.map { it.keys } }.distinctUntilChanged()
+    // why: the picked group's subscriptions, empty with no pick (or until its group is read), so the list narrows only to a group that shows
+    private val pickedKeys = highlighted.map { it.keys }.distinctUntilChanged()
 
     init {
         pager.setFilter(narrowed(selection.value), query.trim())
         // why: a new kind or highlight pick refilters the pager while the user's own type picks stay untouched in the selection
+        // why: a pick lasts only while a surface shows its group: it ends when the kind stops being Dynamic, the surface goes (a window widened to expanded), or the read groups lack it
+        viewModelScope.launch {
+            combine(dynamic, surface, read, highlightPick) { d, s, groups, pick -> pick != null && (!d || s == false || (groups != null && groups.none { it.kind == pick })) }
+                .filter { it }.collect { setHighlight(null) }
+        }
         viewModelScope.launch {
             combine(feedKinds.map { it.effective }.distinctUntilChanged(), pickedKeys) { _, keys -> keys }.collect { keys ->
                 highlightKeys = keys
@@ -277,9 +298,23 @@ internal class FeedViewModel(
     val menu: ItemMenuEvents = itemActions.menuEvents()
 
     /** Reads the Feed again while it is on screen; [pause] stops its query when it is not. */
-    fun resume() = pager.resume()
+    fun resume() {
+        resumed.value = true
+        pager.resume()
+    }
 
-    fun pause() = pager.pause()
+    fun pause() {
+        resumed.value = false
+        pager.pause()
+    }
+
+    /**
+     * Tells the ViewModel whether a surface shows the highlight groups: the row below the expanded width class, a side pane later. With none the groups
+     * are not read and a highlight pick ends, since nothing would show the narrowing.
+     */
+    fun showHighlights(shown: Boolean) {
+        surface.value = shown
+    }
 
     fun search(text: String) {
         val before = query.trim()

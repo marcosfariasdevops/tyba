@@ -296,9 +296,11 @@ class FeedViewModelTest {
 
         val state = vm.uiState.first { it.highlights.map { g -> g.kind } == listOf(HighlightKind.PODCASTS) }
         assertNull(state.highlight)
+        assertFalse(state.narrowed)
         assertEquals(listOf("Hourly upload", "Pod episode"), vm.uiState.first { it.highlight == null && it.items?.size == 2 }.items.orEmpty().map { it.title })
         // why: the group coming back must not bring the dropped pick with it
         db.subscriptions().upsert(Subscription("rss", "weekly", "Weekly", uploadGapMillis = 7 * DAY))
+        db.feed().upsertAll(listOf(item("w", "Weekly upload", 2, creator = "weekly")))
         assertNull(vm.uiState.first { it.highlights.size == 2 }.highlight)
     }
 

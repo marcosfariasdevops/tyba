@@ -199,6 +199,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         viewModel.resume()
         onDispose { viewModel.pause() }
     }
+    // why: the row is the only surface that shows the highlight groups today, so the ViewModel reads them and keeps a pick only while it shows; a side pane (#745) counts here too
+    val highlightsRowShown = !LocalShell.current.window.atLeastExpanded
+    LaunchedEffect(viewModel, highlightsRowShown) { viewModel.showHighlights(highlightsRowShown) }
     val searched = search.query.trim()
     val items = state.items
     val feedEnd = state.end
@@ -330,7 +333,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 )
             }
             // why: below the expanded width class only; the row stays while a pick empties the grid, so its card can be tapped again
-            if (state.highlights.isNotEmpty() && !shell.window.atLeastExpanded) {
+            if (state.highlights.isNotEmpty() && highlightsRowShown) {
                 FeedHighlightsRow(state.highlights, state.highlight, viewModel::pickHighlight)
             }
             RefreshBox(refreshing, ::refresh) {
