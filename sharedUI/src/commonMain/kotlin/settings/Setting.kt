@@ -142,6 +142,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_brows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_downloads
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_feed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_feed_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_groups
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_history
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_playlist
@@ -681,6 +682,7 @@ internal class Setting private constructor(
         val closeMinimizes = add(SettingsSection.LAYOUT, Res.string.close_minimizes, searchOnly = Res.string.close_minimizes_hint, pref = CloseMinimizesPref, desktopOnly = true)
         val seriesEpisodesPerGroup = add(SettingsSection.LAYOUT, Res.string.series_season_per_group, Res.string.series_season_per_group_hint, pref = EpisodeBlockPref)
         val appearanceScreenFeed = add(SettingsSection.LAYOUT, Res.string.appearance_screen_feed, searchOnly = Res.string.appearance_layout_hint)
+        val appearanceScreenFeedComics = add(SettingsSection.LAYOUT, Res.string.appearance_screen_feed_comics, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenHistory = add(SettingsSection.LAYOUT, Res.string.appearance_screen_history, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenDownloads = add(SettingsSection.LAYOUT, Res.string.appearance_screen_downloads, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenBrowse = add(SettingsSection.LAYOUT, Res.string.appearance_screen_browse, searchOnly = Res.string.appearance_layout_hint)

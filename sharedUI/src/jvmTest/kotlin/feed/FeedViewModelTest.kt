@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
@@ -13,13 +14,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -99,7 +103,7 @@ class FeedViewModelTest {
     private fun made(handle: SavedStateHandle = SavedStateHandle(), highlights: FeedHighlights = graph.get<FeedHighlights>()): FeedViewModel {
         val core = TestCore(graph)
         return FeedViewModel(
-            graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, highlights, graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
+            graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, highlights, graph.history, graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
             core.status, core.actions, core.gate, core.density, core.sources, { now }, handle,
         ).also { made += it }
     }
@@ -358,6 +362,66 @@ class FeedViewModelTest {
         assertNull(dynamic.highlight)
     }
 
+    private suspend fun heard(id: String, at: Long, finished: Boolean = false) = db.history().upsert(HistoryEntry("rss", id, ContentType.MUSIC, "Title $id", "u$id", creatorId = "c1", creatorName = "Channel c1", lastWatchedAtMillis = at, finished = finished))
+
+    @Test fun theMusicKindBuildsShelvesFromTheFeedAndTheHistory() = runTest {
+        seed(item("v", "A video", 1), item("new", "New song", now - 1000, ContentType.MUSIC), item("heard", "Heard song", now - 2000, ContentType.MUSIC))
+        heard("heard", now - 500)
+        heard("half", now - 100)
+        graph.prefs.set(FeedKindPref, FeedKind.MUSIC)
+        val vm = viewModel()
+
+        val state = vm.uiState.first { it.kind == FeedKind.MUSIC && it.shelves.size == 3 }
+
+        assertEquals(listOf(MusicShelf.NEW_RELEASES, MusicShelf.CONTINUE_LISTENING, MusicShelf.MORE_FROM_ARTISTS), state.shelves.map { it.shelf })
+        assertEquals(listOf("new", "heard"), state.shelves.first { it.shelf == MusicShelf.NEW_RELEASES }.items.map { it.itemId })
+        assertEquals(listOf("half", "heard"), state.shelves.first { it.shelf == MusicShelf.CONTINUE_LISTENING }.items.map { it.itemId })
+        assertEquals(listOf("new"), state.shelves.first { it.shelf == MusicShelf.MORE_FROM_ARTISTS }.items.map { it.itemId })
+    }
+
+    // why: one subscription per family, so Automatic resolves to Dynamic and no type feed shows
+    @Test fun otherKindsHaveNoShelves() = runTest {
+        follow("video", ContentType.VIDEO)
+        follow("music", ContentType.MUSIC)
+        heard("music-1", now - 100)
+        val vm = viewModel()
+        val state = vm.uiState.first { it.items?.size == 2 }
+        assertEquals(FeedKind.DYNAMIC, state.effective)
+        assertTrue(state.shelves.isEmpty())
+    }
+
+    @Test fun automaticResolvedToMusicShowsTheShelvesWithoutPickingMusic() = runTest {
+        repeat(9) { follow("band$it", ContentType.MUSIC) }
+        follow("video", ContentType.VIDEO)
+        val vm = viewModel()
+
+        val state = vm.uiState.first { it.effective == FeedKind.MUSIC && it.shelves.isNotEmpty() }
+
+        assertEquals(FeedKind.AUTOMATIC, state.kind)
+        assertEquals(listOf(MusicShelf.NEW_RELEASES), state.shelves.map { it.shelf })
+        assertEquals(9, state.shelves.single().items.size)
+    }
+
+    @Test fun seeingAllOfAShelfIsKeptInTheSavedStateAndClearsWhenTheKindChanges() = runTest {
+        seed(item("v", "A video", 1), item("m", "A song", 2, ContentType.MUSIC))
+        graph.prefs.set(FeedKindPref, FeedKind.MUSIC)
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.uiState.first { it.kind == FeedKind.MUSIC && it.shelves.isNotEmpty() }
+
+        vm.openShelf(MusicShelf.NEW_RELEASES)
+
+        assertEquals(MusicShelf.NEW_RELEASES, vm.uiState.first { it.shelf != null }.shelf)
+        assertEquals(MusicShelf.NEW_RELEASES, viewModel(handle.restored()).uiState.first { it.shelf != null }.shelf)
+
+        vm.openShelf(null)
+        assertNull(vm.uiState.first { it.shelf == null }.shelf)
+
+        vm.openShelf(MusicShelf.NEW_RELEASES)
+        vm.setKind(FeedKind.AUTOMATIC)
+        assertNull(vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.shelf == null }.shelf)
+    }
+
     private suspend fun followVideosAndComics() {
         follow("video", ContentType.VIDEO)
         follow("comic", ContentType.COMIC)
@@ -503,6 +567,74 @@ class FeedViewModelTest {
         vm.setDensity(FeedDensity(list = true))
         assertTrue(vm.uiState.first { it.density.list }.density.list)
         assertEquals(FeedDensity(list = true), graph.prefs.pref(LayoutScreen.FEED.pref).first())
+    }
+
+    private fun chapter(id: String, work: String, at: Long, number: Double, rating: ContentRating? = null) = FeedItem(
+        "rss", id, work, "Creator of $work", ContentType.COMIC, "Chapter $number", "u$id", publishedAtMillis = at, fetchedAtMillis = at,
+        entry = EntryRef(work, "Work $work", number = number), contentRating = rating,
+    )
+
+    // why: a video beside the comics, so the feed holds two families and the switcher offers the Comics kind
+    private suspend fun seedComics(vararg chapters: FeedItem) {
+        db.subscriptions().upsert(Subscription("rss", "w1", "Work one", avatar = "poster-1", kind = SubscriptionKind.SERIES))
+        db.subscriptions().upsert(Subscription("rss", "w2", "Work two", kind = SubscriptionKind.SERIES))
+        db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
+        db.feed().upsertAll(chapters.toList() + item("v", "A video", 1))
+        graph.prefs.set(FeedKindPref, FeedKind.COMICS)
+    }
+
+    @Test fun theComicsKindGroupsTheChaptersIntoOneCardPerWorkNewestUpdateFirst() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0), chapter("a2", "w1", 20, 2.0), chapter("a3", "w1", 30, 3.0), chapter("b1", "w2", 40, 7.0))
+        val state = viewModel().uiState.first { it.kind == FeedKind.COMICS && it.works.size == 2 }
+        assertEquals(listOf("Work two", "Work one"), state.works.map { it.name })
+        assertEquals(listOf(1, 3), state.works.map { it.unread })
+        assertEquals(listOf("b1", "a1"), state.works.map { it.next.itemId })
+        assertEquals(listOf(null, "poster-1"), state.works.map { it.cover })
+    }
+
+    @Test fun aReadChapterLeavesTheCountAndMovesContinueOn() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0), chapter("a2", "w1", 20, 2.0))
+        val vm = viewModel()
+        vm.uiState.first { it.works.singleOrNull()?.unread == 2 }
+        graph.history.markWatched(chapter("a1", "w1", 10, 1.0).toPlayItem())
+        val state = vm.uiState.first { it.works.singleOrNull()?.unread == 1 }
+        assertEquals("a2", state.works.single().next.itemId)
+    }
+
+    @Test fun theGateKeepsAHiddenChapterOutOfTheCards() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0), chapter("b1", "w2", 20, 1.0, rating = ContentRating.EROTICA))
+        val state = viewModel().uiState.first { it.kind == FeedKind.COMICS && it.items?.size == 1 }
+        assertEquals(listOf("Work one"), state.works.map { it.name })
+    }
+
+    // why: four comic works and a video channel, so Automatic resolves to Comics (at least 80%) while Dynamic is still on offer
+    @Test fun theCardsShowWhileAutomaticResolvesToComics() = runTest {
+        (1..4).forEach { n -> db.subscriptions().upsert(Subscription("rss", "w$n", "Work $n", kind = SubscriptionKind.SERIES)) }
+        db.feed().upsertAll(listOf(chapter("a1", "w1", 10, 1.0), chapter("a2", "w1", 20, 2.0), chapter("b1", "w2", 30, 1.0), chapter("c1", "w3", 40, 1.0), chapter("d1", "w4", 50, 1.0)))
+        follow("video", ContentType.VIDEO)
+        val vm = viewModel()
+        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.works.size == 4 }
+        assertEquals(FeedKind.AUTOMATIC, state.kind)
+        assertEquals(2, state.works.first { it.key.creatorId == "w1" }.unread)
+
+        vm.setKind(FeedKind.DYNAMIC)
+
+        assertTrue(vm.uiState.first { it.kind == FeedKind.DYNAMIC }.works.isEmpty())
+    }
+
+    @Test fun otherKindsHaveNoCards() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0))
+        graph.prefs.set(FeedKindPref, FeedKind.AUTOMATIC)
+        assertTrue(viewModel().uiState.first { it.kind == FeedKind.AUTOMATIC && it.items?.size == 2 }.works.isEmpty())
+    }
+
+    @Test fun theComicsViewButtonKeepsItsOwnLayoutApartFromTheFeeds() = runTest {
+        val vm = viewModel()
+        assertEquals(LayoutScreen.FEED_COMICS.default, vm.uiState.value.comicsDensity)
+        vm.setComicsDensity(FeedDensity.LIST)
+        assertTrue(vm.uiState.first { it.comicsDensity.list }.comicsDensity.list)
+        assertEquals(FeedDensity.LIST, graph.prefs.pref(LayoutScreen.FEED_COMICS.pref).first())
+        assertEquals(LayoutScreen.FEED.default, vm.uiState.value.density)
     }
 
     @Test fun theSfwSwitchTurnsSfwModeOnAndOffAboveSuggestive() = runTest {

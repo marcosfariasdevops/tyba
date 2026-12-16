@@ -60,6 +60,22 @@
         <item quantity="other">%1$d new</item>
     </plurals>
     <string name="feed_highlight_counts">%1$s · %2$s</string>
+    <string name="music_shelf_new_releases">New releases</string>
+    <string name="music_shelf_continue_listening">Continue listening</string>
+    <string name="music_shelf_more_from_artists">More from artists you listen to</string>
+    <string name="music_shelf_see_all">See all</string>
+    <string name="music_shelf_see_all_named">See all in %1$s</string>
+    <string name="music_shelf_back">All shelves</string>
+    <string name="comics_continue_short">Continue · %1$s</string>
+    <string name="comics_continue_spoken_chapter">Continue from chapter %1$s</string>
+    <string name="comics_continue_spoken_volume">Continue from volume %1$d, chapter %2$s</string>
+    <string name="comics_continue_plain">Continue</string>
+    <plurals name="comics_new_chapters">
+        <item quantity="one">%1$d new chapter</item>
+        <item quantity="other">%1$d new chapters</item>
+    </plurals>
+    <string name="comics_work_open">Open %1$s</string>
+    <string name="feed_empty_comics">No new chapters.</string>
     <string name="feed_start">Open the Feed on</string>
     <string name="feed_start_hint">The type the Feed shows when the app starts. A type picked in the Feed lasts until the app closes.</string>
     <string name="feed_start_last_used">Last used</string>

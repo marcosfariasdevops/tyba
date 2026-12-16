@@ -348,6 +348,8 @@ internal fun Thumbnail(
     pinned: ByteArray? = null,
     /** SFW mode's blur (docs/ui.md): the artwork blurred under a scrim and an 18+ badge. */
     blurred: Boolean = false,
+    /** The content-type badge on square art; a list of one type (the Music feed) leaves it off. */
+    typeBadge: Boolean = true,
 ) {
     var attempt by remember(candidates) { mutableStateOf(ThumbnailAttempt(candidates)) }
     var loadKey by remember(candidates) { mutableIntStateOf(0) }
@@ -416,7 +418,7 @@ internal fun Thumbnail(
                 }
             }
             if (downloaded) Badge(Alignment.TopEnd) { BadgeIcon(Icons.Default.DownloadDone, stringResource(Res.string.dlmenu_badge)) }
-            if (squareArt) {
+            if (squareArt && typeBadge) {
                 Badge(Alignment.BottomStart) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                         BadgeIcon(if (type == ContentType.MUSIC) Icons.Default.MusicNote else Icons.Default.Mic, null)
