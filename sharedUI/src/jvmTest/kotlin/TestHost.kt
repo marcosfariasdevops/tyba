@@ -63,10 +63,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTitleLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.coreUiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemDialogsModule
@@ -275,6 +277,8 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { graph.syncHost }
     single { graph.deviceSync }
     single { graph.sourceRelay }
+    single { graph.sourceCalls }
+    single { graph.db.textVariants() }
     single { graph.watchTogether }
     single { graph.device }
     single { graph.workReader }
@@ -354,12 +358,14 @@ internal fun TestHost(
     val ui = remember(graph, player) { player ?: testPlayerUi(graph, levels) }
     // why: a destination under test takes its ViewModel with koinViewModel, so it needs the graph App would have
     val koin = remember(graph, ui) { koinApplication { modules(testAppModule(graph, ui)) } }
+    val titleLanguages = remember(koin) { koin.koin.get<TitleLanguagesUseCase>() }
     KoinIsolatedContext(koin) {
         CompositionLocalProvider(
             LocalNotices provides Notices(SnackbarHostState(), rememberCoroutineScope()),
             LocalDesktop provides desktop,
             LocalShell provides shell,
             LocalGridMargin provides shell.window.windowMargin,
+            LocalTitleLanguages provides titleLanguages,
         ) { Surface { content() } }
     }
 }
