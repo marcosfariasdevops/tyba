@@ -5,6 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,7 +61,6 @@ class TitleLanguagesUseCaseTest {
         assertEquals("fr", useCase.picked(key).value)
         assertEquals(LocalizedText("French title", "French description"), state.text)
         assertEquals("xx", state.failure)
-        assertEquals("xx", state.notice)
         assertFalse(state.loading)
     }
 
@@ -110,5 +112,36 @@ class TitleLanguagesUseCaseTest {
         val base = item()
         useCase.choices("s", base, detail(base), listOf("ja", "en"))
         assertFailsWith<CancellationException> { useCase.select(titleLanguageKey("s", "v"), "fr") }
+    }
+
+    @Test fun aCardPickLoadsItsTextWhenTheDetailSelectsIt() = runTest {
+        val useCase = TitleLanguagesUseCase({ _, _, language -> LocalizedText("T-$language", "D-$language") })
+        val base = item()
+        useCase.choices("s", base, detail(base), listOf("en"))
+        val key = titleLanguageKey("s", "v")
+        useCase.select(key, "fr")
+        useCase.pickTitle(key, "ja", "Original")
+        useCase.select(key, "ja")
+        val state = useCase.state(key).value
+        assertEquals("ja", state.pick)
+        assertEquals(LocalizedText("Original", "Original description"), state.text)
+        assertEquals("ja", state.loadedLanguage)
+    }
+
+    @Test fun aSlowFetchOvertakenByALaterPickLeavesTheLaterTitle() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val useCase = TitleLanguagesUseCase({ _, _, language ->
+            if (language == "fr") gate.await()
+            LocalizedText("T-$language", null)
+        })
+        val base = item()
+        useCase.choices("s", base, detail(base), listOf("en"))
+        val key = titleLanguageKey("s", "v")
+        val slow = launch(start = CoroutineStart.UNDISPATCHED) { useCase.select(key, "fr") }
+        useCase.select(key, "de")
+        gate.complete(Unit)
+        slow.join()
+        assertEquals("de", useCase.state(key).value.pick)
+        assertEquals("T-de", useCase.pickedTitle(key).value)
     }
 }

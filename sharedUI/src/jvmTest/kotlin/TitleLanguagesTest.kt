@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -215,6 +216,18 @@ class TitleLanguagesTest {
         onNodeWithTag("language-pt-pt").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Portugal title").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf("pt-PT"), calls)
+    }
+
+    @Test fun aCardPickShowsItsTextOnTheDetailPage() = runDesktopComposeUiTest {
+        val graph = testGraph()
+        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
+        val base = item()
+        val d = detail(base)
+        useCase.choices("s", base, d, listOf("en"))
+        useCase.pickTitle(titleLanguageKey("s", "v"), "ja", "Original")
+        setContent { Show(graph, useCase, base, d, listOf("en")) }
+        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Original description").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("shown-title").assertTextEquals("Original")
     }
 
     @Test fun aCardMenuShowsTheOriginalAndTranslationAndUpdatesTheCardTitle() = runDesktopComposeUiTest(700, 900) {

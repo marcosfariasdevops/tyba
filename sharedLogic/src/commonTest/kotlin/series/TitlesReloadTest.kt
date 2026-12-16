@@ -27,6 +27,16 @@ class TitlesReloadTest {
         assertEquals(0L, l.prefs.prefValue(titlesStaleBeforePref("x.ext")))
     }
 
+    @Test fun anUpgradeFromAValueWithoutTheReadListReloadsNothing() = runBlocking<Unit> {
+        var now = 1_000L
+        val l = testGraph(clock = { now })
+        l.prefs.set(titlesSeenLanguagePref("x.ext"), "en")
+        now = 2_000
+        l.titles.noteLanguage("x.ext", "en|en")
+        assertEquals("en|en", l.prefs.prefValue(titlesSeenLanguagePref("x.ext")))
+        assertEquals(0L, l.prefs.prefValue(titlesStaleBeforePref("x.ext")))
+    }
+
     @Test fun aChangeMarksThatSourcesCacheStaleAndTellsTheScreens() = runBlocking<Unit> {
         var now = 1_000L
         val l = testGraph(clock = { now })
