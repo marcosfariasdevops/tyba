@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.lruMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.pruneCaches
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -106,8 +107,8 @@ class SourceCacheTest {
         now += CACHE_KEEP_MILLIS + 1
         l.db.textVariants().upsert(TextVariant("s", "new", "en", "New", null, now))
         pruneCaches(l.db.channelCache(), l.db.textVariants(), l.cacheDir, l.ioDispatcher, l.clock())
-        assertNull(l.db.textVariants().get("s", "old", "en"))
-        assertNotNull(l.db.textVariants().get("s", "new", "en"))
+        assertNull(l.db.textVariants().get("s", TextVariantKind.ITEM, "old", "en"))
+        assertNotNull(l.db.textVariants().get("s", TextVariantKind.ITEM, "new", "en"))
     }
 
     @Test fun lruMapKeepsTheEntriesUsedLast() {

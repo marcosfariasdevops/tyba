@@ -30,6 +30,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.title_language_change
@@ -58,22 +60,22 @@ internal class TitleLanguageUi(
 /** The title language state and events a chip reads (ADR 0026), over the session use case in the screen's scope. */
 @Stable
 internal class TitleLanguageActions(private val useCase: TitleLanguagesUseCase, private val scope: CoroutineScope) {
-    fun state(key: String): StateFlow<TitleLanguageState> = useCase.state(key)
+    fun state(key: TitleLanguageKey): StateFlow<TitleLanguageState> = useCase.state(key)
 
-    fun choices(source: String, item: Item, detail: Detail?, kept: List<String>): List<String> = useCase.choices(source, item, detail, kept)
+    internal fun choices(key: TitleLanguageKey, input: TitleLanguageInput, kept: List<String>): List<String> = useCase.choices(key, input, kept)
 
     val variantsVersion: StateFlow<Int> get() = useCase.variantsVersion
 
-    suspend fun refresh(source: String, itemId: String, kept: List<String>) = useCase.refreshVariants(source, itemId, kept)
+    suspend fun refresh(key: TitleLanguageKey, kept: List<String>) = useCase.refreshVariants(key, kept)
 
-    fun select(key: String, language: String) {
+    fun select(key: TitleLanguageKey, language: String) {
         scope.launch { useCase.select(key, language) }
     }
 
     /** Loads [language] for [key] in the caller's coroutine, so it is cancelled when the page leaves the item. */
-    suspend fun load(key: String, language: String) = useCase.select(key, language)
+    suspend fun load(key: TitleLanguageKey, language: String) = useCase.select(key, language)
 
-    fun failureShown(key: String) = useCase.clearFailure(key)
+    fun failureShown(key: TitleLanguageKey) = useCase.clearFailure(key)
 }
 
 /** The session's title languages, provided by the app shell and test host so cards and menus use the same picks as detail pages. */
@@ -101,42 +103,68 @@ internal fun rememberTitleLanguage(
     detail: Detail?,
     kept: List<String>,
 ): TitleLanguageUi {
+    val input = remember(item, detail) { item?.titleLanguageInput(detail) }
+    val key = remember(source, itemId) { titleLanguageKey(source, itemId) }
+    return rememberTitleLanguage(actions, key, input, kept)
+}
+
+/** The title and description language state of one series header (ADR 0026), keyed apart from items with the same id. */
+@Composable
+internal fun rememberTitleLanguage(
+    actions: TitleLanguageActions?,
+    source: String,
+    series: Series?,
+    kept: List<String>,
+): TitleLanguageUi {
+    val key = remember(source, series) { series?.let { titleLanguageKey(source, it.id, TextVariantKind.SERIES) } }
+    val input = remember(series) { series?.titleLanguageInput() }
+    return rememberTitleLanguage(actions, key, input, kept)
+}
+
+@Composable
+private fun rememberTitleLanguage(
+    actions: TitleLanguageActions?,
+    key: TitleLanguageKey?,
+    input: TitleLanguageInput?,
+    kept: List<String>,
+): TitleLanguageUi {
     val notices = LocalNotices.current
-    val itemKey = titleLanguageKey(source, itemId)
-    val stateFlow = remember(actions, itemKey) { actions?.state(itemKey) ?: flowOf(TitleLanguageState()) }
+    val stateFlow = remember(actions, key) {
+        key?.let { actions?.state(it) } ?: flowOf(TitleLanguageState())
+    }
     val state by stateFlow.collectAsStateWithLifecycle(TitleLanguageState())
     val version by remember(actions) { actions?.variantsVersion ?: flowOf(0) }.collectAsStateWithLifecycle(0)
-    val choices = remember(actions, source, item, detail, kept, version) {
-        if (actions != null && item != null) actions.choices(source, item, detail, kept) else emptyList()
+    val choices = remember(actions, key, input, kept, version) {
+        if (actions != null && key != null && input != null) actions.choices(key, input, kept) else emptyList()
     }
-    val baseLanguage = remember(item, detail, choices) {
-        item?.textLanguage?.takeIf { it.isNotBlank() }
+    val baseLanguage = remember(input, choices) {
+        input?.textLanguage?.takeIf { it.isNotBlank() }
             ?: choices.firstOrNull()
-            ?: item?.originalLanguage?.takeIf { it.isNotBlank() }
-            ?: detail?.textLanguages?.firstOrNull()
+            ?: input?.originalLanguage?.takeIf { it.isNotBlank() }
+            ?: input?.textLanguages?.firstOrNull()
     }
     val current = state.pick ?: baseLanguage
 
-    LaunchedEffect(actions, source, itemId, item, kept) {
-        if (actions != null && item != null) actions.refresh(source, itemId, kept)
+    LaunchedEffect(actions, key, input, kept) {
+        if (actions != null && key != null && input != null) actions.refresh(key, kept)
     }
     // why: a card's Show original or Show translation sets the pick without its text, so the page loads it; the effect collects the state
     // rather than keying on it, since the load sets loading and a key on it would cancel the load it started
-    LaunchedEffect(actions, itemKey, item) {
-        if (actions == null || item == null) return@LaunchedEffect
-        actions.state(itemKey).collect { s ->
+    LaunchedEffect(actions, key, input) {
+        if (actions == null || key == null || input == null) return@LaunchedEffect
+        actions.state(key).collect { s ->
             val pick = s.pick
-            if (pick != null && !s.loading && !pick.equals(s.loadedLanguage, ignoreCase = true)) actions.load(itemKey, pick)
+            if (pick != null && !s.loading && !pick.equals(s.loadedLanguage, ignoreCase = true)) actions.load(key, pick)
         }
     }
-    LaunchedEffect(actions, itemKey, state.failure) {
+    LaunchedEffect(actions, key, state.failure) {
         val failed = state.failure ?: return@LaunchedEffect
         notices.show(getString(Res.string.title_language_unavailable, languageName(failed)))
-        actions?.failureShown(itemKey)
+        if (key != null) actions?.failureShown(key)
     }
 
     val choose: (String) -> Unit = { language ->
-        if (actions != null && !language.equals(state.pick, ignoreCase = true)) actions.select(itemKey, language)
+        if (actions != null && key != null && !language.equals(state.pick, ignoreCase = true)) actions.select(key, language)
     }
     val cycle: () -> Unit = {
         if (current != null && choices.isNotEmpty()) {
@@ -145,7 +173,7 @@ internal fun rememberTitleLanguage(
             choose(next)
         }
     }
-    val more = detail?.textLanguages.orEmpty()
+    val more = input?.textLanguages.orEmpty()
     val visible = current != null && (choices.size >= 2 || more.isNotEmpty())
     return TitleLanguageUi(current, choices, more, state.loading, state.text, visible, cycle, choose)
 }
@@ -165,18 +193,46 @@ internal fun rememberTitleLanguage(
     return rememberTitleLanguage(actions, source, itemId, item, detail, kept)
 }
 
+/** [rememberTitleLanguage] for a series header over a [use case][TitleLanguagesUseCase] in the caller's composition scope. */
+@Composable
+internal fun rememberTitleLanguage(
+    useCase: TitleLanguagesUseCase?,
+    source: String,
+    series: Series?,
+    kept: List<String>,
+): TitleLanguageUi {
+    val scope = rememberCoroutineScope()
+    val actions = remember(useCase, scope) { useCase?.let { TitleLanguageActions(it, scope) } }
+    return rememberTitleLanguage(actions, source, series, kept)
+}
+
+/** The chip's More languages picker open state, so a page can open it from its overflow where the bar lacks room for the button. */
+@Stable
+internal class TitleLanguageChipState {
+    var pickerOpen by mutableStateOf(false)
+}
+
+/** A remembered [TitleLanguageChipState]. */
+@Composable
+internal fun rememberTitleLanguageChipState(): TitleLanguageChipState = remember { TitleLanguageChipState() }
+
 /**
  * The detail page's title language chip: flag and primary subtag cycling on tap, with a separate More languages button beside it that
- * opens the language picker with [TitleLanguageUi.moreLanguages].
+ * opens the language picker with [TitleLanguageUi.moreLanguages] when [showMoreButton] is true; [state] can open the same picker from
+ * an overflow menu instead.
  */
 @Composable
-internal fun TitleLanguageChip(ui: TitleLanguageUi, modifier: Modifier = Modifier) {
+internal fun TitleLanguageChip(
+    ui: TitleLanguageUi,
+    modifier: Modifier = Modifier,
+    state: TitleLanguageChipState = rememberTitleLanguageChipState(),
+    showMoreButton: Boolean = true,
+) {
     val current = ui.current ?: return
     if (!ui.visible) return
     val description = stringResource(Res.string.title_language_change, languageName(current))
     val moreLabel = stringResource(Res.string.title_language_more)
     val code = primaryLanguageTag(current).uppercase()
-    var picker by remember { mutableStateOf(false) }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         AssistChip(
             onClick = ui.onCycle,
@@ -191,23 +247,23 @@ internal fun TitleLanguageChip(ui: TitleLanguageUi, modifier: Modifier = Modifie
             },
             modifier = Modifier.testTag("title-language-chip").semantics { contentDescription = description },
         )
-        if (ui.moreLanguages.isNotEmpty()) {
+        if (showMoreButton && ui.moreLanguages.isNotEmpty()) {
             IconButton(
-                onClick = { picker = true },
+                onClick = { state.pickerOpen = true },
                 modifier = Modifier.size(48.dp).testTag("title-language-menu").semantics { contentDescription = moreLabel },
             ) {
                 Icon(Icons.Default.Translate, null)
             }
         }
     }
-    if (picker) {
+    if (state.pickerOpen) {
         LanguagePicker(
             title = moreLabel,
             languages = ui.moreLanguages,
             selected = current,
-            onDismiss = { picker = false },
+            onDismiss = { state.pickerOpen = false },
         ) { language ->
-            picker = false
+            state.pickerOpen = false
             ui.onPick(language)
         }
     }

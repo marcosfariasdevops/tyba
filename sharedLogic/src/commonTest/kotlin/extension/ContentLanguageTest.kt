@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -86,5 +87,28 @@ class ContentLanguageTest {
         assertEquals("Original", noDescription.item.title)
         assertEquals("Translated description", noDescription.description)
         assertEquals(raw, chooseText(raw, listOf("ja")))
+    }
+
+    @Test fun chooseTextOnASeriesShowsTheOriginalOnlyWhenItsLanguageIsReadAndTheTextExists() {
+        val raw = Series(
+            "s",
+            "Translated",
+            "https://example.org/s",
+            description = "Translated description",
+            originalTitle = "Original",
+            originalLanguage = "pt-BR",
+            textLanguage = "en",
+            originalDescription = "Original description",
+        )
+        val read = chooseText(raw, listOf("pt"))
+        assertEquals("Original", read.title)
+        assertEquals("Original description", read.description)
+        assertEquals("pt-BR", read.textLanguage)
+        assertEquals(raw, chooseText(raw, listOf("ja")))
+        assertEquals(raw, chooseText(raw.copy(originalLanguage = null), listOf("pt")))
+        val missingOriginal = chooseText(raw.copy(originalTitle = null, originalDescription = null), listOf("pt"))
+        assertEquals("Translated", missingOriginal.title)
+        assertEquals("Translated description", missingOriginal.description)
+        assertEquals("en", missingOriginal.textLanguage)
     }
 }
