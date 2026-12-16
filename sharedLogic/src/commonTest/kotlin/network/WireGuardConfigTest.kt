@@ -71,6 +71,18 @@ class WireGuardConfigTest {
         assertNull(noDns.mtu)
     }
 
+    @Test fun `the tunnel is ready only once a ping comes back through it`() {
+        val dual = parseWireGuardConfig("x", file()).wireproxyConfig("203.0.113.5", 4000, "tyba", "pw")
+        assertTrue("CheckAlive = 1.1.1.1\n" in dual.substringBefore("[Peer]"))
+        val v6Only = parseWireGuardConfig("x", file().replace("Address = 10.2.0.2/32, fd00::2/128", "Address = fd00::2/128"))
+        assertTrue("CheckAlive = 2606:4700:4700::1111\n" in v6Only.wireproxyConfig("203.0.113.5", 4000, "tyba", "pw").substringBefore("[Peer]"))
+    }
+
+    @Test fun `names resolve to IPv4 first`() {
+        val text = parseWireGuardConfig("x", file()).wireproxyConfig("203.0.113.5", 4000, "tyba", "pw")
+        assertTrue("[Resolve]\nResolveStrategy = ipv4\n" in text)
+    }
+
     @Test fun `server names are unique`() {
         assertEquals("Home", serverName("Home.conf", emptyList()))
         assertEquals("Home (2)", serverName("Home.conf", listOf("Home")))
