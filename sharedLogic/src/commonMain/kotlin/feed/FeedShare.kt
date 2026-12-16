@@ -11,14 +11,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 
-/** A channel under this share of the Feed's volume is drowned when it posts weekly or rarely. */
+/** A channel under this share of the Feed's volume is drowned when it posts weekly or rarely ([UploadFrequency.WEEKLY] is the weekly or rarer bar for videos, [UploadFrequency.RARELY] for the other families). */
 public const val DROWNED_CHANNEL_SHARE: Double = 0.02
 
 /** A series under this share of the Feed's volume is drowned. */
 public const val DROWNED_SERIES_SHARE: Double = 0.10
-
-/** The frequencies a share can drown: a channel posting more often keeps its place on the first screen by itself. */
-private val DROWNED_FREQUENCIES: Set<UploadFrequency> = setOf(UploadFrequency.WEEKLY, UploadFrequency.RARELY)
 
 /**
  * A subscription's share of the Feed's volume (docs/library.md): the [itemsPerDay] its stored upload gap predicts, its [share] of the
@@ -28,9 +25,9 @@ public data class FeedShare(val itemsPerDay: Double, val share: Double, val drow
 
 /**
  * Each subscription's [FeedShare] by key: a channel posting hourly takes most of the Feed, so a weekly one next to it falls under 1%.
- * A channel is drowned under [DROWNED_CHANNEL_SHARE] when it posts weekly or rarely, a series under [DROWNED_SERIES_SHARE]; a
- * subscription alone in the Feed is never drowned, since nothing else buries it. A subscription with no known gap yet (new, or a series
- * not walked) has no volume, so next to any other it is drowned: the highlights show it until its gap is known.
+ * A channel is drowned under [DROWNED_CHANNEL_SHARE] when it posts weekly or rarely in the videos family, or rarely in another family;
+ * a series under [DROWNED_SERIES_SHARE]. A subscription alone in the Feed is never drowned, since nothing else buries it. A subscription
+ * with no known gap yet (new, or a series not walked) has no volume, so next to any other it is drowned: the highlights show it until its gap is known.
  */
 public fun feedShares(subscriptions: List<Subscription>): Map<SubKey, FeedShare> {
     val distinct = subscriptions.distinctBy { it.key }
@@ -51,7 +48,15 @@ private fun Subscription.itemsPerDay(): Double = knownGap?.let { DAY_MILLIS.toDo
 
 private fun Subscription.drowned(share: Double): Boolean = when (kind) {
     SubscriptionKind.SERIES -> share < DROWNED_SERIES_SHARE
-    SubscriptionKind.CHANNEL -> uploadFrequency(knownGap) in DROWNED_FREQUENCIES && share < DROWNED_CHANNEL_SHARE
+    SubscriptionKind.CHANNEL -> share < DROWNED_CHANNEL_SHARE && drownedByCadence()
+}
+
+private fun Subscription.drownedByCadence(): Boolean {
+    val f = frequency()
+    val type = familyType()
+    // why: a missing family is an old row and keeps the videos thresholds until a round fills it
+    val videos = type == null || type.feedKind() == FeedKind.VIDEOS
+    return if (videos) f >= UploadFrequency.WEEKLY else f == UploadFrequency.RARELY
 }
 
 /** The subscriptions' shares of the Feed's volume, for the Dynamic feed's highlights. */

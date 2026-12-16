@@ -271,7 +271,11 @@ internal class Refresh(
     suspend fun channelSignals(): Map<SubKey, ChannelSignals> {
         val watch = watchTiers(db.history().list(), clock())
         val uploads = db.feed().publishedTimes().groupBy({ SubKey(it.source, it.creatorId) }, { it.publishedAtMillis })
-        return (watch.keys + uploads.keys).associateWith { k -> ChannelSignals(watch[k] ?: UNWATCHED, uploads[k]?.let(::uploadCadence), uploads[k]?.let { weeklySlot(it) }) }
+        val families = db.feed().typeCounts().groupBy({ SubKey(it.source, it.creatorId) }, { it }).mapValues { (_, rows) -> dominantSubscriptionType(rows) }
+        return (watch.keys + uploads.keys).associateWith { k ->
+            val times = uploads[k].orEmpty()
+            ChannelSignals(watch[k] ?: UNWATCHED, uploadCadence(uploadTimes(times, families[k])), weeklySlot(times))
+        }
     }
 
     fun later(mode: RefreshMode, trigger: RefreshTrigger): Job? {
