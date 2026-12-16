@@ -166,6 +166,20 @@ public class SourceCalls internal constructor(
         return fetch().also { write(entry, it) }
     }
 
+    /** Every cached text variant of [itemId] on [source], from one query; empty on a cache read failure. */
+    public suspend fun cachedVariants(source: String, itemId: String): List<TextVariant> {
+        val key = normalizedSourceKey(source, null)
+        return try {
+            variants.forItem(key, itemId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: a cache read must not fail the caller; the error log keeps the cause for the user to export
+            CrashReports.error("source-cache", e)
+            emptyList()
+        }
+    }
+
     /**
      * The item's text in [language] (ADR 0025): the variant cache first, else the source's `localizedText`, stored when non-null. A null
      * answer or a failure is never cached.

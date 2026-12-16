@@ -64,6 +64,15 @@ class SourceCallsTextTest {
         assertEquals("Original description", l.db.textVariants().get("a.ext", "v", "pt-BR")?.description)
     }
 
+    @Test fun cachedVariantsReturnsEveryVariantOfOneItemFromOneQuery() = runBlocking<Unit> {
+        val l = graph()
+        l.db.textVariants().upsert(TextVariant("a.ext", "v", "en", "Translated", fetchedAtMillis = 0))
+        l.db.textVariants().upsert(TextVariant("a.ext", "v", "pt-BR", "Original", fetchedAtMillis = 0))
+        l.db.textVariants().upsert(TextVariant("a.ext", "w", "en", "Other translated", fetchedAtMillis = 0))
+        assertEquals(setOf("en", "pt-BR"), l.sourceCalls.cachedVariants("a.ext", "v").map { it.language }.toSet())
+        assertEquals(emptyList(), l.sourceCalls.cachedVariants("a.ext", "missing"))
+    }
+
     @Test fun localizedTextCachesOnlyNonNullAnswers() = runBlocking<Unit> {
         val l = graph()
         assertEquals(LocalizedText("v|ja|1", "D1"), l.sourceCalls.localizedText("a.ext", "v", "ja"))

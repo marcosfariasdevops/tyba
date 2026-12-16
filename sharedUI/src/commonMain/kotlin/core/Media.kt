@@ -62,6 +62,7 @@ import androidx.compose.material.icons.filled.PlaylistRemove
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WatchLater
@@ -243,10 +244,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_hours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_minutes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_weeks
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.title_language_show_original
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.title_language_show_translation
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.datetime.TimeZone
@@ -659,6 +663,24 @@ internal fun ItemMenu(
     val context = ItemContext.Menu(queueActions, creatorLink)
     val touch = !LocalShell.current.rail || !LocalDesktop.current
     var variantsOpen by remember { mutableStateOf(false) }
+    val titleLanguages = LocalTitleLanguages.current
+    val itemKey = titleLanguageKey(item.source, item.itemId)
+    val picked by remember(titleLanguages, itemKey) { titleLanguages?.picked(itemKey) ?: flowOf<String?>(null) }.collectAsState(null)
+    val pickedTitle by remember(titleLanguages, itemKey) { titleLanguages?.pickedTitle(itemKey) ?: flowOf<String?>(null) }.collectAsState(null)
+    var cardTitles by remember(item.source, item.itemId) { mutableStateOf<CardTitleMenu?>(null) }
+    LaunchedEffect(expanded, titleLanguages, item, picked, pickedTitle) {
+        cardTitles = if (expanded && titleLanguages != null) titleLanguages.cardMenu(item) else null
+    }
+    val showOriginal: () -> Unit = {
+        val t = cardTitles
+        if (titleLanguages != null && t?.originalLanguage != null) titleLanguages.pickTitle(itemKey, t.originalLanguage, t.originalTitle)
+    }
+    val showTranslation: () -> Unit = {
+        val t = cardTitles
+        if (titleLanguages != null && t != null) {
+            if (t.translationLanguage != null) titleLanguages.pickTitle(itemKey, t.translationLanguage, t.translationTitle) else titleLanguages.pickTitle(itemKey, null, null)
+        }
+    }
     val run: (ItemOffer) -> Unit = {
         onDismiss()
         perform(it)
@@ -666,10 +688,15 @@ internal fun ItemMenu(
     if (expanded) {
         // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
         val offered by remember(menu, item, context) { menu.offered(item, context) }.collectAsState(remember(menu, item, context) { menu.offeredNow(item, context) })
+        val titles = cardTitles
         if (touch) {
-            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, onThumbnails = { variantsOpen = true }) }
+            ModalBottomSheet(onDismiss) {
+                ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, titles, showOriginal, showTranslation, onThumbnails = { variantsOpen = true })
+            }
         } else {
-            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.width(360.dp), menuSection, onThumbnails = { variantsOpen = true }) }
+            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) {
+                ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.width(360.dp), menuSection, titles, showOriginal, showTranslation, onThumbnails = { variantsOpen = true })
+            }
         }
     }
     if (saving) SaveToPlaylistScreen(item) { saving = false }
@@ -694,9 +721,13 @@ private fun ItemMenuBody(
     run: (ItemOffer) -> Unit,
     modifier: Modifier,
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)?,
+    cardTitles: CardTitleMenu?,
+    onShowOriginal: () -> Unit,
+    onShowTranslation: () -> Unit,
     onThumbnails: () -> Unit,
 ) {
     val shown = rememberBranded(item)
+    val title = rememberCardTitle(item, shown.title)
     val quick = listOfNotNull(
         offered.firstOrNull { it is ItemOffer.PlayNext },
         offered.firstOrNull { it is ItemOffer.Queue },
@@ -709,7 +740,7 @@ private fun ItemMenuBody(
                 shown.thumbnail?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.weight(1f)) {
-                Text(shown.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                 channelName?.let { name ->
                     val open = channel
                     Text(
@@ -740,6 +771,20 @@ private fun ItemMenuBody(
         menuSection?.let {
             it(onDismiss)
             HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+        }
+        cardTitles?.let { t ->
+            if (t.showOriginal) {
+                MenuRow(stringResource(Res.string.title_language_show_original), Icons.Default.Translate) {
+                    onDismiss()
+                    onShowOriginal()
+                }
+            }
+            if (t.showTranslation) {
+                MenuRow(stringResource(Res.string.title_language_show_translation), Icons.Default.Translate) {
+                    onDismiss()
+                    onShowTranslation()
+                }
+            }
         }
         extra.forEach { x ->
             MenuRow(x.label, x.icon, x.enabled) {
@@ -1037,6 +1082,7 @@ internal fun MediaCard(
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
     val shown = rememberBranded(item)
+    val displayTitle = rememberCardTitle(item, shown.title)
     val candidates = rememberThumbnailCandidates(item)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
@@ -1055,7 +1101,7 @@ internal fun MediaCard(
             }
         }
     }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else shown.title, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel)) {
         if (beside != null) {
             BoxWithConstraints(Modifier.padding(Spacing.sm)) {
                 // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
@@ -1064,7 +1110,7 @@ internal fun MediaCard(
                 Row(Modifier.height(h)) {
                     Thumbnail(candidates, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                        TitleRow(item.entry?.seriesTitle ?: shown.title)
+                        TitleRow(item.entry?.seriesTitle ?: displayTitle)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                             beside.forEach { CardFactLine(it.icon, it.text, small, Modifier.clearAndSetSemantics {}) }
                             targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.takeIf { it.isNotEmpty() }?.let {
@@ -1083,7 +1129,7 @@ internal fun MediaCard(
                     // why: a compact card has no room beside its title for a picture
                     if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp)
                     Column(Modifier.weight(1f)) {
-                        TitleRow(shown.title)
+                        TitleRow(displayTitle)
                         if (meta != null) Text(if (blurred) meta.masked() else meta, Modifier.padding(top = 2.dp).channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -1154,6 +1200,7 @@ internal fun MediaRow(
     val blurredLabel = stringResource(Res.string.sfw_blurred)
     val tap = onClick
     val shown = rememberBranded(item)
+    val displayTitle = rememberCardTitle(item, shown.title)
     val candidates = rememberThumbnailCandidates(item)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
@@ -1163,7 +1210,7 @@ internal fun MediaRow(
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else shown.title, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
             Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
@@ -1176,7 +1223,7 @@ internal fun MediaRow(
         // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
         if (!large) {
             ListItem(
-                headlineContent = { Text(if (blurred) shown.title.masked() else shown.title, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                headlineContent = { Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
                 supportingContent = if (meta == null && status == null) {
                     null
@@ -1211,7 +1258,7 @@ internal fun MediaRow(
                 val avatarShown = creatorAvatar != null && creatorName != null
                 if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
-                    Text(if (blurred) shown.title.masked() else shown.title, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (meta != null) {
                         MetaLine(metaLeading, Modifier.padding(top = Spacing.xs)) {
                             Text(

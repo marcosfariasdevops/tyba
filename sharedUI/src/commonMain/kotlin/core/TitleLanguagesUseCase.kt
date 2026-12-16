@@ -1,0 +1,274 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** The source call behind [TitleLanguagesUseCase.text] (a fake in tests, [SourceCalls] in the app). */
+internal fun interface LocalizedTextFetcher {
+    suspend fun fetch(source: String, itemId: String, language: String): LocalizedText?
+}
+
+/** The cached variants behind [TitleLanguagesUseCase.cardMenu] (a fake in tests, [SourceCalls] in the app). */
+internal fun interface CachedVariantsFetcher {
+    suspend fun fetch(source: String, itemId: String): List<TextVariant>
+}
+
+/** What a card's item menu offers for the title: the cached original and translation variants and the two menu flags. */
+internal data class CardTitleMenu(
+    val originalLanguage: String?,
+    val originalTitle: String?,
+    val translationLanguage: String?,
+    val translationTitle: String?,
+    val showOriginal: Boolean,
+    val showTranslation: Boolean,
+)
+
+/**
+ * The title language state of one item's chip (ADR 0025): the session's [pick], the loaded [text], whether a variant is [loading], the
+ * language whose load failed ([failure], shown once as a notice) and the language [text] belongs to.
+ */
+internal data class TitleLanguageState(
+    val pick: String? = null,
+    val text: LocalizedText? = null,
+    val loading: Boolean = false,
+    val failure: String? = null,
+    val loadedLanguage: String? = null,
+) {
+    /** The failed language to notify ([failure]), named as the failure notice. */
+    val notice: String? get() = failure
+}
+
+/** The key a title language pick is stored under for [source] and [itemId]. */
+internal fun titleLanguageKey(source: String, itemId: String): String = "$source\u0000$itemId"
+
+/** The primary language subtag of [tag] (docs/library.md), or empty when [tag] has none. */
+internal fun primaryLanguageTag(tag: String?): String = tag?.trim()?.replace('_', '-')?.substringBefore('-')?.lowercase().orEmpty()
+
+/** Whether [a] and [b] name the same language by primary subtag (docs/library.md); blank tags match nothing. */
+internal fun sameLanguage(a: String?, b: String?): Boolean {
+    val first = primaryLanguageTag(a)
+    return first.isNotEmpty() && first == primaryLanguageTag(b)
+}
+
+/**
+ * The detail page's title languages (ADR 0025): the languages it can cycle through, the session's pick and loaded state for each item
+ * (never persisted), and fetching a variant's text from the original fields, the sent text or the source. One instance lives for the
+ * session ([coreUiModule]).
+ */
+internal class TitleLanguagesUseCase(
+    private val fetcher: LocalizedTextFetcher,
+    private val cachedVariants: CachedVariantsFetcher? = null,
+) {
+    internal constructor(calls: SourceCalls) : this(
+        LocalizedTextFetcher { source, itemId, language -> calls.localizedText(source, itemId, language) },
+        CachedVariantsFetcher { source, itemId -> calls.cachedVariants(source, itemId) },
+    )
+
+    private data class Entry(val item: Item, val detail: Detail?)
+
+    // why: these maps grow for the session and are touched from the main thread only (composition and viewModelScope); no lock
+    private val entries = mutableMapOf<String, Entry>()
+    private val known = mutableMapOf<String, MutableSet<String>>()
+    private val originalLanguages = mutableMapOf<String, String>()
+    private val picks = mutableMapOf<String, MutableStateFlow<String?>>()
+    private val titles = mutableMapOf<String, MutableStateFlow<String?>>()
+    private val states = mutableMapOf<String, MutableStateFlow<TitleLanguageState>>()
+    private val _variantsVersion = MutableStateFlow(0)
+
+    /** Bumped when [refreshVariants] finds cached variants, so a screen recomputes [choices]. */
+    val variantsVersion: StateFlow<Int> get() = _variantsVersion
+
+    /**
+     * The languages [item]'s detail page cycles through, in order and deduplicated by primary subtag: the [kept] languages with a known text
+     * (from [item], [detail] or the variant cache), then [Item.originalLanguage], then [Item.textLanguage].
+     */
+    fun choices(source: String, item: Item, detail: Detail?, kept: List<String>): List<String> {
+        val key = titleLanguageKey(source, item.id)
+        entries[key] = Entry(item, detail)
+        item.originalLanguage?.takeIf { it.isNotBlank() }?.let { originalLanguages[key] = it }
+        val cached = known[key].orEmpty()
+        val knownTags = buildSet {
+            item.textLanguage?.takeIf { it.isNotBlank() }?.let(::add)
+            if (item.originalTitle != null || detail?.originalDescription != null) item.originalLanguage?.takeIf { it.isNotBlank() }?.let(::add)
+            addAll(cached)
+        }
+        val ordered = buildList {
+            for (tag in kept) {
+                if (tag.isNotBlank() && knownTags.any { sameLanguage(it, tag) }) add(tag)
+            }
+            item.originalLanguage?.takeIf { it.isNotBlank() }?.let(::add)
+            item.textLanguage?.takeIf { it.isNotBlank() }?.let(::add)
+        }
+        return ordered.distinctBy(::primaryLanguageTag)
+    }
+
+    /**
+     * [itemId]'s text in [language]: the original fields when [language] matches [Item.originalLanguage], the sent text when it matches
+     * [Item.textLanguage], otherwise the source's [SourceCalls.localizedText] (cache first). Null when the language has no text; a fetched
+     * variant is known for [choices].
+     */
+    suspend fun text(source: String, itemId: String, language: String): LocalizedText? {
+        val key = titleLanguageKey(source, itemId)
+        val entry = entries[key]
+        val item = entry?.item
+        if (item != null && sameLanguage(language, item.originalLanguage)) {
+            val originalDescription = entry.detail?.originalDescription
+            if (item.originalTitle != null || originalDescription != null) {
+                val original = LocalizedText(item.originalTitle ?: item.title, originalDescription ?: entry.detail?.description)
+                rememberKnown(key, language)
+                titles.getOrPut(key) { MutableStateFlow(null) }.value = original.title
+                return original
+            }
+        }
+        if (item != null && sameLanguageTag(language, item.textLanguage)) {
+            val sent = LocalizedText(item.title, entry.detail?.description)
+            rememberKnown(key, language)
+            titles.getOrPut(key) { MutableStateFlow(null) }.value = sent.title
+            return sent
+        }
+        val result = fetcher.fetch(source, itemId, language)
+        if (result != null) {
+            rememberKnown(key, language)
+            titles.getOrPut(key) { MutableStateFlow(null) }.value = result.title
+        }
+        return result
+    }
+
+    /** Fetches the texts already cached for [languages] into this session's known variants, without asking the source. */
+    suspend fun refreshVariants(source: String, itemId: String, languages: List<String>) {
+        val fetch = cachedVariants ?: return
+        val key = titleLanguageKey(source, itemId)
+        if (languages.isEmpty() || languages.all { tag -> tag.isBlank() || known[key].orEmpty().any { sameLanguage(it, tag) } }) return
+        val cached = fetch.fetch(source, itemId)
+        if (cached.isEmpty()) return
+        var changed = false
+        for (tag in languages) {
+            if (tag.isBlank() || known[key].orEmpty().any { sameLanguage(it, tag) }) continue
+            if (cached.any { it.language.equals(tag, ignoreCase = true) }) {
+                rememberKnown(key, tag)
+                changed = true
+            }
+        }
+        if (changed) _variantsVersion.value += 1
+    }
+
+    /** The session state of the chip for [key] (a [titleLanguageKey]); one flow per item for the session. */
+    fun state(key: String): StateFlow<TitleLanguageState> = stateFlow(key)
+
+    /**
+     * Picks [language] for [key] and loads its text into [state], keeping the old text while a variant loads or when the language has
+     * none. A null answer sets [TitleLanguageState.failure] to [language] and restores the pick before it, leaving the text unchanged.
+     */
+    suspend fun select(key: String, language: String) {
+        val flow = stateFlow(key)
+        val before = flow.value
+        if (language.equals(before.pick, ignoreCase = true)) return
+        val fallback = before.pick
+        flow.value = before.copy(pick = language, loading = true, failure = null)
+        picks.getOrPut(key) { MutableStateFlow(null) }.value = language
+        if (before.loadedLanguage?.equals(language, ignoreCase = true) == true) {
+            flow.value = flow.value.copy(loading = false)
+            return
+        }
+        var result: LocalizedText? = null
+        try {
+            result = text(sourceOf(key), itemIdOf(key), language)
+        } finally {
+            if (flow.value.pick.equals(language, ignoreCase = true)) flow.value = flow.value.copy(loading = false)
+        }
+        if (!flow.value.pick.equals(language, ignoreCase = true)) return
+        if (result != null) {
+            flow.value = flow.value.copy(pick = language, text = result, loadedLanguage = language, failure = null)
+            picks.getOrPut(key) { MutableStateFlow(null) }.value = language
+        } else {
+            val back = fallback?.takeIf { !it.equals(language, ignoreCase = true) }
+            flow.value = flow.value.copy(pick = back, failure = language)
+            picks.getOrPut(key) { MutableStateFlow(null) }.value = back
+        }
+    }
+
+    /** Clears the failure notice language of [key] once it has been shown. */
+    fun clearFailure(key: String) {
+        val flow = states[key] ?: return
+        if (flow.value.failure != null) flow.value = flow.value.copy(failure = null)
+    }
+
+    /** The session's pick of [language] (or null to go back to the host's choice) for [key]; never stored. */
+    fun pick(key: String, language: String?) {
+        picks.getOrPut(key) { MutableStateFlow(null) }.value = language
+        val flow = stateFlow(key)
+        val now = flow.value
+        flow.value = when (language) {
+            null -> {
+                titles.getOrPut(key) { MutableStateFlow(null) }.value = null
+                now.copy(pick = null, loading = false, text = null, failure = null, loadedLanguage = null)
+            }
+
+            else -> now.copy(pick = language, failure = null)
+        }
+    }
+
+    /** The session's pick for [key], null until [pick] or [select] sets one. */
+    fun picked(key: String): StateFlow<String?> = picks.getOrPut(key) { MutableStateFlow(null) }
+
+    /** The card title of the session's pick for [key], null when it shows the item's own title. */
+    fun pickedTitle(key: String): StateFlow<String?> = titles.getOrPut(key) { MutableStateFlow(null) }
+
+    /** Picks [language] for a card and shows [title]; null clears the card's pick and its title override. */
+    fun pickTitle(key: String, language: String?, title: String?) {
+        pick(key, language)
+        titles.getOrPut(key) { MutableStateFlow(null) }.value = if (language == null) null else title
+    }
+
+    /**
+     * What a card's menu offers (ADR 0025): Show original when the cached original variant differs from the shown title, Show translation
+     * when the session pick is the original. Reads the item's cached variants once; Show original only when the original language is known.
+     */
+    suspend fun cardMenu(item: PlayItem): CardTitleMenu? {
+        val fetch = cachedVariants ?: return null
+        val itemKey = titleLanguageKey(item.source, item.itemId)
+        val picked = picked(itemKey).value
+        val shownTitle = pickedTitle(itemKey).value ?: item.title
+        val hint = originalLanguages[itemKey] ?: entries[itemKey]?.item?.originalLanguage?.takeIf { it.isNotBlank() } ?: return null
+        val cached = fetch.fetch(item.source, item.itemId)
+        if (cached.isEmpty()) return null
+        val original = cached.firstOrNull { sameLanguage(it.language, hint) } ?: return null
+        originalLanguages[itemKey] = original.language
+        val translation = chooseTranslation(cached, original, item.title, shownTitle)
+        val showOriginal = original.title != shownTitle
+        val showTranslation = picked != null && sameLanguage(picked, original.language)
+        if (!showOriginal && !showTranslation) return null
+        return CardTitleMenu(
+            originalLanguage = original.language,
+            originalTitle = original.title,
+            translationLanguage = translation?.language,
+            translationTitle = translation?.title,
+            showOriginal = showOriginal,
+            showTranslation = showTranslation,
+        )
+    }
+
+    private fun chooseTranslation(found: List<TextVariant>, original: TextVariant, baseTitle: String, shownTitle: String): TextVariant? {
+        val others = found.filter { v -> !sameLanguage(v.language, original.language) }
+        return others.firstOrNull { it.title == baseTitle } ?: others.firstOrNull { it.title == shownTitle } ?: others.firstOrNull()
+    }
+
+    private fun stateFlow(key: String): MutableStateFlow<TitleLanguageState> = states.getOrPut(key) { MutableStateFlow(TitleLanguageState()) }
+
+    private fun sameLanguageTag(a: String?, b: String?): Boolean = a != null && b != null && a.trim().replace('_', '-').equals(b.trim().replace('_', '-'), ignoreCase = true)
+
+    private fun sourceOf(key: String): String = key.substringBefore('\u0000')
+
+    private fun itemIdOf(key: String): String = key.substringAfter('\u0000')
+
+    private fun rememberKnown(key: String, language: String) {
+        if (language.isBlank()) return
+        known.getOrPut(key) { mutableSetOf() }.add(language)
+    }
+}

@@ -23,6 +23,10 @@ public interface TextVariantDao {
     @Query("SELECT * FROM text_variants WHERE source = :source AND itemId = :itemId AND language = :language")
     public suspend fun get(source: String, itemId: String, language: String): TextVariant?
 
+    /** Every cached variant of [itemId] on [source], in one query. */
+    @Query("SELECT * FROM text_variants WHERE source = :source AND itemId = :itemId")
+    public suspend fun forItem(source: String, itemId: String): List<TextVariant>
+
     @Upsert public suspend fun upsert(variant: TextVariant)
 
     @Upsert public suspend fun upsertAll(variants: List<TextVariant>)

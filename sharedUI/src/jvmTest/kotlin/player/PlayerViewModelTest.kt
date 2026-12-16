@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AutoloadUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -77,6 +78,7 @@ class PlayerViewModelTest {
         testItemActions(graph),
         LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
         AutoloadUseCase(graph.channels),
+        TitleLanguagesUseCase(graph.sourceCalls),
     ).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
