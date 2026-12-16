@@ -83,13 +83,43 @@ class UploadFrequencyTest {
         assertFalse(isPaused(-gap, newest, newest + 10 * gap))
     }
 
-    @Test fun offeredFrequenciesFollowTheKind() {
-        assertEquals(listOf(UploadFrequency.DAILY, UploadFrequency.FEW_PER_WEEK, UploadFrequency.WEEKLY, UploadFrequency.RARELY), offeredFrequencies(FeedKind.VIDEOS))
-        assertEquals(listOf(UploadFrequency.WEEKLY, UploadFrequency.BIWEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY), offeredFrequencies(FeedKind.COMICS))
-        assertEquals(listOf(UploadFrequency.WEEKLY, UploadFrequency.BIWEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY), offeredFrequencies(null))
-        assertEquals(listOf(UploadFrequency.MONTHLY, UploadFrequency.RARELY), offeredFrequencies(FeedKind.MUSIC))
-        assertEquals(emptyList(), offeredFrequencies(FeedKind.DYNAMIC))
-        assertEquals(emptyList(), offeredFrequencies(FeedKind.AUTOMATIC))
+    @Test fun offeredFrequenciesComeOnlyFromTheShownSubscriptions() {
+        for (kind in listOf(FeedKind.VIDEOS, FeedKind.COMICS, FeedKind.MUSIC, FeedKind.DYNAMIC, FeedKind.AUTOMATIC, null)) {
+            assertEquals(emptyList(), offeredFrequencies(kind))
+        }
+        val subs = listOf(
+            Subscription("a", "video-series", "video-series", uploadGapMillis = 14 * DAY_MILLIS, family = "VIDEO", kind = SubscriptionKind.SERIES),
+            Subscription("a", "comic", "comic", uploadGapMillis = 2 * DAY_MILLIS, family = "COMIC"),
+            Subscription("a", "music", "music", uploadGapMillis = 30 * DAY_MILLIS, family = "MUSIC"),
+            Subscription("a", "podcast", "podcast", uploadGapMillis = 15 * DAY_MILLIS, family = "PODCAST"),
+        )
+        assertEquals(listOf(UploadFrequency.BIWEEKLY), offeredFrequencies(FeedKind.VIDEOS, subs))
+        assertEquals(listOf(UploadFrequency.WEEKLY), offeredFrequencies(FeedKind.COMICS, subs))
+        assertEquals(listOf(UploadFrequency.MONTHLY), offeredFrequencies(FeedKind.MUSIC, subs))
+        assertEquals(listOf(UploadFrequency.BIWEEKLY), offeredFrequencies(null, subs))
+        assertEquals(
+            listOf(UploadFrequency.WEEKLY, UploadFrequency.BIWEEKLY, UploadFrequency.MONTHLY),
+            offeredFrequencies(FeedKind.DYNAMIC, subs),
+        )
+        assertEquals(
+            listOf(UploadFrequency.WEEKLY, UploadFrequency.BIWEEKLY, UploadFrequency.MONTHLY),
+            offeredFrequencies(FeedKind.AUTOMATIC, subs),
+        )
+    }
+
+    @Test fun everySubscriptionBucketIsOfferedByItsKindAndDynamic() {
+        val gaps = listOf(null, 1 * DAY_MILLIS, 4 * DAY_MILLIS, 10 * DAY_MILLIS, 14 * DAY_MILLIS, 15 * DAY_MILLIS, 20 * DAY_MILLIS, 45 * DAY_MILLIS, 46 * DAY_MILLIS, 120 * DAY_MILLIS, 121 * DAY_MILLIS)
+        for (family in ContentType.entries) {
+            for (kind in SubscriptionKind.entries) {
+                for (gap in gaps) {
+                    val sub = Subscription("a", "sub", "sub", uploadGapMillis = gap, family = family.name, kind = kind)
+                    val bucket = uploadFrequency(gap, family, kind)
+                    val offered = offeredFrequencies(family.feedKind(), listOf(sub))
+                    assertTrue(bucket in offered, "$family $kind gap $gap: $bucket not in $offered")
+                    assertTrue(bucket in offeredFrequencies(FeedKind.DYNAMIC, listOf(sub)), "$family $kind gap $gap: $bucket not in Dynamic")
+                }
+            }
+        }
     }
 
     @Test fun dynamicAndAutomaticOfferOnlyTheBucketsPresentAmongSubscriptions() {

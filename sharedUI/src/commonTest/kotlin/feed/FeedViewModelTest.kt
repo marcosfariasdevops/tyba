@@ -598,7 +598,7 @@ class FeedViewModelTest : UiTest() {
         val handle = SavedStateHandle(mapOf("frequencies" to arrayListOf("DAILY")))
         val vm = viewModel(handle)
         val comics = vm.uiState.first { it.kind == FeedKind.COMICS && it.items != null }
-        assertEquals(listOf(UploadFrequency.WEEKLY, UploadFrequency.BIWEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY), comics.frequencies)
+        assertEquals(listOf(UploadFrequency.MONTHLY), comics.frequencies)
         assertEquals(setOf(UploadFrequency.DAILY), comics.selection.frequencies)
         assertFalse(comics.narrowed)
         assertEquals(listOf("Comic update"), comics.items.orEmpty().map { it.title })
@@ -633,7 +633,7 @@ class FeedViewModelTest : UiTest() {
 
         vm.setKind(FeedKind.VIDEOS)
         val videos = vm.uiState.first { it.kind == FeedKind.VIDEOS && it.items?.singleOrNull()?.title == "Daily upload" }
-        assertEquals(listOf(UploadFrequency.DAILY, UploadFrequency.FEW_PER_WEEK, UploadFrequency.WEEKLY, UploadFrequency.RARELY), videos.frequencies)
+        assertEquals(listOf(UploadFrequency.DAILY), videos.frequencies)
 
         vm.setKind(FeedKind.DYNAMIC)
         val dynamic = vm.uiState.first { it.kind == FeedKind.DYNAMIC && it.items?.size == 4 }

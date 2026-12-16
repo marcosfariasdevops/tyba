@@ -94,21 +94,18 @@ public fun isPaused(gapMillis: Long?, newestMillis: Long?, nowMillis: Long): Boo
 internal fun contentTypeOf(name: String?): ContentType? = name?.let { n -> ContentType.entries.firstOrNull { it.name == n } }
 
 /**
- * The upload frequencies the chips offer in a feed of [kind] (docs/ui.md): a type feed offers only its family's buckets (null, the
- * other family, offers the comics/other buckets), while Automatic and Dynamic offer only the buckets present among [subscriptions],
- * computed from each subscription's family and gap and in [UploadFrequency] order.
+ * The upload frequencies the chips offer in a feed of [kind] (docs/ui.md): the buckets present among the subscriptions the feed shows,
+ * computed from each subscription's family and gap and in [UploadFrequency] order. Automatic and Dynamic count every subscription; a type
+ * feed counts the subscriptions whose family belongs to that kind, video series included under [FeedKind.VIDEOS]; null is the "other"
+ * family of podcasts, books and audiobooks.
  */
-public fun offeredFrequencies(kind: FeedKind?, subscriptions: List<Subscription> = emptyList()): List<UploadFrequency> = when (kind) {
-    FeedKind.VIDEOS -> listOf(UploadFrequency.DAILY, UploadFrequency.FEW_PER_WEEK, UploadFrequency.WEEKLY, UploadFrequency.RARELY)
-
-    FeedKind.COMICS, null -> listOf(UploadFrequency.WEEKLY, UploadFrequency.BIWEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY)
-
-    FeedKind.MUSIC -> listOf(UploadFrequency.MONTHLY, UploadFrequency.RARELY)
-
-    FeedKind.AUTOMATIC, FeedKind.DYNAMIC -> {
-        val present = subscriptions.mapTo(HashSet()) { it.frequency() }
-        UploadFrequency.entries.filter { it in present }
+public fun offeredFrequencies(kind: FeedKind?, subscriptions: List<Subscription> = emptyList()): List<UploadFrequency> {
+    val shown = when (kind) {
+        FeedKind.AUTOMATIC, FeedKind.DYNAMIC -> subscriptions
+        else -> subscriptions.filter { sub -> sub.familyType()?.let { it.feedKind() == kind } == true }
     }
+    val present = shown.mapTo(HashSet()) { it.frequency() }
+    return UploadFrequency.entries.filter { it in present }
 }
 
 // why: the same buckets as [uploadFrequency], in SQL, so the feed filter runs in the query with the others

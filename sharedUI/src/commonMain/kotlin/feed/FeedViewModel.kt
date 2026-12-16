@@ -144,7 +144,7 @@ internal data class FeedUiState(
     val kind: FeedKind = FeedKind.AUTOMATIC,
     /** What Automatic resolves to from the subscriptions; [FeedKind.DYNAMIC] while none leads. */
     val resolved: FeedKind = FeedKind.DYNAMIC,
-    /** The frequency chips the effective kind offers (docs/ui.md): its family's buckets for a type feed, the present buckets for Dynamic. */
+    /** The frequency chips the effective kind offers (docs/ui.md): the buckets present among the subscriptions it shows, in bucket order. */
     val frequencies: List<UploadFrequency> = emptyList(),
     /** The highlight groups of the row (below expanded) and the pane (from it); empty hides both, and only the effective Dynamic kind shows them. */
     val highlights: List<HighlightGroup> = emptyList(),
