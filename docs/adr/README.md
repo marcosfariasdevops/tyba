@@ -27,3 +27,4 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | [0021](0021-diagrams-are-mermaid.md) | Diagrams are Mermaid blocks in the topic docs | Accepted |
 | [0023](0023-secrets-sealed-at-rest.md) | Secret settings are sealed at rest with a key from the platform's secret store | Accepted |
 | [0024](0024-milestone-integration-branches.md) | A milestone's work merges through its own integration branch under a light gate | Accepted |
+| [0025](0025-title-languages.md) | Titles stay in the languages the user reads; the host picks, the source supplies | Accepted |
