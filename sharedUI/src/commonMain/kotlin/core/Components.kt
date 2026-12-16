@@ -323,16 +323,12 @@ internal fun IconAction(
     }
 }
 
-/** Material's plain tooltip of [label] over [content], for a button that shows no label of its own; [modifier] sits on the tooltip box, and with [show] false, [content] alone. */
+/** Material's plain tooltip of [label] over [content], for a button that shows no label of its own; with [show] false, [content] alone. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Tip(label: String, position: TooltipAnchorPosition = TooltipAnchorPosition.Above, show: Boolean = true, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    if (!show) {
-        Box(modifier) { content() }
-        return
-    }
+internal fun Tip(label: String, position: TooltipAnchorPosition = TooltipAnchorPosition.Above, show: Boolean = true, content: @Composable () -> Unit) {
+    if (!show) return content()
     TooltipBox(
-        modifier = modifier,
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(position),
         tooltip = { PlainTooltip { Text(label) } },
         state = rememberTooltipState(),

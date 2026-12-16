@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,31 +69,34 @@ internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, compact: Bo
             val width = if (compact && on) Modifier else Modifier.weight(1f)
             val fill = if (compact && on) Modifier else Modifier.fillMaxWidth()
             // why: one radio button per kind, so the group reads as a single choice and each icon-only button still says its name
-            // why: a compact icon-only button names itself in a tooltip, as the media buttons do; the weight sits on the tooltip box, the Row's child
-            Tip(label, show = compact && !on, modifier = width) {
-                ToggleButton(
-                    on,
-                    { onPick(k) },
-                    fill.clearAndSetSemantics {
-                        role = Role.RadioButton
-                        selected = on
-                        contentDescription = label
-                        onClick {
-                            onPick(k)
-                            true
+            // why: a compact icon-only button names itself in a tooltip, as the media buttons do; the weight sits on a Box around it, since
+            // TooltipBox does not pass a Row's weight on to its anchor
+            Box(width) {
+                Tip(label, show = compact && !on) {
+                    ToggleButton(
+                        on,
+                        { onPick(k) },
+                        fill.clearAndSetSemantics {
+                            role = Role.RadioButton
+                            selected = on
+                            contentDescription = label
+                            onClick {
+                                onPick(k)
+                                true
+                            }
+                        },
+                        shapes = when {
+                            kinds.size == 1 -> ToggleButtonDefaults.shapes()
+                            i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            i == kinds.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        },
+                    ) {
+                        Icon(k.icon, null, Modifier.size(ButtonDefaults.IconSize))
+                        if (!compact || on) {
+                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                    },
-                    shapes = when {
-                        kinds.size == 1 -> ToggleButtonDefaults.shapes()
-                        i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        i == kinds.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                ) {
-                    Icon(k.icon, null, Modifier.size(ButtonDefaults.IconSize))
-                    if (!compact || on) {
-                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
