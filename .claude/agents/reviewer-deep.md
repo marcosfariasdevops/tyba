@@ -5,8 +5,6 @@ model: opus
 effort: xhigh
 tools: Read, Grep, Glob, Bash, Write
 maxTurns: 100
-experimental:
-  cacheTtl: 1h
 hooks:
   PreToolUse:
     - matcher: "Bash|Write|Edit|MultiEdit|NotebookEdit"

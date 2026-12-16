@@ -85,8 +85,8 @@ role_as() {
 }
 
 # why: a role is a plain prompt any tool can follow; Claude Code needs its own front matter (model, effort, tools, hooks), added here.
-# A role's Claude-only keys (#1185): max-turns becomes maxTurns, cache-ttl the prompt cache lifetime (experimental.cacheTtl) for a
-# role that waits on CI longer than the 5-minute default; a role that delivers something (guard reviewer, test-writer, implementer)
+# A role's Claude-only keys (#1185): max-turns becomes maxTurns, cache-ttl the prompt cache lifetime (experimental.cacheTtl), 1h for
+# a TDD role, which waits on CI longer than the 5-minute default (a 1h cache write costs more, so a role that does not wait keeps 5m); a role that delivers something (guard reviewer, test-writer, implementer)
 # gets the Stop hook .claude/hooks/agent-stop.sh, which Claude Code runs as SubagentStop
 claude_agent() {
     awk '
