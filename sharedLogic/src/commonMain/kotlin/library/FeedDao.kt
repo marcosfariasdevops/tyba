@@ -159,6 +159,24 @@ public interface FeedDao {
     @Query("SELECT COUNT(*) FROM feed_items")
     public fun observeCount(): Flow<Int>
 
+    // why: the unseen test and the switches are the Feed's (FEED_WHERE). [members] are the `feedKey`s of the subscriptions to read; [sources]
+    // and [creators] are the same pairs apart, so the (source, creatorId) index narrows the scan and the pair check keeps it exact
+    @Query(
+        "SELECT f.* FROM feed_items f WHERE f.source IN (:sources) AND f.creatorId IN (:creators) AND (f.source || char(31) || f.creatorId) IN (:members) " +
+            "AND (:showShorts OR f.short = 0) AND (:showLives OR f.type != 'LIVE') AND (:showMembersOnly OR f.membersOnly = 0) " +
+            "AND NOT EXISTS (SELECT 1 FROM history h WHERE h.source = f.source AND h.itemId = f.itemId AND h.finished = 1) " +
+            "AND NOT EXISTS (SELECT 1 FROM feed_matches m WHERE m.source = f.source AND m.itemId = f.itemId AND m.preferred = 0 " +
+            "AND EXISTS (SELECT 1 FROM feed_items p WHERE p.source = m.preferredSource AND p.itemId = m.preferredItemId))",
+    )
+    public fun observeUnseenOf(
+        members: List<String>,
+        sources: List<String>,
+        creators: List<String>,
+        showShorts: Boolean,
+        showLives: Boolean,
+        showMembersOnly: Boolean,
+    ): Flow<List<FeedItem>>
+
     @Query("SELECT * FROM feed_items")
     public suspend fun list(): List<FeedItem>
 }
