@@ -12,6 +12,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncLogEntry

@@ -159,12 +159,12 @@ public class TitlesReload internal constructor(
      */
     private fun languages(): Flow<Map<String, String>> = combine(extensions.installed(), prefs.prefRows.filterNotNull()) { exts, rows ->
         val appTag = java.util.Locale.getDefault().toLanguageTag()
-        val kept = keptLanguagesFor(rows.read(KeptLanguagesPref), appTag).joinToString(",")
+        val kept = keptLanguagesFor(rows.read(KeptLanguagesPref), appTag)
         val other = rows.read(OtherLanguagesPref)
         val legacy = rows.read(TitlesLanguagePref)
         exts.associate { e ->
             val pick = titlesLanguagePick(rows.read(sourceTitlesLanguagePref(e.id)), otherLanguagesRule(other, legacy))
-            e.id to "${contentLanguageFor(pick, appTag)}|$kept"
+            e.id to noted(contentLanguageFor(pick, appTag), kept)
         }
     }.distinctUntilChanged()
 
@@ -181,7 +181,12 @@ public class TitlesReload internal constructor(
      * causes one reload.
      */
     internal suspend fun noteLanguage(source: String, language: String) {
-        val noted = notedValue(language)
+        val noted = if ('|' in language) {
+            language
+        } else {
+            val appTag = java.util.Locale.getDefault().toLanguageTag()
+            noted(language, keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), appTag))
+        }
         val seen = prefs.prefValue(titlesSeenLanguagePref(source))
         if (seen == noted) return
         prefs.set(titlesSeenLanguagePref(source), noted)
@@ -191,13 +196,7 @@ public class TitlesReload internal constructor(
         queueStale(source)
     }
 
-    // why: watchLanguage already passes the combined value; a direct bare rule notes the read list stored now too
-    private suspend fun notedValue(language: String): String {
-        if ('|' in language) return language
-        val stored = prefs.prefValue(KeptLanguagesPref)
-        if (stored.isBlank()) return language
-        return language + "|" + keptLanguagesFor(stored, "").joinToString(",")
-    }
+    private fun noted(rule: String, kept: List<String>): String = "$rule|${kept.joinToString(",")}"
 
     /** Queues the subscriptions (of [source], or of every source) last refreshed before their source's titles language changed. */
     private suspend fun queueStale(source: String? = null) {

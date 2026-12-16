@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
@@ -12,9 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceStats
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TextVariant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isFresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -30,12 +31,14 @@ public class SourceCalls internal constructor(
     @PublishedApi internal val extensions: ExtensionRepository,
     @PublishedApi internal val relay: SourceRelay,
     private val cache: ChannelCacheDao,
-    private val variants: TextVariantDao,
+    private val db: TybaDatabase,
     private val prefs: PrefStore,
     private val titles: TitlesReload,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) {
+    private val variants: TextVariantDao get() = db.textVariants()
+
     /**
      * Hooks a runtime opened for [source] (under [sourceId]) to the host's text picking (ADR 0025): raw results are seeded into the variant
      * cache and then passed through [chooseText] before any caller sees or stores them.
@@ -169,17 +172,27 @@ public class SourceCalls internal constructor(
      */
     public suspend fun localizedText(source: String, itemId: String, language: String): LocalizedText? {
         val key = normalizedSourceKey(source, null)
-        variants.get(key, itemId, language)?.let { return LocalizedText(it.title, it.description) }
+        val cached = try {
+            variants.get(key, itemId, language)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: a cache read must not fail the source call; the error log keeps the cause for the user to export
+            CrashReports.error("source-cache", e)
+            null
+        }
+        cached?.let { return LocalizedText(it.title, it.description) }
         val (extensionId, sourceId) = parseSourceKey(source)
         val text = try {
             callSourceOrNull(extensionId, sourceId) { it.localizedText(itemId, language) }
         } catch (e: CancellationException) {
             throw e
-        } catch (@Suppress("TooGenericExceptionCaught") ignored: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // why: a failed translation is a missing variant, not a crash, and is never cached
+            CrashReports.error("extension", e)
             null
         } ?: return null
-        seed(key, itemId, language, text.title, text.description)
+        seedPage(key, listOf(Seed(itemId, language, text.title, text.description)))
         return text
     }
 
@@ -191,41 +204,63 @@ public class SourceCalls internal constructor(
         return sourceKey(extensionId, sourceId ?: keySourceId)
     }
 
+    private data class Seed(val itemId: String, val language: String, val title: String?, val description: String?)
+
     private suspend fun pickItems(source: String, kept: List<String>, items: List<Item>): List<Item> {
-        for (item in items) seedItem(source, item)
+        seedPage(source, items.flatMap(::itemSeeds))
         return items.map { chooseText(it, kept) }
     }
 
     private suspend fun pickDetail(source: String, kept: List<String>, detail: Detail): Detail {
-        seedDetail(source, detail)
+        seedPage(source, detailSeeds(detail))
         val chosen = chooseText(detail, kept)
         if (detail.related.isEmpty()) return chosen
         return chosen.copy(related = detail.related.map { chooseText(it, kept) })
     }
 
-    private suspend fun seedItem(source: String, item: Item) {
-        item.textLanguage?.takeIf { it.isNotBlank() }?.let { seed(source, item.id, it, item.title, null) }
+    private fun itemSeeds(item: Item): List<Seed> = buildList {
+        item.textLanguage?.takeIf { it.isNotBlank() }?.let { add(Seed(item.id, it, item.title, null)) }
         val original = item.originalLanguage?.takeIf { it.isNotBlank() }
         val originalTitle = item.originalTitle
-        if (original != null && originalTitle != null) seed(source, item.id, original, originalTitle, null)
+        if (original != null && originalTitle != null) add(Seed(item.id, original, originalTitle, null))
     }
 
-    private suspend fun seedDetail(source: String, detail: Detail) {
+    private fun detailSeeds(detail: Detail): List<Seed> = buildList {
         val item = detail.item
-        item.textLanguage?.takeIf { it.isNotBlank() }?.let { seed(source, item.id, it, item.title, detail.description) }
+        item.textLanguage?.takeIf { it.isNotBlank() }?.let { add(Seed(item.id, it, item.title, detail.description)) }
         val original = item.originalLanguage?.takeIf { it.isNotBlank() }
         if (original != null && (item.originalTitle != null || detail.originalDescription != null)) {
-            seed(source, item.id, original, item.originalTitle, detail.originalDescription)
+            add(Seed(item.id, original, item.originalTitle, detail.originalDescription))
         }
-        for (related in detail.related) seedItem(source, related)
+        for (related in detail.related) addAll(itemSeeds(related))
     }
 
     // why: seeding from a list item has no description, so an existing cached description is kept rather than nulled (ADR 0025)
-    private suspend fun seed(source: String, itemId: String, language: String, title: String?, description: String?) {
-        val existing = variants.get(source, itemId, language)
-        val keptTitle = title ?: existing?.title ?: return
-        val keptDescription = description ?: existing?.description
-        variants.upsert(TextVariant(source, itemId, language, keptTitle, keptDescription, clock()))
+    private suspend fun seedPage(source: String, seeds: List<Seed>) {
+        if (seeds.isEmpty()) return
+        try {
+            db.useWriterConnection { tx ->
+                tx.immediateTransaction {
+                    val now = clock()
+                    val pending = LinkedHashMap<Pair<String, String>, TextVariant>()
+                    for (seed in seeds) {
+                        val key = seed.itemId to seed.language
+                        val existing = pending[key] ?: variants.get(source, seed.itemId, seed.language)
+                        val keptTitle = seed.title ?: existing?.title
+                        if (keptTitle != null) {
+                            val keptDescription = seed.description ?: existing?.description
+                            pending[key] = TextVariant(source, seed.itemId, seed.language, keptTitle, keptDescription, now)
+                        }
+                    }
+                    if (pending.isNotEmpty()) variants.upsertAll(pending.values.toList())
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: a cache seed must not fail or reroute the source call; the error log keeps the cause for the user to export
+            CrashReports.error("source-cache", e)
+        }
     }
 
     private suspend fun windowMillis(window: CacheWindow): Long = when (window) {

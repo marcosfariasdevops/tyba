@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 50,
-    "identityHash": "2da0da3a68944c1f9588039f3e324f81",
+    "identityHash": "48d1045f0fdef37a69d01d068bd8b961",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -1467,7 +1467,7 @@
       },
       {
         "tableName": "text_variants",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `language` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`source`, `itemId`, `language`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `language` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT, `fetchedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`source`, `itemId`, `language`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -1499,8 +1499,8 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "fetchedAt",
-            "columnName": "fetchedAt",
+            "fieldPath": "fetchedAtMillis",
+            "columnName": "fetchedAtMillis",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -3241,7 +3241,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2da0da3a68944c1f9588039f3e324f81')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '48d1045f0fdef37a69d01d068bd8b961')"
     ]
   }
 }

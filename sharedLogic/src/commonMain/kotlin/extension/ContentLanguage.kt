@@ -54,11 +54,11 @@ public fun isRead(tag: String?, kept: List<String>): Boolean {
     return primary.isNotEmpty() && kept.any { k -> k.isNotBlank() && primaryLanguage(k) == primary }
 }
 
-/** The title and description to show for [item] (docs/library.md): the original when its language is in [kept], else the text sent. */
+/** The title to show for [item] (docs/library.md): the original, and its language as [Item.textLanguage], when its language is in [kept], else the text sent. */
 public fun chooseText(item: Item, kept: List<String>): Item {
     if (!isRead(item.originalLanguage, kept)) return item
     val original = item.originalTitle ?: return item
-    return item.copy(title = original)
+    return item.copy(title = original, textLanguage = item.originalLanguage)
 }
 
 /** The title and description to show for [detail] (docs/library.md): each field independently switches to the original when its language is in [kept]. */

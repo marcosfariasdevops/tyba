@@ -171,16 +171,30 @@ public class ExtensionRuntime private constructor(
 ) : AutoCloseable {
     @Volatile private var js: QuickJs = initial
 
-    /** Host text picking for [SourceCalls] (ADR 0025): the raw items before choosing, seeded first by the host. */
+    /**
+     * Host text picking for [SourceCalls] (ADR 0025): the raw items before choosing, seeded first by the host.
+     * Every runtime method that returns [Item], directly or inside a [Page] or [Post], must pass through [pickPage].
+     */
     internal var onItems: (suspend (List<Item>) -> List<Item>)? = null
 
-    /** Host text picking for [SourceCalls] (ADR 0025): the raw detail before choosing, seeded first by the host. */
+    /**
+     * Host text picking for [SourceCalls] (ADR 0025): the raw detail before choosing, seeded first by the host.
+     * Every runtime method that returns [Detail] must pass through [pickDetail].
+     */
     internal var onDetail: (suspend (Detail) -> Detail)? = null
 
     private suspend fun pickPage(page: Page<Item>): Page<Item> {
         val pick = onItems ?: return page
         if (page.items.isEmpty()) return page
         return page.copy(items = pick(page.items))
+    }
+
+    private suspend fun pickPosts(page: Page<Post>): Page<Post> {
+        val pick = onItems ?: return page
+        val items = page.items.mapNotNull { it.video }
+        if (items.isEmpty()) return page
+        val chosen = pick(items).iterator()
+        return page.copy(items = page.items.map { post -> post.video?.let { post.copy(video = chosen.next()) } ?: post })
     }
 
     private suspend fun pickDetail(detail: Detail): Detail = onDetail?.invoke(detail) ?: detail
@@ -292,7 +306,7 @@ public class ExtensionRuntime private constructor(
         call<JsonElement>("setProgress", JsonPrimitive(itemId), JsonPrimitive(partId), JsonPrimitive(positionSeconds), JsonPrimitive(finished))
     }
 
-    public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
+    public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = pickPosts(call("posts", JsonPrimitive(creatorId), cursor.js()))
     public suspend fun detail(id: String): Detail = pickDetail(call("detail", JsonPrimitive(id)))
 
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
