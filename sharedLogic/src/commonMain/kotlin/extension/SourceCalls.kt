@@ -5,6 +5,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheWindow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
@@ -21,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
@@ -54,6 +56,7 @@ public class SourceCalls internal constructor(
         val key = normalizedSourceKey(source, sourceId)
         rt.onItems = { items -> pickItems(key, kept, items) }
         rt.onDetail = { detail -> pickDetail(key, kept, detail) }
+        rt.onSeries = { series -> pickSeries(key, kept, series) }
     }
 
     /**
@@ -168,10 +171,10 @@ public class SourceCalls internal constructor(
         return fetch().also { write(entry, it) }
     }
 
-    /** Every cached text variant of [itemId] on [source], from one query; empty on a cache read failure. */
-    public suspend fun cachedVariants(source: String, itemId: String): List<TextVariant> {
+    /** Every cached text variant of [itemId] on [source] for [kind], from one query; empty on a cache read failure. */
+    public suspend fun cachedVariants(source: String, itemId: String, kind: TextVariantKind = TextVariantKind.ITEM): List<TextVariant> {
         val key = normalizedSourceKey(source, null)
-        return runCatchingExceptions { variants.forItem(key, itemId) }.getOrElse { e ->
+        return runCatchingExceptions { variants.forItem(key, kind, itemId) }.getOrElse { e ->
             // why: a cache read must not fail the caller; the error log keeps the cause for the user to export
             CrashReports.error("source-cache", e)
             emptyList()
@@ -184,7 +187,7 @@ public class SourceCalls internal constructor(
      */
     public suspend fun localizedText(source: String, itemId: String, language: String): LocalizedText? {
         val key = normalizedSourceKey(source, null)
-        val cached = runCatchingExceptions { variants.get(key, itemId, language) }.getOrElse { e ->
+        val cached = runCatchingExceptions { variants.get(key, TextVariantKind.ITEM, itemId, language) }.getOrElse { e ->
             // why: a cache read must not fail the source call; the error log keeps the cause for the user to export
             CrashReports.error("source-cache", e)
             null
@@ -196,7 +199,29 @@ public class SourceCalls internal constructor(
             CrashReports.error("extension", e)
             null
         } ?: return null
-        seedPage(key, listOf(Seed(itemId, language, text.title, text.description)))
+        seedPage(key, listOf(Seed(TextVariantKind.ITEM, itemId, language, text.title, text.description)))
+        return text
+    }
+
+    /**
+     * The series' text in [language] (ADR 0026): the variant cache first, else the source's `localizedSeriesText`, stored when non-null. A
+     * null answer or a failure is never cached.
+     */
+    public suspend fun localizedSeriesText(source: String, seriesId: String, language: String): LocalizedText? {
+        val key = normalizedSourceKey(source, null)
+        val cached = runCatchingExceptions { variants.get(key, TextVariantKind.SERIES, seriesId, language) }.getOrElse { e ->
+            // why: a cache read must not fail the source call; the error log keeps the cause for the user to export
+            CrashReports.error("source-cache", e)
+            null
+        }
+        cached?.let { return LocalizedText(it.title, it.description) }
+        val (extensionId, sourceId) = parseSourceKey(source)
+        val text = runCatchingExceptions { callSourceOrNull(extensionId, sourceId) { it.localizedSeriesText(seriesId, language) } }.getOrElse { e ->
+            // why: a failed translation is a missing variant, not a crash, and is never cached
+            CrashReports.error("extension", e)
+            null
+        } ?: return null
+        seedPage(key, listOf(Seed(TextVariantKind.SERIES, seriesId, language, text.title, text.description)))
         return text
     }
 
@@ -208,7 +233,7 @@ public class SourceCalls internal constructor(
         return sourceKey(extensionId, sourceId ?: keySourceId)
     }
 
-    private data class Seed(val itemId: String, val language: String, val title: String?, val description: String?)
+    private data class Seed(val kind: TextVariantKind, val itemId: String, val language: String, val title: String?, val description: String?)
 
     private suspend fun pickItems(source: String, kept: List<String>, items: List<Item>): List<Item> {
         seedPage(source, items.flatMap(::itemSeeds))
@@ -222,19 +247,32 @@ public class SourceCalls internal constructor(
         return chosen.copy(related = detail.related.map { chooseText(it, kept) })
     }
 
+    private suspend fun pickSeries(source: String, kept: List<String>, series: Series): Series {
+        seedPage(source, seriesSeeds(series))
+        return chooseText(series, kept)
+    }
+
+    private fun seriesSeeds(series: Series): List<Seed> = buildList {
+        series.textLanguage?.takeIf { it.isNotBlank() }?.let { add(Seed(TextVariantKind.SERIES, series.id, it, series.title, series.description)) }
+        val original = series.originalLanguage?.takeIf { it.isNotBlank() }
+        if (original != null && (series.originalTitle != null || series.originalDescription != null)) {
+            add(Seed(TextVariantKind.SERIES, series.id, original, series.originalTitle, series.originalDescription))
+        }
+    }
+
     private fun itemSeeds(item: Item): List<Seed> = buildList {
-        item.textLanguage?.takeIf { it.isNotBlank() }?.let { add(Seed(item.id, it, item.title, null)) }
+        item.textLanguage?.takeIf { it.isNotBlank() }?.let { add(Seed(TextVariantKind.ITEM, item.id, it, item.title, null)) }
         val original = item.originalLanguage?.takeIf { it.isNotBlank() }
         val originalTitle = item.originalTitle
-        if (original != null && originalTitle != null) add(Seed(item.id, original, originalTitle, null))
+        if (original != null && originalTitle != null) add(Seed(TextVariantKind.ITEM, item.id, original, originalTitle, null))
     }
 
     private fun detailSeeds(detail: Detail): List<Seed> = buildList {
         val item = detail.item
-        item.textLanguage?.takeIf { it.isNotBlank() }?.let { add(Seed(item.id, it, item.title, detail.description)) }
+        item.textLanguage?.takeIf { it.isNotBlank() }?.let { add(Seed(TextVariantKind.ITEM, item.id, it, item.title, detail.description)) }
         val original = item.originalLanguage?.takeIf { it.isNotBlank() }
         if (original != null && (item.originalTitle != null || detail.originalDescription != null)) {
-            add(Seed(item.id, original, item.originalTitle, detail.originalDescription))
+            add(Seed(TextVariantKind.ITEM, item.id, original, item.originalTitle, detail.originalDescription))
         }
         for (related in detail.related) addAll(itemSeeds(related))
     }
@@ -246,14 +284,14 @@ public class SourceCalls internal constructor(
             db.useWriterConnection { tx ->
                 tx.immediateTransaction {
                     val now = clock()
-                    val pending = LinkedHashMap<Pair<String, String>, TextVariant>()
+                    val pending = LinkedHashMap<Triple<TextVariantKind, String, String>, TextVariant>()
                     for (seed in seeds) {
-                        val key = seed.itemId to seed.language
-                        val existing = pending[key] ?: variants.get(source, seed.itemId, seed.language)
+                        val key = Triple(seed.kind, seed.itemId, seed.language)
+                        val existing = pending[key] ?: variants.get(source, seed.kind, seed.itemId, seed.language)
                         val keptTitle = seed.title ?: existing?.title
                         if (keptTitle != null) {
                             val keptDescription = seed.description ?: existing?.description
-                            pending[key] = TextVariant(source, seed.itemId, seed.language, keptTitle, keptDescription, now)
+                            pending[key] = TextVariant(source, seed.itemId, seed.language, keptTitle, keptDescription, now, seed.kind)
                         }
                     }
                     if (pending.isNotEmpty()) variants.upsertAll(pending.values.toList())

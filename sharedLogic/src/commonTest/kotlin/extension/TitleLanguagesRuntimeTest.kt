@@ -41,6 +41,45 @@ class TitleLanguagesRuntimeTest {
         }
     }
 
+    @Test fun localizedSeriesTextPassesTheSeriesAndLanguageAndDecodesTheResult() = runTest {
+        val bundle = """
+        globalThis.extension = {
+          async localizedSeriesText(seriesId, language) {
+            if (language === "ja") return null;
+            if (language === "fr") return;
+            if (language === "en") return { title: seriesId + "|" + language };
+            return { title: seriesId + "|" + language, description: "Translated description" };
+          },
+        };
+        """
+        rt(bundle).use {
+            assertTrue(it.hasLocalizedSeriesText())
+            assertEquals(LocalizedText("s|pt-BR", "Translated description"), it.localizedSeriesText("s", "pt-BR"))
+            assertEquals(LocalizedText("s|en"), it.localizedSeriesText("s", "en"))
+            assertNull(it.localizedSeriesText("s", "ja"))
+            assertNull(it.localizedSeriesText("s", "fr"))
+        }
+    }
+
+    @Test fun localizedSeriesTextIsAbsentFromOlderBundles() = runTest {
+        rt(olderBundle).use {
+            assertFalse(it.hasLocalizedSeriesText())
+            assertNull(it.localizedSeriesText("s", "en"))
+        }
+    }
+
+    @Test fun onSeriesHookWrapsTheSeriesResult() = runTest {
+        val bundle = """
+        globalThis.extension = {
+          series(id) { return { id, title: "raw", url: "https://example.org/s/" + id }; },
+        };
+        """
+        rt(bundle).use {
+            it.onSeries = { series -> series.copy(title = "chosen:" + series.title) }
+            assertEquals("chosen:raw", it.series("s").title)
+        }
+    }
+
     private val languageBundle = """
     globalThis.extension = {
       series(id) {
