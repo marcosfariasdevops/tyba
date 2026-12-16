@@ -19,6 +19,8 @@
     <string name="feed_frequency_daily">Diário</string>
     <string name="feed_frequency_few_per_week">Alguns por semana</string>
     <string name="feed_frequency_weekly">Semanal</string>
+    <string name="feed_frequency_biweekly">Quinzenal</string>
+    <string name="feed_frequency_monthly">Mensal</string>
     <string name="feed_frequency_rarely">Raro</string>
     <string name="subs_upload_gap">a cada ~%1$s</string>
     <string name="feed_hide_watched">Esconder assistidos</string>
@@ -34,7 +36,7 @@
     <string name="item_menu_audio_only">Só o áudio</string>
     <string name="item_menu_more_downloads">Mais opções de download</string>
     <string name="item_menu_save">Salvar</string>
-    <string name="feed_frequency_help">Canais pelo intervalo habitual entre os envios recentes: Diário (um dia e meio ou menos), Alguns por semana (até 4 dias), Semanal (até 2 semanas), Raro (mais que isso, ou poucos envios para saber).\n\nEscolher mais de uma mostra canais de qualquer frequência escolhida.</string>
+    <string name="feed_frequency_help">Inscrições pelo intervalo habitual entre os envios recentes, por família de mídia. Vídeos: Diário (um dia e meio ou menos), Alguns por semana (até 4 dias), Semanal (até 2 semanas), Raro (mais que isso, ou poucos envios para saber). Quadrinhos, podcasts, livros e audiolivros: Semanal (até 10 dias), Quinzenal (até 20 dias), Mensal (até 45 dias), Raro (mais que isso, ou poucos envios para saber). Música (lançamentos, não faixas): Mensal (até 4 meses), Raro (mais que isso, ou poucos envios para saber).\n\nEscolher mais de uma mostra inscrições de qualquer frequência escolhida. Em um feed de tipo só as frequências da família dele são oferecidas; as outras escolhas salvas voltam a valer em Dinâmico.</string>
     <string name="feed_view">Ver</string>
     <string name="feed_filter_sources_count">%1$d fontes</string>
     <string name="feed_kind_automatic">Automático</string>

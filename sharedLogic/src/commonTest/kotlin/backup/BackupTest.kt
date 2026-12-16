@@ -159,10 +159,11 @@ class BackupTest {
 
     @Test fun restoreOverALibraryKeepsUploadGapDescriptionAndTags() = runTest {
         val lib = testGraph()
-        lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music\nlive", lastRefreshMillis = 3)))
+        lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, family = "MUSIC", description = "about", tags = "music\nlive", lastRefreshMillis = 3)))
         lib.backup.restore(lib.backup.export())
         val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
         assertEquals(86_400_000, sub.uploadGapMillis)
+        assertEquals("MUSIC", sub.family)
         assertEquals("about", sub.description)
         assertEquals("music\nlive", sub.tags)
         assertEquals(3, sub.lastRefreshMillis)
@@ -170,22 +171,24 @@ class BackupTest {
 
     @Test fun aBackupRestoresUploadGapDescriptionAndTagsOnAnEmptyLibrary() = runTest {
         val src = testGraph()
-        src.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music\nlive")))
+        src.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, family = "MUSIC", description = "about", tags = "music\nlive")))
         val dst = testGraph()
         dst.backup.restore(src.backup.export())
         val sub = dst.db.subscriptions().get(a.source, a.creatorId)!!
         assertEquals(86_400_000, sub.uploadGapMillis)
+        assertEquals("MUSIC", sub.family)
         assertEquals("about", sub.description)
         assertEquals("music\nlive", sub.tags)
     }
 
     @Test fun aBackupWithoutUploadGapDescriptionAndTagsKeepsTheLocalOnes() = runTest {
         val lib = testGraph()
-        lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music")))
+        lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, family = "MUSIC", description = "about", tags = "music")))
         lib.backup.restore(gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A2"}]}}"""), RestoreMode.REPLACE)
         val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
         assertEquals("A2", sub.name)
         assertEquals(86_400_000, sub.uploadGapMillis)
+        assertEquals("MUSIC", sub.family)
         assertEquals("about", sub.description)
         assertEquals("music", sub.tags)
     }

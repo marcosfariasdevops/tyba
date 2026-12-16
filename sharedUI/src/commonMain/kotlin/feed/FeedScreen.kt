@@ -79,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredFrequencies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
@@ -150,9 +151,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_sources_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_biweekly
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_daily
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_few_per_week
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_monthly
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_rarely
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_weekly
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip
@@ -627,7 +630,7 @@ private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedK
             // why: a type feed already narrows the types, so its chips would only repeat the switcher
             if (kind.types.isEmpty()) types else null,
             narrowingSegment(narrowing),
-            frequencySegment(filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
+            frequencySegment(kind, filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
             categorySegment(scope.categories, filter.categories, stringResource(Res.string.groups_categories), onInspect = { onInspect(ChipInspect.AutoCategory(it)) }) { c -> onChange(scope.toggleCategory(c)) },
         ),
     )
@@ -637,12 +640,14 @@ private val UploadFrequency.label get() = when (this) {
     UploadFrequency.DAILY -> Res.string.feed_frequency_daily
     UploadFrequency.FEW_PER_WEEK -> Res.string.feed_frequency_few_per_week
     UploadFrequency.WEEKLY -> Res.string.feed_frequency_weekly
+    UploadFrequency.BIWEEKLY -> Res.string.feed_frequency_biweekly
+    UploadFrequency.MONTHLY -> Res.string.feed_frequency_monthly
     UploadFrequency.RARELY -> Res.string.feed_frequency_rarely
 }
 
 @Composable
-private fun frequencySegment(picked: Set<UploadFrequency>, onToggle: (UploadFrequency) -> Unit) = ChipSegment(
-    UploadFrequency.entries.map { f ->
+private fun frequencySegment(kind: FeedKind, picked: Set<UploadFrequency>, onToggle: (UploadFrequency) -> Unit) = ChipSegment(
+    offeredFrequencies(kind).map { f ->
         val on = f in picked
         RowChip("frequency/$f", on) {
             FilterChip(

@@ -71,8 +71,8 @@ public interface SubscriptionDao {
     @Query("UPDATE subscriptions SET name = :name, avatar = :avatar, url = :url, description = :description, tags = :tags WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setSeriesDetails(source: String, creatorId: String, name: String, avatar: String?, url: String?, description: String?, tags: String)
 
-    @Query("UPDATE subscriptions SET uploadGapMillis = :gap WHERE source = :source AND creatorId = :creatorId")
-    public suspend fun setUploadGap(source: String, creatorId: String, gap: Long?)
+    @Query("UPDATE subscriptions SET uploadGapMillis = :gap, family = :family WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setUploadGap(source: String, creatorId: String, gap: Long?, family: String?)
 
     @Query("UPDATE subscriptions SET lastError = :error WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setError(source: String, creatorId: String, error: String?)

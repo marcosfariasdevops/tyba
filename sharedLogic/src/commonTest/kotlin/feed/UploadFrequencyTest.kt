@@ -3,16 +3,20 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class UploadFrequencyTest {
-    private fun uploads(creator: String, gap: Long, n: Int = 4) = (0 until n).map { FeedItem("a", "$creator-$it", creator, creator, ContentType.VIDEO, "t", "https://x/$creator/$it", publishedAtMillis = 1 + it * gap) }
+    private fun uploads(creator: String, gap: Long, n: Int = 4, type: ContentType = ContentType.VIDEO) =
+        (0 until n).map { FeedItem("a", "$creator-$it", creator, creator, type, "t", "https://x/$creator/$it", publishedAtMillis = 1 + it * gap) }
 
     @Test fun bucketsFollowTheGap() {
         assertEquals(UploadFrequency.DAILY, uploadFrequency(DAY_MILLIS))
@@ -24,6 +28,60 @@ class UploadFrequencyTest {
         assertEquals(UploadFrequency.RARELY, uploadFrequency(null))
     }
 
+    @Test fun bucketsFollowTheMediaFamily() {
+        // videos: weekly covers up to the 14-day rare threshold, with no biweekly or monthly
+        assertEquals(UploadFrequency.DAILY, uploadFrequency(36 * HOUR_MILLIS, ContentType.VIDEO))
+        assertEquals(UploadFrequency.FEW_PER_WEEK, uploadFrequency(4 * DAY_MILLIS, ContentType.VIDEO))
+        assertEquals(UploadFrequency.WEEKLY, uploadFrequency(10 * DAY_MILLIS, ContentType.VIDEO))
+        assertEquals(UploadFrequency.WEEKLY, uploadFrequency(14 * DAY_MILLIS, ContentType.VIDEO))
+        assertEquals(UploadFrequency.RARELY, uploadFrequency(14 * DAY_MILLIS + 1, ContentType.VIDEO))
+        assertEquals(UploadFrequency.RARELY, uploadFrequency(30 * DAY_MILLIS, ContentType.VIDEO))
+
+        // comics and the other family share the 45-day buckets
+        for (type in listOf(ContentType.COMIC, ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK)) {
+            assertEquals(UploadFrequency.WEEKLY, uploadFrequency(10 * DAY_MILLIS, type))
+            assertEquals(UploadFrequency.BIWEEKLY, uploadFrequency(10 * DAY_MILLIS + 1, type))
+            assertEquals(UploadFrequency.BIWEEKLY, uploadFrequency(20 * DAY_MILLIS, type))
+            assertEquals(UploadFrequency.MONTHLY, uploadFrequency(20 * DAY_MILLIS + 1, type))
+            assertEquals(UploadFrequency.MONTHLY, uploadFrequency(45 * DAY_MILLIS, type))
+            assertEquals(UploadFrequency.RARELY, uploadFrequency(45 * DAY_MILLIS + 1, type))
+        }
+
+        // music is monthly up to 120 days
+        assertEquals(UploadFrequency.WEEKLY, uploadFrequency(10 * DAY_MILLIS, ContentType.MUSIC))
+        assertEquals(UploadFrequency.BIWEEKLY, uploadFrequency(10 * DAY_MILLIS + 1, ContentType.MUSIC))
+        assertEquals(UploadFrequency.BIWEEKLY, uploadFrequency(20 * DAY_MILLIS, ContentType.MUSIC))
+        assertEquals(UploadFrequency.MONTHLY, uploadFrequency(20 * DAY_MILLIS + 1, ContentType.MUSIC))
+        assertEquals(UploadFrequency.MONTHLY, uploadFrequency(120 * DAY_MILLIS, ContentType.MUSIC))
+        assertEquals(UploadFrequency.RARELY, uploadFrequency(120 * DAY_MILLIS + 1, ContentType.MUSIC))
+
+        // a series of videos uses the 45-day rare threshold
+        assertEquals(UploadFrequency.BIWEEKLY, uploadFrequency(14 * DAY_MILLIS, ContentType.VIDEO, SubscriptionKind.SERIES))
+        assertEquals(UploadFrequency.MONTHLY, uploadFrequency(30 * DAY_MILLIS, ContentType.VIDEO, SubscriptionKind.SERIES))
+        assertEquals(UploadFrequency.MONTHLY, uploadFrequency(45 * DAY_MILLIS, ContentType.VIDEO, SubscriptionKind.SERIES))
+        assertEquals(UploadFrequency.RARELY, uploadFrequency(45 * DAY_MILLIS + 1, ContentType.VIDEO, SubscriptionKind.SERIES))
+    }
+
+    @Test fun pausedWhenThreeGapsPassWithoutAnUpload() {
+        val gap = DAY_MILLIS
+        val newest = 10 * DAY_MILLIS
+        assertFalse(isPaused(gap, newest, newest + 3 * gap))
+        assertTrue(isPaused(gap, newest, newest + 3 * gap + 1))
+        assertFalse(isPaused(null, newest, newest + 10 * gap))
+        assertFalse(isPaused(gap, null, newest + 10 * gap))
+        assertFalse(isPaused(0, newest, newest + 10 * gap))
+        assertFalse(isPaused(-gap, newest, newest + 10 * gap))
+    }
+
+    @Test fun offeredFrequenciesFollowTheKind() {
+        assertEquals(listOf(UploadFrequency.DAILY, UploadFrequency.FEW_PER_WEEK, UploadFrequency.WEEKLY, UploadFrequency.RARELY), offeredFrequencies(FeedKind.VIDEOS))
+        assertEquals(listOf(UploadFrequency.WEEKLY, UploadFrequency.BIWEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY), offeredFrequencies(FeedKind.COMICS))
+        assertEquals(listOf(UploadFrequency.WEEKLY, UploadFrequency.BIWEEKLY, UploadFrequency.MONTHLY, UploadFrequency.RARELY), offeredFrequencies(null))
+        assertEquals(listOf(UploadFrequency.MONTHLY, UploadFrequency.RARELY), offeredFrequencies(FeedKind.MUSIC))
+        assertEquals(UploadFrequency.entries, offeredFrequencies(FeedKind.DYNAMIC))
+        assertEquals(UploadFrequency.entries, offeredFrequencies(FeedKind.AUTOMATIC))
+    }
+
     @Test fun feedKeepsTheChosenFrequenciesAndStoresGapsOnWrite() = runBlocking<Unit> {
         val l = testGraph()
         val gaps = mapOf("daily" to DAY_MILLIS, "few" to 3 * DAY_MILLIS, "weekly" to 7 * DAY_MILLIS, "monthly" to 30 * DAY_MILLIS)
@@ -32,6 +90,7 @@ class UploadFrequencyTest {
         l.feedWrites.store(uploads("new", DAY_MILLIS, n = 2))
         assertEquals(30 * DAY_MILLIS, l.db.subscriptions().get("a", "monthly")?.uploadGapMillis)
         assertNull(l.db.subscriptions().get("a", "new")?.uploadGapMillis)
+        assertEquals("VIDEO", l.db.subscriptions().get("a", "monthly")?.family)
 
         suspend fun creators(vararg f: UploadFrequency) = l.feed.items(FeedFilter(frequencies = f.toSet())).first().map { it.creatorId }.toSet()
         assertEquals(setOf("daily"), creators(UploadFrequency.DAILY))
@@ -40,11 +99,58 @@ class UploadFrequencyTest {
         assertEquals(gaps.keys + "new", creators())
     }
 
+    @Test fun musicGapsCountReleasesNotTracksAndStoreTheFamily() = runBlocking<Unit> {
+        val l = testGraph()
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "music", "music")))
+        val days = listOf(0L, 0L, 0L, 10 * DAY_MILLIS, 10 * DAY_MILLIS, 20 * DAY_MILLIS)
+        val items = days.mapIndexed { i, day ->
+            FeedItem("a", "m$i", "music", "music", ContentType.MUSIC, "t", "u", publishedAtMillis = day + (i + 1) * HOUR_MILLIS, fetchedAtMillis = 1)
+        }
+        l.feedWrites.store(items)
+        val sub = l.db.subscriptions().get("a", "music")
+        assertEquals("MUSIC", sub?.family)
+        assertEquals(10 * DAY_MILLIS, sub?.uploadGapMillis)
+    }
+
+    @Test fun theFamilyIsTheMostCommonTypeAndATieGoesToTheNewestItem() = runBlocking<Unit> {
+        val l = testGraph()
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "tie", "tie")))
+        l.feedWrites.store(
+            listOf(
+                FeedItem("a", "v1", "tie", "tie", ContentType.VIDEO, "t", "u", publishedAtMillis = 1 * DAY_MILLIS, fetchedAtMillis = 1 * DAY_MILLIS),
+                FeedItem("a", "v2", "tie", "tie", ContentType.VIDEO, "t", "u", publishedAtMillis = 2 * DAY_MILLIS, fetchedAtMillis = 2 * DAY_MILLIS),
+                FeedItem("a", "c1", "tie", "tie", ContentType.COMIC, "t", "u", publishedAtMillis = 3 * DAY_MILLIS, fetchedAtMillis = 3 * DAY_MILLIS),
+                FeedItem("a", "c2", "tie", "tie", ContentType.COMIC, "t", "u", publishedAtMillis = 4 * DAY_MILLIS, fetchedAtMillis = 4 * DAY_MILLIS),
+            ),
+        )
+        assertEquals("COMIC", l.db.subscriptions().get("a", "tie")?.family)
+        assertEquals(1 * DAY_MILLIS, l.db.subscriptions().get("a", "tie")?.uploadGapMillis)
+    }
+
+    @Test fun theFrequencyFilterUsesTheStoredFamily() = runBlocking<Unit> {
+        val l = testGraph()
+        l.db.subscriptions().insertIgnore(
+            listOf("video", "comic", "music", "pod").map { Subscription("a", it, it) },
+        )
+        // 30-day gaps: monthly for comics, music and podcasts, rarely for videos
+        l.feedWrites.store(uploads("video", 30 * DAY_MILLIS, type = ContentType.VIDEO))
+        l.feedWrites.store(uploads("comic", 30 * DAY_MILLIS, type = ContentType.COMIC))
+        l.feedWrites.store(uploads("music", 30 * DAY_MILLIS, type = ContentType.MUSIC))
+        l.feedWrites.store(uploads("pod", 30 * DAY_MILLIS, type = ContentType.PODCAST))
+
+        suspend fun creators(vararg f: UploadFrequency) = l.feed.items(FeedFilter(frequencies = f.toSet())).first().map { it.creatorId }.toSet()
+        assertEquals(setOf("comic", "music", "pod"), creators(UploadFrequency.MONTHLY))
+        assertEquals(setOf("video"), creators(UploadFrequency.RARELY))
+        assertEquals("COMIC", l.db.subscriptions().get("a", "comic")?.family)
+        assertEquals("PODCAST", l.db.subscriptions().get("a", "pod")?.family)
+    }
+
     @Test fun allGapsFollowTheFeed() = runBlocking<Unit> {
         val l = testGraph()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "c")))
         l.db.feed().upsertAll(uploads("c", 7 * DAY_MILLIS))
         l.feedWrites.storeAllUploadGaps()
         assertEquals(7 * DAY_MILLIS, l.db.subscriptions().get("a", "c")?.uploadGapMillis)
+        assertEquals("VIDEO", l.db.subscriptions().get("a", "c")?.family)
     }
 }

@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.comicWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.musicShelves
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredFrequencies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredKinds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.resolveAutomatic
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.shown
@@ -164,8 +165,16 @@ internal data class FeedUiState(
     /** The layout the Dynamic feed picked by itself: Highlights while there are groups, else Unified; every other kind is Unified. */
     val layout: FeedLayout get() = if (highlights.isEmpty()) FeedLayout.UNIFIED else FeedLayout.HIGHLIGHTS
 
-    /** Whether a pick narrows the list; a type feed hides the saved type picks, so they do not count while it shows. */
-    val narrowed: Boolean get() = highlight != null || (if (effective.types.isEmpty()) selection else selection.copy(types = emptySet())) != FeedFilter()
+    /** Whether a pick narrows the list; a type feed hides the saved type picks and frequencies it does not offer, so they do not count while it shows. */
+    val narrowed: Boolean get() {
+        val visible = if (effective.types.isEmpty()) {
+            selection
+        } else {
+            val offered = offeredFrequencies(effective).toSet()
+            selection.copy(types = emptySet(), frequencies = selection.frequencies.filter { it in offered }.toSet())
+        }
+        return highlight != null || visible != FeedFilter()
+    }
 
     /** The selection within [choices], with its chips and toggles. */
     val scope: LibraryScope get() = selection.within(choices)
@@ -475,8 +484,12 @@ internal class FeedViewModel(
 
     private fun narrowed(f: FeedFilter): FeedFilter = narrowed(f, feedKinds.value.effective, highlightKeys)
 
-    /** [f] with its types replaced by the [kind]'s, so a type feed narrows the list while [f] keeps the user's own picks saved, and limited to the picked highlight group's [keys]. */
-    private fun narrowed(f: FeedFilter, kind: FeedKind, keys: Set<SubKey>): FeedFilter = kind.types.let { types -> if (types.isEmpty()) f else f.copy(types = types) }.copy(subscriptions = keys)
+    /** [f] with its types replaced by the [kind]'s and frequencies kept only from the ones it offers, so a type feed narrows the list while [f] keeps the user's own picks saved, and limited to the picked highlight group's [keys]. */
+    private fun narrowed(f: FeedFilter, kind: FeedKind, keys: Set<SubKey>): FeedFilter = f.copy(
+        types = kind.types.ifEmpty { f.types },
+        frequencies = if (kind.types.isEmpty()) f.frequencies else f.frequencies.filter { it in offeredFrequencies(kind) }.toSet(),
+        subscriptions = keys,
+    )
 
     // why: read off the pager's rows, so the cards follow the gate, the hidden words and every pick of the Feed; a chapter counts as unread by the Hide watched predicate
     private fun worksOf(l: ListPart, s: SourcePart, statuses: ItemStatuses): List<ComicWork> {
