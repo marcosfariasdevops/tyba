@@ -413,12 +413,13 @@ class FeedViewModelTest : UiTest() {
         graph.prefs.set(FeedKindPref, FeedKind.MUSIC)
         val vm = viewModel()
 
-        val state = vm.uiState.first { it.kind == FeedKind.MUSIC && it.shelves.size == 3 }
+        val state = vm.uiState.first { it.kind == FeedKind.MUSIC && it.shelves.size == 4 }
 
-        assertEquals(listOf(MusicShelf.NEW_RELEASES, MusicShelf.CONTINUE_LISTENING, MusicShelf.MORE_FROM_ARTISTS), state.shelves.map { it.shelf })
-        assertEquals(listOf("new", "heard"), state.shelves.first { it.shelf == MusicShelf.NEW_RELEASES }.items.map { it.itemId })
+        assertEquals(listOf(MusicShelf.QUICK_PICKS, MusicShelf.CONTINUE_LISTENING, MusicShelf.MORE_FROM_ARTISTS, MusicShelf.ARTISTS), state.shelves.map { it.shelf })
+        assertEquals(listOf("new", "heard"), state.shelves.first { it.shelf == MusicShelf.QUICK_PICKS }.items.map { it.itemId })
         assertEquals(listOf("half", "heard"), state.shelves.first { it.shelf == MusicShelf.CONTINUE_LISTENING }.items.map { it.itemId })
         assertEquals(listOf("new"), state.shelves.first { it.shelf == MusicShelf.MORE_FROM_ARTISTS }.items.map { it.itemId })
+        assertEquals(listOf("c1"), state.shelves.first { it.shelf == MusicShelf.ARTISTS }.artists.map { it.creatorId })
     }
 
     // why: one subscription per family, so Automatic resolves to Dynamic and no type feed shows
@@ -440,8 +441,9 @@ class FeedViewModelTest : UiTest() {
         val state = vm.uiState.first { it.effective == FeedKind.MUSIC && it.shelves.isNotEmpty() }
 
         assertEquals(FeedKind.AUTOMATIC, state.kind)
-        assertEquals(listOf(MusicShelf.NEW_RELEASES), state.shelves.map { it.shelf })
-        assertEquals(9, state.shelves.single().items.size)
+        assertEquals(listOf(MusicShelf.QUICK_PICKS, MusicShelf.ARTISTS), state.shelves.map { it.shelf })
+        assertEquals(9, state.shelves.first { it.shelf == MusicShelf.QUICK_PICKS }.items.size)
+        assertEquals(9, state.shelves.first { it.shelf == MusicShelf.ARTISTS }.artists.size)
     }
 
     @Test fun seeingAllOfAShelfIsKeptInTheSavedStateAndClearsWhenTheKindChanges() = runTest {
@@ -451,15 +453,15 @@ class FeedViewModelTest : UiTest() {
         val vm = viewModel(handle)
         vm.uiState.first { it.kind == FeedKind.MUSIC && it.shelves.isNotEmpty() }
 
-        vm.openShelf(MusicShelf.NEW_RELEASES)
+        vm.openShelf(MusicShelf.QUICK_PICKS)
 
-        assertEquals(MusicShelf.NEW_RELEASES, vm.uiState.first { it.shelf != null }.shelf)
-        assertEquals(MusicShelf.NEW_RELEASES, viewModel(handle.restored()).uiState.first { it.shelf != null }.shelf)
+        assertEquals(MusicShelf.QUICK_PICKS, vm.uiState.first { it.shelf != null }.shelf)
+        assertEquals(MusicShelf.QUICK_PICKS, viewModel(handle.restored()).uiState.first { it.shelf != null }.shelf)
 
         vm.openShelf(null)
         assertNull(vm.uiState.first { it.shelf == null }.shelf)
 
-        vm.openShelf(MusicShelf.NEW_RELEASES)
+        vm.openShelf(MusicShelf.QUICK_PICKS)
         vm.setKind(FeedKind.AUTOMATIC)
         assertNull(vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.shelf == null }.shelf)
     }
