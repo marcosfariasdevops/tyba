@@ -57,13 +57,14 @@ class FeedQueryPlanTest {
     }
 
     // why: the same SQL as FeedDao.observeTypeCounts, which Room compiles with no named parameters
-    @Test fun theTypeCountsReadTheCoveringIndexInsteadOfTheTable() = runTest {
+    @Test fun theTypeCountsGroupThroughTheSourceCreatorTypeIndexWithoutASortStep() = runTest {
         val db = testGraph().db
         val plan = db.plan(
             "SELECT source, creatorId, type, COUNT(*) AS items, MAX(COALESCE(publishedAtMillis, fetchedAtMillis)) AS newestMillis " +
                 "FROM feed_items GROUP BY source, creatorId, type",
         )
-        assertTrue(plan.any { "COVERING INDEX index_feed_items_source_creatorId_type" in it }, plan.toString())
+        // why: the newest time reads two more columns, so the index serves the grouping but is not covering for it
+        assertTrue(plan.any { "USING INDEX index_feed_items_source_creatorId_type" in it }, plan.toString())
         assertFalse(plan.any { "USE TEMP B-TREE" in it }, plan.toString())
     }
 
