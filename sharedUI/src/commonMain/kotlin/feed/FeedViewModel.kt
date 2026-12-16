@@ -155,6 +155,8 @@ internal data class FeedUiState(
     val works: List<ComicWork> = emptyList(),
     /** The Comics feed's own grid or list, apart from [density]. */
     val comicsDensity: FeedDensity = LayoutScreen.FEED_COMICS.default,
+    /** The filter the pager reads: [selection] with the types of the kind the list shows and the picked highlight group's subscriptions, so the empty state asks the gate about the rows the grid would show. */
+    val listFilter: FeedFilter = FeedFilter(),
 ) {
     /** The kind the list shows: the pick, or what Automatic resolved to. */
     val effective: FeedKind get() = kind.shown(resolved)
@@ -311,6 +313,7 @@ internal class FeedViewModel(
             l.items, l.end, l.more, l.limit, s.subscriptions, s.installed, s.selection, s.choices, f.hideWatched, f.archiveOffer, f.running, f.imports, v.channel,
             inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources, l.kinds, l.kind, l.resolved,
             f.highlighted.groups, f.highlighted.kind, l.shelves, v.shelf, worksOf(l, s, shown.statuses), v.comicsDensity,
+            narrowed(s.selection, l.kind.shown(l.resolved), f.highlighted.keys),
         )
     }.stateIn(
         viewModelScope,
@@ -323,6 +326,7 @@ internal class FeedViewModel(
             statuses = status.statusesNow(),
             kind = feedKinds.value.kind,
             resolved = feedKinds.value.resolved,
+            listFilter = narrowed(selection.value, feedKinds.value.effective, highlightKeys),
         ),
     )
 
@@ -468,8 +472,10 @@ internal class FeedViewModel(
         pick(null)
     }
 
-    /** [f] with its types replaced by the kind's, so a type feed narrows the list while [f] keeps the user's own picks saved. */
-    private fun narrowed(f: FeedFilter): FeedFilter = feedKinds.value.effective.types.let { types -> if (types.isEmpty()) f else f.copy(types = types) }.copy(subscriptions = highlightKeys)
+    private fun narrowed(f: FeedFilter): FeedFilter = narrowed(f, feedKinds.value.effective, highlightKeys)
+
+    /** [f] with its types replaced by the [kind]'s, so a type feed narrows the list while [f] keeps the user's own picks saved, and limited to the picked highlight group's [keys]. */
+    private fun narrowed(f: FeedFilter, kind: FeedKind, keys: Set<SubKey>): FeedFilter = kind.types.let { types -> if (types.isEmpty()) f else f.copy(types = types) }.copy(subscriptions = keys)
 
     // why: read off the pager's rows, so the cards follow the gate, the hidden words and every pick of the Feed; a chapter counts as unread by the Hide watched predicate
     private fun worksOf(l: ListPart, s: SourcePart, statuses: ItemStatuses): List<ComicWork> {

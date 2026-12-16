@@ -27,15 +27,18 @@ private const val GROUP_COVERS = 3
 /** What a drowned subscription is, as the Dynamic feed's highlights group it; the order is the display order. */
 public enum class HighlightKind { SERIES, COMICS, BOOKS, PODCASTS, MUSIC, RARE_CHANNELS }
 
-/** One drowned subscription in a group: [newItems] unseen items, the newest from [newestMillis], drawn with [cover] (its newest unseen thumbnail, else its avatar). */
-public data class HighlightEntry(val key: SubKey, val name: String, val cover: String?, val newItems: Int, val newestMillis: Long)
+/**
+ * One drowned subscription in a group: [newItems] unseen items, the newest from [newestMillis], drawn with [cover] (its newest unseen thumbnail, else its avatar).
+ * When [blurred] (every unseen item is blurred by the content gate) there is no cover, not even the avatar, and the name is drawn masked, as the Comics card does.
+ */
+public data class HighlightEntry(val key: SubKey, val name: String, val cover: String?, val newItems: Int, val newestMillis: Long, val blurred: Boolean = false)
 
 /** The drowned subscriptions of one [kind]: [works] of them with [items] unseen items together, and up to three of their [covers]. */
 public data class HighlightGroup(val kind: HighlightKind, val entries: List<HighlightEntry>, val works: Int, val items: Int, val covers: List<String>)
 
 /**
  * A drowned [subscription] with what its unseen feed items say: the [dominantType] (the most common one), how many there are ([newItems]),
- * when the newest was published ([newestMillis]) and its thumbnail ([cover], null when it has none).
+ * when the newest was published ([newestMillis]) and its thumbnail ([cover], null when it has none); [blurred] when the content gate blurs every one of them.
  */
 public data class DrownedWork(
     val subscription: Subscription,
@@ -43,6 +46,7 @@ public data class DrownedWork(
     val newItems: Int,
     val newestMillis: Long,
     val cover: String?,
+    val blurred: Boolean = false,
 )
 
 /** The [HighlightKind] of a subscription of this [kind] whose items are mostly [type]. */
@@ -81,17 +85,18 @@ public fun highlightGroups(drowned: List<DrownedWork>): List<HighlightGroup> = d
         HighlightGroup(kind, entries, works = entries.size, items = entries.sumOf { it.newItems }, covers = entries.mapNotNull { it.cover }.take(GROUP_COVERS))
     }
 
-private fun DrownedWork.entry() = HighlightEntry(subscription.key, subscription.name, cover ?: subscription.avatar, newItems, newestMillis)
+// why: a blurred work must not fall back to its avatar, which is the work's own artwork and would show what the gate blurs
+private fun DrownedWork.entry() = HighlightEntry(subscription.key, subscription.name, if (blurred) null else cover ?: subscription.avatar, newItems, newestMillis, blurred)
 
 /** What a subscription's unseen feed items add up to: see [DrownedWork]. */
-internal data class UnseenSummary(val dominantType: ContentType, val newItems: Int, val newestMillis: Long, val cover: String?)
+internal data class UnseenSummary(val dominantType: ContentType, val newItems: Int, val newestMillis: Long, val cover: String?, val blurred: Boolean)
 
 private fun FeedItem.at(): Long = publishedAtMillis ?: fetchedAtMillis
 
 /**
  * Each subscription's unseen items from [rows] under [gate]: an item the gate hides is dropped, so it neither counts nor lends its
  * thumbnail; a blurred one counts but does not lend it. The summary holds the count, the type with most of them (the newest breaks a tie),
- * the newest one's time, and the thumbnail of the newest item shown unblurred.
+ * the newest one's time, the thumbnail of the newest item shown unblurred, and whether every item is blurred.
  */
 internal fun unseenOf(rows: List<FeedItem>, gate: ContentGate): Map<SubKey, UnseenSummary> = rows.filter { gate.visibility(it) != ContentVisibility.HIDE }
     .groupBy { SubKey(it.source, it.creatorId) }
@@ -102,6 +107,7 @@ internal fun unseenOf(rows: List<FeedItem>, gate: ContentGate): Map<SubKey, Unse
             newItems = items.size,
             newestMillis = items.maxOf { it.at() },
             cover = items.filter { gate.visibility(it) == ContentVisibility.SHOW }.maxByOrNull { it.at() }?.thumbnail,
+            blurred = items.none { gate.visibility(it) == ContentVisibility.SHOW },
         )
     }
 
@@ -138,7 +144,7 @@ internal class RoomFeedHighlights(
             ).settled()
             combine(rows, gatekeeper.contentGate()) { unseenRows, gate ->
                 val unseen = unseenOf(unseenRows.filterNot { d.hides(Surface.FEED, it.candidate()) }, gate)
-                highlightGroups(drowned.mapNotNull { sub -> unseen[sub.key]?.let { DrownedWork(sub, it.dominantType, it.newItems, it.newestMillis, it.cover) } })
+                highlightGroups(drowned.mapNotNull { sub -> unseen[sub.key]?.let { DrownedWork(sub, it.dominantType, it.newItems, it.newestMillis, it.cover, it.blurred) } })
             }
         }
     }.distinctUntilChanged()

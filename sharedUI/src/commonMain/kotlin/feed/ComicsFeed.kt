@@ -37,7 +37,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
@@ -86,6 +88,12 @@ internal fun Navigator.openWork(work: ComicWork, subscription: Subscription?) {
 
 /** The grid key of a work's card, apart from the keys of chapters so a switch to the list never reuses a card's state. */
 internal fun comicWorkKey(work: ComicWork): String = "work/${work.key.source}/${work.key.creatorId}"
+
+/**
+ * The channels whose items the grid's visible [keys] stand for: a chapter row's key ("source/itemId") names its item in [items], a work card's key
+ * ([comicWorkKey]) names its work in [works], so the titles reload (docs/library.md) follows the Comics cards as it does the rows.
+ */
+internal fun onScreenChannels(keys: Set<Any?>, items: List<FeedItem>, works: List<ComicWork>): List<SubKey> = (items.filter { "${it.source}/${it.itemId}" in keys }.map { SubKey(it.source, it.creatorId) } + works.filter { comicWorkKey(it) in keys }.map { it.key }).distinct()
 
 /** [works] as cover cards in a grid: a tap on the cover or name goes to [onOpen], the Continue button to [onContinue]. */
 internal fun LazyGridScope.comicWorkCards(works: List<ComicWork>, onOpen: (ComicWork) -> Unit, onContinue: (ComicWork) -> Unit) {

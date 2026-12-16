@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_new
@@ -105,7 +106,8 @@ private fun WorkRow(work: HighlightEntry) {
             Modifier.size(WORK_COVER_WIDTH, WORK_COVER_HEIGHT).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant).mediaCorrection(),
             contentScale = ContentScale.Crop,
         )
-        Text(work.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // why: the name is masked where the content gate blurs every new item, as the Comics card masks it
+        Text(if (work.blurred) work.name.masked() else work.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             pluralStringResource(Res.plurals.feed_highlight_new, work.newItems, work.newItems),
             style = MaterialTheme.typography.labelMedium,

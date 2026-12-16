@@ -7,8 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionTypeCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 
 /**
- * What the Feed shows: everything ([AUTOMATIC]), the dynamic feed of #746 ([DYNAMIC]), or one media family ([VIDEOS] for videos and lives,
- * [COMICS], [MUSIC]). The other types (podcasts, books, audiobooks) have no family of their own and stay in every feed.
+ * What the Feed shows: [AUTOMATIC], which shows the kind it resolves to (the family that holds at least [AUTOMATIC_SHARE] of the subscriptions, else
+ * [DYNAMIC]); [DYNAMIC], every type with the feed's highlights; or one media family ([VIDEOS] for videos and lives, [COMICS], [MUSIC]).
+ * The other types (podcasts, books, audiobooks) have no family of their own and show only in [DYNAMIC].
  */
 public enum class FeedKind {
     AUTOMATIC,

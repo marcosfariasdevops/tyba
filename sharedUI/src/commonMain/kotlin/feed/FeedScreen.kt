@@ -78,7 +78,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedView
@@ -266,10 +265,11 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     }
     // why: works whose titles predate a change of titles language reload first when their items come on screen (docs/library.md)
     val onScreen by rememberUpdatedState(items.orEmpty())
+    val onScreenWorks by rememberUpdatedState(state.works)
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key }.toSet() }.distinctUntilChanged().collectLatest { keys ->
             delay(300)
-            viewModel.onScreen(onScreen.filter { "${it.source}/${it.itemId}" in keys }.map { SubKey(it.source, it.creatorId) }.distinct())
+            viewModel.onScreen(onScreenChannels(keys, onScreen, onScreenWorks))
         }
     }
 
@@ -386,7 +386,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     val current = items
                     val cards = comics && !density.list
                     val layout = if (cards) comicsGridLayout(density, gridWidth) else gridLayout(density, gridWidth)
-                    val feedList = StoredList.Feed(filter.selection, state.limit, searched)
+                    // why: the gate is asked about the rows the pager reads (the kind's types and the highlight pick included), not the saved picks, or a hidden kind reads as "nothing new"
+                    val feedList = StoredList.Feed(state.listFilter, state.limit, searched)
                     // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
                     // why: the shelves read the page the pager has loaded, on purpose and with no paging tail, so the Feed's filters apply to them as to the grid
                     // why: cards the content gate hides are dropped here, so a shelf of only hidden cards leaves no header and all-empty shelves fall to the empty state
