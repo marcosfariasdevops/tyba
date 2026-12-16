@@ -14,13 +14,14 @@ transcript=$(printf '%s' "$input" | jq -r '.agent_transcript_path // ""')
 [ -r "$transcript" ] || exit 0
 
 case $role in
-    reviewer) need='gh pr review'; what='post the review with gh pr review (its first line the verdict)' ;;
-    test-writer | implementer) need='scripts/dev/ci.sh'; what='push and read the CI run with sh scripts/dev/ci.sh <n>' ;;
+    reviewer) need='gh +pr +review +[0-9]+'; what='post the review with gh pr review (its first line the verdict)' ;;
+    test-writer | implementer) need="sh +([^ '\"]*/)?scripts/dev/ci\\.sh( |\$|\`)"; what='push and read the CI run with sh scripts/dev/ci.sh <n>' ;;
     *) exit 0 ;;
 esac
 
-# why: every string a tool call took, so a command run through Bash or through a script tool both count
+# why: every string a tool call took, so a command run through Bash or through a script tool both count; the command must start a
+# command (line start, after ; & | ( or a backtick), so a search whose pattern quotes it does not
 jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "tool_use") | .input | .. | strings' "$transcript" 2>/dev/null |
-    grep -qF "$need" && exit 0
+    grep -qE "(^|[;&|(\`]) *$need" && exit 0
 echo "$role: you stopped before your deliverable: $what. If you cannot, stop again and say why in your report." >&2
 exit 2
