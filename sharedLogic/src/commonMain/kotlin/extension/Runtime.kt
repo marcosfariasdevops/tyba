@@ -171,10 +171,24 @@ public class ExtensionRuntime private constructor(
 ) : AutoCloseable {
     @Volatile private var js: QuickJs = initial
 
-    public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
+    /** Host text picking for [SourceCalls] (ADR 0025): the raw items before choosing, seeded first by the host. */
+    internal var onItems: (suspend (List<Item>) -> List<Item>)? = null
+
+    /** Host text picking for [SourceCalls] (ADR 0025): the raw detail before choosing, seeded first by the host. */
+    internal var onDetail: (suspend (Detail) -> Detail)? = null
+
+    private suspend fun pickPage(page: Page<Item>): Page<Item> {
+        val pick = onItems ?: return page
+        if (page.items.isEmpty()) return page
+        return page.copy(items = pick(page.items))
+    }
+
+    private suspend fun pickDetail(detail: Detail): Detail = onDetail?.invoke(detail) ?: detail
+
+    public suspend fun search(query: String, cursor: String? = null): Page<Item> = pickPage(call("search", JsonPrimitive(query), cursor.js()))
 
     /** [section]: a [FeedSection.id] from [feeds]; null for an extension without sections (1.0-1.4), which ignores it. */
-    public suspend fun feed(cursor: String? = null, section: String? = null): Page<Item> = call("feed", cursor.js(), section.js())
+    public suspend fun feed(cursor: String? = null, section: String? = null): Page<Item> = pickPage(call("feed", cursor.js(), section.js()))
 
     /** The extension's feed sections; empty when it predates API 1.5.0 and has only the one unnamed feed. */
     public suspend fun feeds(): List<FeedSection> = if (implements("feeds")) call("feeds") else emptyList()
@@ -187,13 +201,13 @@ public class ExtensionRuntime private constructor(
         }
     }
     public suspend fun creator(id: String): Creator = call<Creator>("creator", JsonPrimitive(id)).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
-    public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = call("uploads", JsonPrimitive(creatorId), cursor.js())
+    public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = pickPage(call("uploads", JsonPrimitive(creatorId), cursor.js()))
     public suspend fun tabItems(creatorId: String, tab: CreatorTab, cursor: String? = null): Page<Item> {
         require(tab == CreatorTab.SHORTS || tab == CreatorTab.LIVE) { "tabItems: $tab is not a paged item tab" }
-        return call("tabItems", JsonPrimitive(creatorId), lenientJson.encodeToJsonElement(CreatorTab.serializer(), tab), cursor.js())
+        return pickPage(call("tabItems", JsonPrimitive(creatorId), lenientJson.encodeToJsonElement(CreatorTab.serializer(), tab), cursor.js()))
     }
     public suspend fun playlists(creatorId: String, cursor: String? = null): Page<PlaylistRef> = call("playlists", JsonPrimitive(creatorId), cursor.js())
-    public suspend fun playlist(playlistId: String, cursor: String? = null): Page<Item> = call("playlist", JsonPrimitive(playlistId), cursor.js())
+    public suspend fun playlist(playlistId: String, cursor: String? = null): Page<Item> = pickPage(call("playlist", JsonPrimitive(playlistId), cursor.js()))
 
     // why: extensions before API 1.10.0 lack resolvePlaylist; calling it would be a JS error, not "not mine"
     public suspend fun resolvePlaylist(url: String): PlaylistRef? = if (implements("resolvePlaylist")) call("resolvePlaylist", JsonPrimitive(url)) else null
@@ -235,20 +249,22 @@ public class ExtensionRuntime private constructor(
         cursor: String? = null,
         languages: List<String>? = null,
         seriesRating: ContentRating? = null,
-    ): Page<Item> = call(
-        if (implements("section")) "section" else "season",
-        JsonPrimitive(seriesId),
-        JsonPrimitive(sectionId),
-        cursor.js(),
-        languages = languages,
-        seriesRating = seriesRating,
+    ): Page<Item> = pickPage(
+        call(
+            if (implements("section")) "section" else "season",
+            JsonPrimitive(seriesId),
+            JsonPrimitive(sectionId),
+            cursor.js(),
+            languages = languages,
+            seriesRating = seriesRating,
+        ),
     )
 
     // why: extensions before API 1.30.0 lack tagged; their tags open nothing
     public suspend fun hasTagged(): Boolean = implements("tagged")
 
     /** The works the source lists under tag [tagId] (API 1.30.0), a page at a time. */
-    public suspend fun tagged(tagId: String, cursor: String? = null): Page<Item> = call("tagged", JsonPrimitive(tagId), cursor.js())
+    public suspend fun tagged(tagId: String, cursor: String? = null): Page<Item> = pickPage(call("tagged", JsonPrimitive(tagId), cursor.js()))
 
     // why: extensions before API 1.26.0 lack pages; their items have no page images
     public suspend fun hasPages(): Boolean = implements("pages")
@@ -277,7 +293,7 @@ public class ExtensionRuntime private constructor(
     }
 
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
-    public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
+    public suspend fun detail(id: String): Detail = pickDetail(call("detail", JsonPrimitive(id)))
 
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
     public suspend fun segments(source: String, itemId: String, url: String): List<Segment> = call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))

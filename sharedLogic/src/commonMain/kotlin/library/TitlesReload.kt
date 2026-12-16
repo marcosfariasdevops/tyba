@@ -3,10 +3,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentLanguageFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.otherLanguagesRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.titlesLanguagePick
@@ -149,10 +153,19 @@ public class TitlesReload internal constructor(
     /** Extension ids whose titles language just changed; screens that show their text load it again. */
     public val changed: SharedFlow<String> get() = changes.asSharedFlow()
 
-    /** The `contentLanguage` each installed source runs with now, by extension id, as [ExtensionRuntime][io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime] gets it. */
+    /**
+     * The noted value of each installed source now, by extension id (ADR 0025): `<resolved rule>|<kept list comma-joined>`, where the rule is
+     * what the runtime gets as `contentLanguage` and the kept list is [keptLanguagesFor]. A change of either pref or the list order changes it.
+     */
     private fun languages(): Flow<Map<String, String>> = combine(extensions.installed(), prefs.prefRows.filterNotNull()) { exts, rows ->
         val appTag = java.util.Locale.getDefault().toLanguageTag()
-        exts.associate { e -> e.id to contentLanguageFor(titlesLanguagePick(rows.read(sourceTitlesLanguagePref(e.id)), rows.read(TitlesLanguagePref)), appTag) }
+        val kept = keptLanguagesFor(rows.read(KeptLanguagesPref), appTag).joinToString(",")
+        val other = rows.read(OtherLanguagesPref)
+        val legacy = rows.read(TitlesLanguagePref)
+        exts.associate { e ->
+            val pick = titlesLanguagePick(rows.read(sourceTitlesLanguagePref(e.id)), otherLanguagesRule(other, legacy))
+            e.id to "${contentLanguageFor(pick, appTag)}|$kept"
+        }
     }.distinctUntilChanged()
 
     /** Watches the titles language of every source until the scope ends; [start] runs it. A change queues the source's works ([noteLanguage]). */
@@ -162,18 +175,28 @@ public class TitlesReload internal constructor(
     }
 
     /**
-     * Records that [source] runs with [language]. A change from the language seen before marks what is stored for [source] as stale
-     * ([titlesStaleBeforePref]), tells [changed] and queues its subscriptions. The first look only records it: what is stored was fetched
-     * with it as far as this device knows.
+     * Records that [source] runs with [language] (the `<resolved rule>|<kept list>` value from [languages]). A change from the value seen
+     * before marks what is stored for [source] as stale ([titlesStaleBeforePref]), tells [changed] and queues its subscriptions. The first
+     * look only records it: what is stored was fetched with it as far as this device knows. An old stored value has no `|`, so an upgrade
+     * causes one reload.
      */
     internal suspend fun noteLanguage(source: String, language: String) {
+        val noted = notedValue(language)
         val seen = prefs.prefValue(titlesSeenLanguagePref(source))
-        if (seen == language) return
-        prefs.set(titlesSeenLanguagePref(source), language)
+        if (seen == noted) return
+        prefs.set(titlesSeenLanguagePref(source), noted)
         if (seen.isEmpty()) return
         prefs.set(titlesStaleBeforePref(source), clock())
         changes.tryEmit(source)
         queueStale(source)
+    }
+
+    // why: watchLanguage already passes the combined value; a direct bare rule notes the read list stored now too
+    private suspend fun notedValue(language: String): String {
+        if ('|' in language) return language
+        val stored = prefs.prefValue(KeptLanguagesPref)
+        if (stored.isBlank()) return language
+        return language + "|" + keptLanguagesFor(stored, "").joinToString(",")
     }
 
     /** Queues the subscriptions (of [source], or of every source) last refreshed before their source's titles language changed. */

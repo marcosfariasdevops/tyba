@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheWindow
@@ -9,6 +12,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isFresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
@@ -25,11 +30,25 @@ public class SourceCalls internal constructor(
     @PublishedApi internal val extensions: ExtensionRepository,
     @PublishedApi internal val relay: SourceRelay,
     private val cache: ChannelCacheDao,
+    private val variants: TextVariantDao,
     private val prefs: PrefStore,
     private val titles: TitlesReload,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) {
+    /**
+     * Hooks a runtime opened for [source] (under [sourceId]) to the host's text picking (ADR 0025): raw results are seeded into the variant
+     * cache and then passed through [chooseText] before any caller sees or stores them.
+     */
+    @PublishedApi
+    internal suspend fun prepare(rt: ExtensionRuntime, source: String, sourceId: String?) {
+        val appTag = java.util.Locale.getDefault().toLanguageTag()
+        val kept = keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), appTag)
+        val key = normalizedSourceKey(source, sourceId)
+        rt.onItems = { items -> pickItems(key, kept, items) }
+        rt.onDetail = { detail -> pickDetail(key, kept, detail) }
+    }
+
     /**
      * Runs [block] on [source]'s runtime, opened for this call and closed after (also on failure or cancellation). Not installed: throws [notInstalled].
      * A failure that looks like a block runs [block] once more through a paired device ([SourceRelay.reroute]).
@@ -38,7 +57,10 @@ public class SourceCalls internal constructor(
         val watch = relay.watch(source)
         while (true) {
             try {
-                return (extensions.openRuntime(source, sourceId) ?: throw notInstalled(source)).use(block).also { relay.succeeded(watch) }
+                return (extensions.openRuntime(source, sourceId) ?: throw notInstalled(source)).use { rt ->
+                    prepare(rt, source, sourceId)
+                    block(rt)
+                }.also { relay.succeeded(watch) }
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -53,7 +75,10 @@ public class SourceCalls internal constructor(
         val watch = relay.watch(source)
         while (true) {
             try {
-                return extensions.openRuntime(source, sourceId)?.use(block).also { relay.succeeded(watch) }
+                return extensions.openRuntime(source, sourceId)?.use { rt ->
+                    prepare(rt, source, sourceId)
+                    block(rt)
+                }.also { relay.succeeded(watch) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ExtensionUnloadable) {
@@ -94,6 +119,7 @@ public class SourceCalls internal constructor(
             return
         }
         rt.use {
+            prepare(rt, source, null)
             for (k in items) {
                 val outcome = try {
                     each(rt, k)
@@ -137,8 +163,70 @@ public class SourceCalls internal constructor(
         return fetch().also { write(entry, it) }
     }
 
+    /**
+     * The item's text in [language] (ADR 0025): the variant cache first, else the source's `localizedText`, stored when non-null. A null
+     * answer or a failure is never cached.
+     */
+    public suspend fun localizedText(source: String, itemId: String, language: String): LocalizedText? {
+        val key = normalizedSourceKey(source, null)
+        variants.get(key, itemId, language)?.let { return LocalizedText(it.title, it.description) }
+        val (extensionId, sourceId) = parseSourceKey(source)
+        val text = try {
+            callSourceOrNull(extensionId, sourceId) { it.localizedText(itemId, language) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") ignored: Exception) {
+            // why: a failed translation is a missing variant, not a crash, and is never cached
+            null
+        } ?: return null
+        seed(key, itemId, language, text.title, text.description)
+        return text
+    }
+
     /** What this device knows about refreshing [source] ([SourceStats]), live. */
     public fun sourceStats(source: String): Flow<SourceStats> = prefs.pref(sourceStatsPref(source))
+
+    private fun normalizedSourceKey(source: String, sourceId: String?): String {
+        val (extensionId, keySourceId) = parseSourceKey(source)
+        return sourceKey(extensionId, sourceId ?: keySourceId)
+    }
+
+    private suspend fun pickItems(source: String, kept: List<String>, items: List<Item>): List<Item> {
+        for (item in items) seedItem(source, item)
+        return items.map { chooseText(it, kept) }
+    }
+
+    private suspend fun pickDetail(source: String, kept: List<String>, detail: Detail): Detail {
+        seedDetail(source, detail)
+        val chosen = chooseText(detail, kept)
+        if (detail.related.isEmpty()) return chosen
+        return chosen.copy(related = detail.related.map { chooseText(it, kept) })
+    }
+
+    private suspend fun seedItem(source: String, item: Item) {
+        item.textLanguage?.takeIf { it.isNotBlank() }?.let { seed(source, item.id, it, item.title, null) }
+        val original = item.originalLanguage?.takeIf { it.isNotBlank() }
+        val originalTitle = item.originalTitle
+        if (original != null && originalTitle != null) seed(source, item.id, original, originalTitle, null)
+    }
+
+    private suspend fun seedDetail(source: String, detail: Detail) {
+        val item = detail.item
+        item.textLanguage?.takeIf { it.isNotBlank() }?.let { seed(source, item.id, it, item.title, detail.description) }
+        val original = item.originalLanguage?.takeIf { it.isNotBlank() }
+        if (original != null && (item.originalTitle != null || detail.originalDescription != null)) {
+            seed(source, item.id, original, item.originalTitle, detail.originalDescription)
+        }
+        for (related in detail.related) seedItem(source, related)
+    }
+
+    // why: seeding from a list item has no description, so an existing cached description is kept rather than nulled (ADR 0025)
+    private suspend fun seed(source: String, itemId: String, language: String, title: String?, description: String?) {
+        val existing = variants.get(source, itemId, language)
+        val keptTitle = title ?: existing?.title ?: return
+        val keptDescription = description ?: existing?.description
+        variants.upsert(TextVariant(source, itemId, language, keptTitle, keptDescription, clock()))
+    }
 
     private suspend fun windowMillis(window: CacheWindow): Long = when (window) {
         CacheWindow.HEADERS -> prefs.prefValue(ReuseHeadersPref).minutes

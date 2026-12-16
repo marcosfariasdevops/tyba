@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneCaches
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
@@ -82,6 +83,7 @@ public class AppStartup internal constructor(
     /** [CacheDir][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir]. */
     private val cacheDir: Path,
     private val channelCache: ChannelCacheDao,
+    private val textVariants: TextVariantDao,
     private val syncHost: SyncHost,
     private val trackerPush: TrackerPush,
     private val prefs: PrefStore,
@@ -119,7 +121,7 @@ public class AppStartup internal constructor(
         scope.launch {
             while (true) {
                 attempt { history.prune(clock()) }
-                attempt { pruneCaches(channelCache, cacheDir, ioDispatcher, clock()) }
+                attempt { pruneCaches(channelCache, textVariants, cacheDir, ioDispatcher, clock()) }
                 delay(1.days)
             }
         }
@@ -196,6 +198,7 @@ public val startupModule: Module get() = module {
             ioDispatcher = get(IoDispatcher),
             cacheDir = get(CacheDir),
             channelCache = get(),
+            textVariants = get(),
             syncHost = get(),
             trackerPush = get(),
             prefs = get(),

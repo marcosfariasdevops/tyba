@@ -79,6 +79,7 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { get<TybaDatabase>().downloads() }
     single { get<TybaDatabase>().playlists() }
     single { get<TybaDatabase>().channelCache() }
+    single { get<TybaDatabase>().textVariants() }
     single { get<TybaDatabase>().refreshLease() }
     single { get<TybaDatabase>().itemCategories() }
     single { get<TybaDatabase>().partProgress() }
