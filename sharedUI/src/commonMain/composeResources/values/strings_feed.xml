@@ -43,7 +43,9 @@
     <string name="feed_kind_comics">Comics</string>
     <string name="feed_kind_music">Music</string>
     <string name="feed_kind_label">Feed type</string>
-    <string name="comics_continue_from">Continue from %1$s</string>
+    <string name="comics_continue_short">Continue · %1$s</string>
+    <string name="comics_continue_spoken_chapter">Continue from chapter %1$s</string>
+    <string name="comics_continue_spoken_volume">Continue from volume %1$d, chapter %2$s</string>
     <string name="comics_continue_plain">Continue</string>
     <plurals name="comics_new_chapters">
         <item quantity="one">%1$d new chapter</item>

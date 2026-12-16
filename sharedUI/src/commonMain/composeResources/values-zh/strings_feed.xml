@@ -43,7 +43,9 @@
     <string name="feed_kind_comics">漫画</string>
     <string name="feed_kind_music">音乐</string>
     <string name="feed_kind_label">动态类型</string>
-    <string name="comics_continue_from">从 %1$s 继续</string>
+    <string name="comics_continue_short">继续 · %1$s</string>
+    <string name="comics_continue_spoken_chapter">从第 %1$s 章继续</string>
+    <string name="comics_continue_spoken_volume">从第 %1$d 卷第 %2$s 章继续</string>
     <string name="comics_continue_plain">继续</string>
     <plurals name="comics_new_chapters">
         <item quantity="other">%1$d 个新章节</item>

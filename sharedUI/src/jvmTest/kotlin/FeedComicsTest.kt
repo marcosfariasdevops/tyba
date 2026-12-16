@@ -31,7 +31,7 @@ class FeedComicsTest {
         val now = System.currentTimeMillis()
         fun chapter(id: String, work: String, number: Double) = FeedItem(
             "rss", id, work, "Creator of $work", ContentType.COMIC, "Chapter $number", id, publishedAtMillis = now - (10 - number).toLong(), fetchedAtMillis = now,
-            entry = EntryRef(work, "Work $work", number = number),
+            entry = EntryRef(work, "Work $work", section = 1, number = number),
         )
         runBlocking {
             db.subscriptions().upsert(Subscription("rss", "w1", "Work one", kind = SubscriptionKind.SERIES))
@@ -58,17 +58,24 @@ class FeedComicsTest {
         onNodeWithTag("comic-work-rss/w2").assertExists()
         // why: the count sits inside the card's open target, which merges its parts into one node for a screen reader
         onNodeWithTag("comic-unread-rss/w1", useUnmergedTree = true).assertExists()
-        onNodeWithText("Continue from Ch. 4").assertExists()
-        onNodeWithText("Continue from Ch. 1").assertExists()
+        onNodeWithText("Continue · Ch. 4").assertExists()
+        onNodeWithText("Continue · Ch. 1").assertExists()
         onNodeWithText("A video upload").assertDoesNotExist()
+    }
+
+    @Test fun theContinueButtonIsOneLineAndSpeaksTheVolume() = runDesktopComposeUiTest(411, 891) {
+        val lib = seeded()
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasText("Continue · Ch. 4"))
+        onNodeWithContentDescription("Continue from volume 1, chapter 4").assertExists()
     }
 
     @Test fun continueOpensTheReaderOnTheFirstUnreadChapter() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
         val played = mutableListOf<PlayItem>()
         setContent { TestHost(lib) { FeedScreen({ played += it }, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasText("Continue from Ch. 4"))
-        onNodeWithText("Continue from Ch. 4").performClick()
+        waitUntilAtLeastOneExists(hasText("Continue · Ch. 4"))
+        onNodeWithText("Continue · Ch. 4").performClick()
         assertEquals(listOf("a1"), played.map { it.itemId })
     }
 

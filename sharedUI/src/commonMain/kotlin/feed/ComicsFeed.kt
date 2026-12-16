@@ -7,11 +7,18 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -44,10 +52,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_from
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_short
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_spoken_chapter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_spoken_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_plain
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_new_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_work_open
@@ -96,8 +107,17 @@ internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: () -
     val shape = MaterialTheme.shapes.largeIncreased
     val interaction = remember { MutableInteractionSource() }
     val terms = remember { Terms.of(ContentType.COMIC) }
-    val chapter = work.next.entry?.let { entryLabel(terms, it.section, it.number) }
-    val line = if (chapter == null) stringResource(Res.string.comics_continue_plain) else stringResource(Res.string.comics_continue_from, chapter)
+    val entry = work.next.entry
+    // why: the button is one line wide, so it names the chapter alone; the volume stays in what a screen reader says
+    val chapter = entry?.number?.let { entryLabel(terms, null, it) }
+    val line = if (chapter == null) stringResource(Res.string.comics_continue_plain) else stringResource(Res.string.comics_continue_short, chapter)
+    val number = entry?.number?.let(::entryNumberText)
+    val volume = entry?.section
+    val spoken = when {
+        number == null -> stringResource(Res.string.comics_continue_plain)
+        volume == null -> stringResource(Res.string.comics_continue_spoken_chapter, number)
+        else -> stringResource(Res.string.comics_continue_spoken_volume, volume, number)
+    }
     val count = pluralStringResource(Res.plurals.comics_new_chapters, work.unread, work.unread)
     val tag = "${work.key.source}/${work.key.creatorId}"
     Column(modifier.testTag("comic-work-$tag").clip(shape).contrastOutline(shape).background(hoverTone(interaction)).padding(Spacing.sm)) {
@@ -126,8 +146,14 @@ internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: () -
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        FilledTonalButton(onContinue, Modifier.fillMaxWidth().padding(top = Spacing.sm), contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.xs)) {
-            Text(if (blurred) line.masked() else line, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        FilledTonalButton(
+            onContinue,
+            Modifier.fillMaxWidth().padding(top = Spacing.sm).semantics { contentDescription = spoken },
+            contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.xs),
+        ) {
+            Icon(Icons.Default.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(if (blurred) line.masked() else line, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
