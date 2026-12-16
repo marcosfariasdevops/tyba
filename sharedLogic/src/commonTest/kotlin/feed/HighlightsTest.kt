@@ -206,8 +206,10 @@ class HighlightsTest {
         val l = testGraph()
         l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         l.prefs.set(SfwModePref, true)
+        // why: the hourly channel takes the Feed, so the series is the drowned one
+        l.db.subscriptions().upsert(Subscription("s", "hourly", "hourly", uploadGapMillis = HOUR_MILLIS))
         l.db.subscriptions().upsert(Subscription("s", "series", "series", avatar = "avatar", uploadGapMillis = 30 * DAY_MILLIS, kind = SubscriptionKind.SERIES))
-        l.db.feed().upsertAll(listOf(item("series", "c1", ContentType.COMIC, 300, "leak.png", ContentRating.EROTICA)))
+        l.db.feed().upsertAll(listOf(item("hourly", "h1", ContentType.VIDEO, 400), item("series", "c1", ContentType.COMIC, 300, "leak.png", ContentRating.EROTICA)))
         val entry = l.get<FeedHighlights>().highlights().first().single().entries.single()
         assertNull(entry.cover)
         assertTrue(entry.blurred)
