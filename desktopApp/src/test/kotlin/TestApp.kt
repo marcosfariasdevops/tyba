@@ -42,6 +42,7 @@ internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = n
                     single<MediaLinkRepository> { graph.mediaLinkRepository }
                     single<UpdatesRepository> { graph.updates }
                     single { graph.prefs }
+                    single { graph.network }
                     // why: sharedLogic's syncModule and watchModule, which this graph leaves out
                     single { graph.deviceSync }
                     single { graph.watchTogether }

@@ -28,7 +28,7 @@ import coil3.compose.AsyncImage
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.readBytes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CoverRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.CoverRejected
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

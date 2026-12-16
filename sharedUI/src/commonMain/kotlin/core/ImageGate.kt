@@ -17,7 +17,7 @@ import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,23 +47,23 @@ internal class OnlyAllowedImages(private val roots: () -> List<Path>) : Intercep
 }
 
 /**
- * Sets the app's image loader, which keeps its disk cache in [cacheDir] and decodes on [scope]. Local files load only from the download folders of
- * [downloads] and [cacheDir]; [network] says when the data saver keeps images off the network.
+ * Sets the app's image loader, which keeps its disk cache in [cacheDir], decodes on [scope] and fetches through [appNetwork]. Local files load only
+ * from the download folders of [downloads] and [cacheDir]; [network] says when the data saver keeps images off the network.
  */
 @OptIn(DelicateCoilApi::class)
 @Composable
-internal fun DataSaverImageLoader(network: NetworkPolicy, cacheDir: Path, scope: CoroutineScope, downloads: DownloadManager) {
+internal fun DataSaverImageLoader(network: NetworkPolicy, cacheDir: Path, scope: CoroutineScope, downloads: DownloadManager, appNetwork: AppNetwork) {
     val blocked = remember(network, scope) { network.networkImagesBlocked().stateIn(scope, SharingStarted.Eagerly, false) }
     // why: setSingletonImageLoaderFactory throws once any earlier AsyncImage created the default singleton (process-wide, so in the test JVM); setUnsafe replaces it, and in the app this is the first call anyway; remember and not an effect, so it is set before the first AsyncImage composes
     @Suppress("RememberReturnType")
-    remember(network, cacheDir, scope, downloads) {
+    remember(network, cacheDir, scope, downloads, appNetwork) {
         SingletonImageLoader.setUnsafe { context ->
             ImageLoader.Builder(context)
                 .components {
                     // why: an extension must not show local files (ADR 0004, #199), so every request is checked here, before any fetcher
                     add(OnlyAllowedImages { downloads.locations().map { it.path.toPath() } + cacheDir })
                     add(CacheOnlyWhileBlocked(blocked))
-                    add(KtorNetworkFetcherFactory(httpClient = { appHttpClient() }))
+                    add(KtorNetworkFetcherFactory(httpClient = { appNetwork.httpClient() }))
                     addPlatformDecoders(scope)
                 }
                 .memoryCache { imageMemoryCache(context) }

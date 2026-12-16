@@ -45,10 +45,10 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes

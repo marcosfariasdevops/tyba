@@ -100,7 +100,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -142,6 +141,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -149,30 +149,33 @@ import coil3.request.transformations
 import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.columnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.feedColumns
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.maxColumnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemFeedback
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueChange
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedColumns
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.QueueChange
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ThumbnailVariantsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -254,7 +257,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction as ItemOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
 /** "5m ago", "3h ago", "2d ago", "3w ago", then a date. */
 @Composable
@@ -667,7 +670,7 @@ internal fun ItemMenu(
     }
     if (expanded) {
         // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
-        val offered by remember(menu, item, context) { menu.offered(item, context) }.collectAsState(remember(menu, item, context) { menu.offeredNow(item, context) })
+        val offered by remember(menu, item, context) { menu.offered(item, context) }.collectAsStateWithLifecycle(remember(menu, item, context) { menu.offeredNow(item, context) })
         if (touch) {
             ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, onThumbnails = { variantsOpen = true }) }
         } else {
@@ -1326,7 +1329,7 @@ internal fun LazyGridScope.pagedTail(
                 if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, portrait) else SkeletonCard(layout.large, portrait)
             }
             if (i == 0) {
-                val loaded by list.loaded.collectAsState()
+                val loaded by list.loaded.collectAsStateWithLifecycle()
                 DisposableEffect(loaded) {
                     list.nearEnd()
                     onDispose {}
@@ -1343,8 +1346,8 @@ internal fun LazyGridScope.pagedTail(
  * while it stays in view (a short page); [list] decides whether that pulls, or whether this is a button.
  */
 internal fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = Res.string.browse_load_more) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-    val end by list.end.collectAsState()
-    val loaded by list.loaded.collectAsState()
+    val end by list.end.collectAsStateWithLifecycle()
+    val loaded by list.loaded.collectAsStateWithLifecycle()
     when (end) {
         ListEnd.AUTO -> {
             DisposableEffect(loaded) {
@@ -1504,7 +1507,7 @@ private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector, label: Stri
 
 /** A row's meta text, with [leading] (a flag, say) before it when there is one. */
 @Composable
-// why: the meta text keeps no state; the row only appears when a flag leads it
+// why: the text is one call in each layout: without a flag it sits in a Box (top-aligned in the slot the caller sizes), with one in a centred Row, so a single call site would move it
 @Suppress("ContentSlotReused")
 private fun MetaLine(leading: (@Composable () -> Unit)?, modifier: Modifier = Modifier, text: @Composable () -> Unit) {
     if (leading == null) {

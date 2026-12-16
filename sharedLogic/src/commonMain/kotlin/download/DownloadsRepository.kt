@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import kotlinx.coroutines.flow.Flow
 
 /** What the Downloads section reads and does with the downloads (docs/library.md): the rows, and each action on one row or on several. */

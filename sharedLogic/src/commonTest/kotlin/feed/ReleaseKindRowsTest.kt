@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Converters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Converters
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

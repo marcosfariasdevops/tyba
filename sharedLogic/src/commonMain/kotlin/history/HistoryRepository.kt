@@ -5,58 +5,38 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceChoice
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkTotals
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WATCH_MIN_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchSession
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceChoices
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.drawn
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.effectiveRetention
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.filterHistory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hasDuration
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkTotals
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.played
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordsHistory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remoteSyncPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePositionOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.retentionCutoff
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.drawn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.hasDuration
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.shareHistoryWithCopies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.played
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -408,17 +388,14 @@ public class RoomHistoryRepository(
 
     override suspend fun pushProgress(item: PlayItem, partId: String, positionMillis: Long, finished: Boolean) {
         if (item.type != ContentType.AUDIOBOOK || item.source == RSS_SOURCE) return
-        try {
+        runCatchingExceptions {
             val seconds = positionMillis / MILLIS.toDouble()
             val told = sourceCalls.callSourceOrNull(item.source, item.sourceId) { rt -> rt.hasProgress().also { if (it) rt.setProgress(item.itemId, partId, seconds, finished) } } == true
             if (told) {
                 val pref = remoteSyncPref(item.source, item.itemId)
                 prefs.set(pref, prefs.prefValue(pref).copy(pushedPartId = partId, pushedSeconds = seconds))
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.onFailure { e ->
             println("(tyba.audiobook) saving progress of ${item.itemId} failed: ${e.errorText()}")
         }
     }

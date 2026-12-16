@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -11,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.intl.Locale
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
@@ -18,12 +18,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.translate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ORIGINAL_AUDIO
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.APP_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CONTENT_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePref

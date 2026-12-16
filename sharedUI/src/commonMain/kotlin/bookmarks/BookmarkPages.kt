@@ -48,13 +48,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.spanMillis
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.spanMillis
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
@@ -63,10 +63,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButtonStyle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistHeader
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -186,7 +186,7 @@ private fun BookmarkItemsList(
     val name = channelName(c)
     val layout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
     val gridState = rememberLazyGridState()
-    ScrollToTopOnReselect(Routes.LIBRARY, gridState)
+    ScrollToTopOnReselect(LibraryRoute, gridState)
     val play = { shuffle: Boolean ->
         val items = c.items.map { it.item }
         scope.launch { playAll(if (shuffle) items.shuffled() else items, menu, onPlay) }

@@ -1,21 +1,18 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.copies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.YOUTUBE_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberItems
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.copyGroups
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -200,6 +197,15 @@ class CopiesTest {
         lib.mediaLinkRepository.setPreferredSource(b, "odysee")
         assertTrue("ya" !in lib.feedKeys())
         assertTrue("oa" in lib.feedKeys())
+    }
+
+    @Test fun aRowThisBuildCannotReadDoesNotStopTheSyncThatAppliedIt() = runTest {
+        val lib = testGraph()
+        lib.db.subscriptions().insertIgnore(listOf(yt, pt))
+        lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+        // why: a peer on a newer app can sync a content type this build does not know; Room's reader of the column throws for it
+        lib.db.useWriterConnection { it.execSQL("UPDATE media_link_members SET type = 'FROM_A_NEWER_APP'") }
+        lib.copies.rematchAfterSync(setOf("media_link_members"))
     }
 
     @Test fun theMediaLinkPageIndexUsesOnlyItsOwnLink() = runTest {

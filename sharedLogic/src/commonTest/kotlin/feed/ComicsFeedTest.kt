@@ -2,10 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

@@ -9,21 +9,20 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonImportResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SAMPLE_MIHON_INDEX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.sampleMihonBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_MIHON_INDEX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sampleMihonBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
-import io.gitlab.marcosfariasdev.tyba.sharedui.testMihonImportViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
@@ -70,7 +69,7 @@ class MihonImportScreenTest {
         return l
     }
 
-    @Test fun mappingTheSampleBackupImportsOnlyWhatHasASource() = runDesktopComposeUiTest(900, 1200) {
+    @Test fun mappingTheSampleBackupImportsOnlyWhatHasASource() = runComposeUiTest(900, 1200) {
         val l = seededGraph()
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         var done: Pair<MihonImportResult, Int>? = null
@@ -95,7 +94,7 @@ class MihonImportScreenTest {
         assertNotNull(runBlocking { db.tracked().get("ms.ext", "alpha") })
     }
 
-    @Test fun aRepoThatIsNotATybaRepoIsRefusedAndUnticked() = runDesktopComposeUiTest(900, 1200) {
+    @Test fun aRepoThatIsNotATybaRepoIsRefusedAndUnticked() = runComposeUiTest(900, 1200) {
         val l = seededGraph()
         val preview = runBlocking { l.backup.previewMihon(sampleMihonBackup()) }
         setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportScreen(preview, {}, { _, _ -> }, remember { testMihonImportViewModel(l) }) } }

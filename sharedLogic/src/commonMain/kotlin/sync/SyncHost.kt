@@ -13,8 +13,8 @@ public class SyncHost(
     public val deviceName: String = "tyba",
     /** This device's system as its peers show it, "Android 16 · Google Pixel 8". */
     public val description: String? = null,
-    /** This build's version as its peers show it. */
-    public val appVersion: String? = null,
+    /** This build's version as its peers show it, read when a peer connects. */
+    public val appVersion: suspend () -> String? = { null },
 ) {
     // why: the platform sets it (Android: only on an unmetered network, ADR 0007); while false the device offers no relay and refuses tunnels
     public val relayAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)

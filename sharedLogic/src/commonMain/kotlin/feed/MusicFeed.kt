@@ -2,9 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 
 /** The shelves of the Music feed (docs/library.md), in the order the feed draws them. */
 public enum class MusicShelf {
@@ -50,7 +50,7 @@ private val ReleaseKind?.isRelease: Boolean get() = this == ReleaseKind.ALBUM ||
 
 private val releasesFirst: Comparator<FeedItem> = compareBy<FeedItem> { if (it.releaseKind.isRelease) 0 else 1 }.thenByDescending { it.newest }.thenBy { it.itemId }
 
-private val newestFirst: Comparator<FeedItem> = compareByDescending<FeedItem> { it.newest }.thenBy { it.itemId }
+private val newestMusicFirst: Comparator<FeedItem> = compareByDescending<FeedItem> { it.newest }.thenBy { it.itemId }
 
 private fun unplayedOfTopArtists(music: List<FeedItem>, heard: List<HistoryEntry>, nowMillis: Long): List<ItemRow> {
     val since = nowMillis - MUSIC_LISTEN_WINDOW_MILLIS
@@ -60,7 +60,7 @@ private fun unplayedOfTopArtists(music: List<FeedItem>, heard: List<HistoryEntry
         .take(MUSIC_TOP_ARTISTS).map { it.key }.toSet()
     if (top.isEmpty()) return emptyList()
     val played = heard.mapTo(HashSet()) { it.source to it.itemId }
-    return music.filter { (it.source to it.creatorId) in top && (it.source to it.itemId) !in played }.sortedWith(newestFirst)
+    return music.filter { (it.source to it.creatorId) in top && (it.source to it.itemId) !in played }.sortedWith(newestMusicFirst)
 }
 
 private class ArtistPlay(val source: String, val creatorId: String, val at: Long)

@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

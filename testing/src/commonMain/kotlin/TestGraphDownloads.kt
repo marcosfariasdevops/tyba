@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
@@ -11,7 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 public fun DownloadManager(
     graph: TestGraph,
     host: DownloadHost,
-    http: HttpClient = appHttpClient(),
+    http: HttpClient = graph.network.httpClient(),
     scope: CoroutineScope = graph.scope,
     systemLanguage: () -> String = ::deviceLanguage,
 ): DownloadManager = DownloadManager(

@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
@@ -10,6 +10,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.Base64
 import kotlin.test.Test
@@ -107,6 +110,38 @@ class TunnelProvidersTest {
         val r = TunnelProviders(lib).addMullvad("1234567890123456", client(seen, relays = HttpStatusCode.InternalServerError))
         assertEquals(ProviderFailure.NETWORK, assertIs<ProviderAdd.Failed>(r).reason)
         assertTrue("DELETE /accounts/v1/devices/d1" in seen.log)
+        assertNull(lib.prefs.prefValue(TunnelProviderPref))
+    }
+
+    @Test fun aCancelDuringTheDeviceRollbackStopsTheAdd() = runBlocking<Unit> {
+        val lib = graph()
+        lateinit var add: Job
+        var returned = false
+        val http = HttpClient(
+            MockEngine { req ->
+                val path = req.url.encodedPath
+                when {
+                    path == "/auth/v1/token" -> respond("""{"access_token":"tok","expiry":"x"}""", HttpStatusCode.OK, json)
+
+                    path == "/accounts/v1/devices" -> respond(device, HttpStatusCode.Created, json)
+
+                    // why: the relay list fails, so the add rolls the device back; the caller is cancelled while that request is out
+                    path.startsWith("/accounts/v1/devices/") -> {
+                        add.cancel()
+                        awaitCancellation()
+                    }
+
+                    else -> respond("", HttpStatusCode.InternalServerError, json)
+                }
+            },
+        ) { expectSuccess = true }
+        add = launch {
+            TunnelProviders(lib).addMullvad("1234567890123456", http)
+            returned = true
+        }
+        add.join()
+        assertTrue(add.isCancelled)
+        assertFalse(returned)
         assertNull(lib.prefs.prefValue(TunnelProviderPref))
     }
 

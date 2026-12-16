@@ -1,17 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WrongBackupPassword
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isEncryptedBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind

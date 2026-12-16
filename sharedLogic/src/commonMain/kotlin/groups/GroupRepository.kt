@@ -4,52 +4,36 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CreatorCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.isCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoCategoryPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CHANNEL_SAMPLE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoriesSplitPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CreatorCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HEAVY_CATEGORY_PAUSE_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenCategoriesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScopeChoices
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VIDEO_BATCH
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VIDEO_WINDOW_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryGroupId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.includes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkRows
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberUrlId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.includes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.linkRows
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -433,13 +417,10 @@ internal class RoomGroupRepository(
         writes.cached(item)?.let { return it }
         db.itemCategories().get(item.source, item.itemId)?.let { return it }
         if (pause > 0) delay(pause)
-        val category = try {
+        // why: scheduled (the auto-category pass, whose own runCatchingContained logs an Error); an item the source cannot describe stays uncategorized
+        val category = runCatchingExceptions {
             rt.detail(item.itemId).category?.trim().orEmpty()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            return null
-        }
+        }.getOrElse { return null }
         writes.put(ItemCategory(item.source, item.itemId, category))
         return category
     }
@@ -458,7 +439,7 @@ internal class RoomGroupRepository(
                 val pending = if (channels) ofSource.filter { it.category == null && (!heavy || (it.lastRefreshMillis != null && !it.failed)) } else emptyList()
                 val items = if (videos) db.feed().uncategorized(source, clock() - VIDEO_WINDOW_MILLIS, VIDEO_BATCH) else emptyList()
                 if (pending.isEmpty() && items.isEmpty()) continue
-                try {
+                runCatchingContained {
                     sourceCalls.callSourceOrNull(source) { rt ->
                         var failures = 0
                         for (sub in pending) {
@@ -480,9 +461,7 @@ internal class RoomGroupRepository(
                             }
                         }
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                }.onFailure { e ->
                     // why: a background pass must not fail its caller; the error log keeps the cause for the user to export
                     CrashReports.error("auto-category", e)
                 }

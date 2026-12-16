@@ -26,10 +26,6 @@ private fun Project.catalogVersion(name: String): Int = catalogString(name).toIn
 
 private fun Project.catalogString(name: String): String = extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion
 
-// why: Google publishes the JVM (desktop) variant of these AndroidX Compose groups only up to 1.7; Compose Multiplatform publishes the current
-// one under org.jetbrains.compose.<same suffix>, at the catalog's compose version
-private val composeGroupsPublishedByJetBrains = setOf("ui", "foundation", "animation", "material").map { "androidx.compose.$it" }.toSet()
-
 /** Sets the module's version to the app version. */
 private fun Project.appVersion() {
     // why: the app version (Settings > About, Android versionName, desktop packages) is the release tag only in packaging builds, which pass
@@ -116,38 +112,33 @@ class KmpLibraryPlugin : Plugin<Project> {
     }
 }
 
-/** Enables the Android library's host compilation of commonTest for an opt-in module. */
-fun KotlinMultiplatformExtension.enableAndroidHostTest() {
-    (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") { withHostTest {} }
+/**
+ * Enables the Android library's host compilation of commonTest for an opt-in module. [includeAndroidResources] hands the module's merged
+ * manifest, resources and assets to the host tests, which Robolectric reads (the Android plugin's `isIncludeAndroidResources`).
+ */
+fun KotlinMultiplatformExtension.enableAndroidHostTest(includeAndroidResources: Boolean = false) {
+    (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
+        withHostTest { isIncludeAndroidResources = includeAndroidResources }
+    }
 }
 
 /**
- * Runs the module's Android host tests on JVM variants of the libraries whose Android variant needs a device. [libraries] are module
- * coordinates ("group:name"), [groups] are group prefixes; [excludes] are (group, module) pairs dropped from the host classpaths.
- * Also binds kotlin.test to JUnit 5 and runs the host task on the JUnit Platform.
+ * Runs the module's Android host tests on the JVM variants of [libraries], module coordinates ("group:name") whose Android variant needs a
+ * device or a `Context` the tests do not pass.
  */
-fun Project.androidHostTestOnJvmVariants(libraries: Set<String>, groups: List<String> = emptyList(), excludes: List<Pair<String, String>> = emptyList()) {
+fun Project.androidHostTestOnJvmVariants(libraries: Set<String>) {
     val hostJvm = objects.named<TargetJvmEnvironment>(TargetJvmEnvironment.STANDARD_JVM)
-    val composeVersion = catalogString("compose")
     extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
         onVariants { variant ->
             variant.hostTests.values.forEach { hostTest ->
                 listOf(hostTest.compileConfiguration, hostTest.runtimeConfiguration).forEach { configuration ->
-                    excludes.forEach { (group, module) -> configuration.exclude(mapOf("group" to group, "module" to module)) }
                     configuration.resolutionStrategy.dependencySubstitution {
                         all {
                             val dependency = requested as? ModuleComponentSelector
-                            if (dependency != null && (dependency.moduleIdentifier.toString() in libraries || groups.any { dependency.group.startsWith(it) })) {
-                                // why: an Android-only library (activity-compose under FileKit) asks for androidx.compose.ui, whose JVM variant stops at the
-                                // stale ui-desktop 1.7.0 and would sit beside the Compose Multiplatform classes; the JetBrains module of the same name replaces it
-                                val target = if (dependency.group in composeGroupsPublishedByJetBrains) {
-                                    module("org.jetbrains.compose.${dependency.group.removePrefix("androidx.compose.")}:${dependency.module}:$composeVersion")
-                                } else {
-                                    dependency
-                                }
-                                // why: use the JVM variant (fixtures, JNI libraries, HTTP client, UI host) instead of the Android one
+                            if (dependency != null && dependency.moduleIdentifier.toString() in libraries) {
+                                // why: use the JVM variant (in-memory Room without a Context, the host's JNI libraries, the HTTP client) instead of the Android one
                                 useTarget(
-                                    variant(target) {
+                                    variant(dependency) {
                                         attributes {
                                             attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, hostJvm)
                                             attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm)
@@ -158,9 +149,15 @@ fun Project.androidHostTestOnJvmVariants(libraries: Set<String>, groups: List<St
                         }
                     }
                 }
-                hostTest.configureTestTask { testTask -> testTask.useJUnitPlatform() }
             }
         }
+    }
+}
+
+/** Binds kotlin.test to JUnit 5 and runs the module's Android host tests on the JUnit Platform. */
+fun Project.androidHostTestOnJUnitPlatform() {
+    extensions.configure<KotlinMultiplatformAndroidComponentsExtension> {
+        onVariants { variant -> variant.hostTests.values.forEach { it.configureTestTask { testTask -> testTask.useJUnitPlatform() } } }
     }
     // why: both test tasks use the JUnit Platform, so kotlin.test must bind to JUnit 5 here; :testing still pins the JUnit 4 variant for the other modules
     configurations.configureEach {

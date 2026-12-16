@@ -4,31 +4,30 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GestureSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemVolumePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.gestures
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrderPref
@@ -41,12 +40,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleBackgroundAlpha
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.AutoloadUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
@@ -104,7 +103,7 @@ internal data class PlayerUiState(
 )
 
 /**
- * The player's state over its repositories and the shared use cases (docs/ui.md): App's, as the player is drawn outside the NavHost, so it follows
+ * The player's state over its repositories and the shared use cases (docs/ui.md): App's, as the player is drawn outside NavDisplay, so it follows
  * the item the screen shows ([show]) rather than a route. The reads of each item restart when the item changes; the Subscribe dialog closes with it.
  * Its items' menus do what [menu] says and its texts' links what [links] say.
  */

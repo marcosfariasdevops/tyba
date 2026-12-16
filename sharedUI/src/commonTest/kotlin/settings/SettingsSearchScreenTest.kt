@@ -1,0 +1,115 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_shorts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_start
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_content
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_privacy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_watching
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_section_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** Settings' search as Material's search bar: a full-screen view on a compact window, a docked dropdown from medium. */
+@OptIn(ExperimentalTestApi::class)
+class SettingsSearchScreenTest : UiTest() {
+    private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
+
+    private fun ComposeUiTest.search(wide: Boolean, query: String = "SHORTS", onSection: (SettingsSection?) -> Unit = {}) {
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell(expanded = wide)) { SettingsScreen(null, onSection, null, lock = null, onJoinWatch = {}) } }
+        onNodeWithTag("settings-search").performClick()
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput(query)
+    }
+
+    private fun ComposeUiTest.closeShowing() = onAllNodesWithContentDescription(s(Res.string.search_close)).fetchSemanticsNodes().isNotEmpty()
+
+    private val shortsLabel get() = "${s(Res.string.distractions_shorts)} — ${s(Res.string.settings_cat_content)} › ${s(Res.string.settings_section_hide)}"
+
+    @Test fun onACompactWindowSearchOpensFullScreenListsMatchesWithTheirPlaceAndBackClosesIt() = runComposeUiTest {
+        search(wide = false)
+        assertEquals(true, closeShowing())
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodesWithContentDescription(s(Res.string.search_close)).onLast().performClick()
+        waitForIdle()
+        assertEquals(false, closeShowing())
+        onAllNodesWithText(shortsLabel).assertCountEquals(0)
+    }
+
+    @Test fun fromMediumSearchIsADockedDropdownWithNoFullScreenBackArrow() = runComposeUiTest {
+        search(wide = true)
+        assertEquals(false, closeShowing())
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun escapeClosesTheViewAndDropsTheQuery() = runComposeUiTest {
+        search(wide = true)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        onAllNodesWithText(shortsLabel).assertCountEquals(0)
+    }
+
+    @Test fun pickingAResultOpensItsSectionAndClearsTheSearch() = runComposeUiTest {
+        var opened: SettingsSection? = null
+        search(wide = true) { opened = it }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(shortsLabel).performClick()
+        assertEquals(SettingsSection.DISTRACTIONS, opened)
+        waitForIdle()
+        onAllNodesWithText(shortsLabel).assertCountEquals(0)
+    }
+
+    @Test fun aQueryWithNoMatchSaysSo() = runComposeUiTest {
+        search(wide = false, query = "zzzz")
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.settings_search_none).replace("%1\$s", "zzzz")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun ComposeUiTest.pickResult(query: String, category: String): SettingsSection? {
+        var opened: SettingsSection? = null
+        search(wide = true, query = query) { opened = it }
+        val result = hasText(query, substring = true) and hasText("— $category", substring = true)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(result).onFirst().performClick()
+        return opened
+    }
+
+    @Test fun aTrackerRowOpensTrackingInLibraryAndFeed() = runComposeUiTest {
+        assertEquals(SettingsSection.TRACKERS, pickResult("AniList", s(Res.string.settings_cat_library)))
+    }
+
+    @Test fun aDeArrowRowOpensItsPageInWatchingAndListening() = runComposeUiTest {
+        assertEquals(SettingsSection.DEARROW, pickResult("DeArrow", s(Res.string.settings_cat_watching)))
+    }
+
+    @Test fun aWireGuardRowOpensTheWireGuardPageInPrivacy() = runComposeUiTest {
+        assertEquals(SettingsSection.WIREGUARD, pickResult(s(Res.string.net_tunnel_rotate_start), s(Res.string.settings_cat_privacy)))
+    }
+}

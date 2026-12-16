@@ -2,10 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.OpensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.opensIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

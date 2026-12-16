@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.client.HttpClient
 import io.ktor.http.Url
 import io.ktor.http.parseQueryString
-import kotlinx.coroutines.CancellationException
 
 /** A service's OAuth client id and the redirect registered for it in this build. */
 public data class TrackerClient(val clientId: String, val redirect: String)
@@ -35,6 +35,8 @@ public class TrackerLogin internal constructor(
     private val prefs: PrefStore,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
+    /** The platform's receivers for a loopback client's redirect. */
+    private val redirects: LoopbackRedirects,
 ) {
     private val pending = concurrentMap<TrackerService, Pending>()
 
@@ -53,6 +55,12 @@ public class TrackerLogin internal constructor(
             malAuthorizeUrl(client.clientId, client.redirect, verifier, state)
         }
     }
+
+    /**
+     * Starts the receiver a loopback client's sign-in comes back to ([TrackerConfig.loopback]), on [TrackerRedirects.LOOPBACK_PORT]; start it
+     * before the browser opens, so the redirect cannot arrive first. Throws [okio.IOException] when the port is taken.
+     */
+    public fun openRedirect(): LoopbackRedirect = redirects.open(TrackerRedirects.LOOPBACK_PORT)
 
     /** Drops a waiting sign-in of [service]. */
     public fun cancel(service: TrackerService) {
@@ -99,14 +107,12 @@ public class TrackerLogin internal constructor(
         }
     }
 
-    private suspend fun guarded(service: TrackerService, account: suspend () -> TrackerAccount): TrackerLoginResult = try {
+    private suspend fun guarded(service: TrackerService, account: suspend () -> TrackerAccount): TrackerLoginResult = runCatchingExceptions {
         val a = account()
         prefs.set(trackerAccountPref(service), a)
         pending.remove(service)
         TrackerLoginResult.SignedIn(service, a.userName)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    }.getOrElse { e ->
         // why: the exception text can quote the request, so only its type is reported
         TrackerLoginResult.Failed(service, e::class.simpleName ?: "error")
     }

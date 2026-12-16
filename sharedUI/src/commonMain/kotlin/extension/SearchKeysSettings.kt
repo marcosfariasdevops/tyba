@@ -15,10 +15,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SEARCH_TRIGGERS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.normalizeSearchKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_TRIGGERS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeSearchKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing

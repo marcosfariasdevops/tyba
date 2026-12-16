@@ -20,8 +20,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchHistoryPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref

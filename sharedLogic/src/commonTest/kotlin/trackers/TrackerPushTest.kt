@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackerPush
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
@@ -17,13 +17,25 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.coroutines.coroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+
+// why: an Error that is not an Exception (a stack overflow, an assertion) out of one push, so a test throws one of its own
+private class PushError : Error("push")
 
 class TrackerPushTest {
     private class Call(val method: HttpMethod, val url: String, val body: String, val auth: String?)
@@ -34,6 +46,8 @@ class TrackerPushTest {
     private var malPatch = HttpStatusCode.OK
     private var aniListStatus: (String) -> HttpStatusCode = { HttpStatusCode.OK }
     private var duringAniList: suspend () -> Unit = {}
+    private var failingWith: (String) -> Throwable? = { null }
+    private var duringToken: suspend () -> Unit = {}
 
     private val library: TestGraph = testGraph(
         http = HttpClient(
@@ -42,11 +56,15 @@ class TrackerPushTest {
                 calls += call
                 when {
                     req.url.host == "graphql.anilist.co" -> {
+                        failingWith(call.body)?.let { throw it }
                         duringAniList()
                         respond("""{"data":{"SaveMediaListEntry":{"id":1}}}""", aniListStatus(call.body), json)
                     }
 
-                    req.url.encodedPath.endsWith("/token") -> respond("""{"access_token":"new","refresh_token":"newr","expires_in":3600}""", HttpStatusCode.OK, json)
+                    req.url.encodedPath.endsWith("/token") -> {
+                        duringToken()
+                        respond("""{"access_token":"new","refresh_token":"newr","expires_in":3600}""", HttpStatusCode.OK, json)
+                    }
 
                     req.url.encodedPath.endsWith("/my_list_status") -> respond("{}", malPatch, json)
 
@@ -208,6 +226,28 @@ class TrackerPushTest {
         assertEquals(setOf(LocalKeys.tracked("x", "a"), LocalKeys.tracked("x", "c")), library.prefs.prefValue(trackerPushedPref(anilist)).keys)
     }
 
+    @Test fun anErrorFromOneWorkIsSkippedAndTheRestSync() = runBlocking {
+        signIn(anilist)
+        for (id in listOf("a", "b", "c")) {
+            work(id)
+            link(id, "anilist", (id[0] - 'a' + 1).toString())
+        }
+        failingWith = { body -> if (body.contains("\"mediaId\":2,")) PushError() else null }
+        val report = push()
+        assertEquals(3, saves().size)
+        assertEquals(mapOf(anilist to 2), report.sent)
+        assertTrue(report.failed.isEmpty())
+        assertEquals(setOf(LocalKeys.tracked("x", "a"), LocalKeys.tracked("x", "c")), library.prefs.prefValue(trackerPushedPref(anilist)).keys)
+    }
+
+    @Test fun aVmFailureOutOfASendLeavesThePass() = runBlocking<Unit> {
+        signIn(anilist)
+        work("a")
+        link("a", "anilist", "1")
+        failingWith = { OutOfMemoryError("test") }
+        assertFailsWith<OutOfMemoryError> { push() }
+    }
+
     @Test fun tooManyRequestsStopsThePass() = runBlocking {
         signIn(anilist)
         for (id in listOf("a", "b")) {
@@ -219,6 +259,26 @@ class TrackerPushTest {
         assertEquals(1, saves().size)
         assertEquals(setOf(anilist), report.failed)
         assertEquals(false, library.prefs.prefValue(trackerAccountPref(anilist))!!.needsLogin)
+    }
+
+    @Test fun anErrorOutOfAPushDoesNotEndTheRunLoop() = runBlocking<Unit> {
+        signIn(mal, expiresAt = now + 3_600_000L)
+        work("c")
+        link("c", "mal", "11")
+        val reached = CompletableDeferred<Unit>()
+        // why: the token refresh runs before any work is sent, outside trySend, so its Error reaches run()
+        duringToken = {
+            reached.complete(Unit)
+            throw PushError()
+        }
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        val loop = scope.launch { library.trackerPush.run() }
+        withTimeout(30_000) { reached.await() }
+        delay(1_500)
+        assertTrue(loop.isActive, "the loop is the app's, started at launch: an Error ends a push, not it")
+        assertEquals(1, calls.count { it.url.endsWith("/token") }, "the push waits its backoff and is not sent again at once")
+        assertTrue(calls.none { it.method == HttpMethod.Patch })
+        scope.cancel()
     }
 
     @Test fun aSignOutDuringASendIsNotWrittenBack() = runBlocking {

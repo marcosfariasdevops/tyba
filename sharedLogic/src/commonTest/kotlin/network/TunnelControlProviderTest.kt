@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -10,7 +10,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,11 +23,6 @@ class TunnelControlProviderTest {
     private val ca2 = ProviderServer("ca-2", "ca", "Canada", "Toronto", key, "1.1.1.2")
     private val de1 = ProviderServer("de-1", "de", "Germany", "Berlin", key, "2.2.2.1")
     private val relays = ProviderRelays(Long.MAX_VALUE / 2, listOf(ca1, ca2, de1))
-
-    @AfterTest fun reset() {
-        AppNetwork.apply(NetworkSettings())
-        AppNetwork.tunnelHooks = null
-    }
 
     private suspend fun lib(tunnel: FakeTunnel, files: Boolean = false): TestGraph {
         val http = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) })
@@ -114,10 +108,10 @@ class TunnelControlProviderTest {
         val lib = lib(FakeTunnel())
         lib.prefs.set(TunnelOnPref, true)
         lib.tunnelControl.reach { it == TunnelState.Up("ca-1") }
-        assertTrue(lib.tunnelControl.canSwitch)
+        assertTrue(lib.tunnelControl.canSwitch())
         lib.prefs.set(TunnelFilterPref, ServerFilter("de"))
         lib.tunnelControl.reach { it == TunnelState.Up("de-1") }
-        assertFalse(lib.tunnelControl.canSwitch)
+        assertFalse(lib.tunnelControl.canSwitch())
         assertEquals(1, lib.tunnelControl.providerCandidates().size)
     }
 

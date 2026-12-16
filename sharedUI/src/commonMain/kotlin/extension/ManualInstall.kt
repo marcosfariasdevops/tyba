@@ -27,6 +27,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
@@ -80,7 +81,8 @@ internal fun ManualInstallSection(shown: SettingsSection?, onInstall: suspend (U
         if (!files.isNullOrEmpty()) {
             r.run {
                 reset()
-                val read = files.map { f -> f.name to runCatching { readExtensionArchive(f.readBytes()) } }
+                // why: user-triggered (a picked file); a file that cannot be read or is no extension archive is reported by name, whatever the reader throws; a cancellation is not caught
+                val read = files.map { f -> f.name to runCatchingContained { readExtensionArchive(f.readBytes()) } }
                 rejected = read.mapNotNull { (name, res) -> res.exceptionOrNull()?.let { "$name: ${it.errorText()}" } }
                 pending = read.mapNotNull { it.second.getOrNull() }
             }

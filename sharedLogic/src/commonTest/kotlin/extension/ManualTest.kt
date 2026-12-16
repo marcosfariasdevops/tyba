@@ -3,14 +3,19 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import java.io.ByteArrayOutputStream
@@ -27,6 +32,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val CODE = """globalThis.extension = { async uploads(id) { return { items: [] }; } };"""
+
+// why: an Error (out of memory, a broken JVM) is not an Exception, so a test throws one of its own
+private class WriteFatal : Error("fatal")
 
 class ManualTest {
     private val threads = TestThreads()
@@ -90,6 +98,19 @@ class ManualTest {
         repeat(40) { i -> l.extensions.openRuntime("test.ext")!!.use { it.uploads(i.toString()) } }
     }
 
+    @Test fun aStoreWriteThatThrowsAnErrorDoesNotStopTheWritesAfterIt() = runBlocking<Unit> {
+        val scope = CoroutineScope(SupervisorJob() + threads.dispatcher + CoroutineExceptionHandler { _, _ -> })
+        val writes = StoreWrites(scope)
+        val ran = CompletableDeferred<Unit>()
+        writes.trySend { throw WriteFatal() }
+        writes.trySend { ran.complete(Unit) }
+        try {
+            withTimeout(10_000) { ran.await() }
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Test fun awaitingStoreWritesWaitsForAWriteStuckInTheDatabase() = runBlocking<Unit> {
         val l = testGraph()
         l.extensions.installUnsigned(parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray()), approved = setOf("example.org"))
@@ -114,6 +135,14 @@ class ManualTest {
         }
         flushed.await()
         assertEquals("1", l.db.extensions().storeOf("test.ext").single().value)
+    }
+
+    // why: the test graph's background scope is Unconfined, so its work runs on the caller as its database does; a write on another thread resumes its awaiting caller there, after the test that made it may have ended
+    @Test fun storeWritesRunOnTheBackgroundScope() {
+        val l = testGraph()
+        var written = false
+        l.storeWrites.trySend { written = true }
+        assertTrue(written, "the write runs at once on the graph's Unconfined background scope")
     }
 
     @Test fun readsArchives() {

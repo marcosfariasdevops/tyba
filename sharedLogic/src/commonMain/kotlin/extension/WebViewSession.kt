@@ -2,13 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SettingsDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SettingsDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
 import io.ktor.http.Url
 import kotlinx.serialization.builtins.ListSerializer
 
@@ -52,7 +52,7 @@ internal fun resolveInteractiveStartUrl(
     return policy.canonicalAllowedUrl(candidate)
 }
 
-internal suspend fun verifyInstalledExtension(dao: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao, ext: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension): VerifiedExtension = try {
+internal suspend fun verifyInstalledExtension(dao: io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao, ext: io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension): VerifiedExtension = try {
     if (ext.isLocal) {
         parseUnsignedExtension(ext.manifest.encodeToByteArray(), ext.code.encodeToByteArray()).let { VerifiedExtension(it.manifest, ext.code) }
     } else {

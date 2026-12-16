@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.runningFold

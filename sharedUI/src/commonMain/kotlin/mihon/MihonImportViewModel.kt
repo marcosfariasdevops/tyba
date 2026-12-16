@@ -3,19 +3,19 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.mihon
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonImportResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonRepo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_key_changed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_not_tyba
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,12 +90,10 @@ internal class MihonImportViewModel(
         }
         draft.repos[repo.url] = RepoCheck.Checking
         viewModelScope.launch {
-            val next = try {
+            val next = runCatchingExceptions {
                 val p = extensions.previewRepo(repo.url)
                 if (p.key == KeyCheck.Mismatch) RepoCheck.Refused(getString(Res.string.mihon_repo_key_changed)) else RepoCheck.Ready(p)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") ignored: Exception) {
+            }.getOrElse { _ ->
                 // why: a repo that is not Tyba's has no index of ours, or one that does not parse; the reason is the same to the user
                 RepoCheck.Refused(getString(Res.string.mihon_repo_not_tyba))
             }
@@ -111,22 +109,22 @@ internal class MihonImportViewModel(
         state.update { it.copy(importing = true, error = null) }
         viewModelScope.launch {
             try {
-                val result = backup.importMihon(preview, draft.mapping())
-                var added = 0
-                for (check in draft.repos.values) {
-                    val p = (check as? RepoCheck.Ready)?.preview ?: continue
-                    if (p.key is KeyCheck.FirstUse) {
-                        extensions.trustRepo(p)
-                        added++
+                runCatchingExceptions {
+                    val result = backup.importMihon(preview, draft.mapping())
+                    var added = 0
+                    for (check in draft.repos.values) {
+                        val p = (check as? RepoCheck.Ready)?.preview ?: continue
+                        if (p.key is KeyCheck.FirstUse) {
+                            extensions.trustRepo(p)
+                            added++
+                        }
                     }
+                    onDone(result, added)
+                }.onFailure { e ->
+                    // why: the failure is shown in the dialog, never fatal
+                    val text = getString(Res.string.common_failed, e.errorText())
+                    state.update { it.copy(error = text) }
                 }
-                onDone(result, added)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is shown in the dialog, never fatal; CancellationException is rethrown above
-                val text = getString(Res.string.common_failed, e.errorText())
-                state.update { it.copy(error = text) }
             } finally {
                 state.update { it.copy(importing = false) }
             }

@@ -2,10 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.collapseRuns
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn

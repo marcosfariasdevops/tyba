@@ -2,16 +2,16 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.pointerIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
 internal const val PLAYED_CAP = 50
@@ -49,12 +49,9 @@ internal class RepositoryNavigation(private val queueRepository: QueueRepository
 
     override suspend fun nextEntry(np: NowPlaying): PlayItem? {
         val ref = np.entryRef ?: return null
-        val item = try {
+        val item = runCatchingExceptions {
             walkOf(np, ref).next(np.item.itemId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             println("(tyba.player) next entry failed: ${e.errorText()}")
             null
         }
@@ -63,12 +60,9 @@ internal class RepositoryNavigation(private val queueRepository: QueueRepository
 
     override suspend fun previousEntry(np: NowPlaying): PlayItem? {
         val ref = np.entryRef ?: return null
-        val item = try {
+        val item = runCatchingExceptions {
             walkOf(np, ref).previous(np.item.itemId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             println("(tyba.player) previous entry failed: ${e.errorText()}")
             null
         }
@@ -76,12 +70,9 @@ internal class RepositoryNavigation(private val queueRepository: QueueRepository
     }
 
     override suspend fun entries(item: PlayItem, ref: EntryRef): EntriesPage? {
-        val walk = try {
+        val walk = runCatchingExceptions {
             SectionWalk(series, item.source, ref).load(item.itemId, cached = true)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             println("(tyba.player) section ${ref.seriesId}/${ref.sectionId} failed: ${e.errorText()}")
             return null
         }
@@ -89,12 +80,9 @@ internal class RepositoryNavigation(private val queueRepository: QueueRepository
     }
 
     override suspend fun moreEntries(np: NowPlaying, ref: EntryRef): EntriesPage? {
-        val walk = try {
+        val walk = runCatchingExceptions {
             walkOf(np, ref).more()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             println("(tyba.player) section ${ref.seriesId}/${ref.sectionId} page failed: ${e.errorText()}")
             return null
         }

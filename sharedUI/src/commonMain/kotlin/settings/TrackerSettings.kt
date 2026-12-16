@@ -13,11 +13,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
@@ -38,7 +38,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_waiting
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.label
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -86,16 +85,13 @@ private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: S
                 val url = model.beginTrackerLogin(service, client)
                 if (config.loopback) {
                     waiting = scope.launch {
-                        val ok = try {
+                        // why: user-triggered (a tap); a sign-in that fails, whatever the browser, the receiver or the tracker throws, shows as failed
+                        val ok = runCatchingExceptions {
                             // why: the receiver binds before the browser opens, so the redirect cannot arrive early
-                            val receiver = LoopbackRedirect()
+                            val receiver = model.openTrackerRedirect()
                             uri.openWeb(url)
                             receiver.await()?.let { model.completeTrackerLogin(it) } is TrackerLoginResult.SignedIn
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            false
-                        }
+                        }.getOrDefault(false)
                         failed = !ok
                         waiting = null
                     }

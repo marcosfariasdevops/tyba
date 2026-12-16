@@ -1,8 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WrongBackupPassword
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decryptBackup
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

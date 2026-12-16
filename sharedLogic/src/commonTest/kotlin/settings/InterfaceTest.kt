@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gesturePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.gesturePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.gestures
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest

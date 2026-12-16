@@ -2,14 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -41,16 +42,17 @@ public fun interface ChatConnector {
 }
 
 /** Ktor WebSockets on the platform engine (OkHttp). The client is created on first use. */
-public class KtorChatConnector(
-    client: () -> HttpClient = {
-        appHttpClient(publicOnlyDns = true) {
+public class KtorChatConnector(client: () -> HttpClient) : ChatConnector {
+    /** The chat sockets on [network]: a public name keeps only its public addresses (ADR 0004). */
+    public constructor(network: AppNetwork) : this({
+        network.httpClient(publicOnlyDns = true) {
             // why: a redirect could carry the socket off the manifest domains the URL was checked against
             followRedirects = false
             // why: with the OkHttp engine this is OkHttp's ping, which fails a half-open socket instead of stalling on it
             install(WebSockets) { pingIntervalMillis = CHAT_PING_INTERVAL_MILLIS }
         }
-    },
-) : ChatConnector {
+    })
+
     private val client by lazy(client)
 
     override suspend fun connect(url: String): ChatConnection = connect(url, false)
@@ -127,7 +129,7 @@ public fun chatSession(
         var openedAt: Long? = null
         var stable = false
         var reason = "connection closed"
-        try {
+        val failure = runCatchingExceptions {
             val ep = rt.chat(itemId)
             ep.unavailable?.let {
                 send(ChatEvent.Unavailable(it))
@@ -146,17 +148,16 @@ public fun chatSession(
                 }
             } finally {
                 stable = openedAt?.let { now() - it >= stableMillis } == true
-                withContext(NonCancellable) { runCatching { conn.close() } }
+                // why: loop-bound (the reconnect loop): closing a socket that is already broken must not end it; a cancellation is not caught, and NonCancellable keeps this one from being raised
+                withContext(NonCancellable) { runCatchingContained { conn.close() } }
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ChatUrlRejected) {
-            send(ChatEvent.Failed(e.message ?: "socket not allowed"))
+        }.exceptionOrNull()
+        if (failure is ChatUrlRejected) {
+            send(ChatEvent.Failed(failure.message ?: "socket not allowed"))
             return@channelFlow
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
-            reason = e.errorText()
         }
+        // why: the failure is reported, never fatal here; a cancellation is not caught
+        if (failure != null) reason = failure.errorText()
         if (stable) failures = 0
         failures++
         if (failures > maxFailures) {

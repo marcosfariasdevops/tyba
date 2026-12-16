@@ -28,7 +28,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,13 +41,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
@@ -116,8 +116,8 @@ private class RemotePlaylistEvents(
 
 /** A source's playlist (docs/library.md): its items and Save are [viewModel]'s; an item's tap and Play all go to [onPlay]. */
 @Composable
-internal fun RemotePlaylistScreen(route: RemotePlaylistRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: RemotePlaylistViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsState()
+internal fun RemotePlaylistScreen(route: RemotePlaylistRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: RemotePlaylistViewModel = koinViewModel(parameters = remotePlaylistParameters(route))) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val events = remember(viewModel) {
         RemotePlaylistEvents(viewModel::refresh, viewModel::loadMore, viewModel::save, viewModel::setDensity, viewModel::sfwOff, viewModel.menu)
     }

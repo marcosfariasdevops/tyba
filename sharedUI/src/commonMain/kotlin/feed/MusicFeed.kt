@@ -32,15 +32,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MUSIC_SHELF_ROW
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelfContent
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.FeedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -85,7 +85,7 @@ internal fun List<MusicShelfContent>.withoutHiddenCards(): List<MusicShelfConten
 internal fun MusicShelves(shelves: List<MusicShelfContent>, statuses: ItemStatuses, margin: Dp, onPlay: (PlayItem) -> Unit, onSeeAll: (MusicShelf) -> Unit, modifier: Modifier = Modifier) {
     val state = rememberLazyListState()
     // why: tapping Feed again in the navigation bar scrolls the shelves to the top as it does the grid
-    ScrollToTopOnReselect(Routes.FEED, state)
+    ScrollToTopOnReselect(FeedRoute, state)
     Box(modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().testTag("music-shelves"), state, contentPadding = PaddingValues(bottom = Spacing.lg)) {
             items(shelves, key = { it.shelf }, contentType = { "shelf" }) { content -> MusicShelfRow(content, statuses, margin, onPlay) { onSeeAll(content.shelf) } }

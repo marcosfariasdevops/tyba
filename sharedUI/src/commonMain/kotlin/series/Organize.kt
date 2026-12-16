@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesGrouping
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CustomGroupSizeField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeOption
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing

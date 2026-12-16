@@ -104,4 +104,12 @@ class TrackerLoginTest {
         lib.prefs.set(pref, null)
         assertNull(lib.prefs.prefValue(pref))
     }
+
+    @Test fun aLoopbackSignInWaitsOnTheGraphsReceiverAtTheLoopbackPort() = runBlocking {
+        val back = "http://localhost:${TrackerRedirects.LOOPBACK_PORT}/callback?code=c&state=s"
+        val redirects = FakeLoopbackRedirects(back)
+        val receiver = testGraph(loopbackRedirects = redirects).trackerLogin.openRedirect()
+        assertEquals(listOf(TrackerRedirects.LOOPBACK_PORT), redirects.opened)
+        assertEquals(back, receiver.await())
+    }
 }

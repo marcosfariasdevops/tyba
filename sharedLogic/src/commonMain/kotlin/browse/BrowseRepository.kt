@@ -3,7 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SettingsDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -12,39 +20,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSettin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseCatalog
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelfLabelsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelvesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_KEY_PREFIX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchCache
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryListPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSession
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SettingsDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionsSession
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.dedupe
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.interleave
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withSearch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SourceOrderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -203,13 +186,10 @@ public class RoomBrowseRepository(
         targets.map { (s, c) ->
             async {
                 val (ext, sid) = parseSourceKey(s)
-                try {
+                runCatchingExceptions {
                     val page = search(ext, query, c, sid)
                     SourceResult(s, ext, sid, page.items, page.nextCursor, null)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                    // why: the failure is reported, never fatal here; CancellationException is rethrown above
+                }.getOrElse { e ->
                     SourceResult(s, ext, sid, emptyList(), null, e.errorText())
                 }
             }

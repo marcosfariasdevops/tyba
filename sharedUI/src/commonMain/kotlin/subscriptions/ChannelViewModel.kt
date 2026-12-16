@@ -4,31 +4,31 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUploads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
@@ -79,8 +79,8 @@ internal data class ChannelUiState(
 )
 
 /**
- * A channel page's header, subscription and dialogs (docs/ui.md), for the channel its navigation route names ([handle] holds the route's arguments, as
- * Navigation fills it). The open dialogs live in [handle], so they survive process death. The uploads tabs are not here: a media link's channel tab shares them.
+ * A channel page's header, subscription and dialogs (docs/ui.md), for the channel [route] names, which its destination passes as a Koin parameter
+ * ([channelParameters]). The open dialogs live in [handle], so they survive process death. The uploads tabs are not here: a media link's channel tab shares them.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChannelViewModel(
@@ -98,11 +98,12 @@ internal class ChannelViewModel(
     titles: TitlesChangesUseCase,
     layout: LayoutDensityUseCase,
     installedSources: InstalledSourcesUseCase,
+    route: ChannelRoute,
     handle: SavedStateHandle,
 ) : ViewModel() {
-    private val source: String = checkNotNull(handle[SOURCE])
-    private val creatorId: String = checkNotNull(handle[CREATOR_ID])
-    private val name: String? = handle[NAME]
+    private val source: String = route.source
+    private val creatorId: String = route.creatorId
+    private val name: String? = route.name
     private val key = SubKey(source, creatorId)
 
     private val info = MutableStateFlow<ChannelInfo?>(null)
@@ -239,10 +240,6 @@ internal class ChannelViewModel(
     private class Dialogs(val refreshing: Boolean, val confirmUnsub: Boolean, val subscribing: Boolean, val linking: Boolean)
 
     private companion object {
-        // why: the names of ChannelRoute's properties, which Navigation saves its arguments under
-        const val SOURCE = "source"
-        const val CREATOR_ID = "creatorId"
-        const val NAME = "name"
         const val CONFIRM_UNSUB = "confirmUnsub"
         const val SUBSCRIBING = "subscribing"
         const val LINKING = "linking"

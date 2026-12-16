@@ -9,7 +9,10 @@ plugins {
 }
 
 kotlin {
-    enableAndroidHostTest()
+    // why: Robolectric reads the merged manifest (ui-test-manifest's ComponentActivity, which runComposeUiTest launches), resources and assets
+    enableAndroidHostTest(includeAndroidResources = true)
+    // why: UiTest, the base class of a screen test, is an expect class whose Android host actual carries Robolectric's runner, and expect/actual classes are still Beta
+    targets.configureEach { compilations.matching { "test" in it.name.lowercase() }.configureEach { compileTaskProvider.configure { compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes") } } }
     android {
         androidResources { enable = true }
     }
@@ -28,7 +31,7 @@ kotlin {
             implementation(libs.compose.components.resources)
             // why: @Preview in commonMain, rendered by the IDE from the jvm target
             implementation(libs.compose.ui.tooling.preview)
-            implementation(libs.navigation.compose)
+            implementation(libs.navigation3.ui)
             implementation(libs.material.icons.core)
             implementation(libs.material.icons.extended)
             implementation(libs.filekit.dialogs.compose)
@@ -44,9 +47,13 @@ kotlin {
             implementation(libs.koin.compose)
             // why: #952, a ViewModel per destination with its SavedStateHandle, declared with viewModelOf and taken with koinViewModel (docs/ui.md)
             implementation(libs.lifecycle.viewmodel.compose)
+            // why: #1010, collectAsStateWithLifecycle stops collecting a ViewModel's flow while the screen is in the background
+            implementation(libs.lifecycle.runtime.compose)
             implementation(libs.lifecycle.viewmodel.savedstate)
             implementation(libs.savedstate)
             implementation(libs.koin.compose.viewmodel)
+            // why: #1011, a ViewModel and its SavedStateHandle per back stack entry of NavDisplay (docs/ui.md)
+            implementation(libs.lifecycle.viewmodel.navigation3)
         }
         androidMain.dependencies {
             implementation(libs.coil.gif)
@@ -59,27 +66,27 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.compose.ui.test)
             implementation(libs.coroutines.test)
+            // why: the screen tests (TestHost) build the app's graph from the fakes and the in-memory Room library of :testing, on the JVM and on the Android host
+            implementation(projects.testing)
+            // why: MihonImportScreenTest serves a repo index from a MockEngine
+            implementation(libs.ktor.client.mock)
+            implementation(libs.room.runtime)
+            implementation(libs.sqlite.bundled)
         }
+        // why: the Android docs run Compose UI host tests on Robolectric, whose runner is JUnit 4; kotlin.test binds to JUnit 4 through :testing
         matching { it.name == "androidHostTest" }.configureEach {
             dependencies {
-                implementation(libs.kotlin.test.junit5)
-                implementation(libs.junit.jupiter)
-                runtimeOnly(libs.junit.platform.launcher)
-                implementation(compose.desktop.currentOs)
+                implementation(libs.robolectric)
+                implementation(libs.junit4)
+                implementation(libs.compose.ui.test.manifest)
             }
         }
         jvmTest.dependencies {
-            // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
-            implementation(projects.testing)
             implementation(libs.roborazzi.compose.desktop)
             implementation(libs.roborazzi.core)
             implementation(compose.desktop.currentOs)
-            // why: MihonImportScreenTest serves a repo index from a MockEngine
-            implementation(libs.ktor.client.mock)
             // why: #725, KoinModulesTest checks that every module resolves
             implementation(libs.koin.test)
-            implementation(libs.room.runtime)
-            implementation(libs.sqlite.bundled)
         }
     }
 }
@@ -92,23 +99,14 @@ kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
     resources.srcDir(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
 }
 
-// why: the host run is a hybrid. Compose, Skiko, Coil, savedstate, lifecycle and navigation resolve to their JVM variants, the only UI host that needs no device or
-// Robolectric, while the androidMain actuals (SystemTheme, SystemMotion, TextCopier, ...) compile against android.jar and run with its stubbed classes
+// why: testDatabase() (:testing) opens an in-memory Room without a Context and the bundled SQLite of the host, which only the JVM variants
+// offer; Compose, Material and the rest of the UI run their Android variants on Robolectric
 androidHostTestOnJvmVariants(
     libraries = setOf(
         libs.room.runtime.get().module.toString(),
         "androidx.sqlite:sqlite",
         libs.sqlite.bundled.get().module.toString(),
         libs.quickjs.get().module.toString(),
-    ),
-    groups = listOf("org.jetbrains.compose.", "org.jetbrains.androidx.", "androidx.compose.", "androidx.savedstate", "androidx.lifecycle", "androidx.navigation", "org.jetbrains.skiko", "io.coil-kt.coil3"),
-    // why: same as jvmTest, zoomimage's coroutines-swing would make Swing the Main of every test
-    excludes = listOf(
-        "org.jetbrains.kotlinx" to "kotlinx-coroutines-swing",
-        // why: Android-only shims of the lifecycle modules; the JVM variants hold the same classes
-        "androidx.lifecycle" to "lifecycle-runtime-ktx",
-        "androidx.lifecycle" to "lifecycle-viewmodel-ktx",
-        "androidx.lifecycle" to "lifecycle-livedata-ktx",
     ),
 )
 

@@ -89,7 +89,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -132,18 +131,19 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
@@ -159,7 +159,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsMusicPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkNoteDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
@@ -182,6 +181,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_at
@@ -249,8 +249,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 
 /**
- * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the music page. App draws it outside the
- * NavHost, so [viewModel] is App's and follows the item playing. [together] is Watch together's session and start, from App.
+ * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the music page. App draws it outside
+ * NavDisplay, so [viewModel] is App's and follows the item playing. [together] is Watch together's session and start, from App.
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -259,11 +259,11 @@ internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Mo
     val controller = player.controller
     val platform = player.platform
     val engine = platform.engine
-    val np by controller.nowPlaying.collectAsState()
-    val es by engine.state.collectAsState()
-    val fullscreen by platform.windowMode.fullscreen.collectAsState()
-    val inPip by platform.windowMode.inPictureInPicture.collectAsState()
-    val state by viewModel.uiState.collectAsState()
+    val np by controller.nowPlaying.collectAsStateWithLifecycle()
+    val es by engine.state.collectAsStateWithLifecycle()
+    val fullscreen by platform.windowMode.fullscreen.collectAsStateWithLifecycle()
+    val inPip by platform.windowMode.inPictureInPicture.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     SideEffect { viewModel.show(np) }
     val settings = state.settings
     val gestures = settings.gestures
@@ -732,21 +732,21 @@ private fun Controls(
     onCloseDrawer: () -> Unit,
 ) {
     val chapters = n.chapters
-    val c = controller.controls.collectAsState().value ?: controlState(n, es)
+    val c = controller.controls.collectAsStateWithLifecycle().value ?: controlState(n, es)
     val frames = player.platform.frames
     val preview = remember(frames, n.item) { frames?.let { SeekPreview(it) } }
     LaunchedEffect(preview) { preview?.run() }
-    val abLoop by controller.abLoop.collectAsState()
+    val abLoop by controller.abLoop.collectAsStateWithLifecycle()
     val subtitleDelayRange = player.platform.engine.subtitleDelayRange
-    val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsState()
+    val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsStateWithLifecycle()
     // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only once the page scrolls to them
     DisposableEffect(comments.below) {
         comments.below?.nearEnd()
         onDispose {}
     }
     val timedBelow = remember(belowState) { belowState.threads.flatMap { listOf(it.comment) + it.replies } }
-    val sleep by controller.sleepTimer.state.collectAsState()
-    val options = controller.options.collectAsState().value.orEmpty()
+    val sleep by controller.sleepTimer.state.collectAsStateWithLifecycle()
+    val options = controller.options.collectAsStateWithLifecycle().value.orEmpty()
     val sleepLabel = when (val st = sleep) {
         SleepState.Off -> stringResource(Res.string.player_sleep_off)
         is SleepState.Counting -> formatTime(st.remainingMillis)
@@ -1096,7 +1096,7 @@ private fun CompositionLocalWhite(content: @Composable () -> Unit) = androidx.co
 )
 
 /** The channel picture for the player page: the detail's own creator, else the subscription's saved one (a feed item carries neither). */
-internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying, subs: List<io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription>): String? = n.detail?.item?.creator?.avatar
+internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying, subs: List<io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription>): String? = n.detail?.item?.creator?.avatar
     ?: subs.firstOrNull { it.source == n.item.source && it.creatorId == n.item.creatorId }?.avatar
 
 /**
@@ -1219,8 +1219,8 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerCh
             Text(stringResource(Res.string.player_comments), Modifier.padding(top = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-comments"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 if (below != null) {
-                    val end by below.end.collectAsState()
-                    val loaded by below.loaded.collectAsState()
+                    val end by below.end.collectAsStateWithLifecycle()
+                    val loaded by below.loaded.collectAsStateWithLifecycle()
                     if (loaded == 0 && end == ListEnd.BUTTON) {
                         Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
                             FilledTonalButton(below::loadMore, Modifier.testTag("comments-load")) { Text(stringResource(Res.string.comments_load)) }

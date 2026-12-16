@@ -1,22 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
 import androidx.compose.runtime.Immutable
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
@@ -26,7 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -61,7 +59,7 @@ internal data class RemotePlaylistUiState(
 
 /**
  * A source playlist, paged through [channels], each item with its status from [itemStatus], and saved to the library as a synced playlist through
- * [playlists]; [actions] are its items' menu. The playlist is the destination's [RemotePlaylistRoute], read from [handle]; the first page loads when
+ * [playlists]; [actions] are its items' menu. The playlist is the destination's [route], a Koin parameter ([remotePlaylistParameters]); the first page loads when
  * the ViewModel is made.
  */
 internal class RemotePlaylistViewModel(
@@ -72,9 +70,8 @@ internal class RemotePlaylistViewModel(
     layout: LayoutDensityUseCase,
     sources: InstalledSourcesUseCase,
     private val prefs: PrefStore,
-    handle: SavedStateHandle,
+    private val route: RemotePlaylistRoute,
 ) : ViewModel() {
-    private val route = handle.toRoute<RemotePlaylistRoute>()
     private val paging = MutableStateFlow(Paging())
     private val density = layout.density(LayoutScreen.REMOTE_PLAYLIST)
 
@@ -119,13 +116,13 @@ internal class RemotePlaylistViewModel(
         paging.update { it.copy(saving = true, saveError = null) }
         viewModelScope.launch {
             try {
-                val creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }
-                playlists.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = creator))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a failed save is shown, never fatal; CancellationException is rethrown above
-                paging.update { it.copy(saveError = e.errorText()) }
+                runCatchingExceptions {
+                    val creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }
+                    playlists.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = creator))
+                }.onFailure { e ->
+                    // why: a failed save is shown, never fatal
+                    paging.update { it.copy(saveError = e.errorText()) }
+                }
             } finally {
                 paging.update { it.copy(saving = false) }
             }
@@ -137,13 +134,13 @@ internal class RemotePlaylistViewModel(
         paging.update { it.copy(loading = true, loadError = null) }
         viewModelScope.launch {
             try {
-                val page = channels.remotePlaylist(route.source, route.playlistId, if (more) paging.value.cursor else null)
-                paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a failed page is shown, never fatal; CancellationException is rethrown above
-                paging.update { it.copy(loadError = e.errorText()) }
+                runCatchingExceptions {
+                    val page = channels.remotePlaylist(route.source, route.playlistId, if (more) paging.value.cursor else null)
+                    paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
+                }.onFailure { e ->
+                    // why: a failed page is shown, never fatal
+                    paging.update { it.copy(loadError = e.errorText()) }
+                }
             } finally {
                 // why: a first page that failed still leaves the skeleton, for the error and the empty state
                 paging.update { s -> s.copy(loading = false, items = s.items ?: emptyList()) }

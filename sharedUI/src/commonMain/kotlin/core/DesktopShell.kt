@@ -55,7 +55,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -105,6 +104,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerArea
@@ -253,7 +253,7 @@ internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
 @Composable
 internal fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: (MiniPlayerAnchor) -> Unit, modifier: Modifier = Modifier) {
     if (player.expanded) return
-    val np = player.controller.nowPlaying.collectAsState().value ?: return
+    val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value ?: return
     val scope = rememberCoroutineScope()
     val shape = MaterialTheme.shapes.extraLarge
     val reduce = reduceMotion()
@@ -360,13 +360,13 @@ internal fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: 
 // why: the position ticks several times a second; only this child reads it, so the card around it stays still
 @Composable
 private fun FloatingSeekBar(player: PlayerUi) {
-    val st by player.platform.engine.state.collectAsState()
+    val st by player.platform.engine.state.collectAsStateWithLifecycle()
     SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
 }
 
 @Composable
 private fun FloatingPlayToggle(player: PlayerUi) {
-    val st by player.platform.engine.state.collectAsState()
+    val st by player.platform.engine.state.collectAsStateWithLifecycle()
     // why: the position ticks every frame; derivedStateOf recomposes the button only when buffering or playing changes
     val state by remember { derivedStateOf { st.buffering to st.playing } }
     val loading = stringResource(Res.string.a11y_sr_loading)

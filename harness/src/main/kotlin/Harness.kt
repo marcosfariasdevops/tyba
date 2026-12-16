@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -23,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewLoadOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.nextBatch
@@ -32,6 +34,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendFrame
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.widestAudience
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -117,6 +122,11 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
     }
 }
 
+// why: the harness runs without the app's Koin graph, so its fetches, chat sockets and WebView proxies share one network of its own,
+// on the default settings
+internal val harnessNetwork: AppNetwork by lazy { AppNetwork(OkHttpNetworkEngine) }
+private val harnessWebViewProxies: WebViewProxies by lazy { WebViewProxies(harnessNetwork, SocketLoopbackProxies(harnessNetwork)) }
+
 /** [settings] given on the command line, checked against the manifest: an unknown key or a `server` value that does not normalise is an error. Returned unchanged; the runtime normalises (ADR 0003). */
 internal fun checkedSettings(m: Manifest, settings: Map<String, String>): Map<String, String> {
     for ((k, v) in settings) {
@@ -176,6 +186,7 @@ suspend fun record(
         sourceId = sourceId,
         webView = tapWebView,
         webViewSession = session,
+        webViewProxies = harnessWebViewProxies,
     ).use { it.invoke(call, args) }
     // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0003)
     val secrets = settings.filterKeys { k -> ext.manifest.settings.any { it.key == k && it.type == SETTING_SECRET } }
@@ -301,7 +312,7 @@ suspend fun recordChatLive(
             }
         }
     } finally {
-        withContext(NonCancellable) { runCatching { conn.close() } }
+        withContext(NonCancellable) { runCatchingContained { conn.close() } }
     }
 }
 
@@ -357,6 +368,7 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String,
         sourceId = rec.sourceId,
         webView = offlineWebView,
         webViewSession = session,
+        webViewProxies = harnessWebViewProxies,
     ).use { rt ->
         val output = rt.invoke(rec.call, args)
         if (output != expected) {

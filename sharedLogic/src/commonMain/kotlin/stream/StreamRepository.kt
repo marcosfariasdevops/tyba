@@ -21,7 +21,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TRANSCRIPTS_DIR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePlan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalAudiobook
@@ -63,32 +77,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseSponsorBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseVotes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.youtubeVideoId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PodcastExtras
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TRANSCRIPTS_DIR
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decodeTranscripts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseChaptersJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rankTranscripts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.transcriptToVtt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.archivable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.resumes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
@@ -102,14 +97,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.podcastStreams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.AniListClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ExternalRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -239,7 +235,8 @@ public class RoomStreamRepository(
         if (item.source == RSS_SOURCE) return podcastMedia(item)
         // why: only extension output is gated; finished downloads and transcripts are the app's own files and come from the branches above
         return sourceCalls.callSource(item.source, item.sourceId) {
-            val d = reuse ?: runCatching { it.detail(item.itemId) }.getOrNull()
+            // why: user-triggered; the detail only adds chapters and metadata, so what the source throws for it is a missing detail, not a failed play; a cancellation is not caught
+            val d = reuse ?: runCatchingContained { it.detail(item.itemId) }.getOrNull()
             val parts = d?.parts.orEmpty()
             if (forDownload || parts.isEmpty()) {
                 ResolvedMedia(d, it.streams(item.itemId).fromExtension(), null, null)
@@ -263,14 +260,8 @@ public class RoomStreamRepository(
         return PodcastExtras(chapters, vtt)
     }
 
-    private suspend fun fetchText(url: String): String? = try {
-        http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString()
-    } catch (e: CancellationException) {
-        // why: a cancelled caller must stop, not get null extras back
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-        null
-    }
+    // why: a podcast feed's chapters and transcript are optional, so what an outsider's server or file throws leaves them out
+    private suspend fun fetchText(url: String): String? = runCatchingExceptions { http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString() }.getOrNull()
 
     /**
      * Asks [rt] for its place in audiobook [item] and adopts it when newer ([HistoryRepository.adoptProgress]). A failure or a slow answer is
@@ -278,14 +269,11 @@ public class RoomStreamRepository(
      */
     internal suspend fun pullProgress(rt: ExtensionRuntime, item: PlayItem, parts: List<Part>, dispatcher: CoroutineDispatcher = Dispatchers.Default) {
         if (item.type != ContentType.AUDIOBOOK || parts.isEmpty()) return
-        try {
+        runCatchingExceptions {
             // why: on a real dispatcher, so the timeout is real time also under runTest's virtual clock, as in the runtime's own calls
             val remote = withContext(dispatcher) { withTimeoutOrNull(PULL_TIMEOUT_MILLIS) { if (rt.hasProgress()) rt.progress(item.itemId) else null } } ?: return
             history.adoptProgress(item, parts, remote)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.onFailure { e ->
             println("(tyba.audiobook) progress of ${item.itemId} failed: ${e.errorText()}")
         }
     }
@@ -309,9 +297,10 @@ public class RoomStreamRepository(
         return ResolvedMedia(detail, if (track == null) base else base.copy(subtitles = base.subtitles + track), null, null, extras?.cues.orEmpty())
     }
 
-    override suspend fun hasComments(source: String, sourceId: String?): Boolean = runCatching { sourceCalls.callSourceOrNull(source, sourceId) { it.hasComments() } == true }.getOrDefault(false)
+    // why: user-triggered (a player opening); a source that cannot answer has no comments, whatever it throws, but a cancelled caller gets no answer
+    override suspend fun hasComments(source: String, sourceId: String?): Boolean = runCatchingContained { sourceCalls.callSourceOrNull(source, sourceId) { it.hasComments() } == true }.getOrDefault(false)
 
-    override suspend fun commentSorts(source: String, sourceId: String?): List<CommentSort> = runCatching { sourceCalls.callSourceOrNull(source, sourceId) { it.commentSorts() }.orEmpty() }.getOrDefault(emptyList())
+    override suspend fun commentSorts(source: String, sourceId: String?): List<CommentSort> = runCatchingContained { sourceCalls.callSourceOrNull(source, sourceId) { it.commentSorts() }.orEmpty() }.getOrDefault(emptyList())
 
     override fun commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort?): CommentThreads = CommentThreads(scope, channels.autoload(AutoloadList.COMMENTS), { channels.sourceBusy(source) }) { cursor -> sourceCalls.callSource(source, sourceId) { it.comments(itemId, cursor, sort) } ?: Page(emptyList()) }
 
@@ -385,15 +374,12 @@ public class RoomStreamRepository(
         return coroutineScope {
             matching.map { ext ->
                 async {
-                    try {
+                    // why: user-triggered (a video playing); a source that cannot give segments adds none, whatever it throws
+                    runCatchingExceptions {
                         withTimeoutOrNull(10_000) {
                             sourceCalls.callSourceOrNull(ext.id) { it.segments(item.source, item.itemId, item.url) }
                         } ?: emptyList()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (ignored: Exception) {
-                        emptyList()
-                    }
+                    }.getOrDefault(emptyList())
                 }
             }.awaitAll().flatten()
         }
@@ -408,14 +394,8 @@ public class RoomStreamRepository(
         links[TrackerService.MAL]?.let { return it }
         mediaLinkMalId(source, seriesId)?.let { return it }
         val anilist = links[TrackerService.ANILIST] ?: return null
-        return try {
-            AniListClient(http).malId(anilist)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            // why: AniList being down or refusing only means no AniSkip lookup
-            null
-        }
+        // why: user-triggered (a video playing); AniList being down or refusing only means no AniSkip lookup
+        return runCatchingExceptions { AniListClient(http).malId(anilist) }.getOrNull()
     }
 
     private suspend fun mediaLinkMalId(source: String, seriesId: String): String? {
@@ -438,7 +418,8 @@ public class RoomStreamRepository(
         val episode = entry.number?.takeIf { it >= 1 && it == kotlin.math.floor(it) }?.toLong() ?: return emptyList()
         val mal = malIdFor(item.source, entry.seriesId) ?: return emptyList()
         val server = integrationServer(IntegrationServer.ANISKIP).first()
-        return try {
+        // why: user-triggered (a video playing); AniSkip answers 404 for an episode it has no times for, and any other failure only means no segments
+        return runCatchingExceptions {
             withTimeoutOrNull(10_000) {
                 val body = http.get("$server/v2/skip-times/$mal/$episode") {
                     ANISKIP_TYPES.forEach { parameter("types", it) }
@@ -446,12 +427,7 @@ public class RoomStreamRepository(
                 }.bodyAsText()
                 parseAniSkip(body)
             } ?: emptyList()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            // why: AniSkip answers 404 for an episode it has no times for
-            emptyList()
-        }
+        }.getOrDefault(emptyList())
     }
 
     override fun integrationServer(s: IntegrationServer): Flow<String> = prefs.pref(s.pref)
@@ -470,7 +446,8 @@ public class RoomStreamRepository(
         if (!prefs.pref(IntegrationSwitch.SPONSORBLOCK.pref).first()) return emptyList()
         val id = youtubeVideoId(item.url) ?: return emptyList()
         val server = integrationServer(IntegrationServer.SPONSORBLOCK).first()
-        return try {
+        // why: user-triggered (a video playing); SponsorBlock answers 404 when no video under the prefix has segments, and any other failure only means no segments
+        return runCatchingExceptions {
             withTimeoutOrNull(10_000) {
                 val body = http.get("$server/api/skipSegments/${hashPrefix(id)}") {
                     // why: SponsorBlock has no recap category
@@ -478,12 +455,7 @@ public class RoomStreamRepository(
                 }.bodyAsText()
                 parseSponsorBlock(body, id)
             } ?: emptyList()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            // why: SponsorBlock answers 404 when no video under the prefix has segments
-            emptyList()
-        }
+        }.getOrDefault(emptyList())
     }
 
     override fun deArrowConfig(): Flow<DeArrowConfig?> = combine(
@@ -500,16 +472,12 @@ public class RoomStreamRepository(
         if (!prefs.pref(IntegrationSwitch.RYD.pref).first()) return null
         val id = youtubeVideoId(item.url) ?: return null
         val server = integrationServer(IntegrationServer.RYD).first()
-        return try {
+        // why: user-triggered (a video playing); RYD answers 404 for unknown ids and 400 for invalid ones, and any other failure only means no counts
+        return runCatchingExceptions {
             withTimeoutOrNull(10_000) {
                 parseVotes(http.get("$server/votes") { parameter("videoId", id) }.bodyAsText())
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            // why: RYD answers 404 for unknown ids and 400 for invalid ones
-            null
-        }
+        }.getOrNull()
     }
 
     override suspend fun localMedia(source: String, itemId: String): LocalMedia? {
@@ -565,11 +533,9 @@ public class RoomStreamRepository(
         val book = localAudiobook(item.source, item.itemId) ?: return null
         val parts = book.detail.parts
         if (part == null) {
-            try {
+            runCatchingExceptions {
                 sourceCalls.callSourceOrNull(item.source, item.sourceId) { pullProgress(it, item, parts) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            }.onFailure { e ->
                 // why: offline the source is often unreachable; the book plays from disk at the local place
                 println("(tyba.audiobook) progress of ${item.itemId} failed: ${e.errorText()}")
             }

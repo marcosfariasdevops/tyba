@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module
@@ -13,7 +13,6 @@ internal val coreUiModule: Module = module {
     factoryOf(::ItemStatusUseCase)
     factory { ItemActions(get(), get(), get(), get(), get()) }
     factoryOf(::LinkTrustUseCase)
-    factoryOf(::AutoloadUseCase)
     factoryOf(::ContentGateUseCase)
     factoryOf(::LayoutDensityUseCase)
     factoryOf(::InstalledSourcesUseCase)
