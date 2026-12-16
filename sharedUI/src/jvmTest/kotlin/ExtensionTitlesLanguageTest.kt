@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -57,7 +58,7 @@ class ExtensionTitlesLanguageTest {
         runBlocking { graph.prefs.set(TitlesLanguagePref, ORIGINAL_TEXT) }
         onNodeWithText("Other languages").performClick()
         waitUntil { onAllNodesWithText("Use default (Keep original)").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Use default (Keep original)").performClick()
+        onNodeWithTag("language-extra-").performClick()
         runBlocking { graph.prefs.set(OtherLanguagesPref, "ja") }
         onNodeWithText("Other languages").performClick()
         waitUntil { onAllNodesWithText("Use default (Japanese", substring = true).fetchSemanticsNodes().isNotEmpty() }

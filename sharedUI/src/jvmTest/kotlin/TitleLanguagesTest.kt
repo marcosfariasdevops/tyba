@@ -144,6 +144,7 @@ class TitleLanguagesTest {
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Translated").fetchSemanticsNodes().isNotEmpty() }
         // why: the button beside the chip opens the picker directly and the picked language shows its loading state
         onNodeWithTag("title-language-menu").performClick()
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-fr").assertExists() }.isSuccess }
         onNodeWithTag("language-fr").performClick()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("title-language-loading", useUnmergedTree = true).assertExists() }.isSuccess }
@@ -165,6 +166,7 @@ class TitleLanguagesTest {
         setContent { Show(graph, useCase, base, d, listOf("ja", "en")) }
         waitForIdle()
         onNodeWithTag("title-language-menu").performClick()
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-fr").assertExists() }.isSuccess }
         onNodeWithTag("language-de").assertExists()
         onNodeWithTag("language-fr").performClick()
@@ -181,10 +183,12 @@ class TitleLanguagesTest {
         setContent { Show(graph, useCase, base, d, emptyList()) }
         waitForIdle()
         onNodeWithTag("title-language-menu").performClick()
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-br").assertExists() }.isSuccess }
         onNodeWithTag("language-pt-br").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("BR title").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("title-language-menu").performClick()
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-pt").assertExists() }.isSuccess }
         val key = titleLanguageKey("s", "v")
         onNodeWithTag("language-pt-pt").performClick()
@@ -205,6 +209,7 @@ class TitleLanguagesTest {
         setContent { Show(graph, useCase, base, d, emptyList()) }
         waitForIdle()
         onNodeWithTag("title-language-menu").performClick()
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-pt").assertExists() }.isSuccess }
         onNodeWithTag("language-pt-pt").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Portugal title").fetchSemanticsNodes().isNotEmpty() }
@@ -224,6 +229,7 @@ class TitleLanguagesTest {
                 val useCase = LocalTitleLanguages.current
                 var menu by remember { mutableStateOf(false) }
                 LaunchedEffect(useCase) {
+                    useCase?.refreshVariants("s", "v", listOf("ja", "en"))
                     useCase?.choices("s", base, Detail(base, description = "Translated description", originalDescription = "Original description"), emptyList())
                     menu = true
                 }
@@ -235,6 +241,7 @@ class TitleLanguagesTest {
                 }
             }
         }
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Show original").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Show original").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Original").fetchSemanticsNodes().isNotEmpty() }

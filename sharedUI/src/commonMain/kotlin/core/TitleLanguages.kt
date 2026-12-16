@@ -63,9 +63,7 @@ internal class TitleLanguageActions(private val useCase: TitleLanguagesUseCase, 
 
     val variantsVersion: StateFlow<Int> get() = useCase.variantsVersion
 
-    fun refresh(source: String, itemId: String, kept: List<String>) {
-        scope.launch { useCase.refreshVariants(source, itemId, kept) }
-    }
+    suspend fun refresh(source: String, itemId: String, kept: List<String>) = useCase.refreshVariants(source, itemId, kept)
 
     fun select(key: String, language: String) {
         scope.launch { useCase.select(key, language) }

@@ -4,9 +4,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
@@ -89,5 +91,24 @@ class TitleLanguagesUseCaseTest {
         useCase.select(bKey, "fr")
         assertEquals("b-fr", useCase.state(bKey).value.text?.title)
         assertEquals("a-fr", useCase.state(aKey).value.text?.title)
+    }
+
+    @Test fun aFetcherThatThrowsLeavesTheTextAndReportsTheLanguage() = runTest {
+        val useCase = TitleLanguagesUseCase({ _, _, _ -> error("network down") })
+        val base = item()
+        useCase.choices("s", base, detail(base), listOf("ja", "en"))
+        val key = titleLanguageKey("s", "v")
+        useCase.select(key, "fr")
+        val state = useCase.state(key).value
+        assertEquals("fr", state.failure)
+        assertFalse(state.loading)
+        assertNull(state.text)
+    }
+
+    @Test fun aCancelledFetchIsNotSwallowed() = runTest {
+        val useCase = TitleLanguagesUseCase({ _, _, _ -> throw CancellationException("left the page") })
+        val base = item()
+        useCase.choices("s", base, detail(base), listOf("ja", "en"))
+        assertFailsWith<CancellationException> { useCase.select(titleLanguageKey("s", "v"), "fr") }
     }
 }
