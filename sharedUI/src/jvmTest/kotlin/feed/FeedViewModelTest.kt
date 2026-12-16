@@ -362,6 +362,12 @@ class FeedViewModelTest {
         assertNull(dynamic.highlight)
     }
 
+    // why: a second family keeps Automatic on Dynamic, and it uploads as often as the hourly channel, so neither drowns the other
+    private suspend fun followHourlySong() {
+        db.subscriptions().upsert(Subscription("rss", "song", "Song", uploadGapMillis = HOUR))
+        db.feed().upsertAll(listOf(item("s", "A song", 4, ContentType.MUSIC, creator = "song")))
+    }
+
     @Test fun dynamicIsTheHighlightsLayoutWhileSubscriptionsAreDrownedWithSomethingNew() = runTest {
         seedDrowned()
         val state = viewModel().uiState.first { it.highlights.isNotEmpty() && it.items?.size == 3 }
@@ -372,7 +378,8 @@ class FeedViewModelTest {
     @Test fun dynamicIsTheUnifiedLayoutWhenNothingIsDrowned() = runTest {
         db.subscriptions().upsert(Subscription("rss", "hourly", "Hourly", uploadGapMillis = HOUR))
         db.feed().upsertAll(listOf(item("h", "Hourly upload", 3, creator = "hourly")))
-        val state = viewModel().uiState.first { it.items?.size == 1 }
+        followHourlySong()
+        val state = viewModel().uiState.first { it.items?.size == 2 }
         assertEquals(FeedKind.DYNAMIC, state.effective)
         assertTrue(state.highlights.isEmpty())
         assertEquals(FeedLayout.UNIFIED, state.layout)
@@ -381,8 +388,9 @@ class FeedViewModelTest {
     @Test fun theLayoutFollowsTheGroupsAsTheyComeAndGo() = runTest {
         db.subscriptions().upsert(Subscription("rss", "hourly", "Hourly", uploadGapMillis = HOUR))
         db.feed().upsertAll(listOf(item("h", "Hourly upload", 3, creator = "hourly")))
+        followHourlySong()
         val vm = viewModel()
-        assertEquals(FeedLayout.UNIFIED, vm.uiState.first { it.items?.size == 1 }.layout)
+        assertEquals(FeedLayout.UNIFIED, vm.uiState.first { it.items?.size == 2 }.layout)
 
         db.subscriptions().upsert(Subscription("rss", "weekly", "Weekly", uploadGapMillis = 7 * DAY))
         db.feed().upsertAll(listOf(item("w", "Weekly upload", 2, creator = "weekly")))
