@@ -19,9 +19,9 @@ case $role in
     *) exit 0 ;;
 esac
 
-# why: every string a tool call took, so a command run through Bash or through a script tool both count; the command must start a
+# why: the command of a Bash call or the code of a script tool (REPL), not text a tool writes or searches for; the command must start a
 # command (line start, after ; & | ( or a backtick), so a search whose pattern quotes it does not
-jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "tool_use") | .input | .. | strings' "$transcript" 2>/dev/null |
+jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "tool_use") | .input | (.command, .code) | strings' "$transcript" 2>/dev/null |
     grep -qE "(^|[;&|(\`]) *$need" && exit 0
 echo "$role: you stopped before your deliverable: $what. If you cannot, stop again and say why in your report." >&2
 exit 2
