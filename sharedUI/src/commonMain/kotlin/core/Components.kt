@@ -327,7 +327,10 @@ internal fun IconAction(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Tip(label: String, position: TooltipAnchorPosition = TooltipAnchorPosition.Above, show: Boolean = true, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    if (!show) return content()
+    if (!show) {
+        Box(modifier) { content() }
+        return
+    }
     TooltipBox(
         modifier = modifier,
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(position),
