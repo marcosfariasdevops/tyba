@@ -1,10 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import java.io.File
+import java.net.InetAddress
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class WireproxyOutputLogTest {
     private val file = File(createTempDirectory("wireproxy-log").toFile(), "logs/wireproxy.log")
@@ -28,9 +33,24 @@ class WireproxyOutputLogTest {
         assertEquals(listOf("second run"), file.readLines())
     }
 
-    @Test fun `the log stops growing at its cap`() {
-        WireproxyOutputLog(file, maxBytes = 25).use { log -> repeat(10) { log.line("0123456789") } }
-        assertEquals(listOf("0123456789", "0123456789"), file.readLines())
+    @Test fun `the log starts over at its cap, so the newest lines stay`() {
+        WireproxyOutputLog(file, maxBytes = 25).use { log -> repeat(10) { log.line("line $it") } }
+        assertEquals(listOf("line 9"), file.readLines())
+        assertTrue(file.length() <= 25)
+    }
+
+    @Test fun `the tunnel writes the output of a run that fails`() = runBlocking {
+        val bin = File(file.parentFile.parentFile, "fake-wireproxy").apply {
+            writeText("#!/bin/sh\necho 'handshake did not complete'\nexit 1\n")
+            setExecutable(true)
+        }
+        val tunnel = WireproxyTunnel({ bin }, File(file.parentFile.parentFile, "work"), { listOf(InetAddress.getLoopbackAddress()) }, { file })
+        val key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        val server = parseWireGuardConfig("x", "[Interface]\nPrivateKey = $key\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = 127.0.0.1:51820\n")
+        assertFailsWith<TunnelDownException> { tunnel.start(server) }
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (!(file.isFile && "handshake did not complete" in file.readText()) && System.nanoTime() < deadline) delay(50)
+        assertEquals(listOf("handshake did not complete"), file.readLines())
     }
 
     @Test fun `a closed log writes nothing more`() {
