@@ -44,6 +44,12 @@
     <string name="feed_kind_comics">Comics</string>
     <string name="feed_kind_music">Music</string>
     <string name="feed_kind_label">Feed type</string>
+    <string name="music_shelf_new_releases">New releases</string>
+    <string name="music_shelf_continue_listening">Continue listening</string>
+    <string name="music_shelf_more_from_artists">More from artists you listen to</string>
+    <string name="music_shelf_see_all">See all</string>
+    <string name="music_shelf_see_all_named">See all in %1$s</string>
+    <string name="music_shelf_back">All shelves</string>
     <string name="comics_continue_short">Continue · %1$s</string>
     <string name="comics_continue_spoken_chapter">Continue from chapter %1$s</string>
     <string name="comics_continue_spoken_volume">Continue from volume %1$d, chapter %2$s</string>

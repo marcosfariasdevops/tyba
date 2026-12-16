@@ -28,6 +28,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import io.github.takahirom.roborazzi.captureRoboImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
@@ -43,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_comics
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_list
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
@@ -124,7 +126,8 @@ class ScreenshotTest {
     private fun shot(width: Width, dark: Boolean, name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit = {}) {
         val thumbs = Thumbs(File(work, "thumbs"))
         val showcase = Showcase(thumbs, now = NOW)
-        val fixture = testFixture(testDatabase()) { d, _ -> TestGraph(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
+        val db = testDatabase()
+        val fixture = testFixture(db) { d, _ -> TestGraph(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
         runBlocking {
             fixture.seed(showcase.subscriptions + showcase.feed + showcase.playlists + showcase.history)
             seedMore(fixture.graph, thumbs)
@@ -169,6 +172,12 @@ class ScreenshotTest {
         chapters.filter { it.entry?.number?.let { n -> n <= 1 + (it.creatorId.last() - '1') } == true }.forEach { graph.history.recordProgress(it.toPlayItem(), 24, 24, live = false) }
     }
 
+    // why: the showcase's music items carry no release kind, so this shot gives them one (the other screens keep the showcase as it is)
+    private suspend fun seedMusic(graph: TestGraph, thumbs: Thumbs) {
+        val kinds = listOf(ReleaseKind.ALBUM, ReleaseKind.SINGLE, ReleaseKind.TRACK, ReleaseKind.EP)
+        graph.db.feed().upsertAll(Showcase(thumbs, now = NOW).items.filter { it.type == ContentType.MUSIC }.mapIndexed { n, it -> it.copy(releaseKind = kinds[n % kinds.size]) })
+    }
+
     @Test fun feed() = every("feed")
 
     @Test fun feedComics() = every("feed-comics", seedMore = ::seedComics) { open(s(Res.string.feed_kind_comics), description = true) }
@@ -181,6 +190,8 @@ class ScreenshotTest {
         onAllNodes(isRoot()).onLast().performMouseInput { click(Offset(2f, 2f)) }
         waitForIdle()
     }
+
+    @Test fun feedMusic() = every("feed-music", seedMore = ::seedMusic) { open(s(Res.string.feed_kind_music), description = true) }
 
     @Test fun library() = every("library") { open(s(Res.string.nav_library)) }
 
