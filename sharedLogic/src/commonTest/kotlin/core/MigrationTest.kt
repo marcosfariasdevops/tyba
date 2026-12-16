@@ -6,6 +6,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
@@ -29,7 +30,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeenDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylistId

@@ -29,6 +29,9 @@ class SourceCallsTextTest {
             const n = Number(store.get("n") ?? 0) + 1;
             store.set("n", String(n));
             return { title: itemId + "|" + language + "|" + n, description: "D" + n };
+          },
+          async posts(id, cursor) {
+            return { items: [{ id: "p", url: "https://example.org/p", video: { id: "v", type: "video", title: "Translated", url: "https://example.org/v", originalTitle: "Original", originalLanguage: "pt-BR", textLanguage: "en" } }] };
           }
         };
     """
@@ -70,5 +73,24 @@ class SourceCallsTextTest {
 
         assertNull(l.sourceCalls.localizedText("a.ext", "v", "fr"))
         assertNull(l.db.textVariants().get("a.ext", "v", "fr"))
+    }
+
+    @Test fun forEachOfSourcePreparesTheRuntimeSoItsItemsAreChosen() = runBlocking<Unit> {
+        val l = graph()
+        val titles = mutableListOf<String>()
+        var outcome: CallOutcome? = null
+        l.sourceCalls.forEachOfSource("a.ext", listOf("q"), onOutcome = { _, o -> outcome = o }) { rt, query ->
+            titles += rt.search(query).items.map { it.title }
+        }
+        assertEquals(CallOutcome.Ok, outcome)
+        assertEquals(listOf("Original", "Other translated"), titles)
+    }
+
+    @Test fun postsRunTheirEmbeddedItemThroughTheHook() = runBlocking<Unit> {
+        val l = graph()
+        val post = l.sourceCalls.callSource("a.ext") { it.posts("c") }.items.single()
+        assertEquals("Original", post.video?.title)
+        assertEquals("Original", l.db.textVariants().get("a.ext", "v", "pt-BR")?.title)
+        assertEquals("Translated", l.db.textVariants().get("a.ext", "v", "en")?.title)
     }
 }

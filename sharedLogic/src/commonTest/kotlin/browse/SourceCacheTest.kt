@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CACHE_KEEP_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
@@ -15,7 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUBTITLES_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isFresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.lruMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneCaches
@@ -88,7 +88,7 @@ class SourceCacheTest {
                 setLastModified(now)
             }
             l.sourceCalls.write(CacheEntry.channelHeader("s", "new"), Creator("new", "N", "u"))
-            pruneCaches(l.db.channelCache(), l.cacheDir, l.ioDispatcher, l.clock())
+            pruneCaches(l.db.channelCache(), l.db.textVariants(), l.cacheDir, l.ioDispatcher, l.clock())
             assertNull(l.db.channelCache().get("s", "old", "creator"))
             assertNotNull(l.db.channelCache().get("s", "new", "creator"))
             assertFalse(oldFile.exists())
