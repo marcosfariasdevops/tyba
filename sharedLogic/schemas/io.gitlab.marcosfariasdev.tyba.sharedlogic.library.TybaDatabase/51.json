@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 51,
-    "identityHash": "5414d7d9ed97d1589de5844c7706dae6",
+    "identityHash": "c03ceb03ca27db92df558d42559d1f1c",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -512,16 +512,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_feed_items_source_creatorId",
-            "unique": false,
-            "columnNames": [
-              "source",
-              "creatorId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_feed_items_source_creatorId` ON `${TABLE_NAME}` (`source`, `creatorId`)"
-          },
           {
             "name": "index_feed_items_source_creatorId_type",
             "unique": false,
@@ -3208,7 +3198,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5414d7d9ed97d1589de5844c7706dae6')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c03ceb03ca27db92df558d42559d1f1c')"
     ]
   }
 }
