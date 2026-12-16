@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
@@ -13,6 +14,14 @@ import kotlinx.coroutines.flow.StateFlow
 /** The source call behind [TitleLanguagesUseCase.text] (a fake in tests, [SourceCalls] in the app). */
 internal fun interface LocalizedTextFetcher {
     suspend fun fetch(source: String, itemId: String, language: String): LocalizedText?
+}
+
+/**
+ * The series text call behind [TitleLanguagesUseCase.text] for a series' More languages (a fake in tests,
+ * [SourceCalls.localizedSeriesText] in the app).
+ */
+internal fun interface SeriesLocalizedTextFetcher {
+    suspend fun fetch(source: String, seriesId: String, language: String): LocalizedText?
 }
 
 /** The cached variants behind [TitleLanguagesUseCase.cardMenu] (a fake in tests, [SourceCalls] in the app). */
@@ -45,6 +54,48 @@ internal data class TitleLanguageState(
 /** The key a title language pick is stored under for [source] and [itemId]. */
 internal fun titleLanguageKey(source: String, itemId: String): String = "$source\u0000$itemId"
 
+private const val SERIES_TITLE_LANGUAGE_PREFIX = "series:"
+
+/** The id a series' title language state is keyed under, so it never collides with an item with the same id (ADR 0026). */
+internal fun seriesTitleLanguageId(seriesId: String): String = "$SERIES_TITLE_LANGUAGE_PREFIX$seriesId"
+
+/**
+ * The text fields a title language chip cycles and translates (ADR 0026): [title] and [description] as sent, the [originalTitle] and
+ * [originalDescription] as the creator wrote them, their [originalLanguage], the tag the sent text is in ([textLanguage]) and the
+ * [textLanguages] the source can translate it into.
+ */
+internal data class TitleLanguageInput(
+    val title: String,
+    val description: String?,
+    val originalTitle: String?,
+    val originalDescription: String?,
+    val originalLanguage: String?,
+    val textLanguage: String?,
+    val textLanguages: List<String>,
+)
+
+/** The [TitleLanguageInput] of an item and its [detail], or null item fields when [item] is null. */
+internal fun Item.titleLanguageInput(detail: Detail?): TitleLanguageInput = TitleLanguageInput(
+    title = title,
+    description = detail?.description,
+    originalTitle = originalTitle,
+    originalDescription = detail?.originalDescription,
+    originalLanguage = originalLanguage,
+    textLanguage = textLanguage,
+    textLanguages = detail?.textLanguages.orEmpty(),
+)
+
+/** The [TitleLanguageInput] of a series header. */
+internal fun Series.titleLanguageInput(): TitleLanguageInput = TitleLanguageInput(
+    title = title,
+    description = description,
+    originalTitle = originalTitle,
+    originalDescription = originalDescription,
+    originalLanguage = originalLanguage,
+    textLanguage = textLanguage,
+    textLanguages = textLanguages,
+)
+
 /** The primary language subtag of [tag] (docs/library.md), or empty when [tag] has none. */
 internal fun primaryLanguageTag(tag: String?): String = tag?.trim()?.replace('_', '-')?.substringBefore('-')?.lowercase().orEmpty()
 
@@ -62,16 +113,16 @@ internal fun sameLanguage(a: String?, b: String?): Boolean {
 internal class TitleLanguagesUseCase(
     private val fetcher: LocalizedTextFetcher,
     private val cachedVariants: CachedVariantsFetcher? = null,
+    private val seriesFetcher: SeriesLocalizedTextFetcher? = null,
 ) {
     internal constructor(calls: SourceCalls) : this(
         LocalizedTextFetcher { source, itemId, language -> calls.localizedText(source, itemId, language) },
         CachedVariantsFetcher { source, itemId -> calls.cachedVariants(source, itemId) },
+        SeriesLocalizedTextFetcher { source, seriesId, language -> calls.localizedSeriesText(source, seriesId, language) },
     )
 
-    private data class Entry(val item: Item, val detail: Detail?)
-
     // why: these maps grow for the session and are touched from the main thread only (composition and viewModelScope); no lock
-    private val entries = mutableMapOf<String, Entry>()
+    private val entries = mutableMapOf<String, TitleLanguageInput>()
     private val known = mutableMapOf<String, MutableSet<String>>()
     private val originalLanguages = mutableMapOf<String, String>()
     private val picks = mutableMapOf<String, MutableStateFlow<String?>>()
@@ -86,49 +137,55 @@ internal class TitleLanguagesUseCase(
      * The languages [item]'s detail page cycles through, in order and deduplicated by primary subtag: the [kept] languages with a known text
      * (from [item], [detail] or the variant cache), then [Item.originalLanguage], then [Item.textLanguage].
      */
-    fun choices(source: String, item: Item, detail: Detail?, kept: List<String>): List<String> {
-        val key = titleLanguageKey(source, item.id)
-        entries[key] = Entry(item, detail)
-        item.originalLanguage?.takeIf { it.isNotBlank() }?.let { originalLanguages[key] = it }
+    fun choices(source: String, item: Item, detail: Detail?, kept: List<String>): List<String> = choices(source, item.id, item.titleLanguageInput(detail), kept)
+
+    /**
+     * The languages a series' header cycles through, in order and deduplicated by primary subtag; keyed apart from items with the
+     * same id.
+     */
+    fun choices(source: String, series: Series, kept: List<String>): List<String> = choices(source, seriesTitleLanguageId(series.id), series.titleLanguageInput(), kept)
+
+    internal fun choices(source: String, itemId: String, input: TitleLanguageInput, kept: List<String>): List<String> {
+        val key = titleLanguageKey(source, itemId)
+        entries[key] = input
+        input.originalLanguage?.takeIf { it.isNotBlank() }?.let { originalLanguages[key] = it }
         val cached = known[key].orEmpty()
         val knownTags = buildSet {
-            item.textLanguage?.takeIf { it.isNotBlank() }?.let(::add)
-            if (item.originalTitle != null || detail?.originalDescription != null) item.originalLanguage?.takeIf { it.isNotBlank() }?.let(::add)
+            input.textLanguage?.takeIf { it.isNotBlank() }?.let(::add)
+            if (input.originalTitle != null || input.originalDescription != null) input.originalLanguage?.takeIf { it.isNotBlank() }?.let(::add)
             addAll(cached)
         }
         val ordered = buildList {
             for (tag in kept) {
                 if (tag.isNotBlank() && knownTags.any { sameLanguage(it, tag) }) add(tag)
             }
-            item.originalLanguage?.takeIf { it.isNotBlank() }?.let(::add)
-            item.textLanguage?.takeIf { it.isNotBlank() }?.let(::add)
+            input.originalLanguage?.takeIf { it.isNotBlank() }?.let(::add)
+            input.textLanguage?.takeIf { it.isNotBlank() }?.let(::add)
         }
         return ordered.distinctBy(::primaryLanguageTag)
     }
 
     /**
-     * [itemId]'s text in [language]: the original fields when [language] matches [Item.originalLanguage], the sent text when it matches
-     * [Item.textLanguage], otherwise the source's [SourceCalls.localizedText] (cache first). Null when the language has no text; a fetched
-     * variant is known for [choices].
+     * [itemId]'s text in [language]: the original fields when [language] matches [TitleLanguageInput.originalLanguage], the sent text
+     * when it matches [TitleLanguageInput.textLanguage], otherwise the source's call (cache first) — [SourceCalls.localizedText] for an
+     * item, [SourceCalls.localizedSeriesText] for a series. Null when the language has no text; a fetched variant is known for [choices].
      */
     suspend fun text(source: String, itemId: String, language: String): LocalizedText? {
         val key = titleLanguageKey(source, itemId)
-        val entry = entries[key]
-        val item = entry?.item
-        if (item != null && sameLanguage(language, item.originalLanguage)) {
-            val originalDescription = entry.detail?.originalDescription
-            if (item.originalTitle != null || originalDescription != null) {
-                val original = LocalizedText(item.originalTitle ?: item.title, originalDescription ?: entry.detail?.description)
+        val input = entries[key]
+        if (input != null && sameLanguage(language, input.originalLanguage)) {
+            if (input.originalTitle != null || input.originalDescription != null) {
+                val original = LocalizedText(input.originalTitle ?: input.title, input.originalDescription ?: input.description)
                 rememberKnown(key, language)
                 return original
             }
         }
-        if (item != null && sameLanguageTag(language, item.textLanguage)) {
-            val sent = LocalizedText(item.title, entry.detail?.description)
+        if (input != null && sameLanguageTag(language, input.textLanguage)) {
+            val sent = LocalizedText(input.title, input.description)
             rememberKnown(key, language)
             return sent
         }
-        val result = fetcher.fetch(source, itemId, language)
+        val result = fetch(source, itemId, language)
         if (result != null) rememberKnown(key, language)
         return result
     }
@@ -240,7 +297,7 @@ internal class TitleLanguagesUseCase(
         val itemKey = titleLanguageKey(item.source, item.itemId)
         val picked = picked(itemKey).value
         val shownTitle = pickedTitle(itemKey).value ?: item.title
-        val hint = originalLanguages[itemKey] ?: entries[itemKey]?.item?.originalLanguage?.takeIf { it.isNotBlank() } ?: return null
+        val hint = originalLanguages[itemKey] ?: entries[itemKey]?.originalLanguage?.takeIf { it.isNotBlank() } ?: return null
         val cached = fetch.fetch(item.source, item.itemId)
         if (cached.isEmpty()) return null
         val original = cached.firstOrNull { sameLanguage(it.language, hint) } ?: return null
@@ -265,6 +322,15 @@ internal class TitleLanguagesUseCase(
     }
 
     private fun stateFlow(key: String): MutableStateFlow<TitleLanguageState> = states.getOrPut(key) { MutableStateFlow(TitleLanguageState()) }
+
+    private suspend fun fetch(source: String, itemId: String, language: String): LocalizedText? {
+        val series = seriesFetcher
+        return if (series != null && itemId.startsWith(SERIES_TITLE_LANGUAGE_PREFIX)) {
+            series.fetch(source, itemId.removePrefix(SERIES_TITLE_LANGUAGE_PREFIX), language)
+        } else {
+            fetcher.fetch(source, itemId, language)
+        }
+    }
 
     private fun sameLanguageTag(a: String?, b: String?): Boolean = a != null && b != null && a.trim().replace('_', '-').equals(b.trim().replace('_', '-'), ignoreCase = true)
 

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
@@ -71,6 +72,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -98,6 +100,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -137,6 +140,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
@@ -152,6 +156,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguageChipState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
@@ -186,6 +192,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.title_language_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_anilist
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_anilist
@@ -241,7 +248,13 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
         if (hash == route.seriesId) viewModel.bookImported() else nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title))
     }
 
+    val keptStored by viewModel.keptLanguages.collectAsStateWithLifecycle()
+    val kept = keptLanguagesFor(keptStored, Locale.current.toLanguageTag())
     val series = info?.series
+    val titleLanguage = rememberTitleLanguage(viewModel.titleLanguages, route.source, series, kept)
+    val chipState = rememberTitleLanguageChipState()
+    val shownTitle = titleLanguage.text?.title ?: series?.title ?: route.title.orEmpty()
+    val shownDescription = titleLanguage.text?.description?.takeIf { it.isNotBlank() } ?: series?.description
     val scale = settings.scale
     val items = SeriesItemsUi(state.items.statuses, viewModel.menu, viewModel::sfwOff, state.items.covers, viewModel::setOwnCover)
     val body = rememberSeriesBody(viewModel.sections, items, route.source, route.seriesId, info, state.reload, tracked?.type, selectable = true) { viewModel.settled() }
@@ -281,18 +294,32 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
         val compactPage = !paneSizeClass(width).atLeastMedium
         val seriesDensity = settings.density
         val scroll = rememberBarScroll(BarKind.Small)
+        val workLanguageAction = series?.takeIf { it.languages.size >= 2 }
+        val bellAction = sub?.takeIf { followed }
+        // why: the chip's More languages button and the bar's other actions need room beside the title; without it, More languages moves to the overflow
+        val actionSlots = 2 + (if (workLanguageAction != null) 1 else 0) + (if (!body.shelved) 1 else 0) + (if (bellAction != null) 1 else 0)
+        val chipMoreInline = width >= (48 * (actionSlots + 1) + 120).dp
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
             if (shelfState != null && shelfState.selected.isNotEmpty()) {
                 ChapterSelectionBar(body.words, shelfState.selectedEntries, { body.shelf?.clearSelection() }) { volumeDialog = VolumeDialog.Move }
             } else {
-                AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
-                    series?.takeIf { it.languages.size >= 2 }?.let { s ->
+                AppBar(shownTitle, onBack = onBack, scroll = scroll) {
+                    if (titleLanguage.visible) {
+                        TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm), chipState, showMoreButton = chipMoreInline)
+                    }
+                    workLanguageAction?.let { s ->
                         WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
                     }
                     if (!body.shelved) ViewAction(LayoutScreen.SERIES, seriesDensity, width, viewModel::setDensity)
-                    sub?.takeIf { followed }?.let { s -> NotifyBellAction(s.notify, viewModel::setNotify) }
+                    bellAction?.let { s -> NotifyBellAction(s.notify, viewModel::setNotify) }
                     OverflowAction { close ->
+                        if (titleLanguage.visible && titleLanguage.moreLanguages.isNotEmpty() && !chipMoreInline) {
+                            OverflowItem(stringResource(Res.string.title_language_more), Icons.Default.Translate) {
+                                close()
+                                chipState.pickerOpen = true
+                            }
+                        }
                         if (isLocal && hasCopy) {
                             OverflowItem(stringResource(Res.string.local_remove), Icons.Default.Delete, enabled = series != null) {
                                 close()
@@ -383,7 +410,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                         if (body.shelved) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { viewModel.show(SeriesDialog.DOWNLOAD) }, HeaderButtonStyle.TONAL, enabled = series != null)
                     }
                     TagChips(seriesTags, state.browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
-                    series?.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay, startExpanded = beside) }
+                    shownDescription?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay, startExpanded = beside) }
                     info?.error?.let { Text(stringResource(Res.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 }
             }
