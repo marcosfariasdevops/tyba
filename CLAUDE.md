@@ -43,4 +43,6 @@ These enforce rules instead of relying on this file. A denial is the rule workin
 
 - `.claude/hooks/gradle-guard.sh`: denies the local Gradle runs `AGENTS.md` forbids; compile tasks through `tyba-gradle` pass.
 - `.claude/hooks/agent-guard.sh`: holds the `Explore`, `reviewer` (each tier), `test-writer` and `implementer` agents to their roles.
+- `.claude/hooks/agent-stop.sh`: sends a `reviewer`, `test-writer` or `implementer` agent back once when it stops before posting its review or reading its CI run with `scripts/dev/ci.sh`.
+- `.claude/settings.json` sets `CLAUDE_CODE_SUBAGENT_MODEL=sonnet`: an agent with no model of its own and no `model` in the call runs on sonnet.
 - `.claude/hooks/session-start.sh`: lists merged branches and worktrees left on disk at the start of a session.
