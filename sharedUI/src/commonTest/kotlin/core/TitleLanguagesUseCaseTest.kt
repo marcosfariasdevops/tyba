@@ -172,4 +172,18 @@ class TitleLanguagesUseCaseTest {
         assertNull(useCase.state(key).value.pick)
         assertNull(useCase.pickedTitle(key).value)
     }
+
+    @Test fun aFailedCardPickWithNoPickLeftDropsTheEarlierText() = runTest {
+        val useCase = TitleLanguagesUseCase({ _, _, language -> if (language == "de") LocalizedText("T-de", "D-de") else null })
+        val base = item()
+        useCase.choices("s", base, detail(base), listOf("en"))
+        val key = titleLanguageKey("s", "v")
+        useCase.select(key, "de")
+        useCase.pickTitle(key, "fr", "Titre")
+        useCase.select(key, "fr")
+        val state = useCase.state(key).value
+        assertNull(state.pick)
+        assertNull(state.text)
+        assertNull(state.loadedLanguage)
+    }
 }

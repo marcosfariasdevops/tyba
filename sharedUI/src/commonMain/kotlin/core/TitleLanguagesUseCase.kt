@@ -162,7 +162,8 @@ internal class TitleLanguagesUseCase(
 
     /**
      * Picks [language] for [key] and loads its text into [state], keeping the old text while a variant loads or when the language has
-     * none. A null answer sets [TitleLanguageState.failure] to [language] and restores the pick before it, leaving the text unchanged. A
+     * none. A null answer sets [TitleLanguageState.failure] to [language] and restores the pick before it, leaving the text unchanged; with no pick
+     * left it drops the loaded text, so the page shows the item's own. A
      * pick whose text is not loaded yet (a card's [pickTitle]) loads it.
      */
     suspend fun select(key: String, language: String) {
@@ -196,7 +197,12 @@ internal class TitleLanguagesUseCase(
             titles.getOrPut(key) { MutableStateFlow(null) }.value = result.title
         } else {
             val back = fallback?.takeIf { !it.equals(language, ignoreCase = true) }
-            flow.value = flow.value.copy(pick = back, failure = language)
+            // why: with no pick left the page shows the item's own text, so an earlier variant's text must not stay beside the host's chip
+            flow.value = if (back == null) {
+                flow.value.copy(pick = null, failure = language, text = null, loadedLanguage = null)
+            } else {
+                flow.value.copy(pick = back, failure = language)
+            }
             picks.getOrPut(key) { MutableStateFlow(null) }.value = back
             // why: with no pick left the card goes back to the item's own title, in step with the page
             if (back == null) titles.getOrPut(key) { MutableStateFlow(null) }.value = null
