@@ -128,7 +128,6 @@ private interface Crypt32 : Library {
     @Throws(LastErrorException::class)
     fun CryptProtectData(dataIn: DataBlob, description: Pointer?, entropy: DataBlob, reserved: Pointer?, prompt: Pointer?, flags: Int, dataOut: DataBlob): Boolean
 
-    @Throws(LastErrorException::class)
     fun CryptUnprotectData(dataIn: DataBlob, description: Pointer?, entropy: DataBlob, reserved: Pointer?, prompt: Pointer?, flags: Int, dataOut: DataBlob): Boolean
 }
 
@@ -164,10 +163,8 @@ private object WindowsDpapi : Dpapi {
             crypt32.CryptUnprotectData(DataBlob(blob), null, DataBlob(entropy), null, null, CRYPTPROTECT_UI_FORBIDDEN, out)
         } catch (e: UnsatisfiedLinkError) {
             throw SecretVaultException("DPAPI is not available", e)
-        } catch (e: LastErrorException) {
-            // why: a blob that does not open (other user or profile, damaged) fails with an error code; that is "key lost", not "no store"
-            return null
         }
+        // why: a blob that does not open (other user or profile, damaged) returns false; that is "key lost", not "no store"
         return if (ok) take(out) else null
     }
 
