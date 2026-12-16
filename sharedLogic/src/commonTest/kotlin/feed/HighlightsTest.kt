@@ -74,16 +74,16 @@ class HighlightsTest {
     }
 
     @Test fun noDrownedSubscriptionsMakeNoGroups() {
-        assertTrue(highlightGroups(emptyList()).isEmpty())
+        assertTrue(highlightGroups(emptyList(), nowMillis = 0).isEmpty())
     }
 
     @Test fun aKindWithoutEntriesHasNoGroup() {
-        val groups = highlightGroups(listOf(work("a", ContentType.PODCAST), work("b", ContentType.COMIC, SubscriptionKind.SERIES)))
+        val groups = highlightGroups(listOf(work("a", ContentType.PODCAST), work("b", ContentType.COMIC, SubscriptionKind.SERIES)), nowMillis = 0)
         assertEquals(listOf(HighlightKind.COMICS, HighlightKind.PODCASTS), groups.map { it.kind })
     }
 
     @Test fun aSubscriptionWithNothingUnseenHasNoEntry() {
-        assertTrue(highlightGroups(listOf(work("a", ContentType.PODCAST, items = 0))).isEmpty())
+        assertTrue(highlightGroups(listOf(work("a", ContentType.PODCAST, items = 0)), nowMillis = 0).isEmpty())
     }
 
     @Test fun groupsComeInDisplayOrder() {
@@ -96,17 +96,18 @@ class HighlightsTest {
                 work("pod", ContentType.PODCAST),
                 work("comics", ContentType.COMIC),
             ),
+            nowMillis = 0,
         )
-        assertEquals(HighlightKind.entries, groups.map { it.kind })
+        assertEquals(listOf(HighlightKind.SERIES, HighlightKind.COMICS, HighlightKind.MUSIC, HighlightKind.PODCASTS, HighlightKind.BOOKS, HighlightKind.VIDEOS), groups.map { it.kind })
     }
 
     @Test fun entriesComeNewestFirst() {
-        val group = highlightGroups(listOf(work("old", ContentType.PODCAST, newest = 10), work("new", ContentType.PODCAST, newest = 30), work("mid", ContentType.PODCAST, newest = 20))).single()
+        val group = highlightGroups(listOf(work("old", ContentType.PODCAST, newest = 10), work("new", ContentType.PODCAST, newest = 30), work("mid", ContentType.PODCAST, newest = 20)), nowMillis = 0).single()
         assertEquals(listOf("new", "mid", "old"), group.entries.map { it.key.creatorId })
     }
 
     @Test fun aGroupCountsItsWorksAndItems() {
-        val group = highlightGroups(listOf(work("a", ContentType.MUSIC, items = 3), work("b", ContentType.MUSIC, items = 4))).single()
+        val group = highlightGroups(listOf(work("a", ContentType.MUSIC, items = 3), work("b", ContentType.MUSIC, items = 4)), nowMillis = 0).single()
         assertEquals(2, group.works)
         assertEquals(7, group.items)
     }
@@ -120,6 +121,7 @@ class HighlightsTest {
                 work("d", ContentType.BOOK, newest = 2, cover = "d"),
                 work("e", ContentType.BOOK, newest = 1, cover = "e"),
             ),
+            nowMillis = 0,
         ).single()
         assertEquals(listOf("a", "c", "d"), group.covers)
         assertEquals(5, group.works)
@@ -132,6 +134,7 @@ class HighlightsTest {
                 work("avatar", ContentType.COMIC, newest = 2, avatar = "a2"),
                 work("none", ContentType.COMIC, newest = 1),
             ),
+            nowMillis = 0,
         ).single().entries
         assertEquals(listOf("t", "a2", null), entries.map { it.cover })
     }
@@ -211,7 +214,7 @@ class HighlightsTest {
     @Test fun aBlurredWorkGivesNoCoverNotEvenItsAvatarAndKeepsTheFlagForItsName() {
         val blurredWork = DrownedWork(sub("a", SubscriptionKind.SERIES, avatar = "avatar"), ContentType.COMIC, 2, 5, cover = null, blurred = true)
         val shownWork = DrownedWork(sub("b", SubscriptionKind.SERIES, avatar = "avatar-b"), ContentType.COMIC, 1, 4, cover = null)
-        val group = highlightGroups(listOf(blurredWork, shownWork)).single()
+        val group = highlightGroups(listOf(blurredWork, shownWork), nowMillis = 0).single()
         val byKey = group.entries.associateBy { it.key.creatorId }
         assertNull(byKey.getValue("a").cover)
         assertNull(byKey.getValue("a").avatar)
@@ -267,6 +270,27 @@ class HighlightsTest {
         )
         // why: c2 is newer but above the default age limit, so it is neither counted (1 item) nor the cover (c1.png)
         assertEquals(listOf("c1.png"), groups[0].covers)
+    }
+
+    @Test fun aWatchedNewestUploadKeepsTheSubscriptionActiveWithItsCadence() = runBlocking<Unit> {
+        val day = 24 * HOUR_MILLIS
+        val now = 100 * day
+        val l = testGraph(clock = { now })
+        l.db.subscriptions().upsert(Subscription("s", "hourly", "hourly", uploadGapMillis = HOUR_MILLIS))
+        l.db.subscriptions().upsert(Subscription("s", "weekly", "weekly", uploadGapMillis = 7 * day))
+        l.db.feed().upsertAll(
+            listOf(
+                item("hourly", "h1", ContentType.VIDEO, now),
+                item("weekly", "seen", ContentType.VIDEO, now - day),
+                item("weekly", "unseen", ContentType.VIDEO, now - 30 * day),
+            ),
+        )
+        l.db.history().upsert(HistoryEntry("s", "seen", ContentType.VIDEO, "seen", "https://x/seen", creatorId = "weekly", lastWatchedAtMillis = now - day, finished = true))
+        val entry = l.get<FeedHighlights>().highlights().first().single().entries.single()
+        assertFalse(entry.paused)
+        assertEquals(UploadFrequency.WEEKLY, entry.frequency)
+        assertEquals(1, entry.newItems)
+        assertEquals(now - 30 * day, entry.newestMillis)
     }
 
     @Test fun alsoNewGroupsOtherFamiliesAndRareMainFamilySubscriptionsWithUnseenItems() = runBlocking<Unit> {

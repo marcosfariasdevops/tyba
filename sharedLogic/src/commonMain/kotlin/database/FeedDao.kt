@@ -32,6 +32,9 @@ internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
 /** How many items of [type] one subscription holds in the feed, and the time of the newest, for the Automatic feed type (docs/library.md). */
 public data class SubscriptionTypeCount(val source: String, val creatorId: String, val type: ContentType, val items: Int, val newestMillis: Long)
 
+/** One subscription's newest upload time in the feed, watched or not. */
+public data class SubscriptionNewestUpload(val source: String, val creatorId: String, val newestMillis: Long)
+
 /** One known upload's publish time, for the upload cadence. */
 public data class PublishedAt(val source: String, val creatorId: String, val publishedAtMillis: Long)
 
@@ -198,6 +201,14 @@ public interface FeedDao {
         showLives: Boolean,
         showMembersOnly: Boolean,
     ): Flow<List<FeedItem>>
+
+    /** Each subscription's newest upload time, seen or not, among [members]; subscriptions with no feed items have no row. */
+    @Query(
+        "SELECT source, creatorId, MAX(COALESCE(publishedAtMillis, fetchedAtMillis)) AS newestMillis FROM feed_items " +
+            "WHERE source IN (:sources) AND creatorId IN (:creators) AND (source || char(31) || creatorId) IN (:members) " +
+            "GROUP BY source, creatorId",
+    )
+    public fun observeNewestUploads(members: List<String>, sources: List<String>, creators: List<String>): Flow<List<SubscriptionNewestUpload>>
 
     @Query("SELECT * FROM feed_items")
     public suspend fun list(): List<FeedItem>
