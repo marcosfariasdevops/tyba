@@ -5,17 +5,11 @@
 #        live.sh doctor <name>         is this instance ours, up, healthy, and which build is it?
 #        live.sh shot <name> <label>   screenshot of the active window to build/verify/live-<name>/<label>.png
 #        live.sh stop <name>           kills only the instance on this data dir, removes the data dir, keeps the screenshots
-#        live.sh install               builds this checkout into the user's Flatpak (REPLACES their installed Tyba: ask first)
 set -eu
 APP=io.gitlab.marcosfariasdev.tyba
 root="$(cd "$(dirname "$0")/../../../.." && pwd)"
-usage() { sed -n '4,8p' "$0" >&2; exit 2; }
+usage() { sed -n '4,7p' "$0" >&2; exit 2; }
 [ $# -ge 1 ] || usage
-if [ "$1" = install ]; then
-  cd "$root"
-  [ -f local.properties ] || export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"
-  exec flock /tmp/tyba-gradle.lock sh scripts/package/flatpak.sh --no-run
-fi
 [ $# -ge 2 ] || usage
 dir="$root/build/verify/live-$2"
 data="$dir/data"
