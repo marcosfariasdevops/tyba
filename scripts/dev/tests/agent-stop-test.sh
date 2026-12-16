@@ -36,8 +36,14 @@ expect "implementer is sent back without a CI run" held implementer "$t"
 jq -nc '{type: "assistant", message: {content: [{type: "tool_use", name: "REPL", input: {code: "await $`sh scripts/dev/ci.sh 12`"}}]}}' > "$t"
 expect "a command run from another tool counts" stops implementer "$t"
 
+transcript "$t" "rg -F 'gh pr review' .agents" "grep -n 'scripts/dev/ci.sh 12' AGENTS.md"
+expect "reviewer is sent back after only searching for the command" held reviewer "$t"
+expect "implementer is sent back after only searching for the command" held implementer "$t"
+transcript "$t" 'cd /x && sh /x/scripts/dev/ci.sh --full-log 12'
+expect "a CI run after cd counts" stops test-writer "$t"
+
 transcript "$t" 'ls'
 expect "read-only role always stops" stops read-only "$t"
 expect "missing transcript lets the agent stop" stops reviewer "$tmp/none.jsonl"
 
-exit "$failed"
+finish_tests
