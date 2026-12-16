@@ -11,6 +11,8 @@ public data class FeedFilter(
     val categories: Set<String> = emptySet(),
     /** Upload frequencies to keep, by the channel's stored gap ([uploadFrequency]). */
     val frequencies: Set<UploadFrequency> = emptySet(),
+    /** Only these subscriptions' items, with every other pick (and the group's members) still applying; empty keeps every subscription. */
+    val subscriptions: Set<SubKey> = emptySet(),
 )
 
 public fun Group.includes(source: String, member: Boolean): Boolean = (allChannels || member) && (sources.isEmpty() || source in sources)

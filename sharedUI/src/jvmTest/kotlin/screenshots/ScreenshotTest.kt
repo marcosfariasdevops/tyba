@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
@@ -123,7 +124,7 @@ class ScreenshotTest {
         check(same >= 8) { "the screen $what never stopped changing" }
     }
 
-    private fun shot(width: Width, dark: Boolean, name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit = {}) {
+    private fun shot(width: Width, dark: Boolean, name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, dp: Int = width.dp, steps: ComposeUiTest.() -> Unit = {}) {
         val thumbs = Thumbs(File(work, "thumbs"))
         val showcase = Showcase(thumbs, now = NOW)
         val db = testDatabase()
@@ -134,7 +135,7 @@ class ScreenshotTest {
             fixture.graph.prefs.set(ThemePalettePref, ThemePalette.TYBA)
             fixture.graph.prefs.set(ThemeModePref, if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
         }
-        runDesktopComposeUiTest(width.dp, width.height) {
+        runDesktopComposeUiTest(dp, width.height) {
             val graph: TestGraph = fixture.graph
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f)) {
@@ -151,7 +152,7 @@ class ScreenshotTest {
         runBlocking { fixture.close() }
     }
 
-    private fun every(name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit = {}) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, seedMore, steps) } }
+    private fun every(name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit = {}) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, seedMore, steps = steps) } }
 
     // why: the showcase feed holds no comics (its comics sit in History and Downloads), so these shots follow three series with a read and unread chapters each; the other screens keep the showcase as it is
     private suspend fun seedComics(graph: TestGraph, thumbs: Thumbs) {
@@ -192,6 +193,38 @@ class ScreenshotTest {
     }
 
     @Test fun feedMusic() = every("feed-music", seedMore = ::seedMusic) { open(s(Res.string.feed_kind_music), description = true) }
+
+    // why: the Feed's highlights row (docs/ui.md) needs drowned subscriptions, and the start-up round rewrites every upload gap from the items, so each channel
+    // here has items at the cadence its gap says: two hourly channels bury a weekly one, and a comic series is drowned by its volume alone
+    private suspend fun seedDrowned(graph: TestGraph, thumbs: Thumbs) {
+        val db = graph.db
+        val hour = 3_600_000L
+        val day = 24 * hour
+        fun item(creator: String, name: String, type: ContentType, n: Int, at: Long, thumb: String) = FeedItem("fake-tube", "$creator-$n", creator, name, type, "$name $n", "https://example.com/fake-tube/$creator/$n", thumb, publishedAtMillis = at, fetchedAtMillis = at)
+        db.subscriptions().insertIgnore(
+            listOf(
+                Subscription("fake-tube", "hl-busy-1", "Daily Build Log", addedAtMillis = NOW - 30 * day, lastRefreshMillis = NOW - hour, uploadGapMillis = hour),
+                Subscription("fake-tube", "hl-busy-2", "Hourly Shorts Digest", addedAtMillis = NOW - 30 * day, lastRefreshMillis = NOW - hour, uploadGapMillis = hour),
+                Subscription("fake-tube", "hl-weekly", "Weekly Workshop", addedAtMillis = NOW - 30 * day, lastRefreshMillis = NOW - hour, uploadGapMillis = 7 * day),
+                Subscription("fake-tube", "hl-comic", "Lantern Street", addedAtMillis = NOW - 30 * day, lastRefreshMillis = NOW - hour, uploadGapMillis = 30 * day, kind = SubscriptionKind.SERIES),
+            ),
+        )
+        db.feed().upsertAll(
+            (0 until 24).flatMap { h -> listOf(item("hl-busy-1", "Daily Build Log", ContentType.VIDEO, h, NOW - (h + 1) * hour, thumbs.thumb(h)), item("hl-busy-2", "Hourly Shorts Digest", ContentType.VIDEO, h, NOW - (h + 1) * hour, thumbs.thumb(h + 3))) } +
+                (0 until 4).map { k -> item("hl-weekly", "Weekly Workshop", ContentType.VIDEO, k, NOW - 2 * day - k * 7 * day, thumbs.thumb(k + 1)) } +
+                (0 until 3).map { k -> item("hl-comic", "Lantern Street", ContentType.COMIC, k, NOW - 3 * day - k * 30 * day, thumbs.thumb(k + 4)) },
+        )
+    }
+
+    @Test fun feedHighlights() = Width.entries.forEach { w ->
+        listOf(false, true).forEach { dark ->
+            // why: the medium shots are 840 dp wide, which is already the expanded width class, so the medium shot here is 700 dp, inside the medium class
+            shot(w, dark, "feed-highlights", ::seedDrowned, if (w == Width.MEDIUM) 700 else w.dp) {
+                // why: the row waits for the start-up round to end and for the unseen items to be read; the expanded window shows none
+                if (w != Width.EXPANDED) waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-highlights").fetchSemanticsNodes().isNotEmpty() }
+            }
+        }
+    }
 
     @Test fun library() = every("library") { open(s(Res.string.nav_library)) }
 

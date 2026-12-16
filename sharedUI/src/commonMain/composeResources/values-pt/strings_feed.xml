@@ -44,6 +44,22 @@
     <string name="feed_kind_comics">Quadrinhos</string>
     <string name="feed_kind_music">Música</string>
     <string name="feed_kind_label">Tipo de feed</string>
+    <string name="feed_highlights_label">Destaques</string>
+    <string name="feed_highlight_series">Séries</string>
+    <string name="feed_highlight_comics">Quadrinhos</string>
+    <string name="feed_highlight_books">Livros</string>
+    <string name="feed_highlight_podcasts">Podcasts</string>
+    <string name="feed_highlight_music">Música</string>
+    <string name="feed_highlight_rare_channels">Canais raros</string>
+    <plurals name="feed_highlight_works">
+        <item quantity="one">%1$d obra</item>
+        <item quantity="other">%1$d obras</item>
+    </plurals>
+    <plurals name="feed_highlight_new">
+        <item quantity="one">%1$d novo</item>
+        <item quantity="other">%1$d novos</item>
+    </plurals>
+    <string name="feed_highlight_counts">%1$s · %2$s</string>
     <string name="music_shelf_new_releases">Novos lançamentos</string>
     <string name="music_shelf_continue_listening">Continuar ouvindo</string>
     <string name="music_shelf_more_from_artists">Mais dos artistas que você ouve</string>
