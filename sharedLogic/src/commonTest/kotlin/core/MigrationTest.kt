@@ -561,6 +561,12 @@ class MigrationTest {
                 }
             }
             assertEquals(listOf("source", "creatorId", "type"), columns)
+            val old = db.useReaderConnection { c ->
+                c.usePrepared("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'index_feed_items_source_creatorId'") { st ->
+                    buildList { while (st.step()) add(st.getText(0)) }
+                }
+            }
+            assertEquals(emptyList(), old)
         } finally {
             db.close()
             file.delete()
