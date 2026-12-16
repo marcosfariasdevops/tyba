@@ -108,9 +108,7 @@ class FeedViewModelTest {
         ).also { made += it }
     }
 
-    // why: the screen tells the ViewModel whether a surface shows the highlight groups; a test says so unless it is about the surface being gone
-    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle(), highlights: FeedHighlights = graph.get<FeedHighlights>(), shown: Boolean = true): FeedViewModel = made(handle, highlights).also { vm ->
-        vm.showHighlights(shown)
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle(), highlights: FeedHighlights = graph.get<FeedHighlights>()): FeedViewModel = made(handle, highlights).also { vm ->
         backgroundScope.launch { vm.uiState.collect {} }
     }
 
@@ -271,24 +269,6 @@ class FeedViewModelTest {
         assertFalse(vm.uiState.first { it.highlight == null && it.items?.size == 3 }.narrowed)
     }
 
-    @Test fun aPickIsDroppedWhenNothingShowsTheGroupsAnyMore() = runTest {
-        seedDrowned()
-        val vm = viewModel()
-        vm.uiState.first { it.highlights.size == 2 }
-        vm.pickHighlight(HighlightKind.RARE_CHANNELS)
-        vm.uiState.first { it.highlight != null && it.items?.size == 1 }
-
-        vm.showHighlights(false)
-
-        val state = vm.uiState.first { it.highlight == null && it.items?.size == 3 }
-        assertFalse(state.narrowed)
-        assertTrue(state.highlights.isEmpty())
-
-        vm.showHighlights(true)
-
-        assertNull(vm.uiState.first { it.highlights.size == 2 }.highlight)
-    }
-
     @Test fun aPickIsDroppedWhenItsGroupLeavesTheHighlights() = runTest {
         seedDrowned()
         val vm = viewModel()
@@ -317,7 +297,7 @@ class FeedViewModelTest {
         assertEquals(listOf("Weekly upload"), state.items.orEmpty().map { it.title })
     }
 
-    @Test fun theHighlightsAreNotReadWhileNothingShowsThem() = runTest {
+    @Test fun theHighlightsAreNotReadUnderATypeFeed() = runTest {
         var reads = 0
         val counting = object : FeedHighlights {
             override fun highlights(): Flow<List<HighlightGroup>> = flow {
@@ -326,19 +306,18 @@ class FeedViewModelTest {
                 awaitCancellation()
             }
         }
-        val vm = viewModel(highlights = counting, shown = false)
-        vm.uiState.first { it.items != null }
+        follow("video", ContentType.VIDEO)
+        follow("music", ContentType.MUSIC)
+        graph.prefs.set(FeedKindPref, FeedKind.VIDEOS)
+        val vm = viewModel(highlights = counting)
+        vm.uiState.first { it.kind == FeedKind.VIDEOS && it.items != null }
         runCurrent()
         assertEquals(0, reads)
 
-        vm.showHighlights(true)
+        vm.setKind(FeedKind.DYNAMIC)
+        vm.uiState.first { it.kind == FeedKind.DYNAMIC }
         runCurrent()
         assertEquals(1, reads)
-
-        vm.showHighlights(false)
-        vm.showHighlights(true)
-        runCurrent()
-        assertEquals(2, reads)
     }
 
     @Test fun aTypeFeedHasNoHighlightsAndKeepsEveryItemOfItsType() = runTest {
