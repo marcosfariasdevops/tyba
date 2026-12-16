@@ -5,6 +5,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheWindow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
@@ -54,6 +55,7 @@ public class SourceCalls internal constructor(
         val key = normalizedSourceKey(source, sourceId)
         rt.onItems = { items -> pickItems(key, kept, items) }
         rt.onDetail = { detail -> pickDetail(key, kept, detail) }
+        rt.onSeries = { series -> pickSeries(key, kept, series) }
     }
 
     /**
@@ -200,6 +202,29 @@ public class SourceCalls internal constructor(
         return text
     }
 
+    /**
+     * The series' text in [language] (ADR 0026): the variant cache first, else the source's `localizedSeriesText`, stored when non-null. A
+     * null answer or a failure is never cached.
+     */
+    public suspend fun localizedSeriesText(source: String, seriesId: String, language: String): LocalizedText? {
+        val key = normalizedSourceKey(source, null)
+        val itemId = seriesVariantKey(seriesId)
+        val cached = runCatchingExceptions { variants.get(key, itemId, language) }.getOrElse { e ->
+            // why: a cache read must not fail the source call; the error log keeps the cause for the user to export
+            CrashReports.error("source-cache", e)
+            null
+        }
+        cached?.let { return LocalizedText(it.title, it.description) }
+        val (extensionId, sourceId) = parseSourceKey(source)
+        val text = runCatchingExceptions { callSourceOrNull(extensionId, sourceId) { it.localizedSeriesText(seriesId, language) } }.getOrElse { e ->
+            // why: a failed translation is a missing variant, not a crash, and is never cached
+            CrashReports.error("extension", e)
+            null
+        } ?: return null
+        seedPage(key, listOf(Seed(itemId, language, text.title, text.description)))
+        return text
+    }
+
     /** What this device knows about refreshing [source] ([SourceStats]), live. */
     public fun sourceStats(source: String): Flow<SourceStats> = prefs.pref(sourceStatsPref(source))
 
@@ -220,6 +245,22 @@ public class SourceCalls internal constructor(
         val chosen = chooseText(detail, kept)
         if (detail.related.isEmpty()) return chosen
         return chosen.copy(related = detail.related.map { chooseText(it, kept) })
+    }
+
+    private suspend fun pickSeries(source: String, kept: List<String>, series: Series): Series {
+        seedPage(source, seriesSeeds(series))
+        return chooseText(series, kept)
+    }
+
+    private fun seriesVariantKey(seriesId: String): String = "series:$seriesId"
+
+    private fun seriesSeeds(series: Series): List<Seed> = buildList {
+        val key = seriesVariantKey(series.id)
+        series.textLanguage?.takeIf { it.isNotBlank() }?.let { add(Seed(key, it, series.title, series.description)) }
+        val original = series.originalLanguage?.takeIf { it.isNotBlank() }
+        if (original != null && (series.originalTitle != null || series.originalDescription != null)) {
+            add(Seed(key, original, series.originalTitle, series.originalDescription))
+        }
     }
 
     private fun itemSeeds(item: Item): List<Seed> = buildList {
