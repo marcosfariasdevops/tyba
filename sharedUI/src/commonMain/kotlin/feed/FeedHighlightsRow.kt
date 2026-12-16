@@ -63,17 +63,18 @@ internal fun FeedHighlightsRow(groups: List<HighlightGroup>, picked: HighlightKi
     HorizontalUncontainedCarousel(
         state = rememberCarouselState { groups.size },
         itemWidth = CARD_WIDTH,
-        modifier = modifier.fillMaxWidth().testTag("feed-highlights").semantics { contentDescription = label },
-        itemSpacing = Spacing.sm,
-        contentPadding = PaddingValues(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
+        modifier = modifier.fillMaxWidth().padding(vertical = Spacing.xs).testTag("feed-highlights").semantics { contentDescription = label },
+        itemSpacing = 8.dp,
+        contentPadding = PaddingValues(horizontal = LocalGridMargin.current),
     ) { i ->
         val group = groups[i]
-        HighlightCard(group, group.kind == picked) { onPick(group.kind) }
+        // why: the carousel's own mask keeps every card's corners rounded as it scrolls under the edge, so the card is not clipped by hand
+        HighlightCard(group, group.kind == picked, Modifier.maskClip(MaterialTheme.shapes.extraLarge)) { onPick(group.kind) }
     }
 }
 
 @Composable
-private fun HighlightCard(group: HighlightGroup, selected: Boolean, onClick: () -> Unit) {
+private fun HighlightCard(group: HighlightGroup, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val counts = stringResource(
         Res.string.feed_highlight_counts,
         pluralStringResource(Res.plurals.feed_highlight_works, group.works, group.works),
@@ -82,8 +83,8 @@ private fun HighlightCard(group: HighlightGroup, selected: Boolean, onClick: () 
     Surface(
         selected,
         onClick,
-        Modifier.width(CARD_WIDTH).testTag("feed-highlight-${group.kind}"),
-        shape = MaterialTheme.shapes.large,
+        modifier.width(CARD_WIDTH).testTag("feed-highlight-${group.kind}"),
+        shape = MaterialTheme.shapes.extraLarge,
         color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
     ) {
