@@ -198,6 +198,8 @@ internal class TitleLanguagesUseCase(
             val back = fallback?.takeIf { !it.equals(language, ignoreCase = true) }
             flow.value = flow.value.copy(pick = back, failure = language)
             picks.getOrPut(key) { MutableStateFlow(null) }.value = back
+            // why: with no pick left the card goes back to the item's own title, in step with the page
+            if (back == null) titles.getOrPut(key) { MutableStateFlow(null) }.value = null
         }
     }
 
@@ -218,7 +220,8 @@ internal class TitleLanguagesUseCase(
                 now.copy(pick = null, loading = false, text = null, failure = null, loadedLanguage = null)
             }
 
-            else -> now.copy(pick = language, failure = null)
+            // why: a load for another language still running would keep the spinner and block the page from loading this pick
+            else -> now.copy(pick = language, loading = false, failure = null)
         }
     }
 
