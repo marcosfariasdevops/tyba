@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUBTITLES_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isFresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.lruMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneCaches
@@ -96,6 +97,17 @@ class SourceCacheTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test fun pruneDropsTextVariantsPastTheKeepTime() = runBlocking<Unit> {
+        var now = CACHE_KEEP_MILLIS * 2
+        val l = testGraph(clock = { now })
+        l.db.textVariants().upsert(TextVariant("s", "old", "en", "Old", null, 1_000))
+        now += CACHE_KEEP_MILLIS + 1
+        l.db.textVariants().upsert(TextVariant("s", "new", "en", "New", null, now))
+        pruneCaches(l.db.channelCache(), l.db.textVariants(), l.cacheDir, l.ioDispatcher, l.clock())
+        assertNull(l.db.textVariants().get("s", "old", "en"))
+        assertNotNull(l.db.textVariants().get("s", "new", "en"))
     }
 
     @Test fun lruMapKeepsTheEntriesUsedLast() {

@@ -65,6 +65,30 @@ class TitlesReloadTest {
         assertEquals(500L, dao.get("y.ext", "other")?.lastRefreshMillis)
     }
 
+    @Test fun aKeptListChangeOrAReorderCountsAsAChange() = runBlocking<Unit> {
+        var now = 1_000L
+        val l = testGraph(clock = { now })
+        l.titles.noteLanguage("x.ext", "en|pt-BR,ja")
+        now = 2_000
+        l.titles.noteLanguage("x.ext", "en|ja,pt-BR")
+        assertEquals("en|ja,pt-BR", l.prefs.prefValue(titlesSeenLanguagePref("x.ext")))
+        assertEquals(2_000L, l.prefs.prefValue(titlesStaleBeforePref("x.ext")))
+        now = 3_000
+        l.titles.noteLanguage("x.ext", "en|ja,pt-BR")
+        assertEquals(2_000L, l.prefs.prefValue(titlesStaleBeforePref("x.ext")))
+        l.titles.noteLanguage("x.ext", "en|ja,pt-BR,en")
+        assertEquals(3_000L, l.prefs.prefValue(titlesStaleBeforePref("x.ext")))
+    }
+
+    @Test fun theOldSeenValueWithoutTheKeptListMarksOneReloadOnUpgrade() = runBlocking<Unit> {
+        var now = 1_000L
+        val l = testGraph(clock = { now })
+        l.prefs.set(titlesSeenLanguagePref("x.ext"), "en")
+        now = 2_000
+        l.titles.noteLanguage("x.ext", "en|pt-BR")
+        assertEquals(2_000L, l.prefs.prefValue(titlesStaleBeforePref("x.ext")))
+    }
+
     @Test fun aWorkRefreshedSinceTheChangeIsNotAskedAgain() = runBlocking<Unit> {
         val l = testGraph(now = 3_000)
         l.db.subscriptions().insertIgnore(listOf(Subscription("x.ext", "a", "A", lastRefreshMillis = 2_500)))
