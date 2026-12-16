@@ -64,8 +64,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -79,6 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipBarSkeleton
@@ -88,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CreatorAvatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
@@ -155,6 +159,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_content_types
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_audiobook
@@ -263,6 +268,29 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val sources = subs.orEmpty().map { it.source }.distinct()
 
     val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
+
+    // why: the day grid and a Music shelf's See all grid draw an item the same way
+    val feedEntry: @Composable (ItemRow, Long?, GridLayout) -> Unit = { item, publishedAtMillis, layout ->
+        val play = remember(item) { item.toPlayItem() }
+        val ui = remember(play, state.statuses) { state.statuses.of(play) }
+        val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
+        val creator = creatorLine(play, extras.copies)
+        val open = remember(play, onPlay) { { onPlay(play) } }
+        val creatorKey = item.creatorId?.let { item.source to it }
+        val avatar = remember(avatars[creatorKey]) { CreatorAvatar(avatars[creatorKey]) }
+        MediaEntry(
+            ui,
+            viewModel.menu,
+            open,
+            layout,
+            meta = metaLine(creator, publishedAtMillis),
+            compactMeta = creator,
+            actions = extras.actions,
+            source = extras.source,
+            creatorAvatar = avatar,
+            copies = extras.copies,
+        )
+    }
     val strip = remember(items, avatars) { stripChannels(items.orEmpty(), avatars) }
     val channelFilter = state.channel
     val margin = LocalShell.current.window.windowMargin
@@ -332,58 +360,52 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 val current = items
                 val layout = gridLayout(density, width)
                 val feedList = StoredList.Feed(filter.selection, state.limit, searched)
-                when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
-                    FeedView.LOADING ->
-                        MediaGrid(layout, margin = margin) { loadingSkeletons(layout) }
-
-                    FeedView.NO_SUBSCRIPTIONS ->
-                        EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
-
-                    FeedView.FILTERED_EMPTY -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
-                        if (searched.isNotEmpty()) {
-                            EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
-                        } else {
-                            EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { viewModel.select(FeedFilter()) })
-                        }
+                // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
+                val shelves = state.shelves.takeIf { state.kind == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty()
+                val open = shelves.firstOrNull { it.shelf == state.shelf }
+                BackHandler(enabled = open != null) { viewModel.openShelf(null) }
+                if (open != null) {
+                    MediaGrid(layout, gridState, margin) {
+                        sectionHeader("shelf/${open.shelf}", layout, trailing = { TextButton({ viewModel.openShelf(null) }, Modifier.testTag("music-back")) { Text(stringResource(Res.string.music_shelf_back)) } }) { stringResource(open.shelf.label) }
+                        items(open.items, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> feedEntry(item, (item as? FeedItem)?.publishedAtMillis, layout) }
                     }
+                } else if (shelves.isNotEmpty()) {
+                    MusicShelves(shelves, state.statuses, margin, onPlay, viewModel::openShelf)
+                } else {
+                    when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
+                        FeedView.LOADING ->
+                            MediaGrid(layout, margin = margin) { loadingSkeletons(layout) }
 
-                    FeedView.ALL_WATCHED ->
-                        EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { viewModel.hideWatched(false) })
+                        FeedView.NO_SUBSCRIPTIONS ->
+                            EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
 
-                    FeedView.NO_ITEMS -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
-                        EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
-                    }
-
-                    FeedView.ITEMS -> if (current != null) {
-                        val zone = remember { TimeZone.currentSystemDefault() }
-                        val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsState(remember(zone) { viewModel.today(zone) })
-                        val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
-                        val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
-                        MediaGrid(layout, gridState, margin) {
-                            days.forEach { (day, dayItems) ->
-                                sectionHeader("day/$day", layout) { dayLabel(day) }
-                                items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
-                                    val play = remember(item) { item.toPlayItem() }
-                                    val ui = remember(play, state.statuses) { state.statuses.of(play) }
-                                    val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
-                                    val creator = creatorLine(play, extras.copies)
-                                    val open = remember(play, onPlay) { { onPlay(play) } }
-                                    val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
-                                    MediaEntry(
-                                        ui,
-                                        viewModel.menu,
-                                        open,
-                                        layout,
-                                        meta = metaLine(creator, item.publishedAtMillis),
-                                        compactMeta = creator,
-                                        actions = extras.actions,
-                                        source = extras.source,
-                                        creatorAvatar = avatar,
-                                        copies = extras.copies,
-                                    )
-                                }
+                        FeedView.FILTERED_EMPTY -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
+                            if (searched.isNotEmpty()) {
+                                EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
+                            } else {
+                                EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { viewModel.select(FeedFilter()) })
                             }
-                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout)
+                        }
+
+                        FeedView.ALL_WATCHED ->
+                            EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { viewModel.hideWatched(false) })
+
+                        FeedView.NO_ITEMS -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
+                            EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
+                        }
+
+                        FeedView.ITEMS -> if (current != null) {
+                            val zone = remember { TimeZone.currentSystemDefault() }
+                            val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsState(remember(zone) { viewModel.today(zone) })
+                            val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
+                            val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                            MediaGrid(layout, gridState, margin) {
+                                days.forEach { (day, dayItems) ->
+                                    sectionHeader("day/$day", layout) { dayLabel(day) }
+                                    items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> feedEntry(item, item.publishedAtMillis, layout) }
+                                }
+                                pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout)
+                            }
                         }
                     }
                 }
