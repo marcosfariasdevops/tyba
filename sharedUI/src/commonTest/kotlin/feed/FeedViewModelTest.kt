@@ -554,12 +554,14 @@ class FeedViewModelTest : UiTest() {
         }
         val vm = viewModel()
 
-        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.highlights.isNotEmpty() && it.items?.size == 2 }
+        // why: the Comics feed lists the comic only; the video shows in Also new
+        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.highlights.isNotEmpty() && it.items?.size == 1 }
 
         assertEquals(FeedKind.AUTOMATIC, state.kind)
         assertEquals(FeedKind.COMICS, state.effective)
         assertTrue(state.alsoNew)
         assertEquals(listOf(HighlightKind.COMICS, HighlightKind.VIDEOS), state.highlights.map { it.kind })
+        assertEquals(listOf("c1"), state.items?.map { it.itemId })
     }
 
     @Test fun aSavedHighlightPickSurvivesTheFirstResolution() = runTest {

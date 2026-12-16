@@ -260,12 +260,13 @@ class HighlightsTest {
         val groups = l.get<FeedHighlights>().highlights().first()
         assertEquals(listOf(HighlightKind.COMICS, HighlightKind.VIDEOS), groups.map { it.kind })
         assertEquals(
-            listOf(HighlightEntry(SubKey("s", "series"), "series", "c1.png", 1, 300, frequency = UploadFrequency.RARELY, paused = true)),
+            // why: the test clock (1 000 000 ms) is well within three gaps of any upload here, so nothing is paused
+            listOf(HighlightEntry(SubKey("s", "series"), "series", "c1.png", 1, 300, frequency = UploadFrequency.RARELY)),
             groups[0].entries,
         )
         // why: the newest unseen item is w1 once w2 is watched, so the cover is its thumbnail and its avatar stays distinct
         assertEquals(
-            listOf(HighlightEntry(SubKey("s", "weekly"), "weekly", "w1.png", 1, 100, frequency = UploadFrequency.WEEKLY, paused = true, avatar = "weekly-avatar")),
+            listOf(HighlightEntry(SubKey("s", "weekly"), "weekly", "w1.png", 1, 100, frequency = UploadFrequency.WEEKLY, avatar = "weekly-avatar")),
             groups[1].entries,
         )
         // why: c2 is newer but above the default age limit, so it is neither counted (1 item) nor the cover (c1.png)
@@ -300,12 +301,15 @@ class HighlightsTest {
         subs.upsert(Subscription("s", "comic-weekly", "Comic weekly", uploadGapMillis = 2 * DAY_MILLIS, family = "COMIC"))
         subs.upsert(Subscription("s", "video", "Video", uploadGapMillis = HOUR_MILLIS, family = "VIDEO"))
         subs.upsert(Subscription("s", "pod", "Pod", uploadGapMillis = 50 * DAY_MILLIS, family = "PODCAST"))
+        // why: a main-family subscription with no known gap yet is not Rarely, so it stays in the main feed
+        subs.upsert(Subscription("s", "comic-new", "Comic new", family = "COMIC"))
         l.db.feed().upsertAll(
             listOf(
                 item("comic-rare", "c1", ContentType.COMIC, 10),
                 item("comic-weekly", "c2", ContentType.COMIC, 20),
                 item("video", "v1", ContentType.VIDEO, 30),
                 item("pod", "p1", ContentType.PODCAST, 40),
+                item("comic-new", "c3", ContentType.COMIC, 50),
             ),
         )
         val groups = l.get<FeedHighlights>().alsoNew(FeedKind.COMICS).first()
@@ -331,6 +335,6 @@ class HighlightsTest {
         l.prefs.set(HideShortsPref, true)
         l.prefs.set(HideLivesPref, true)
         val entry = l.get<FeedHighlights>().highlights().first().single().entries.single()
-        assertEquals(HighlightEntry(SubKey("s", "weekly"), "weekly", null, 1, 100, frequency = UploadFrequency.WEEKLY, paused = true), entry)
+        assertEquals(HighlightEntry(SubKey("s", "weekly"), "weekly", null, 1, 100, frequency = UploadFrequency.WEEKLY), entry)
     }
 }

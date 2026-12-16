@@ -146,8 +146,8 @@ class FeedHighlightsTest : UiTest() {
         onNodeWithTag("feed-highlights").assertDoesNotExist()
         onNodeWithTag("feed-highlight-section-VIDEOS").assertTextEquals("Videos", "1 work · 1 new")
         onNodeWithTag("feed-highlight-section-PODCASTS").assertTextEquals("Podcasts", "1 work · 1 new")
-        onNodeWithTag("feed-highlight-work-rss-weekly").assertTextEquals("Weekly", "1 new", "Weekly")
-        onNodeWithTag("feed-highlight-work-rss-pod").assertTextEquals("Pod", "1 new", "Rarely")
+        onNodeWithTag("feed-highlight-work-rss-weekly").assertTextEquals("Weekly", "1 new · Weekly")
+        onNodeWithTag("feed-highlight-work-rss-pod").assertTextEquals("Pod", "1 new · Rarely")
         waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
     }
 
@@ -161,7 +161,7 @@ class FeedHighlightsTest : UiTest() {
         }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-comic"))
-        onNodeWithTag("feed-highlight-work-rss-comic").assertTextEquals("•••••", "1 new", "Rarely")
+        onNodeWithTag("feed-highlight-work-rss-comic").assertTextEquals("•••••", "1 new · Rarely")
     }
 
     @Test fun tappingASectionHeaderNarrowsTheGridAndTappingItAgainClears() = runComposeUiTest(1300, 900) {
