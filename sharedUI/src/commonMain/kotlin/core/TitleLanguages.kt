@@ -12,9 +12,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -115,8 +117,10 @@ internal fun rememberTitleLanguage(
     }
     val current = state.pick ?: baseLanguage
 
-    LaunchedEffect(actions, source, itemId, item, kept) {
-        if (actions != null && item != null) actions.refresh(source, itemId, kept)
+    key(actions, source, itemId, item, kept) {
+        SideEffect {
+            if (actions != null && item != null) actions.refresh(source, itemId, kept)
+        }
     }
     LaunchedEffect(actions, itemKey, state.failure) {
         val failed = state.failure ?: return@LaunchedEffect

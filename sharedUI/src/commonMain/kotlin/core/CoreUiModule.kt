@@ -20,6 +20,14 @@ internal val coreUiModule: Module = module {
     factoryOf(::InstalledSourcesUseCase)
     factoryOf(::TitlesChangesUseCase)
     factoryOf(::SearchKeysUseCase)
+    single<LocalizedTextFetcher> {
+        val calls = get<SourceCalls>()
+        LocalizedTextFetcher { source, itemId, language -> calls.localizedText(source, itemId, language) }
+    }
+    single<CachedVariantsFetcher> {
+        val calls = get<SourceCalls>()
+        CachedVariantsFetcher { source, itemId -> calls.cachedVariants(source, itemId) }
+    }
     // why: one instance keeps the session's title language picks across detail pages (ADR 0025); nothing persists them
-    single { TitleLanguagesUseCase(get<SourceCalls>()) }
+    single { TitleLanguagesUseCase(get(), get()) }
 }
