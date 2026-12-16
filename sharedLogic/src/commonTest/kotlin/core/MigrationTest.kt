@@ -5,6 +5,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
@@ -45,6 +46,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
@@ -541,5 +543,22 @@ class MigrationTest {
         assertEquals(emptyList(), item.thumbnailVariants)
         db.close()
         file.delete()
+    }
+
+    @Test fun v49To50AddsAReleaseKindThatRoundTrips() = runBlocking<Unit> {
+        val file = fileAt(49) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'MUSIC', 't', 'u', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            val item = db.feed().observe().first().single()
+            assertNull(item.releaseKind)
+            db.feed().upsertAll(listOf(item.copy(releaseKind = ReleaseKind.ALBUM)))
+            assertEquals(ReleaseKind.ALBUM, db.feed().observe().first().single().releaseKind)
+        } finally {
+            db.close()
+            file.delete()
+        }
     }
 }
