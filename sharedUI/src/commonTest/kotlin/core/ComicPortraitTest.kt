@@ -75,7 +75,7 @@ class ComicPortraitTest : UiTest() {
             db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "Video", "u", lastWatchedAtMillis = 1))
         }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
-        waitForIdle()
+        awaitHistoryCards()
         val all = onAllNodesWithTag("card-thumb", useUnmergedTree = true)
         val ratios = (0..1).map { all[it].getBoundsInRoot().let { b -> b.height.value / b.width.value } }.sorted()
         assertEquals(9f / 16f, ratios[0], 0.01f)
@@ -91,7 +91,7 @@ class ComicPortraitTest : UiTest() {
             db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "A video whose title is long enough to wrap onto a second line of its card", "u", creatorName = "Channel", lastWatchedAtMillis = 1))
         }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
-        waitForIdle()
+        awaitHistoryCards()
         val comicCard = onNode(hasContentDescription("Moon Saga", substring = true)).fetchSemanticsNode().boundsInRoot
         val videoCard = onNode(hasContentDescription("A video whose", substring = true)).fetchSemanticsNode().boundsInRoot
         val thumbs = onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }

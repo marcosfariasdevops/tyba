@@ -3,10 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -138,13 +138,7 @@ internal class TitleLanguagesUseCase(
         val fetch = cachedVariants ?: return
         val key = titleLanguageKey(source, itemId)
         if (languages.isEmpty() || languages.all { tag -> tag.isBlank() || known[key].orEmpty().any { sameLanguage(it, tag) } }) return
-        val cached = try {
-            fetch.fetch(source, itemId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return
-        }
+        val cached = runCatchingExceptions { fetch.fetch(source, itemId) }.getOrElse { return }
         if (cached.isEmpty()) return
         var changed = false
         for (tag in languages) {
@@ -179,13 +173,7 @@ internal class TitleLanguagesUseCase(
         }
         var result: LocalizedText? = null
         try {
-            result = try {
-                text(sourceOf(key), itemIdOf(key), language)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
+            result = runCatchingExceptions { text(sourceOf(key), itemIdOf(key), language) }.getOrNull()
         } finally {
             if (flow.value.pick.equals(language, ignoreCase = true)) flow.value = flow.value.copy(loading = false)
         }
