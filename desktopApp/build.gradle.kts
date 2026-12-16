@@ -31,13 +31,15 @@ dependencies {
     testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
+    // why: DesktopModuleTest names the HttpClient's engine, which the core module's client takes from AppNetwork.httpClient
+    testImplementation(libs.ktor.client.core)
     testImplementation(libs.koin.compose)
     // why: UiShots (:desktopApp:shots) renders the real App offscreen with an in-memory Room library
     testImplementation(libs.compose.ui.test)
     testImplementation(libs.room.runtime)
     testImplementation(libs.coroutines.test)
     // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
-    testImplementation(libs.navigation.compose)
+    testImplementation(libs.lifecycle.runtime.compose)
     testImplementation(libs.sqlite.bundled)
     // why: a journey's heap step reads the size of the app's image memory cache
     testImplementation(libs.coil.compose)
@@ -181,7 +183,9 @@ compose.desktop {
         nativeDistributions {
             // why: the Flatpak (scripts/package/flatpak.sh) packages the Linux app image, so Linux has no format here
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
-            packageName = "tyba"
+            // why: this name is the MSI's and the macOS bundle's (Tyba.app); Compose's windows {} settings have no packageName of their own,
+            // so one set there landed here and renamed the Linux app image, which the Flatpak reads from app/tyba (#1100)
+            packageName = if (hostOs == "linux") "tyba" else "Tyba"
             // why: installers take only digits, so a pre-release like 0.10.0-alpha.1 packages as 0.10.0
             val numericVersion = project.version.toString().substringBefore('-')
             packageVersion = numericVersion
@@ -190,7 +194,6 @@ compose.desktop {
             modules(*runtimeModules.toTypedArray())
             appResourcesRootDir = layout.buildDirectory.dir("app-resources")
             windows {
-                packageName = "Tyba"
                 iconFile = layout.settingsDirectory.file("packaging/windows/tyba.ico")
                 menu = true
                 menuGroup = "Tyba"

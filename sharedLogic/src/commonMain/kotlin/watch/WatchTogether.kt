@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +29,8 @@ public sealed interface ActiveWatch {
 public class WatchTogether internal constructor(
     private val name: String,
     private val clock: () -> Long,
+    /** The platform's TLS sockets, for each session's host or guest. */
+    private val sockets: SyncSockets,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
@@ -45,7 +48,7 @@ public class WatchTogether internal constructor(
     public suspend fun host(): WatchHost = withContext(NonCancellable + ioDispatcher) {
         lifecycle.withLock {
             endActive()
-            val host = WatchHost(name, clock = clock, ioDispatcher = ioDispatcher)
+            val host = WatchHost(name, sockets, clock = clock, ioDispatcher = ioDispatcher)
             host.open()
             val session = ActiveWatch.Hosting(host)
             own(session, host.closed)
@@ -58,7 +61,7 @@ public class WatchTogether internal constructor(
     public suspend fun join(invite: WatchInvite, name: String): WatchGuest = withContext(NonCancellable + ioDispatcher) {
         lifecycle.withLock {
             endActive()
-            val guest = WatchGuest(ioDispatcher = ioDispatcher)
+            val guest = WatchGuest(sockets, ioDispatcher = ioDispatcher)
             guest.join(invite, name)
             val session = ActiveWatch.Guesting(guest)
             own(session, guest.closed)

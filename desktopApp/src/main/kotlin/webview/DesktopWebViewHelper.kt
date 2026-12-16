@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.webview
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import kotlin.system.exitProcess
 
 /**
@@ -17,11 +18,11 @@ internal fun executeHelperCommand(
     input: String,
     os: DesktopOs = DesktopOs.current(),
     runner: (DesktopOs, HelperCommand) -> HelperResult = ::dispatchNativeDriver,
-): HelperResult = try {
+): HelperResult = runCatchingContained {
     val command = helperJson.decodeFromString(HelperCommand.serializer(), input)
     runner(os, command)
-} catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-    // why: helper process boundary converts any native/JNA or JSON failure into a structured HelperResult on stdout
+}.getOrElse { e ->
+    // why: helper process boundary converts any native/JNA or JSON failure, an Error included (a missing library is an UnsatisfiedLinkError), into a structured HelperResult on stdout
     HelperResult(ok = false, error = e.message ?: e::class.simpleName ?: "WebView helper failed")
 }
 

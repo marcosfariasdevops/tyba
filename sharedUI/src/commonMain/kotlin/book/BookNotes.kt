@@ -31,10 +31,10 @@ import io.github.vinceglb.filekit.write
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAnnotationExportEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.annotationExportJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.annotationExportMarkdown
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_note_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_note_edit

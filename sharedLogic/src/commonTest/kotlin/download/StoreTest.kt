@@ -4,18 +4,19 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -26,8 +27,8 @@ class StoreTest {
     private val b = File(dir, "b").apply { mkdirs() }
     private val outside = File(dir, "elsewhere").apply { mkdirs() }
 
-    private val lib = Library(Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build())
-    private fun store() = DownloadStore(lib, host)
+    private val lib = TestGraph(Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build())
+    private fun store() = DownloadStore(lib.prefs, host)
     private fun row(path: String?, subs: List<Subtitle> = emptyList()) = DownloadEntry("s", "x", ContentType.VIDEO, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, subtitlesJson = encodeSubtitles(subs), createdAtMillis = 1)
 
     @Test fun managedContainment() {
@@ -58,6 +59,15 @@ class StoreTest {
         assertFalse(f.exists())
         assertFalse(sub.exists())
         assertEquals(null, store().copyTo(row(File(outside, "g").path), b.toOkioPath()))
+    }
+
+    @Test fun aFailedCopyOfASidecarTakesBackTheFileCopiedBeforeIt() {
+        val f = File(a, "f.mp4").apply { writeText("video") }
+        val sub = File(a, "f.en.vtt").apply { writeText("sub") }
+        File(File(b, "f.en.vtt").apply { mkdirs() }, "keep").writeText("x")
+        assertFails { store().copyTo(row(f.path, listOf(Subtitle(sub.path, "en"))), b.toOkioPath()) }
+        assertFalse(File(b, "f.mp4").exists(), "the video copied before the sidecar failed is taken back")
+        assertTrue(f.exists() && sub.exists(), "the originals are never touched")
     }
 
     @Test fun currentFallsBackAndFollowsChoose() = runTest {

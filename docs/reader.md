@@ -8,7 +8,7 @@ The reader opens comics (`ContentType.COMIC`, a chapter is an ordered list of pa
 - The extension call is `pages(itemId)` (API 1.26.0): `images` in reading order (each `url`, optional `width` and `height`) and `headers` sent with every image request of the chapter. Without `pages`, an item shows "This source cannot open chapters". `Series.readingMode` (`vertical`, `paged-ltr`, `paged-rtl`) is a hint.
 - Every place that plays an item (cards, series page, history, queue, links) opens the reader when the item is a comic.
 - History is per chapter. The row's position and duration hold the page index and page count (`pageIndex`, `pageCount`, never read as time). A chapter is finished when its last page has been seen. Rows read "Ch. 12 · p. 8/20". Continue reopens the last chapter at its page or moves to the next one. Finishing a chapter feeds tracking like finishing an episode.
-- Chapters download for offline reading; `chapterPages` reads downloaded pages first.
+- Chapters download for offline reading; `SeriesRepository.chapterPages` reads downloaded pages first.
 
 ## Comic reader
 
@@ -53,7 +53,7 @@ The zones overlay draws each region over a scrim with its action in words (previ
 
 ## Image formats
 
-- Format is read from the first 64 bytes, not the URL (`sharedUI/src/commonMain/kotlin/ImageFormats.kt`). A format the platform cannot decode shows "This image format is not supported here" with no Retry.
+- Format is read from the first 64 bytes, not the URL (`sharedUI/src/commonMain/kotlin/core/ImageFormats.kt`). A format the platform cannot decode shows "This image format is not supported here" with no Retry.
 - Coil 3 loads images through the proxy and DNS-over-HTTPS, with the chapter's headers. Paged modes use `HorizontalPager` with zoomimage; vertical mode is the app's own code.
 - **Animated GIF and WebP** play on both platforms. Desktop decodes every frame through Skiko's `Codec` into an `AnimatedSkiaImage` (delays of 0 or 10 ms show for 100 ms; an off-screen animation stops; three frames held, about 40 MB for 1500x2200); Android uses `coil-gif`'s `AnimatedImageDecoder`. A half of a split wide page and a slice of a tall strip show their first frame.
 - **AVIF and JPEG XL** decode on the desktop in pure Java (javif `org.glavo:avif`, jxlatte pinned to a commit through a JitPack repository limited to it), one decode at a time (a JPEG XL page needs 160-256 MB of heap against the 768 MB cap), about 0.6-0.9 s a page, hidden by preloading. 10 and 12 bit AVIF keep the top 8 bits; animated AVIF shows its first frame; animated JPEG XL does not decode. On Android, AVIF decodes from Android 12 and JPEG XL is unsupported.
@@ -132,7 +132,7 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 ### Progress
 
 - History is per entry. The row's position and duration hold a text offset and the entry's text length (named accessors). The offset counts characters in reading order across the spine; an image, a rule and each break between blocks count as one. It does not depend on font, size or window, so a position carries between devices. An entry is finished when its end is on screen or the offset passes 95%. Rows read "Ch. 3 · 42%", or "42%" for a whole book. Progress syncs like any history.
-- After the last page of an HTML-chapter entry comes the next entry through `nextEntry`; the transition is a stop as in the comic reader.
+- After the last page of an HTML-chapter entry comes the next entry through `SeriesRepository.nextEntry`; the transition is a stop as in the comic reader.
 
 ### Downloads
 

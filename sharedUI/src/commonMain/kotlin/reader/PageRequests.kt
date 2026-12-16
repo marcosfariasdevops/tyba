@@ -20,9 +20,9 @@ import coil3.transform.Transformation
 import com.github.panpf.zoomimage.compose.coil.CoilComposeSubsamplingImageGenerator
 import com.github.panpf.zoomimage.subsampling.SubsamplingImageGenerateResult
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
-import io.gitlab.marcosfariasdev.tyba.sharedui.ContentImage
-import io.gitlab.marcosfariasdev.tyba.sharedui.StillFrame
-import io.gitlab.marcosfariasdev.tyba.sharedui.UnsupportedImageFormat
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentImage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.StillFrame
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.UnsupportedImageFormat
 
 /** The request for one page: the chapter's [headers] go with it (docs/reader.md), and the data saver lets it through like a video. [attempt] makes a retry a new request. */
 internal fun pageRequest(context: PlatformContext, page: PageImage, headers: Map<String, String>, attempt: Int = 0): ImageRequest = ImageRequest.Builder(context)

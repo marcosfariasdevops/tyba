@@ -12,6 +12,7 @@
     <string name="appearance_layout">Layout</string>
     <string name="appearance_layout_hint">The layout button on each screen changes the same setting</string>
     <string name="appearance_screen_feed">Feed</string>
+    <string name="appearance_screen_feed_comics">Comics feed</string>
     <string name="appearance_screen_history">History</string>
     <string name="appearance_screen_downloads">Downloads</string>
     <string name="appearance_screen_browse">Browse</string>

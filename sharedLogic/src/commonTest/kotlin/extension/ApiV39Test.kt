@@ -4,12 +4,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toOkioPath
 import kotlin.io.path.createTempDirectory
@@ -22,6 +25,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ApiV39Test {
+    // why: the fake backends never connect through the proxy, so no socket is opened for it
+    private val proxies = WebViewProxies(AppNetwork { FakeNetworkEngine() }, FakeLoopbackProxies())
+
     private fun webViewManifest(webViewUrl: String? = null) = manifest().copy(
         capabilities = setOf(Capability.SEARCH, Capability.WEBVIEW),
         webViewUrl = webViewUrl,
@@ -45,7 +51,7 @@ class ApiV39Test {
         ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("unused") }, MemoryStore()).use { rt ->
             assertEquals("undefined", rt.search("q").items.single().id)
         }
-        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = FakeWebViewBackend()).use { rt ->
+        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = FakeWebViewBackend(), webViewProxies = proxies).use { rt ->
             assertEquals("object", rt.search("q").items.single().id)
         }
     }
@@ -109,6 +115,7 @@ class ApiV39Test {
             MemoryStore(),
             callTimeoutMillis = 5_000L,
             webView = fake,
+            webViewProxies = proxies,
         ).use { rt ->
             val item = rt.search("q").items.single()
             assertEquals("extracted-token|1|https://cdn.example.org/master.m3u8|1|CustomAgent/1.0|0|https://example.org/app", item.id)
@@ -130,7 +137,7 @@ class ApiV39Test {
               },
             };
         """
-        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = fake).use { rt ->
+        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = fake, webViewProxies = proxies).use { rt ->
             for (bad in listOf(
                 "https://evil.org/",
                 "https://evil-example.org/",
@@ -203,7 +210,7 @@ class ApiV39Test {
             )
             val seenByExt = mutableMapOf<String, Map<String, String>>()
             val db = testDatabase()
-            val lib = testLibrary(
+            val lib = testGraph(
                 db = db,
                 extensionHttp = HttpFetcher { req ->
                     seenByExt[req.url] = req.headers
@@ -211,7 +218,7 @@ class ApiV39Test {
                 },
                 webView = fake,
             ).let {
-                io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library(
+                TestGraph(
                     db = db,
                     extensionHttp = it.extensionHttp,
                     scope = it.scope,
@@ -228,19 +235,19 @@ class ApiV39Test {
             db.extensions().upsertInstalled(InstalledExtension(m2.id, "https://r/index.json", m2.name, m2.version, m2Bytes.decodeToString(), otherCode, keys.sign(m2Bytes, c2Bytes), 0))
 
             // Open interactive session for m1
-            val snap1 = lib.openInteractiveWebView(m1.id)
+            val snap1 = lib.extensions.openInteractiveWebView(m1.id)
             assertFalse(snap1.cancelled)
             assertEquals("https://example.org/login", fake.interactiveCalls.single().url)
-            assertEquals(listOf(WebViewCookie("session", "abc", "example.org", secure = true)), lib.prefValue(webViewCookiesPref(m1.id)))
-            assertEquals("InteractiveUA/1.0", lib.prefValue(webViewUserAgentPref(m1.id)))
+            assertEquals(listOf(WebViewCookie("session", "abc", "example.org", secure = true)), lib.prefs.prefValue(webViewCookiesPref(m1.id)))
+            assertEquals("InteractiveUA/1.0", lib.prefs.prefValue(webViewUserAgentPref(m1.id)))
 
             // Verify backupSectionOf excludes WebView cookies/UA from backups and sync
             assertNull(backupSectionOf(webViewCookiesPref(m1.id).key))
             assertNull(backupSectionOf(webViewUserAgentPref(m1.id).key))
 
             // http.fetch on m1 receives synced cookie & UA; m2 stays isolated
-            lib.callSource(m1.id) { it.search("q") }
-            lib.callSource(m2.id) { it.search("q") }
+            lib.sourceCalls.callSource(m1.id) { it.search("q") }
+            lib.sourceCalls.callSource(m2.id) { it.search("q") }
             assertEquals("session=abc", seenByExt["https://example.org/feed"]?.get("Cookie"))
             assertEquals("InteractiveUA/1.0", seenByExt["https://example.org/feed"]?.get("User-Agent"))
             assertNull(seenByExt["https://other.org/feed"]?.get("Cookie"))
@@ -249,25 +256,25 @@ class ApiV39Test {
             // Cancelled session keeps previous cookies/UA intact
             cancelNext = true
             nextCookies = emptyList()
-            lib.openInteractiveWebView(m1.id)
-            assertEquals(1, lib.prefValue(webViewCookiesPref(m1.id)).size)
+            lib.extensions.openInteractiveWebView(m1.id)
+            assertEquals(1, lib.prefs.prefValue(webViewCookiesPref(m1.id)).size)
 
             // Clearing cookies inside interactive WebView removes them from the jar
             cancelNext = false
             nextCookies = emptyList()
             nextUa = "InteractiveUA/2.0"
-            lib.openInteractiveWebView(m1.id)
-            assertTrue(lib.prefValue(webViewCookiesPref(m1.id)).isEmpty())
-            assertEquals("InteractiveUA/2.0", lib.prefValue(webViewUserAgentPref(m1.id)))
+            lib.extensions.openInteractiveWebView(m1.id)
+            assertTrue(lib.prefs.prefValue(webViewCookiesPref(m1.id)).isEmpty())
+            assertEquals("InteractiveUA/2.0", lib.prefs.prefValue(webViewUserAgentPref(m1.id)))
 
             // clearWebViewSession & uninstall wipe everything
-            lib.clearWebViewSession(m1.id)
-            assertNull(lib.prefValue(webViewUserAgentPref(m1.id)))
+            lib.extensions.clearWebViewSession(m1.id)
+            assertNull(lib.prefs.prefValue(webViewUserAgentPref(m1.id)))
             assertTrue(m1.id in fake.clearedIds)
 
-            lib.uninstall(m2.id)
+            lib.extensions.uninstall(m2.id)
             assertTrue(m2.id in fake.clearedIds)
-            assertTrue(lib.prefValue(webViewCookiesPref(m2.id)).isEmpty())
+            assertTrue(lib.prefs.prefValue(webViewCookiesPref(m2.id)).isEmpty())
 
             // Null opts on webview.load does not throw TypeError, and default FakeWebViewBackend handles headless/interactive calls
             val defaultFake = FakeWebViewBackend()
@@ -279,23 +286,23 @@ class ApiV39Test {
                   },
                 };
             """.trimIndent()
-            ExtensionRuntime.load(VerifiedExtension(m1, nullOptsCode), { error("unused") }, MemoryStore(), webView = defaultFake).use { rt ->
+            ExtensionRuntime.load(VerifiedExtension(m1, nullOptsCode), { error("unused") }, MemoryStore(), webView = defaultFake, webViewProxies = proxies).use { rt ->
                 val page = rt.search("q")
                 assertEquals("https://example.org/p", page.items.single().id)
             }
-            WebViewProxy(WebViewPolicy(m1.id, listOf("example.org"))).use { proxy ->
+            proxies.open(WebViewPolicy(m1.id, listOf("example.org"))).use { proxy ->
                 val snap = defaultFake.openInteractive(WebViewPolicy(m1.id, listOf("example.org")), proxy, "https://example.org", "T", emptyList(), cacheDir.toOkioPath())
                 assertFalse(snap.cancelled)
             }
 
             // Explicit URL & error branches on openInteractiveWebView
-            val explicitSnap = lib.openInteractiveWebView(m1.id, "https://example.org/explicit")
+            val explicitSnap = lib.extensions.openInteractiveWebView(m1.id, "https://example.org/explicit")
             assertFalse(explicitSnap.cancelled)
-            assertFails { lib.openInteractiveWebView("missing.ext") }
+            assertFails { lib.extensions.openInteractiveWebView("missing.ext") }
             fake.available = false
-            assertFails { lib.openInteractiveWebView(m1.id) }
+            assertFails { lib.extensions.openInteractiveWebView(m1.id) }
             fake.available = true
-            lib.removeRepo("https://r/index.json")
+            lib.extensions.removeRepo("https://r/index.json")
         } finally {
             cacheDir.deleteRecursively()
         }

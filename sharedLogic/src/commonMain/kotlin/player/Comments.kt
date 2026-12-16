@@ -1,16 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagePuller
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagePuller
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,15 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/** True when [source] is installed and its bundle implements `comments` (API 1.18.0). */
-public suspend fun Library.hasComments(source: String, sourceId: String?): Boolean = runCatching { callSourceOrNull(source, sourceId) { it.hasComments() } == true }.getOrDefault(false)
-
-/** The orders [source] offers for comments (API 1.21.0), the default first; empty when it offers none or is not installed. */
-public suspend fun Library.commentSorts(source: String, sourceId: String?): List<CommentSort> = runCatching { callSourceOrNull(source, sourceId) { it.commentSorts() }.orEmpty() }.getOrDefault(emptyList())
-
-/** The comments of [itemId] below the video in order [sort] (null: the source's default), paged by the source; replies load per thread. */
-public fun Library.commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort? = null): CommentThreads = CommentThreads(scope, channels.autoload(AutoloadList.COMMENTS), { channels.sourceBusy(source) }) { cursor -> callSource(source, sourceId) { it.comments(itemId, cursor, sort) } ?: Page(emptyList()) }
 
 public data class CommentThread(
     val comment: Comment,
@@ -118,13 +104,8 @@ public class CommentThreads(
         }
     }
 
-    private suspend fun load(cursor: String?): Page<Comment>? = try {
-        fetch(cursor)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (ignored: Exception) {
-        null
-    }
+    // why: user-triggered (comments opening or scrolling); a page the source cannot give shows as failed, whatever it throws
+    private suspend fun load(cursor: String?): Page<Comment>? = runCatchingExceptions { fetch(cursor) }.getOrNull()
 
     private fun thread(id: String) = _state.value.threads.firstOrNull { it.comment.id == id }
 

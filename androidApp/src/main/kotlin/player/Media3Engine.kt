@@ -62,8 +62,9 @@ private const val MAX_BOOST_GAIN_MILLIBELS = 1200
 private const val MAX_TOTAL_GAIN_MILLIBELS = 1500
 private const val PREVIEW_CACHE_BYTES = 200L * 1024 * 1024
 
+/** The Android engine on Media3, fetching through [network] or the stream's relay. */
 @OptIn(UnstableApi::class)
-class Media3Engine(private val context: Context) : PlayerEngine {
+class Media3Engine(private val context: Context, private val network: AppNetwork) : PlayerEngine {
     val exo: ExoPlayer = ExoPlayer.Builder(context)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true)
@@ -261,7 +262,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         rendered = false
         cueGeneration++
         _cues.value = emptyList()
-        val http = OkHttpDataSource.Factory(AppNetwork.okHttp(source.relay)).setDefaultRequestProperties(source.headers)
+        val http = OkHttpDataSource.Factory(network.okHttp(source.relay)).setDefaultRequestProperties(source.headers)
         source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
         val upstream = DefaultDataSource.Factory(context, http)
         val factory = DefaultMediaSourceFactory(upstream)

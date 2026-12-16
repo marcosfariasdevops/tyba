@@ -3,6 +3,9 @@
 # expect(). A rule's answer is shell code, run with gh's arguments, so it can print JSON, read a file gh was given, or change state
 # (a file under $FAKE_GH) for the next call.
 set -eu
+# why: run from a git hook, GIT_DIR and friends point at the real repository, and git init --bare here then rewrote its config (#1022)
+# shellcheck disable=SC2046 # one name per word
+unset $(git rev-parse --local-env-vars)
 scripts=$(cd "$(dirname "$0")/../.." && pwd)
 failed=0
 tmp=$(mktemp -d)

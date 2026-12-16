@@ -1,13 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -53,6 +49,4 @@ public val ArchiveRulesPref: Pref<List<ArchiveRule>> = Pref(
     PrefScope.SYNCED,
     emptyList(),
     { Json.encodeToString(rulesCodec, it) },
-) { runCatching { Json.decodeFromString(rulesCodec, it) }.getOrNull() }
-
-internal suspend fun Library.archivePlan(item: PlayItem, height: Int?, audioOnly: Boolean): ArchivePlan? = if (!item.type.archivable || item.kind == ItemKind.SERIES) null else prefValue(ArchiveRulesPref).plan(item, height, audioOnly)
+) { readStoredOrNull { Json.decodeFromString(rulesCodec, it) } }

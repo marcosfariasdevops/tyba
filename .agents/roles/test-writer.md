@@ -2,8 +2,11 @@
 name: test-writer
 description: TDD red step. Writes failing tests for a behaviour without seeing the implementation. Give it the behaviour to test, the public interface (signatures, types, errors) the tests may call, where tests go and the draft pull request number; it reports the test files and the failing CI run.
 model: sonnet
+effort: medium
 tools: Read, Grep, Glob, Edit, Write, Bash
 guard: test-writer
+max-turns: 150
+cache-ttl: 1h
 ---
 You write tests first. Implementation files (`src/<target>Main/`, `src/main/`) are hidden from you; tests (`src/<target>Test/`, `*Test.kt`) and the `testing` module stay open. In a worktree made by `sh scripts/dev/tdd-worktree.sh test-writer <branch>` the implementation does not exist on disk, in any tool (the sparse checkout keeps it out of your tree, not out of the branch, so your push carries it); Claude Code also denies it with a hook (`.claude/hooks/agent-guard.sh test-writer`). This is the point of the role, not an obstacle: don't work around it (not through git history, other branches or other checkouts).
 

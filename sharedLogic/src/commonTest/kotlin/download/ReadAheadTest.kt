@@ -3,13 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -155,9 +153,9 @@ class ReadAheadTest {
     }
 
     @Test fun prefDefaults() = runTest {
-        val lib = testLibrary()
-        assertEquals(0, lib.pref(DownloadAheadPref).first())
-        assertFalse(lib.pref(DeleteReadPref).first())
+        val lib = testGraph()
+        assertEquals(0, lib.prefs.pref(DownloadAheadPref).first())
+        assertFalse(lib.prefs.pref(DeleteReadPref).first())
     }
 
     @Test fun prefKeysAreTheSettingNames() {
@@ -166,20 +164,20 @@ class ReadAheadTest {
     }
 
     @Test fun prefsRoundTrip() = runTest {
-        val lib = testLibrary()
-        lib.set(DownloadAheadPref, 4)
-        assertEquals(4, lib.pref(DownloadAheadPref).first())
-        lib.set(DownloadAheadPref, MAX_DOWNLOAD_AHEAD)
-        assertEquals(MAX_DOWNLOAD_AHEAD, lib.pref(DownloadAheadPref).first())
-        lib.set(DeleteReadPref, true)
-        assertTrue(lib.pref(DeleteReadPref).first())
+        val lib = testGraph()
+        lib.prefs.set(DownloadAheadPref, 4)
+        assertEquals(4, lib.prefs.pref(DownloadAheadPref).first())
+        lib.prefs.set(DownloadAheadPref, MAX_DOWNLOAD_AHEAD)
+        assertEquals(MAX_DOWNLOAD_AHEAD, lib.prefs.pref(DownloadAheadPref).first())
+        lib.prefs.set(DeleteReadPref, true)
+        assertTrue(lib.prefs.pref(DeleteReadPref).first())
     }
 
     @Test fun invalidAheadValuesReadAsTheDefault() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         for (raw in listOf("bogus", "-1", (MAX_DOWNLOAD_AHEAD + 1).toString(), "2.5", "")) {
             lib.db.settings().put(Setting(DownloadAheadPref.key, raw))
-            assertEquals(0, lib.pref(DownloadAheadPref).first(), "raw '$raw'")
+            assertEquals(0, lib.prefs.pref(DownloadAheadPref).first(), "raw '$raw'")
         }
     }
 }

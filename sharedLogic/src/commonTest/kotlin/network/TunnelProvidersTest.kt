@@ -1,10 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
@@ -12,6 +10,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.Base64
 import kotlin.test.Test
@@ -73,22 +74,22 @@ class TunnelProvidersTest {
         return HttpClient(MockEngine(handler)) { expectSuccess = true }
     }
 
-    private fun library(): Library = testLibrary(now = now)
+    private fun graph(): TestGraph = testGraph(now = now)
 
     @Test fun addMullvad() = runBlocking {
-        val lib = library()
-        val r = lib.addMullvadProvider("1234 5678 9012 3456", client(Seen()))
+        val lib = graph()
+        val r = TunnelProviders(lib).addMullvad("1234 5678 9012 3456", client(Seen()))
         assertEquals(ProviderAdd.Added(ProviderKind.MULLVAD, 2), r)
-        val account = assertIs<MullvadAccount>(lib.prefValue(TunnelProviderPref))
+        val account = assertIs<MullvadAccount>(lib.prefs.prefValue(TunnelProviderPref))
         assertEquals("d1", account.deviceId)
-        assertEquals(ProviderRelays(now, lib.prefValue(TunnelRelaysPref).servers), lib.prefValue(TunnelRelaysPref))
-        assertEquals(2, lib.prefValue(TunnelRelaysPref).servers.size)
-        assertEquals(TunnelSource.PROVIDER, lib.prefValue(TunnelSourcePref))
-        assertEquals(ServerFilter(), lib.prefValue(TunnelFilterPref))
+        assertEquals(ProviderRelays(now, lib.prefs.prefValue(TunnelRelaysPref).servers), lib.prefs.prefValue(TunnelRelaysPref))
+        assertEquals(2, lib.prefs.prefValue(TunnelRelaysPref).servers.size)
+        assertEquals(TunnelSource.PROVIDER, lib.prefs.prefValue(TunnelSourcePref))
+        assertEquals(ServerFilter(), lib.prefs.prefValue(TunnelFilterPref))
     }
 
     @Test fun tooManyDevicesStoresNothing() = runBlocking {
-        val lib = library()
+        val lib = graph()
         val http = HttpClient(
             MockEngine {
                 if (it.url.encodedPath == "/auth/v1/token") {
@@ -98,88 +99,120 @@ class TunnelProvidersTest {
                 }
             },
         ) { expectSuccess = true }
-        assertEquals(ProviderFailure.TOO_MANY_DEVICES, assertIs<ProviderAdd.Failed>(lib.addMullvadProvider("1234567890123456", http)).reason)
-        assertNull(lib.prefValue(TunnelProviderPref))
-        assertEquals(TunnelSource.FILES, lib.prefValue(TunnelSourcePref))
+        assertEquals(ProviderFailure.TOO_MANY_DEVICES, assertIs<ProviderAdd.Failed>(TunnelProviders(lib).addMullvad("1234567890123456", http)).reason)
+        assertNull(lib.prefs.prefValue(TunnelProviderPref))
+        assertEquals(TunnelSource.FILES, lib.prefs.prefValue(TunnelSourcePref))
     }
 
     @Test fun relayFailureDeletesDevice() = runBlocking {
-        val lib = library()
+        val lib = graph()
         val seen = Seen()
-        val r = lib.addMullvadProvider("1234567890123456", client(seen, relays = HttpStatusCode.InternalServerError))
+        val r = TunnelProviders(lib).addMullvad("1234567890123456", client(seen, relays = HttpStatusCode.InternalServerError))
         assertEquals(ProviderFailure.NETWORK, assertIs<ProviderAdd.Failed>(r).reason)
         assertTrue("DELETE /accounts/v1/devices/d1" in seen.log)
-        assertNull(lib.prefValue(TunnelProviderPref))
+        assertNull(lib.prefs.prefValue(TunnelProviderPref))
+    }
+
+    @Test fun aCancelDuringTheDeviceRollbackStopsTheAdd() = runBlocking<Unit> {
+        val lib = graph()
+        lateinit var add: Job
+        var returned = false
+        val http = HttpClient(
+            MockEngine { req ->
+                val path = req.url.encodedPath
+                when {
+                    path == "/auth/v1/token" -> respond("""{"access_token":"tok","expiry":"x"}""", HttpStatusCode.OK, json)
+
+                    path == "/accounts/v1/devices" -> respond(device, HttpStatusCode.Created, json)
+
+                    // why: the relay list fails, so the add rolls the device back; the caller is cancelled while that request is out
+                    path.startsWith("/accounts/v1/devices/") -> {
+                        add.cancel()
+                        awaitCancellation()
+                    }
+
+                    else -> respond("", HttpStatusCode.InternalServerError, json)
+                }
+            },
+        ) { expectSuccess = true }
+        add = launch {
+            TunnelProviders(lib).addMullvad("1234567890123456", http)
+            returned = true
+        }
+        add.join()
+        assertTrue(add.isCancelled)
+        assertFalse(returned)
+        assertNull(lib.prefs.prefValue(TunnelProviderPref))
     }
 
     @Test fun badAccountNumberSendsNothing() = runBlocking {
         val seen = Seen()
-        val r = library().addMullvadProvider("12", client(seen))
+        val r = TunnelProviders(graph()).addMullvad("12", client(seen))
         assertEquals(ProviderFailure.BAD_ACCOUNT_NUMBER, assertIs<ProviderAdd.Failed>(r).reason)
         assertTrue(seen.log.isEmpty())
     }
 
     @Test fun addWindscribe() = runBlocking {
-        val lib = library()
+        val lib = graph()
         val seen = Seen()
-        assertEquals(ProviderAdd.Added(ProviderKind.WINDSCRIBE, 1), lib.addWindscribeProvider(windscribeConfig(), client(seen)))
+        assertEquals(ProviderAdd.Added(ProviderKind.WINDSCRIBE, 1), TunnelProviders(lib).addWindscribe(windscribeConfig(), client(seen)))
         assertTrue(seen.log.single().startsWith("GET /serverlist/mob-v2/1/"))
-        assertIs<WindscribeAccount>(lib.prefValue(TunnelProviderPref))
-        val no = lib.addWindscribeProvider(windscribeConfig(preshared = false), client(Seen()))
+        assertIs<WindscribeAccount>(lib.prefs.prefValue(TunnelProviderPref))
+        val no = TunnelProviders(lib).addWindscribe(windscribeConfig(preshared = false), client(Seen()))
         assertEquals(ProviderFailure.NO_PRESHARED_KEY, assertIs<ProviderAdd.Failed>(no).reason)
     }
 
     @Test fun removeWithoutFilesTurnsTunnelOff() = runBlocking {
-        val lib = library()
+        val lib = graph()
         val seen = Seen()
-        lib.addMullvadProvider("1234567890123456", client(seen))
-        lib.set(TunnelOnPref, true)
-        lib.set(TunnelFreeOnlyPref, true)
-        assertTrue(lib.removeProvider(client(seen)))
+        TunnelProviders(lib).addMullvad("1234567890123456", client(seen))
+        lib.prefs.set(TunnelOnPref, true)
+        lib.prefs.set(TunnelFreeOnlyPref, true)
+        assertTrue(TunnelProviders(lib).remove(client(seen)))
         assertTrue("DELETE /accounts/v1/devices/d1" in seen.log)
-        assertNull(lib.prefValue(TunnelProviderPref))
-        assertEquals(ProviderRelays(), lib.prefValue(TunnelRelaysPref))
-        assertFalse(lib.prefValue(TunnelFreeOnlyPref))
-        assertFalse(lib.prefValue(TunnelOnPref))
-        assertEquals(TunnelSource.FILES, lib.prefValue(TunnelSourcePref))
+        assertNull(lib.prefs.prefValue(TunnelProviderPref))
+        assertEquals(ProviderRelays(), lib.prefs.prefValue(TunnelRelaysPref))
+        assertFalse(lib.prefs.prefValue(TunnelFreeOnlyPref))
+        assertFalse(lib.prefs.prefValue(TunnelOnPref))
+        assertEquals(TunnelSource.FILES, lib.prefs.prefValue(TunnelSourcePref))
     }
 
     @Test fun removeWithFilesKeepsTunnelOn() = runBlocking {
-        val lib = library()
-        lib.addMullvadProvider("1234567890123456", client(Seen()))
-        lib.set(TunnelServersPref, listOf(TunnelServer("a", "[Interface]")))
-        lib.set(TunnelOnPref, true)
-        lib.removeProvider(client(Seen()))
-        assertTrue(lib.prefValue(TunnelOnPref))
-        assertEquals(TunnelSource.FILES, lib.prefValue(TunnelSourcePref))
+        val lib = graph()
+        TunnelProviders(lib).addMullvad("1234567890123456", client(Seen()))
+        lib.prefs.set(TunnelServersPref, listOf(TunnelServer("a", "[Interface]")))
+        lib.prefs.set(TunnelOnPref, true)
+        TunnelProviders(lib).remove(client(Seen()))
+        assertTrue(lib.prefs.prefValue(TunnelOnPref))
+        assertEquals(TunnelSource.FILES, lib.prefs.prefValue(TunnelSourcePref))
     }
 
     @Test fun removeFailureStillClears() = runBlocking {
-        val lib = library()
-        lib.addMullvadProvider("1234567890123456", client(Seen()))
-        assertFalse(lib.removeProvider(client(Seen(), remove = HttpStatusCode.InternalServerError)))
-        assertNull(lib.prefValue(TunnelProviderPref))
+        val lib = graph()
+        TunnelProviders(lib).addMullvad("1234567890123456", client(Seen()))
+        assertFalse(TunnelProviders(lib).remove(client(Seen(), remove = HttpStatusCode.InternalServerError)))
+        assertNull(lib.prefs.prefValue(TunnelProviderPref))
     }
 
     @Test fun refreshWaitsADayThenFetchesAndKeepsOnFailure() = runBlocking {
         var time = now
         val seen = Seen()
         val http = client(seen)
-        val lib = testLibrary(http = http, clock = { time })
-        lib.set(TunnelProviderPref, MullvadAccount("1", "d", "n", "k", "10.0.0.2/32"))
-        lib.set(TunnelRelaysPref, ProviderRelays(now, listOf(ProviderServer("old", "se", "Sweden", "G", key, "192.0.2.9"))))
-        assertFalse(lib.refreshProviderRelays())
+        val lib = testGraph(http = http, clock = { time })
+        lib.prefs.set(TunnelProviderPref, MullvadAccount("1", "d", "n", "k", "10.0.0.2/32"))
+        lib.prefs.set(TunnelRelaysPref, ProviderRelays(now, listOf(ProviderServer("old", "se", "Sweden", "G", key, "192.0.2.9"))))
+        assertFalse(TunnelProviders(lib).refreshRelays())
         assertTrue(seen.log.isEmpty())
         time += RELAY_REFRESH_MILLIS
-        assertTrue(lib.refreshProviderRelays())
-        assertEquals(time, lib.prefValue(TunnelRelaysPref).fetchedAtMillis)
-        assertEquals(2, lib.prefValue(TunnelRelaysPref).servers.size)
+        assertTrue(TunnelProviders(lib).refreshRelays())
+        assertEquals(time, lib.prefs.prefValue(TunnelRelaysPref).fetchedAtMillis)
+        assertEquals(2, lib.prefs.prefValue(TunnelRelaysPref).servers.size)
 
-        val failing = testLibrary(http = client(Seen(), relays = HttpStatusCode.InternalServerError), clock = { time })
-        failing.set(TunnelProviderPref, MullvadAccount("1", "d", "n", "k", "10.0.0.2/32"))
-        failing.set(TunnelRelaysPref, ProviderRelays(0, listOf(ProviderServer("old", "se", "Sweden", "G", key, "192.0.2.9"))))
-        assertFalse(failing.refreshProviderRelays())
-        assertEquals("old", failing.prefValue(TunnelRelaysPref).servers.single().hostname)
+        val failing = testGraph(http = client(Seen(), relays = HttpStatusCode.InternalServerError), clock = { time })
+        failing.prefs.set(TunnelProviderPref, MullvadAccount("1", "d", "n", "k", "10.0.0.2/32"))
+        failing.prefs.set(TunnelRelaysPref, ProviderRelays(0, listOf(ProviderServer("old", "se", "Sweden", "G", key, "192.0.2.9"))))
+        assertFalse(TunnelProviders(failing).refreshRelays())
+        assertEquals("old", failing.prefs.prefValue(TunnelRelaysPref).servers.single().hostname)
     }
 
     @Test fun configs() {
