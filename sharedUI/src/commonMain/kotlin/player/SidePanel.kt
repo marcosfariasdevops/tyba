@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,18 +19,15 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,21 +45,20 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalQueueFeedback
-import io.gitlab.marcosfariasdev.tyba.sharedui.MediaRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
-import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
-import io.gitlab.marcosfariasdev.tyba.sharedui.queueBounce
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberUpNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
+import io.gitlab.marcosfariasdev.tyba.sharedui.queue.LocalQueueFeedback
+import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_chapter_go
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_title
@@ -77,8 +72,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_transcript_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_transcript_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
-import io.gitlab.marcosfariasdev.tyba.sharedui.titleRes
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -127,20 +120,21 @@ internal fun SidePanel(
     positionMillis: Long,
     durationMillis: Long?,
     onSeek: (Long) -> Unit,
-    bookmarks: List<Bookmark>,
-    onAddBookmark: () -> Unit,
+    bookmarks: PlayerBookmarks,
+    queue: PlayerQueue,
+    done: PartsDone,
     modifier: Modifier = Modifier,
     thumbnail: Dp = Sizes.rowThumbnail,
     requestedTab: PanelTab? = null,
     onTabShown: () -> Unit = {},
 ) {
-    val entries by player.library.queueRepository.queue().collectAsState(emptyList())
-    val scope = rememberCoroutineScope()
+    val entries = queue.entries
     val queueFeedback = LocalQueueFeedback.current
     val chapters = n.chapters
-    val upNext = rememberUpNext(n.detail, n.item.source)
+    val host = LocalPlayerActions.current
+    val upNext = host.upNext()
     val related = upNext.items
-    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null || showsEntries(n), upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.isNotEmpty())
+    val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null || showsEntries(n), upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.list.isNotEmpty())
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
     val onTabShownNow by rememberUpdatedState(onTabShown)
     DisposableEffect(requestedTab) {
@@ -178,40 +172,31 @@ internal fun SidePanel(
             PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content) else CommentsList(comments.track, positionMillis, onSeek, content)
 
             PanelTab.PARTS -> if (showsEntries(n)) {
-                val ids = remember(n.entries) { n.entries.map { it.id } }
-                val progress by remember(n.item.source, ids) { player.library.seriesProgress(n.item.source, ids) }.collectAsState(emptyMap())
-                EntriesList(n, progress, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
+                EntriesList(n, done.entries, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
             } else {
-                val progress by remember(n.item) { player.library.history.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
                 // why: docs/library.md, an audiobook's chapters can be marked heard and the list opens with the place in the whole book
                 val onHeard: ((Int, Boolean) -> Unit)? = if (n.item.type != ContentType.AUDIOBOOK) {
                     null
                 } else {
-                    { i, heard -> n.parts.getOrNull(i)?.let { p -> scope.launch { player.library.history.markPartHeard(n.item, p, heard) } } }
+                    { i, heard -> n.parts.getOrNull(i)?.let { p -> done.onHeard(n.item, p, heard) } }
                 }
-                PartsList(n, progress, player.controller::playPart, content, positionMillis, onHeard)
+                PartsList(n, done.parts, player.controller::playPart, content, positionMillis, onHeard)
             }
 
             PanelTab.CHAPTERS -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, positionMillis, durationMillis, onSeek, content)
 
             PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, content)
 
-            PanelTab.BOOKMARKS -> BookmarksPanel(player.library, bookmarks, positionMillis, !isLive(n), onAddBookmark, onSeek, content)
+            PanelTab.BOOKMARKS -> BookmarksPanel(bookmarks, positionMillis, !isLive(n), onSeek, content)
 
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
                     val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
-                    MediaRow(play, { player.open(play) }, thumbnail = thumbnail)
+                    MediaRow(MediaItemUi(play), host.menu, { player.open(play) }, thumbnail = thumbnail)
                 }
             }
 
-            PanelTab.QUEUE -> QueuePanel(
-                player.library,
-                playing = n.item,
-                onPlay = { scope.launch { player.library.queueRepository.playFromQueue(it.id)?.let { q -> player.open(q) } } },
-                modifier = content,
-                thumbnail = thumbnail,
-            )
+            PanelTab.QUEUE -> QueuePanel(queue, host.menu, modifier = content, thumbnail = thumbnail, playing = n.item)
         }
     }
 }

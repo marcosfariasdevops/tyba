@@ -14,15 +14,32 @@ out=$(sh "$ci" 7 2>&1) && code=0 || code=$?
 expect "passing checks exit 0" [ "$code" = 0 ]
 expect "passing checks say so" has "$out" passed
 
-# A failed job prints its name, its link and the end of its failed log
+# A failed job prints its name, its link and the first actionable diagnostics
 new_repo
 gh_rule 0 'pr checks 7 *' "echo '[{\"name\":\"checks\",\"bucket\":\"pass\",\"link\":\"https://github.com/o/r/actions/runs/1/job/11\"},{\"name\":\"tests\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/123\"}]'"
-gh_rule 0 'run view --job 123 --log-failed*' "printf 'tests\tstep\tline one\ntests\tstep\te: boom\n'"
+gh_rule 0 'run view --job 123 --log-failed*' "printf 'tests\tstep\te: early diagnostic\ntests\tstep\te: early diagnostic\n'; seq 70 | sed 's/^/tests\tstep\tbuild output /'; printf 'tests\tstep\tProcess completed with exit code 1\n'"
 out=$(sh "$ci" 7 2>&1) && code=0 || code=$?
 expect "a failed check exits 1" [ "$code" = 1 ]
 expect "a failed check names the job and its link" has "$out" "tests https://github.com/o/r/actions/runs/1/job/123"
-expect "a failed check prints its log" has "$out" "e: boom"
+expect "summary preserves the early error once" [ "$(printf '%s\n' "$out" | grep -c 'e: early diagnostic')" = 1 ]
+expect "summary skips build chatter when it found a diagnostic" ! has "$out" "build output"
 expect "a passing job's log is not read" ! gh_called '*--job 11 *'
+
+out=$(timeout 5 sh "$ci" --full-log 7 2>&1) && code=0 || code=$?
+expect "full log keeps the failed status" [ "$code" = 1 ]
+expect "full log keeps early output" has "$out" "e: early diagnostic"
+expect "full log keeps late output" has "$out" "build output 70"
+
+# A previous CI_LOG_LINES override still requests a tail.
+out=$(CI_LOG_LINES=1 sh "$ci" 7 2>&1) || true
+expect "line override keeps the last line" has "$out" "Process completed with exit code 1"
+expect "line override drops preceding diagnostics" ! has "$out" "early diagnostic"
+
+# A Gradle task marker must not hide the assertion that follows it.
+gh_rule 0 'run view --job 456 --log-failed*' "printf 'tests\tstep\t> Task :jvmTest FAILED\ntests\tstep\t    org.opentest4j.AssertionFailedError: expected 2 but was 1\n'"
+gh_rule 1 'pr checks 9 *' "echo '[{\"name\":\"tests\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/456\"}]'"
+out=$(sh "$ci" 9 2>&1) || true
+expect "a task failure keeps the assertion message" has "$out" "expected 2 but was 1"
 
 # The summary job failed alone: its log is the only one there is, so it is printed
 new_repo

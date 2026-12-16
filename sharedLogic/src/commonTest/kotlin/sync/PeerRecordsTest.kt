@@ -1,12 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -14,8 +21,8 @@ import kotlin.test.assertTrue
 
 class PeerRecordsTest {
     private var now = 1_000L
-    private val library: Library = testLibrary(clock = { now })
-    private val records = PeerRecords(library, SyncStore(library.db, library.clock))
+    private val library: TestGraph = testGraph(clock = { now })
+    private val records = PeerRecords(library.db, library.prefs, library.clock, SyncStore(library.db, library.clock))
 
     private suspend fun member(id: String = "p") = library.db.sync().putDevice(SyncDevice(id, "Phone", "cert", 1))
     private suspend fun peer(id: String = "p") = records.overview("me").first().single { it.device.id == id }
@@ -38,6 +45,31 @@ class PeerRecordsTest {
         assertEquals(5_000L, gone.lastSeenAtMillis)
         assertEquals(3L to 5L, gone.details.sent to gone.details.received)
         assertEquals("0.14.2", gone.details.app)
+    }
+
+    // why: Room's queries run on a dispatcher in the app, so a cancelled caller is resumed through it and gets a CancellationException back; the default Unconfined test database completes every call in place and never would
+    // why: a parameter with the default, because detekt's InjectDispatcher flags Dispatchers.IO used in a body
+    private fun onDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.IO): TestGraph = testGraph(db = testDatabase(dispatcher), clock = { now })
+
+    @Test fun aConnectionCancelledWhileItEndsStillRecordsItsEnd() = runBlocking<Unit> {
+        val dispatching = onDispatcher()
+        val dispatchingRecords = PeerRecords(dispatching.db, dispatching.prefs, dispatching.clock, SyncStore(dispatching.db, dispatching.clock))
+        dispatching.db.sync().putDevice(SyncDevice("p", "Phone", "cert", 1))
+        dispatchingRecords.connected("p", dialed = true, address = "10.0.0.2:47110", inboundHost = null, hello = null)
+        now = 5_000
+        // why: stop() cancels the session's job, and the session reports its end from a finally
+        val session = launch {
+            try {
+                awaitCancellation()
+            } finally {
+                dispatchingRecords.disconnected("p", current = true)
+            }
+        }
+        yield()
+        session.cancelAndJoin()
+        val gone = dispatchingRecords.overview("me").first().single { it.device.id == "p" }
+        assertEquals(false, gone.status.connected)
+        assertEquals(5_000L, gone.lastSeenAtMillis)
     }
 
     @Test fun aReconnectStartsTheCountsOverAndKeepsWhatItLearned() = runBlocking<Unit> {
@@ -85,8 +117,8 @@ class PeerRecordsTest {
         records.forget("p")
         library.db.sync().deleteDevice("p")
         assertNull(library.db.sync().peer("p"))
-        assertTrue(library.prefValue(LastSeenPref).isEmpty())
-        assertTrue(library.prefValue(PeerDetailsPref).isEmpty())
+        assertTrue(library.prefs.prefValue(LastSeenPref).isEmpty())
+        assertTrue(library.prefs.prefValue(PeerDetailsPref).isEmpty())
         assertTrue(records.status.value.isEmpty() && records.offers.value.isEmpty() && records.tunnels.value.isEmpty() && records.remote.value.isEmpty())
         assertNull(records.heard("p", playback(atMillis = 6, playing = true)))
         // why: the closing connection reports after the peer is forgotten, and must not bring it back
@@ -112,8 +144,8 @@ class PeerRecordsTest {
 
     @Test fun aNonMemberIsNotRecorded() = runBlocking<Unit> {
         records.mismatched("stranger", Message.Hello("X", DB_VERSION + 1, app = "9"), PeerProblem.UPDATE_THIS, "a:1")
-        assertTrue(library.prefValue(LastSeenPref).isEmpty())
-        assertTrue(library.prefValue(PeerDetailsPref).isEmpty())
+        assertTrue(library.prefs.prefValue(LastSeenPref).isEmpty())
+        assertTrue(library.prefs.prefValue(PeerDetailsPref).isEmpty())
     }
 
     @Test fun aHelloWithoutTheNewerFieldsKeepsThemUnknown() = runBlocking<Unit> {
@@ -150,22 +182,22 @@ class PeerRecordsTest {
     @Test fun lastSeenIsTheLatestOfConnectionAnswerAndBatch() = runBlocking<Unit> {
         member()
         assertNull(peer().lastSeenAtMillis)
-        library.set(LastSeenPref, mapOf("p" to 300L))
+        library.prefs.set(LastSeenPref, mapOf("p" to 300L))
         assertEquals(300L, peer().lastSeenAtMillis)
-        library.set(PeerDetailsPref, mapOf("p" to PeerDetails(connectedAtMillis = 200)))
+        library.prefs.set(PeerDetailsPref, mapOf("p" to PeerDetails(connectedAtMillis = 200)))
         assertEquals(300L, peer().lastSeenAtMillis)
         library.db.sync().putPeer(SyncPeer("p", lastSeenAtMillis = 900))
         assertEquals(900L, peer().lastSeenAtMillis)
         assertEquals(900L, peer().lastSyncAtMillis)
-        library.set(PeerDetailsPref, mapOf("p" to PeerDetails(connectedAtMillis = 1_200)))
+        library.prefs.set(PeerDetailsPref, mapOf("p" to PeerDetails(connectedAtMillis = 1_200)))
         assertEquals(1_200L, peer().lastSeenAtMillis)
         assertEquals(900L, peer().lastSyncAtMillis)
     }
 
     @Test fun oldStoredDataStillReads() = runBlocking<Unit> {
         member()
-        library.db.settings().put(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting("device.sync.seen", """{"p":777}"""))
-        library.db.settings().put(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting("device.sync.details", """{"p":{"app":"0.1","connectedAtMillis":5,"unknown":1}}"""))
+        library.db.settings().put(io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting("device.sync.seen", """{"p":777}"""))
+        library.db.settings().put(io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting("device.sync.details", """{"p":{"app":"0.1","connectedAtMillis":5,"unknown":1}}"""))
         val p = peer()
         assertEquals(777L, p.lastSeenAtMillis)
         assertEquals("0.1", p.details.app)

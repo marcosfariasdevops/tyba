@@ -1,0 +1,46 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** Where an [ExternalId] came from (ADR 0006). */
+public enum class ExternalIdOrigin { URL, EXTENSION, USER, SERVICE }
+
+/** An id of a local thing ([localKey]) in another catalogue ([scheme]), such as a series' id on a tracker (ADR 0006). */
+@Entity(tableName = "external_ids", primaryKeys = ["localKey", "scheme"])
+public data class ExternalId(
+    val localKey: String,
+    val scheme: String,
+    val id: String,
+    val origin: ExternalIdOrigin,
+    val confirmed: Boolean,
+    val updatedAtMillis: Long,
+)
+
+@Dao
+public interface ExternalIdDao {
+    @Query("SELECT * FROM external_ids WHERE localKey = :localKey ORDER BY scheme")
+    public fun observe(localKey: String): Flow<List<ExternalId>>
+
+    @Query("SELECT * FROM external_ids WHERE localKey = :localKey AND scheme = :scheme")
+    public suspend fun get(localKey: String, scheme: String): ExternalId?
+
+    @Query("SELECT * FROM external_ids WHERE localKey LIKE 'tracked|%'")
+    public fun observeTracked(): Flow<List<ExternalId>>
+
+    @Query("SELECT * FROM external_ids ORDER BY localKey, scheme")
+    public suspend fun list(): List<ExternalId>
+
+    @Upsert public suspend fun put(row: ExternalId)
+
+    @Upsert public suspend fun putAll(rows: List<ExternalId>)
+
+    @Query("DELETE FROM external_ids WHERE localKey = :localKey AND scheme = :scheme")
+    public suspend fun delete(localKey: String, scheme: String)
+
+    @Query("DELETE FROM external_ids")
+    public suspend fun deleteAll()
+}

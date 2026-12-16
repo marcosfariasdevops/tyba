@@ -7,7 +7,7 @@
     No recommendation algorithm, no account, no required server — built in Kotlin with Compose Multiplatform for Android, Linux, Windows, and macOS.
   </p>
   <p>
-    <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?include_prereleases&label=release" alt="Release" /></a>
+    <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?label=release" alt="Release" /></a>
     <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-7B2FF7" alt="Platforms" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0%20%2F%20API%20Apache--2.0-blue" alt="License" /></a>
   </p>
@@ -51,9 +51,6 @@ Builds, signing and how the interface differs between platforms: [Platforms](doc
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marcosfariasdevops/tyba">
   <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54" />
 </a>
-
-> [!TIP]
-> Obtainium tracks GitHub Releases and installs updates automatically. While `tyba` is in alpha/beta, enable **Include prereleases** in Obtainium for this app so it picks up the latest release.
 
 You can also install directly from [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases): download the universal `tyba-<version>-android.apk` or the smaller ABI-specific APK for your device (`arm64-v8a`, `armeabi-v7a`, `x86_64`, or `x86`).
 

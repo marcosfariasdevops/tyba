@@ -1,69 +1,248 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.di
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.RoomArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RoomBackupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.RoomLocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.RoomBookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.RoomChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalBookRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StreamRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RoomExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedShares
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.Refresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RoomFeedHighlights
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RoomFeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RoomFeedShares
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RoomGroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.RoomMediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerParts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.RoomPlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.RoomQueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.readerModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.RoomSeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesFeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.WorkLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.startupModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.RoomStreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.RoomSubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.RoomUpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import org.koin.core.module.Module
-import org.koin.core.qualifier.Qualifier
-import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
-/** The app's process-wide `CoroutineScope` on the main thread, which the platform module binds (ADR 0002). */
-public val AppScope: Qualifier = named("appScope")
-
 /**
- * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002). They live on the
- * platform's `Library` while the split from it goes on, so a repository taken from Koin and one reached through `Library` are the same.
+ * The data layer's repositories, one per domain, each the single source of truth for its tables (ADR 0002), built from their own
+ * dependencies.
  */
-public val repositoryModule: Module = module {
-    single<HistoryRepository> { get<Library>().history }
-    single<GroupRepository> { get<Library>().groups }
-    single<SubscriptionRepository> { get<Library>().subscriptions }
-    single<FeedRepository> { get<Library>().feed }
-    single<BrowseRepository> { get<Library>().browse }
-    single<ExtensionRepository> { get<Library>().extensions }
-    single<ChannelRepository> { get<Library>().channels }
-    single<SeriesRepository> { get<Library>().seriesRepository }
-    single<BookmarkRepository> { get<Library>().bookmarkRepository }
-    single<LocalBookRepository> { get<Library>().localBooks }
-    single<PlaylistRepository> { get<Library>().playlistRepository }
-    single<QueueRepository> { get<Library>().queueRepository }
-    single<MediaLinkRepository> { get<Library>().mediaLinkRepository }
-    single<TrackingRepository> { get<Library>().tracking }
-    single<UpdatesRepository> { get<Library>().updates }
-    single<BackupRepository> { get<Library>().backup }
-    single<StreamRepository> { get<Library>().streams }
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
+// (`testGraph`) each build one that is never closed, so a shared module handed one test's repositories to the next
+public val repositoryModule: Module get() = module {
+    single<HistoryRepository> {
+        RoomHistoryRepository(
+            db = get(),
+            prefs = get(),
+            thisDevice = get(),
+            deviceSync = get(),
+            tracking = get(),
+            mediaLinks = inject(),
+            gatekeeper = get(),
+            sourceCalls = get(),
+            scope = get(BackgroundScope),
+            clock = get(Clock),
+        )
+    }
+    single<BrowseRepository> {
+        RoomBrowseRepository(
+            settings = get(),
+            extensionDao = get(),
+            prefs = get(),
+            sourceCalls = get(),
+            channels = get(),
+            mediaLinks = get(),
+            extensions = get(),
+            titles = get(),
+            clock = get(Clock),
+        )
+    }
+    single<ExtensionRepository> {
+        RoomExtensionRepository(
+            db = get(),
+            http = get(),
+            extensionHttp = get(),
+            prefs = get(),
+            device = get(),
+            networkPolicy = get(),
+            sourceRelay = get(),
+            storeWrites = get(),
+            pacers = get(),
+            chatConnector = get(),
+            cacheDir = get(CacheDir),
+            clock = get(Clock),
+            webViewProxies = get(),
+        )
+    }
+    single<BookmarkRepository> { RoomBookmarkRepository(get(), get(), get(), get(Clock)) }
+    single<LocalBookRepository> { RoomLocalBookRepository(get(), get(), get(), get(), get(), get(BooksDir), get(CacheDir), get(IoDispatcher), get(Clock)) }
+    single<QueueRepository> { RoomQueueRepository(get(), get()) }
+    single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock)) }
+    single<UpdatesRepository> { RoomUpdatesRepository(get(), get(), get(), get(), get(Clock)) }
+    single<StreamRepository> {
+        RoomStreamRepository(
+            feedDao = get(),
+            extensionDao = get(),
+            mediaLinkDao = get(),
+            downloads = get(),
+            prefs = get(),
+            sourceCalls = get(),
+            history = get(),
+            tracking = get(),
+            channels = get(),
+            extensions = get(),
+            http = get(),
+            ioDispatcher = get(IoDispatcher),
+            cacheDir = get(CacheDir),
+            clock = get(Clock),
+        )
+    }
+    single<ArtworkRepository> { RoomArtworkRepository(get(), get(), get(), get(Clock)) }
+    single<SourceCalls> { SourceCalls(get(), get(), get(), get(), get(), get(), get(Clock)) }
+    // why: lazy, since the feed's reads go through the channels, which read the gate
+    single<ContentGatekeeper> { ContentGatekeeper(get(), get(), inject()) }
+    single { WorkLanguages(get(), get()) }
+    single { Copies(get(), get(), get()) }
+    single { SeriesFeed(get(), get(Clock), get(), get(), get(), get(), get()) }
+    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
+    single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get()) }
+    single { RefreshState() }
+    single {
+        Refresh(
+            db = get(),
+            prefs = get(),
+            device = get(),
+            pacers = get(),
+            sourceCalls = get(),
+            gatekeeper = get(),
+            networkPolicy = get(),
+            deviceSync = get(),
+            copies = get(),
+            feedWrites = get(),
+            updates = get(),
+            groups = get(),
+            seriesFeed = get(),
+            refreshState = get(),
+            scope = get(BackgroundScope),
+            clock = get(Clock),
+            feed = inject(),
+            mediaLinks = inject(),
+        )
+    }
+    single { FeedWrites(get(), get(), get(), get(Clock)) }
+    single { FeedReads(get(), get(), get(), get()) }
+    single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
+    single<FeedRepository> { RoomFeedRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
+    single<FeedShares> { RoomFeedShares(get(), get()) }
+    single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get(), get(Clock)) }
+    single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<PlaylistRepository> { RoomPlaylistRepository(get(), get(), get(), get(), get(), get(Clock)) }
+    single { LinkResolver(get(), get(), get(BackgroundScope), get(DefaultDispatcher)) }
 }
 
 /** The download queue over the platform's `DownloadHost`. Not started here: the entry point starts it once its platform hooks are in place. */
-public val downloadModule: Module = module {
-    single { DownloadManager(get(), get()) }
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
+// (`testGraph`) each build one that is never closed, so a shared module handed one test's instances to the next
+public val downloadModule: Module get() = module {
+    single {
+        DownloadManager(
+            db = get(),
+            prefs = get(),
+            device = get(),
+            gatekeeper = get(),
+            sourceCalls = get(),
+            sourceRelay = get(),
+            streamRepository = get(),
+            seriesRepository = get(),
+            thisDevice = get(),
+            workReader = get(),
+            clock = get(Clock),
+            host = get(),
+            scope = get(BackgroundScope),
+            http = get<AppNetwork>().httpClient(),
+        )
+    }
 }
 
 /** The player controller over the platform's `PlayerEngine`, on [AppScope]. */
-public val playerModule: Module = module {
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
+// (`testGraph`) each build one that is never closed, so a shared module handed one test's instances to the next
+public val playerModule: Module get() = module {
+    single { PlayerParts(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(IoDispatcher), get(CacheDir), get(Clock)) }
     single { PlayerController(get(), get(), get(AppScope)) }
 }
 
 /**
- * The Koin modules of the graph below the UI, one per domain (ADR 0002). `Library` (the database, network, extensions and
- * sync it holds), the `PlayerEngine`, the `DownloadHost` and [AppScope] come from the entry point's platform module.
+ * The Koin modules of the graph below the UI (ADR 0002): [coreModule], the app's infrastructure, then one per domain, the services' in
+ * their feature packages and [startupModule] for the app's start-up. The `SyncHost`, the WireGuard `Tunnel` where there is one, the
+ * `PlayerEngine`, the `DownloadHost`, [AppScope] and the paths [coreModule] names come from the entry point's platform module.
  */
-public val sharedLogicModules: List<Module> = listOf(repositoryModule, downloadModule, playerModule)
+// why: a getter, so each graph that takes the list gets fresh modules (see repositoryModule)
+public val sharedLogicModules: List<Module> get() = listOf(
+    coreModule,
+    repositoryModule,
+    syncModule,
+    watchModule,
+    networkModule,
+    trackersModule,
+    integrationsModule,
+    titlesModule,
+    readerModule,
+    lockModule,
+    startupModule,
+    downloadModule,
+    playerModule,
+)

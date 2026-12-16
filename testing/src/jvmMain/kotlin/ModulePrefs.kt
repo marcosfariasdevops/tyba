@@ -1,8 +1,30 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupLastPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupSectionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelfLabelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelvesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredAudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
@@ -15,7 +37,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RemoteSync
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RemoteSync
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohActivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
@@ -39,6 +63,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleBackgroundAlphaPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageGap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageGapPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReadingModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceNamePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerDetails
@@ -51,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.lang.reflect.Method
@@ -79,26 +109,26 @@ public suspend fun checkModulePrefs(anchor: Class<*>, prefs: List<Pref<*>>, fami
     assertEquals(found.families, families, "Pref families declared by the module")
     assertEquals(prefs.size, prefs.map { it.key }.toSet().size, "duplicate Pref keys")
 
-    val a = testLibrary()
+    val a = testGraph()
     for (p in prefs) {
         val any = p.any()
         val v = samplePref(p)
-        a.set(any, v)
-        assertEquals(v, a.prefValue(any), p.key)
-        assertEquals(v, a.pref(any).first(), p.key)
-        a.set(any, p.default)
-        assertEquals(p.default, a.prefValue(any), p.key)
+        a.prefs.set(any, v)
+        assertEquals(v, a.prefs.prefValue(any), p.key)
+        assertEquals(v, a.prefs.pref(any).first(), p.key)
+        a.prefs.set(any, p.default)
+        assertEquals(p.default, a.prefs.prefValue(any), p.key)
     }
-    for (p in prefs) a.set(p.any(), samplePref(p))
-    val bytes = a.exportBackup()
+    for (p in prefs) a.prefs.set(p.any(), samplePref(p))
+    val bytes = a.backup.export()
     val text = GZIPInputStream(bytes.inputStream()).use { it.readBytes().decodeToString() }
-    val b = testLibrary()
-    b.restoreBackup(bytes)
+    val b = testGraph()
+    b.backup.restore(bytes)
     for (p in prefs) {
-        // why: a plain exportBackup() holds no Secrets, so a key routed there is not in this file
+        // why: a plain backup.export() holds no Secrets, so a key routed there is not in this file
         val travels = backupSectionOf(p.key).let { it != null && it != BackupSection.SECRETS }
         assertEquals(travels, "\"${p.key}\"" in text, "exported: ${p.key}")
-        assertEquals(if (travels) samplePref(p) else p.default, b.prefValue(p.any()), "restored: ${p.key}")
+        assertEquals(if (travels) samplePref(p) else p.default, b.prefs.prefValue(p.any()), "restored: ${p.key}")
     }
 }
 

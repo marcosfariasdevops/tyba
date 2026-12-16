@@ -2,7 +2,7 @@ name: desktop
 
 # Builds the Windows MSI and the macOS DMGs with Compose's nativeDistributions (jpackage), each on a runner of its own OS, since jpackage
 # packages only for the OS it runs on (ADR 0001). release.yml calls it with upload, which attaches the packages to the tag's GitHub
-# release; a pull request or a push to dev that touches the packaging builds them too, so a broken package shows before a release, and
+# release; a pull request or a push to dev that changes desktop package inputs builds them too, so a broken package shows before a release, and
 # keeps them as a short-lived Actions artifact.
 on:
   workflow_call:
@@ -11,34 +11,62 @@ on:
         description: Attach the packages to the GitHub release of the tag that runs the caller
         type: boolean
         default: false
+  # why: a pull request into a milestone branch runs the light gate (ADR 0024); the milestone's pull request into dev builds the packages
   pull_request:
+    branches-ignore: ['milestone/**']
     paths:
       - 'desktopApp/**'
+      - 'sharedUI/**'
+      - 'sharedLogic/**'
+      - 'extension-api/**'
       - 'build-logic/**'
       - 'packaging/**'
       - 'scripts/ci/**'
       - 'scripts/release/**'
+      - 'build.gradle.kts'
       - 'gradle.properties'
+      - 'gradle/**'
+      - 'CHANGELOG.md'
+      - 'LICENSE'
       - 'settings.gradle.kts'
       - '.github/actions/gradle/**'
       - '.github/workflows/desktop.yml'
       - '.github/workflows/release.yml'
-      - 'gradle/libs.versions.toml'
+      - '!desktopApp/src/test/**'
+      - '!sharedUI/src/androidMain/**'
+      - '!sharedUI/src/*Test/**'
+      - '!sharedLogic/src/androidMain/**'
+      - '!sharedLogic/src/*Test/**'
+      - '!extension-api/src/*Test/**'
+      - '!**/AGENTS.md'
   push:
     branches: [dev]
     # why: the same list as pull_request
     paths:
       - 'desktopApp/**'
+      - 'sharedUI/**'
+      - 'sharedLogic/**'
+      - 'extension-api/**'
       - 'build-logic/**'
       - 'packaging/**'
       - 'scripts/ci/**'
       - 'scripts/release/**'
+      - 'build.gradle.kts'
       - 'gradle.properties'
+      - 'gradle/**'
+      - 'CHANGELOG.md'
+      - 'LICENSE'
       - 'settings.gradle.kts'
       - '.github/actions/gradle/**'
       - '.github/workflows/desktop.yml'
       - '.github/workflows/release.yml'
-      - 'gradle/libs.versions.toml'
+      - '!desktopApp/src/test/**'
+      - '!sharedUI/src/androidMain/**'
+      - '!sharedUI/src/*Test/**'
+      - '!sharedLogic/src/androidMain/**'
+      - '!sharedLogic/src/*Test/**'
+      - '!extension-api/src/*Test/**'
+      - '!**/AGENTS.md'
 
 # why: a newer push to a pull request makes the older packages moot; a release run (workflow_call) is never cancelled
 concurrency:

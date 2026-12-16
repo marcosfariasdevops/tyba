@@ -5,6 +5,8 @@ android-minSdk = "29"
 android-targetSdk = "36"
 kotlin = "2.4.21"
 compose = "1.12.2"
+# why: the AndroidX Compose UI that Compose Multiplatform's Android artifacts of the compose version above resolve to
+androidx-compose-ui = "1.12.1"
 roborazzi = "1.79.0"
 # why: Material 3 Expressive (MotionScheme.expressive, ButtonGroup, LoadingIndicator) is public only from this line; 1.9.0 is the last stable and keeps it internal
 material3 = "1.12.0-alpha03"
@@ -13,7 +15,11 @@ materialkolor = "5.0.1"
 adaptive = "1.3.0"
 agp = "9.5.1"
 activity = "1.13.0"
-navigation = "2.10.0"
+# why: #1011, Navigation 3 multiplatform: the back stacks are the app's own state, shown by NavDisplay (docs/ui.md)
+navigation3 = "1.2.0"
+# why: #952, ViewModels per destination (docs/ui.md); lifecycle-viewmodel-navigation3 on the same line scopes one to each back stack entry
+lifecycle = "2.11.0"
+savedstate = "1.4.0"
 icons = "1.7.3"
 quickjs = "1.0.18"
 ktor = "3.6.1"
@@ -94,6 +100,8 @@ compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-pre
 roborazzi-compose-desktop = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop", version.ref = "roborazzi" }
 roborazzi-core = { module = "io.github.takahirom.roborazzi:roborazzi-core", version.ref = "roborazzi" }
 compose-ui-test = { module = "org.jetbrains.compose.ui:ui-test", version.ref = "compose" }
+# why: declares the ComponentActivity that runComposeUiTest launches on Robolectric, in sharedUI's Android host tests
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "androidx-compose-ui" }
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
 material3-navigation-suite = { module = "org.jetbrains.compose.material3:material3-adaptive-navigation-suite", version.ref = "material3" }
 adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version.ref = "adaptive" }
@@ -101,7 +109,12 @@ adaptive-layout = { module = "org.jetbrains.compose.material3.adaptive:adaptive-
 adaptive-navigation = { module = "org.jetbrains.compose.material3.adaptive:adaptive-navigation", version.ref = "adaptive" }
 materialkolor = { module = "com.materialkolor:material-kolor", version.ref = "materialkolor" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
-navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigation" }
+navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
+lifecycle-viewmodel-navigation3 = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle" }
+lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+lifecycle-viewmodel-savedstate = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate", version.ref = "lifecycle" }
+savedstate = { module = "org.jetbrains.androidx.savedstate:savedstate", version.ref = "savedstate" }
 navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
 material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "icons" }
 material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "icons" }
@@ -187,6 +200,7 @@ compose-rules-detekt = { module = "io.nlopez.compose.rules:detekt", version.ref 
 koin-bom = { module = "io.insert-koin:koin-bom", version.ref = "koin" }
 koin-core = { module = "io.insert-koin:koin-core" }
 koin-compose = { module = "io.insert-koin:koin-compose" }
+koin-compose-viewmodel = { module = "io.insert-koin:koin-compose-viewmodel" }
 koin-android = { module = "io.insert-koin:koin-android" }
 koin-test = { module = "io.insert-koin:koin-test" }
 android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }

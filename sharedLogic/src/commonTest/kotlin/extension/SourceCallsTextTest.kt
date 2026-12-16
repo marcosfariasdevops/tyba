@@ -1,0 +1,106 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** ADR 0026: the host seeds and caches the source's text variants, chooses what the user reads and caches localizedText. */
+class SourceCallsTextTest {
+    private val code = """
+        globalThis.extension = {
+          async search(q) {
+            return { items: [
+              { id: "v", type: "video", title: "Translated", url: "https://example.org/v", originalTitle: "Original", originalLanguage: "pt-BR", textLanguage: "en" },
+              { id: "w", type: "video", title: "Other translated", url: "https://example.org/w", originalTitle: "Other original", originalLanguage: "ja", textLanguage: "en" }
+            ] };
+          },
+          async detail(id) {
+            return {
+              item: { id, type: "video", title: "Translated", url: "https://example.org/v", originalTitle: "Original", originalLanguage: "pt-BR", textLanguage: "en" },
+              description: "Translated description", originalDescription: "Original description"
+            };
+          },
+          async localizedText(itemId, language) {
+            if (language === "fr") return null;
+            const n = Number(store.get("n") ?? 0) + 1;
+            store.set("n", String(n));
+            return { title: itemId + "|" + language + "|" + n, description: "D" + n };
+          },
+          async posts(id, cursor) {
+            return { items: [{ id: "p", url: "https://example.org/p", video: { id: "v", type: "video", title: "Translated", url: "https://example.org/v", originalTitle: "Original", originalLanguage: "pt-BR", textLanguage: "en" } }] };
+          }
+        };
+    """
+    private val manifest = """{"id":"a.ext","name":"a.ext","version":"1.0.0","minApi":"2.1.0","audience":"general","domains":["example.org"],"capabilities":["search","detail"]}"""
+
+    private suspend fun graph(): TestGraph {
+        val l = testGraph()
+        l.prefs.set(KeptLanguagesPref, "pt-BR")
+        l.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("example.org"))
+        return l
+    }
+
+    @Test fun theHostSeedsRawVariantsThenChoosesAndKeepsCachedDescriptions() = runBlocking<Unit> {
+        val l = graph()
+        val page = l.sourceCalls.callSource("a.ext") { it.search("q") }
+        assertEquals(listOf("Original", "Other translated"), page.items.map { it.title })
+        assertEquals("Translated", l.db.textVariants().get("a.ext", "v", "en")?.title)
+        assertEquals("Original", l.db.textVariants().get("a.ext", "v", "pt-BR")?.title)
+        assertEquals("Other translated", l.db.textVariants().get("a.ext", "w", "en")?.title)
+        assertEquals("Other original", l.db.textVariants().get("a.ext", "w", "ja")?.title)
+
+        val detail = l.sourceCalls.callSource("a.ext") { it.detail("v") }
+        assertEquals("Original", detail.item.title)
+        assertEquals("Original description", detail.description)
+        assertEquals("Translated description", l.db.textVariants().get("a.ext", "v", "en")?.description)
+        assertEquals("Original description", l.db.textVariants().get("a.ext", "v", "pt-BR")?.description)
+
+        l.sourceCalls.callSource("a.ext") { it.search("q") }
+        assertEquals("Translated description", l.db.textVariants().get("a.ext", "v", "en")?.description)
+        assertEquals("Original description", l.db.textVariants().get("a.ext", "v", "pt-BR")?.description)
+    }
+
+    @Test fun cachedVariantsReturnsEveryVariantOfOneItemFromOneQuery() = runBlocking<Unit> {
+        val l = graph()
+        l.db.textVariants().upsert(TextVariant("a.ext", "v", "en", "Translated", fetchedAtMillis = 0))
+        l.db.textVariants().upsert(TextVariant("a.ext", "v", "pt-BR", "Original", fetchedAtMillis = 0))
+        l.db.textVariants().upsert(TextVariant("a.ext", "w", "en", "Other translated", fetchedAtMillis = 0))
+        assertEquals(setOf("en", "pt-BR"), l.sourceCalls.cachedVariants("a.ext", "v").map { it.language }.toSet())
+        assertEquals(emptyList(), l.sourceCalls.cachedVariants("a.ext", "missing"))
+    }
+
+    @Test fun localizedTextCachesOnlyNonNullAnswers() = runBlocking<Unit> {
+        val l = graph()
+        assertEquals(LocalizedText("v|ja|1", "D1"), l.sourceCalls.localizedText("a.ext", "v", "ja"))
+        assertEquals(LocalizedText("v|ja|1", "D1"), l.sourceCalls.localizedText("a.ext", "v", "ja"))
+        assertEquals("v|ja|1", l.db.textVariants().get("a.ext", "v", "ja")?.title)
+        assertEquals("D1", l.db.textVariants().get("a.ext", "v", "ja")?.description)
+
+        assertNull(l.sourceCalls.localizedText("a.ext", "v", "fr"))
+        assertNull(l.db.textVariants().get("a.ext", "v", "fr"))
+    }
+
+    @Test fun forEachOfSourcePreparesTheRuntimeSoItsItemsAreChosen() = runBlocking<Unit> {
+        val l = graph()
+        val titles = mutableListOf<String>()
+        var outcome: CallOutcome? = null
+        l.sourceCalls.forEachOfSource("a.ext", listOf("q"), onOutcome = { _, o -> outcome = o }) { rt, query ->
+            titles += rt.search(query).items.map { it.title }
+        }
+        assertEquals(CallOutcome.Ok, outcome)
+        assertEquals(listOf("Original", "Other translated"), titles)
+    }
+
+    @Test fun postsRunTheirEmbeddedItemThroughTheHook() = runBlocking<Unit> {
+        val l = graph()
+        val post = l.sourceCalls.callSource("a.ext") { it.posts("c") }.items.single()
+        assertEquals("Original", post.video?.title)
+        assertEquals("Original", l.db.textVariants().get("a.ext", "v", "pt-BR")?.title)
+        assertEquals("Translated", l.db.textVariants().get("a.ext", "v", "en")?.title)
+    }
+}

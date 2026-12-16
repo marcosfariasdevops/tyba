@@ -1,16 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seeksByTime
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.seeksByTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,13 +52,15 @@ private const val CATCH_UP_MILLIS = 3_000L
  * [pauseRequests]: the count of peers that started playing while this device did; the sync service's by default.
  */
 public class Handoff(
-    private val library: Library,
+    private val sync: SyncService,
+    private val watchTogether: WatchTogether,
+    private val prefs: PrefStore,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
     private val controller: PlayerController,
-    private val candidates: Flow<List<RemotePlayback>> = handoffCandidates(library.deviceSync.remote, library.pref(HandoffPref), library.deviceSync.selection.handoff),
-    private val pauseRequests: StateFlow<Long> = library.deviceSync.pauseRequests,
+    private val candidates: Flow<List<RemotePlayback>> = handoffCandidates(sync.remote, prefs.pref(HandoffPref), sync.selection.handoff),
+    private val pauseRequests: StateFlow<Long> = sync.pauseRequests,
 ) {
-    private val sync get() = library.deviceSync
-
     /** The item taken up from a peer and not played here yet. */
     private var prepared: Prepared? = null
 
@@ -77,7 +77,7 @@ public class Handoff(
         launch { combine(controller.nowPlaying, controller.engine.state) { np, s -> np to s }.collect { (np, s) -> onLocal(np, s.positionMillis, s.playing, s.started) } }
         launch {
             pauseRequests.dropWhile { it <= seen }.collect {
-                if (library.watchTogether.session.value != null) return@collect
+                if (watchTogether.session.value != null) return@collect
                 if (!controller.engine.state.value.playing) return@collect
                 controller.engine.pause()
                 val who = sync.remote.value.values.filter { it.playing }.maxByOrNull { it.atMillis }?.deviceName ?: return@collect
@@ -98,7 +98,7 @@ public class Handoff(
         if (p != null && np?.item?.key() == p.key && playing) {
             prepared = null
             val there = expected(p.from)
-            if (library.watchTogether.session.value == null && np.item.type.seeksByTime && abs(there - position) > CATCH_UP_MILLIS) {
+            if (watchTogether.session.value == null && np.item.type.seeksByTime && abs(there - position) > CATCH_UP_MILLIS) {
                 controller.seekTo(there)
             }
         }
@@ -109,12 +109,12 @@ public class Handoff(
         val last = published
         val changed = last == null || last.item != item || last.playing != playing || abs(last.positionMillis - position) >= PUBLISH_STEP_MILLIS
         if (!changed) return
-        val now = library.clock()
+        val now = clock()
         val next = RemotePlayback(sync.identity().id, sync.name(), item, position, playing, now)
         publish(next)
         if (sync.selection.handoff.first() && (last?.playing != playing || now - storedAt >= STORE_EVERY_MILLIS)) {
             storedAt = now
-            library.set(HandoffPref, next)
+            prefs.set(HandoffPref, next)
         }
     }
 
@@ -125,9 +125,9 @@ public class Handoff(
 
     /** Loads the newest recent peer playback when nothing plays here; returns the peer's name when it did. */
     private suspend fun takeUp(candidates: List<RemotePlayback>): String? {
-        if (library.watchTogether.session.value != null) return null
+        if (watchTogether.session.value != null) return null
         val me = sync.identity().id
-        val now = library.clock()
+        val now = clock()
         // why: a stored playback is dated on its writer's clock, which may be ahead of this one; a date ahead counts as now
         val newest = candidates.filter { it.deviceId != me && now - it.atMillis <= HANDOFF_WINDOW_MILLIS }.maxByOrNull { minOf(it.atMillis, now) } ?: return null
         val np = controller.nowPlaying.value
@@ -150,7 +150,7 @@ public class Handoff(
 
     /** Where the peer is now: its position, carried forward by the time since it was read while it plays. */
     private fun expected(p: RemotePlayback): Long {
-        val at = p.positionMillis + if (p.playing) (library.clock() - p.atMillis).coerceAtLeast(0) else 0
+        val at = p.positionMillis + if (p.playing) (clock() - p.atMillis).coerceAtLeast(0) else 0
         return p.item.durationSeconds?.let { at.coerceAtMost(it * 1000) } ?: at
     }
 }
@@ -163,4 +163,4 @@ internal fun handoffCandidates(live: Flow<Map<String, RemotePlayback>>, stored: 
     if (!handoff) emptyList() else l.values + listOfNotNull(s?.takeIf { p -> l.values.none { it.deviceId == p.deviceId } }?.copy(playing = false))
 }
 
-private fun io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem.key() = "$source/$itemId"
+private fun io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem.key() = "$source/$itemId"

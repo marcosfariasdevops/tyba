@@ -1,10 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -63,18 +62,18 @@ class ApiV33Test {
     }
 
     @Test fun secretsAreReadFromTheDeviceKey() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val m = selfHosted()
         lib.db.settings().put(Setting(extensionSecretKey(m.id, "password"), "pw"))
         lib.db.settings().put(Setting(extensionSettingKey(m.id, "user"), "alice"))
         lib.db.settings().put(Setting(extensionSettingKey(m.id, "password"), "synced"))
-        assertEquals(mapOf("user" to "alice", "password" to "pw"), lib.extensionSettings(m))
+        assertEquals(mapOf("user" to "alice", "password" to "pw"), lib.extensions.settings(m))
     }
 
     @Test fun aSealedSecretReachesTheExtensionOpened() = runTest {
-        val lib = testLibrary(secretVault = FakeSecretVault())
+        val lib = testGraph(secretVault = FakeSecretVault())
         val m = selfHosted()
-        lib.set(extensionSecretPref(m.id, "password"), "pw")
-        assertEquals(mapOf("password" to "pw"), lib.extensionSettings(m))
+        lib.prefs.set(extensionSecretPref(m.id, "password"), "pw")
+        assertEquals(mapOf("password" to "pw"), lib.extensions.settings(m))
     }
 }

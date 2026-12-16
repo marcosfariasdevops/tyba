@@ -3,26 +3,23 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartExclusion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.externalIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SmartExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -55,7 +52,7 @@ private class Side(
     // why: SQLite stamps changes with the real time and the store rejects a change a day ahead of its clock, so the test clock starts at the real time, once, and only moves by hand
     val now: AtomicLong = AtomicLong(System.currentTimeMillis()),
 ) {
-    val library: Library = testLibrary(clock = { now.get() })
+    val library: TestGraph = testGraph(clock = { now.get() })
     val store = SyncStore(library.db, clock = { now.get() })
     val clockAhead = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
     val playback = MutableStateFlow<RemotePlayback?>(null)
@@ -286,33 +283,33 @@ class SyncSessionTest {
         val first = Pipe()
         connect(a, b, first)
         b.awaitCaughtUp()
-        assertEquals(setOf(s0.key, s1.key), b.library.groupedSubscriptions().first().membersOf(group).map { it.key }.toSet())
+        assertEquals(setOf(s0.key, s1.key), b.library.groups.grouped().first().membersOf(group).map { it.key }.toSet())
         first.cut()
 
         a.library.groups.setMediaLinks(group, emptySet())
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        assertEquals(emptyList(), b.library.groupedSubscriptions().first().membersOf(group))
+        assertEquals(emptyList(), b.library.groups.grouped().first().membersOf(group))
         again.cut()
     }
 
     @Test fun anExternalIdSetOnOneDeviceReachesTheOtherAndItsRemovalToo() = runTest {
         val (a, b) = pair()
-        a.library.setExternalId("tracked|yt|s0", "mal", "42")
-        a.library.setExternalId("tracked|yt|s0", "anilist", "7")
+        a.library.tracking.setExternalId("tracked|yt|s0", "mal", "42")
+        a.library.tracking.setExternalId("tracked|yt|s0", "anilist", "7")
         val first = Pipe()
         connect(a, b, first)
         b.awaitCaughtUp()
-        assertEquals(listOf("anilist:7", "mal:42"), b.library.externalIds("tracked|yt|s0").first().map { "${it.scheme}:${it.id}" })
-        assertTrue(b.library.externalIds("tracked|yt|s0").first().all { it.origin == ExternalIdOrigin.USER && it.confirmed })
+        assertEquals(listOf("anilist:7", "mal:42"), b.library.tracking.externalIds("tracked|yt|s0").first().map { "${it.scheme}:${it.id}" })
+        assertTrue(b.library.tracking.externalIds("tracked|yt|s0").first().all { it.origin == ExternalIdOrigin.USER && it.confirmed })
         first.cut()
 
-        a.library.removeExternalId("tracked|yt|s0", "mal")
+        a.library.tracking.removeExternalId("tracked|yt|s0", "mal")
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        assertEquals(listOf("anilist"), b.library.externalIds("tracked|yt|s0").first().map { it.scheme })
+        assertEquals(listOf("anilist"), b.library.tracking.externalIds("tracked|yt|s0").first().map { it.scheme })
         again.cut()
     }
 

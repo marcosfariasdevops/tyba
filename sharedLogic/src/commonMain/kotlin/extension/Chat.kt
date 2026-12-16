@@ -1,17 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -19,8 +18,6 @@ import kotlinx.coroutines.channels.produce
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.io.encoding.Base64
@@ -45,16 +42,17 @@ public fun interface ChatConnector {
 }
 
 /** Ktor WebSockets on the platform engine (OkHttp). The client is created on first use. */
-public class KtorChatConnector(
-    client: () -> HttpClient = {
-        appHttpClient(publicOnlyDns = true) {
+public class KtorChatConnector(client: () -> HttpClient) : ChatConnector {
+    /** The chat sockets on [network]: a public name keeps only its public addresses (ADR 0004). */
+    public constructor(network: AppNetwork) : this({
+        network.httpClient(publicOnlyDns = true) {
             // why: a redirect could carry the socket off the manifest domains the URL was checked against
             followRedirects = false
             // why: with the OkHttp engine this is OkHttp's ping, which fails a half-open socket instead of stalling on it
             install(WebSockets) { pingIntervalMillis = CHAT_PING_INTERVAL_MILLIS }
         }
-    },
-) : ChatConnector {
+    })
+
     private val client by lazy(client)
 
     override suspend fun connect(url: String): ChatConnection = connect(url, false)
@@ -131,7 +129,7 @@ public fun chatSession(
         var openedAt: Long? = null
         var stable = false
         var reason = "connection closed"
-        try {
+        val failure = runCatchingExceptions {
             val ep = rt.chat(itemId)
             ep.unavailable?.let {
                 send(ChatEvent.Unavailable(it))
@@ -150,17 +148,16 @@ public fun chatSession(
                 }
             } finally {
                 stable = openedAt?.let { now() - it >= stableMillis } == true
-                withContext(NonCancellable) { runCatching { conn.close() } }
+                // why: loop-bound (the reconnect loop): closing a socket that is already broken must not end it; a cancellation is not caught, and NonCancellable keeps this one from being raised
+                withContext(NonCancellable) { runCatchingContained { conn.close() } }
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ChatUrlRejected) {
-            send(ChatEvent.Failed(e.message ?: "socket not allowed"))
+        }.exceptionOrNull()
+        if (failure is ChatUrlRejected) {
+            send(ChatEvent.Failed(failure.message ?: "socket not allowed"))
             return@channelFlow
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
-            reason = e.errorText()
         }
+        // why: the failure is reported, never fatal here; a cancellation is not caught
+        if (failure != null) reason = failure.errorText()
         if (stable) failures = 0
         failures++
         if (failures > maxFailures) {
@@ -177,19 +174,4 @@ public fun chatSession(
 @OptIn(ExperimentalEncodingApi::class)
 public suspend fun ChatConnection.sendFrame(frame: String, binary: Boolean) {
     if (binary) sendBinary(Base64.decode(frame)) else send(frame)
-}
-
-/** True when [source] (under [sourceId], API 1.14.0) is installed and declares [Capability.CHAT]. */
-public suspend fun Library.hasChat(source: String, sourceId: String? = null): Boolean = db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
-
-/** Chat for one item: opens the source's runtime, runs [chatSession] with [Library.chatConnector], closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed or no longer loads. */
-public fun Library.chat(source: String, itemId: String, sourceId: String? = null): Flow<ChatEvent> = flow {
-    // why: not callSourceOrNull, which would count an exception thrown by the collector as a source failure and may reroute
-    val rt = try {
-        openRuntime(source, sourceId)
-    } catch (e: ExtensionUnloadable) {
-        emit(ChatEvent.Failed(e.errorText()))
-        return@flow
-    }
-    if (rt == null) emit(ChatEvent.Failed(notInstalled(source).message.orEmpty())) else rt.use { emitAll(chatSession(it, itemId, chatConnector)) }
 }

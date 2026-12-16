@@ -5,7 +5,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toOkioPath
 import java.io.File
@@ -18,6 +21,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopWebViewTest {
+    private val proxies = AppNetwork(OkHttpNetworkEngine).let { WebViewProxies(it, SocketLoopbackProxies(it)) }
+
     @Test fun detectDesktopOsHandlesLinuxWindowsMacAndOther() {
         assertEquals(DesktopOs.LINUX, detectDesktopOs("Linux"))
         assertEquals(DesktopOs.WINDOWS, detectDesktopOs("Windows 11"))
@@ -166,7 +171,7 @@ class DesktopWebViewTest {
             )
             assertTrue(backend.available)
             val storageDir = File(root, "ext-one").toOkioPath()
-            val outcome = WebViewProxy(policy).use { proxy ->
+            val outcome = proxies.open(policy).use { proxy ->
                 backend.loadHeadless(
                     policy = policy,
                     proxy = proxy,
@@ -184,7 +189,7 @@ class DesktopWebViewTest {
             assertEquals("WebKitGTK/1.0", outcome.userAgent)
 
             // Interactive flow & cancellation
-            val interactive = WebViewProxy(policy).use { proxy ->
+            val interactive = proxies.open(policy).use { proxy ->
                 backend.openInteractive(policy, proxy, "https://example.org/login", "Ext", emptyList(), storageDir)
             }
             assertFalse(interactive.cancelled)
@@ -196,7 +201,7 @@ class DesktopWebViewTest {
                 engineAvailable = { true },
                 runner = DesktopWebViewRunner { _, _ -> HelperResult(ok = true, cancelled = true) },
             )
-            val cancelled = WebViewProxy(policy).use { proxy ->
+            val cancelled = proxies.open(policy).use { proxy ->
                 cancelledBackend.openInteractive(policy, proxy, "https://example.org/login", "Ext", emptyList(), storageDir)
             }
             assertTrue(cancelled.cancelled)
@@ -232,14 +237,14 @@ class DesktopWebViewTest {
                 WebViewCookie("auth", "secret", "example.org", httpOnly = true),
                 WebViewCookie("sid", "old", ".example.org"),
             )
-            val outcome = WebViewProxy(policy).use { proxy ->
+            val outcome = proxies.open(policy).use { proxy ->
                 backend.loadHeadless(policy, proxy, WebViewRequest("https://example.org/watch", intercept = listOf(".m3u8")), seeded, root.toOkioPath())
             }
             assertEquals(listOf(InterceptedRequest("https://cdn.example.org/a.m3u8")), outcome.result.intercepted)
             // HttpOnly cookies the page cannot see survive; the page's values replace same-named ones
             assertEquals(listOf("auth" to "secret", "sid" to "1", "theme" to "dark"), outcome.cookies.map { it.name to it.value })
 
-            val interactive = WebViewProxy(policy).use { proxy ->
+            val interactive = proxies.open(policy).use { proxy ->
                 backend.openInteractive(policy, proxy, "https://example.org/login", "Ext", seeded, root.toOkioPath())
             }
             assertEquals(listOf("auth", "sid", "theme"), interactive.cookies.map { it.name })
@@ -254,7 +259,7 @@ class DesktopWebViewTest {
             val policy = WebViewPolicy("ext.one", listOf("example.org"))
             val unavailable = DesktopWebViewBackend(root, { DesktopOs.OTHER }, ::isNativeEngineAvailable) { _, _ -> error("unused") }
             assertFalse(unavailable.available)
-            WebViewProxy(policy).use { proxy ->
+            proxies.open(policy).use { proxy ->
                 assertFailsWith<ExtensionRejected> {
                     unavailable.loadHeadless(policy, proxy, WebViewRequest("https://example.org"), emptyList(), root.toOkioPath())
                 }
@@ -264,7 +269,7 @@ class DesktopWebViewTest {
             }
 
             val failing = DesktopWebViewBackend(root, { DesktopOs.LINUX }, { true }) { _, _ -> HelperResult(ok = false, error = "boom") }
-            WebViewProxy(policy).use { proxy ->
+            proxies.open(policy).use { proxy ->
                 val e = assertFailsWith<ExtensionRejected> {
                     failing.loadHeadless(policy, proxy, WebViewRequest("https://example.org"), emptyList(), root.toOkioPath())
                 }

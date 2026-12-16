@@ -1,0 +1,21 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
+
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.parameter.ParametersDefinition
+import org.koin.core.parameter.parametersOf
+import org.koin.dsl.module
+
+/** The subscriptions feature's Koin module (ADR 0002): the ViewModels of Subscriptions, Groups, Channel and Failed subscriptions, with the SavedStateHandle Koin hands each destination. */
+val subscriptionsModule: Module = module {
+    viewModelOf(::SubscriptionsViewModel)
+    viewModelOf(::GroupsViewModel)
+    // why: the channel's page takes the route it opens for, a Koin parameter from its destination, beside the SavedStateHandle of its back stack entry
+    viewModel { params -> ChannelViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), params.get(), get()) }
+    viewModelOf(::FailedSubscriptionsViewModel)
+}
+
+/** The Koin parameters of the [ChannelViewModel] of [route]. */
+// why: built here, so the destination hands them to koinViewModel without reaching Koin's parameter API itself (ArchitectureTest)
+internal fun channelParameters(route: ChannelRoute): ParametersDefinition = { parametersOf(route) }

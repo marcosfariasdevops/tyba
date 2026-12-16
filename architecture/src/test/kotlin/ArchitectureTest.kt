@@ -1,8 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.architecture
 
+import com.lemonappdev.konsist.api.KoModifier
 import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.declaration.KoClassDeclaration
+import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 import com.lemonappdev.konsist.api.declaration.KoFunctionDeclaration
 import com.lemonappdev.konsist.api.ext.list.withTopLevel
+import com.lemonappdev.konsist.api.provider.KoNameProvider
+import com.lemonappdev.konsist.api.provider.modifier.KoVisibilityModifierProvider
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -10,14 +15,19 @@ import kotlin.test.assertTrue
 class ArchitectureTest {
     private val project = Konsist.scopeFromProject()
     private val sharedLogic = Konsist.scopeFromProject(moduleName = "sharedLogic")
+    private val base = "io.gitlab.marcosfariasdev.tyba"
+    private val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
 
     private fun assertNone(rule: String, found: List<String>) = assertTrue(found.isEmpty(), "$rule: $found")
+
+    // why: a comment or a string that says a name is not a use of it
+    private val commentsAndStrings = Regex(""""{3}[\s\S]*?"{3}|"(?:\\.|[^"\\\n])*"|/\*[\s\S]*?\*/|//[^\n]*""")
 
     private fun KoFunctionDeclaration.where() = "${containingFile.name}: $name"
 
     /**
-     * A function whose whole body is `pref(XPref)`, `prefValue(XPref)` or `set(XPref, itsOwnParameter)` adds a name
-     * to learn and no behaviour: callers use `pref`, `set` or `rememberPref` on the public Pref instead.
+     * A function on `PrefStore` whose whole body is `pref(XPref)`, `prefValue(XPref)` or `set(XPref, itsOwnParameter)`,
+     * with or without `prefs.`, adds a name to learn and no behaviour: callers use `pref`, `set` or `rememberPref` on the public Pref instead.
      * Allowed: a setter of a fixed value (it names a domain action, like `declineArchiveOffer`), and a function over
      * an internal Pref (it is the only way in from outside core).
      */
@@ -28,10 +38,10 @@ class ArchitectureTest {
             .filter { it.type?.name?.startsWith("Pref<") == true }
             .map { it.name }
             .toSet()
-        val forward = Regex("""^=\s*(?:prefValue|pref|set)\((\w+)(?:,\s*(\w+))?\)$""")
+        val forward = Regex("""^=\s*(?:prefs\.)?(?:prefValue|pref|set)\((\w+)(?:,\s*(\w+))?\)$""")
         val found = sources.flatMap { it.functions(includeNested = false) }
             .withTopLevel()
-            .filter { it.receiverType?.name == "Library" && it.hasExpressionBody }
+            .filter { it.receiverType?.name == "PrefStore" && it.hasExpressionBody }
             .filter { f ->
                 val body = f.text.substringAfter(")", "").substringAfter("=", "").let { "=" + it.trim() }
                 val m = forward.matchEntire(body.lines().joinToString(" ") { it.trim() }) ?: return@filter false
@@ -45,8 +55,7 @@ class ArchitectureTest {
 
     // why: a link from an extension, a peer or a backup must reach the system only through openWeb (ADR 0004); tests override openUri in fakes
     @Test fun onlyOpenWebOpensAUri() {
-        val dirs = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
-        val found = project.files.filter { f -> dirs.any { f.path.contains(it) } && f.name != "OpenWeb" && f.text.contains(".openUri(") }.map { it.path }
+        val found = project.files.filter { f -> mainSets.any { f.path.contains(it) } && f.name != "OpenWeb" && f.text.contains(".openUri(") }.map { it.path }
         assertNone("open links with openWeb, which accepts only web addresses", found)
     }
 
@@ -71,7 +80,6 @@ class ArchitectureTest {
 
     /** ADR 0002: a source file's directory is its package relative to the module's base package. */
     @Test fun sourceDirectoriesOmitThePackagePrefix() {
-        val base = "io.gitlab.marcosfariasdev.tyba"
         // why: :testing declares the packages of the code it fakes, to reach its internal members; :architecture is not listed, its tests sit in no module's package
         val modulePackages = mapOf(
             "extension-api" to "$base.extensionapi",
@@ -97,7 +105,6 @@ class ArchitectureTest {
      * Koin's functions are found through the file's `org.koin` imports (aliases included), so a `get` on another object is not one.
      */
     @Test fun composablesTakeTheGraphOnlyAtDestinations() {
-        val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
         val modules = listOf("/sharedUI/", "/androidApp/", "/desktopApp/")
         val destinationOnly = setOf("koinInject", "koinViewModel")
         val files = project.files.filter { f -> modules.any { it in f.path } && mainSets.any { it in f.path } }
@@ -122,6 +129,116 @@ class ArchitectureTest {
         assertNone("composables take the graph as parameters; only a destination calls koinInject or koinViewModel", wildcards + found)
     }
 
+    /**
+     * ADR 0002: the graph is Koin's, and each consumer takes the repositories and services it uses as constructor parameters. A type named
+     * `Library` in production code is the god object #951 deleted coming back, a facade that hands the whole graph to whoever holds it.
+     */
+    @Test fun noProductionTypeIsNamedLibrary() {
+        // why: :testing's main source sets hold test fixtures, not production code
+        val production = project.files.filter { f -> mainSets.any { it in f.path } && "/testing/src/" !in f.path }
+        assertTrue(production.size > 100, "found only ${production.size} files: is the source path right?")
+        val found = production.flatMap { f ->
+            f.classes(includeNested = true, includeLocal = true).map { it.name } +
+                f.interfaces(includeNested = true).map { it.name } +
+                f.objects(includeNested = true).map { it.name } +
+                f.typeAliases.map { it.name }
+        }.filter { it == "Library" }
+        assertNone("no production type is named Library: take the repositories and services from the Koin graph", found)
+    }
+
+    /** ADR 0002: the root of sharedUI holds only the app entry, and sharedLogic has no `library` package. */
+    @Test fun codeLivesInAFeaturePackage() {
+        val appEntry = setOf("App", "AppModule", "AppViewModel", "UiModule", "AppViewModelTest", "KoinModulesTest", "StringResourcesTest", "TestHost", "TestHost.jvm", "TestHost.android")
+        val found = project.files.filter { f ->
+            val pkg = f.packagee?.name
+            (pkg == "$base.sharedui" && f.name !in appEntry) || pkg == "$base.sharedlogic.library" || pkg?.startsWith("$base.sharedlogic.library.") == true
+        }.map { "${it.packagee?.name}: ${it.name}" }
+        assertNone("put the file in its feature package (sharedlogic.<feature>, sharedui.<feature>), or in core when several features share it", found)
+    }
+
+    /** ADR 0002: the Room database is one package, so it can become a module of its own. */
+    @Test fun roomLivesInTheDatabasePackage() {
+        val database = "$base.sharedlogic.database"
+        val annotations = setOf("Entity", "Dao", "Database", "DatabaseView", "Fts3", "Fts4")
+        val parents = listOf("AutoMigrationSpec", "Migration")
+        // why: Room's documented `val M = object : Migration(1, 2) { ... }` has no declared type
+        val anonymous = Regex("""=\s*object\s*:\s*(?:AutoMigrationSpec|Migration)\b""")
+        val found = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name != database }.flatMap { f ->
+            (f.classes() + f.interfaces() + f.objects()).filter { c -> c.annotations.any { it.name in annotations } || parents.any { c.hasParentWithName(it) } }
+                .map { "${f.name}: ${it.name}" } +
+                f.functions().filter { fn -> fn.annotations.any { it.name == "TypeConverter" } }.map { "${f.name}: ${it.name}" } +
+                f.properties().filter { it.type?.name == "Migration" || anonymous.containsMatchIn(it.text) }.map { "${f.name}: ${it.name}" }
+        }
+        assertNone("Room entities, DAOs, converters and migrations go in sharedlogic.database", found)
+    }
+
+    /**
+     * ADR 0002: core holds only what several features share. A file of `sharedui.core` or `sharedlogic.core` (or a subpackage), in any
+     * main source set, is used by main code of at least two features (the package after `sharedlogic.` or `sharedui.`; the sharedUI
+     * root and the apps are one, "app"), or by a core file that is. An `actual` is judged with its `expect` file (same name without
+     * `.android`, `.jvm` or `.jvmShared`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
+     * the apps' platform wiring (`Platform.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
+     */
+    @Test fun coreHoldsOnlyWhatSeveralFeaturesShare() {
+        val corePackages = listOf("$base.sharedlogic.core", "$base.sharedui.core")
+        fun String?.inCore() = this != null && corePackages.any { this == it || startsWith("$it.") }
+        val files = project.files.filter { f -> mainSets.any { it in f.path } && "/testing/src/" !in f.path }
+        val coreFiles = files.filter { it.packagee?.name.inCore() }
+        assertTrue(coreFiles.count { "/src/commonMain/" in it.path } > 10, "found only ${coreFiles.size} core files: is the source path right?")
+        val feature = Regex("""^${Regex.escape(base)}\.shared(?:logic|ui)\.(\w+)""")
+        fun KoFileDeclaration.feature() = feature.find(packagee?.name.orEmpty())?.groupValues?.get(1) ?: "app"
+
+        // the names a file offers: its non-private top-level declarations (a local one is not reachable from outside)
+        fun KoFileDeclaration.offered(): Set<String> {
+            val declared: List<KoNameProvider> = classes(includeNested = false, includeLocal = false) + interfaces(includeNested = false) +
+                objects(includeNested = false) + functions(includeNested = false, includeLocal = false) +
+                properties(includeNested = false) + typeAliases
+            return declared.filterNot { it is KoVisibilityModifierProvider && it.hasPrivateModifier }.map { it.name }.toSet()
+        }
+        // a unit is a file with its platform actuals, so an actual follows its expect
+        val common = coreFiles.filter { "/src/commonMain/" in it.path }
+        fun KoFileDeclaration.unitKey(): String {
+            val module = path.substringBefore("/src/")
+            val own = "$module/${packagee?.name}/${name.removeSuffix(".android").removeSuffix(".jvmShared").removeSuffix(".jvm")}"
+            if ("/src/commonMain/" in path || common.any { it.path.substringBefore("/src/") == module && "$module/${it.packagee?.name}/${it.name}" == own }) return own
+            // an actual in a file of its own name goes with the common file that declares its expect
+            val names = offered()
+            val expect = common.firstOrNull { it.path.substringBefore("/src/") == module && it.packagee?.name == packagee?.name && it.offered().any { n -> n in names } }
+            return expect?.let { "$module/${it.packagee?.name}/${it.name}" } ?: own
+        }
+        val units = coreFiles.groupBy { it.unitKey() }.values.toList()
+        val offers = units.associateWith { u -> u.flatMap { it.offered() }.toSet() }
+        fun KoFileDeclaration.imports(pkg: String, names: Set<String>) = imports.any { i ->
+            val inner = i.name.removePrefix("$pkg.").takeIf { i.name.startsWith("$pkg.") } ?: return@any false
+            inner == "*" || inner.substringBefore('.') in names
+        }
+
+        val consumers = units.associateWith { u ->
+            files.filter { m -> !m.packagee?.name.inCore() && u.any { f -> m.imports(f.packagee!!.name, offers.getValue(u)) } }
+                .map { it.feature() }.toMutableSet()
+        }
+        val text = coreFiles.associateWith { commentsAndStrings.replace(it.text, " ") }
+        // a core file that other core files use is as shared as their users
+        val users = units.associateWith { u ->
+            val names = offers.getValue(u)
+            val word = Regex("""\b(?:${names.joinToString("|") { Regex.escape(it) }})\b""")
+            units.filter { v -> v != u && names.isNotEmpty() && v.none { it.name.endsWith("Module") } && v.any { word.containsMatchIn(text.getValue(it)) } }
+        }
+        do {
+            var grew = false
+            for ((u, us) in users) for (v in us) grew = consumers.getValue(u).addAll(consumers.getValue(v)) || grew
+        } while (grew)
+
+        // why: `Platform.kt` is each app's own platform wiring (androidSyncHost, desktopSyncHost), used by that app and by no feature
+        val appWiring = setOf("Module", "Platform")
+        val single = units.filter { u ->
+            u.none { f -> appWiring.any { f.name.endsWith(it) } } && offers.getValue(u).isNotEmpty() && consumers.getValue(u).size < 2
+        }.map { u -> "${u.first().packagee?.name}.${u.first().name} (used by ${consumers.getValue(u).ifEmpty { setOf("nothing") }.joinToString()})" }
+        assertNone("move the file to the one feature package that uses it, or delete it", single)
+        val viewModels = coreFiles.flatMap { f -> f.classes().filter { it.hasParentWithName("ViewModel", indirectParents = true) }.map { "${f.name}: ${it.name}" } }
+        assertNone("a ViewModel belongs to its destination's feature package, not core", viewModels)
+    }
+
     @Test fun fakesLiveInTheTestingModule() {
         val found = project.classes(includeNested = true)
             .filter { it.name.startsWith("Fake") && !it.containingFile.path.contains("/testing/src/") }
@@ -136,6 +253,38 @@ class ArchitectureTest {
         assertNone("tests use fakes from :testing, not mocks", found)
     }
 
+    // why: runBlocking blocks a thread and exists only on the JVM and Android; common code suspends or launches in an injected scope, and a platform's blocking thread bridges in its own source set
+    @Test fun commonMainNeverBlocksOnACoroutine() {
+        val files = project.files.filter { "/src/commonMain/" in it.path }
+        assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
+        val call = Regex("""\brunBlocking\b""")
+        val found = files.filter { f -> call.containsMatchIn(commentsAndStrings.replace(f.text, " ")) }.map { "${it.moduleName}: ${it.name}" }
+        assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain", found)
+    }
+
+    // why: the Kotlin docs keep expect/actual for small stateless functions and call expected classes Beta; a platform service with state or
+    // dependencies is an interface in commonMain whose implementation the platform's Koin module binds, with a fake in :testing (ADR 0002).
+    // Room's KMP setup makes TybaDatabaseConstructor the one expected type. The rule rejects the three forms it can tell from a declaration:
+    // an expect type, an expect fun that reads the Koin graph through a Scope, and the factory form, an expect fun that returns a service,
+    // which is an interface a class in :testing fakes; a hash, a zip reader or a map an expect fun returns is a value, not a service
+    @Test fun noExpectTypeAndNoExpectFunIsAService() {
+        val expectFunctions = project.functions().filter { it.hasExpectModifier }
+        assertTrue(expectFunctions.size > 50, "found only ${expectFunctions.size} expect functions: is the project root right?")
+        // why: UiTest is no service but the base class whose Android host actual carries Robolectric's runner (JUnit 4 inherits @RunWith), the one way a commonTest class gets one
+        val runnerBase = { c: KoClassDeclaration -> c.name == "UiTest" && c.path.endsWith("/sharedUI/src/commonTest/kotlin/TestHost.kt") }
+        val types = project.classes(includeNested = true).filter { it.hasExpectModifier && !runnerBase(it) }.map { "${it.containingFile.name}: ${it.name}" } +
+            project.interfaces(includeNested = true).filter { it.hasExpectModifier }.map { "${it.containingFile.name}: ${it.name}" } +
+            project.objects(includeNested = true).filter { it.hasModifier(KoModifier.EXPECT) && it.parents().none { p -> p.name.substringBefore('<') == "RoomDatabaseConstructor" } }.map { "${it.containingFile.name}: ${it.name}" }
+        assertNone("declare a platform service as an interface the platform Koin module binds, not an expect type", types)
+        val reaching = expectFunctions.filter { f -> (listOfNotNull(f.receiverType?.name) + f.parameters.map { it.type.name }).any { it == "Scope" } }.map { it.where() }
+        assertNone("an expect fun that reads the Koin graph is a service: bind it in the platform Koin module instead", reaching)
+        val faked = project.classes(includeNested = true).filter { "/testing/src/" in it.containingFile.path }.flatMap { c -> c.parents().map { it.name.substringBefore('<') } }.toSet()
+        val services = project.interfaces(includeNested = true).map { it.name }.filter { it in faked }.toSet()
+        assertTrue(services.size > 5, "found only ${services.size} interfaces with a fake in :testing: is the testing path right?")
+        val factories = expectFunctions.filter { f -> f.returnType?.name?.substringBefore('<')?.removeSuffix("?") in services }.map { it.where() }
+        assertNone("an expect fun that returns a service the tests fake is a factory: bind the service in the platform Koin module instead", factories)
+    }
+
     // why: a row written from a title string instead of a Setting would not be in the catalogue, so the search could not find it
     @Test fun noSettingsFileWritesARowFromAResourceTitle() {
         val rows = Regex("""\b(?:SwitchRow|ChoiceRow|ActionRow|SettingRow)\(\s*(?:stringResource\()?Res\.string\.\w+""")
@@ -144,5 +293,41 @@ class ArchitectureTest {
         }
         assertTrue(files.size > 10, "found only ${files.size} files: is the source path right?")
         assertNone("build rows from Setting, not a resource title", files.flatMap { f -> rows.findAll(f.text).map { f.name + ": " + it.value.lines().joinToString(" ") }.toList() })
+    }
+
+    // why: collectAsState keeps collecting while a screen is in the background; the official guidance for Android and Compose Multiplatform is collectAsStateWithLifecycle (lifecycle-runtime-compose)
+    @Test fun sharedUiCollectsFlowsWithLifecycle() {
+        val collectAsState = Regex("""\bcollectAsState\b""")
+        val files = project.files.filter { f -> "/sharedUI/src/" in f.path && mainSets.any { f.path.contains(it) } }
+        assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
+        val found = files.filter { collectAsState.containsMatchIn(it.text) }.map { it.path.substringAfter("/sharedUI/src/") }
+        assertNone("collect flows with collectAsStateWithLifecycle, not collectAsState", found)
+    }
+
+    // why: the library's runComposeUiTest has no Main dispatcher, and collectAsStateWithLifecycle collects on Main.immediate, so a screen test on it passes after another test left
+    // a Main set and fails when it runs alone. sharedUI's TestHost wrappers set Main before the screen, end the coroutines that ran on it and reset it after, so nothing a screen
+    // test leaves running reaches a later test; only a test that sets Main itself may call the library's function (kotlinx-coroutines-test: setMain and resetMain per test)
+    @Test fun screenTestsRunOnTheWrapperOrSetMainThemselves() {
+        val library = Regex("""\bandroidx\.compose\.ui\.test\.(?:v2\.)?run(?:Desktop)?ComposeUiTest\b""")
+        val setsMain = Regex("""\bsetMain\(""")
+        // why: the wrapper is common and each test source set's actual (TestHost.jvm.kt, TestHost.android.kt) calls its platform's library function
+        val testHost = Regex("""/sharedUI/src/\w+Test/kotlin/TestHost(\.\w+)?\.kt$""")
+        val code = project.files.associateWith { commentsAndStrings.replace(it.text, " ") }
+        val users = code.filterValues { library.containsMatchIn(it) }
+        assertTrue(users.size >= 3, "found only ${users.size} files on the library's runComposeUiTest: is the pattern right?")
+        val found = users
+            .filter { (f, text) -> !testHost.containsMatchIn(f.path) && !setsMain.containsMatchIn(text) }
+            .map { (f, _) -> "${f.moduleName}: ${f.name}" }
+        assertNone("call the wrapper of sharedUI's TestHost, or set Main yourself with setMain and resetMain", found)
+    }
+
+    // why: #1073, the Android host runs sharedUI's commonTest on Robolectric, which a class gets through UiTest's runner (JUnit 4 inherits
+    // @RunWith); a screen test without it fails there only, with a framework class that is not mocked or a missing Android actual
+    @Test fun sharedUiScreenTestsExtendUiTest() {
+        val composes = Regex("""\brunComposeUiTest\b""")
+        val tests = project.classes().filter { "/sharedUI/src/commonTest/" in it.path && !it.path.endsWith("/TestHost.kt") && composes.containsMatchIn(commentsAndStrings.replace(it.text, " ")) }
+        assertTrue(tests.size > 100, "found only ${tests.size} screen test classes: is the source path right?")
+        val found = tests.filter { c -> c.parents().none { it.name == "UiTest" } }.map { "${it.containingFile.name}: ${it.name}" }
+        assertNone("extend UiTest (sharedUI's TestHost), so the Android host runs the screen test on Robolectric", found)
     }
 }

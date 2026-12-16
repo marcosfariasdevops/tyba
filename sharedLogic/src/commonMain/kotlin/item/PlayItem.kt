@@ -1,0 +1,76 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.item
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
+
+/** What the player, history and queue pass around: enough to resolve streams and to draw a row. */
+public data class PlayItem(
+    override val source: String,
+    override val itemId: String,
+    override val type: ContentType,
+    override val title: String,
+    override val url: String,
+    override val creatorId: String? = null,
+    override val creatorName: String? = null,
+    override val thumbnail: String? = null,
+    override val durationSeconds: Long? = null,
+    override val membersOnly: Boolean = false,
+    /** The source the item was listed under (API 1.14.0); in memory only, never stored. */
+    val sourceId: String? = null,
+    /** The entry this is, when it is one (API 1.24.0); stored on every row made from it. */
+    override val entry: EntryRef? = null,
+    /** [ItemKind.SERIES] for a card standing for a whole series (its page opens, nothing plays); in memory only, never stored. */
+    val kind: ItemKind = ItemKind.MEDIA,
+    /** The counts the source shows for the entry (API 1.29.0), e.g. a chapter's views; in memory only, never stored. */
+    val stats: ItemStats? = null,
+    /** Why the source cannot open this entry (API 1.29.0), null when it can; in memory only, never stored. */
+    val unavailable: String? = null,
+    /** The sizes of [thumbnail] (API 1.16.0); stored on every row made from it. */
+    override val thumbnails: List<SizedImage> = emptyList(),
+    /** Every channel the item credits (API 1.37.0), the primary [creatorId]/[creatorName] among them; empty: the single creator. */
+    override val creators: List<CreatorRef> = emptyList(),
+    /** Every distinct thumbnail variant (API 1.38.0); in memory only, never stored. */
+    override val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
+    /** The item's age rating (docs/library.md); stored on every row made from it. */
+    override val contentRating: ContentRating? = null,
+) : ItemRow
+
+/** The channels to show for this item: [creators] when the source gave them, else its single [creatorId]/[creatorName]; empty when it names none. */
+public fun PlayItem.creatorChannels(): List<CreatorRef> = creators.ifEmpty {
+    creatorId?.let { listOf(CreatorRef(it, creatorName.orEmpty())) }.orEmpty()
+}
+
+/** A label for a list of channels: empty for none, the name for one, `A & B` for two and `A +N` for more. */
+public fun List<CreatorRef>.channelLabel(): String = when (size) {
+    0 -> ""
+    1 -> first().name
+    2 -> "${this[0].name} & ${this[1].name}"
+    else -> "${first().name} +${size - 1}"
+}
+
+/** A channel an item can open, with the source it lives on (docs/library.md): the item's own source or a copy's. */
+public data class ChannelTarget(val source: String, val creator: CreatorRef)
+
+/** Every channel an item credits: its [creators] on [source], then each copy's channel on its own source, deduplicated. */
+public fun channelTargets(source: String, creators: List<CreatorRef>, copies: List<FeedItem> = emptyList()): List<ChannelTarget> = (creators.map { ChannelTarget(source, it) } + copies.map { ChannelTarget(it.source, CreatorRef(it.creatorId, it.creatorName)) })
+    .distinctBy { it.source to it.creator.id }
+
+/** [channelTargets] for this item, its single creator as the fallback. */
+public fun PlayItem.channelTargets(copies: List<FeedItem> = emptyList()): List<ChannelTarget> = channelTargets(source, creatorChannels(), copies)
+
+public fun PlayItem.toQueueEntry(position: Int): QueueEntry = QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry, thumbnails = thumbnails, contentRating = contentRating)
+
+public fun PlayItem.toDownloadEntry(kind: DownloadKind, audioOnly: Boolean, height: Int?, nowMillis: Long): DownloadEntry = DownloadEntry(
+    source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds,
+    kind = kind, audioOnly = audioOnly, height = height, createdAtMillis = nowMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating,
+)

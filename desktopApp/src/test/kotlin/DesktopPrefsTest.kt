@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.checkModulePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.checkModulePrefs
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 

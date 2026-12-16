@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
 import java.io.File
@@ -16,7 +16,7 @@ class LocalBookFormatsTest {
     private fun stream(text: String) = Buffer().writeUtf8(text)
 
     @Test fun eachFormatKeepsItsExtensionAndReads() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val fb = lib.localBooks.importBook(stream(FB2))
         val md = lib.localBooks.importBook(stream("# Md Book\n\nText."))
         val txt = lib.localBooks.importBook(stream("Txt Book\n\nText."))
@@ -30,34 +30,34 @@ class LocalBookFormatsTest {
     }
 
     @Test fun theFileNameDecidesMarkdownOverText() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val r = lib.localBooks.importBook(stream("Plain words."), fileName = "notes.md")
         assertTrue(lib.booksDir.toFile().list()!!.single().endsWith(".md"))
         assertEquals("Plain words.", r.title)
     }
 
     @Test fun importingTheSameTextTwiceKeepsOneCopy() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.localBooks.importBook(stream("Same."))
         assertTrue(lib.localBooks.importBook(stream("Same.")).alreadyThere)
         assertEquals(1, lib.booksDir.toFile().list()!!.size)
     }
 
     @Test fun legacyEightBitTextStillReads() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val r = lib.localBooks.importBook(Buffer().write(("caf" + Char(0xE9) + "\n\nok").toByteArray(Charsets.ISO_8859_1)))
         assertEquals("caf" + Char(0xE9), r.title)
     }
 
     @Test fun seriesPageReadsAnyFormat() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val hash = lib.localBooks.importBook(stream(FB2)).hash
         assertEquals("Fb Book", lib.localBooks.series(hash).title)
         assertEquals(1, lib.localBooks.series(hash).sections.size)
     }
 
     @Test fun brokenFb2AndBinaryAreRefusedLeavingNothing() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         assertFailsWith<BookRejected> { lib.localBooks.importBook(stream("<FictionBook><description/></FictionBook>")) }
         assertFailsWith<BookRejected> { lib.localBooks.importBook(Buffer().write("%PDF".encodeToByteArray() + byteArrayOf(0, 0))) }
         assertEquals(0, lib.booksDir.toFile().list()!!.size)
@@ -65,7 +65,7 @@ class LocalBookFormatsTest {
     }
 
     @Test fun pruneHandlesEveryExtensionAndSkipsOtherNames() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val kept = lib.localBooks.importBook(stream("# Kept\n\nx")).hash
         val orphan = lib.localBooks.importBook(stream(FB2)).hash
         val orphanText = lib.localBooks.importBook(stream("Orphan text")).hash
