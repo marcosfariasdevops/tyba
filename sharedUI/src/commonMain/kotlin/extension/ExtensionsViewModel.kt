@@ -142,7 +142,7 @@ internal class ExtensionsViewModel(
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
-        ExtensionsUiState(titlesGlobal = otherLanguagesRule(OtherLanguagesPref.default, TitlesLanguagePref.default)),
+        ExtensionsUiState(),
     )
 
     private class Around(val sources: InstalledSources, val keys: SearchKeys, val order: List<String>?, val titlesGlobal: String, val page: ExtensionPageUi?)
