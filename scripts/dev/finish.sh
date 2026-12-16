@@ -1,8 +1,11 @@
 #!/bin/sh
 # Finishes a pull request, so an agent runs one command instead of merging and cleaning up by hand (#694):
 # - open: a pull request in conflict with its base (dev, or a milestone's integration branch, ADR 0024) stops it with an error (auto-merge never merges one); otherwise, when it is ready and
-#   either its head's review tier is skip (the base's scripts/dev/review-tier.sh, #998) or the latest review by its author's account
-#   (the reviewer posts as that account, AGENTS.md, Review) on its head says "Verdict: approve" at that tier or above, queues GitHub
+#   either its head's review tier is skip (the base's scripts/dev/review-tier.sh, #998, or for a milestone base dev's, #1097) or the latest review by its author's account
+#   (the reviewer posts as that account, AGENTS.md, Review) on its head says "Verdict: approve" at the tier that round needs or above
+#   (review-tier.sh's review=: the pull request's tier, or after a review at that tier the tier of what changed since, #1088) and,
+#   when the verdict names a commit (", commit <sha>"), that commit is the head; a verdict that names none, from before #1088, counts
+#   on the commit GitHub attached it to. Then it queues GitHub
 #   auto-merge, which merges once the required check passes; a "risk high" verdict only labels it risk:high. Anything else stops, and
 #   the script says why
 # - merged: removes the branch's worktree when it is clean, deletes the local branch when it is in its base on origin, fast-forwards
@@ -124,28 +127,46 @@ if [ "$state" = OPEN ]; then
     # why: only the author's account posts the reviewer's verdict; a review by anyone else must not open the merge
     verdict=$(printf '%s' "$json" | jq -r '.headRefOid as $head | .author.login as $me | ([.reviews[] | select(.author.login == $me)] | last) // {}
         | select(.commit.oid == $head) | .body | split("\n")[0]')
-    # why: the base's copy of review-tier.sh decides, so a pull request that changes it never decides its own review; without one, or
-    # with a diff it cannot read, the head counts as code
-    git fetch -q origin "$base" 2> /dev/null || true
-    tier=$(git show "origin/$base:scripts/dev/review-tier.sh" 2> /dev/null | sh -s -- --pr "$pr" 2> /dev/null | sed -n 's/^tier=//p')
+    # why: the base's copy of review-tier.sh decides, so a pull request that changes it never decides its own review; for a milestone
+    # base, dev's copy decides, the one the reviewer runs from the main checkout, since a milestone branch can lag behind dev's rules
+    # and its rounds (#1097). Without a copy, or with a diff it cannot read, the head counts as code
+    tier_ref=$base
+    case $base in milestone/*) git fetch -q origin dev 2> /dev/null || true; git cat-file -e origin/dev:scripts/dev/review-tier.sh 2> /dev/null && tier_ref=dev ;; esac
+    [ "$tier_ref" != "$base" ] || git fetch -q origin "$base" 2> /dev/null || true
+    out=$(git show "origin/$tier_ref:scripts/dev/review-tier.sh" 2> /dev/null | sh -s -- --pr "$pr" 2> /dev/null) || out=''
+    tier=$(printf '%s\n' "$out" | sed -n 's/^tier=//p')
     [ -n "$tier" ] || tier=standard
+    # why: a base copy older than the rounds (#1088) prints no review=, and then the round needs the pull request's tier
+    need=$(printf '%s\n' "$out" | sed -n 's/^review=//p')
+    [ -n "$need" ] || need=$tier
+    since=$(printf '%s\n' "$out" | sed -n 's/^since=/, the change since /p')
     case $verdict in
         "Verdict: approve"*)
+            # why: GitHub attaches a review to the head when it is posted, so a push during the review would carry the approval to
+            # code the reviewer never read; the commit the verdict names must be the head (#1088)
+            named=$(printf '%s' "$verdict" | sed -n 's/.*commit \([0-9a-f]\{7,40\}\).*/\1/p')
+            case $(printf '%s' "$json" | jq -r .headRefOid) in
+                "$named"*) ;;
+                *)
+                    echo "finish.sh: #$pr was approved at commit $named, not at its head; review the head again" >&2
+                    exit 1
+                    ;;
+            esac
             # why: a verdict without a tier predates the tiers, when every review was a standard one
             reviewed=$(printf '%s' "$verdict" | sed -n 's/.*tier \([a-z]*\).*/\1/p')
-            if [ "$(rank "${reviewed:-standard}")" -lt "$(rank "$tier")" ]; then
-                agent=reviewer-$tier
-                [ "$tier" != standard ] || agent=reviewer
-                echo "finish.sh: #$pr was approved at tier ${reviewed:-standard}, but its head is $tier; run $agent" >&2
+            if [ "$(rank "${reviewed:-standard}")" -lt "$(rank "$need")" ]; then
+                agent=reviewer-$need
+                [ "$need" != standard ] || agent=reviewer
+                echo "finish.sh: #$pr was approved at tier ${reviewed:-standard}, but its head needs $need$since; run $agent" >&2
                 exit 1
             fi
             ;;
         "Verdict: request changes"*) echo "finish.sh: #$pr has findings to fix first: $verdict" >&2; exit 1 ;;
         "")
             if [ "$tier" != skip ]; then
-                agent=reviewer-$tier
-                [ "$tier" != standard ] || agent=reviewer
-                echo "finish.sh: #$pr has no review of its head, whose tier is $tier (the base's review-tier.sh); run $agent" >&2
+                agent=reviewer-$need
+                [ "$need" != standard ] || agent=reviewer
+                echo "finish.sh: #$pr has no review of its head, which needs $need$since (origin/$tier_ref's review-tier.sh); run $agent" >&2
                 exit 1
             fi
             ;;

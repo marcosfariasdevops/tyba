@@ -183,7 +183,9 @@ compose.desktop {
         nativeDistributions {
             // why: the Flatpak (scripts/package/flatpak.sh) packages the Linux app image, so Linux has no format here
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
-            packageName = "tyba"
+            // why: this name is the MSI's and the macOS bundle's (Tyba.app); Compose's windows {} settings have no packageName of their own,
+            // so one set there landed here and renamed the Linux app image, which the Flatpak reads from app/tyba (#1100)
+            packageName = if (hostOs == "linux") "tyba" else "Tyba"
             // why: installers take only digits, so a pre-release like 0.10.0-alpha.1 packages as 0.10.0
             val numericVersion = project.version.toString().substringBefore('-')
             packageVersion = numericVersion
@@ -192,7 +194,6 @@ compose.desktop {
             modules(*runtimeModules.toTypedArray())
             appResourcesRootDir = layout.buildDirectory.dir("app-resources")
             windows {
-                packageName = "Tyba"
                 iconFile = layout.settingsDirectory.file("packaging/windows/tyba.ico")
                 menu = true
                 menuGroup = "Tyba"
