@@ -129,6 +129,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -136,6 +137,7 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
@@ -171,6 +173,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
@@ -182,6 +186,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_at
@@ -264,6 +269,8 @@ internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Mo
     val fullscreen by platform.windowMode.fullscreen.collectAsState()
     val inPip by platform.windowMode.inPictureInPicture.collectAsState()
     val state by viewModel.uiState.collectAsState()
+    val keptStored by viewModel.keptLanguages.collectAsState()
+    val kept = keptLanguagesFor(keptStored, Locale.current.toLanguageTag())
     SideEffect { viewModel.show(np) }
     val settings = state.settings
     val gestures = settings.gestures
@@ -624,7 +631,14 @@ internal fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Mo
                                         val videoWidth = if (framed) minOf(maxWidth - inner * 2, videoHeight * 16f / 9f) else maxWidth
                                         Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
                                             video(Modifier.height(videoHeight).width(videoWidth).then(if (framed) Modifier.clip(MaterialTheme.shapes.large) else Modifier))
-                                            if (n != null) VideoDetails(n, comments, channel, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth().then(if (framed) Modifier else Modifier.padding(Spacing.md)))
+                                            if (n != null) {
+                                                VideoDetails(
+                                                    n, comments, channel, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page,
+                                                    Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth().then(if (framed) Modifier else Modifier.padding(Spacing.md)),
+                                                    titleLanguages = viewModel.titleLanguages,
+                                                    kept = kept,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1106,7 +1120,18 @@ internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.p
  * Comments sit in the page's own scroll ([page]), which loads their pages.
  */
 @Composable
-internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerChannel, onSeek: (Long) -> Unit, onUseChapters: (String, String, List<Chapter>) -> Unit, onStopChapters: () -> Unit, page: ScrollState, modifier: Modifier = Modifier) {
+internal fun VideoDetails(
+    n: NowPlaying,
+    comments: CommentsUi,
+    channel: PlayerChannel,
+    onSeek: (Long) -> Unit,
+    onUseChapters: (String, String, List<Chapter>) -> Unit,
+    onStopChapters: () -> Unit,
+    page: ScrollState,
+    modifier: Modifier = Modifier,
+    titleLanguages: TitleLanguagesUseCase? = null,
+    kept: List<String> = emptyList(),
+) {
     val subs = channel.subscriptions.orEmpty()
     val host = LocalPlayerActions.current
     val below = comments.below
@@ -1117,14 +1142,22 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerCh
     // why: a multi-channel item opens the channel list instead of jumping to the primary (docs/library.md)
     var channelsDialog by remember(n.item) { mutableStateOf<List<ChannelTarget>?>(null) }
     var confirmUnsub by remember(n.item) { mutableStateOf(false) }
+    val d = n.detail
+    val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, d?.item, d, kept)
     Column(modifier.padding(top = Spacing.md)) {
         Column(Modifier.padding(top = Spacing.xs)) {
-            Text(rememberBranded(n.item).title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    titleLanguage.text?.title ?: rememberBranded(n.item).title,
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                if (titleLanguage.visible) TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm))
+            }
             partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 ?: nowPlayingEntryLine(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        val d = n.detail
         val toggle: @Composable () -> Unit = {
             val state = stringResource(if (expanded) Res.string.player_description_expanded else Res.string.player_description_collapsed)
             val label = stringResource(if (expanded) Res.string.player_description_hide else Res.string.player_description_show)
@@ -1205,7 +1238,8 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, channel: PlayerCh
             exit = if (reduce) ExitTransition.None else shrinkVertically() + fadeOut(),
         ) {
             Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-description"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                val text = d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
+                val translated = titleLanguage.text?.description?.let { withoutChapterLines(it, d?.chapters.orEmpty()) }?.takeIf { it.isNotBlank() }
+                val text = translated ?: d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
                 when {
                     text != null -> LinkedText(text, LinkContext(n.item.source, n.item.sourceId), host.links, host.menu, host.open, Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
                     d == null && n.error == null -> DetailsLoading()
