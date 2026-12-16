@@ -9,7 +9,10 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredKinds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
@@ -114,6 +117,10 @@ internal data class FeedUiState(
     val matches: MatchIndex = MatchIndex.EMPTY,
     val statuses: ItemStatuses = ItemStatuses.EMPTY,
     val sources: InstalledSources = InstalledSources(),
+    /** The kinds the switcher offers; empty hides it, because the feed holds fewer than two families. */
+    val kinds: List<FeedKind> = emptyList(),
+    /** The picked kind; one the offer no longer holds reads as [FeedKind.AUTOMATIC]. */
+    val kind: FeedKind = FeedKind.AUTOMATIC,
 ) {
     /** The selection within [choices], with its chips and toggles. */
     val scope: LibraryScope get() = selection.within(choices)
@@ -154,8 +161,18 @@ internal class FeedViewModel(
     // why: the pager lives as long as this ViewModel, so a return to the Feed shows its last page in the first frame (#433); after process death the saved limit makes the new one
     private val pager = handle.get<Int>(LIMIT)?.let { feed.pager(viewModelScope, it) } ?: feed.pager(viewModelScope)
 
+    // why: the offer and the pick are read together, so a kind the feed no longer holds falls back to Automatic without overwriting the pref
+    private val feedKinds = combine(prefs.pref(FeedKindPref), feed.followedTypes()) { saved, followed ->
+        val kinds = offeredKinds(followed)
+        FeedKinds(kinds, saved.takeIf { it in kinds } ?: FeedKind.AUTOMATIC)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, FeedKinds(emptyList(), FeedKind.AUTOMATIC))
+
     init {
-        pager.setFilter(selection.value, query.trim())
+        pager.setFilter(narrowed(selection.value), query.trim())
+        // why: a new kind refilters the pager while the user's own type picks stay untouched in the selection
+        viewModelScope.launch {
+            feedKinds.map { it.kind }.distinctUntilChanged().collect { pager.setFilter(narrowed(selection.value), query.trim()) }
+        }
     }
 
     /** The list's paging, for the grid's tail. */
@@ -166,10 +183,10 @@ internal class FeedViewModel(
 
     private val hidden = prefs.prefState(HideWatchedPref)
 
-    private val listPart = combine(pager.items, pager.end, pager.more) { items, end, more ->
+    private val listPart = combine(pager.items, pager.end, pager.more, feedKinds) { items, end, more, kinds ->
         // why: saved with each page so a restored process asks for as many items as were shown
         handle[LIMIT] = pager.limit
-        ListPart(items, end, more, pager.limit)
+        ListPart(items, end, more, pager.limit, kinds.kinds, kinds.kind)
     }
 
     private val sourcePart = combine(groups.grouped(), groups.scopeChoices().onEach(::offer), selection) { grouped, choices, picked ->
@@ -194,7 +211,7 @@ internal class FeedViewModel(
     val uiState: StateFlow<FeedUiState> = combine(listPart, sourcePart, flagsPart, viewPart, shownPart) { l, s, f, v, shown ->
         FeedUiState(
             l.items, l.end, l.more, l.limit, s.subscriptions, s.installed, s.selection, s.choices, f.hideWatched, f.archiveOffer, f.running, f.imports, v.channel,
-            inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources,
+            inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources, l.kinds, l.kind,
         )
     }.stateIn(
         viewModelScope,
@@ -215,7 +232,7 @@ internal class FeedViewModel(
         query = text
         handle[QUERY] = text
         if (text.trim() == before) return
-        pager.setFilter(selection.value, text.trim())
+        pager.setFilter(narrowed(selection.value), text.trim())
         pick(null)
     }
 
@@ -246,6 +263,11 @@ internal class FeedViewModel(
     /** Stores the View button's pick as the Feed's layout. */
     fun setDensity(density: FeedDensity) {
         viewModelScope.launch { prefs.set(LayoutScreen.FEED.pref, density) }
+    }
+
+    /** Stores the kind the switcher picked; the list refilters once the pref reaches the state. */
+    fun setKind(kind: FeedKind) {
+        viewModelScope.launch { prefs.set(FeedKindPref, kind) }
     }
 
     /** Turns SFW mode on or off, from the top bar's switch or the gate's empty state. */
@@ -297,9 +319,12 @@ internal class FeedViewModel(
         if (next == selection.value) return
         selection.value = next
         write(next)
-        pager.setFilter(next, query.trim())
+        pager.setFilter(narrowed(next), query.trim())
         pick(null)
     }
+
+    /** [f] with its types replaced by the kind's, so a type feed narrows the list while [f] keeps the user's own picks saved. */
+    private fun narrowed(f: FeedFilter): FeedFilter = feedKinds.value.kind.types.let { types -> if (types.isEmpty()) f else f.copy(types = types) }
 
     private fun inspectOf(key: String?, choices: ScopeChoices?): ChipInspect? = when {
         key == null || choices == null -> null
@@ -326,7 +351,9 @@ internal class FeedViewModel(
         handle.get<List<String>>(FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
     )
 
-    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int)
+    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind)
+
+    private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind)
 
     private class SourcePart(val subscriptions: List<Subscription>, val installed: List<InstalledExtension>, val choices: ScopeChoices, val selection: FeedFilter, val grouped: GroupedSubscriptions)
 

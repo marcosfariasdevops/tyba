@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
 
 // why: source and id settle ties, so a bigger limit only appends and never reorders what is on screen. NULL sorts smallest, so in a DESC
@@ -161,4 +162,8 @@ public interface FeedDao {
 
     @Query("SELECT * FROM feed_items")
     public suspend fun list(): List<FeedItem>
+
+    /** The content types the feed holds, each once, for the Feed's kind switcher. */
+    @Query("SELECT DISTINCT type FROM feed_items")
+    public fun observeTypes(): Flow<List<ContentType>>
 }
