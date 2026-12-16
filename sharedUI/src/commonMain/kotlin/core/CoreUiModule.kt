@@ -20,6 +20,7 @@ internal val coreUiModule: Module = module {
     factoryOf(::InstalledSourcesUseCase)
     factoryOf(::TitlesChangesUseCase)
     factoryOf(::SearchKeysUseCase)
+    // why: TitleLanguagesUseCase takes the two source reads as interfaces so its tests pass fakes; the app answers both from SourceCalls
     single<LocalizedTextFetcher> {
         val calls = get<SourceCalls>()
         LocalizedTextFetcher { source, itemId, language -> calls.localizedText(source, itemId, language) }
