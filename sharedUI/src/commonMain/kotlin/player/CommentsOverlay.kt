@@ -40,8 +40,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.DanmakuLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.TimedCommentsTrack
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.toDanmaku
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.floor

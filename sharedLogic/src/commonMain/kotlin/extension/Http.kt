@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.setBody
@@ -67,12 +67,15 @@ public class AllowlistedHttp(private val domains: List<String>, private val exac
 internal const val MAX_EXTENSION_BODY_BYTES: Long = 20L * 1024 * 1024
 
 @OptIn(ExperimentalEncodingApi::class)
-public class KtorFetcher(
-    private val client: HttpClient = appHttpClient(publicOnlyDns = true) {
-        followRedirects = false
-        expectSuccess = false
-    },
-) : HttpFetcher {
+public class KtorFetcher(private val client: HttpClient) : HttpFetcher {
+    /** The extensions' fetcher on [network]: no redirect is followed and no status throws, and a public name keeps only its public addresses (ADR 0004). */
+    public constructor(network: AppNetwork) : this(
+        network.httpClient(publicOnlyDns = true) {
+            followRedirects = false
+            expectSuccess = false
+        },
+    )
+
     override suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse {
         val host = runCatching { Url(request.url).host }.getOrDefault(request.url)
         return client.prepareRequest(request.url) {

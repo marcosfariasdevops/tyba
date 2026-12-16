@@ -108,13 +108,7 @@ androidComponents {
         // why: the release names: the universal APK keeps the plain one, each ABI's own APK carries its ABI
         if (variant.name == "release") {
             val apkName = "tyba-${project.version}-android"
-            tasks.register<Sync>("releaseApks") {
-                description = "Copies the signed release APKs to build/apk under their release names."
-                from(variant.artifacts.get(SingleArtifact.APK)) { include("*.apk") }
-                into(layout.buildDirectory.dir("apk"))
-                rename("""androidApp-universal-release\.apk""", "$apkName.apk")
-                rename("""androidApp-(.+)-release\.apk""", "$apkName-$1.apk")
-            }
+            registerReleaseApks(variant.artifacts.get(SingleArtifact.APK), apkName)
         }
     }
 }
@@ -173,6 +167,8 @@ dependencies {
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.koin.test)
+    // why: AndroidModuleTest names the HttpClient's engine, which the core module's client takes from AppNetwork.httpClient
+    testImplementation(libs.ktor.client.core)
     testRuntimeOnly(libs.junit.platform.launcher)
     // why: #767, AndroidRoomTest opens the database with Android Room and the Android bundled driver on Robolectric
     testImplementation(libs.robolectric)

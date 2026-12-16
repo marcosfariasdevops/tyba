@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlsAutoHide
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerNotice
@@ -49,12 +49,15 @@ internal sealed interface PlayerSnack {
 /**
  * The expanded player's view state and its rules, apart from rendering. Key actions, pointer input and the window go in;
  * the view state and [snacks] come out. Playback itself stays with the [PlayerUi.controller]. [scope] runs the badge
- * timers, the auto-hide timer, screenshots and bookmark saves.
+ * timers, the auto-hide timer, screenshots and bookmark saves; [watchSession] is the watch-together session now, and
+ * [storeBookmark] returns once a bookmark is saved.
  */
 internal class PlayerScreenState(
     private val player: PlayerUi,
     private val scope: CoroutineScope,
     private val onCollapse: () -> Unit,
+    private val watchSession: () -> SessionControl?,
+    private val storeBookmark: suspend (PlayItem, Long, String) -> Unit,
     private val now: () -> Long = TimeSource.Monotonic.markNow().let { mark -> { mark.elapsedNow().inWholeMilliseconds } },
 ) {
     private val controller get() = player.controller
@@ -167,7 +170,7 @@ internal class PlayerScreenState(
 
     fun startHoldSpeed(enabled: Boolean) {
         if (!enabled || controlsLocked || holdSpeedActive || controller.nowPlaying.value?.live == true || !engine.state.value.playing) return
-        val session = player.library.watchTogether.session.value
+        val session = watchSession()
         val cur = session?.state?.value?.speed?.toFloat() ?: engine.state.value.speed
         val target = if (cur < 2f) 2f else 3f
         speedBeforeHold = cur
@@ -180,7 +183,7 @@ internal class PlayerScreenState(
     fun endHoldSpeed() {
         if (!holdSpeedActive) return
         val restore = speedBeforeHold ?: 1f
-        if (holdSession === player.library.watchTogether.session.value) controller.setTemporarySpeed(restore)
+        if (holdSession === watchSession()) controller.setTemporarySpeed(restore)
         holdSession = null
         speedBeforeHold = null
         holdSpeedActive = false
@@ -245,7 +248,7 @@ internal class PlayerScreenState(
     /** Saves a bookmark on [item] at [atMillis] with [note]; the dialog closes on its own. */
     fun saveBookmark(item: PlayItem, atMillis: Long, note: String) {
         scope.launch {
-            player.library.bookmarkRepository.add(item, atMillis, note)
+            storeBookmark(item, atMillis, note)
             own.emit(PlayerSnack.BookmarkSaved(atMillis))
         }
     }

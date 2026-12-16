@@ -1,11 +1,27 @@
 package io.gitlab.marcosfariasdev.tyba
 
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloadHost
-import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.AppScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidDatabaseModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidSyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -13,16 +29,45 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
+import okio.Path
+import okio.Path.Companion.toOkioPath
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import java.io.File
+
+/** Where the core module's files live on Android (ADR 0002): the database in the app's database dir, the cache in its cache dir, books in its files dir. */
+internal val androidCoreModule: Module = module {
+    includes(androidDatabaseModule)
+    single<Path>(DatabaseFile) { androidContext().getDatabasePath("tyba.db").toOkioPath() }
+    single<Path>(CacheDir) { androidContext().cacheDir.toOkioPath() }
+    single<Path>(BooksDir) { File(androidContext().filesDir, "books").toOkioPath() }
+}
 
 /** Android's platform module (ADR 0002): what the shared modules take from this platform, each built once per process on the application context. */
 internal val androidModule: Module = module {
+    includes(androidCoreModule)
     single<CoroutineScope>(AppScope) { MainScope() }
-    single { AndroidDownloads.newLibrary(androidContext()) }
-    single { AndroidPlayerPlatform(androidContext()) } bind PlayerPlatform::class
+    single<SyncHost> { androidSyncHost(androidContext()) }
+    single<SyncSockets> { JsseSyncSockets() }
+    single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
+    single<NetworkEngine.Factory> { OkHttpNetworkEngine }
+    single<LoopbackProxies> { SocketLoopbackProxies(get()) }
+    single<Tunnel> { androidTunnel(androidContext(), get()) }
+    single {
+        AndroidStart(
+            context = androidContext(),
+            appNetwork = get(),
+            tunnelControl = get(),
+            network = get(),
+            device = get(),
+            prefs = get(),
+            syncHost = get(),
+            watchTogether = get(),
+        )
+    }
+    single { AndroidPlayerPlatform(androidContext(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<AndroidPlayerPlatform>().engine }
     single<DownloadHost> { AndroidDownloadHost(androidContext()) }
     single { TrackerConfig(TrackerClientIds.ANILIST_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.ANILIST_ANDROID) }, TrackerClientIds.MAL_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.MAL_ANDROID) }, loopback = false) }

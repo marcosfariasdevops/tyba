@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderOrientation
 import kotlinx.coroutines.flow.StateFlow
 
 /** How the player's window shows. Desktop: the window's fullscreen placement. Android: landscape immersive, and picture-in-picture. */

@@ -1,8 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -22,7 +20,7 @@ class TrackerLoginTest {
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val bodies = mutableListOf<String>()
 
-    private fun library() = testLibrary(
+    private fun graph() = testGraph(
         http = HttpClient(
             MockEngine { req ->
                 bodies += req.body.toByteArray().decodeToString()
@@ -39,13 +37,13 @@ class TrackerLoginTest {
     private val desktop = TrackerClient("id", TrackerRedirects.DESKTOP)
 
     @Test fun anAniListRedirectStoresTheAccount() = runBlocking {
-        val lib = library()
+        val lib = graph()
         val url = lib.trackerLogin.begin(TrackerService.ANILIST, desktop)
         assertEquals("https://anilist.co/api/v2/oauth/authorize", url.substringBefore('?'))
         val state = Url(url).parameters["state"]
         val r = lib.trackerLogin.complete("http://localhost:47615/callback#access_token=tok&token_type=Bearer&expires_in=31536000&state=$state")
         assertEquals(TrackerLoginResult.SignedIn(TrackerService.ANILIST, "Ann"), r)
-        val a = lib.prefValue(trackerAccountPref(TrackerService.ANILIST))!!
+        val a = lib.prefs.prefValue(trackerAccountPref(TrackerService.ANILIST))!!
         assertEquals("tok", a.token)
         assertEquals("Ann", a.userName)
         assertEquals("id", a.clientId)
@@ -53,25 +51,25 @@ class TrackerLoginTest {
     }
 
     @Test fun anAniListRedirectWithAWrongOrMissingStateIsRefused() = runBlocking {
-        val lib = library()
+        val lib = graph()
         val state = Url(lib.trackerLogin.begin(TrackerService.ANILIST, desktop)).parameters["state"]
         for (tail in listOf("&state=other", "")) {
             val r = lib.trackerLogin.complete("http://localhost:47615/callback#access_token=tok&expires_in=5$tail")
             assertEquals(TrackerLoginResult.Failed(TrackerService.ANILIST, "wrong state"), r)
         }
-        assertNull(lib.prefValue(trackerAccountPref(TrackerService.ANILIST)))
+        assertNull(lib.prefs.prefValue(trackerAccountPref(TrackerService.ANILIST)))
         // why: a refused redirect leaves the sign-in waiting for the real one
         val ok = lib.trackerLogin.complete("http://localhost:47615/callback#access_token=tok&expires_in=5&state=$state")
         assertIs<TrackerLoginResult.SignedIn>(ok)
     }
 
     @Test fun aMalRedirectExchangesTheCode() = runBlocking {
-        val lib = library()
+        val lib = graph()
         val params = Url(lib.trackerLogin.begin(TrackerService.MAL, desktop)).parameters
         val r = lib.trackerLogin.complete("http://localhost:47615/callback?code=c&state=${params["state"]}")
         assertEquals(TrackerLoginResult.SignedIn(TrackerService.MAL, "Mia"), r)
         assertEquals(params["code_challenge"], parseQueryString(bodies.first())["code_verifier"])
-        val a = lib.prefValue(trackerAccountPref(TrackerService.MAL))!!
+        val a = lib.prefs.prefValue(trackerAccountPref(TrackerService.MAL))!!
         assertEquals("a", a.token)
         assertEquals("r", a.refreshToken)
         assertEquals(1_000_000L + 3_600_000L, a.expiresAtMillis)
@@ -79,31 +77,39 @@ class TrackerLoginTest {
     }
 
     @Test fun aWrongStateIsRefused() = runBlocking {
-        val lib = library()
+        val lib = graph()
         lib.trackerLogin.begin(TrackerService.MAL, desktop)
         assertIs<TrackerLoginResult.Failed>(lib.trackerLogin.complete("http://localhost:47615/callback?code=c&state=other"))
-        assertNull(lib.prefValue(trackerAccountPref(TrackerService.MAL)))
+        assertNull(lib.prefs.prefValue(trackerAccountPref(TrackerService.MAL)))
     }
 
     @Test fun aRedirectWithoutBeginIsRefused() = runBlocking {
-        val lib = library()
+        val lib = graph()
         assertIs<TrackerLoginResult.Failed>(lib.trackerLogin.complete("http://localhost:47615/callback#access_token=tok&expires_in=5"))
         assertIs<TrackerLoginResult.Failed>(lib.trackerLogin.complete("http://localhost:47615/callback?code=c&state=s"))
-        assertNull(lib.prefValue(trackerAccountPref(TrackerService.ANILIST)))
+        assertNull(lib.prefs.prefValue(trackerAccountPref(TrackerService.ANILIST)))
     }
 
     @Test fun anErrorRedirectIsRefused() = runBlocking {
-        val lib = library()
+        val lib = graph()
         lib.trackerLogin.begin(TrackerService.MAL, desktop)
         assertIs<TrackerLoginResult.Failed>(lib.trackerLogin.complete("http://localhost:47615/callback?error=access_denied"))
-        assertNull(lib.prefValue(trackerAccountPref(TrackerService.MAL)))
+        assertNull(lib.prefs.prefValue(trackerAccountPref(TrackerService.MAL)))
     }
 
     @Test fun disconnectForgetsTheAccount() = runBlocking {
-        val lib = library()
+        val lib = graph()
         val pref = trackerAccountPref(TrackerService.MAL)
-        lib.set(pref, TrackerAccount("t", "r", 9, "Mia", "id"))
-        lib.set(pref, null)
-        assertNull(lib.prefValue(pref))
+        lib.prefs.set(pref, TrackerAccount("t", "r", 9, "Mia", "id"))
+        lib.prefs.set(pref, null)
+        assertNull(lib.prefs.prefValue(pref))
+    }
+
+    @Test fun aLoopbackSignInWaitsOnTheGraphsReceiverAtTheLoopbackPort() = runBlocking {
+        val back = "http://localhost:${TrackerRedirects.LOOPBACK_PORT}/callback?code=c&state=s"
+        val redirects = FakeLoopbackRedirects(back)
+        val receiver = testGraph(loopbackRedirects = redirects).trackerLogin.openRedirect()
+        assertEquals(listOf(TrackerRedirects.LOOPBACK_PORT), redirects.opened)
+        assertEquals(back, receiver.await())
     }
 }

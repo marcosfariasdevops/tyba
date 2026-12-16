@@ -8,6 +8,9 @@ inputs:
   android-sdk:
     description: "'false' installs no Android SDK and leaves the one the runner image carries (the desktop packages compile no Android code)"
     default: 'true'
+  fallback-job:
+    description: "A job whose Gradle home and build cache to restore when this job has none of its own: a job no push runs (ci.yml's compile) never saves a home"
+    default: ''
   encryption-key:
     description: The GRADLE_ENCRYPTION_KEY secret, so a configuration cache entry one run saves is readable by the next; empty keeps none
     default: ''
@@ -31,7 +34,7 @@ runs:
         java-version: '25'
     # why: Maven Central can throttle downloads on a cache miss with HTTP 429. Gradle retries this with exponential backoff
     # and defaults to 3 total attempts. Set 8 attempts with a 2 s initial delay in the CI Gradle user home.
-    # why: #535, the Kotlin daemon's 1536 MB (sized for the 12 GB dev machine) ran out of heap compiling sharedUI and sharedLogic's
+    # why: #535, a Kotlin daemon of 1536 MB ran out of heap compiling sharedUI and sharedLogic's
     # tests in full-module runs; the runner has 16 GB for this one job. The Gradle home's value overrides gradle.properties. No periodic GC
     # or heap-free ratios: they hand an idle daemon's heap back to the dev machine, and the runner ends with the job
     - name: ci-properties
@@ -110,7 +113,9 @@ runs:
           ~/.gradle/caches/*/dependencies-accessors
           ~/.gradle/wrapper/dists
         key: ${{ env.GRADLE_HOME_KEY }}
-        restore-keys: gradle-home-${{ github.job }}-
+        restore-keys: |
+          gradle-home-${{ github.job }}-
+          ${{ inputs.fallback-job != '' && format('gradle-home-{0}-', inputs.fallback-job) || '' }}
     - if: ${{ inputs.cache == 'true' }}
       shell: bash
       env:
@@ -125,7 +130,9 @@ runs:
       with:
         path: ~/.gradle/caches/build-cache-1
         key: gradle-build-${{ github.job }}-${{ github.sha }}
-        restore-keys: gradle-build-${{ github.job }}-
+        restore-keys: |
+          gradle-build-${{ github.job }}-
+          ${{ inputs.fallback-job != '' && format('gradle-build-{0}-', inputs.fallback-job) || '' }}
     # why: a configuration cache entry holds serialised task state (Detekt's patternSet, the test actions) of the convention plugins' classes.
     # Restored from an earlier push of a pull request that changed build-logic, it failed to load ("Could not load the value of field
     # `patternSet` of task ...detekt..." at configuration, #788) while Gradle's own input check passed on the restored outputs. So it is

@@ -1,11 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -68,85 +64,85 @@ class LockSecretTest {
     }
 
     @Test fun setAndCheck() = runTest {
-        val lib = testLibrary()
-        assertNull(lib.lockSecretKind())
-        lib.setLockSecret(SecretKind.PASSWORD, "correct horse", iterations = 1)
-        assertEquals(SecretKind.PASSWORD, lib.lockSecretKind())
-        assertEquals(Attempt.Ok, lib.checkLockSecret("correct horse"))
-        assertIs<Attempt.Wrong>(lib.checkLockSecret("wrong horse"))
+        val lib = testGraph()
+        assertNull(LockSecrets(lib).kind())
+        LockSecrets(lib).setSecret(SecretKind.PASSWORD, "correct horse", iterations = 1)
+        assertEquals(SecretKind.PASSWORD, LockSecrets(lib).kind())
+        assertEquals(Attempt.Ok, LockSecrets(lib).check("correct horse"))
+        assertIs<Attempt.Wrong>(LockSecrets(lib).check("wrong horse"))
     }
 
     @Test fun invalidSecretIsRefused() = runTest {
-        val lib = testLibrary()
-        runCatching { lib.setLockSecret(SecretKind.PIN, "12", iterations = 1) }
-        assertNull(lib.lockSecretKind())
+        val lib = testGraph()
+        runCatching { LockSecrets(lib).setSecret(SecretKind.PIN, "12", iterations = 1) }
+        assertNull(LockSecrets(lib).kind())
     }
 
     @Test fun rateLimitBlocksEvenTheRightPinAndSurvivesRestarts() = runTest {
         var now = 1_000_000L
-        val db = io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase()
-        val lib = testLibrary(db = db, clock = { now })
-        lib.setLockSecret(SecretKind.PIN, "1234", iterations = 1)
-        repeat(4) { assertEquals(Attempt.Wrong(0), lib.checkLockSecret("0000")) }
-        assertEquals(Attempt.Wrong(now + 30_000), lib.checkLockSecret("0000"))
-        val restarted = testLibrary(db = db, clock = { now })
-        assertEquals(Attempt.Wait(now + 30_000), restarted.checkLockSecret("1234"))
-        assertEquals(Attempt.Wait(now + 30_000), restarted.checkRecoveryCode("AAAA-AAAA-AAAA"))
+        val db = io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase()
+        val lib = testGraph(db = db, clock = { now })
+        LockSecrets(lib).setSecret(SecretKind.PIN, "1234", iterations = 1)
+        repeat(4) { assertEquals(Attempt.Wrong(0), LockSecrets(lib).check("0000")) }
+        assertEquals(Attempt.Wrong(now + 30_000), LockSecrets(lib).check("0000"))
+        val restarted = testGraph(db = db, clock = { now })
+        assertEquals(Attempt.Wait(now + 30_000), LockSecrets(restarted).check("1234"))
+        assertEquals(Attempt.Wait(now + 30_000), LockSecrets(restarted).checkRecoveryCode("AAAA-AAAA-AAAA"))
         now += 30_000
-        assertEquals(Attempt.Wrong(now + 60_000), restarted.checkLockSecret("0000"))
+        assertEquals(Attempt.Wrong(now + 60_000), LockSecrets(restarted).check("0000"))
         now += 60_000
-        assertEquals(Attempt.Ok, restarted.checkLockSecret("1234"))
-        assertEquals(Attempt.Wrong(0), restarted.checkLockSecret("0000"))
+        assertEquals(Attempt.Ok, LockSecrets(restarted).check("1234"))
+        assertEquals(Attempt.Wrong(0), LockSecrets(restarted).check("0000"))
     }
 
     @Test fun recoveryCodeIsOneTime() = runTest {
-        val lib = testLibrary()
-        val code = lib.setLockSecret(SecretKind.PIN, "1234", iterations = 1)
-        assertIs<Attempt.Wrong>(lib.checkRecoveryCode("2222-3333-4444"))
-        assertEquals(Attempt.Ok, lib.checkRecoveryCode(code.lowercase().replace("-", " ")))
-        val next = lib.setLockSecret(SecretKind.PIN, "5678", iterations = 1)
+        val lib = testGraph()
+        val code = LockSecrets(lib).setSecret(SecretKind.PIN, "1234", iterations = 1)
+        assertIs<Attempt.Wrong>(LockSecrets(lib).checkRecoveryCode("2222-3333-4444"))
+        assertEquals(Attempt.Ok, LockSecrets(lib).checkRecoveryCode(code.lowercase().replace("-", " ")))
+        val next = LockSecrets(lib).setSecret(SecretKind.PIN, "5678", iterations = 1)
         assertNotEquals(code, next)
-        assertIs<Attempt.Wrong>(lib.checkRecoveryCode(code))
-        assertIs<Attempt.Wrong>(lib.checkLockSecret("1234"))
-        assertEquals(Attempt.Ok, lib.checkLockSecret("5678"))
+        assertIs<Attempt.Wrong>(LockSecrets(lib).checkRecoveryCode(code))
+        assertIs<Attempt.Wrong>(LockSecrets(lib).check("1234"))
+        assertEquals(Attempt.Ok, LockSecrets(lib).check("5678"))
     }
 
     @Test fun disableForgetsEverything() = runTest {
-        val lib = testLibrary()
-        lib.setLockSecret(SecretKind.PIN, "1234", iterations = 1)
-        lib.set(AppLockPref, true)
-        lib.checkLockSecret("0000")
-        lib.disableLock()
-        assertFalse(lib.prefValue(AppLockPref))
-        assertNull(lib.lockSecretKind())
-        assertNull(lib.prefValue(LockRecoveryPref))
-        assertEquals(0, lib.prefValue(LockFailuresPref))
+        val lib = testGraph()
+        LockSecrets(lib).setSecret(SecretKind.PIN, "1234", iterations = 1)
+        lib.prefs.set(AppLockPref, true)
+        LockSecrets(lib).check("0000")
+        LockSecrets(lib).disableLock()
+        assertFalse(lib.prefs.prefValue(AppLockPref))
+        assertNull(LockSecrets(lib).kind())
+        assertNull(lib.prefs.prefValue(LockRecoveryPref))
+        assertEquals(0, lib.prefs.prefValue(LockFailuresPref))
     }
 
     @Test fun backupNeitherCarriesNorClearsALock() = runTest {
         val keys = listOf(AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref).map { it.key }
         assertTrue(keys.all { it.startsWith("device.lock.") })
-        val locked = testLibrary()
-        locked.set(AppLockPref, true)
-        locked.set(LockTimeoutPref, LockTimeout.FIFTEEN_MINUTES)
-        locked.setLockSecret(SecretKind.PIN, "1234", iterations = 1)
-        val other = testLibrary()
-        other.restoreBackup(locked.exportBackup())
-        assertFalse(other.prefValue(AppLockPref))
-        assertEquals(LockTimeout.ONE_MINUTE, other.prefValue(LockTimeoutPref))
-        assertNull(other.lockSecretKind())
-        val open = testLibrary()
-        locked.restoreBackup(open.exportBackup())
-        assertTrue(locked.prefValue(AppLockPref))
-        assertEquals(Attempt.Ok, locked.checkLockSecret("1234"))
+        val locked = testGraph()
+        locked.prefs.set(AppLockPref, true)
+        locked.prefs.set(LockTimeoutPref, LockTimeout.FIFTEEN_MINUTES)
+        LockSecrets(locked).setSecret(SecretKind.PIN, "1234", iterations = 1)
+        val other = testGraph()
+        other.backup.restore(locked.backup.export())
+        assertFalse(other.prefs.prefValue(AppLockPref))
+        assertEquals(LockTimeout.ONE_MINUTE, other.prefs.prefValue(LockTimeoutPref))
+        assertNull(LockSecrets(other).kind())
+        val open = testGraph()
+        locked.backup.restore(open.backup.export())
+        assertTrue(locked.prefs.prefValue(AppLockPref))
+        assertEquals(Attempt.Ok, LockSecrets(locked).check("1234"))
     }
 
     @Test fun unreadableCountersReadAsZero() = runTest {
-        val lib = testLibrary()
-        lib.setLockSecret(SecretKind.PIN, "1234", iterations = 1)
+        val lib = testGraph()
+        LockSecrets(lib).setSecret(SecretKind.PIN, "1234", iterations = 1)
         lib.db.settings().put(Setting(LockRetryAtPref.key, "bogus"))
         lib.db.settings().put(Setting(LockFailuresPref.key, "-3"))
-        assertEquals(Attempt.Wrong(0), lib.checkLockSecret("0000"))
-        assertEquals(1, lib.prefValue(LockFailuresPref))
+        assertEquals(Attempt.Wrong(0), LockSecrets(lib).check("0000"))
+        assertEquals(1, lib.prefs.prefValue(LockFailuresPref))
     }
 }

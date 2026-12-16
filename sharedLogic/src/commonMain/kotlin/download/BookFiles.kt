@@ -1,24 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.BookContent
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBlocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBook
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.webTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okio.Path
-import okio.Path.Companion.toPath
 
 internal const val BOOK_INDEX = "book.json" // marks a downloaded HTML-chapter folder (docs/reader.md)
 internal const val BOOK_HTML = "chapter.html"
@@ -33,43 +25,22 @@ internal fun Path.isBookDir(): Boolean = isDirectory() && (this / BOOK_INDEX).is
 
 internal fun Path.isBookFile(): Boolean = isFile() && name.endsWith(".epub")
 
-internal fun readBookIndex(dir: Path): BookIndex? = try {
-    bookIndexJson.decodeFromString(BookIndex.serializer(), (dir / BOOK_INDEX).readText())
-} catch (ignored: Exception) {
-    null
-}
+internal fun readBookIndex(dir: Path): BookIndex? = readStoredOrNull { bookIndexJson.decodeFromString(BookIndex.serializer(), (dir / BOOK_INDEX).readText()) }
 
 internal fun writeBookIndex(dir: Path, index: BookIndex) {
     (dir / BOOK_INDEX).writeText(bookIndexJson.encodeToString(BookIndex.serializer(), index))
 }
 
-/** A finished book download opened from disk, or null unless the row is DONE, of type BOOK and its file or folder is there. */
-public suspend fun Library.localBook(source: String, itemId: String): OpenedBook? {
-    val e = db.downloads().get(source, itemId) ?: return null
-    if (e.type != ContentType.BOOK || e.status != DownloadStatus.DONE) return null
-    val path = e.path?.toPath() ?: return null
-    return withContext(ioDispatcher) {
-        when {
-            path.isBookFile() -> openEpubFile(path)
-            path.isBookDir() -> openBookFolder(path, e.title, itemId)
-            else -> null
-        }
-    }
-}
-
-private fun openBookFolder(dir: Path, title: String, itemId: String): OpenedBook? {
+internal fun openBookFolder(dir: Path, title: String, itemId: String): OpenedBook? {
     val index = readBookIndex(dir) ?: return null
     val html = dir.plainChild(index.html)?.takeIf { it.isFile() }?.readText() ?: return null
     return htmlBook(html, index.baseUrl, emptyMap(), title, itemId) { src ->
         val file = index.images[src]?.let { dir.plainChild(it) }?.takeIf { it.isFile() }
-        file?.let { runCatching { BookImage.Bytes(it.readBytes()) }.getOrNull() }
+        file?.let { readStoredOrNull { BookImage.Bytes(it.readBytes()) } }
     }
 }
 
 internal fun bookTempDir(location: Path, base: String): Path = location / "$base.book.part"
-
-/** The entry's book content from its source; [BookUnsupported] when the source has no `book`. */
-internal suspend fun Library.bookContent(source: String, itemId: String): BookContent = callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
 
 /**
  * Writes an HTML book into [temp]: `chapter.html`, each web image as `img-NNN.<ext>` and `book.json`; returns the folder's size in bytes.

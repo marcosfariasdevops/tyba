@@ -20,7 +20,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
@@ -65,8 +65,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.heatCurve
-import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalAccessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_seek_state
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.seekbar_description
@@ -439,7 +439,7 @@ fun SeekBar(
             if (pointed == null) preview?.hide() else preview?.show(pointed, seekableStartMillis, bufferedMillis)
         }
         val noFrame = remember { MutableStateFlow<ImageBitmap?>(null) }
-        val frame by (preview?.frame ?: noFrame).collectAsState()
+        val frame by (preview?.frame ?: noFrame).collectAsStateWithLifecycle()
         val card = if (d != null && rise > 0.5f) near(d, widthPx.toFloat()) else null
         if (card != null && widthPx > 0) {
             MomentCard(card, frac(card.ms), widthPx, Modifier.align(Alignment.TopStart))

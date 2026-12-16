@@ -4,7 +4,7 @@ import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
-import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 
 internal const val PLAYER_MAX_HEIGHT_FRACTION = 0.85f
 

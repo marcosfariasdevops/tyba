@@ -1,6 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.BOOK_HTML
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.BookIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBookIndex
@@ -9,13 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -66,7 +66,7 @@ private class LoadEnv(bundle: String? = null, private val epub: ByteArray = test
     val cache: File = Files.createTempDirectory("book-cache").toFile().also { it.deleteOnExit() }
     val books: File = Files.createTempDirectory("book-books").toFile().also { it.deleteOnExit() }
     val dir: File = Files.createTempDirectory("book-downloads").toFile().also { it.deleteOnExit() }
-    val lib = Library(
+    val lib = TestGraph(
         testDatabase(),
         http = HttpClient(
             MockEngine { req ->
@@ -200,7 +200,7 @@ class BookLoadTest {
     @Test fun anEpubOverTheCapIsRefusedAndLeavesNothingBehind() = runBlocking<Unit> {
         val t = LoadEnv()
         val target = File(t.dir, "big.epub")
-        val e = assertFailsWith<BookRejected> { t.lib.fetchBookEpub(LOAD_SOURCE, "https://example.org/big.epub", emptyMap(), target.toOkioPath(), maxBytes = 10) }
+        val e = assertFailsWith<BookRejected> { (t.lib.localBooks as RoomLocalBookRepository).fetchBookEpub(LOAD_SOURCE, "https://example.org/big.epub", emptyMap(), target.toOkioPath(), maxBytes = 10) }
         assertEquals(BookRejection.TOO_LARGE, e.reason)
         assertFalse(target.exists())
         assertEquals(emptyList(), t.dir.listFiles().orEmpty().toList())
