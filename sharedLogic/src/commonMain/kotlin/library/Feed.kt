@@ -11,6 +11,8 @@ public data class FeedFilter(
     val categories: Set<String> = emptySet(),
     /** Upload frequencies to keep, by the channel's stored gap ([uploadFrequency]). */
     val frequencies: Set<UploadFrequency> = emptySet(),
+    /** Only these subscriptions' items, with every other pick (and the group's members) still applying; empty keeps every subscription. */
+    val subscriptions: Set<SubKey> = emptySet(),
 )
 
 public fun Group.includes(source: String, member: Boolean): Boolean = (allChannels || member) && (sources.isEmpty() || source in sources)
@@ -22,5 +24,5 @@ public const val FEED_PAGE: Int = 200
 public val HideWatchedPref: Pref<Boolean> = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
 
 internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
-    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating,
+    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating, releaseKind = releaseKind,
 )

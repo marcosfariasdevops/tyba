@@ -37,4 +37,45 @@
     <string name="feed_frequency_help">按频道近期上传的常见间隔分组：每天（一天半以内）、每周几次（最多 4 天）、每周（最多 2 周）、很少（更久，或上传太少无法判断）。\n\n选择多个时，显示属于任一所选频率的频道。</string>
     <string name="feed_view">视图</string>
     <string name="feed_filter_sources_count">%1$d 个来源</string>
+    <string name="feed_kind_automatic">自动</string>
+    <string name="feed_kind_automatic_as">自动 · %1$s</string>
+    <string name="feed_kind_dynamic">混合</string>
+    <string name="feed_kind_videos">视频</string>
+    <string name="feed_kind_comics">漫画</string>
+    <string name="feed_kind_music">音乐</string>
+    <string name="feed_kind_label">动态类型</string>
+    <string name="feed_highlights_label">精选</string>
+    <string name="feed_highlight_series">剧集</string>
+    <string name="feed_highlight_comics">漫画</string>
+    <string name="feed_highlight_books">书籍</string>
+    <string name="feed_highlight_podcasts">播客</string>
+    <string name="feed_highlight_music">音乐</string>
+    <string name="feed_highlight_rare_channels">冷门频道</string>
+    <plurals name="feed_highlight_works">
+        <item quantity="one">%1$d 部作品</item>
+        <item quantity="other">%1$d 部作品</item>
+    </plurals>
+    <plurals name="feed_highlight_new">
+        <item quantity="one">%1$d 个新内容</item>
+        <item quantity="other">%1$d 个新内容</item>
+    </plurals>
+    <string name="feed_highlight_counts">%1$s · %2$s</string>
+    <string name="music_shelf_new_releases">新发行</string>
+    <string name="music_shelf_continue_listening">继续收听</string>
+    <string name="music_shelf_more_from_artists">你常听的艺人的更多内容</string>
+    <string name="music_shelf_see_all">查看全部</string>
+    <string name="music_shelf_see_all_named">查看全部：%1$s</string>
+    <string name="music_shelf_back">所有货架</string>
+    <string name="comics_continue_short">继续 · %1$s</string>
+    <string name="comics_continue_spoken_chapter">从第 %1$s 章继续</string>
+    <string name="comics_continue_spoken_volume">从第 %1$d 卷第 %2$s 章继续</string>
+    <string name="comics_continue_plain">继续</string>
+    <plurals name="comics_new_chapters">
+        <item quantity="other">%1$d 个新章节</item>
+    </plurals>
+    <string name="comics_work_open">打开 %1$s</string>
+    <string name="feed_empty_comics">没有新章节。</string>
+    <string name="feed_start">动态打开时显示</string>
+    <string name="feed_start_hint">应用启动时动态显示的类型。在动态中选择的类型会保留到应用关闭。</string>
+    <string name="feed_start_last_used">上次使用</string>
 </resources>

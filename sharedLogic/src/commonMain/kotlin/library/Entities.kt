@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 import kotlinx.serialization.builtins.ListSerializer
@@ -116,7 +117,7 @@ public data class GroupExclusion(val groupId: Long, val excludedGroupId: Long)
     primaryKeys = ["source", "itemId"],
     foreignKeys = [ForeignKey(Subscription::class, ["source", "creatorId"], ["source", "creatorId"], onDelete = ForeignKey.CASCADE)],
     indices = [
-        Index("source", "creatorId"), Index("publishedAtMillis"),
+        Index("source", "creatorId", "type", "publishedAtMillis", "fetchedAtMillis"), Index("publishedAtMillis"),
         Index(value = ["publishedAtMillis", "fetchedAtMillis", "source", "itemId"], orders = [Index.Order.DESC, Index.Order.DESC, Index.Order.ASC, Index.Order.ASC]),
     ],
 )
@@ -147,6 +148,8 @@ public data class FeedItem(
     @ColumnInfo(defaultValue = "[]") override val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
     /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
     override val contentRating: ContentRating? = null,
+    /** The optional release kind supplied by the extension for a music item (API 2.1.0). */
+    val releaseKind: ReleaseKind? = null,
 ) : ItemRow
 
 /**
@@ -440,6 +443,11 @@ public class Converters {
 
     // why: a rating this version does not know reads as the strictest, as in the extension API
     @TypeConverter public fun toRating(v: String?): ContentRating? = v?.let { s -> ContentRating.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentRating.PORNOGRAPHIC }
+
+    @TypeConverter public fun fromReleaseKind(v: ReleaseKind?): String? = v?.name?.lowercase()
+
+    // why: a release kind this version does not know reads as a track, as in the extension API
+    @TypeConverter public fun toReleaseKind(v: String?): ReleaseKind? = v?.let { s -> ReleaseKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ReleaseKind.TRACK }
 
     @TypeConverter public fun fromKind(v: SubscriptionKind): String = v.name
 
