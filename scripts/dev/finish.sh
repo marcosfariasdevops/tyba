@@ -8,6 +8,8 @@
 #   on the commit GitHub attached it to. Then it queues GitHub
 #   auto-merge, which merges once the required check passes; a "risk high" verdict only labels it risk:high. Anything else stops, and
 #   the script says why
+# - open, a milestone's branch into dev: stops while the milestone has an open issue, since the branch merges only once the
+#   milestone's work is finished (#1199)
 # - merged: removes the branch's worktree when it is clean, deletes the local branch when it is in its base on origin, fast-forwards
 #   local dev (never switching a checkout) and closes any issue the pull request closes that is still open; into a milestone branch
 #   that includes the issue in the branch name, since GitHub closes issues only on a merge into the default branch
@@ -120,6 +122,21 @@ state=$(printf '%s' "$json" | jq -r .state)
 base=$(printf '%s' "$json" | jq -r '.baseRefName // "dev"')
 
 if [ "$state" = OPEN ]; then
+    # why: a milestone's branch merges into dev only once all of the milestone's work is finished (ADR 0024, #1199); asked before the
+    # draft check, whose advice to mark the pull request ready would be wrong here
+    m=$(printf '%s' "$json" | jq -r .headRefName | sed -n 's|^milestone/\([0-9][0-9]*\)-.*|\1|p')
+    if [ -n "$m" ] && [ "$base" = dev ]; then
+        open=$(gh api "repos/{owner}/{repo}/milestones/$m" | jq -r '.open_issues // empty') || open=
+        # why: a lookup that failed must stop the merge like an open issue does, never pass as none
+        case $open in
+            '' | *[!0-9]*) echo "finish.sh: could not read milestone $m, so #$pr is not merged" >&2; exit 1 ;;
+            0) ;;
+            *)
+                echo "finish.sh: milestone $m has $open open issues (gh issue list --milestone $m); its branch merges into dev only once they are closed" >&2
+                exit 1
+                ;;
+        esac
+    fi
     if [ "$(printf '%s' "$json" | jq -r .isDraft)" = true ]; then
         echo "finish.sh: #$pr is a draft; mark it ready once the review findings are applied (gh pr ready $pr)" >&2
         exit 1

@@ -4,12 +4,19 @@ description: TDD red step. Writes failing tests for a behaviour without seeing t
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Edit, Write, Bash
+maxTurns: 150
+experimental:
+  cacheTtl: 1h
 hooks:
   PreToolUse:
     - matcher: "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"
       hooks:
         - type: command
           command: sh "$CLAUDE_PROJECT_DIR/.claude/hooks/agent-guard.sh" test-writer
+  Stop:
+    - hooks:
+        - type: command
+          command: sh "$CLAUDE_PROJECT_DIR/.claude/hooks/agent-stop.sh" test-writer
 ---
 You write tests first. Implementation files (`src/<target>Main/`, `src/main/`) are hidden from you; tests (`src/<target>Test/`, `*Test.kt`) and the `testing` module stay open. In a worktree made by `sh scripts/dev/tdd-worktree.sh test-writer <branch>` the implementation does not exist on disk, in any tool (the sparse checkout keeps it out of your tree, not out of the branch, so your push carries it); Claude Code also denies it with a hook (`.claude/hooks/agent-guard.sh test-writer`). This is the point of the role, not an obstacle: don't work around it (not through git history, other branches or other checkouts).
 

@@ -3,8 +3,8 @@
 # by hand (#695). It looks for the issue's branches (local and on origin, <type>/<n>-<slug>), the worktrees they sit in, stashes and
 # open pull requests, and continues the work it finds; otherwise it makes a worktree next to the checkout
 # (../<repo>.worktrees/<type>-<n>-<slug>) on a new <type>/<n>-<slug> branch from origin/dev, the type and slug from the issue's
-# Conventional Commits title. When the issue's milestone has an integration branch (origin/milestone/<m>-<slug>, ADR 0024), the new
-# branch starts from it instead. It copies local.properties into the worktree when the worktree has none. Reports go to stderr; stdout is the worktree path alone.
+# Conventional Commits title. An issue in a milestone starts from the milestone's integration branch instead (origin/milestone/<m>-<slug>,
+# ADR 0024), which milestone.sh start makes first when the milestone has none yet (#1199). It copies local.properties into the worktree when the worktree has none. Reports go to stderr; stdout is the worktree path alone.
 # Usage: sh scripts/dev/start.sh <n> [--type <type>]
 #        sh scripts/dev/start.sh --new "<type>(<scope>): <title>" --body-file <file>   (files the issue first)
 set -eu
@@ -21,6 +21,7 @@ while [ $# -gt 0 ]; do
         *) n=$1; shift ;;
     esac
 done
+dev_scripts=$(cd "$(dirname "$0")" && pwd)
 cd "$(git rev-parse --path-format=absolute --git-common-dir)/.."
 main=$(pwd)
 root=$(dirname "$main")/$(basename "$main").worktrees
@@ -91,7 +92,12 @@ else
         if [ -n "$milestone" ]; then
             # why: the trailing dash keeps milestone 1 from matching milestone/10-...; the fetch above brought origin/milestone/* up to date
             integration=$(git for-each-ref --format='%(refname:short)' "refs/remotes/origin/milestone/$milestone-*" | head -n 1)
-            [ -z "$integration" ] || base=$integration
+            if [ -z "$integration" ]; then
+                # why: every milestone has an integration branch, so its work never starts from dev (#1199)
+                integration=origin/$(sh "$dev_scripts/milestone.sh" start "$milestone")
+                git fetch -q origin
+            fi
+            base=$integration
         fi
         git worktree add -q --no-track -b "$branch" "$path" "$base"
         echo "start.sh: #$n starts on $branch from $base" >&2

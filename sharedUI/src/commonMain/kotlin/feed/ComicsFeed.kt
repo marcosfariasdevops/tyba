@@ -146,10 +146,12 @@ internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: () -
                     Text(work.unread.toString(), Modifier.clearAndSetSemantics { contentDescription = count }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
                 }
             }
+            // why: a title that fits one line still reserves two, so cards in a row end at the same height and their Continue buttons line up (#1164)
             Text(
                 if (blurred) work.name.masked() else work.name,
                 Modifier.padding(top = Spacing.sm),
                 style = MaterialTheme.typography.titleSmall,
+                minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

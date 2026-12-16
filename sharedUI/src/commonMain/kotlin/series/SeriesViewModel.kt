@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
@@ -42,6 +43,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.BookFileImport
@@ -128,7 +131,7 @@ internal data class SeriesUiState(
  * The series page's state (docs/ui.md): the series, whether it is followed or tracked, its custom cover, what to continue with and the open dialogs, with the
  * mutations of following, tracking, covers, own volumes and the local copy. The open dialogs live in [handle], so they survive process death.
  * The shared use cases give its entries' status ([itemStatus]) and menu ([actions]), its layout, the installed extensions, the titles language's
- * changes, which load the series again, and what its description's links do ([linkTrust]).
+ * changes, which load the series again, what its description's links do ([linkTrust]) and its header's title languages ([titleLanguages]).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class SeriesViewModel(
@@ -146,6 +149,7 @@ internal class SeriesViewModel(
     sources: InstalledSourcesUseCase,
     titles: TitlesChangesUseCase,
     linkTrust: LinkTrustUseCase,
+    titleLanguagesUseCase: TitleLanguagesUseCase,
     private val route: SeriesRoute,
     private val handle: SavedStateHandle,
     /** Where the local copy's file check runs. */
@@ -214,6 +218,12 @@ internal class SeriesViewModel(
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
         SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, o.dialogs, o.trackerLinking, s, i)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
+
+    /** The stored languages the user reads, raw (comma-separated); the page resolves them against the app language. */
+    val keptLanguages: StateFlow<String> = prefs.prefState(KeptLanguagesPref)
+
+    /** The series header's title language state and events, over the session use case. */
+    val titleLanguages: TitleLanguageActions = TitleLanguageActions(titleLanguagesUseCase, viewModelScope)
 
     /** What the entries' menus offer and do. */
     val menu: ItemMenuEvents = actions.menuEvents()
