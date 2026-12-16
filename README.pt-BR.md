@@ -54,9 +54,6 @@ Builds, assinatura e como a interface muda entre as plataformas: [Plataformas](d
   <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Disponível no Obtainium" height="54" />
 </a>
 
-> [!TIP]
-> O Obtainium acompanha as GitHub Releases e instala atualizações automaticamente. Enquanto o `tyba` estiver em alpha/beta, ative **Incluir pré-lançamentos** (Include prereleases) nas opções do app dentro do Obtainium para receber a versão mais recente.
-
 Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases): escolha o universal `tyba-<versão>-android.apk` ou o APK menor específico para a ABI do seu aparelho (`arm64-v8a`, `armeabi-v7a`, `x86_64` ou `x86`).
 
 ### Desktop

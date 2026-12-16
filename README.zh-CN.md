@@ -54,9 +54,6 @@
   <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="通过 Obtainium 获取" height="54" />
 </a>
 
-> [!TIP]
-> Obtainium 会跟踪 GitHub Releases 并自动安装更新。在 `tyba` 处于 alpha/beta 阶段期间，请在 Obtainium 中为本应用开启 **包含预发布版本**（Include prereleases），以便获取最新版本。
-
 你也可以直接从 [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) 下载通用版 `tyba-<版本>-android.apk`，或体积更小的设备对应 ABI 版本（`arm64-v8a`、`armeabi-v7a`、`x86_64` 或 `x86`）。
 
 ### 桌面端
