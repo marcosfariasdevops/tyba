@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
@@ -134,6 +135,11 @@ class ScreenshotTest {
     private fun every(name: String, steps: ComposeUiTest.() -> Unit = {}) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, steps) } }
 
     @Test fun feed() = every("feed")
+
+    @Test fun feedComics() = every("feed-comics") {
+        onAllNodes(hasContentDescription(s(Res.string.feed_kind_comics))).onFirst().performClick()
+        waitForIdle()
+    }
 
     @Test fun library() = every("library") { open(s(Res.string.nav_library)) }
 

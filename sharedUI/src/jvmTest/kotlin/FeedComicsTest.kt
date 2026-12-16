@@ -36,6 +36,7 @@ class FeedComicsTest {
         runBlocking {
             db.subscriptions().upsert(Subscription("rss", "w1", "Work one", kind = SubscriptionKind.SERIES))
             db.subscriptions().upsert(Subscription("rss", "w2", "Work two", kind = SubscriptionKind.SERIES))
+            db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
             db.feed().upsertAll(
                 listOf(
                     chapter("a1", "w1", 4.0),
@@ -55,7 +56,8 @@ class FeedComicsTest {
         waitUntilAtLeastOneExists(hasText("Work one"))
         onNodeWithTag("comic-work-rss/w1").assertExists()
         onNodeWithTag("comic-work-rss/w2").assertExists()
-        onNodeWithTag("comic-unread-rss/w1").assertExists()
+        // why: the count sits inside the card's open target, which merges its parts into one node for a screen reader
+        onNodeWithTag("comic-unread-rss/w1", useUnmergedTree = true).assertExists()
         onNodeWithText("Continue from Ch. 4").assertExists()
         onNodeWithText("Continue from Ch. 1").assertExists()
         onNodeWithText("A video upload").assertDoesNotExist()

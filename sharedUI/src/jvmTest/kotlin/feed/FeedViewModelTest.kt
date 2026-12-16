@@ -221,6 +221,7 @@ class FeedViewModelTest {
     private suspend fun seedComics(vararg chapters: FeedItem) {
         db.subscriptions().upsert(Subscription("rss", "w1", "Work one", avatar = "poster-1", kind = SubscriptionKind.SERIES))
         db.subscriptions().upsert(Subscription("rss", "w2", "Work two", kind = SubscriptionKind.SERIES))
+        db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
         db.feed().upsertAll(chapters.toList() + item("v", "A video", 1))
         graph.prefs.set(FeedKindPref, FeedKind.COMICS)
     }
