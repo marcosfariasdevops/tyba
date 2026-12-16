@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
@@ -132,6 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_clear_filters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_all_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_filtered
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_items
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
@@ -169,6 +171,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_live
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_podcast
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_video
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
@@ -207,7 +210,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val items = state.items
     val feedEnd = state.end
     val more = state.more
-    val density = state.density
+    // why: the Comics feed keeps its own layout, so the Feed's grid of video cards and the comics' grid of covers each stay as the user left them
+    val comics = state.effective == FeedKind.COMICS
+    val density = if (comics) state.comicsDensity else state.density
     val subs = state.subscriptions
     val installed = state.installed
     val icons = state.sources.sourceIcons
@@ -269,7 +274,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
 
     val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
 
-    // why: the day grid and a Music shelf's See all grid draw an item the same way
+    // why: a Music shelf's See all grid draws its items like this
     val feedEntry: @Composable (ItemRow, Long?, GridLayout) -> Unit = { item, publishedAtMillis, layout ->
         val play = remember(item) { item.toPlayItem() }
         val ui = remember(play, state.statuses) { state.statuses.of(play) }
@@ -332,7 +337,11 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 } else if (LocalDesktop.current) {
                     BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
                 }
-                ViewAction(LayoutScreen.FEED, density, width, viewModel::setDensity)
+                if (comics) {
+                    ViewAction(LayoutScreen.FEED_COMICS, density, width, viewModel::setComicsDensity)
+                } else {
+                    ViewAction(LayoutScreen.FEED, density, width, viewModel::setDensity)
+                }
                 OverflowAction { close ->
                     OverflowItem(stringResource(Res.string.feed_refresh_all), Icons.Default.Refresh, enabled = !refreshing) {
                         close()
@@ -358,7 +367,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             }
             RefreshBox(refreshing, ::refresh) {
                 val current = items
-                val layout = gridLayout(density, width)
+                val cards = comics && !density.list
+                val layout = if (cards) comicsGridLayout(density, width) else gridLayout(density, width)
                 val feedList = StoredList.Feed(filter.selection, state.limit, searched)
                 // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
                 // why: the shelves read the page the pager has loaded, on purpose and with no paging tail, so the Feed's filters apply to them as to the grid
@@ -376,7 +386,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 } else {
                     when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
                         FeedView.LOADING ->
-                            MediaGrid(layout, margin = margin) { loadingSkeletons(layout) }
+                            MediaGrid(layout, margin = margin) { loadingSkeletons(layout, portrait = comics) }
 
                         FeedView.NO_SUBSCRIPTIONS ->
                             EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
@@ -393,20 +403,60 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { viewModel.hideWatched(false) })
 
                         FeedView.NO_ITEMS -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
-                            EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
+                            EmptyState(
+                                if (comics) Icons.AutoMirrored.Outlined.MenuBook else Icons.Outlined.Subscriptions,
+                                stringResource(if (comics) Res.string.feed_empty_comics else Res.string.feed_empty_no_items),
+                                actionLabel = stringResource(Res.string.feed_refresh),
+                                onAction = ::refresh,
+                            )
                         }
 
                         FeedView.ITEMS -> if (current != null) {
                             val zone = remember { TimeZone.currentSystemDefault() }
                             val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsState(remember(zone) { viewModel.today(zone) })
                             val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
-                            val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
-                            MediaGrid(layout, gridState, margin) {
-                                days.forEach { (day, dayItems) ->
-                                    sectionHeader("day/$day", layout) { dayLabel(day) }
-                                    items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> feedEntry(item, item.publishedAtMillis, layout) }
+                            if (cards) {
+                                val works = remember(state.works, channelFilter) { channelFilter?.let { key -> state.works.filter { "${it.key.source}/${it.key.creatorId}" == key } } ?: state.works }
+                                // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with nothing unread says so
+                                if (works.isEmpty() && !more) {
+                                    EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.feed_empty_comics), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
+                                } else {
+                                    MediaGrid(layout, gridState, margin) {
+                                        comicWorkCards(works, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.next.toPlayItem()) })
+                                        pagedTail(pager, more, feedEnd, works.size, layout, portrait = true)
+                                    }
                                 }
-                                pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout)
+                            } else {
+                                val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                                MediaGrid(layout, gridState, margin) {
+                                    days.forEach { (day, dayItems) ->
+                                        sectionHeader("day/$day", layout) { dayLabel(day) }
+                                        items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
+                                            val play = remember(item) { item.toPlayItem() }
+                                            // why: the Comics feed's rows show the work's cover, not the chapter's thumbnail; a tap and the menu still act on the chapter itself
+                                            val cover = if (comics) avatars[item.source to item.creatorId] else null
+                                            val ui = remember(play, cover, state.statuses) { state.statuses.of(if (cover == null) play else play.copy(thumbnail = cover, thumbnails = emptyList(), thumbnailVariants = emptyList())) }
+                                            val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
+                                            val creator = creatorLine(play, extras.copies)
+                                            val open = remember(play, onPlay) { { onPlay(play) } }
+                                            val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
+                                            MediaEntry(
+                                                ui,
+                                                viewModel.menu,
+                                                open,
+                                                layout,
+                                                meta = metaLine(if (comics) item.entry?.seriesTitle ?: creator else creator, item.publishedAtMillis),
+                                                compactMeta = creator,
+                                                actions = extras.actions,
+                                                source = extras.source,
+                                                creatorAvatar = if (comics) null else avatar,
+                                                portrait = comics,
+                                                copies = extras.copies,
+                                            )
+                                        }
+                                    }
+                                    pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                }
                             }
                         }
                     }

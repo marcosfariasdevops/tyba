@@ -50,6 +50,15 @@
     <string name="music_shelf_see_all">查看全部</string>
     <string name="music_shelf_see_all_named">查看全部：%1$s</string>
     <string name="music_shelf_back">所有货架</string>
+    <string name="comics_continue_short">继续 · %1$s</string>
+    <string name="comics_continue_spoken_chapter">从第 %1$s 章继续</string>
+    <string name="comics_continue_spoken_volume">从第 %1$d 卷第 %2$s 章继续</string>
+    <string name="comics_continue_plain">继续</string>
+    <plurals name="comics_new_chapters">
+        <item quantity="other">%1$d 个新章节</item>
+    </plurals>
+    <string name="comics_work_open">打开 %1$s</string>
+    <string name="feed_empty_comics">没有新章节。</string>
     <string name="feed_start">动态打开时显示</string>
     <string name="feed_start_hint">应用启动时动态显示的类型。在动态中选择的类型会保留到应用关闭。</string>
     <string name="feed_start_last_used">上次使用</string>

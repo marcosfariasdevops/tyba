@@ -151,6 +151,15 @@ class FeedDensityTest {
     }
 
     @Test
+    fun theComicsFeedHasItsOwnGridOfNarrowCovers() {
+        assertEquals("device.feed.comics.density", LayoutScreen.FEED_COMICS.setting)
+        assertEquals(FeedDensity.AUTO, LayoutScreen.FEED_COMICS.default)
+        assertEquals(null, LayoutScreen.FEED_COMICS.fallback)
+        assertTrue(LayoutScreen.FEED_COMICS.columnsFor(FeedDensity.AUTO, 1300) > LayoutScreen.FEED.columnsFor(FeedDensity.AUTO, 1300))
+        assertEquals(2, LayoutScreen.FEED_COMICS.columnsFor(FeedDensity.AUTO, 411, compactWindow = true))
+    }
+
+    @Test
     fun searchResultsDefaultToAList() {
         assertEquals(FeedDensity.LIST, LayoutScreen.SEARCH.default)
         assertEquals(null, LayoutScreen.SEARCH.fallback)
