@@ -206,7 +206,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val feedEnd = state.end
     val more = state.more
     // why: the Comics feed keeps its own layout, so the Feed's grid of video cards and the comics' grid of covers each stay as the user left them
-    val comics = state.kind == FeedKind.COMICS
+    val comics = state.effective == FeedKind.COMICS
     val density = if (comics) state.comicsDensity else state.density
     val subs = state.subscriptions
     val installed = state.installed

@@ -56,10 +56,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_plain
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_short
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_spoken_chapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_spoken_volume
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_plain
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_new_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_work_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
