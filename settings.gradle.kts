@@ -30,9 +30,13 @@ dependencyResolutionManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        // why: docs/reader.md, jxlatte is published only on JitPack and nothing else may resolve from it; exclusive, so Gradle never asks
+        // Maven Central for it first, where a 429 disables Central for the rest of the build
+        exclusiveContent {
+            forRepository { maven("https://jitpack.io") }
+            filter { includeModule("com.github.Traneptora", "jxlatte") }
+        }
         mavenCentral()
-        // why: docs/reader.md, jxlatte is published only there; nothing else may resolve from it
-        maven("https://jitpack.io") { content { includeModule("com.github.Traneptora", "jxlatte") } }
     }
 }
 rootProject.name = "tyba"
