@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.title_language_change
@@ -59,26 +60,22 @@ internal class TitleLanguageUi(
 /** The title language state and events a chip reads (ADR 0026), over the session use case in the screen's scope. */
 @Stable
 internal class TitleLanguageActions(private val useCase: TitleLanguagesUseCase, private val scope: CoroutineScope) {
-    fun state(key: String): StateFlow<TitleLanguageState> = useCase.state(key)
+    fun state(key: TitleLanguageKey): StateFlow<TitleLanguageState> = useCase.state(key)
 
-    fun choices(source: String, item: Item, detail: Detail?, kept: List<String>): List<String> = useCase.choices(source, item, detail, kept)
-
-    fun choices(source: String, series: Series, kept: List<String>): List<String> = useCase.choices(source, series, kept)
-
-    internal fun choices(source: String, itemId: String, input: TitleLanguageInput, kept: List<String>): List<String> = useCase.choices(source, itemId, input, kept)
+    internal fun choices(key: TitleLanguageKey, input: TitleLanguageInput, kept: List<String>): List<String> = useCase.choices(key, input, kept)
 
     val variantsVersion: StateFlow<Int> get() = useCase.variantsVersion
 
-    suspend fun refresh(source: String, itemId: String, kept: List<String>) = useCase.refreshVariants(source, itemId, kept)
+    suspend fun refresh(key: TitleLanguageKey, kept: List<String>) = useCase.refreshVariants(key, kept)
 
-    fun select(key: String, language: String) {
+    fun select(key: TitleLanguageKey, language: String) {
         scope.launch { useCase.select(key, language) }
     }
 
     /** Loads [language] for [key] in the caller's coroutine, so it is cancelled when the page leaves the item. */
-    suspend fun load(key: String, language: String) = useCase.select(key, language)
+    suspend fun load(key: TitleLanguageKey, language: String) = useCase.select(key, language)
 
-    fun failureShown(key: String) = useCase.clearFailure(key)
+    fun failureShown(key: TitleLanguageKey) = useCase.clearFailure(key)
 }
 
 /** The session's title languages, provided by the app shell and test host so cards and menus use the same picks as detail pages. */
@@ -107,7 +104,8 @@ internal fun rememberTitleLanguage(
     kept: List<String>,
 ): TitleLanguageUi {
     val input = remember(item, detail) { item?.titleLanguageInput(detail) }
-    return rememberTitleLanguage(actions, source, itemId, input, kept)
+    val key = remember(source, itemId) { titleLanguageKey(source, itemId) }
+    return rememberTitleLanguage(actions, key, input, kept)
 }
 
 /** The title and description language state of one series header (ADR 0026), keyed apart from items with the same id. */
@@ -118,28 +116,27 @@ internal fun rememberTitleLanguage(
     series: Series?,
     kept: List<String>,
 ): TitleLanguageUi {
-    val itemId = remember(series) { series?.let { seriesTitleLanguageId(it.id) } }
+    val key = remember(source, series) { series?.let { titleLanguageKey(source, it.id, TextVariantKind.SERIES) } }
     val input = remember(series) { series?.titleLanguageInput() }
-    return rememberTitleLanguage(actions, source, itemId, input, kept)
+    return rememberTitleLanguage(actions, key, input, kept)
 }
 
 @Composable
 private fun rememberTitleLanguage(
     actions: TitleLanguageActions?,
-    source: String,
-    itemId: String?,
+    key: TitleLanguageKey?,
     input: TitleLanguageInput?,
     kept: List<String>,
 ): TitleLanguageUi {
     val notices = LocalNotices.current
-    val itemKey = itemId?.let { titleLanguageKey(source, it) }
+    val itemKey = key
     val stateFlow = remember(actions, itemKey) {
         itemKey?.let { actions?.state(it) } ?: flowOf(TitleLanguageState())
     }
     val state by stateFlow.collectAsStateWithLifecycle(TitleLanguageState())
     val version by remember(actions) { actions?.variantsVersion ?: flowOf(0) }.collectAsStateWithLifecycle(0)
-    val choices = remember(actions, source, itemId, input, kept, version) {
-        if (actions != null && itemId != null && input != null) actions.choices(source, itemId, input, kept) else emptyList()
+    val choices = remember(actions, itemKey, input, kept, version) {
+        if (actions != null && itemKey != null && input != null) actions.choices(itemKey, input, kept) else emptyList()
     }
     val baseLanguage = remember(input, choices) {
         input?.textLanguage?.takeIf { it.isNotBlank() }
@@ -149,8 +146,8 @@ private fun rememberTitleLanguage(
     }
     val current = state.pick ?: baseLanguage
 
-    LaunchedEffect(actions, source, itemId, input, kept) {
-        if (actions != null && itemId != null && input != null) actions.refresh(source, itemId, kept)
+    LaunchedEffect(actions, itemKey, input, kept) {
+        if (actions != null && itemKey != null && input != null) actions.refresh(itemKey, kept)
     }
     // why: a card's Show original or Show translation sets the pick without its text, so the page loads it; the effect collects the state
     // rather than keying on it, since the load sets loading and a key on it would cancel the load it started

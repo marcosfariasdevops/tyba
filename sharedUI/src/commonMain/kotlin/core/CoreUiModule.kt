@@ -27,7 +27,7 @@ internal val coreUiModule: Module get() = module {
     }
     single<CachedVariantsFetcher> {
         val calls = get<SourceCalls>()
-        CachedVariantsFetcher { source, itemId -> calls.cachedVariants(source, itemId) }
+        CachedVariantsFetcher { source, itemId, kind -> calls.cachedVariants(source, itemId, kind) }
     }
     single<SeriesLocalizedTextFetcher> {
         val calls = get<SourceCalls>()
