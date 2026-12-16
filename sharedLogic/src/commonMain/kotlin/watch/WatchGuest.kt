@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncTls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -60,12 +60,14 @@ public sealed interface JoinState {
 
 /** A single attempt to join a watch session using a new temporary identity. */
 public class WatchGuest internal constructor(
+    /** The platform's TLS sockets. */
+    private val sockets: SyncSockets,
     private val timeouts: WatchTimeouts = WatchTimeouts(),
     private val protocol: Int = WATCH_PROTOCOL,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** Creates a guest ready to make one join attempt. */
-    public constructor() : this(timeouts = WatchTimeouts())
+    public constructor(sockets: SyncSockets) : this(sockets, timeouts = WatchTimeouts())
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lock = Any()
@@ -139,7 +141,7 @@ public class WatchGuest internal constructor(
     }
 
     private suspend fun connect(invite: WatchInvite, identity: DeviceIdentity, timeLeft: () -> Long): WatchConnection {
-        val tls = syncTls(identity)
+        val tls = sockets.tls(identity)
         var wrongHost = false
         for (address in invite.addresses) {
             val target = watchAddress(address) ?: continue

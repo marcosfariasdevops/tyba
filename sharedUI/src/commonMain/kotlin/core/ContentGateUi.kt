@@ -22,8 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age

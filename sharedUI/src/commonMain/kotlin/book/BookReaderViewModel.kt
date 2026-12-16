@@ -14,21 +14,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.chapterStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -108,20 +108,16 @@ internal class BookReaderViewModel(
 
     /** Opens the book at [start], the place in [watchStart] or where history left it. */
     // why: the opened book holds its file open, so the screen that shows it owns it and closes it when it leaves; the ViewModel only opens it
-    suspend fun open(start: Int?, watchStart: ReaderPosition?): BookReaderLoad = try {
+    suspend fun open(start: Int?, watchStart: ReaderPosition?): BookReaderLoad = runCatchingExceptions {
         val book = books.open(item.source, item.itemId, title = item.title)
         BookReaderLoad.Ready(book, watchStart?.let { book.document.sessionOffset(it) } ?: start ?: history.resumeOffset(item))
-    } catch (e: CancellationException) {
-        throw e
-    } catch (ignored: BookUnsupported) {
-        BookReaderLoad.Unsupported
-    } catch (ignored: BookNotOnDevice) {
-        BookReaderLoad.NotOnDevice
-    } catch (e: BookRejected) {
-        BookReaderLoad.Refused(e.reason)
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: the failure is reported, never fatal here; CancellationException is rethrown above
-        BookReaderLoad.Failed(e.errorText())
+    }.getOrElse { e ->
+        when (e) {
+            is BookUnsupported -> BookReaderLoad.Unsupported
+            is BookNotOnDevice -> BookReaderLoad.NotOnDevice
+            is BookRejected -> BookReaderLoad.Refused(e.reason)
+            else -> BookReaderLoad.Failed(e.errorText())
+        }
     }
 
     /** How long the rest of [doc] takes to read, indexed off the main thread. */
@@ -173,12 +169,9 @@ internal class BookReaderViewModel(
     private suspend fun nextEntry(skipRead: Boolean): PlayItem? {
         val ref = item.entry
         if (ref == null || item.source == LOCAL_SOURCE) return null
-        return try {
+        return runCatchingExceptions {
             series.readerNext(item.source, ref, item.itemId, skipRead)?.toPlayItem(item.source)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             println("(tyba.reader) book entry lookup failed: ${e.errorText()}")
             null
         }

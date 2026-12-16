@@ -5,38 +5,38 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BStored
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ExtensionRestore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.ImportExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourceHosts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.mihonIndexUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.parseMihonIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.currentImagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.imagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.underHeavyLoad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteTree
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BStored
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRestore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonRepo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceHosts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.currentImagePrefs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.imagePrefs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mihonIndexUrl
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseMihonIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saved
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.underHeavyLoad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.saved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.takeFrom
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
@@ -151,6 +151,8 @@ public class RoomExtensionRepository(
     private val cacheDir: Path,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
+    /** The loopback proxy of each WebView session. */
+    private val webViewProxies: WebViewProxies,
 ) : ExtensionRepository {
 
     override fun installed(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
@@ -331,6 +333,7 @@ public class RoomExtensionRepository(
             webViewSession = webViewSession,
             webViewStorageDir = webViewStorageDir(extensionId),
             clock = clock,
+            webViewProxies = webViewProxies,
         )
     }
 
@@ -378,7 +381,7 @@ public class RoomExtensionRepository(
         val cookiesPref = webViewCookiesPref(extensionId)
         val uaPref = webViewUserAgentPref(extensionId)
         val existingCookies = prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
-        val snapshot = WebViewProxy(policy).use { proxy ->
+        val snapshot = webViewProxies.open(policy).use { proxy ->
             backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
         }
         if (!snapshot.cancelled) {
@@ -411,13 +414,7 @@ public class RoomExtensionRepository(
                 continue
             }
             // why: the index is read as data only and nothing from the repo is run (docs/backup.md)
-            try {
-                urls.putAll(parseMihonIndex(http.getLimited(url, MIHON_INDEX_MAX).decodeToString()))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (ignored: Exception) {
-                failed += repo.url
-            }
+            runCatchingExceptions { urls.putAll(parseMihonIndex(http.getLimited(url, MIHON_INDEX_MAX).decodeToString())) }.onFailure { failed += repo.url }
         }
         return SourceHosts(urls, failed)
     }
@@ -442,12 +439,8 @@ internal suspend fun TybaDatabase.reinstallExtensions(repository: ExtensionRepos
     val outcomes = mutableListOf<ExtensionRestore>()
     for (e in backed.distinctBy { it.id }) {
         if (extensions().installed(e.id) != null) continue
-        outcomes += try {
-            restoreExtension(repository, e)
-        } catch (c: CancellationException) {
-            // why: a cancelled restore stops here instead of recording every remaining extension as failed
-            throw c
-        } catch (@Suppress("TooGenericExceptionCaught") t: Exception) {
+        // why: a cancelled restore stops here instead of recording every remaining extension as failed
+        outcomes += runCatchingExceptions { restoreExtension(repository, e) }.getOrElse { t ->
             ExtensionRestore(e.id, e.name, false, t.message ?: t::class.simpleName)
         }
     }

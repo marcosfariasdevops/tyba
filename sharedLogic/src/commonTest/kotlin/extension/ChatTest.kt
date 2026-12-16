@@ -8,7 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatPart
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.http.Url
 import kotlinx.coroutines.CompletableDeferred

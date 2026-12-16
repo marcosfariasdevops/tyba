@@ -8,37 +8,37 @@ import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinksMigration
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PendingProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PinnedThumbnail
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolderMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshLease
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeenDevice
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredThumbnail
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylistId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryGroupId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remotePlaylistId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinksMigration
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolderMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RefreshLease
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.builtinPlaylistId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.remotePlaylistId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.SeenDevice
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -52,7 +52,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
-    val schema = Json.parseToJsonElement(File("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase/$version.json").readText())
+    val schema = Json.parseToJsonElement(File("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase/$version.json").readText())
         .jsonObject.getValue("database").jsonObject
     val file = File.createTempFile("tyba-v$version", ".db").also { it.delete() }
     BundledSQLiteDriver().open(file.path).apply {

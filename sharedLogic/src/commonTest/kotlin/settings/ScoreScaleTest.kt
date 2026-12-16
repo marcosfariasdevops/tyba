@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LegacyScoreScalePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScaleTypes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LegacyScoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScaleTypes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking

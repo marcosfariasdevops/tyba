@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.header

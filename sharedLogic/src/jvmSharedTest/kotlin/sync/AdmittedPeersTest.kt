@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
@@ -176,7 +178,7 @@ class AdmittedPeersTest {
         }
         val pipe = Pipe()
         val scope = CoroutineScope(threads.dispatcher)
-        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION) }
         scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
         scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }
         val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u")
@@ -199,7 +201,7 @@ class AdmittedPeersTest {
             x.library.db.sync().putPeer(SyncPeer(other))
         }
         val scope = CoroutineScope(threads.dispatcher)
-        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION) }
         val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u")
         suspend fun settle(positionA: Long, positionB: Long) {
             a.admitted.publish(RemotePlayback("a", "A", item, positionA, playing = true, atMillis = System.currentTimeMillis()))
@@ -243,7 +245,7 @@ class AdmittedPeersTest {
         }
         val pipe = Pipe()
         val scope = CoroutineScope(threads.dispatcher)
-        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION) }
         b.admitted.publish(RemotePlayback("b", "B", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 1_000, playing = false, atMillis = System.currentTimeMillis() - week))
         scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
         scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }
@@ -268,8 +270,8 @@ class AdmittedPeersTest {
         a.records.connected("b", dialed = true, address = null, inboundHost = null, hello = null)
         val pipe = Pipe()
         val sessions = listOf(
-            async(threads.dispatcher) { a.admitted.sync(pipe.a, "b", Message.Hello("a", io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION)) { true } },
-            async(threads.dispatcher) { b.admitted.sync(pipe.b, "a", Message.Hello("b", io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION)) { true } },
+            async(threads.dispatcher) { a.admitted.sync(pipe.a, "b", Message.Hello("a", io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION)) { true } },
+            async(threads.dispatcher) { b.admitted.sync(pipe.b, "a", Message.Hello("b", io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION)) { true } },
         )
         soon { a.records.status.value["b"]?.takeIf { it.caughtUp } }
         pipe.cut()

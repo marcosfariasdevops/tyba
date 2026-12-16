@@ -44,7 +44,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,23 +65,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RecentItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.opensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberContinue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.RecentItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
@@ -211,9 +211,9 @@ internal class MediaLinkEvents(
  * [viewModel]'s; an item plays through [onPlay].
  */
 @Composable
-internal fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: MediaLinkViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsState()
-    val items by viewModel.items.collectAsState()
+internal fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: MediaLinkViewModel = koinViewModel(parameters = mediaLinkParameters(route))) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val items by viewModel.items.collectAsStateWithLifecycle()
     val events = remember(viewModel) {
         MediaLinkEvents(
             viewModel::selectTab,

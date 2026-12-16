@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.HistoryEntry
@@ -44,7 +44,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberFileSharer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports
@@ -104,7 +103,7 @@ private enum class DiagnosticsPart { CRASHES, MEMORY }
 internal fun DiagnosticsPage(onClose: () -> Unit) {
     var part by remember { mutableStateOf<DiagnosticsPart?>(null) }
     val crashes = remember(part) { CrashReports.store?.reports()?.size ?: 0 }
-    val changes = Diagnostics.memory?.changes?.collectAsState()?.value
+    val changes = Diagnostics.memory?.changes?.collectAsStateWithLifecycle()?.value
     val now = remember(changes) { Diagnostics.memory?.entries()?.lastOrNull { it is HistoryEntry.Sample } as HistoryEntry.Sample? }
     val chevron: @Composable () -> Unit = { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     FullWindowPage(stringResource(Res.string.diagnostics), onClose) {
@@ -133,7 +132,7 @@ internal fun DiagnosticsPage(onClose: () -> Unit) {
 @Composable
 internal fun MemoryPage(onClose: () -> Unit) {
     val memory = Diagnostics.memory
-    val changes = memory?.changes?.collectAsState()?.value
+    val changes = memory?.changes?.collectAsStateWithLifecycle()?.value
     val entries = remember(changes) { memory?.entries().orEmpty() }
     val session = remember(entries) { currentSession(entries) }
     val samples = remember(session) { session.filterIsInstance<HistoryEntry.Sample>() }

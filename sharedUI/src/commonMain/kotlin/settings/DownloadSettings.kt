@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAheadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
@@ -147,8 +148,12 @@ internal fun DownloadLocationSection(model: SettingsModel, shown: SettingsSectio
                     error = null
                     // why: the library scope lets the move survive leaving Settings
                     model.launchInBackground {
-                        error = runCatching { model.moveDownloads(loc) }.exceptionOrNull()?.errorText()
-                        moving = false
+                        try {
+                            // why: user-triggered; a failed move is shown as its error, an Error included; a cancellation is not caught, and `moving` resets either way
+                            error = runCatchingContained { model.moveDownloads(loc) }.exceptionOrNull()?.errorText()
+                        } finally {
+                            moving = false
+                        }
                     }
                 },
                 onDismiss = { pending = null },

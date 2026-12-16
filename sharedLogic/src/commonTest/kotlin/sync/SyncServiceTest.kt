@@ -1,18 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -25,6 +29,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -38,7 +44,7 @@ private class Node(
     dialEveryMillis: Long = 100,
 ) {
     val library: TestGraph = testGraph(clock = clock, syncHost = host)
-    val sync = SyncService(library.db, library.prefs, library.syncHost, library.clock, platformName = name, port = 0, dialEveryMillis = dialEveryMillis, greetingTimeoutMillis = greetingTimeoutMillis)
+    val sync = SyncService(library.db, library.prefs, library.syncHost, library.clock, library.syncSockets, library.network, library.loopbackProxies, platformName = name, port = 0, dialEveryMillis = dialEveryMillis, greetingTimeoutMillis = greetingTimeoutMillis)
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
 }
@@ -70,7 +76,7 @@ class SyncServiceTest {
     // why: a TLS connection to the node from a device it has never seen
     private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): TlsSocket = threads.run {
         val port = to.sync.boundPort.first { it != null }!!
-        syncTls(identity).syncSocket().apply {
+        to.library.syncSockets.tls(identity).syncSocket().apply {
             connect(PeerAddress("127.0.0.1", port), 5_000)
             // why: room for a TLS handshake on a loaded CI machine, and still under the 15 s greeting timeout, so a read timeout means B kept the connection
             soTimeout = 10_000
@@ -103,6 +109,30 @@ class SyncServiceTest {
     @AfterTest fun stop() = runBlocking {
         nodes.forEach { it.sync.stop() }
         threads.close()
+    }
+
+    @Test fun aStartCancelledWhileItBindsLeavesNothingBound() = runBlocking<Unit> {
+        // why: UploadsWorker and the keep-alive service cancel a start that is under way; what it opened must not outlive it
+        var cancelOnce = true
+        val discovery = object : Discovery {
+            override val found: StateFlow<List<Found>> = MutableStateFlow(emptyList())
+            override fun start(deviceId: String, name: String, port: Int) {
+                if (cancelOnce) {
+                    cancelOnce = false
+                    throw CancellationException("the start was cancelled")
+                }
+            }
+            override fun stop() {}
+        }
+        val a = node("Desktop", host = SyncHost(discovery = discovery, deviceName = "Desktop"))
+        assertFailsWith<CancellationException> { a.sync.start() }
+        assertNull(a.sync.boundPort.value)
+        assertFalse(a.sync.isRunning)
+        a.sync.start()
+        assertNotNull(a.sync.boundPort.value)
+        assertTrue(a.sync.isRunning)
+        a.sync.stop()
+        assertNull(a.sync.boundPort.value)
     }
 
     @Test fun idleConnectionsDoNotHoldOffPairing() = runBlocking<Unit> {
@@ -372,7 +402,7 @@ class SyncServiceTest {
     }
 
     @Test fun aStrangersHelloCarriesOnlyTheName() = runBlocking<Unit> {
-        val b = node("B", host = SyncHost(deviceName = "B", description = "Android 16 · Pixel", appVersion = "1.2.3"))
+        val b = node("B", host = SyncHost(deviceName = "B", description = "Android 16 · Pixel", appVersion = { "1.2.3" }))
         b.sync.start()
         val socket = stranger(b)
         val hello = threads.run { SocketChannel(socket).receive() }
@@ -502,7 +532,7 @@ class SyncServiceTest {
 
     @Test fun aPeersDetailsArriveWithItsConnectionAndStayAfter() = runBlocking<Unit> {
         val a = node("Desktop")
-        val b = node("Phone", host = SyncHost(deviceName = "Phone", description = "Android 16 · Google Pixel 8", appVersion = "0.14.2"))
+        val b = node("Phone", host = SyncHost(deviceName = "Phone", description = "Android 16 · Google Pixel 8", appVersion = { "0.14.2" }))
         b.sync.selection.setSyncs(SyncType.QUEUE, false)
         pair(a, b)
         b.library.db.subscriptions().upsert(Subscription("yt", "s", "From the phone"))

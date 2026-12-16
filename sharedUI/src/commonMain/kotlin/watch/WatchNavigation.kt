@@ -5,16 +5,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
@@ -39,7 +39,7 @@ private val bookHash = Regex("[0-9a-f]{64}")
 @Composable
 internal fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices: Notices, hasBookCopy: suspend (String) -> Boolean) {
     if (session == null) return
-    val state = session.state.collectAsState().value ?: return
+    val state = session.state.collectAsStateWithLifecycle().value ?: return
     val item = state.item ?: return
     var missingBook by remember(session, item.source, item.itemId) { mutableStateOf(false) }
     // why: a new lookup lambda must not reopen the item the session plays

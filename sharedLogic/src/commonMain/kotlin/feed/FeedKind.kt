@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionTypeCount
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionTypeCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 
 /**
  * What the Feed shows: [AUTOMATIC], which shows the kind it resolves to (the family that holds at least [AUTOMATIC_SHARE] of the subscriptions, else

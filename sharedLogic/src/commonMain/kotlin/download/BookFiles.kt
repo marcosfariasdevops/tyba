@@ -25,11 +25,7 @@ internal fun Path.isBookDir(): Boolean = isDirectory() && (this / BOOK_INDEX).is
 
 internal fun Path.isBookFile(): Boolean = isFile() && name.endsWith(".epub")
 
-internal fun readBookIndex(dir: Path): BookIndex? = try {
-    bookIndexJson.decodeFromString(BookIndex.serializer(), (dir / BOOK_INDEX).readText())
-} catch (ignored: Exception) {
-    null
-}
+internal fun readBookIndex(dir: Path): BookIndex? = readStoredOrNull { bookIndexJson.decodeFromString(BookIndex.serializer(), (dir / BOOK_INDEX).readText()) }
 
 internal fun writeBookIndex(dir: Path, index: BookIndex) {
     (dir / BOOK_INDEX).writeText(bookIndexJson.encodeToString(BookIndex.serializer(), index))
@@ -40,7 +36,7 @@ internal fun openBookFolder(dir: Path, title: String, itemId: String): OpenedBoo
     val html = dir.plainChild(index.html)?.takeIf { it.isFile() }?.readText() ?: return null
     return htmlBook(html, index.baseUrl, emptyMap(), title, itemId) { src ->
         val file = index.images[src]?.let { dir.plainChild(it) }?.takeIf { it.isFile() }
-        file?.let { runCatching { BookImage.Bytes(it.readBytes()) }.getOrNull() }
+        file?.let { readStoredOrNull { BookImage.Bytes(it.readBytes()) } }
     }
 }
 

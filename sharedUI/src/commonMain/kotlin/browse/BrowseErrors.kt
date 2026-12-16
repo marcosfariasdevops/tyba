@@ -31,8 +31,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.looksLikeSetupError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeSetupError
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorDetailsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin

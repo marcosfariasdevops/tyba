@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.player
 
 import android.content.pm.ActivityInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderOrientation
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

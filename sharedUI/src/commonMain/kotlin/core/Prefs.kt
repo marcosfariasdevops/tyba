@@ -3,13 +3,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.densityState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.densityState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.launch
 
@@ -23,11 +23,11 @@ internal class PrefState<T>(private val state: State<T>, private val write: (T) 
 @Composable
 internal fun <T> rememberPref(prefs: PrefStore, pref: Pref<T>): PrefState<T> {
     // why: starting from the default and then collecting the stored value makes a Switch that is not at its default animate to its state when the page opens; prefState already holds the stored value on the first frame
-    val state = remember(prefs, pref.key) { prefs.prefState(pref) }.collectAsState()
+    val state = remember(prefs, pref.key) { prefs.prefState(pref) }.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     return remember(state, scope, pref.key) { PrefState(state) { v -> scope.launch { prefs.set(pref, v) } } }
 }
 
 /** The layout [screen] shows, already stored on the first frame, so the screen's grid is laid out once when it opens (#433). */
 @Composable
-internal fun rememberDensity(prefs: PrefStore, screen: LayoutScreen): FeedDensity = remember(prefs, screen) { prefs.densityState(screen) }.collectAsState().value
+internal fun rememberDensity(prefs: PrefStore, screen: LayoutScreen): FeedDensity = remember(prefs, screen) { prefs.densityState(screen) }.collectAsStateWithLifecycle().value

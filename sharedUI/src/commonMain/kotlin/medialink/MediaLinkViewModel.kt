@@ -3,30 +3,30 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUploads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberContinue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
@@ -46,7 +46,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PlaylistArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.playlistArt
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -117,7 +116,7 @@ internal data class MediaLinkUiState(
 
 /**
  * A media link's page state over the repositories (ADR 0006): the page and its watch time, the open tab, the open dialogs and the actions on the link and
- * its members. The link is the route's, read from [handle]; the tab and the open dialogs live in [handle], so they survive process death. The open member's
+ * its members. The link is [route]'s, a Koin parameter ([mediaLinkParameters]); the tab and the open dialogs live in [handle], so they survive process death. The open member's
  * own page comes from [channels] or [series]; the shared use cases give the items' status ([itemStatus]) and menu ([actions]), the layout, the installed
  * extensions, the content gate and what a post's links do ([linkTrust]).
  */
@@ -137,9 +136,10 @@ internal class MediaLinkViewModel(
     sources: InstalledSourcesUseCase,
     private val gate: ContentGateUseCase,
     linkTrust: LinkTrustUseCase,
+    route: MediaLinkRoute,
     handle: SavedStateHandle,
 ) : ViewModel() {
-    private val id = handle.toRoute<MediaLinkRoute>().id
+    private val id = route.id
 
     private val tab = handle.getMutableStateFlow(TAB, RECENT_TAB)
     private val renaming = handle.getMutableStateFlow(RENAMING, false)
@@ -263,12 +263,12 @@ internal class MediaLinkViewModel(
         refreshing.value = true
         viewModelScope.launch {
             try {
-                members.forEach { feed.refreshSubscription(it.source, it.creatorId) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a member that fails to refresh shows on its own tab, so the failure is only logged here
-                println("(tyba.medialink) refresh failed: ${e.errorText()}")
+                runCatchingExceptions {
+                    members.forEach { feed.refreshSubscription(it.source, it.creatorId) }
+                }.onFailure { e ->
+                    // why: a member that fails to refresh shows on its own tab, so the failure is only logged here
+                    println("(tyba.medialink) refresh failed: ${e.errorText()}")
+                }
             } finally {
                 refreshing.value = false
             }
@@ -307,12 +307,10 @@ internal class MediaLinkViewModel(
     private fun act(block: suspend () -> Unit) {
         error.value = null
         viewModelScope.launch {
-            try {
+            runCatchingExceptions {
                 block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a failed action is shown in Edit members, never fatal; CancellationException is rethrown above
+            }.onFailure { e ->
+                // why: a failed action is shown in Edit members, never fatal
                 error.value = e.errorText()
             }
         }

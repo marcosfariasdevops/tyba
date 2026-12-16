@@ -1,0 +1,173 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** DownloadsViewModel over a fake repository (docs/ui.md): what Downloads shows, and the state that survives process death in its SavedStateHandle. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class DownloadsViewModelTest : UiTest() {
+    // why: viewModelScope runs on Main, which the JVM test classpath has none of
+    @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    // why: a ViewModel's flows outlive its test otherwise and reach for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
+
+    @AfterTest fun reset() {
+        joinViewModels(made)
+        Dispatchers.resetMain()
+    }
+
+    private val graph = testGraph()
+
+    private fun chapter(id: String, number: Double, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
+        "s", id, ContentType.COMIC, "Chapter $id", "u", kind = DownloadKind.MANUAL, status = status, createdAtMillis = 1, entry = EntryRef("A", "Series A", "v1", 1, number),
+    )
+
+    private val cap = MutableStateFlow(5L)
+
+    private fun downloadsViewModel(repo: FakeDownloads, handle: SavedStateHandle = SavedStateHandle()) = DownloadsViewModel(
+        repo,
+        { cap },
+        handle,
+        graph.prefs,
+        sectionItemStatus(graph),
+        sectionDensity(graph),
+        sectionContentGate(graph),
+        sectionItemActions(graph),
+    ).also { made += it }
+
+    private fun TestScope.viewModel(repo: FakeDownloads, handle: SavedStateHandle = SavedStateHandle()): DownloadsViewModel = downloadsViewModel(repo, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+
+    // why: what Android does across process death: the handle's saved state, read back into a new handle
+    private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
+
+    @Test fun rowsAreNullUntilTheFirstQueryAnswers() {
+        assertNull(downloadsViewModel(FakeDownloads(listOf(chapter("1", 1.0)))).uiState.value.rows)
+    }
+
+    @Test fun rowsComeWithTheirSeriesAndTheCap() = runTest {
+        val vm = viewModel(FakeDownloads(listOf(chapter("1", 1.0), chapter("2", 2.0))))
+        val state = vm.uiState.first { it.rows != null }
+        assertEquals(2, state.rows?.size)
+        assertEquals(listOf("s/A"), state.series.map { it.key })
+        assertEquals(5L, state.cap)
+    }
+
+    @Test fun theFilterIsKeptInTheSavedState() = runTest {
+        val repo = FakeDownloads(listOf(chapter("1", 1.0)))
+        val handle = SavedStateHandle()
+        viewModel(repo, handle).setFilter(DownloadFilter.IN_PROGRESS)
+        assertEquals(DownloadFilter.IN_PROGRESS, viewModel(repo, handle.restored()).uiState.first { it.rows != null }.filter)
+    }
+
+    @Test fun anOpenSeriesIsKeptInTheSavedStateAndClosesWhenItsLastChapterGoes() = runTest {
+        val repo = FakeDownloads(listOf(chapter("1", 1.0)))
+        val handle = SavedStateHandle()
+        val vm = viewModel(repo, handle)
+        vm.select("s/A")
+        assertEquals("s/A", vm.uiState.first { it.selectedKey != null }.selectedKey)
+        assertEquals("s/A", viewModel(repo, handle.restored()).uiState.first { it.selectedKey != null }.selected?.key)
+        repo.rows.value = emptyList()
+        assertNull(vm.uiState.first { it.rows?.isEmpty() == true }.selectedKey)
+    }
+
+    @Test fun deletingOneRowAsksFirstAndAnOpenDialogIsRestored() = runTest {
+        val repo = FakeDownloads(listOf(chapter("1", 1.0), chapter("2", 2.0)))
+        val handle = SavedStateHandle()
+        val vm = viewModel(repo, handle)
+        vm.askDelete(repo.rows.value.first())
+        assertEquals("1", vm.uiState.first { it.confirmDelete != null }.confirmDelete?.itemId)
+        assertEquals("1", viewModel(repo, handle.restored()).uiState.first { it.confirmDelete != null }.confirmDelete?.itemId)
+        vm.dismissDelete()
+        assertNull(vm.uiState.first { it.confirmDelete == null }.confirmDelete)
+        assertTrue(repo.calls.isEmpty())
+        vm.delete(repo.rows.value.first())
+        assertEquals(listOf("delete 1"), repo.calls)
+        assertEquals(listOf("2"), vm.uiState.first { it.rows?.size == 1 }.rows?.map { it.itemId })
+    }
+
+    @Test fun readChaptersAreAskedAboutOnlyWhileTheirSeriesIsOpen() = runTest {
+        val repo = FakeDownloads(listOf(chapter("1", 1.0), chapter("2", 2.0)))
+        val vm = viewModel(repo)
+        vm.select("s/A")
+        vm.askRead(repo.rows.value.take(1))
+        assertEquals(listOf("1"), vm.uiState.first { it.confirmRead.isNotEmpty() }.confirmRead.map { it.itemId })
+        vm.select(null)
+        assertTrue(vm.uiState.first { it.selectedKey == null }.confirmRead.isEmpty())
+    }
+
+    @Test fun deletingAllAsksFirstAndDismissClosesTheDialog() = runTest {
+        val repo = FakeDownloads(listOf(chapter("1", 1.0)))
+        val vm = viewModel(repo)
+        vm.select("s/A")
+        vm.askAll()
+        assertTrue(vm.uiState.first { it.confirmAll }.confirmAll)
+        vm.dismissAll()
+        assertEquals(false, vm.uiState.first { !it.confirmAll }.confirmAll)
+        vm.deleteAll(repo.rows.value)
+        assertEquals(listOf("deleteAll 1"), repo.calls)
+    }
+
+    @Test fun readRowsAreWhatTheRepositoryAnswers() = runTest {
+        val repo = FakeDownloads(listOf(chapter("1", 1.0)), read = listOf(chapter("1", 1.0)))
+        assertEquals(listOf("1"), viewModel(repo).readRows(repo.rows.value).map { it.itemId })
+    }
+
+    @Test fun eachActionReachesTheRepository() = runTest {
+        val repo = FakeDownloads(listOf(chapter("1", 1.0, DownloadStatus.RUNNING)))
+        val vm = viewModel(repo)
+        val row = repo.rows.value.single()
+        vm.pause(row)
+        vm.resume(row)
+        vm.cancel(row)
+        vm.pin(row, true)
+        vm.pauseAll(listOf(row))
+        vm.resumeAll(listOf(row))
+        vm.cancelAll(listOf(row))
+        assertEquals(listOf("pause 1", "resume 1", "cancel 1", "pin 1 true", "pauseAll 1", "resumeAll 1", "cancelAll 1"), repo.calls)
+    }
+
+    @Test fun eachRowCarriesItsItemStateByItsKey() = runTest {
+        val state = viewModel(FakeDownloads(listOf(chapter("1", 1.0)))).uiState.first { it.rows != null }
+        assertEquals("1", state.items.getValue("s/1").item.itemId)
+    }
+
+    @Test fun theViewButtonsPickIsStoredForDownloads() = runTest {
+        val vm = viewModel(FakeDownloads(listOf(chapter("1", 1.0))))
+        vm.setDensity(FeedDensity(list = true))
+        assertTrue(vm.uiState.first { it.density.list }.density.list)
+        assertEquals(FeedDensity(list = true), graph.prefs.pref(LayoutScreen.DOWNLOADS.pref).first { it?.list == true })
+    }
+}

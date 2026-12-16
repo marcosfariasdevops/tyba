@@ -6,98 +6,39 @@ import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupIntervalPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupLastPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupSectionsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupTriedPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BACKUP_PASSWORD_MIN
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BACKUP_VERSION
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Backup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupStores
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupTables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_KDF
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExportRun
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDomains
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportOutcome
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonMapping
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotImported
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotImportedReason
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PendingProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ResolvedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreRun
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceHosts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.absoluteLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupsToPrune
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPath
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decodeMihonBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.displayTitle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encodeBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.encryptBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exported
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isEncryptedBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isMihonBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchByHost
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchByName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeFeedUrl
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opmlKeyOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFreeTube
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeZip
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseOpml
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseTakeout
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerDate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerScheme
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerScore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackerStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.writeOpml
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
@@ -217,29 +158,20 @@ internal class RoomBackupRepository(
         val interval = prefs.prefValue(AutoBackupIntervalPref).millis
         val recent = listOf(AutoBackupLastPref, AutoBackupTriedPref).mapNotNull { prefs.prefValue(it)?.toLongOrNull() }.maxOrNull()
         if (recent != null && clock() - recent < interval) return false
-        try {
+        runCatchingContained {
             folder.write(backupFileName(clock()), export(prefs.prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.onFailure { e ->
+            // why: scheduled, so a failed try is recorded for an Error too (an out of memory while it exports): left out, a backup that always fails would end every launch. The failure then leaves for the worker to report
             prefs.set(AutoBackupTriedPref, clock().toString())
             CrashReports.error("autobackup", e)
             throw e
         }
         prefs.set(AutoBackupLastPref, clock().toString())
         // why: pruning comes after the write so a failed write never costs an old copy
-        try {
-            backupsToPrune(folder.list(), prefs.prefValue(AutoBackupKeepPref)).forEach { name ->
-                try {
-                    folder.delete(name)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {}
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {}
+        // why: scheduled, one pass per launch; the folder is the user's (a removed drive, a revoked grant), so whatever its provider throws leaves the old copies where they are; an Error leaves for the worker, as the write's does
+        runCatchingExceptions {
+            backupsToPrune(folder.list(), prefs.prefValue(AutoBackupKeepPref)).forEach { name -> runCatchingExceptions { folder.delete(name) } }
+        }
         return true
     }
 
@@ -286,7 +218,7 @@ internal class RoomBackupRepository(
 
     override suspend fun exportOpml(): String = db.groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
 
-    override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = try {
+    override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = runCatchingExceptions {
         when {
             isMihonBackup(name) -> ImportOutcome.Mihon(previewMihon(bytes))
 
@@ -297,10 +229,7 @@ internal class RoomBackupRepository(
 
             else -> importFile(name, bytes)
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: the failure is reported, never fatal here; CancellationException is rethrown above
+    }.getOrElse { e ->
         ImportOutcome.Rejected(e.errorText())
     }
 
@@ -354,13 +283,10 @@ internal class RoomBackupRepository(
             val id = if (link == null || "resolveUrl" !in ext.code) {
                 null
             } else {
-                try {
+                // why: user-triggered (an import); a source that cannot resolve the link leaves the entry unmatched, whatever it throws
+                runCatchingExceptions {
                     sourceCalls.callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (ignored: Exception) {
-                    null
-                }
+                }.getOrNull()
             }
             if (id == null || link == null) {
                 notImported += NotImported(m.displayTitle(), name, NotImportedReason.NOT_RECOGNISED)

@@ -15,7 +15,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
-/** ADR 0025: the chip's select loads a variant into its per-item state, restores the pick and keeps the text on a null answer. */
+/** ADR 0026: the chip's select loads a variant into its per-item state, restores the pick and keeps the text on a null answer. */
 class TitleLanguagesUseCaseTest {
     private fun item(textLanguage: String? = "en") = Item(
         "v",

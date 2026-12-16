@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
@@ -22,8 +21,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFont
@@ -36,12 +33,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.TocEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesPerScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ReaderDefaultsSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBookReaderViewModel
@@ -122,7 +120,7 @@ class BookSettingsTest {
         assertEquals(2, currentTocEntry(toc, BookPosition(1, 4)))
     }
 
-    @Test fun aTapInTheContentsOpensThatChapter() = runDesktopComposeUiTest(400, 800) {
+    @Test fun aTapInTheContentsOpensThatChapter() = runComposeUiTest(400, 800) {
         val graph = testGraph()
         graph.localBooks.file("t1").toFile().writeBytes(testEpub(chapters = listOf("c1.xhtml" to "<h1>First</h1><p>Opening words</p>", "c2.xhtml" to "<h1>Second</h1><p>Later words</p>")))
         mountReader(graph, PlayItem(LOCAL_SOURCE, "t1", ContentType.BOOK, "Book", "u"))
@@ -135,7 +133,7 @@ class BookSettingsTest {
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Later words").fetchSemanticsNodes().isNotEmpty() }
     }
 
-    private fun SkikoComposeUiTest.mountReader(graph: TestGraph, item: PlayItem) {
+    private fun ComposeUiTest.mountReader(graph: TestGraph, item: PlayItem) {
         // why: the overlay of the tap zones would cover the first book a device opens
         runBlocking { graph.prefs.set(TapZonesSeenPref, true) }
         setContent {

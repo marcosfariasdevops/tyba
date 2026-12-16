@@ -172,13 +172,13 @@ public class ExtensionRuntime private constructor(
     @Volatile private var js: QuickJs = initial
 
     /**
-     * Host text picking for [SourceCalls] (ADR 0025): the raw items before choosing, seeded first by the host.
+     * Host text picking for [SourceCalls] (ADR 0026): the raw items before choosing, seeded first by the host.
      * Every runtime method that returns [Item], directly or inside a [Page] or [Post], must pass through [pickPage].
      */
     internal var onItems: (suspend (List<Item>) -> List<Item>)? = null
 
     /**
-     * Host text picking for [SourceCalls] (ADR 0025): the raw detail before choosing, seeded first by the host.
+     * Host text picking for [SourceCalls] (ADR 0026): the raw detail before choosing, seeded first by the host.
      * Every runtime method that returns [Detail] must pass through [pickDetail].
      */
     internal var onDetail: (suspend (Detail) -> Detail)? = null
@@ -391,6 +391,7 @@ public class ExtensionRuntime private constructor(
             webViewStorageDir: Path? = null,
             clock: () -> Long = System::currentTimeMillis,
             keptLanguages: List<String> = emptyList(),
+            webViewProxies: WebViewProxies? = null,
         ): ExtensionRuntime {
             val sources = ext.manifest.sources
             val source = when {
@@ -415,7 +416,7 @@ public class ExtensionRuntime private constructor(
             val build: suspend () -> QuickJs = {
                 newContext(
                     ext, guarded, store, grants, picked, contentLanguage, lenientJson.encodeToString(keptLanguages), filter, languages, dispatcher, callTimeoutMillis,
-                    hasWebView, policy, webView, session, storageDir, clock,
+                    hasWebView, policy, webView, webViewProxies, session, storageDir, clock,
                 )
             }
             return ExtensionRuntime(ext.manifest, build(), build, dispatcher, callTimeoutMillis, allowed, source, images, filter, languages)
@@ -436,12 +437,14 @@ public class ExtensionRuntime private constructor(
             hasWebView: Boolean,
             policy: WebViewPolicy,
             webView: WebViewBackend?,
+            webViewProxies: WebViewProxies?,
             session: WebViewSessionStore,
             storageDir: Path,
             clock: () -> Long,
         ): QuickJs {
             val js = QuickJs.create(dispatcher)
             val responses = PendingResponses()
+            var loaded = false
             try {
                 js.memoryLimit = MEMORY_LIMIT
                 js.evaluationTimeoutMillis = callTimeoutMillis
@@ -463,11 +466,13 @@ public class ExtensionRuntime private constructor(
                     asyncFunction("webViewLoad") { args ->
                         if (!hasWebView) throw ExtensionRejected("${ext.manifest.id} does not declare webview capability")
                         val backend = webView?.takeIf { it.available } ?: throw ExtensionRejected("No WebView engine is available on this device")
+                        // why: a backend without proxies is a wiring bug of the caller, not a device without a WebView engine
+                        val proxies = checkNotNull(webViewProxies) { "The extension runtime was loaded with a WebView backend but no WebView proxies" }
                         val rawReq = lenientJson.decodeFromString<WebViewRequest>(args[0] as String)
                         val canonicalUrl = policy.canonicalAllowedUrl(rawReq.url)
                         val cappedTimeout = (rawReq.timeoutMillis ?: callTimeoutMillis).coerceIn(1L, callTimeoutMillis)
                         val normalizedReq = rawReq.copy(url = canonicalUrl, timeoutMillis = cappedTimeout)
-                        val outcome = WebViewProxy(policy).use { proxy ->
+                        val outcome = proxies.open(policy).use { proxy ->
                             backend.loadHeadless(policy, proxy, normalizedReq, session.snapshot().cookies, storageDir)
                         }
                         val filteredCookies = outcome.cookies.filter(policy::isCookieAllowed)
@@ -501,11 +506,11 @@ public class ExtensionRuntime private constructor(
                 } catch (e: QuickJsInterruptedException) {
                     throw ExtensionRejected("${ext.manifest.id}: load timed out")
                 }
+                loaded = true
                 return js
-            } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-                // why: cleans up, then rethrows the same exception
-                js.close()
-                throw e
+            } finally {
+                // why: a script that fails to load, or a load that is cancelled, leaves no engine open
+                if (!loaded) js.close()
             }
         }
     }

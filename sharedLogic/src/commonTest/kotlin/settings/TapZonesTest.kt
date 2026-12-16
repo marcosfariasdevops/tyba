@@ -1,14 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapRegions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZones
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.tapAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.tapRegions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

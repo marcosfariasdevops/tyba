@@ -3,10 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -31,7 +31,7 @@ internal data class CardTitleMenu(
 )
 
 /**
- * The title language state of one item's chip (ADR 0025): the session's [pick], the loaded [text], whether a variant is [loading], the
+ * The title language state of one item's chip (ADR 0026): the session's [pick], the loaded [text], whether a variant is [loading], the
  * language whose load failed ([failure], shown once as a notice) and the language [text] belongs to.
  */
 internal data class TitleLanguageState(
@@ -55,7 +55,7 @@ internal fun sameLanguage(a: String?, b: String?): Boolean {
 }
 
 /**
- * The detail page's title languages (ADR 0025): the languages it can cycle through, the session's pick and loaded state for each item
+ * The detail page's title languages (ADR 0026): the languages it can cycle through, the session's pick and loaded state for each item
  * (never persisted), and fetching a variant's text from the original fields, the sent text or the source. One instance lives for the
  * session ([coreUiModule]).
  */
@@ -138,13 +138,7 @@ internal class TitleLanguagesUseCase(
         val fetch = cachedVariants ?: return
         val key = titleLanguageKey(source, itemId)
         if (languages.isEmpty() || languages.all { tag -> tag.isBlank() || known[key].orEmpty().any { sameLanguage(it, tag) } }) return
-        val cached = try {
-            fetch.fetch(source, itemId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return
-        }
+        val cached = runCatchingExceptions { fetch.fetch(source, itemId) }.getOrElse { return }
         if (cached.isEmpty()) return
         var changed = false
         for (tag in languages) {
@@ -179,13 +173,7 @@ internal class TitleLanguagesUseCase(
         }
         var result: LocalizedText? = null
         try {
-            result = try {
-                text(sourceOf(key), itemIdOf(key), language)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
+            result = runCatchingExceptions { text(sourceOf(key), itemIdOf(key), language) }.getOrNull()
         } finally {
             if (flow.value.pick.equals(language, ignoreCase = true)) flow.value = flow.value.copy(loading = false)
         }
@@ -244,7 +232,7 @@ internal class TitleLanguagesUseCase(
     }
 
     /**
-     * What a card's menu offers (ADR 0025): Show original when the cached original variant differs from the shown title, Show translation
+     * What a card's menu offers (ADR 0026): Show original when the cached original variant differs from the shown title, Show translation
      * when the session pick is the original. Reads the item's cached variants once; Show original only when the original language is known.
      */
     suspend fun cardMenu(item: PlayItem): CardTitleMenu? {

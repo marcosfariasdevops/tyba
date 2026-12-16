@@ -9,45 +9,39 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SeriesGrouping
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagsText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Candidate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Candidate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChapterVisit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupSizeRange
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesUnsupported
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesGrouping
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesSections
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesShelf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.distractionsNow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.inLanguageOrder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.played
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberSeriesIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saved
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagsText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.saved
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.played
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -208,16 +202,13 @@ internal class RoomSeriesRepository(
         val entry = CacheEntry.series(source, seriesId)
         val cached = sourceCalls.read(entry)
         if (cached?.fresh == true) return SeriesInfo(source, cached.value, sub != null)
-        return try {
+        return runCatchingExceptions {
             val languages = workLanguages(source, seriesId, cached?.value?.languages)
             val s = sourceCalls.callSource(source) { it.series(seriesId, languages) }
             sourceCalls.write(entry, s)
             if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) db.rememberSeriesIds(clock, source, s, seriesId)
             SeriesInfo(source, s, sub != null)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             SeriesInfo(source, cached?.value ?: sub?.toSeries() ?: Series(seriesId, seriesId, ""), sub != null, e.errorText())
         }
     }
@@ -252,13 +243,10 @@ internal class RoomSeriesRepository(
         val sub = db.subscriptions().get(source, series.id) ?: return created
         db.rememberSeriesIds(clock, source, series)
         val now = clock()
-        val error = try {
+        val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series)) }
             null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             e.errorText()
         }
         db.subscriptions().setRefreshed(source, series.id, now, error)
@@ -273,12 +261,9 @@ internal class RoomSeriesRepository(
     private suspend fun continueAfter(last: HistoryEntry): SeriesContinue? {
         if (!last.finished) return SeriesContinue(last.toPlayItem(), resume = true)
         val ref = last.entry ?: return null
-        val next = try {
+        val next = runCatchingExceptions {
             nextEntry(last.source, ref, last.itemId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             println("(tyba.series) continue after ${last.itemId} failed: ${e.errorText()}")
             null
         }

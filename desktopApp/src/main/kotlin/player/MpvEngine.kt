@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
@@ -14,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -35,13 +34,20 @@ class MpvEngine internal constructor(
     private val scope: CoroutineScope,
     private val port: MpvPort,
     autoPoll: Boolean,
-    private val fetch: (String, Map<String, String>, OkHttpClient?) -> String? = ::fetchText,
+    private val fetch: (String, Map<String, String>, RelayProxy?) -> String? = { _, _, _ -> null },
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val nanoTime: () -> Long = System::nanoTime,
-    private val proxy: () -> String? = { ProxyBridge.shared.url() },
+    private val proxy: () -> String? = { null },
 ) : PlayerEngine {
-    constructor(scope: CoroutineScope) : this(scope, LibMpvPort(scope), true)
+    /** The engine on libmpv: playlists come through [network] or the stream's relay, and mpv's own connections go through [proxy] when it is set. */
+    constructor(scope: CoroutineScope, network: AppNetwork, proxy: () -> String?) : this(
+        scope,
+        LibMpvPort(scope),
+        true,
+        fetch = { url, headers, relay -> fetchText(url, headers, network.okHttp(relay)) },
+        proxy = proxy,
+    )
 
     internal val renderer get() = (port as LibMpvPort).renderer
 
@@ -200,7 +206,7 @@ class MpvEngine internal constructor(
         }
         val generation = loadGeneration
         scope.launch(io) {
-            val master = runCatching { fetch(source.url, source.headers, source.relay?.let { AppNetwork.okHttp(it) }) }.getOrNull()
+            val master = runCatching { fetch(source.url, source.headers, source.relay) }.getOrNull()
             synchronized(stateLock) {
                 if (generation != loadGeneration) return@launch
                 if (!source.audioOnly) variants = master?.let(::hlsVariantsOf).orEmpty()
@@ -216,7 +222,7 @@ class MpvEngine internal constructor(
                 port.load(open)
             }
             if (rewindable(source)) {
-                val w = runCatching { hlsWindowOf(source.url) { if (it == source.url) master else fetch(it, source.headers, source.relay?.let { AppNetwork.okHttp(it) }) } }.getOrNull()
+                val w = runCatching { hlsWindowOf(source.url) { if (it == source.url) master else fetch(it, source.headers, source.relay) } }.getOrNull()
                 trace("live window ${w?.let { "${it.segments} x ${it.segmentMillis}ms" } ?: "unknown"}")
                 if (this@MpvEngine.source === source) window = w
             }

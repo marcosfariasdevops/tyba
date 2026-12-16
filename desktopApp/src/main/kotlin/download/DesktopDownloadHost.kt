@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.download
 
-import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
@@ -23,6 +22,8 @@ import java.io.IOException
 class DesktopDownloadHost(
     private val dataDir: File,
     private val metered: StateFlow<Boolean>,
+    /** The loopback bridge's URL for ffmpeg and ffprobe, null while the app connects directly. */
+    private val bridgeUrl: () -> String?,
     private val ffmpeg: String = "ffmpeg",
     private val ffprobe: String = "ffprobe",
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -50,7 +51,7 @@ class DesktopDownloadHost(
 
     /** Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancelling kills the process. */
     private suspend fun run(cmd: String, args: List<String>, onLine: (String) -> Unit = {}): String {
-        val proxy = currentCoroutineContext()[RelayContext]?.proxy?.url ?: ProxyBridge.shared.url()
+        val proxy = currentCoroutineContext()[RelayContext]?.proxy?.url ?: bridgeUrl()
         return withContext(ioDispatcher) {
             val p = ProcessBuilder(listOf(cmd) + args).apply { environment().throughProxy(proxy) }.start()
             try {

@@ -2,10 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkClaim
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolution
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest

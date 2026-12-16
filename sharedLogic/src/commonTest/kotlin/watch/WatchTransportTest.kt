@@ -1,10 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import app.cash.turbine.test
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.BYE_NOT_PAIRED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Change
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MAX_GREETING_FRAME_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Message
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.commitment
@@ -283,12 +284,12 @@ class WatchTransportTest {
         timeouts: WatchTimeouts = WatchTimeouts(),
         protocol: Int = WATCH_PROTOCOL,
         maxGuests: Int? = null,
-    ): WatchHost = WatchHost("Host", preferredPort = 0, maxGuests = maxGuests, clock = clock, timeouts = timeouts, protocol = protocol).also {
+    ): WatchHost = WatchHost("Host", JsseSyncSockets(), preferredPort = 0, maxGuests = maxGuests, clock = clock, timeouts = timeouts, protocol = protocol).also {
         hosts += it
         it.open()
     }
 
-    private suspend fun dial(invite: WatchInvite, name: String = "Guest", protocol: Int = WATCH_PROTOCOL): WatchGuest = WatchGuest(protocol = protocol).also {
+    private suspend fun dial(invite: WatchInvite, name: String = "Guest", protocol: Int = WATCH_PROTOCOL): WatchGuest = WatchGuest(JsseSyncSockets(), protocol = protocol).also {
         guests += it
         it.join(invite, name)
     }

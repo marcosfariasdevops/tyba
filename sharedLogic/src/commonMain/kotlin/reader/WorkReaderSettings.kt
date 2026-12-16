@@ -1,14 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.reader
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SettingsDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WorkReaderPrefs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.effectiveReadingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReadingModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SettingsDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

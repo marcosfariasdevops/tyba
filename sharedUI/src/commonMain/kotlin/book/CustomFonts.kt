@@ -17,7 +17,7 @@ import io.github.vinceglb.filekit.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.InvalidFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_FONT_BYTES
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import kotlinx.coroutines.launch
 import okio.Path
 
@@ -82,12 +82,11 @@ internal fun rememberFontImporter(importFont: suspend (bytes: ByteArray, loads: 
             scope.launch {
                 // why: a platform font loader can throw anything on a file with valid magic bytes; any failure is "not a usable font", and busy always resets
                 val ref = try {
-                    if (file.size() > MAX_FONT_BYTES) throw InvalidFont()
-                    importFont(file.readBytes(), ::customFontLoads)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (ignored: Exception) {
-                    null
+                    // why: user-triggered (a picked file)
+                    runCatchingExceptions {
+                        if (file.size() > MAX_FONT_BYTES) throw InvalidFont()
+                        importFont(file.readBytes(), ::customFontLoads)
+                    }.getOrNull()
                 } finally {
                     busy = false
                 }

@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Immutable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

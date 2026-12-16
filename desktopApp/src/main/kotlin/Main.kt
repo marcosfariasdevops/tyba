@@ -32,6 +32,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDataDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
@@ -39,34 +41,34 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopDataDir
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.startAppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.appVersion
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.inTrayNotice
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.outOfMemoryNotice
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.trayTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.trayDevices
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.inTrayNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.outOfMemoryNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.trayTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -92,14 +94,16 @@ private const val WATCH_QUIT_WAIT_MILLIS = 2_000L
 // why: quitting must not hang or fail on a session goodbye; peers notice a dropped connection anyway
 private suspend fun WatchTogether.endWatchForQuit(expected: ActiveWatch? = null) {
     withTimeoutOrNull(WATCH_QUIT_WAIT_MILLIS) {
-        runCatching { if (expected == null) end() else end(expected) }
+        // why: the timeout cancels this block, so withTimeoutOrNull ends the wait whatever the block caught; the goodbye's own failure, an Error included, is dropped so the quit goes on
+        runCatchingContained { if (expected == null) end() else end(expected) }
     }
 }
 
 fun main() {
     val scope = MainScope()
     val appVersion = AtomicReference("unknown")
-    scope.launch { appVersion.set(appVersion()) }
+    // why: read in the background, so the start never waits on it; crash reports say "unknown" until it is read, and a peer's greeting waits for it
+    val version = scope.async { appVersion().also(appVersion::set) }
     val crashes = CrashReports.open(desktopDataDir().toOkioPath()) {
         CrashEnvironment(appVersion.get(), "${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})", "desktop, JVM ${System.getProperty("java.version")}")
     }
@@ -107,10 +111,10 @@ fun main() {
     openDiagnostics(desktopDataDir(), appVersion::get, scope)
     var windowState: WindowState? = null
     // why: ADR 0002, the graph is built by Koin from the platform module and the shared ones; main only starts what needs starting
-    val koin = startKoin { modules(listOf(desktopModule(scope, runBlocking { appVersion() }) { windowState }) + sharedLogicModules + uiModule) }.koin
+    val koin = startKoin { modules(listOf(desktopModule(scope, { version.await() }) { windowState }) + sharedLogicModules + uiModule) }.koin
     val device = koin.get<DeviceState>()
-    // why: the stored proxy, resolver and tunnel apply before the first request, and the WebView before an extension asks for one
-    startAppNetwork(koin.get(), koin.get())
+    // why: the stored proxy, resolver and tunnel apply before the first request (each request waits for them), and the WebView before an extension asks for one
+    startAppNetwork(koin.get(), koin.get(), koin.get())
     device.webView = DesktopWebViewBackend(koin.get<Path>(CacheDir).toFile())
     val prefs = koin.get<PrefStore>()
     val clock = koin.get<() -> Long>(Clock)
@@ -118,7 +122,8 @@ fun main() {
     val watch = koin.get<WatchTogether>()
     val feed = koin.get<FeedRepository>()
     val deviceSync = koin.get<SyncService>()
-    // why: a process exit can bypass Compose's window and tray quit actions
+    // why: a process exit can bypass Compose's window and tray quit actions; the JVM halts once its shutdown hooks return, so this hook's thread
+    // blocks on the goodbye, for at most WATCH_QUIT_WAIT_MILLIS
     Runtime.getRuntime().addShutdownHook(Thread({ runBlocking { watch.endWatchForQuit() } }, "tyba-watch-shutdown"))
     trackMetered(device, scope)
     val platform = koin.get<DesktopPlayerPlatform>()
@@ -202,7 +207,9 @@ fun main() {
         }
         val keymap by remember(prefs) { prefs.prefState(ShortcutsPref) }.collectAsState()
         val trayShown = shown.trayShown
-        val devices = trayDevices(deviceSync)
+        // why: the tray sits under application {}, outside any window, so there is no lifecycle owner and the list must stay live while the window is hidden to the tray
+        val syncOverview by remember(deviceSync) { deviceSync.overview() }.collectAsState(null)
+        val devices = trayDevices(syncOverview)
         val show = {
             scope.launch { visibility.show() }
             Unit

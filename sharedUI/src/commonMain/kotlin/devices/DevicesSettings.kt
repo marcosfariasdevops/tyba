@@ -47,7 +47,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +59,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingFailure
@@ -320,7 +320,7 @@ private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing
 @Composable
 private fun ReachableRows(state: DevicesUiState, events: DevicesEvents, reach: BackgroundReach) {
     val on = state.net.reachable
-    val exempt by reach.batteryExempt.collectAsState()
+    val exempt by reach.batteryExempt.collectAsStateWithLifecycle()
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     Box(Modifier.testTag("reachable")) {
         SwitchRow(Setting.devicesReachable, on) { v ->
@@ -345,7 +345,7 @@ private fun ReachableRows(state: DevicesUiState, events: DevicesEvents, reach: B
 private fun NetworkPolicyRows(state: DevicesUiState, events: DevicesEvents, reach: BackgroundReach) {
     val policy = state.net.policy
     val networks = state.net.wifiNetworks
-    val allowed by reach.wifiNameAllowed.collectAsState()
+    val allowed by reach.wifiNameAllowed.collectAsStateWithLifecycle()
     val current = state.net.network
     val verdict = state.net.verdict
     val options = listOf(

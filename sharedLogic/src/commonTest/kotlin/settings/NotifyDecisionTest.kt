@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchTier
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.notifies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.notifies
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

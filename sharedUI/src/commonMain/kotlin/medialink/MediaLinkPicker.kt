@@ -29,7 +29,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -49,20 +48,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSession
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
@@ -180,7 +180,7 @@ internal fun AddToMediaLinkScreen(member: NewMember, other: NewMember? = null, w
     // the key is saved, so a restored picker finds its state again
     val session = rememberSaveable { Random.nextLong() }
     val viewModel: MediaLinkPickerViewModel = koinViewModel(key = "media-link-picker-$session")
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     AddToMediaLinkPicker(state, { viewModel.search }, viewModel.events, member, other, wide, onLinked, onDismiss)
 }
 
@@ -211,7 +211,7 @@ internal fun AddMemberScreen(link: MediaLinkView, wide: Boolean = dialogFits(), 
     // why: as AddToMediaLinkScreen's, a key per opening
     val session = rememberSaveable { Random.nextLong() }
     val viewModel: MediaLinkPickerViewModel = koinViewModel(key = "media-link-picker-$session")
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     AddMemberPicker(state, { viewModel.search }, viewModel.events, link, wide, onDismiss)
 }
 
@@ -346,7 +346,7 @@ private fun ColumnScope.NewLinkStep(
     val keys = ss.sources.map { it.key }
     val scope = rememberCoroutineScope()
     val search = remember { newSearch(scope) }
-    val st by search.state.collectAsState()
+    val st by search.state.collectAsStateWithLifecycle()
     DisposableEffect(keys) {
         search.setScope(keys)
         onDispose {}
