@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OtherLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
@@ -16,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSummar
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.otherLanguagesRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
@@ -86,7 +88,7 @@ internal data class ExtensionsUiState(
     val sources: InstalledSources = InstalledSources(),
     val keys: SearchKeys = SearchKeys(),
     val sourceOrder: List<String>? = null,
-    val titlesGlobal: String = TitlesLanguagePref.default,
+    val titlesGlobal: String = otherLanguagesRule(OtherLanguagesPref.default, TitlesLanguagePref.default),
     val extension: ExtensionPageUi? = null,
 )
 
@@ -110,7 +112,10 @@ internal class ExtensionsViewModel(
     private val page = handle.getMutableStateFlow(PAGE, "")
     private val open = handle.getMutableStateFlow(OPEN, "")
 
-    private val titlesGlobal = prefs.prefState(TitlesLanguagePref)
+    // why: the global other-languages rule, resolved the same way the host resolves it (docs/library.md)
+    private val titlesGlobal = combine(prefs.prefState(OtherLanguagesPref), prefs.prefState(TitlesLanguagePref)) { stored, legacy ->
+        otherLanguagesRule(stored, legacy)
+    }
 
     private val base = combine(extensions.repos(), extensions.installed(), extensions.grants(), page, open) { repos, installed, grants, p, id ->
         ExtensionsUiState(repos, installed, grants, ExtPage.entries.firstOrNull { it.name == p }, id.ifEmpty { null })
@@ -134,7 +139,11 @@ internal class ExtensionsViewModel(
 
     val uiState: StateFlow<ExtensionsUiState> = combine(base, around) { s, a ->
         s.copy(sources = a.sources, keys = a.keys, sourceOrder = a.order, titlesGlobal = a.titlesGlobal, extension = a.page)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), ExtensionsUiState(titlesGlobal = titlesGlobal.value))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
+        ExtensionsUiState(titlesGlobal = otherLanguagesRule(OtherLanguagesPref.default, TitlesLanguagePref.default)),
+    )
 
     private class Around(val sources: InstalledSources, val keys: SearchKeys, val order: List<String>?, val titlesGlobal: String, val page: ExtensionPageUi?)
 

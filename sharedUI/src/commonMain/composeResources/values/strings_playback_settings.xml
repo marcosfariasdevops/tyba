@@ -17,9 +17,11 @@
     <string name="playback_captions_hint">Turned on for videos spoken in another language, from the platform's own subtitles or its automatic translation. Off: the last subtitles you picked carry over.</string>
     <string name="playback_captions_app">App language (%1$s)</string>
     <string name="lang_titles_section">Titles and descriptions</string>
-    <string name="lang_titles">Preferred language</string>
-    <string name="lang_titles_hint">Sources that translate titles and descriptions show them in this language; Original shows them as the creator wrote them. What is already loaded updates by itself: the open page at once, what comes on screen next, the rest of the library slowly.</string>
-    <string name="lang_titles_original">Original</string>
+    <string name="lang_kept">Languages I read</string>
+    <string name="lang_kept_hint">Titles and descriptions already in these languages stay as the creator wrote them; the rest follow the rule for other languages. What is already loaded updates by itself: the open page at once, what comes on screen next, the rest of the library slowly.</string>
+    <string name="lang_other">Other languages</string>
+    <string name="lang_other_hint">What to show for titles and descriptions in languages you do not read: keep the original, use the app language, or translate into one language. A source can override this.</string>
+    <string name="lang_titles_original">Keep original</string>
     <string name="gestures_title">Gestures</string>
     <string name="gestures_enabled">Player gestures</string>
     <string name="gestures_enabled_hint">Touch gestures on the video. Off turns all of them off.</string>
