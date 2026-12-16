@@ -162,7 +162,8 @@ internal class TitleLanguagesUseCase(
 
     /**
      * Picks [language] for [key] and loads its text into [state], keeping the old text while a variant loads or when the language has
-     * none. A null answer sets [TitleLanguageState.failure] to [language] and restores the pick before it, leaving the text unchanged. A
+     * none. A null answer sets [TitleLanguageState.failure] to [language] and restores the pick before it, leaving the text unchanged; with no pick
+     * left it drops the loaded text, so the page shows the item's own. A
      * pick whose text is not loaded yet (a card's [pickTitle]) loads it.
      */
     suspend fun select(key: String, language: String) {
