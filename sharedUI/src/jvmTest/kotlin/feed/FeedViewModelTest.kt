@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
@@ -28,9 +29,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -93,15 +96,19 @@ class FeedViewModelTest {
 
     private var now = LocalDate(2026, 12, 14).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() + 12.hours.inWholeMilliseconds
 
-    private fun made(handle: SavedStateHandle = SavedStateHandle()): FeedViewModel {
+    private fun made(handle: SavedStateHandle = SavedStateHandle(), highlights: FeedHighlights = graph.get<FeedHighlights>()): FeedViewModel {
         val core = TestCore(graph)
         return FeedViewModel(
-            graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, graph.get<FeedHighlights>(), graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
+            graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, highlights, graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
             core.status, core.actions, core.gate, core.density, core.sources, { now }, handle,
         ).also { made += it }
     }
 
-    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): FeedViewModel = made(handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+    // why: the screen tells the ViewModel whether a surface shows the highlight groups; a test says so unless it is about the surface being gone
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle(), highlights: FeedHighlights = graph.get<FeedHighlights>(), shown: Boolean = true): FeedViewModel = made(handle, highlights).also { vm ->
+        vm.showHighlights(shown)
+        backgroundScope.launch { vm.uiState.collect {} }
+    }
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
@@ -258,6 +265,74 @@ class FeedViewModelTest {
         vm.clearFilters()
 
         assertFalse(vm.uiState.first { it.highlight == null && it.items?.size == 3 }.narrowed)
+    }
+
+    @Test fun aPickIsDroppedWhenNothingShowsTheGroupsAnyMore() = runTest {
+        seedDrowned()
+        val vm = viewModel()
+        vm.uiState.first { it.highlights.size == 2 }
+        vm.pickHighlight(HighlightKind.RARE_CHANNELS)
+        vm.uiState.first { it.highlight != null && it.items?.size == 1 }
+
+        vm.showHighlights(false)
+
+        val state = vm.uiState.first { it.highlight == null && it.items?.size == 3 }
+        assertFalse(state.narrowed)
+        assertTrue(state.highlights.isEmpty())
+
+        vm.showHighlights(true)
+
+        assertNull(vm.uiState.first { it.highlights.size == 2 }.highlight)
+    }
+
+    @Test fun aPickIsDroppedWhenItsGroupLeavesTheHighlights() = runTest {
+        seedDrowned()
+        val vm = viewModel()
+        vm.uiState.first { it.highlights.size == 2 }
+        vm.pickHighlight(HighlightKind.RARE_CHANNELS)
+        vm.uiState.first { it.highlight != null && it.items?.size == 1 }
+
+        db.subscriptions().delete("rss", "weekly")
+
+        val state = vm.uiState.first { it.highlights.map { g -> g.kind } == listOf(HighlightKind.PODCASTS) }
+        assertNull(state.highlight)
+        assertEquals(listOf("Hourly upload", "Pod episode"), vm.uiState.first { it.highlight == null && it.items?.size == 2 }.items.orEmpty().map { it.title })
+        // why: the group coming back must not bring the dropped pick with it
+        db.subscriptions().upsert(Subscription("rss", "weekly", "Weekly", uploadGapMillis = 7 * DAY))
+        assertNull(vm.uiState.first { it.highlights.size == 2 }.highlight)
+    }
+
+    @Test fun aPickRestoredBeforeTheGroupsAreReadIsKept() = runTest {
+        seedDrowned()
+        val handle = SavedStateHandle(mapOf("highlight" to "RARE_CHANNELS"))
+
+        val state = viewModel(handle).uiState.first { it.highlight == HighlightKind.RARE_CHANNELS && it.items?.size == 1 }
+
+        assertEquals(listOf("Weekly upload"), state.items.orEmpty().map { it.title })
+    }
+
+    @Test fun theHighlightsAreNotReadWhileNothingShowsThem() = runTest {
+        var reads = 0
+        val counting = object : FeedHighlights {
+            override fun highlights(): Flow<List<HighlightGroup>> = flow {
+                reads++
+                emit(emptyList())
+                awaitCancellation()
+            }
+        }
+        val vm = viewModel(highlights = counting, shown = false)
+        vm.uiState.first { it.items != null }
+        runCurrent()
+        assertEquals(0, reads)
+
+        vm.showHighlights(true)
+        runCurrent()
+        assertEquals(1, reads)
+
+        vm.showHighlights(false)
+        vm.showHighlights(true)
+        runCurrent()
+        assertEquals(2, reads)
     }
 
     @Test fun aTypeFeedHasNoHighlightsAndKeepsEveryItemOfItsType() = runTest {

@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -73,6 +76,22 @@ class FeedHighlightsTest {
 
         waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
         onNodeWithTag("feed-highlight-RARE_CHANNELS").assertIsNotSelected()
+    }
+
+    @Test fun aPickEndsWhenTheWindowWidensAndTheRowHides() = runDesktopComposeUiTest(500, 900) {
+        val lib = seeded(drowned = true)
+        var shell by mutableStateOf(testShell())
+        setContent { TestHost(lib, shell = shell) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasText("Rare channels"))
+        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
+        onNodeWithTag("feed-highlight-RARE_CHANNELS").performClick()
+        waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+
+        shell = testShell(rail = true)
+
+        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
+        waitUntilAtLeastOneExists(hasContentDescription("Pod upload", substring = true))
+        onNodeWithTag("feed-highlights").assertDoesNotExist()
     }
 
     @Test fun theRowIsHiddenWithNothingDrowned() = runDesktopComposeUiTest(500, 900) {
