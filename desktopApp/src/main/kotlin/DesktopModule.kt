@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 import androidx.compose.ui.window.WindowState
 import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
 import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.desktop.secrets.desktopSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
@@ -21,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
@@ -39,10 +41,14 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 import java.io.File
 
-/** The desktop's platform module (ADR 0002): what the shared modules take from this platform, each built once per process. */
-internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> String, window: () -> WindowState?): Module = module {
+/**
+ * The desktop's platform module (ADR 0002): what the shared modules take from this platform, each built once per process.
+ * [vault] is this OS's secret store; a [SecretVault] is bound only when it has one, and `PrefStore` seals secret settings with it.
+ */
+internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> String, vault: () -> SecretVault? = ::desktopSecretVault, window: () -> WindowState?): Module = module {
     includes(desktopDatabaseModule)
     single<CoroutineScope>(AppScope) { scope }
+    vault()?.let { v -> single<SecretVault> { v } }
     // why: the core module's files: the database and books under XDG_DATA_HOME/tyba, the cache under XDG_CACHE_HOME/tyba; resolving the
     // database file creates the data dir, since Room does not make a missing parent directory
     single<Path>(DatabaseFile) { File(desktopDataDir().apply { mkdirs() }, "tyba.db").toOkioPath() }
