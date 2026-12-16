@@ -53,7 +53,7 @@
     <string name="feed_highlight_books">书籍</string>
     <string name="feed_highlight_podcasts">播客</string>
     <string name="feed_highlight_music">音乐</string>
-    <string name="feed_highlight_rare_channels">冷门频道</string>
+    <string name="feed_highlight_videos">视频</string>
     <plurals name="feed_highlight_works">
         <item quantity="one">%1$d 部作品</item>
         <item quantity="other">%1$d 部作品</item>
@@ -63,6 +63,9 @@
         <item quantity="other">%1$d 个新内容</item>
     </plurals>
     <string name="feed_highlight_counts">%1$s · %2$s</string>
+    <string name="feed_highlight_paused">已暂停</string>
+    <string name="feed_highlight_see_all">查看全部 (%1$d)</string>
+    <string name="feed_highlight_see_all_named">查看全部 %1$s (%2$d)</string>
     <string name="music_shelf_quick_picks">快速精选</string>
     <string name="music_shelf_new_releases">新发行</string>
     <string name="music_shelf_continue_listening">继续收听</string>

@@ -26,13 +26,25 @@ import kotlinx.coroutines.flow.flowOf
 private const val GROUP_COVERS = 3
 
 /** What a drowned subscription is, as the Dynamic feed's highlights group it; the order is the display order. */
-public enum class HighlightKind { SERIES, COMICS, BOOKS, PODCASTS, MUSIC, RARE_CHANNELS }
+public enum class HighlightKind { SERIES, COMICS, MUSIC, PODCASTS, BOOKS, VIDEOS }
 
 /**
- * One drowned subscription in a group: [newItems] unseen items, the newest from [newestMillis], drawn with [cover] (its newest unseen thumbnail, else its avatar).
- * When [blurred] (every unseen item is blurred by the content gate) there is no cover, not even the avatar, and the name is drawn masked, as the Comics card does.
+ * One drowned subscription in a group: [newItems] unseen items, the newest from [newestMillis], drawn with [cover] (its newest unseen thumbnail, else its avatar)
+ * and [avatar] (its subscription avatar, distinct from the cover so a channel shows it); [frequency] is its upload cadence and [paused] whether it stopped
+ * posting for more than three of its gaps. When [blurred] (every unseen item is blurred by the content gate) there is no cover at all, not even the avatar,
+ * and the name is drawn masked, as the Comics card does.
  */
-public data class HighlightEntry(val key: SubKey, val name: String, val cover: String?, val newItems: Int, val newestMillis: Long, val blurred: Boolean = false)
+public data class HighlightEntry(
+    val key: SubKey,
+    val name: String,
+    val cover: String?,
+    val newItems: Int,
+    val newestMillis: Long,
+    val blurred: Boolean = false,
+    val frequency: UploadFrequency = UploadFrequency.RARELY,
+    val paused: Boolean = false,
+    val avatar: String? = null,
+)
 
 /** The drowned subscriptions of one [kind]: [works] of them with [items] unseen items together, and up to three of their [covers]. */
 public data class HighlightGroup(val kind: HighlightKind, val entries: List<HighlightEntry>, val works: Int, val items: Int, val covers: List<String>)
@@ -70,7 +82,7 @@ public fun highlightKind(kind: SubscriptionKind, type: ContentType): HighlightKi
         ContentType.BOOK, ContentType.AUDIOBOOK -> HighlightKind.BOOKS
 
         // why: a drowned video channel is the one kind that is neither a work nor a feed of its own; it may be dropped on user feedback
-        ContentType.VIDEO, ContentType.LIVE -> HighlightKind.RARE_CHANNELS
+        ContentType.VIDEO, ContentType.LIVE -> HighlightKind.VIDEOS
     }
 }
 
@@ -78,16 +90,29 @@ public fun highlightKind(kind: SubscriptionKind, type: ContentType): HighlightKi
  * The highlight groups of the [drowned] subscriptions, in [HighlightKind] order and only the kinds that have entries; a group's entries
  * come newest first, and a subscription with nothing unseen has no entry.
  */
-public fun highlightGroups(drowned: List<DrownedWork>): List<HighlightGroup> = drowned.filter { it.newItems > 0 }
+public fun highlightGroups(drowned: List<DrownedWork>, nowMillis: Long = System.currentTimeMillis()): List<HighlightGroup> = drowned.filter { it.newItems > 0 }
     .groupBy { highlightKind(it.subscription.kind, it.dominantType) }
     .entries.sortedBy { it.key }
     .map { (kind, works) ->
-        val entries = works.map { it.entry() }.sortedByDescending { it.newestMillis }
+        val entries = works.map { it.entry(nowMillis) }.sortedByDescending { it.newestMillis }
         HighlightGroup(kind, entries, works = entries.size, items = entries.sumOf { it.newItems }, covers = entries.mapNotNull { it.cover }.take(GROUP_COVERS))
     }
 
 // why: a blurred work must not fall back to its avatar, which is the work's own artwork and would show what the gate blurs
-private fun DrownedWork.entry() = HighlightEntry(subscription.key, subscription.name, if (blurred) null else cover ?: subscription.avatar, newItems, newestMillis, blurred)
+private fun DrownedWork.entry(nowMillis: Long): HighlightEntry {
+    val subscription = subscription
+    return HighlightEntry(
+        key = subscription.key,
+        name = subscription.name,
+        cover = if (blurred) null else cover ?: subscription.avatar,
+        newItems = newItems,
+        newestMillis = newestMillis,
+        blurred = blurred,
+        frequency = subscription.frequency(),
+        paused = isPaused(subscription.uploadGapMillis, newestMillis, nowMillis),
+        avatar = if (blurred) null else subscription.avatar,
+    )
+}
 
 /** What a subscription's unseen feed items add up to: see [DrownedWork]. */
 internal data class UnseenSummary(val dominantType: ContentType, val newItems: Int, val newestMillis: Long, val cover: String?, val blurred: Boolean)
@@ -136,6 +161,9 @@ internal class RoomFeedHighlights(
     private val shares: FeedShares,
     private val gatekeeper: ContentGatekeeper,
     private val channels: ChannelRepository,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
 ) : FeedHighlights {
     override fun highlights(): Flow<List<HighlightGroup>> = groupsOf(
         combine(shares.shares(), db.subscriptions().observe(), channels.distractions()) { shareOf, subs, d ->
@@ -169,7 +197,7 @@ internal class RoomFeedHighlights(
             ).settled()
             combine(rows, gatekeeper.contentGate()) { unseenRows, gate ->
                 val unseen = unseenOf(unseenRows.filterNot { d.hides(Surface.FEED, it.candidate()) }, gate)
-                highlightGroups(subs.mapNotNull { sub -> unseen[sub.key]?.let { DrownedWork(sub, it.dominantType, it.newItems, it.newestMillis, it.cover, it.blurred) } })
+                highlightGroups(subs.mapNotNull { sub -> unseen[sub.key]?.let { DrownedWork(sub, it.dominantType, it.newItems, it.newestMillis, it.cover, it.blurred) } }, clock())
             }
         }
     }.distinctUntilChanged()

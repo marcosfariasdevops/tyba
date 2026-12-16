@@ -53,7 +53,7 @@
     <string name="feed_highlight_books">Livros</string>
     <string name="feed_highlight_podcasts">Podcasts</string>
     <string name="feed_highlight_music">Música</string>
-    <string name="feed_highlight_rare_channels">Canais raros</string>
+    <string name="feed_highlight_videos">Vídeos</string>
     <plurals name="feed_highlight_works">
         <item quantity="one">%1$d obra</item>
         <item quantity="other">%1$d obras</item>
@@ -63,6 +63,9 @@
         <item quantity="other">%1$d novos</item>
     </plurals>
     <string name="feed_highlight_counts">%1$s · %2$s</string>
+    <string name="feed_highlight_paused">Pausado</string>
+    <string name="feed_highlight_see_all">Ver tudo (%1$d)</string>
+    <string name="feed_highlight_see_all_named">Ver tudo %1$s (%2$d)</string>
     <string name="music_shelf_quick_picks">Escolhas rápidas</string>
     <string name="music_shelf_new_releases">Novos lançamentos</string>
     <string name="music_shelf_continue_listening">Continuar ouvindo</string>

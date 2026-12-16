@@ -150,13 +150,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_sources_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_biweekly
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_daily
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_few_per_week
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_monthly
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_rarely
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_weekly
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
@@ -640,15 +634,6 @@ private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedK
             categorySegment(scope.categories, filter.categories, stringResource(Res.string.groups_categories), onInspect = { onInspect(ChipInspect.AutoCategory(it)) }) { c -> onChange(scope.toggleCategory(c)) },
         ),
     )
-}
-
-private val UploadFrequency.label get() = when (this) {
-    UploadFrequency.DAILY -> Res.string.feed_frequency_daily
-    UploadFrequency.FEW_PER_WEEK -> Res.string.feed_frequency_few_per_week
-    UploadFrequency.WEEKLY -> Res.string.feed_frequency_weekly
-    UploadFrequency.BIWEEKLY -> Res.string.feed_frequency_biweekly
-    UploadFrequency.MONTHLY -> Res.string.feed_frequency_monthly
-    UploadFrequency.RARELY -> Res.string.feed_frequency_rarely
 }
 
 @Composable

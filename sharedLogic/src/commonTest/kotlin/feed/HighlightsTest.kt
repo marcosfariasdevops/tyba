@@ -22,7 +22,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private fun sub(id: String, kind: SubscriptionKind = SubscriptionKind.CHANNEL, avatar: String? = null) = Subscription("s", id, id, avatar = avatar, kind = kind)
+private fun sub(
+    id: String,
+    kind: SubscriptionKind = SubscriptionKind.CHANNEL,
+    avatar: String? = null,
+    gap: Long? = null,
+    family: String? = null,
+) = Subscription("s", id, id, avatar = avatar, uploadGapMillis = gap, family = family, kind = kind)
 
 private fun work(
     id: String,
@@ -32,7 +38,9 @@ private fun work(
     newest: Long = 1,
     cover: String? = null,
     avatar: String? = null,
-) = DrownedWork(sub(id, kind, avatar), type, items, newest, cover)
+    gap: Long? = null,
+    family: String? = null,
+) = DrownedWork(sub(id, kind, avatar, gap, family), type, items, newest, cover)
 
 private fun item(creator: String, id: String, type: ContentType, at: Long, thumbnail: String? = null, rating: ContentRating? = null) = FeedItem("s", id, creator, creator, type, id, "https://x/$id", thumbnail = thumbnail, publishedAtMillis = at, fetchedAtMillis = at, contentRating = rating)
 
@@ -58,8 +66,8 @@ class HighlightsTest {
             ContentType.COMIC to HighlightKind.COMICS,
             ContentType.BOOK to HighlightKind.BOOKS,
             ContentType.AUDIOBOOK to HighlightKind.BOOKS,
-            ContentType.VIDEO to HighlightKind.RARE_CHANNELS,
-            ContentType.LIVE to HighlightKind.RARE_CHANNELS,
+            ContentType.VIDEO to HighlightKind.VIDEOS,
+            ContentType.LIVE to HighlightKind.VIDEOS,
         )
         assertEquals(ContentType.entries.toSet(), expected.keys)
         expected.forEach { (type, kind) -> assertEquals(kind, highlightKind(SubscriptionKind.CHANNEL, type), "channel of $type") }
@@ -129,8 +137,20 @@ class HighlightsTest {
     }
 
     @Test fun anEntryCarriesItsKeyNameAndNumbers() {
-        val entry = highlightGroups(listOf(work("a", ContentType.PODCAST, items = 2, newest = 9))).single().entries.single()
+        val entry = highlightGroups(listOf(work("a", ContentType.PODCAST, items = 2, newest = 9)), nowMillis = 9).single().entries.single()
         assertEquals(HighlightEntry(SubKey("s", "a"), "a", null, 2, 9), entry)
+    }
+
+    @Test fun anEntryCarriesItsFrequencyPausedFlagAndAvatar() {
+        val day = 24 * HOUR_MILLIS
+        val newest = 1_000L
+        val work = work("a", ContentType.VIDEO, items = 2, newest = newest, cover = "thumb.png", avatar = "avatar.png", gap = 7 * day, family = "VIDEO")
+        val entry = highlightGroups(listOf(work), nowMillis = newest + 22 * day).single().entries.single()
+        assertEquals("thumb.png", entry.cover)
+        assertEquals("avatar.png", entry.avatar)
+        assertEquals(UploadFrequency.WEEKLY, entry.frequency)
+        assertTrue(entry.paused)
+        assertFalse(highlightGroups(listOf(work), nowMillis = newest + 21 * day).single().entries.single().paused)
     }
 
     @Test fun theDominantTypeIsTheOneWithMostUnseenItems() {
@@ -194,8 +214,10 @@ class HighlightsTest {
         val group = highlightGroups(listOf(blurredWork, shownWork)).single()
         val byKey = group.entries.associateBy { it.key.creatorId }
         assertNull(byKey.getValue("a").cover)
+        assertNull(byKey.getValue("a").avatar)
         assertTrue(byKey.getValue("a").blurred)
         assertEquals("avatar-b", byKey.getValue("b").cover)
+        assertEquals("avatar-b", byKey.getValue("b").avatar)
         assertFalse(byKey.getValue("b").blurred)
         assertEquals(listOf("avatar-b"), group.covers)
     }
@@ -210,6 +232,7 @@ class HighlightsTest {
         l.db.feed().upsertAll(listOf(item("hourly", "h1", ContentType.VIDEO, 400), item("series", "c1", ContentType.COMIC, 300, "leak.png", ContentRating.EROTICA)))
         val entry = l.get<FeedHighlights>().highlights().first().single().entries.single()
         assertNull(entry.cover)
+        assertNull(entry.avatar)
         assertTrue(entry.blurred)
         assertEquals(1, entry.newItems)
     }
@@ -232,10 +255,16 @@ class HighlightsTest {
         )
         l.db.history().upsert(HistoryEntry("s", "w2", ContentType.VIDEO, "w2", "https://x/w2", creatorId = "weekly", lastWatchedAtMillis = 1, finished = true))
         val groups = l.get<FeedHighlights>().highlights().first()
-        assertEquals(listOf(HighlightKind.COMICS, HighlightKind.RARE_CHANNELS), groups.map { it.kind })
-        assertEquals(listOf(HighlightEntry(SubKey("s", "series"), "series", "c1.png", 1, 300)), groups[0].entries)
-        // why: the newest unseen item is w1 once w2 is watched, so the cover is its thumbnail and not the avatar
-        assertEquals(listOf(HighlightEntry(SubKey("s", "weekly"), "weekly", "w1.png", 1, 100)), groups[1].entries)
+        assertEquals(listOf(HighlightKind.COMICS, HighlightKind.VIDEOS), groups.map { it.kind })
+        assertEquals(
+            listOf(HighlightEntry(SubKey("s", "series"), "series", "c1.png", 1, 300, frequency = UploadFrequency.RARELY, paused = true)),
+            groups[0].entries,
+        )
+        // why: the newest unseen item is w1 once w2 is watched, so the cover is its thumbnail and its avatar stays distinct
+        assertEquals(
+            listOf(HighlightEntry(SubKey("s", "weekly"), "weekly", "w1.png", 1, 100, frequency = UploadFrequency.WEEKLY, paused = true, avatar = "weekly-avatar")),
+            groups[1].entries,
+        )
         // why: c2 is newer but above the default age limit, so it is neither counted (1 item) nor the cover (c1.png)
         assertEquals(listOf("c1.png"), groups[0].covers)
     }
@@ -256,10 +285,10 @@ class HighlightsTest {
             ),
         )
         val groups = l.get<FeedHighlights>().alsoNew(FeedKind.COMICS).first()
-        assertEquals(listOf(HighlightKind.COMICS, HighlightKind.PODCASTS, HighlightKind.RARE_CHANNELS), groups.map { it.kind })
+        assertEquals(listOf(HighlightKind.COMICS, HighlightKind.PODCASTS, HighlightKind.VIDEOS), groups.map { it.kind })
         assertEquals(listOf("comic-rare"), groups.first { it.kind == HighlightKind.COMICS }.entries.map { it.key.creatorId })
         assertEquals(listOf("pod"), groups.first { it.kind == HighlightKind.PODCASTS }.entries.map { it.key.creatorId })
-        assertEquals(listOf("video"), groups.first { it.kind == HighlightKind.RARE_CHANNELS }.entries.map { it.key.creatorId })
+        assertEquals(listOf("video"), groups.first { it.kind == HighlightKind.VIDEOS }.entries.map { it.key.creatorId })
     }
 
     @Test fun theFeedsDistractionRulesApplyToTheUnseenItems() = runBlocking<Unit> {
@@ -278,6 +307,6 @@ class HighlightsTest {
         l.prefs.set(HideShortsPref, true)
         l.prefs.set(HideLivesPref, true)
         val entry = l.get<FeedHighlights>().highlights().first().single().entries.single()
-        assertEquals(HighlightEntry(SubKey("s", "weekly"), "weekly", null, 1, 100), entry)
+        assertEquals(HighlightEntry(SubKey("s", "weekly"), "weekly", null, 1, 100, frequency = UploadFrequency.WEEKLY, paused = true), entry)
     }
 }
