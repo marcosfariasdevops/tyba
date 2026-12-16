@@ -144,4 +144,32 @@ class TitleLanguagesUseCaseTest {
         assertEquals("de", useCase.state(key).value.pick)
         assertEquals("T-de", useCase.pickedTitle(key).value)
     }
+
+    @Test fun aCardPickDuringALoadStopsTheSpinner() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val useCase = TitleLanguagesUseCase({ _, _, language ->
+            gate.await()
+            LocalizedText("T-$language", null)
+        })
+        val base = item()
+        useCase.choices("s", base, detail(base), listOf("en"))
+        val key = titleLanguageKey("s", "v")
+        val slow = launch(start = CoroutineStart.UNDISPATCHED) { useCase.select(key, "fr") }
+        useCase.pickTitle(key, "ja", "Original")
+        assertFalse(useCase.state(key).value.loading)
+        gate.complete(Unit)
+        slow.join()
+        assertEquals("ja", useCase.state(key).value.pick)
+    }
+
+    @Test fun aCardPickWhoseTextFailsClearsTheCardTitle() = runTest {
+        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
+        val base = item()
+        useCase.choices("s", base, detail(base), listOf("en"))
+        val key = titleLanguageKey("s", "v")
+        useCase.pickTitle(key, "fr", "Titre")
+        useCase.select(key, "fr")
+        assertNull(useCase.state(key).value.pick)
+        assertNull(useCase.pickedTitle(key).value)
+    }
 }
