@@ -70,6 +70,9 @@ internal class TitleLanguageActions(private val useCase: TitleLanguagesUseCase, 
         scope.launch { useCase.select(key, language) }
     }
 
+    /** Loads [language] for [key] in the caller's coroutine, so an effect that calls it is cancelled with its keys. */
+    suspend fun load(key: String, language: String) = useCase.select(key, language)
+
     fun failureShown(key: String) = useCase.clearFailure(key)
 }
 
@@ -120,7 +123,7 @@ internal fun rememberTitleLanguage(
     // why: a card's Show original or Show translation sets the pick without its text, so the page loads it
     LaunchedEffect(actions, itemKey, item, state.pick, state.loadedLanguage, state.loading) {
         val pick = state.pick
-        if (actions != null && item != null && pick != null && !state.loading && !pick.equals(state.loadedLanguage, ignoreCase = true)) actions.select(itemKey, pick)
+        if (actions != null && item != null && pick != null && !state.loading && !pick.equals(state.loadedLanguage, ignoreCase = true)) actions.load(itemKey, pick)
     }
     LaunchedEffect(actions, itemKey, state.failure) {
         val failed = state.failure ?: return@LaunchedEffect
