@@ -104,10 +104,15 @@ class LinuxSecretVaultTest {
         assertEquals(listOf(true, false), asked)
     }
 
-    @Test fun onlyLinuxHasAVaultForNow() {
+    @Test fun eachDesktopOsGetsItsOwnStore() {
         val linux = keyringVault(InMemoryKeyring())
-        assertSame(linux, desktopSecretVault("Linux") { linux })
-        assertNull(desktopSecretVault("Mac OS X") { error("not Linux") })
-        assertNull(desktopSecretVault("Windows 11") { error("not Linux") })
+        val mac = keyringVault(InMemoryKeyring())
+        val windows = keyringVault(InMemoryKeyring())
+        val notMac = { error("not macOS") }
+        val notWindows = { error("not Windows") }
+        assertSame(linux, desktopSecretVault("Linux", mac = notMac, windows = notWindows) { linux })
+        assertSame(mac, desktopSecretVault("Mac OS X", mac = { mac }, windows = notWindows) { error("not Linux") })
+        assertSame(windows, desktopSecretVault("Windows 11", mac = notMac, windows = { windows }) { error("not Linux") })
+        assertNull(desktopSecretVault("FreeBSD", mac = notMac, windows = notWindows) { error("not Linux") })
     }
 }
