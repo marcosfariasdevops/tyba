@@ -7,5 +7,5 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 /** [graph]'s network settings. */
 public fun NetworkPreferences(graph: TestGraph): NetworkPreferences = graph.networkPreferences
 
-/** The tunnel providers over [graph]'s settings and client. */
-public fun TunnelProviders(graph: TestGraph): TunnelProviders = TunnelProviders(graph.prefs, graph.http, graph.clock)
+/** The tunnel providers over [graph]'s settings, client and network. */
+public fun TunnelProviders(graph: TestGraph): TunnelProviders = TunnelProviders(graph.prefs, graph.http, graph.clock, graph.network.outsideTunnelHttp)

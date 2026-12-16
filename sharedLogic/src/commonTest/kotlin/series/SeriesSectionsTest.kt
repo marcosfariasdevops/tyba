@@ -4,9 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesSections
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesSectionsState
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred

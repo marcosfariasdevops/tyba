@@ -20,17 +20,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchSuggestions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SearchField
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_history_remove
@@ -58,7 +58,7 @@ internal fun rememberSearchSources(sources: InstalledSources, keys: SearchKeys):
 /** What the expanded search offers: past searches and the sources' suggestions for the typed text. */
 @Composable
 internal fun SearchOffers(browse: SearchField, onPick: (String) -> Unit) {
-    val offered by browse.suggestions.state.collectAsState()
+    val offered by browse.suggestions.state.collectAsStateWithLifecycle()
     SearchOffers(offered, browse.highlighted, onPick, browse::forget)
 }
 

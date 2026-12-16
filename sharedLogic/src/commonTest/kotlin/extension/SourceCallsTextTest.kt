@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
@@ -8,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** ADR 0025: the host seeds and caches the source's text variants, chooses what the user reads and caches localizedText. */
+/** ADR 0026: the host seeds and caches the source's text variants, chooses what the user reads and caches localizedText. */
 class SourceCallsTextTest {
     private val code = """
         globalThis.extension = {

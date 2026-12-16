@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.ui.Modifier
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionScope
 
 // why: ADR 0013, one filter (sRGB to linear, matrix, linear to sRGB) corrects images and video, which theme colors cannot reach; null leaves the content untouched
 internal expect fun Modifier.colorCorrection(matrix: FloatArray?): Modifier

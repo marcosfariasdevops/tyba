@@ -1,14 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 
 /** The queue as the player's panels show it (docs/player.md): its [entries], and what a panel does to them. */
 internal class PlayerQueue(

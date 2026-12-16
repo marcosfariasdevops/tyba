@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.database.ContentObserver
 import android.os.Handler
@@ -52,7 +53,7 @@ internal actual fun rememberOpenSystemColorCorrection(): () -> Boolean {
         try {
             context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
-        } catch (_: Exception) {
+        } catch (_: ActivityNotFoundException) {
             false
         }
     }

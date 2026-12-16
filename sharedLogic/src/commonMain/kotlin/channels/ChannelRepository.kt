@@ -6,46 +6,44 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BUSY_GAP_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideExploreFeedsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideLivesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideMembersOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideShortsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideUpNextPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.UpNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BUSY_GAP_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Cached
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWordsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideShortsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.candidate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberCreatorIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storeDetails
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberCreatorIds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -158,13 +156,8 @@ internal class RoomChannelRepository(
     override suspend fun supportsCreator(source: String): Boolean {
         if (source == RSS_SOURCE) return false
         val ext = db.extensions().installed(source) ?: return false
-        return try {
-            Capability.CREATOR in ext.parsedManifest().capabilities
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            false
-        }
+        // why: a stored manifest that no longer decodes offers nothing
+        return ext.manifestOrNull()?.let { Capability.CREATOR in it.capabilities } == true
     }
 
     override suspend fun info(source: String, creatorId: String, fallbackName: String?): ChannelInfo {
@@ -175,7 +168,7 @@ internal class RoomChannelRepository(
         val entry = CacheEntry.channelHeader(source, creatorId)
         val cached = sourceCalls.read(entry)?.let { Cached(it.value.toInfo(source).copy(creatorId = creatorId), it.fresh) }
         if (cached?.fresh == true) return cached.value.let { it.copy(avatar = it.avatar ?: local.avatar) }
-        return try {
+        return runCatchingExceptions {
             val c = sourceCalls.callSourceOrNull(source) { it.creator(creatorId) } ?: return local
             sourceCalls.write(entry, c)
             if (sub != null) {
@@ -184,10 +177,7 @@ internal class RoomChannelRepository(
                 db.rememberCreatorIds(clock, source, c, creatorId)
             }
             c.toInfo(source, local.avatar).copy(creatorId = creatorId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             val msg = e.errorText()
             cached?.value?.copy(error = msg)
                 ?: local.copy(hasUploads = true, tabs = listOf(CreatorTab.VIDEOS), error = msg)

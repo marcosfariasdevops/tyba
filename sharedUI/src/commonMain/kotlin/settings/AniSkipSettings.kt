@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
@@ -17,7 +17,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun AniSkipSettings(model: SettingsModel, shown: SettingsSection?) {
     val enabled = rememberPref(model.prefs, IntegrationSwitch.ANISKIP.pref)
-    val server = remember { model.integrationServer(IntegrationServer.ANISKIP) }.collectAsState(IntegrationServer.ANISKIP.default).value
+    val server = remember { model.integrationServer(IntegrationServer.ANISKIP) }.collectAsStateWithLifecycle(IntegrationServer.ANISKIP.default).value
 
     SettingNote(stringResource(Res.string.aniskip_privacy))
 

@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Stable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemFeedback
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import kotlinx.coroutines.flow.Flow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction as ItemOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
 /**
  * What an item's menu does (docs/ui.md), handed down from its destination's ViewModel: the actions [ItemActions] offers on an item in a context

@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,10 +26,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.title_language_change
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.title_language_more
@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-/** What the title language chip and its owner show (ADR 0025): the current language, the choices, the loaded text and the actions. */
+/** What the title language chip and its owner show (ADR 0026): the current language, the choices, the loaded text and the actions. */
 @Stable
 internal class TitleLanguageUi(
     val current: String?,
@@ -55,7 +55,7 @@ internal class TitleLanguageUi(
     val onPick: (String) -> Unit,
 )
 
-/** The title language state and events a chip reads (ADR 0025), over the session use case in the screen's scope. */
+/** The title language state and events a chip reads (ADR 0026), over the session use case in the screen's scope. */
 @Stable
 internal class TitleLanguageActions(private val useCase: TitleLanguagesUseCase, private val scope: CoroutineScope) {
     fun state(key: String): StateFlow<TitleLanguageState> = useCase.state(key)
@@ -84,12 +84,12 @@ internal val LocalTitleLanguages = staticCompositionLocalOf<TitleLanguagesUseCas
 internal fun rememberCardTitle(item: PlayItem, title: String): String {
     val titles = LocalTitleLanguages.current
     val key = titleLanguageKey(item.source, item.itemId)
-    val picked by remember(titles, key) { titles?.pickedTitle(key) ?: flowOf<String?>(null) }.collectAsState(null)
+    val picked by remember(titles, key) { titles?.pickedTitle(key) ?: flowOf<String?>(null) }.collectAsStateWithLifecycle(null)
     return picked ?: title
 }
 
 /**
- * The title and description language state of one item (ADR 0025): the use case holds the session's pick and loaded text per key, and
+ * The title and description language state of one item (ADR 0026): the use case holds the session's pick and loaded text per key, and
  * this only collects that state and sends pick events. The pick is keyed on [source] and [itemId].
  */
 @Composable
@@ -104,8 +104,8 @@ internal fun rememberTitleLanguage(
     val notices = LocalNotices.current
     val itemKey = titleLanguageKey(source, itemId)
     val stateFlow = remember(actions, itemKey) { actions?.state(itemKey) ?: flowOf(TitleLanguageState()) }
-    val state by stateFlow.collectAsState(TitleLanguageState())
-    val version by remember(actions) { actions?.variantsVersion ?: flowOf(0) }.collectAsState(0)
+    val state by stateFlow.collectAsStateWithLifecycle(TitleLanguageState())
+    val version by remember(actions) { actions?.variantsVersion ?: flowOf(0) }.collectAsStateWithLifecycle(0)
     val choices = remember(actions, source, item, detail, kept, version) {
         if (actions != null && item != null) actions.choices(source, item, detail, kept) else emptyList()
     }

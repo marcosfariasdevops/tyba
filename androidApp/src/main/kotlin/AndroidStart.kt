@@ -9,7 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.notify.isCharging
 import io.gitlab.marcosfariasdev.tyba.reach.Reachable
 import io.gitlab.marcosfariasdev.tyba.reach.SyncNetworkMonitor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackMetered
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.trackMetered
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.startAppNetwork
@@ -27,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.webview.AndroidWebViewBackend
  */
 class AndroidStart internal constructor(
     context: Context,
+    appNetwork: AppNetwork,
     tunnelControl: TunnelControl,
     network: NetworkPreferences,
     device: DeviceState,
@@ -36,7 +38,7 @@ class AndroidStart internal constructor(
 ) {
     init {
         val app = context.applicationContext
-        startAppNetwork(tunnelControl, network)
+        startAppNetwork(appNetwork, tunnelControl, network)
         trackMetered(app, device)
         device.webView = AndroidWebViewBackend(app)
         AndroidUploads.attach(app, prefs, device)

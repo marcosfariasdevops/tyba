@@ -1,12 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import okio.Closeable
 
 /**
  * The desktop's redirect target (ADR 0005): a one-shot HTTP server on the loopback addresses (IPv4, and IPv6 when it binds)
- * that the browser reaches after the sign-in. Throws [okio.IOException] from [LoopbackRedirect] when the port is taken.
+ * that the browser reaches after the sign-in. Throws [okio.IOException] from [LoopbackRedirects.open] when the port is taken.
  */
 public interface LoopbackRedirect : Closeable {
     /** The port the sockets are bound to. */
@@ -19,10 +17,11 @@ public interface LoopbackRedirect : Closeable {
     public val isClosed: Boolean
 }
 
-/** Starts a [LoopbackRedirect]; [port] 0 picks a free one. */
-public fun LoopbackRedirect(port: Int = TrackerRedirects.LOOPBACK_PORT, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): LoopbackRedirect = openLoopbackRedirect(port, ioDispatcher)
-
-internal expect fun openLoopbackRedirect(port: Int, ioDispatcher: CoroutineDispatcher): LoopbackRedirect
+/** Starts the platform's [LoopbackRedirect]s; the platform module binds it (ADR 0002), a test binds a fake from :testing. */
+public fun interface LoopbackRedirects {
+    /** A [LoopbackRedirect] bound to [port], 0 for a free one; throws [okio.IOException] when the port is taken. */
+    public fun open(port: Int): LoopbackRedirect
+}
 
 /** What to answer a browser: the status and page, and the redirect URL when the request completes the sign-in. */
 internal class RedirectReply(val status: Int, val html: String, val url: String? = null) {

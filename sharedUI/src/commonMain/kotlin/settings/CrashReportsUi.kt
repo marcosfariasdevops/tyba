@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.write
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
@@ -31,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberFileSharer
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_delete_all
@@ -67,7 +67,8 @@ internal fun rememberExporter(): (Export) -> Unit {
         pending = null
         if (file != null && export != null) {
             scope.launch {
-                val failed = runCatching { file.write(export.bytes) }.exceptionOrNull()
+                // why: user-triggered (a save); whatever the picked place throws is shown as the failure; a cancellation is not caught
+                val failed = runCatchingContained { file.write(export.bytes) }.exceptionOrNull()
                 notices.show(if (failed == null) getString(Res.string.crash_saved) else getString(Res.string.common_failed, failed.message.orEmpty()))
             }
         }

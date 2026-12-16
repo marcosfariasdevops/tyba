@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import okio.Path
 import okio.Path.Companion.toPath
@@ -58,14 +58,10 @@ internal class DownloadStore(private val prefs: PrefStore, private val host: Dow
             copied += it
             f.copyFileTo(it)
         }
-        try {
+        return undoOnFailure({ copied.forEach { it.deleteQuietly() } }) {
             val moved = copy(old)
             val newSubs = decodeSubtitles(e.subtitlesJson).map { s -> s.url.toPath().takeIf { managed(s.url) && it.exists() }?.let { f -> s.copy(url = copy(f).toString()) } ?: s }
-            return e.copy(path = moved.toString(), subtitlesJson = encodeSubtitles(newSubs))
-        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
-            // why: cleans up, then rethrows the same exception
-            copied.forEach { it.deleteQuietly() }
-            throw t
+            e.copy(path = moved.toString(), subtitlesJson = encodeSubtitles(newSubs))
         }
     }
 
@@ -90,13 +86,7 @@ internal class DownloadStore(private val prefs: PrefStore, private val host: Dow
     private fun copyFolder(e: DownloadEntry, target: Path): DownloadEntry? {
         val old = folderOf(e.path) ?: return null
         val copy = target / old.name
-        try {
-            old.copyTreeTo(copy)
-        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
-            // why: cleans up, then rethrows the same exception
-            copy.deleteTree()
-            throw t
-        }
+        undoOnFailure({ copy.deleteTree() }) { old.copyTreeTo(copy) }
         return e.copy(path = copy.toString())
     }
 }

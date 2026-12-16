@@ -2,15 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.decodeQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.encode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -57,7 +57,7 @@ public val RemovedDownloadsPref: Pref<List<RemovedDownload>> = Pref(
     PrefScope.DEVICE,
     emptyList(),
     { Json.encodeToString(removedCodec, it) },
-) { v -> runCatching { Json.decodeFromString(removedCodec, v) }.getOrElse { legacyRemoved(v) } }
+) { v -> readStoredOrNull { Json.decodeFromString(removedCodec, v) } ?: legacyRemoved(v) }
 
 // why: before #71 the value was one "source/itemId" key per line, with no title
 private fun legacyRemoved(v: String): List<RemovedDownload> = v.lines().mapNotNull { line ->

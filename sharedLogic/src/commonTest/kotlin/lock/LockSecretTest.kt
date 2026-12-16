@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -80,7 +80,7 @@ class LockSecretTest {
 
     @Test fun rateLimitBlocksEvenTheRightPinAndSurvivesRestarts() = runTest {
         var now = 1_000_000L
-        val db = io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase()
+        val db = io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase()
         val lib = testGraph(db = db, clock = { now })
         LockSecrets(lib).setSecret(SecretKind.PIN, "1234", iterations = 1)
         repeat(4) { assertEquals(Attempt.Wrong(0), LockSecrets(lib).check("0000")) }

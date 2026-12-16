@@ -28,7 +28,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,8 +48,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
@@ -90,7 +90,7 @@ internal fun SaveToPlaylistScreen(item: PlayItem, wide: Boolean = dialogFits(), 
     // The key is saved, so a restored picker finds its state again
     val session = rememberSaveable { Random.nextLong() }
     val viewModel: SaveToPlaylistViewModel = koinViewModel(key = "save-to-playlist-$session", parameters = pickerParameters(item))
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val actions = PickerActions(viewModel::filter, viewModel::naming, viewModel::set, viewModel::create)
     // why: the picker is a grid with its own title, search and Done, so it takes the custom-content dialog
     AdaptiveDialog(onDismiss, wide, tag = "save-to-playlist-dialog") { padding ->

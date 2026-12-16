@@ -1,11 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BucketLabel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelStats
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.percentages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.statsReport
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus

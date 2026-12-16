@@ -12,7 +12,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,10 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWordsPref
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -47,8 +47,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun HiddenWordsSettings(model: SettingsModel) {
     val scope = rememberCoroutineScope()
-    val words by remember(model) { model.prefs.pref(HiddenWordsPref) }.collectAsState(emptyList())
-    val channels by remember(model) { model.prefs.pref(HiddenChannelsPref) }.collectAsState(emptyList())
+    val words by remember(model) { model.prefs.pref(HiddenWordsPref) }.collectAsStateWithLifecycle(emptyList())
+    val channels by remember(model) { model.prefs.pref(HiddenChannelsPref) }.collectAsStateWithLifecycle(emptyList())
     var text by remember { mutableStateOf("") }
     var regex by remember { mutableStateOf(false) }
     var inChannel by remember { mutableStateOf(false) }

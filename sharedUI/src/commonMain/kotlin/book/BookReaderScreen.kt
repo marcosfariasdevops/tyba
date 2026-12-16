@@ -32,7 +32,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,6 +70,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BOOK_TEXT_SIZE_DEFAULT
@@ -115,21 +115,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.positionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.screenOfPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.stepBookTextSize
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesPerScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderFullscreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderOrientationPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZones
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.VolumeKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.VolumeKeysPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.tapAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.volumeKeyTurn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
@@ -266,7 +266,7 @@ private fun BookEntryScreen(
         viewModel.setReading(true)
         onDispose { viewModel.setReading(false) }
     }
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val actions = remember(viewModel) { viewModel.actions() }
     BookReaderEntry(player, together, item, state, actions)
 }
@@ -416,7 +416,7 @@ private fun BookReaderReady(
     val jumpHistory = remember { mutableStateListOf<Int>() }
     val moves = remember(watch, prefs.flow) { BookReaderMoves() }
     val speech = player.platform.bookReadAloud
-    val speechState = speech?.state?.collectAsState()?.value?.let { state ->
+    val speechState = speech?.state?.collectAsStateWithLifecycle()?.value?.let { state ->
         if (state.document === doc) state else state.copy(status = BookSpeechStatus.IDLE, sentence = null, followOffset = null)
     }
     var speechControlsOpen by remember { mutableStateOf(false) }
@@ -834,7 +834,7 @@ private fun BookPagedMode(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val measureOn = LocalBookMeasureDispatcher.current ?: measureDispatcher
-    val session = watch?.control?.state?.collectAsState()?.value
+    val session = watch?.control?.state?.collectAsStateWithLifecycle()?.value
     val target = session?.let { doc.sessionBookPosition(it) }
     var localChapter by remember { mutableIntStateOf(doc.positionOf(offset).chapter) }
     var landing by remember { mutableStateOf<BookLanding>(doc.positionOf(offset).let { BookLanding.At(it.block, it.char) }) }

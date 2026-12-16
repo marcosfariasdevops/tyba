@@ -3,16 +3,16 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.TrayState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NEW_UPLOADS_SHOWN
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.newUploadsSummary
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.openActionLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NEW_UPLOADS_SHOWN
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.openActionLabel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -78,7 +79,7 @@ internal class NotificationTargets(private val open: (List<FeedItem>) -> Unit) {
             ProcessBuilder("gdbus", "monitor", "--session", "--dest", "org.freedesktop.Notifications").redirectErrorStream(true).start().also { p ->
                 Thread({ p.inputStream.bufferedReader().forEachLine(::onLine) }, "notification-actions").apply { isDaemon = true }.start()
             }
-        } catch (ignored: Exception) {
+        } catch (ignored: IOException) {
             null
         }
     }
@@ -115,7 +116,11 @@ private fun freedesktopNotify(title: String, body: String, openLabel: String): L
     ).redirectErrorStream(true).start()
     val out = p.inputStream.bufferedReader().readText()
     if (p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() == 0) Regex("""uint32 (\d+)""").find(out)?.groupValues?.get(1)?.toLong() else null
-} catch (ignored: Exception) {
+} catch (ignored: IOException) {
+    null
+} catch (_: InterruptedException) {
+    // why: the caller's thread was interrupted while it waited on the process; keep the flag and answer as for a missing tool
+    Thread.currentThread().interrupt()
     null
 }
 

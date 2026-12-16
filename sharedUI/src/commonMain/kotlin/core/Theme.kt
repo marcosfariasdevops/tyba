@@ -21,8 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 
 // why: content sits on `surface`; the chrome (app bar, rail, bottom bar) is `surfaceContainer`, and `background` is the darker well behind both
 internal val TybaDark = darkColorScheme(

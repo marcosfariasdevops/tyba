@@ -11,15 +11,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
@@ -33,12 +33,16 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -51,6 +55,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -59,7 +64,7 @@ import kotlin.test.assertTrue
 private fun item(id: String, type: ContentType = ContentType.VIDEO) = PlayItem("ext", id, type, "Title $id", "https://e/$id")
 private fun prog(url: String, h: Int = 720) = Stream(url, StreamKind.PROGRESSIVE, "video/mp4", h)
 
-private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
+private class Env(manifests: Boolean = false, scope: CoroutineScope? = null, resolve: (suspend (PlayItem) -> Pair<Detail?, Streams>)? = null) {
     var now = 1_000_000L
     val lib = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
@@ -85,7 +90,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
             }
         },
     )
-    val m = downloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { detail to streams })
+    val m = downloadManager(lib, host, http, scope ?: lib.scope, { "de" }, resolve ?: { detail to streams })
     val dao get() = lib.db.downloads()
     suspend fun row(id: String) = dao.get("ext", id)!!
     fun files(sub: String = "a") = File(dir, sub).list().orEmpty().toList()
@@ -93,6 +98,9 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
 
 // why: mirrors the cap the manager keeps; the constant is private to its file
 private const val KEPT = 500
+
+// why: an Error that is not a VM failure (a stack overflow from source data, an assertion in a parser) is one item's failure, so a test throws one of its own
+private class ItemError : Error("item")
 
 class ManagerTest {
     private val threads = TestThreads()
@@ -171,6 +179,65 @@ class ManagerTest {
         assertEquals(0, t.row("1").attempts)
         assertTrue(t.m.runNext())
         assertEquals(DownloadStatus.DONE, t.row("1").status)
+    }
+
+    @Test fun anExceptionFromTheSourceIsAFailedAttempt() = runTest {
+        val t = Env(resolve = { error("source down") })
+        t.m.download(item("1"))
+        assertTrue(t.m.runNext())
+        val r = t.row("1")
+        assertEquals(DownloadStatus.QUEUED, r.status)
+        assertEquals(1, r.attempts)
+    }
+
+    @Test fun anErrorThatIsNotFatalIsOneFailedAttemptAndDoesNotLeave() = runTest {
+        val t = Env(resolve = { throw ItemError() })
+        t.m.download(item("1"))
+        for ((i, delay) in listOf(30_000L, 60_000L, 120_000L).withIndex()) {
+            assertTrue(t.m.runNext(), "the Error stays in process: it is not a VM failure, so it does not end the app")
+            val r = t.row("1")
+            assertEquals(DownloadStatus.QUEUED, r.status, "the attempt is recorded, so a relaunch does not replay it at once")
+            assertEquals(i + 1, r.attempts)
+            assertEquals(t.now + delay, r.retryAtMillis)
+            t.now = r.retryAtMillis
+        }
+        assertTrue(t.m.runNext())
+        assertEquals(DownloadStatus.FAILED, t.row("1").status)
+        assertNotNull(t.row("1").error)
+        assertFalse(t.m.runNext())
+    }
+
+    @Test fun aVmFailureIsRecordedAsAnAttemptAndThenLeaves() = runTest {
+        val t = Env(resolve = { throw OutOfMemoryError("test") })
+        t.m.download(item("1"))
+        assertFailsWith<OutOfMemoryError> { t.m.runNext() }
+        val r = t.row("1")
+        assertEquals(DownloadStatus.QUEUED, r.status, "recorded before it leaves, so a relaunch does not claim it again at once")
+        assertEquals(1, r.attempts)
+    }
+
+    @Test fun aStackOverflowFromTheSourceIsOneFailedAttemptAndStays() = runTest {
+        val t = Env(resolve = { throw StackOverflowError() })
+        t.m.download(item("1"))
+        assertTrue(t.m.runNext())
+        val r = t.row("1")
+        assertEquals(DownloadStatus.QUEUED, r.status)
+        assertEquals(1, r.attempts)
+    }
+
+    @Test fun aCancelledDownloadIsNotAFailedAttempt() = runTest {
+        val reached = CompletableDeferred<Unit>()
+        val t = Env(resolve = {
+            reached.complete(Unit)
+            awaitCancellation()
+        })
+        t.m.download(item("1"))
+        val job = launch { t.m.runNext() }
+        threads.run { withTimeout(10_000) { reached.await() } }
+        job.cancelAndJoin()
+        val r = t.row("1")
+        assertEquals(DownloadStatus.RUNNING, r.status)
+        assertEquals(0, r.attempts)
     }
 
     @Test fun pauseResume() = runTest {

@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** API 2.1.0: `localizedText` and the `keptLanguages` global (ADR 0025). */
+/** API 2.1.0: `localizedText` and the `keptLanguages` global (ADR 0026). */
 class TitleLanguagesRuntimeTest {
     private val olderBundle = "globalThis.extension = { search: () => ({ items: [] }) };"
 

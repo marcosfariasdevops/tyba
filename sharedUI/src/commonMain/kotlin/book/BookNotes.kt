@@ -31,7 +31,7 @@ import io.github.vinceglb.filekit.write
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAnnotationExportEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.annotationExportJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.annotationExportMarkdown
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing

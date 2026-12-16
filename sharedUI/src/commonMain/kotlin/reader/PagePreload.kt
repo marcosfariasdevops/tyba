@@ -7,7 +7,7 @@ import coil3.request.ImageRequest
 import coil3.size.Scale
 import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageFit
 import kotlin.math.roundToInt
 
 /** Screens or column items ahead of the one on show whose pages are fetched before they are needed. */

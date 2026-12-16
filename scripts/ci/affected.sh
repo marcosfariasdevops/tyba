@@ -62,8 +62,8 @@ deps() {
 compile_tasks() {
     f=$1/build.gradle.kts
     if grep -qE 'id\("tyba\.kmp\.library"\)' "$f"; then
-        # why: only a module that calls enableAndroidHostTest() (build-logic) compiles commonTest for Android
-        if grep -q 'enableAndroidHostTest()' "$f"; then
+        # why: only a module that calls enableAndroidHostTest(...) (build-logic) compiles commonTest for Android
+        if grep -q 'enableAndroidHostTest(' "$f"; then
             echo ":$1:compileKotlinJvm :$1:compileTestKotlinJvm :$1:compileAndroidMain :$1:compileAndroidHostTest"
         else
             echo ":$1:compileKotlinJvm :$1:compileTestKotlinJvm :$1:compileAndroidMain"

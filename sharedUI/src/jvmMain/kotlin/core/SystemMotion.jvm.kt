@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** gsettings' answer for enable-animations as "reduced": false means reduced, null means unreadable. */
@@ -33,6 +34,10 @@ private fun readReducedMotion(): Boolean = try {
         p.destroy()
         false
     }
-} catch (_: Exception) {
+} catch (_: IOException) {
+    false
+} catch (_: InterruptedException) {
+    // why: the caller's thread was interrupted while it waited on the process; keep the flag and answer as for a missing tool
+    Thread.currentThread().interrupt()
     false
 }

@@ -2,17 +2,17 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sha256
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Url
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -163,17 +163,14 @@ public class BrandingCache(
         return d.await().takeIf { it.title != null || it.thumbnail != null }
     }
 
-    private suspend fun fetch(config: DeArrowConfig, id: String, durationSeconds: Long?): Branding = try {
+    // why: user-triggered (items on screen); a server that is down, refuses or answers with what does not parse leaves the item with its own title and thumbnail
+    private suspend fun fetch(config: DeArrowConfig, id: String, durationSeconds: Long?): Branding = runCatchingExceptions {
         permits.withPermit {
             withTimeoutOrNull(10_000) {
                 parseBranding(http.get("${config.server}/api/branding/${hashPrefix(id)}").bodyAsText(), id, config, durationSeconds)
             }
         } ?: Branding(null, null)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (ignored: Exception) {
-        Branding(null, null)
-    }
+    }.getOrElse { Branding(null, null) }
 }
 
 /** Return YouTube Dislike counts; null fields are counts the server did not give. */

@@ -9,7 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.entryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.sectionTerm
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Converters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Converters
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

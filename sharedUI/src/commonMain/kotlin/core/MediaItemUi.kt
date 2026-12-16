@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Immutable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 
 /**
  * One media item as every list draws it (docs/ui.md): the item, its [status] (watched, the watch progress, downloaded), whether it waits

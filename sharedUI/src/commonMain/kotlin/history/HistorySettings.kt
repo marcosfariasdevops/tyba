@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,12 +13,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyRecordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
@@ -82,7 +82,7 @@ internal fun HistoryKeepRow(model: SettingsModel) = ChoiceRow(Setting.historyKee
 @Composable
 internal fun HistorySourcesRow(model: SettingsModel, onOpen: () -> Unit) {
     val installed = rememberInstalledExtensions(model).orEmpty()
-    val changed by remember(model, installed) { model.prefs.historySourcesChanged(installed.map { it.id }) }.collectAsState(0)
+    val changed by remember(model, installed) { model.prefs.historySourcesChanged(installed.map { it.id }) }.collectAsStateWithLifecycle(0)
     val hint = if (installed.isEmpty()) {
         stringResource(Res.string.history_no_sources)
     } else if (changed == 0) {

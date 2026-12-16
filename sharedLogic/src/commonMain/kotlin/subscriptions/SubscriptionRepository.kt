@@ -4,28 +4,28 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.addToGroupNamed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeFeedUrl
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberUrlId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storeDetails
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -109,31 +109,22 @@ internal class RoomSubscriptionRepository(
         // why: subscribe inserts the row first; it is gone only if the subscription was removed again meanwhile, and then there is nothing to fetch for
         val sub = db.subscriptions().get(source, creator.id) ?: return
         val details = channelRepository.supportsCreator(source)
-        val error = try {
+        val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt ->
                 feedWrites.store(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
                 if (details) fetchDetails(rt, source, creator.id)
             }
             null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             e.errorText()
         }
         db.subscriptions().setRefreshed(source, creator.id, now, error)
         if (error == null) groupRepository.categorizeLater()
     }
 
-    // why: the description and tags only feed group rules; failing to get them must not fail the subscribe, and the avatar sweep retries
+    // why: user-triggered (a subscribe); the description and tags only feed group rules; failing to get them must not fail the subscribe, and the avatar sweep retries
     private suspend fun fetchDetails(rt: ExtensionRuntime, source: String, creatorId: String) {
-        try {
-            db.storeDetails(clock, source, creatorId, rt.creator(creatorId))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            return
-        }
+        runCatchingExceptions { db.storeDetails(clock, source, creatorId, rt.creator(creatorId)) }
     }
 
     override suspend fun remove(source: String, creatorId: String) {

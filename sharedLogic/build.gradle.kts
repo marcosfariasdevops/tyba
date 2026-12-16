@@ -81,6 +81,8 @@ androidHostTestOnJvmVariants(
         libs.okhttp.asProvider().get().module.toString(),
     ),
 )
+// why: the kotest property tests and the other commonTest classes run on JUnit 5 in both test tasks
+androidHostTestOnJUnitPlatform()
 
 extensions.configure<KoverProjectExtension> {
     // why: the coverage floor uses the JVM run of commonTest; the Android compilation runs the same suite as a separate verification

@@ -1,33 +1,54 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.lifecycle.SavedStateHandle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.coreUiModule
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemDialogsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.downloadsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.extensionModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.feedModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListOpening
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.itemDialogsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.libraryModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.mediaLinkModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.mihonModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.playerModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SmartEditorStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderOpen
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.comicReaderModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.remotePlaylistModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import org.koin.core.module.Module
 import org.koin.dsl.module
+import kotlin.reflect.KClass
+
+/**
+ * The types the shared destinations pass to Koin when they make a ViewModel, for the platform modules' Koin checks: the entry's
+ * SavedStateHandle, a pushed page's route, and what the smart playlist editor, the save-to-playlist picker, the comic reader and the channel list open with.
+ */
+// why: one list for the three verify() checks, so the routes stay internal to sharedUI
+val uiParameterTypes: List<KClass<*>> = listOf(
+    SavedStateHandle::class, ChannelRoute::class, SeriesRoute::class, MediaLinkRoute::class, RemotePlaylistRoute::class, TagRoute::class,
+    SmartEditorStart::class, PlayItem::class, ReaderOpen::class, ChannelListOpening::class,
+)
 
 /**
  * The UI's Koin module (ADR 0002): the player's UI state over watch together, the controller, the platform's `PlayerPlatform` and the downloads,

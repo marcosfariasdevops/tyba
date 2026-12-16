@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module
@@ -15,7 +15,6 @@ internal val coreUiModule: Module get() = module {
     factoryOf(::ItemStatusUseCase)
     factory { ItemActions(get(), get(), get(), get(), get()) }
     factoryOf(::LinkTrustUseCase)
-    factoryOf(::AutoloadUseCase)
     factoryOf(::ContentGateUseCase)
     factoryOf(::LayoutDensityUseCase)
     factoryOf(::InstalledSourcesUseCase)
@@ -30,6 +29,6 @@ internal val coreUiModule: Module get() = module {
         val calls = get<SourceCalls>()
         CachedVariantsFetcher { source, itemId -> calls.cachedVariants(source, itemId) }
     }
-    // why: one instance keeps the session's title language picks across detail pages (ADR 0025); nothing persists them
+    // why: one instance keeps the session's title language picks across detail pages (ADR 0026); nothing persists them
     single { TitleLanguagesUseCase(get(), get()) }
 }

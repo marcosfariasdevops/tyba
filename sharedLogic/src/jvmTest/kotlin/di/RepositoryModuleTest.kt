@@ -5,12 +5,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDatabaseModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import okio.Path.Companion.toOkioPath
@@ -27,11 +37,16 @@ class RepositoryModuleTest {
         val koin = koinApplication {
             modules(
                 sharedLogicModules +
+                    desktopDatabaseModule +
                     module {
                         single(DatabaseFile) { dir.resolve("tyba.db").toOkioPath() }
                         single(CacheDir) { dir.resolve("cache").toOkioPath() }
                         single(BooksDir) { dir.resolve("books").toOkioPath() }
                         single { SyncHost() }
+                        single<SyncSockets> { JsseSyncSockets() }
+                        single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
+                        single<NetworkEngine.Factory> { OkHttpNetworkEngine }
+                        single<LoopbackProxies> { SocketLoopbackProxies(get()) }
                     },
             )
         }.koin
