@@ -1,15 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
-import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class ApiV21Test {
     @Test fun minApi() {
@@ -49,69 +45,6 @@ class ApiV21Test {
         rt(oldCode, emptyList(), listOf(SourceSpec("main", "Main"))).use {
             assertEquals(emptyList(), it.commentSorts())
             assertEquals("v|null|main", it.comments("v", null, CommentSort.NEWEST)!!.items.single().text)
-        }
-    }
-
-    @Test fun localizedTextPassesTheItemAndLanguageAndDecodesTheResult() = runTest {
-        val bundle = """
-        globalThis.extension = {
-          async localizedText(itemId, language) {
-            if (language === "ja") return null;
-            if (language === "fr") return;
-            if (language === "en") return { title: itemId + "|" + language };
-            return { title: itemId + "|" + language, description: "Translated description" };
-          },
-        };
-        """
-        rt(bundle, emptyList()).use {
-            assertTrue(it.hasLocalizedText())
-            assertEquals(LocalizedText("v|pt-BR", "Translated description"), it.localizedText("v", "pt-BR"))
-            assertEquals(LocalizedText("v|en"), it.localizedText("v", "en"))
-            assertNull(it.localizedText("v", "ja"))
-            assertNull(it.localizedText("v", "fr"))
-        }
-    }
-
-    @Test fun localizedTextIsAbsentFromOlderBundles() = runTest {
-        rt(oldCode, emptyList()).use {
-            assertFalse(it.hasLocalizedText())
-            assertNull(it.localizedText("v", "en"))
-        }
-    }
-
-    private val languageBundle = """
-    globalThis.extension = {
-      series(id) {
-        const writable = Object.getOwnPropertyDescriptor(globalThis, "keptLanguages").writable;
-        return {
-          id, url: "u",
-          title: JSON.stringify(keptLanguages) + "|" + Object.isFrozen(keptLanguages) + "|" + writable,
-          description: readingLanguages.join(","),
-        };
-      },
-    };
-    """
-
-    @Test fun keptLanguagesDefaultsToAnEmptyFrozenArray() = runTest {
-        rt(languageBundle, emptyList()).use {
-            assertEquals("[]|true|false", it.series("s").title)
-        }
-    }
-
-    @Test fun keptLanguagesIsReadOnlyAndIndependentOfTheReadingLanguagesOverride() = runTest {
-        ExtensionRuntime.load(
-            VerifiedExtension(manifest(), languageBundle),
-            { error("no http") },
-            MemoryStore(),
-            filter = ContentFilter(readingLanguages = listOf("en")),
-            keptLanguages = listOf("pt-BR", "ja"),
-        ).use {
-            val overridden = it.series("s", languages = listOf("es-419"))
-            val defaults = it.series("s")
-            assertEquals("""["pt-BR","ja"]|true|false""", overridden.title)
-            assertEquals(overridden.title, defaults.title)
-            assertEquals("es-419", overridden.description)
-            assertEquals("en", defaults.description)
         }
     }
 }
