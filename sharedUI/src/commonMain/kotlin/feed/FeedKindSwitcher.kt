@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_automatic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_comics
@@ -65,30 +66,34 @@ internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, compact: Bo
             // why: on a compact width the labelled button takes the width its label needs and the icon-only ones share the rest, so the label
             // is never cut; from medium every button shares the width alike
             val width = if (compact && on) Modifier else Modifier.weight(1f)
+            val fill = if (compact && on) Modifier else Modifier.fillMaxWidth()
             // why: one radio button per kind, so the group reads as a single choice and each icon-only button still says its name
-            ToggleButton(
-                on,
-                { onPick(k) },
-                width.clearAndSetSemantics {
-                    role = Role.RadioButton
-                    selected = on
-                    contentDescription = label
-                    onClick {
-                        onPick(k)
-                        true
+            // why: a compact icon-only button names itself in a tooltip, as the media buttons do; the weight sits on the tooltip box, the Row's child
+            Tip(label, show = compact && !on, modifier = width) {
+                ToggleButton(
+                    on,
+                    { onPick(k) },
+                    fill.clearAndSetSemantics {
+                        role = Role.RadioButton
+                        selected = on
+                        contentDescription = label
+                        onClick {
+                            onPick(k)
+                            true
+                        }
+                    },
+                    shapes = when {
+                        kinds.size == 1 -> ToggleButtonDefaults.shapes()
+                        i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        i == kinds.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+                ) {
+                    Icon(k.icon, null, Modifier.size(ButtonDefaults.IconSize))
+                    if (!compact || on) {
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                },
-                shapes = when {
-                    kinds.size == 1 -> ToggleButtonDefaults.shapes()
-                    i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    i == kinds.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-            ) {
-                Icon(k.icon, null, Modifier.size(ButtonDefaults.IconSize))
-                if (!compact || on) {
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

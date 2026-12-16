@@ -122,6 +122,9 @@ internal data class FeedUiState(
     /** The picked kind; one the offer no longer holds reads as [FeedKind.AUTOMATIC]. */
     val kind: FeedKind = FeedKind.AUTOMATIC,
 ) {
+    /** Whether a pick narrows the list; a type feed hides the saved type picks, so they do not count while it shows. */
+    val narrowed: Boolean get() = (if (kind.types.isEmpty()) selection else selection.copy(types = emptySet())) != FeedFilter()
+
     /** The selection within [choices], with its chips and toggles. */
     val scope: LibraryScope get() = selection.within(choices)
 }
@@ -162,10 +165,11 @@ internal class FeedViewModel(
     private val pager = handle.get<Int>(LIMIT)?.let { feed.pager(viewModelScope, it) } ?: feed.pager(viewModelScope)
 
     // why: the offer and the pick are read together, so a kind the feed no longer holds falls back to Automatic without overwriting the pref
+    // why: it starts from the stored kind, read from the rows prefState keeps loaded, so a Feed saved on Videos filters its first page and does not open unfiltered for a frame
     private val feedKinds = combine(prefs.pref(FeedKindPref), feed.followedTypes()) { saved, followed ->
         val kinds = offeredKinds(followed)
         FeedKinds(kinds, saved.takeIf { it in kinds } ?: FeedKind.AUTOMATIC)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, FeedKinds(emptyList(), FeedKind.AUTOMATIC))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, FeedKinds(emptyList(), prefs.prefState(FeedKindPref).value))
 
     init {
         pager.setFilter(narrowed(selection.value), query.trim())
@@ -216,7 +220,7 @@ internal class FeedViewModel(
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
-        FeedUiState(selection = selection.value, hideWatched = hidden.value, density = density.value, statuses = status.statusesNow()),
+        FeedUiState(selection = selection.value, hideWatched = hidden.value, density = density.value, statuses = status.statusesNow(), kind = feedKinds.value.kind),
     )
 
     /** What the item menu does on a feed item (docs/ui.md). */

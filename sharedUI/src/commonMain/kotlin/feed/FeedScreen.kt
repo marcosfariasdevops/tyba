@@ -332,7 +332,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 val current = items
                 val layout = gridLayout(density, width)
                 val feedList = StoredList.Feed(filter.selection, state.limit, searched)
-                when (feedView(current, subs, filter.narrowed || searched.isNotEmpty(), state.hideWatched)) {
+                when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
                     FeedView.LOADING ->
                         MediaGrid(layout, margin = margin) { loadingSkeletons(layout) }
 
