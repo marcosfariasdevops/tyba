@@ -1,14 +1,20 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -190,5 +196,36 @@ class FeedComicsTest : UiTest() {
         waitForIdle()
         onAllNodes(openLabelHas("Open Secret Work")).assertCountEquals(1)
         onNodeWithContentDescription("Continue from volume 1, chapter 4").assertExists()
+    }
+
+    private fun work(key: String, name: String, number: Double) = ComicWork(
+        SubKey("rss", key),
+        name,
+        null,
+        2,
+        1,
+        FeedItem("rss", "c$key", key, "Creator", ContentType.COMIC, "Chapter $number", "c$key", publishedAtMillis = 1, fetchedAtMillis = 1, entry = EntryRef(key, name, section = 1, number = number)),
+    )
+
+    // why: bounds helpers for the two cards in one row: only the long name wraps, yet both titles reserve two lines (#1164)
+    private fun ComposeUiTest.workBounds(tag: String) = onNodeWithTag(tag).getBoundsInRoot()
+    private fun ComposeUiTest.continueBounds() = onAllNodesWithContentDescription("Continue from volume 1, chapter 4").fetchSemanticsNodes().map { it.boundsInRoot }
+
+    @Test fun twoWorkCardsInARowLineUpWhenOnlyOneTitleWraps() = runComposeUiTest(800, 900) {
+        setContent {
+            TestHost(seeded()) {
+                Row(Modifier.fillMaxWidth()) {
+                    ComicWorkCard(work("w1", "Short", 4.0), {}, {}, Modifier.weight(1f))
+                    ComicWorkCard(work("w2", "A comic work whose name is deliberately long enough to wrap onto a second line of this card", 4.0), {}, {}, Modifier.weight(1f))
+                }
+            }
+        }
+        waitForIdle()
+        val short = workBounds("comic-work-rss/w1")
+        val long = workBounds("comic-work-rss/w2")
+        assertEquals((short.bottom - short.top).value, (long.bottom - long.top).value, 1f)
+        val buttons = continueBounds()
+        assertEquals(2, buttons.size)
+        assertEquals(buttons[0].bottom, buttons[1].bottom, 1f)
     }
 }
