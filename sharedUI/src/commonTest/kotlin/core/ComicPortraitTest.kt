@@ -1,8 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
@@ -116,4 +119,33 @@ class ComicPortraitTest : UiTest() {
 
     // why: the history loads after the first frame, which shows skeletons
     private fun ComposeUiTest.awaitHistoryCards() = waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun card(title: String, id: String) = PlayItem("test", id, ContentType.COMIC, title, "https://x/$id")
+
+    // why: the short title fits one line and the long one wraps, so the two-line reserve shows in the cards' bounds (#1164)
+    private fun ComposeUiTest.titleCards(portrait: Boolean) {
+        setContent {
+            TestHost(testGraph()) {
+                Row(Modifier.fillMaxWidth()) {
+                    MediaCard(MediaItemUi(card("Short", "s")), NoMenu, {}, Modifier.weight(1f).testTag("card-short"), portrait = portrait)
+                    MediaCard(MediaItemUi(card("A title that is long enough to wrap onto a second line of this card when two of them sit side by side in the row", "l")), NoMenu, {}, Modifier.weight(1f).testTag("card-long"), portrait = portrait)
+                }
+            }
+        }
+        waitForIdle()
+    }
+
+    @Test fun portraitCardsWithShortAndLongTitlesEndAtTheSameHeight() = runComposeUiTest(800, 900) {
+        titleCards(portrait = true)
+        val short = onNodeWithTag("card-short").getBoundsInRoot()
+        val long = onNodeWithTag("card-long").getBoundsInRoot()
+        assertEquals((short.bottom - short.top).value, (long.bottom - long.top).value, 1f)
+    }
+
+    @Test fun landscapeCardWithAShortTitleIsShorterThanOneWithALongTitle() = runComposeUiTest(800, 900) {
+        titleCards(portrait = false)
+        val short = onNodeWithTag("card-short").getBoundsInRoot()
+        val long = onNodeWithTag("card-long").getBoundsInRoot()
+        assertTrue((short.bottom - short.top).value < (long.bottom - long.top).value, "a short landscape title leaves its card shorter")
+    }
 }
