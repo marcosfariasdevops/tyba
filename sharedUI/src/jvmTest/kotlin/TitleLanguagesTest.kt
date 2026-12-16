@@ -4,8 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -144,6 +145,7 @@ class TitleLanguagesTest {
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Translated").fetchSemanticsNodes().isNotEmpty() }
         // why: the button beside the chip opens the picker directly and the picked language shows its loading state
         onNodeWithTag("title-language-menu").performClick()
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-fr").assertExists() }.isSuccess }
         onNodeWithTag("language-fr").performClick()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("title-language-loading", useUnmergedTree = true).assertExists() }.isSuccess }
@@ -165,6 +167,7 @@ class TitleLanguagesTest {
         setContent { Show(graph, useCase, base, d, listOf("ja", "en")) }
         waitForIdle()
         onNodeWithTag("title-language-menu").performClick()
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-fr").assertExists() }.isSuccess }
         onNodeWithTag("language-de").assertExists()
         onNodeWithTag("language-fr").performClick()
@@ -181,10 +184,12 @@ class TitleLanguagesTest {
         setContent { Show(graph, useCase, base, d, emptyList()) }
         waitForIdle()
         onNodeWithTag("title-language-menu").performClick()
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-br").assertExists() }.isSuccess }
         onNodeWithTag("language-pt-br").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("BR title").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("title-language-menu").performClick()
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-pt").assertExists() }.isSuccess }
         val key = titleLanguageKey("s", "v")
         onNodeWithTag("language-pt-pt").performClick()
@@ -205,6 +210,7 @@ class TitleLanguagesTest {
         setContent { Show(graph, useCase, base, d, emptyList()) }
         waitForIdle()
         onNodeWithTag("title-language-menu").performClick()
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { runCatching { onNodeWithTag("language-pt-pt").assertExists() }.isSuccess }
         onNodeWithTag("language-pt-pt").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Portugal title").fetchSemanticsNodes().isNotEmpty() }
@@ -223,9 +229,11 @@ class TitleLanguagesTest {
             TestHost(graph, desktop = true) {
                 val useCase = LocalTitleLanguages.current
                 var menu by remember { mutableStateOf(false) }
-                LaunchedEffect(useCase) {
-                    useCase?.choices("s", base, Detail(base, description = "Translated description", originalDescription = "Original description"), emptyList())
-                    menu = true
+                key(useCase) {
+                    SideEffect {
+                        useCase?.choices("s", base, Detail(base, description = "Translated description", originalDescription = "Original description"), emptyList())
+                        menu = true
+                    }
                 }
                 val events = remember { testItemActions(graph).menuEvents() }
                 Column {
@@ -235,6 +243,7 @@ class TitleLanguagesTest {
                 }
             }
         }
+        waitForIdle()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Show original").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Show original").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Original").fetchSemanticsNodes().isNotEmpty() }
