@@ -151,6 +151,17 @@ for draft in true false; do
     expect "a milestone with open issues (draft $draft) is not merged" ! gh_called 'pr merge*'
     expect "a milestone with open issues (draft $draft) names how many are open" has "$err" "2 open issues"
 done
+# A milestone that cannot be read (gh fails, or answers without a count) is not merged either
+for case in "1|true" "0|echo '{}'"; do
+    new_repo
+    gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false milestone/3-kmp head "$approve" head)")"
+    gh_rule "${case%%|*}" 'api repos/{owner}/{repo}/milestones/3' "${case#*|}"
+    gh_rule 0 'pr merge *' "true"
+    err=$(sh "$finish" 9 2>&1 > /dev/null) && code=0 || code=$?
+    expect "an unreadable milestone (gh exits ${case%%|*}) exits 1" [ "$code" = 1 ]
+    expect "an unreadable milestone (gh exits ${case%%|*}) is not merged" ! gh_called 'pr merge*'
+    expect "an unreadable milestone (gh exits ${case%%|*}) says so" has "$err" "could not read milestone 3"
+done
 new_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false milestone/3-kmp head "$approve" head)")"
 gh_rule 0 'api repos/{owner}/{repo}/milestones/3' "echo '{\"open_issues\":0}'"

@@ -68,6 +68,7 @@ gh_rule 0 'pr create *' "echo https://github.com/o/r/pull/54"
 err=$(sh "$pr" --body-file "$tmp/body.md" 2>&1 > /dev/null) && code=0 || code=$?
 expect "a milestone without a branch exits 1" [ "$code" = 1 ]
 expect "a milestone without a branch opens no pull request" ! gh_called 'pr create*'
+expect "a milestone without a branch pushes nothing" ! git ls-remote --exit-code --heads origin refs/heads/feat/26-n
 expect "a milestone without a branch names the command that makes it" has "$err" "scripts/dev/milestone.sh start 4"
 
 # No body for a new pull request, or a branch with no issue number: nothing is pushed

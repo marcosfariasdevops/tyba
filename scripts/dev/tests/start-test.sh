@@ -82,11 +82,19 @@ expect "a milestone's issue exits 0" [ "$code" = 0 ]
 expect "a milestone's issue starts at its integration branch" [ "$(git -C "$out" rev-parse HEAD 2> /dev/null)" = "$(git rev-parse origin/milestone/10-kmp-conventions)" ]
 # Every milestone has an integration branch (#1199): the first issue of one without it makes the branch, then starts from it
 gh_rule 0 'api repos/{owner}/{repo}/milestones/1' "echo '{\"title\":\"Feed polish\",\"state\":\"open\"}'"
-out=$(sh "$start" 22 2> /dev/null) && code=0 || code=$?
+out=$(sh "$start" 22 2> "$tmp/err") && code=0 || code=$?
 expect "a milestone with no branch of its own exits 0" [ "$code" = 0 ]
+expect "its issue is said to start from the new integration branch" has "$(cat "$tmp/err")" "from origin/milestone/1-feed-polish"
 expect "a milestone with no branch of its own gets one from origin/dev" [ "$(git ls-remote --heads origin refs/heads/milestone/1-feed-polish | cut -f1)" = "$(git rev-parse origin/dev)" ]
 expect "its issue starts at the new integration branch" [ "$(git -C "$out" rev-parse HEAD 2> /dev/null)" = "$(git rev-parse origin/dev)" ]
 expect "the new integration branch is fetched" git rev-parse -q --verify refs/remotes/origin/milestone/1-feed-polish
+# A milestone whose branch cannot be made (a closed one) starts nothing
+gh_rule 0 'issue view 23 *' "echo '{\"title\":\"feat: in a closed milestone\",\"state\":\"OPEN\",\"milestone\":{\"number\":2}}'"
+gh_rule 0 'api repos/{owner}/{repo}/milestones/2' "echo '{\"title\":\"Done\",\"state\":\"closed\"}'"
+sh "$start" 23 > /dev/null 2>&1 && code=0 || code=$?
+expect "a milestone whose branch cannot be made exits 1" [ "$code" = 1 ]
+expect "a milestone whose branch cannot be made gets no work branch" ! git show-ref --verify --quiet refs/heads/feat/23-closed-milestone
+expect "a milestone whose branch cannot be made gets no worktree" [ ! -d "$tmp/repo.worktrees/feat-23-closed-milestone" ]
 
 # A closed issue, or a title that is not Conventional Commits, starts nothing
 new_repo
