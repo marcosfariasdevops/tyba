@@ -7,13 +7,16 @@ import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncLogEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -302,7 +305,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     continue
                 }
                 val cols = columns(this, ch.table)
-                val pk = runCatching { normalizedPk(this, cols, ch.pk) }.getOrNull()
+                // why: a key a peer wrote that this build cannot read rejects the row; whatever the read throws on it is that row's failure, so it does not end the batch or the session before its cursor moves; a cancellation is not caught
+                val pk = runCatchingContained { normalizedPk(this, cols, ch.pk) }.getOrNull()
                 if (pk == null) {
                     rejected++
                     continue
@@ -336,7 +340,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                         continue
                     }
                     // why: a row that breaks a unique index other than the key (or a NOT NULL) is skipped, not fatal to the batch
-                    val wrote = runCatching {
+                    val wrote = runCatchingContained {
                         usePrepared(upsertSql(ch.table, cols, present)) { st ->
                             st.bindText(1, ch.row ?: "{}")
                             st.step()
@@ -472,7 +476,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     private suspend fun accepts(c: PooledConnection, ch: Change, pk: String): Boolean {
         val key = Json.parseToJsonElement(pk).jsonArray
         return when (ch.table) {
-            "settings" -> !key[0].jsonPrimitive.content.startsWith(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX)
+            "settings" -> !key[0].jsonPrimitive.content.startsWith(io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX)
 
             "repos" -> {
                 val url = key[0].jsonPrimitive.content

@@ -8,7 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalMedia
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

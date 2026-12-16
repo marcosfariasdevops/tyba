@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchGuest
 import kotlin.test.Test
@@ -10,7 +11,7 @@ import kotlin.test.assertSame
 class WatchNotificationTargetTest {
     @Test
     fun actionMustBelongToTheActiveSession() {
-        val guest = WatchGuest()
+        val guest = WatchGuest(JsseSyncSockets())
         val session = ActiveWatch.Guesting(guest)
         val target = WatchNotificationTarget(session)
         val replacement = ActiveWatch.Guesting(guest)

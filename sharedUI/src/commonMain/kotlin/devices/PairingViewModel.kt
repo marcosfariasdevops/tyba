@@ -2,12 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.CheckState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ConnectionCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Found
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
 import kotlinx.coroutines.CoroutineScope

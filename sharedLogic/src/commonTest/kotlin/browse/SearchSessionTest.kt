@@ -2,14 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.browse
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.RoomBrowseRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_CACHE_TTL_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchCache
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSession
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow

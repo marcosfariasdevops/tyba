@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceOnly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.deviceOnly
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest

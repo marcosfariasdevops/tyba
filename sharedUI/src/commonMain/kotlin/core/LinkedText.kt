@@ -54,13 +54,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkClaim
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolution
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.linkDomain
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkClaim
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolution
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkDomain
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.URL_PATTERN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
@@ -80,7 +81,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_playlist
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -224,16 +224,15 @@ internal fun LinkedText(
         resolving = url
         scope.launch {
             try {
-                when (val r = links.resolve(url, context)) {
-                    is LinkResolution.Claimed -> openClaim(r.claim, url)
-                    is LinkResolution.Failed -> notices.show(r.error, browser) { openOutside(url) }
-                    LinkResolution.Unclaimed -> if (links.isTrusted(url)) openOutside(url) else confirming = url
+                runCatchingExceptions {
+                    when (val r = links.resolve(url, context)) {
+                        is LinkResolution.Claimed -> openClaim(r.claim, url)
+                        is LinkResolution.Failed -> notices.show(r.error, browser) { openOutside(url) }
+                        LinkResolution.Unclaimed -> if (links.isTrusted(url)) openOutside(url) else confirming = url
+                    }
+                }.onFailure { e ->
+                    notices.show(e.errorText(), browser) { openOutside(url) }
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                notices.show(e.errorText(), browser) { openOutside(url) }
             } finally {
                 resolving = null
             }
@@ -246,16 +245,15 @@ internal fun LinkedText(
         resolving = handle
         scope.launch {
             try {
-                when (val r = links.resolveHandle(handle, context)) {
-                    is LinkResolution.Claimed -> openClaim(r.claim, handle)
-                    is LinkResolution.Failed -> notices.show(r.error)
-                    LinkResolution.Unclaimed -> shell.nav.openBrowseResults(BrowseResultsRoute(sourceKey(source, context.sourceId), handle))
+                runCatchingExceptions {
+                    when (val r = links.resolveHandle(handle, context)) {
+                        is LinkResolution.Claimed -> openClaim(r.claim, handle)
+                        is LinkResolution.Failed -> notices.show(r.error)
+                        LinkResolution.Unclaimed -> shell.nav.openBrowseResults(BrowseResultsRoute(sourceKey(source, context.sourceId), handle))
+                    }
+                }.onFailure { e ->
+                    notices.show(e.errorText())
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                notices.show(e.errorText())
             } finally {
                 resolving = null
             }

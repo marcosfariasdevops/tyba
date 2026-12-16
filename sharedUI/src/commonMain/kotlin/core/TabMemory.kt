@@ -3,10 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -46,16 +47,16 @@ internal class TabMemory(private val scope: CoroutineScope) {
 /** The memory of the destination being composed; null outside the app's tabs (a pushed page, a test of one screen), where nothing is kept. */
 internal val LocalTabMemory = staticCompositionLocalOf<TabMemory?> { null }
 
-/** One [TabMemory] per top-level route, for as long as the app runs. */
+/** One [TabMemory] per top-level place, for as long as the app runs. */
 internal class TabMemories(private val scope: CoroutineScope) {
-    private val tabs = HashMap<String, TabMemory>()
+    private val tabs = HashMap<NavKey, TabMemory>()
 
-    fun of(route: String): TabMemory = tabs.getOrPut(route) { TabMemory(scope) }
+    fun of(place: NavKey): TabMemory = tabs.getOrPut(place) { TabMemory(scope) }
 }
 
-/** [content] of the top-level [route], with that tab's memory. */
+/** [content] of the top-level [place], with that tab's memory. */
 @Composable
-internal fun Tab(memories: TabMemories, route: String, content: @Composable () -> Unit) = CompositionLocalProvider(LocalTabMemory provides memories.of(route), content)
+internal fun Tab(memories: TabMemories, place: NavKey, content: @Composable () -> Unit) = CompositionLocalProvider(LocalTabMemory provides memories.of(place), content)
 
 /** The current tab's memory, or one that lasts as long as this composition where there is no tab. */
 @Composable
@@ -69,5 +70,5 @@ internal fun rememberTabMemory(): TabMemory {
 @Composable
 internal fun <T> rememberRetained(slot: String, params: Any? = null, initial: T, flow: () -> Flow<T>): State<T> {
     val memory = rememberTabMemory()
-    return remember(memory, slot, params) { memory.state(slot, params, initial, flow) }.collectAsState()
+    return remember(memory, slot, params) { memory.state(slot, params, initial, flow) }.collectAsStateWithLifecycle()
 }

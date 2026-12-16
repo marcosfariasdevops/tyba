@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf

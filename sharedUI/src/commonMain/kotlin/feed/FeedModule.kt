@@ -4,9 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.acceptArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.archiveOfferShown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.declineArchiveOffer
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -32,5 +32,5 @@ val feedModule: Module = module {
         val titles = get<TitlesReload>()
         TitlesOnScreen { titles.onScreen(it) }
     }
-    viewModel { FeedViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock), get()) }
+    viewModel { FeedViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock), get()) }
 }

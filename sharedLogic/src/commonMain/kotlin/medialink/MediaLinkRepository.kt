@@ -7,58 +7,37 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DismissedLinksPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Fetched
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUGGEST_ITEMS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.candidate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installOrder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkRows
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nameCandidates
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.page
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rememberUrlId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.row
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesCandidates
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesSuggestion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceOrder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.suggestion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.withCachedSeriesRating
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.withEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -271,36 +250,19 @@ internal class RoomMediaLinkRepository(
                     combine(series.map { (key, type) -> seriesRepository.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
                 }
             }
-        combine(link, mediaLinkUploads(id), fetched, channelRepository.distractions(), sourceOrder(), continues) { args ->
-            @Suppress("UNCHECKED_CAST")
-            val view = args[0] as MediaLinkView?
-
-            @Suppress("UNCHECKED_CAST")
-            val uploads = args[1] as List<FeedItem>
-
-            @Suppress("UNCHECKED_CAST")
-            val got = args[2] as Map<MemberKey, Fetched>
-            val d = args[3] as Distractions
-
-            @Suppress("UNCHECKED_CAST")
-            val order = args[4] as List<String>
-
-            @Suppress("UNCHECKED_CAST")
-            val next = args[5] as List<MemberContinue>
-            view?.let { page(it, uploads, got, d, order, next) }
-        }.distinctUntilChanged().collect { send(it) }
+        // why: combine takes at most five typed flows, so the six are joined in two typed triples, with no cast from an Array<Any?>
+        val shown = combine(link, mediaLinkUploads(id), fetched, ::Triple)
+        val around = combine(channelRepository.distractions(), sourceOrder(), continues, ::Triple)
+        combine(shown, around) { (view, uploads, got), (d, order, next) -> view?.let { page(it, uploads, got, d, order, next) } }.distinctUntilChanged().collect { send(it) }
     }
 
     /** An unfollowed member's first page: a channel's first uploads page, a series' latest section's first page; never throws. */
-    private suspend fun fetchUnfollowed(member: MediaLinkMember): Fetched = try {
+    private suspend fun fetchUnfollowed(member: MediaLinkMember): Fetched = runCatchingExceptions {
         when (member.kind) {
             SubscriptionKind.CHANNEL -> fetchChannel(member)
             SubscriptionKind.SERIES -> fetchSeries(member)
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: the failure is reported, never fatal here; CancellationException is rethrown above
+    }.getOrElse { e ->
         Fetched(emptyList(), e.errorText())
     }
 

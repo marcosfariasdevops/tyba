@@ -31,7 +31,7 @@ dependencies {
     testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
-    // why: DesktopModuleTest names the HttpClient's engine, which the core module's client takes from appHttpClient
+    // why: DesktopModuleTest names the HttpClient's engine, which the core module's client takes from AppNetwork.httpClient
     testImplementation(libs.ktor.client.core)
     testImplementation(libs.koin.compose)
     // why: UiShots (:desktopApp:shots) renders the real App offscreen with an in-memory Room library
@@ -39,7 +39,7 @@ dependencies {
     testImplementation(libs.room.runtime)
     testImplementation(libs.coroutines.test)
     // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
-    testImplementation(libs.navigation.compose)
+    testImplementation(libs.lifecycle.runtime.compose)
     testImplementation(libs.sqlite.bundled)
     // why: a journey's heap step reads the size of the app's image memory cache
     testImplementation(libs.coil.compose)

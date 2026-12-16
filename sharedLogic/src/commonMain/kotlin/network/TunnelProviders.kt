@@ -1,12 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.get
@@ -114,6 +116,8 @@ public class TunnelProviders(
     private val http: HttpClient,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
+    /** [AppNetwork.outsideTunnelHttp], for adding a provider and its first server list (ADR 0009). */
+    private val outside: HttpClient,
 ) {
     private suspend fun storeProvider(account: ProviderAccount, servers: List<ProviderServer>) {
         prefs.set(TunnelRelaysPref, ProviderRelays(clock(), servers))
@@ -124,7 +128,7 @@ public class TunnelProviders(
     }
 
     /** Registers this device on a Mullvad account and stores it with the relay list, replacing any stored account. */
-    public suspend fun addMullvad(accountNumber: String, outside: HttpClient = outsideTunnelHttp): ProviderAdd {
+    public suspend fun addMullvad(accountNumber: String, outside: HttpClient = this.outside): ProviderAdd {
         val number = normalizeMullvadAccount(accountNumber) ?: return ProviderAdd.Failed(ProviderFailure.BAD_ACCOUNT_NUMBER)
         if (prefs.prefValue(TunnelProviderPref) != null) remove(outside)
         val api = MullvadApi(outside)
@@ -142,13 +146,12 @@ public class TunnelProviders(
         } catch (e: IOException) {
             return ProviderAdd.Failed(ProviderFailure.NETWORK, e.message)
         }
-        val servers = try {
+        val servers = runCatchingExceptions {
             fetchProviderServers(outside, ProviderKind.MULLVAD, clock())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        }.getOrElse { e ->
             // why: the device was registered a moment ago; leaving it would use up one of the account's device slots
-            runCatching { api.removeDevice(api.token(account.accountNumber), account.deviceId) }
+            // why: user-triggered; the rollback is best effort, so a failure of its own is dropped, but a cancellation is not caught
+            runCatchingContained { api.removeDevice(api.token(account.accountNumber), account.deviceId) }
             return e.listFailure()
         }
         storeProvider(account, servers)
@@ -156,19 +159,16 @@ public class TunnelProviders(
     }
 
     /** Stores the Windscribe account in [text] (a WireGuard config with a preshared key) with the relay list, replacing any stored account. */
-    public suspend fun addWindscribe(text: String, outside: HttpClient = outsideTunnelHttp): ProviderAdd {
+    public suspend fun addWindscribe(text: String, outside: HttpClient = this.outside): ProviderAdd {
         val account = when (val r = parseWindscribeConfig(text)) {
             is WindscribeImport.Ok -> r.account
             is WindscribeImport.Invalid -> return ProviderAdd.Failed(ProviderFailure.BAD_CONFIG, problem = r.problem)
             WindscribeImport.NoPresharedKey -> return ProviderAdd.Failed(ProviderFailure.NO_PRESHARED_KEY)
         }
         if (prefs.prefValue(TunnelProviderPref) != null) remove(outside)
-        val servers = try {
+        val servers = runCatchingExceptions {
             fetchProviderServers(outside, ProviderKind.WINDSCRIBE, clock())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+        }.getOrElse { e ->
             return e.listFailure()
         }
         storeProvider(account, servers)
@@ -176,18 +176,15 @@ public class TunnelProviders(
     }
 
     /** Removes the stored account; a Mullvad device is deleted on the account first. Returns whether that worked; the local removal always happens. */
-    public suspend fun remove(outside: HttpClient = outsideTunnelHttp): Boolean {
+    public suspend fun remove(outside: HttpClient = this.outside): Boolean {
         val account = prefs.prefValue(TunnelProviderPref)
         val remote = if (account is MullvadAccount) {
-            try {
+            // why: user-triggered; the account's own server is asked to forget the device, and whatever it or the network throws means it was not deleted, which the caller reports
+            runCatchingExceptions {
                 val api = MullvadApi(outside)
                 api.removeDevice(api.token(account.accountNumber), account.deviceId)
                 true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (ignored: Exception) {
-                false
-            }
+            }.getOrDefault(false)
         } else {
             true
         }
@@ -207,13 +204,8 @@ public class TunnelProviders(
         if (account == null) return false
         val age = clock() - prefs.prefValue(TunnelRelaysPref).fetchedAtMillis
         if (!force && age < RELAY_REFRESH_MILLIS) return false
-        val servers = try {
-            fetchProviderServers(http, account.kind, clock())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            return false
-        }
+        // why: a one-off refresh at tunnel start-up; a provider that cannot answer keeps the list it has
+        val servers = runCatchingExceptions { fetchProviderServers(http, account.kind, clock()) }.getOrElse { return false }
         storeRelays(servers)
         return true
     }

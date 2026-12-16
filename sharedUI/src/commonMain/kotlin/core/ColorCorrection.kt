@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionIntensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionType
 import kotlin.math.pow
 
 private val Identity = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)

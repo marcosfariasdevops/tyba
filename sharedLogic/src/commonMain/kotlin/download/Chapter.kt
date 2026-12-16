@@ -24,11 +24,7 @@ internal fun chapterTempDir(location: Path, base: String): Path = location / "$b
 
 internal fun Path.isChapterDir(): Boolean = isDirectory() && (this / CHAPTER_INDEX).isFile()
 
-internal fun readChapterIndex(dir: Path): ChapterIndex? = try {
-    indexJson.decodeFromString(ChapterIndex.serializer(), (dir / CHAPTER_INDEX).readText())
-} catch (ignored: Exception) {
-    null
-}
+internal fun readChapterIndex(dir: Path): ChapterIndex? = readStoredOrNull { indexJson.decodeFromString(ChapterIndex.serializer(), (dir / CHAPTER_INDEX).readText()) }
 
 // why: zero-padded names sort in reading order; the extension comes from the URL when it is an image one, else `img`
 internal fun pageFileName(index: Int, count: Int, url: String): String {

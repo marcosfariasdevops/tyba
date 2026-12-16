@@ -4,10 +4,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
@@ -22,6 +25,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ApiV39Test {
+    // why: the fake backends never connect through the proxy, so no socket is opened for it
+    private val proxies = WebViewProxies(AppNetwork { FakeNetworkEngine() }, FakeLoopbackProxies())
+
     private fun webViewManifest(webViewUrl: String? = null) = manifest().copy(
         capabilities = setOf(Capability.SEARCH, Capability.WEBVIEW),
         webViewUrl = webViewUrl,
@@ -45,7 +51,7 @@ class ApiV39Test {
         ExtensionRuntime.load(VerifiedExtension(manifest(), code), { error("unused") }, MemoryStore()).use { rt ->
             assertEquals("undefined", rt.search("q").items.single().id)
         }
-        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = FakeWebViewBackend()).use { rt ->
+        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = FakeWebViewBackend(), webViewProxies = proxies).use { rt ->
             assertEquals("object", rt.search("q").items.single().id)
         }
     }
@@ -109,6 +115,7 @@ class ApiV39Test {
             MemoryStore(),
             callTimeoutMillis = 5_000L,
             webView = fake,
+            webViewProxies = proxies,
         ).use { rt ->
             val item = rt.search("q").items.single()
             assertEquals("extracted-token|1|https://cdn.example.org/master.m3u8|1|CustomAgent/1.0|0|https://example.org/app", item.id)
@@ -130,7 +137,7 @@ class ApiV39Test {
               },
             };
         """
-        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = fake).use { rt ->
+        ExtensionRuntime.load(VerifiedExtension(webViewManifest(), code), { error("unused") }, MemoryStore(), webView = fake, webViewProxies = proxies).use { rt ->
             for (bad in listOf(
                 "https://evil.org/",
                 "https://evil-example.org/",
@@ -279,11 +286,11 @@ class ApiV39Test {
                   },
                 };
             """.trimIndent()
-            ExtensionRuntime.load(VerifiedExtension(m1, nullOptsCode), { error("unused") }, MemoryStore(), webView = defaultFake).use { rt ->
+            ExtensionRuntime.load(VerifiedExtension(m1, nullOptsCode), { error("unused") }, MemoryStore(), webView = defaultFake, webViewProxies = proxies).use { rt ->
                 val page = rt.search("q")
                 assertEquals("https://example.org/p", page.items.single().id)
             }
-            WebViewProxy(WebViewPolicy(m1.id, listOf("example.org"))).use { proxy ->
+            proxies.open(WebViewPolicy(m1.id, listOf("example.org"))).use { proxy ->
                 val snap = defaultFake.openInteractive(WebViewPolicy(m1.id, listOf("example.org")), proxy, "https://example.org", "T", emptyList(), cacheDir.toOkioPath())
                 assertFalse(snap.cancelled)
             }

@@ -1,41 +1,44 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import androidx.room.Room
+import androidx.room.useReaderConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinksMigration
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PendingProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PinnedThumbnail
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolderMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshLease
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeenDevice
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredThumbnail
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylistId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryGroupId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remotePlaylistId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinksMigration
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PendingProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolderMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RefreshLease
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.builtinPlaylistId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.remotePlaylistId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.SeenDevice
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -45,10 +48,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
-    val schema = Json.parseToJsonElement(File("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase/$version.json").readText())
+    val schema = Json.parseToJsonElement(File("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase/$version.json").readText())
         .jsonObject.getValue("database").jsonObject
     val file = File.createTempFile("tyba-v$version", ".db").also { it.delete() }
     BundledSQLiteDriver().open(file.path).apply {
@@ -531,6 +535,19 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v51To52AddsTextVariantsAndKeepsData() = runBlocking<Unit> {
+        val file = fileAt(51) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        assertEquals(listOf("C"), db.subscriptions().list().map { it.name })
+        val row = TextVariant("a.ext", "v", "pt-BR", "Original", "Descrição", 5)
+        db.textVariants().upsert(row)
+        assertEquals(row, db.textVariants().get("a.ext", "v", "pt-BR"))
+        db.close()
+        file.delete()
+    }
+
     @Test fun v43To44AddsThumbnailVariantsWithAnEmptyDefault() = runBlocking<Unit> {
         val file = fileAt(43) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
@@ -541,5 +558,49 @@ class MigrationTest {
         assertEquals(emptyList(), item.thumbnailVariants)
         db.close()
         file.delete()
+    }
+
+    @Test fun v50To51IndexesFeedItemsBySourceCreatorTypeAndTimesAndKeepsTheRows() = runBlocking<Unit> {
+        val file = fileAt(50) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'VIDEO', 't', 'u', 0)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'j', 'c', 'C', 'MUSIC', 't', 'u', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            assertEquals(listOf("i", "j"), db.feed().observe().first().map { it.itemId }.sorted())
+            val columns = db.useReaderConnection { c ->
+                c.usePrepared("SELECT name FROM pragma_index_info('index_feed_items_source_creatorId_type_publishedAtMillis_fetchedAtMillis') ORDER BY seqno") { st ->
+                    buildList { while (st.step()) add(st.getText(0)) }
+                }
+            }
+            assertEquals(listOf("source", "creatorId", "type", "publishedAtMillis", "fetchedAtMillis"), columns)
+            val old = db.useReaderConnection { c ->
+                c.usePrepared("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'index_feed_items_source_creatorId'") { st ->
+                    buildList { while (st.step()) add(st.getText(0)) }
+                }
+            }
+            assertEquals(emptyList(), old)
+        } finally {
+            db.close()
+            file.delete()
+        }
+    }
+
+    @Test fun v49To50AddsAReleaseKindThatRoundTrips() = runBlocking<Unit> {
+        val file = fileAt(49) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'MUSIC', 't', 'u', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            val item = db.feed().observe().first().single()
+            assertNull(item.releaseKind)
+            db.feed().upsertAll(listOf(item.copy(releaseKind = ReleaseKind.ALBUM)))
+            assertEquals(ReleaseKind.ALBUM, db.feed().observe().first().single().releaseKind)
+        } finally {
+            db.close()
+            file.delete()
+        }
     }
 }

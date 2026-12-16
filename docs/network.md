@@ -4,18 +4,20 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 
 ## One network for the app
 
-- `AppNetwork` holds the app's routing and DNS settings in common code. Ktor callers, including Coil and the extension runtime, use `appHttpClient(route, publicOnlyDns)`. The common `NetworkEngine` interface is implemented by `OkHttpNetworkEngine` in `jvmSharedMain`, with a base client for each route. Media3 uses `AppNetwork.okHttp(relay)` to select the app client or a client configured for the peer relay. The proxy selectors and DNS read the current settings at each new connection, and applying new settings drops idle connections. An open connection, such as a video already playing, keeps its route until the next load.
-- Each app applies the stored settings before its first request: `startAppNetwork` (from the desktop's `Main.kt` and Android's `AndroidStart`) hands `AppNetwork` the `TunnelControl` hooks, starts the tunnel control, applies the stored proxy and DoH (`NetworkPreferences.applyStored`) and then follows their changes (`NetworkPreferences.watch`).
+- `AppNetwork` holds the app's routing and DNS settings in common code; `networkModule` builds one per graph, and callers take it from Koin. Ktor callers, including Coil and the extension runtime, use `AppNetwork.httpClient(route, publicOnlyDns)`. The common `NetworkEngine` interface is implemented by `OkHttpNetworkEngine` in `jvmSharedMain`, with a base client for each route; the platform module binds its `NetworkEngine.Factory`; `TestGraph` binds `OkHttpNetworkEngine` unless a test passes `FakeNetworkEngine`, which records what the network asks of it and opens no socket. Media3 and mpv's playlist fetch use `AppNetwork.okHttp(relay)` to select the app client or a client configured for the peer relay. The proxy selectors and DNS read the current settings at each new connection, and applying new settings drops idle connections. An open connection, such as a video already playing, keeps its route until the next load.
+- Each app applies the stored settings before its first request: `startAppNetwork` (from the desktop's `Main.kt` and Android's `AndroidStart`) hands `AppNetwork` the `TunnelControl` hooks, launches the start-up coroutine that applies the stored proxy and DoH (`NetworkPreferences.applyStored`) and then follows their changes (`NetworkPreferences.watch`), and starts the tunnel control. The caller of `startAppNetwork` does not wait for that coroutine; each connection does (`AppNetwork.awaitStored`: the OkHttp clients' interceptors, the loopback proxies' dials, a relayed tunnel's lookup, and the tunnel before it looks its server up), and fails closed with an `IOException` when the settings cannot be read. Common code never blocks a thread on a coroutine (no `runBlocking` in `commonMain`, a Konsist rule): the tunnel checks and the dials suspend, and only a platform's blocking thread waits for them in its own source set (an OkHttp interceptor, a loopback proxy's connection thread, the desktop's shutdown hook).
 - The extension runtime and chat use `publicOnlyDns`: a public name keeps only its public addresses (the common `publicOnly` filter, [ADR 0004](adr/0004-extension-trust.md)). Address checks run on the common `IpAddress`.
-- Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on (`openLoopbackProxy`: the request handling is common, the sockets are platform). It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
+- Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on, and until the stored settings apply (`ProxyBridge`, a single of `desktopModule`, opened by the bound `LoopbackProxies`: the request handling is common, the sockets are platform). It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
 - Device sync, mDNS, relay connections and watch together sessions go straight to the peer (on the LAN or at a manual or VPN address) and bypass all of this. While a proxy or the tunnel is on, this device neither relays nor lets the automatic relay route move a source; an explicit always-through route still works ([Device sync](sync.md)).
 
 How one request picks its route, resolver and upstream (the tunnel replaces the proxy, and a proxy or tunnel means DoH is not used for app traffic):
 
 ```mermaid
 flowchart TD
-    C["Callers: appHttpClient(route, publicOnlyDns)<br/>Coil, extension runtime, chat<br/>Media3 via AppNetwork.okHttp(relay)"] --> E["AppNetwork / OkHttpNetworkEngine<br/>settings read at each new connection"]
-    E --> T{"Tunnel on and Route.APP?<br/>NetworkSettings.tunnel"}
+    C["Callers: AppNetwork.httpClient(route, publicOnlyDns)<br/>Coil, extension runtime, chat<br/>Media3 via AppNetwork.okHttp(relay)"] --> E["AppNetwork / OkHttpNetworkEngine<br/>settings read at each new connection"]
+    E --> A{"Stored settings applied?<br/>awaitStored, waits for startAppNetwork"}
+    A -- "could not be read" --> X0["IOException<br/>no direct fallback"]
+    A -- yes --> T{"Tunnel on and Route.APP?<br/>NetworkSettings.tunnel"}
     T -- yes --> U{"Tunnel up?<br/>ensureTunnel, waits up to 20 s"}
     U -- no --> X1["TunnelDownException<br/>no direct fallback"]
     U -- yes --> S["wireproxy local SOCKS5<br/>name unresolved, resolved inside the tunnel"]
@@ -34,13 +36,13 @@ flowchart TD
     PX --> SRC
 ```
 
-How desktop mpv and ffmpeg reach the same route through the loopback bridge (`ProxyBridge` is used only while `NetworkSettings.routed` is true):
+How desktop mpv and ffmpeg reach the same route through the loopback bridge (`ProxyBridge` is used only while `AppNetwork.routed` is true: a proxy, DoH or the tunnel is on, or the stored settings have not applied yet):
 
 ```mermaid
 sequenceDiagram
     participant M as mpv or ffmpeg
-    participant B as ProxyBridge<br/>openLoopbackProxy on 127.0.0.1
-    participant N as AppNetwork.engine<br/>dialLikeApp
+    participant B as ProxyBridge<br/>LoopbackProxies.open on 127.0.0.1
+    participant N as AppNetwork<br/>dialLikeApp
     participant U as Proxy, tunnel or DoH address
     M->>B: CONNECT host:443
     B-->>M: 407 Proxy Authentication Required
@@ -72,7 +74,7 @@ flowchart LR
 
 ## Peer connections
 
-[Device sync](sync.md) and Watch together share the `SyncTls` listener and socket interfaces. The Android and desktop implementation in `jvmSharedMain` uses JSSE. Both peers present a certificate over TLS 1.3. The transport checks its validity and self-signature. Common code checks the public key fingerprint against the paired device or invitation and handles new admissions ([ADR 0007](adr/0007-device-sync.md)).
+[Device sync](sync.md) and Watch together share `SyncSockets`, the `SyncTls` listeners and sockets of a device identity, the probe and the relay's splice, which the platform module binds in Koin. The Android and desktop implementation, `JsseSyncSockets` in `jvmSharedMain`, uses JSSE. Both peers present a certificate over TLS 1.3. The transport checks its validity and self-signature. Common code checks the public key fingerprint against the paired device or invitation and handles new admissions ([ADR 0007](adr/0007-device-sync.md)).
 
 Sync and watch frames use a four-byte big-endian length followed by UTF-8 JSON. The reader checks the size before reading the payload. When a peer accepts a relay request, the relay continues reading from the same buffered source so it keeps any tunnel bytes received with the final frame.
 
@@ -219,7 +221,7 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 - Explore pages live in `channel_cache` with the source as owner (empty `creatorId`, keys `explore:sections` and `explore:feed:<section>`) and travel with the feed cache sync type, so a peer's fetch serves this device.
 - Pull-style refreshes still ask the source: a channel page's refresh, feed refresh rounds, every page after the first.
 - Rebuildable files go to the platform cache dir (`CacheDir`: `$XDG_CACHE_HOME/tyba`, in the Flatpak `~/.var/app/<id>/cache/tyba`; Android's `cacheDir`): images (Coil, 256 MB), converted subtitles, podcast transcripts.
-- At start and then once a day (`pruneCaches`, from `AppStartup`), `channel_cache` rows (by `fetchedAtMillis`) and the converted subtitle and podcast transcript files older than 30 days are pruned; images stay under Coil's 256 MB limit. Search stays in memory (10 min), bounded to the last 64 lists.
+- At start and then once a day (`pruneCaches`, from `AppStartup`), `channel_cache` rows (by `fetchedAtMillis`), `text_variants` rows (the cached title and description of an item per language, [docs/library.md](library.md#languages-and-titles), by `fetchedAtMillis`) and the converted subtitle and podcast transcript files older than 30 days are pruned; images stay under Coil's 256 MB limit. Search stays in memory (10 min), bounded to the last 64 lists.
 - A new upload can take up to the page window to show on a channel page unless the user refreshes; the feed is unaffected.
 
 How opening a channel or Explore page decides between the cache and the source (`SourceCalls.read` in `extension/SourceCalls.kt` and `isFresh` in `SourceCache.kt`; `SourceCalls.cachedOrFetch` for the one-read case):

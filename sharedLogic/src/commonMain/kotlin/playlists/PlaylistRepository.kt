@@ -5,31 +5,22 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolderMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SmartExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.builtinPlaylistId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.remotePlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FolderSummary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistFolderMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistThumbnailCache
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SYNC_EVERY_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartExclusion
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylistId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.flagUnmatched
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remotePlaylistId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlaylistEntry
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlaylistEntry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -264,13 +255,10 @@ internal class RoomPlaylistRepository(
     override suspend fun playlistThumbnails(source: String, ref: PlaylistRef): List<String?> {
         if (ref.thumbnails.isNotEmpty()) return ref.thumbnails
         thumbnailCache.peek(source, ref.id)?.let { return it }
-        val thumbs = try {
+        // why: user-triggered (a playlist on screen); a source that cannot show it gets no thumbnails, whatever it throws
+        val thumbs = runCatchingExceptions {
             channelRepository.remotePlaylist(source, ref.id).items.take(PREVIEW_COUNT).map { it.thumbnail }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (ignored: Exception) {
-            emptyList()
-        }
+        }.getOrDefault(emptyList())
         thumbnailCache.put(source, ref.id, thumbs)
         return thumbs
     }
@@ -314,13 +302,11 @@ internal class RoomPlaylistRepository(
     override suspend fun resolvePlaylistLink(url: String): Pair<String, PlaylistRef>? {
         val link = url.trim()
         if (link.isEmpty()) return null
-        var failure: Exception? = null
+        var failure: Throwable? = null
         for (ext in db.extensions().observeInstalled().first()) {
-            try {
+            runCatchingExceptions {
                 sourceCalls.callSourceOrNull(ext.id) { rt -> rt.resolvePlaylist(link)?.let { return ext.id to it } }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            }.onFailure { e ->
                 // why: the extension knew the link but the playlist failed (private, deleted); its reason beats "no extension knows it"
                 failure = e
             }
@@ -379,13 +365,8 @@ internal class RoomPlaylistRepository(
         val now = clock()
         for (p in db.playlists().listSynced()) {
             if (p.syncedAtMillis != null && now - p.syncedAtMillis < SYNC_EVERY_MILLIS) continue
-            try {
-                syncPlaylist(p.id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // why: offline or a broken extension; the playlist keeps its last copy and the next round retries
-            }
+            // why: loop-bound; offline or a broken extension, so the playlist keeps its last copy and the next round retries; an Error is not caught, so it leaves as before
+            runCatchingExceptions { syncPlaylist(p.id) }
         }
     }
 

@@ -1,9 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyNow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.last24h
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
@@ -11,38 +24,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AVATAR_CONCURRENCY
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelSignals
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_PAGE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FREQUENT_WINDOW_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedPager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HEAVY_AVATAR_PAUSE_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Refresh
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOverview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UNWATCHED
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpdatesState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.heavyNow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.last24h
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextCheckAt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.planRound
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storeDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.SourceOverview
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -56,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -108,6 +93,12 @@ public interface FeedRepository {
 
     /** [source]'s channels with their tier, cadence and next check, in the order a round walks them. */
     public suspend fun channelUpdates(source: String): List<ChannelUpdate>
+
+    /** The content types the feed holds now, for the kinds the Feed offers (docs/ui.md). */
+    public fun followedTypes(): Flow<Set<ContentType>>
+
+    /** The subscriptions per family, for Automatic (docs/library.md): each counts once by its most common content type; null is the family of podcasts, books and audiobooks. Again whenever the feed changes. */
+    public fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>>
 
     /**
      * Fetches creator() for every subscription without an avatar or a stored description whose source supports it, at most [AVATAR_CONCURRENCY]
@@ -205,6 +196,10 @@ internal class RoomFeedRepository(
         }
     }
 
+    override fun followedTypes(): Flow<Set<ContentType>> = db.feed().observeTypes().map { it.toSet() }.distinctUntilChanged()
+
+    override fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>> = db.feed().observeTypeCounts().map(::familyCounts).distinctUntilChanged()
+
     override suspend fun fetchMissingAvatars(): Int = coroutineScope {
         val gate = Semaphore(AVATAR_CONCURRENCY)
         db.subscriptions().missingDetails().groupBy { it.source }.filterKeys { channelRepository.supportsCreator(it) }
@@ -213,11 +208,9 @@ internal class RoomFeedRepository(
 
     override fun fetchMissingAvatarsLater(): Job = synchronized(this) {
         avatarJob?.takeIf { it.isActive } ?: backgroundScope.launch {
-            try {
+            runCatchingContained {
                 fetchMissingAvatars()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            }.onFailure { e ->
                 // why: a background pass must not fail its caller; the error log keeps the cause for the user to export
                 CrashReports.error("avatars", e)
                 // a failed sweep must not crash the scope; the next run retries
@@ -235,14 +228,10 @@ internal class RoomFeedRepository(
                         subs.forEach { avatarsAsked.remove(it.key) }
                         continue
                     }
-                    try {
+                    // why: user-triggered (channels on screen); a source that cannot open now is asked again when they come back on screen
+                    runCatchingExceptions {
                         sourceCalls.callSourceOrNull(source) { rt -> for (sub in subs) fetchAvatar(rt, sub) }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (ignored: Exception) {
-                        // why: a source that cannot open now is asked again when the channels come back on screen
-                        subs.forEach { avatarsAsked.remove(it.key) }
-                    }
+                    }.onFailure { subs.forEach { sub -> avatarsAsked.remove(sub.key) } }
                 }
             }
         }
@@ -261,7 +250,8 @@ internal class RoomFeedRepository(
         List(workers) {
             async {
                 // runtimes are per worker: QuickJS is not shared between coroutines
-                try {
+                // why: scheduled (the avatar sweep, whose own runCatchingContained logs an Error); a source that cannot open adds none
+                runCatchingExceptions {
                     sourceCalls.callSourceOrNull(source) { rt ->
                         var saved = 0
                         for (sub in queue) {
@@ -270,17 +260,13 @@ internal class RoomFeedRepository(
                         }
                         saved
                     } ?: 0
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (ignored: Exception) {
-                    0
-                }
+                }.getOrDefault(0)
             }
         }.awaitAll().sum()
     }
 
     /** Fetches and stores [sub]'s details and, when it has none, its avatar; true when an avatar was saved. */
-    private suspend fun fetchAvatar(rt: ExtensionRuntime, sub: Subscription): Boolean = try {
+    private suspend fun fetchAvatar(rt: ExtensionRuntime, sub: Subscription): Boolean = runCatchingExceptions {
         val c = rt.creator(sub.creatorId)
         db.storeDetails(clock, sub.source, sub.creatorId, c)
         val avatar = c.avatar
@@ -290,9 +276,7 @@ internal class RoomFeedRepository(
         } else {
             false
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    }.getOrElse { e ->
         // why: a channel that has its avatar only lacked a description; its refresh says whether it is healthy
         if (sub.avatar == null) db.subscriptions().setError(sub.source, sub.creatorId, e.errorText())
         false

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Immutable
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -10,7 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.adultSourcesShown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.browseSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.pngDataUriBytes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

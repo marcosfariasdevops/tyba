@@ -5,20 +5,21 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CACHE_KEEP_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReuseHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReuseHeadersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SUBTITLES_DIR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.lruMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.pruneCaches
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CACHE_KEEP_MILLIS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelCacheEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeaders
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUBTITLES_DIR
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isFresh
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.lruMap
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneCaches
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
@@ -87,7 +88,7 @@ class SourceCacheTest {
                 setLastModified(now)
             }
             l.sourceCalls.write(CacheEntry.channelHeader("s", "new"), Creator("new", "N", "u"))
-            pruneCaches(l.db.channelCache(), l.cacheDir, l.ioDispatcher, l.clock())
+            pruneCaches(l.db.channelCache(), l.db.textVariants(), l.cacheDir, l.ioDispatcher, l.clock())
             assertNull(l.db.channelCache().get("s", "old", "creator"))
             assertNotNull(l.db.channelCache().get("s", "new", "creator"))
             assertFalse(oldFile.exists())
@@ -96,6 +97,17 @@ class SourceCacheTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test fun pruneDropsTextVariantsPastTheKeepTime() = runBlocking<Unit> {
+        var now = CACHE_KEEP_MILLIS * 2
+        val l = testGraph(clock = { now })
+        l.db.textVariants().upsert(TextVariant("s", "old", "en", "Old", null, 1_000))
+        now += CACHE_KEEP_MILLIS + 1
+        l.db.textVariants().upsert(TextVariant("s", "new", "en", "New", null, now))
+        pruneCaches(l.db.channelCache(), l.db.textVariants(), l.cacheDir, l.ioDispatcher, l.clock())
+        assertNull(l.db.textVariants().get("s", "old", "en"))
+        assertNotNull(l.db.textVariants().get("s", "new", "en"))
     }
 
     @Test fun lruMapKeepsTheEntriesUsedLast() {
@@ -145,6 +157,12 @@ class SourceCacheTest {
     @Test fun aRowThatNoLongerDecodesIsAbsent() = runBlocking<Unit> {
         val l = testGraph()
         l.db.channelCache().put(ChannelCacheEntry("src", "c1", "creator", "{not json", 0))
+        assertNull(l.sourceCalls.read(CacheEntry.channelHeader("src", "c1")))
+    }
+
+    @Test fun aRowOfAnOlderJsonShapeIsAbsent() = runBlocking<Unit> {
+        val l = testGraph()
+        l.db.channelCache().put(ChannelCacheEntry("src", "c1", "creator", "[1]", 0))
         assertNull(l.sourceCalls.read(CacheEntry.channelHeader("src", "c1")))
     }
 

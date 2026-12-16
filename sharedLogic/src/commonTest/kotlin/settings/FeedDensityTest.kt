@@ -1,17 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_GRID
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_LIST
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.densityState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedColumns
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumns
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FEED_MAX_GRID
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FEED_MAX_LIST
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.columnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.densityState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.feedColumns
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.maxColumns
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.maxColumnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.parseFeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -148,6 +148,15 @@ class FeedDensityTest {
         assertEquals(grid(3), lib.prefs.densityState(LayoutScreen.FEED).value)
         assertEquals(FeedDensity.LIST, lib.prefs.densityState(LayoutScreen.CHANNEL).value)
         assertEquals(LayoutScreen.HISTORY.default, lib.prefs.densityState(LayoutScreen.HISTORY).value)
+    }
+
+    @Test
+    fun theComicsFeedHasItsOwnGridOfNarrowCovers() {
+        assertEquals("device.feed.comics.density", LayoutScreen.FEED_COMICS.setting)
+        assertEquals(FeedDensity.AUTO, LayoutScreen.FEED_COMICS.default)
+        assertEquals(null, LayoutScreen.FEED_COMICS.fallback)
+        assertTrue(LayoutScreen.FEED_COMICS.columnsFor(FeedDensity.AUTO, 1300) > LayoutScreen.FEED.columnsFor(FeedDensity.AUTO, 1300))
+        assertEquals(2, LayoutScreen.FEED_COMICS.columnsFor(FeedDensity.AUTO, 411, compactWindow = true))
     }
 
     @Test

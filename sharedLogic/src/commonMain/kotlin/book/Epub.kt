@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.openZip
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.size
 import okio.Buffer
@@ -12,7 +13,6 @@ import okio.Path
 import okio.Path.Companion.toPath
 import okio.Source
 import okio.use
-import kotlin.coroutines.cancellation.CancellationException
 
 /** Why an EPUB was refused (docs/reader.md). */
 public enum class BookRejection { NOT_EPUB, DRM, FIXED_LAYOUT, TOO_LARGE, BROKEN }
@@ -160,14 +160,8 @@ private fun open(zip: ZipSource, fileName: String?): EpubPackage {
 }
 
 // why: ksoup, zip and charset code can throw anything on hostile input, and a refused book must always be a BookRejected
-@Suppress("TooGenericExceptionCaught")
-private inline fun <T> guarded(block: () -> T): T = try {
-    block()
-} catch (e: BookRejected) {
-    throw e
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
+private inline fun <T> guarded(block: () -> T): T = runCatchingExceptions(block).getOrElse { e ->
+    if (e is BookRejected) throw e
     throw BookRejected(BookRejection.BROKEN, "unreadable EPUB: ${e.message}", e)
 }
 

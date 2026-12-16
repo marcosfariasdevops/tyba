@@ -68,7 +68,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +99,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
@@ -158,6 +158,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_reading_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_title
@@ -251,6 +252,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     READER_DISPLAY(SettingsCategory.READING, Res.string.reader_tab_display),
     READER_BOOKS(SettingsCategory.READING, Res.string.reader_section_books),
     SUBSCRIPTIONS(SettingsCategory.LIBRARY, Res.string.data_section_subscriptions),
+    FEED(SettingsCategory.LIBRARY, Res.string.nav_feed),
     NOTIFICATIONS(SettingsCategory.LIBRARY, Res.string.notify_section),
     UPDATES_SMART(SettingsCategory.LIBRARY, Res.string.updates_section_smart),
     AUTOLOAD(SettingsCategory.LIBRARY, Res.string.autoload_title),
@@ -306,9 +308,8 @@ internal val LocalInnerPage = staticCompositionLocalOf<InnerPage?> { null }
 
 /** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. */
 @Composable
-// why: a section shows under a header or alone, and its rows keep their state in prefs, not in the composition
-@Suppress("ContentSlotReused")
 internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
+    if (shown != null && shown != section) return
     if (shown == null) {
         val focus = LocalSettingFocus.current
         val requester = remember { BringIntoViewRequester() }
@@ -323,10 +324,8 @@ internal fun Section(section: SettingsSection, shown: SettingsSection?, content:
             // why: a category with one section would only repeat the page's title
             if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, Setting.header(section)?.help?.let { stringResource(it) })
         }
-        SettingsGroup { content() }
-    } else if (shown == section) {
-        SettingsGroup { content() }
     }
+    SettingsGroup { content() }
 }
 
 // why: a rectangle taller than any page, so bringing it into view puts its top at the top of the page rather than its bottom at the bottom
@@ -417,9 +416,9 @@ internal fun SettingsScreen(
 ) {
     val model = settingsViewModel.model
     val title = stringResource(Res.string.nav_settings)
-    val devices by devicesViewModel.uiState.collectAsState()
+    val devices by devicesViewModel.uiState.collectAsStateWithLifecycle()
     // why: collected by the dialog that reads it, so nothing runs for the pairing flow while no dialog is open
-    val pairing: @Composable () -> PairingUiState = { pairingViewModel.uiState.collectAsState().value }
+    val pairing: @Composable () -> PairingUiState = { pairingViewModel.uiState.collectAsStateWithLifecycle().value }
     val devicesEvents = remember(devicesViewModel, onJoinWatch) {
         DevicesEvents(
             devicesViewModel::setSyncOn,

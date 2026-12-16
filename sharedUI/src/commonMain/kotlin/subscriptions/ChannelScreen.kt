@@ -38,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -60,35 +59,36 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.view
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUploads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
@@ -114,7 +114,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyBellAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PostCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -232,8 +231,8 @@ private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
  * a media link's channel tab. An item's tap goes to [onPlay].
  */
 @Composable
-internal fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsState()
+internal fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel(parameters = channelParameters(route))) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val info = state.info
     val sub = state.subscription
     val density = state.density
@@ -406,16 +405,16 @@ internal fun ChannelRepository.channelItems(source: String, creatorId: String): 
 @Composable
 internal fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?): ChannelBody {
     var savedTab by rememberSaveable(source, creatorId) { mutableStateOf<String?>(null) }
-    val end by holder.end.collectAsState()
-    val more by holder.more.collectAsState()
-    val tabs by holder.tabs.collectAsState()
+    val end by holder.end.collectAsStateWithLifecycle()
+    val more by holder.more.collectAsStateWithLifecycle()
+    val tabs by holder.tabs.collectAsStateWithLifecycle()
     val uploads = info.uploads
     DisposableEffect(holder, info) {
         info?.takeIf { it.uploads == ChannelUploads.REMOTE }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
         onDispose {}
     }
-    val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsState().value
-    val state = tab?.let { holder.state(it).collectAsState().value }
+    val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsStateWithLifecycle().value
+    val state = tab?.let { holder.state(it).collectAsStateWithLifecycle().value }
     return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more, LocalContentGate.current) { t ->
         savedTab = t.name
         holder.select(t)

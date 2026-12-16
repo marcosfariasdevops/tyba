@@ -3,11 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import androidx.room.useReaderConnection
 import androidx.sqlite.SQLiteStatement
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_WHERE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NEWEST_FIRST
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FEED_WHERE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NEWEST_FIRST
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -54,6 +54,17 @@ class FeedQueryPlanTest {
         val plan = db.plan(bind(FEED_WHERE + NEWEST_FIRST, members))
         assertFalse(plan.any { "USE TEMP B-TREE FOR ORDER BY" in it }, plan.toString())
         assertTrue(plan.any { "feed_items" in it && "USING" in it && "INDEX" in it }, plan.toString())
+    }
+
+    // why: the same SQL as FeedDao.observeTypeCounts, which Room compiles with no named parameters
+    @Test fun theTypeCountsReadTheCoveringIndexWithoutASortStep() = runTest {
+        val db = testGraph().db
+        val plan = db.plan(
+            "SELECT source, creatorId, type, COUNT(*) AS items, MAX(COALESCE(publishedAtMillis, fetchedAtMillis)) AS newestMillis " +
+                "FROM feed_items GROUP BY source, creatorId, type",
+        )
+        assertTrue(plan.any { "USING COVERING INDEX index_feed_items_source_creatorId_type_publishedAtMillis_fetchedAtMillis" in it }, plan.toString())
+        assertFalse(plan.any { "USE TEMP B-TREE" in it }, plan.toString())
     }
 
     @Test fun theOrderIsTheOldOrderOnAMixOfNullsTiesAndSources() = runTest {

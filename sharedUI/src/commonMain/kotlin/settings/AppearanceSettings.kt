@@ -27,16 +27,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPresets
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_GRID
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_LIST
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FEED_MAX_GRID
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FEED_MAX_LIST
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EpisodeBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray
@@ -69,6 +69,7 @@ import org.jetbrains.compose.resources.stringResource
 private val LayoutScreen.catalogueEntry: Setting
     get() = when (this) {
         LayoutScreen.FEED -> Setting.appearanceScreenFeed
+        LayoutScreen.FEED_COMICS -> Setting.appearanceScreenFeedComics
         LayoutScreen.HISTORY -> Setting.appearanceScreenHistory
         LayoutScreen.DOWNLOADS -> Setting.appearanceScreenDownloads
         LayoutScreen.BROWSE -> Setting.appearanceScreenBrowse

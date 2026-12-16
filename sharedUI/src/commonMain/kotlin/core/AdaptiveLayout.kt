@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.computeWindowSizeClass
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayout
 
 /**
  * The navigation the shell draws (ADR 0014). Auto takes Material's own pick for the window ([NavigationSuiteScaffoldDefaults.navigationSuiteType]);
@@ -89,6 +89,9 @@ internal val SidePaneAnchors = listOf(
     PaneExpansionAnchor.Offset.fromEnd(480.dp),
     PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
 )
+
+/** Only the main pane of a supporting-pane scaffold, so a page can hide its side pane and keep its main pane where it is in the composition. */
+internal val SidePaneMainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden, PaneAdaptedValue.Hidden)
 
 /** Both panes of a supporting-pane scaffold beside each other, the third hidden. */
 internal val SidePaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)

@@ -1,10 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseOpml
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.writeOpml
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.youtubeChannelFromFeedUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.props
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.Codepoint

@@ -54,7 +54,7 @@ The costs this skill avoids, in order: CI rounds spent on code that does not com
 
 8. **Next wave.** The user merges; you never merge. Start wave n+1 from the updated integration branch once the wave it overlaps with has merged. Done when every wave has run.
 
-9. **Report.** One table: issue, pull request, CI, review, anything left undone or decided by an agent, and the harness problems the agents reported. Then one consolidated manual test list for everything that landed. Done when the user has both.
+9. **Report.** One table: issue, pull request, CI, review, anything left undone or decided by an agent, and the harness problems the agents reported. Done when the user has it.
 
 ## Stopping
 

@@ -25,7 +25,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
@@ -215,7 +215,7 @@ internal fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
         ChoiceRow(Setting.netDohFilter, labels, doh) { pick -> scope.launch { networkPrefs.pickDohVariant(pick) } }
     }
     if (doh == DohProvider.CUSTOM) SettingRow(Setting.netDohUrl, dohUrl, onClick = { editUrl = true })
-    val pendingUrl by networkPrefs.pendingDohUrl().collectAsState(null)
+    val pendingUrl by networkPrefs.pendingDohUrl().collectAsStateWithLifecycle(null)
     pendingUrl?.let { url ->
         Column(Modifier.testTag("doh-pending")) {
             SettingNote(stringResource(Res.string.net_doh_pending, url))
@@ -255,7 +255,7 @@ internal fun WireGuardRows(model: SettingsModel) {
     val relays = rememberPref(model.prefs, TunnelRelaysPref).value
     val filter = rememberPref(model.prefs, TunnelFilterPref).value
     val freeOnly = rememberPref(model.prefs, TunnelFreeOnlyPref).value
-    val state = model.tunnelState.collectAsState().value
+    val state = model.tunnelState.collectAsStateWithLifecycle().value
     // why: a failed import stays on screen until the next one, so the user can read why the file was refused
     var invalid by remember { mutableStateOf<List<Pair<String, ConfigProblem>>>(emptyList()) }
     var adding by remember { mutableStateOf(false) }

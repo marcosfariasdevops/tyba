@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.settings
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredAudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredImagesOffPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.currentImagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.meteredImagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.playbackAudioQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.playbackQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredAudioQualityPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.currentImagePrefs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.meteredImagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playbackAudioQuality
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playbackQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality

@@ -7,11 +7,13 @@ import androidx.sqlite.SQLiteException
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import kotlinx.coroutines.runBlocking
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
 
 /** One prepared statement at a time, on the open callback's connection or on the store's writer connection. */
 internal interface SyncSql {
@@ -133,8 +135,7 @@ internal fun installSyncOnOpen(connection: SQLiteConnection) {
     if (!started) return
     connection.execSQL("SAVEPOINT sync_install")
     try {
-        // why: every statement runs blocking on this connection, so nothing suspends inside
-        runBlocking { installSync(connection.syncSql()) }
+        withoutSuspending { installSync(connection.syncSql()) }
         connection.execSQL("RELEASE sync_install")
     } catch (e: SQLiteException) {
         rollBackInstall(connection, e)
@@ -142,6 +143,14 @@ internal fun installSyncOnOpen(connection: SQLiteConnection) {
         // why: columns() checks that each synced table exists
         rollBackInstall(connection, e)
     }
+}
+
+// why: the open callback is not suspending, and every statement on its raw connection runs blocking, so installSync never suspends there:
+// it runs to its end on this thread, with no event loop and no thread left waiting; a suspension would be a bug, and fails as one
+private fun <T> withoutSuspending(block: suspend () -> T): T {
+    var result: Result<T>? = null
+    block.startCoroutine(Continuation(EmptyCoroutineContext) { result = it })
+    return checkNotNull(result) { "installSync suspended on the open callback's connection" }.getOrThrow()
 }
 
 /** Undoes a failed [installSyncOnOpen] and logs [e]; the open must not fail over it, since SyncStore.start installs again. */

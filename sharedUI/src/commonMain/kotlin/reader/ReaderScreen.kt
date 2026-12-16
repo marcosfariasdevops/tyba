@@ -55,7 +55,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -95,39 +94,40 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.size.Scale
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CropBordersPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FirstPageAlonePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GrayscalePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InvertColorsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageChipPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDimPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFitPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGapPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.CropBordersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.FirstPageAlonePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.GrayscalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.InvertColorsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageChipPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageDimPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageFit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageFitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageGapPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesPerScreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderBackground
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderBackgroundPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderFullscreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderOrientationPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SplitWidePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.VolumeKeysPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ZoomStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.missingChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.tapAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.volumeKeyTurn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
@@ -230,8 +230,8 @@ private fun ReaderChapterScreen(
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
         key(chapter.source, chapter.itemId) {
             // why: collected inside the chapter's key, so a new chapter's first frame starts from its own ViewModel's state and never draws the last chapter's
-            val state by viewModel.uiState.collectAsState()
-            val session by viewModel.session.collectAsState()
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val session by viewModel.session.collectAsStateWithLifecycle()
             ReaderChapter(
                 prefs,
                 player,

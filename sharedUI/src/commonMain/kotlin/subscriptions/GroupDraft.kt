@@ -7,18 +7,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.withRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle
@@ -255,11 +255,14 @@ internal class GroupDraft(val groupId: Long?) {
         private fun keysOf(list: List<String>): Set<SubKey> = list.chunked(2).map { (s, c) -> SubKey(s, c) }.toSet()
         private fun ruleList(r: GroupRule?): List<Any> = if (r == null) emptyList() else listOf(r.fields.map { it.name }, r.text, r.regex)
 
-        @Suppress("UNCHECKED_CAST")
-        private fun ruleOf(list: List<Any>): GroupRule? = if (list.isEmpty()) null else GroupRule((list[0] as List<String>).map(RuleField::valueOf).toSet(), list[1] as String, list[2] as Boolean)
+        private fun ruleOf(list: List<*>): GroupRule? = if (list.isEmpty()) null else GroupRule(list[0].strings().map(RuleField::valueOf).toSet(), list[1] as String, list[2] as Boolean)
+
+        // why: a saved state holds plain lists, so each element is checked as it is read; a cast to List<String> would not be
+        private fun Any?.strings(): List<String> = (this as List<*>).map { it as String }
+
+        private fun Any?.longs(): List<Long> = (this as List<*>).map { it as Long }
 
         /** Saves the edited fields and the group as opened, so a recreated editor is as dirty as before. */
-        @Suppress("UNCHECKED_CAST")
         val Saver: Saver<GroupDraft, Any> = Saver(
             save = { d ->
                 val o = d.opened
@@ -279,14 +282,14 @@ internal class GroupDraft(val groupId: Long?) {
                 )
             },
             restore = { raw ->
-                val l = raw as List<Any>
-                val id = (l[0] as List<Long>).firstOrNull()
+                val l = raw as List<*>
+                val id = l[0].longs().firstOrNull()
                 GroupDraft(id).also { d ->
-                    val o = l[1] as List<Any>
+                    val o = l[1] as List<*>
                     if (o.isNotEmpty()) {
-                        val types = (o[1] as List<String>).map(ContentType::valueOf).toSet()
-                        val sources = (o[2] as List<String>).toSet()
-                        val rule = ruleOf(o[4] as List<Any>)
+                        val types = o[1].strings().map(ContentType::valueOf).toSet()
+                        val sources = o[2].strings().toSet()
+                        val rule = ruleOf(o[4] as List<*>)
                         val group = Group(
                             id = o[8] as Long,
                             name = o[0] as String,
@@ -297,23 +300,23 @@ internal class GroupDraft(val groupId: Long?) {
                             autoCategory = (o[10] as String).takeIf { o[11] as Boolean },
                         ).let { if (rule == null) it else it.withRule(rule) }
                         d.opened = Opened(
-                            o[0] as String, types, sources, o[3] as Boolean, rule, keysOf(o[5] as List<String>), keysOf(o[6] as List<String>),
-                            (o[7] as List<Long>).toSet(), group, (o[12] as List<Long>).toSet(),
+                            o[0] as String, types, sources, o[3] as Boolean, rule, keysOf(o[5].strings()), keysOf(o[6].strings()),
+                            o[7].longs().toSet(), group, o[12].longs().toSet(),
                         )
                     }
                     d.nameState = l[2] as String
-                    d.types = (l[3] as List<String>).map(ContentType::valueOf).toSet()
-                    d.sources = (l[4] as List<String>).toSet()
+                    d.types = l[3].strings().map(ContentType::valueOf).toSet()
+                    d.sources = l[4].strings().toSet()
                     d.allChannels = l[5] as Boolean
-                    d.fields = (l[6] as List<String>).map(RuleField::valueOf).toSet()
+                    d.fields = l[6].strings().map(RuleField::valueOf).toSet()
                     d.ruleText = l[7] as String
                     d.regex = l[8] as Boolean
-                    d.added = keysOf(l[9] as List<String>)
-                    d.banned = keysOf(l[10] as List<String>)
-                    d.excluded = (l[11] as List<Long>).toSet()
-                    d.filters = (l[12] as List<String>).map(ChannelFilter::valueOf).toSet()
+                    d.added = keysOf(l[9].strings())
+                    d.banned = keysOf(l[10].strings())
+                    d.excluded = l[11].longs().toSet()
+                    d.filters = l[12].strings().map(ChannelFilter::valueOf).toSet()
                     d.query = l[13] as String
-                    d.mediaLinks = (l[14] as List<Long>).toSet()
+                    d.mediaLinks = l[14].longs().toSet()
                 }
             },
         )

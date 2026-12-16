@@ -1,13 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba
 
-import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelListOpening
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SmartEditorStart
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderOpen
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.uiParameterTypes
 import io.ktor.client.engine.HttpClientEngine
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.module
@@ -21,14 +17,12 @@ class AndroidModuleTest {
     @Test
     fun thePlatformModuleCompletesTheSharedOnes() {
         module { includes(listOf(androidModule) + sharedLogicModules + uiModule) }.verify(
-            // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (appHttpClient
+            // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (AppNetwork.httpClient
             // picks it) and TrackerConfig's clients (from the build's ids) and loopback (the literal false). AndroidPlayerPlatform's
             // and AndroidStart's constructors are internal, which verify() does not check;
             // DownloadManager, PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
-            // SavedStateHandle comes from the destination's back stack entry when koinViewModel builds a ViewModel.
-            // why: SmartEditorStart and PlayItem are the parameters the smart playlist editor's and the save-to-playlist picker's destinations
-            // pass to Koin, like ReaderOpen the comic reader's and ChannelListOpening the channel list's
-            extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class, SavedStateHandle::class, SmartEditorStart::class, PlayItem::class, ReaderOpen::class, ChannelListOpening::class),
+            // uiParameterTypes are what the shared destinations pass to Koin.
+            extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class) + uiParameterTypes,
         )
     }
 }

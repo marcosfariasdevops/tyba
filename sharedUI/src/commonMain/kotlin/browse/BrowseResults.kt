@@ -24,7 +24,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,12 +31,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBySource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeSetupError
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.groupBySource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.looksLikeSetupError
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
@@ -88,8 +88,8 @@ internal fun SearchResults(
     onSfwOff: () -> Unit,
     onSeeAll: (String) -> Unit,
 ) {
-    val end by session.search.end.collectAsState()
-    val more by session.search.more.collectAsState()
+    val end by session.search.end.collectAsStateWithLifecycle()
+    val more by session.search.more.collectAsStateWithLifecycle()
     val margin = LocalGridMargin.current
     val shell = LocalShell.current
     val layout = gridLayout(density, env.width)

@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase

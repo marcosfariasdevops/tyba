@@ -18,28 +18,28 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.columnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -74,7 +74,7 @@ internal class BookmarkEvents(
  */
 @Composable
 internal fun BookmarksScreen(onPlay: (PlayItem) -> Unit, onPlayFrom: (PlayItem, Long) -> Unit, width: Dp, bar: SectionBar, viewModel: BookmarksViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val events = BookmarkEvents(viewModel::byChannel, viewModel::openChannel, viewModel::openItem, viewModel::edit, viewModel::saveNote, viewModel::delete, viewModel::turnSfwOff)
     BookmarksContent(state, viewModel.menu, events, onPlay, onPlayFrom, width, bar)
 }
@@ -105,7 +105,7 @@ private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, even
                 state.byChannel -> {
                     val d = state.density
                     val gridState = rememberLazyGridState()
-                    ScrollToTopOnReselect(Routes.LIBRARY, gridState)
+                    ScrollToTopOnReselect(LibraryRoute, gridState)
                     // why: the same grid and density as Library › Playlists, so a channel's card is a playlist card's size
                     PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)) {
                         items(channels, key = { it.key }) { c -> BookmarkChannelCard(c, d.list) { events.onChannel(c.key) } }
@@ -114,7 +114,7 @@ private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, even
 
                 else -> {
                     val gridState = rememberLazyGridState()
-                    ScrollToTopOnReselect(Routes.LIBRARY, gridState)
+                    ScrollToTopOnReselect(LibraryRoute, gridState)
                     MediaGrid(listLayout, gridState) {
                         groups.forEach { g ->
                             item(key = "item/${g.item.source}/${g.item.itemId}", span = { GridItemSpan(maxLineSpan) }, contentType = "item") {

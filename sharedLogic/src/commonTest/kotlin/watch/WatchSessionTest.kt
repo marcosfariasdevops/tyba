@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -18,8 +19,8 @@ import kotlin.test.assertTrue
 class WatchSessionTest {
     @Test fun hostAndGuestShareOneSessionStateThroughTheTransport() = runBlocking {
         withTimeout(15_000) {
-            val hostSide = WatchTogether("Host", System::currentTimeMillis)
-            val guestSide = WatchTogether("Guest", System::currentTimeMillis)
+            val hostSide = WatchTogether("Host", System::currentTimeMillis, JsseSyncSockets())
+            val guestSide = WatchTogether("Guest", System::currentTimeMillis, JsseSyncSockets())
             try {
                 val host = hostSide.host()
                 val hostSession = hostSide.session.filterNotNull().first()

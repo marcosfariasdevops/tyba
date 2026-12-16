@@ -1,6 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.AnimationsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionIntensityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionScopePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GesturesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemVolumePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.gesturePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.SaveThumbnailVariantsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupIntervalPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAlignmentPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookColumnWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookCustomFontPref
@@ -14,6 +29,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchHistoryPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SourceSuggestionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredAudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredImagesOffPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReuseHeadersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.meteredImagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideExploreFeedsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideLivesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideMembersOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideShortsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveWifiOnlyPref
@@ -25,70 +57,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.SmartUpdatesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AnimationsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupIntervalPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionIntensityPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionScopePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CropBordersPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FirstPageAlonePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GesturesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GrayscalePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideShortsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InvertColorsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredAudioQualityPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageChipPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDimPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFitPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGapPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackSeriesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gesturePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.meteredImagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelFreeOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
@@ -103,9 +77,36 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NormalizeVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SkipSilencePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.CropBordersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.FirstPageAlonePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.GrayscalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.InvertColorsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageChipPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageDimPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageFitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageGapPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesPerScreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderBackgroundPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderFullscreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderOrientationPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SplitWidePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.VolumeKeysPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ZoomStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EpisodeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSeriesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -141,6 +142,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_brows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_downloads
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_feed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_feed_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_groups
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_history
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_playlist
@@ -274,6 +276,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_search_key
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_start
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_start_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_search_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_brightness
@@ -310,11 +314,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_keep
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_record
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_record_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_kept
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_kept_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_other
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_other_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_reading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_reading_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.library_start
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.library_start_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_title
@@ -507,6 +513,7 @@ internal class Setting private constructor(
     val id: String = "${section.name}/${title.key}"
 
     /** The [pref] as the type its row reads: a boolean for a switch, the choice's type for a choice. */
+    // why: the settings of every type share one list, so a Setting holds its Pref without the type; the row that reads it names the type it wrote, and no check at run time can tell (erasure)
     @Suppress("UNCHECKED_CAST")
     fun <T> prefOf(): Pref<T> = checkNotNull(pref as Pref<T>?) { "$id carries no Pref" }
 
@@ -593,7 +600,8 @@ internal class Setting private constructor(
         val langTitle = add(SettingsSection.LANGUAGE, Res.string.lang_title, Res.string.lang_hint)
         val playbackAudio = add(SettingsSection.AUDIO, Res.string.playback_audio, Res.string.playback_audio_hint)
         val playbackCaptions = add(SettingsSection.CAPTIONS, Res.string.playback_captions, Res.string.playback_captions_hint)
-        val titlesLanguage = add(SettingsSection.TITLES, Res.string.lang_titles, Res.string.lang_titles_hint)
+        val keptLanguages = add(SettingsSection.TITLES, Res.string.lang_kept, Res.string.lang_kept_hint)
+        val otherLanguages = add(SettingsSection.TITLES, Res.string.lang_other, Res.string.lang_other_hint)
         val readingLanguages = add(SettingsSection.READING, Res.string.lang_reading, Res.string.lang_reading_hint)
 
         val distractionsShorts = add(SettingsSection.DISTRACTIONS, Res.string.distractions_shorts, Res.string.distractions_shorts_hint, pref = HideShortsPref)
@@ -673,10 +681,12 @@ internal class Setting private constructor(
         val appearancePalette = add(SettingsSection.THEME, Res.string.appearance_palette, Res.string.appearance_palette_hint, pref = ThemePalettePref)
         val appearanceMode = add(SettingsSection.THEME, Res.string.appearance_mode, pref = ThemeModePref)
         val appearanceInterface = add(SettingsSection.LAYOUT, Res.string.appearance_interface, Res.string.appearance_interface_hint, pref = UiLayoutPref)
+        val feedStart = add(SettingsSection.FEED, Res.string.feed_start, Res.string.feed_start_hint, pref = FeedStartPref)
         val libraryStart = add(SettingsSection.LAYOUT, Res.string.library_start, Res.string.library_start_hint, pref = StartSectionPref)
         val closeMinimizes = add(SettingsSection.LAYOUT, Res.string.close_minimizes, searchOnly = Res.string.close_minimizes_hint, pref = CloseMinimizesPref, desktopOnly = true)
         val seriesEpisodesPerGroup = add(SettingsSection.LAYOUT, Res.string.series_season_per_group, Res.string.series_season_per_group_hint, pref = EpisodeBlockPref)
         val appearanceScreenFeed = add(SettingsSection.LAYOUT, Res.string.appearance_screen_feed, searchOnly = Res.string.appearance_layout_hint)
+        val appearanceScreenFeedComics = add(SettingsSection.LAYOUT, Res.string.appearance_screen_feed_comics, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenHistory = add(SettingsSection.LAYOUT, Res.string.appearance_screen_history, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenDownloads = add(SettingsSection.LAYOUT, Res.string.appearance_screen_downloads, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenBrowse = add(SettingsSection.LAYOUT, Res.string.appearance_screen_browse, searchOnly = Res.string.appearance_layout_hint)

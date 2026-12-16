@@ -22,11 +22,7 @@ internal fun audiobookTempDir(location: Path, base: String): Path = location / "
 
 internal fun Path.isAudiobookDir(): Boolean = isDirectory() && (this / AUDIOBOOK_INDEX).isFile()
 
-internal fun readAudiobookIndex(dir: Path): AudiobookIndex? = try {
-    audiobookJson.decodeFromString(AudiobookIndex.serializer(), (dir / AUDIOBOOK_INDEX).readText())
-} catch (ignored: Exception) {
-    null
-}
+internal fun readAudiobookIndex(dir: Path): AudiobookIndex? = readStoredOrNull { audiobookJson.decodeFromString(AudiobookIndex.serializer(), (dir / AUDIOBOOK_INDEX).readText()) }
 
 internal fun writeAudiobookIndex(dir: Path, index: AudiobookIndex) {
     (dir / AUDIOBOOK_INDEX).writeText(audiobookJson.encodeToString(AudiobookIndex.serializer(), index))

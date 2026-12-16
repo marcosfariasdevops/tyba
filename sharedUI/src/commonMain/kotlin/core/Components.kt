@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -80,6 +81,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -119,8 +121,8 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.StartupNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -135,6 +137,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_has_rule
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_kept_notice
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -199,11 +202,21 @@ internal class Shell(val nav: Navigator, val suite: NavigationSuiteType, val win
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
 
 @Composable
-internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
+internal fun ScrollToTopOnReselect(place: PlaceRoot, state: LazyGridState) = ScrollToTopOnReselect(place, state) { animate -> if (animate) state.animateScrollToItem(0) else state.scrollToItem(0) }
+
+/** [ScrollToTopOnReselect] for a list that is a column, such as the Music feed's shelves. */
+@Composable
+internal fun ScrollToTopOnReselect(place: PlaceRoot, state: LazyListState) = ScrollToTopOnReselect(place, state) { animate -> if (animate) state.animateScrollToItem(0) else state.scrollToItem(0) }
+
+// why: [state] is only the effect's key, so a new list restarts the collector; [toTop] does the typed scroll
+@Composable
+private fun ScrollToTopOnReselect(place: PlaceRoot, state: Any, toTop: suspend (animate: Boolean) -> Unit) {
     val reselected = LocalShell.current.nav.reselected
     val reduce = reduceMotion()
+    val scroll by rememberUpdatedState(toTop)
     LaunchedEffect(reselected, state, reduce) {
-        reselected.collect { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
+        // why: collectLatest drops a scroll still waiting on a list that is not drawn, so it never blocks the next reselect
+        reselected.collectLatest { if (it == place) scroll(!reduce) }
     }
 }
 

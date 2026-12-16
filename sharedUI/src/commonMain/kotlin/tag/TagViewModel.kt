@@ -1,17 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.tag
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -19,7 +18,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -44,7 +42,7 @@ internal data class TagUiState(
 
 /**
  * The works a source lists under one tag, paged through [series], each with its status from [itemStatus]; [actions] are its items' menu. The tag is the
- * destination's [TagRoute], read from [handle]; the first page loads when the ViewModel is made.
+ * destination's [route], a Koin parameter ([tagParameters]); the first page loads when the ViewModel is made.
  */
 internal class TagViewModel(
     private val series: SeriesRepository,
@@ -52,9 +50,8 @@ internal class TagViewModel(
     actions: ItemActions,
     layout: LayoutDensityUseCase,
     private val prefs: PrefStore,
-    handle: SavedStateHandle,
+    private val route: TagRoute,
 ) : ViewModel() {
-    private val route = handle.toRoute<TagRoute>()
     private val paging = MutableStateFlow(Paging())
     private val density = layout.density(LayoutScreen.BROWSE)
 
@@ -90,13 +87,13 @@ internal class TagViewModel(
         paging.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             try {
-                val page = series.tagged(route.source, route.tagId, if (more) paging.value.cursor else null)
-                paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                // why: a failed page is shown, never fatal; CancellationException is rethrown above
-                paging.update { it.copy(error = e.errorText()) }
+                runCatchingExceptions {
+                    val page = series.tagged(route.source, route.tagId, if (more) paging.value.cursor else null)
+                    paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
+                }.onFailure { e ->
+                    // why: a failed page is shown, never fatal
+                    paging.update { it.copy(error = e.errorText()) }
+                }
             } finally {
                 // why: a first page that failed still leaves the skeleton, for the error and the empty state
                 paging.update { s -> s.copy(loading = false, items = s.items ?: emptyList()) }

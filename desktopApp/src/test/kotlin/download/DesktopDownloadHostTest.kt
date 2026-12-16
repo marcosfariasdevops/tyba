@@ -26,7 +26,7 @@ class DesktopDownloadHostTest {
 
     @Test fun unmeteredFollowsTheFlag() {
         val metered = MutableStateFlow(false)
-        val host = DesktopDownloadHost(File("."), metered)
+        val host = DesktopDownloadHost(File("."), metered, { null })
         assertEquals(true, host.unmetered())
         metered.value = true
         assertEquals(false, host.unmetered())
@@ -40,7 +40,7 @@ class DesktopDownloadHostTest {
             writeText("#!/bin/sh\necho \$\$ > '${pidFile.path}'\nexec sleep 60\n")
             setExecutable(true)
         }
-        val host = DesktopDownloadHost(dir, MutableStateFlow(false), ffmpeg = script.path, ioDispatcher = threads.dispatcher)
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), { null }, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
         val job = launch(threads.dispatcher) { host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath()) }
         withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) kotlinx.coroutines.delay(20) }
         val handle = ProcessHandle.of(pidFile.readText().trim().toLong()).get()
@@ -56,7 +56,7 @@ class DesktopDownloadHostTest {
             writeText("#!/bin/sh\nexec yes progress\n")
             setExecutable(true)
         }
-        val host = DesktopDownloadHost(dir, MutableStateFlow(false), ffmpeg = script.path, ioDispatcher = threads.dispatcher)
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), { null }, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
         repeat(30) {
             val failure = CompletableDeferred<Throwable?>()
             val job = launch(threads.dispatcher + SupervisorJob()) {
@@ -92,7 +92,7 @@ class DesktopDownloadHostTest {
             }
         }
         held.await()
-        val host = DesktopDownloadHost(dir, MutableStateFlow(false), ffmpeg = script.path, ioDispatcher = threads.dispatcher)
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), { null }, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
         val job = launch(threads.dispatcher) { host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath()) }
         withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) kotlinx.coroutines.delay(20) }
         val handle = ProcessHandle.of(pidFile.readText().trim().toLong()).get()

@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import androidx.room.PooledConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 
 private class NamedKind(val table: String, val rowsOfKind: (alias: String) -> String)
 

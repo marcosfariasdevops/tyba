@@ -17,9 +17,11 @@
     <string name="playback_captions_hint">Ligadas em vídeos falados em outro idioma, com as legendas da plataforma ou a tradução automática dela. Desligado: as últimas legendas escolhidas continuam.</string>
     <string name="playback_captions_app">Idioma do app (%1$s)</string>
     <string name="lang_titles_section">Títulos e descrições</string>
-    <string name="lang_titles">Idioma preferido</string>
-    <string name="lang_titles_hint">Fontes que traduzem títulos e descrições os mostram neste idioma; Original mostra como o criador escreveu. O que já foi carregado se atualiza sozinho: a página aberta na hora, o que aparecer na tela em seguida, o resto da biblioteca aos poucos.</string>
-    <string name="lang_titles_original">Original</string>
+    <string name="lang_kept">Idiomas que leio</string>
+    <string name="lang_kept_hint">Títulos e descrições já nesses idiomas ficam como o criador escreveu; o resto segue a regra de outros idiomas. O que já foi carregado se atualiza sozinho: a página aberta na hora, o que aparecer na tela em seguida, o resto da biblioteca aos poucos.</string>
+    <string name="lang_other">Outros idiomas</string>
+    <string name="lang_other_hint">O que mostrar em títulos e descrições de idiomas que você não lê: manter o original, usar o idioma do app ou traduzir para um idioma. Uma fonte pode mudar isso.</string>
+    <string name="lang_titles_original">Manter original</string>
     <string name="gestures_title">Gestos</string>
     <string name="gestures_enabled">Gestos no player</string>
     <string name="gestures_enabled_hint">Gestos de toque no vídeo. Desligado desativa todos.</string>
