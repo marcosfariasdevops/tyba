@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
@@ -15,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -208,6 +210,58 @@ class FeedViewModelTest {
         vm.setDensity(FeedDensity(list = true))
         assertTrue(vm.uiState.first { it.density.list }.density.list)
         assertEquals(FeedDensity(list = true), graph.prefs.pref(LayoutScreen.FEED.pref).first())
+    }
+
+    private fun chapter(id: String, work: String, at: Long, number: Double, rating: ContentRating? = null) = FeedItem(
+        "rss", id, work, "Creator of $work", ContentType.COMIC, "Chapter $number", "u$id", publishedAtMillis = at, fetchedAtMillis = at,
+        entry = EntryRef(work, "Work $work", number = number), contentRating = rating,
+    )
+
+    // why: a video beside the comics, so the feed holds two families and the switcher offers the Comics kind
+    private suspend fun seedComics(vararg chapters: FeedItem) {
+        db.subscriptions().upsert(Subscription("rss", "w1", "Work one", avatar = "poster-1", kind = SubscriptionKind.SERIES))
+        db.subscriptions().upsert(Subscription("rss", "w2", "Work two", kind = SubscriptionKind.SERIES))
+        db.feed().upsertAll(chapters.toList() + item("v", "A video", 1))
+        graph.prefs.set(FeedKindPref, FeedKind.COMICS)
+    }
+
+    @Test fun theComicsKindGroupsTheChaptersIntoOneCardPerWorkNewestUpdateFirst() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0), chapter("a2", "w1", 20, 2.0), chapter("a3", "w1", 30, 3.0), chapter("b1", "w2", 40, 7.0))
+        val state = viewModel().uiState.first { it.kind == FeedKind.COMICS && it.works.size == 2 }
+        assertEquals(listOf("Work two", "Work one"), state.works.map { it.name })
+        assertEquals(listOf(1, 3), state.works.map { it.unread })
+        assertEquals(listOf("b1", "a1"), state.works.map { it.next.itemId })
+        assertEquals(listOf(null, "poster-1"), state.works.map { it.cover })
+    }
+
+    @Test fun aReadChapterLeavesTheCountAndMovesContinueOn() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0), chapter("a2", "w1", 20, 2.0))
+        val vm = viewModel()
+        vm.uiState.first { it.works.singleOrNull()?.unread == 2 }
+        graph.history.markWatched(chapter("a1", "w1", 10, 1.0).toPlayItem())
+        val state = vm.uiState.first { it.works.singleOrNull()?.unread == 1 }
+        assertEquals("a2", state.works.single().next.itemId)
+    }
+
+    @Test fun theGateKeepsAHiddenChapterOutOfTheCards() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0), chapter("b1", "w2", 20, 1.0, rating = ContentRating.EROTICA))
+        val state = viewModel().uiState.first { it.kind == FeedKind.COMICS && it.items?.size == 1 }
+        assertEquals(listOf("Work one"), state.works.map { it.name })
+    }
+
+    @Test fun otherKindsHaveNoCards() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0))
+        graph.prefs.set(FeedKindPref, FeedKind.AUTOMATIC)
+        assertTrue(viewModel().uiState.first { it.kind == FeedKind.AUTOMATIC && it.items?.size == 2 }.works.isEmpty())
+    }
+
+    @Test fun theComicsViewButtonKeepsItsOwnLayoutApartFromTheFeeds() = runTest {
+        val vm = viewModel()
+        assertEquals(LayoutScreen.FEED_COMICS.default, vm.uiState.value.comicsDensity)
+        vm.setComicsDensity(FeedDensity.LIST)
+        assertTrue(vm.uiState.first { it.comicsDensity.list }.comicsDensity.list)
+        assertEquals(FeedDensity.LIST, graph.prefs.pref(LayoutScreen.FEED_COMICS.pref).first())
+        assertEquals(LayoutScreen.FEED.default, vm.uiState.value.density)
     }
 
     @Test fun theSfwSwitchTurnsSfwModeOnAndOffAboveSuggestive() = runTest {

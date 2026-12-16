@@ -1,0 +1,83 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** The Comics feed (docs/ui.md): a cover card per followed work with new chapters, and the View button's list of chapters by day. */
+@OptIn(ExperimentalTestApi::class)
+class FeedComicsTest {
+    private fun seeded() = testDatabase().let { db ->
+        val lib = testGraph(db)
+        val now = System.currentTimeMillis()
+        fun chapter(id: String, work: String, number: Double) = FeedItem(
+            "rss", id, work, "Creator of $work", ContentType.COMIC, "Chapter $number", id, publishedAtMillis = now - (10 - number).toLong(), fetchedAtMillis = now,
+            entry = EntryRef(work, "Work $work", number = number),
+        )
+        runBlocking {
+            db.subscriptions().upsert(Subscription("rss", "w1", "Work one", kind = SubscriptionKind.SERIES))
+            db.subscriptions().upsert(Subscription("rss", "w2", "Work two", kind = SubscriptionKind.SERIES))
+            db.feed().upsertAll(
+                listOf(
+                    chapter("a1", "w1", 4.0),
+                    chapter("a2", "w1", 5.0),
+                    chapter("b1", "w2", 1.0),
+                    FeedItem("rss", "v1", "vid", "Vid", ContentType.VIDEO, "A video upload", "v1", publishedAtMillis = now, fetchedAtMillis = now),
+                ),
+            )
+            lib.prefs.set(FeedKindPref, FeedKind.COMICS)
+        }
+        lib
+    }
+
+    @Test fun theComicsKindShowsOneCardPerWorkWithItsCountAndContinueLine() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasText("Work one"))
+        onNodeWithTag("comic-work-rss/w1").assertExists()
+        onNodeWithTag("comic-work-rss/w2").assertExists()
+        onNodeWithTag("comic-unread-rss/w1").assertExists()
+        onNodeWithText("Continue from Ch. 4").assertExists()
+        onNodeWithText("Continue from Ch. 1").assertExists()
+        onNodeWithText("A video upload").assertDoesNotExist()
+    }
+
+    @Test fun continueOpensTheReaderOnTheFirstUnreadChapter() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded()
+        val played = mutableListOf<PlayItem>()
+        setContent { TestHost(lib) { FeedScreen({ played += it }, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasText("Continue from Ch. 4"))
+        onNodeWithText("Continue from Ch. 4").performClick()
+        assertEquals(listOf("a1"), played.map { it.itemId })
+    }
+
+    @Test fun theViewButtonSwitchesTheCardsToChaptersByDay() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasText("Work one"))
+        onNodeWithContentDescription("View").performClick()
+        onNodeWithText("List").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("Chapter 5.0", substring = true))
+        onNodeWithTag("comic-work-rss/w1").assertDoesNotExist()
+        onNodeWithContentDescription("Chapter 4.0", substring = true).assertExists()
+    }
+}
