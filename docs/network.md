@@ -120,7 +120,8 @@ sequenceDiagram
 - Sources: imported `.conf` files, or every server of one Mullvad account (registered as a device through the API) or one Windscribe account (from one imported generated config). One source is active (`device.net.tunnel.source`).
 - Block detection (`BlockSwitch`): 3 consecutive 429 or 403 responses from one host move to the next server in round robin and retry the request once (a request with a one-shot body keeps its refusal; only later calls use the new server). Any other response resets that host's count.
 - Filter by country or city (`device.net.tunnel.filter`) applies to a provider source only; imported `.conf` servers are used as listed. A filter matching nothing fails closed. Optional rotation (all off by default): each new playback session (`device.net.tunnel.rotate.video`), every N minutes (`device.net.tunnel.rotate.minutes`, waits until no video is open), a random server at start (`device.net.tunnel.rotate.start`). A new-session or timed rotation picks a random other server and only runs while the tunnel is up; the pick at start is random, and on imported files may be the current server.
-- Fails closed: requests wait up to 20 s for the tunnel, then fail with `TunnelDownException`. Readiness is wireproxy's `/readyz`, polled every 250 ms for up to 15 s.
+- Fails closed: requests wait up to 20 s for the tunnel, then fail with `TunnelDownException`. Readiness is wireproxy's `/readyz`, polled every 250 ms for up to 15 s; the config sets `CheckAlive` (1.1.1.1, or 2606:4700:4700::1111 for an IPv6-only config), so `/readyz` answers 200 only once a ping came back through the tunnel, and a server that never completes the handshake ends Failed instead of Up. A split-tunnel `.conf` (no literal `0.0.0.0/0` or `::/0` in `AllowedIPs`, which includes a default route split as `0.0.0.0/1, 128.0.0.0/1`) gets no ping and is ready as soon as wireproxy starts.
+- Names resolve inside the tunnel IPv4 first (`ResolveStrategy = ipv4`); IPv6 is used only for a name without an IPv4 address, since some providers (Windscribe) give an IPv6 interface address but carry no IPv6.
 - All tunnel configs, account numbers and keys are device-only (`device.net.tunnel.*`), never synced and never in a backup. The provider server list is a device-only pref refreshed at most once a day; the first fetch leaves the tunnel (`Route.OUTSIDE_TUNNEL`), later ones go through it.
 - Each run's wireproxy output goes to `logs/wireproxy.log` in the app data directory (replaced at each start, at most 256 KiB, exported and deleted with the error log): handshake retries, ping failures and errors, without the lines that name the hosts the app contacts. It holds no key. Past the cap it starts over, keeping the newest lines; deleting the logs while the tunnel runs takes effect for the file at its next start.
 - The `wireproxy` config file holds the private key, so it is written readable by the owner only in the tunnel work dir and deleted as soon as the tunnel is up or failed to start.
@@ -141,7 +142,7 @@ stateDiagram-v2
     state "Failed with a message shown in Settings" as Failed
     Off --> Connecting : tunnel on and a server chosen
     Off --> Failed : provider filter matches no server, also from Unavailable or Up or Connecting
-    Connecting --> Up : readyz answers 200
+    Connecting --> Up : readyz answers 200 after a ping through the tunnel
     Connecting --> Failed : no endpoint address or process exits or 15 s pass or the config is refused
     Up --> Connecting : server switch and in-flight requests fail
     Failed --> Connecting : another server or settings change
