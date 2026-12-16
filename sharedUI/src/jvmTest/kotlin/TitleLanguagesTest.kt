@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -244,10 +245,14 @@ class TitleLanguagesTest {
         waitForIdle()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Show original").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Show original").performClick()
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Original").fetchSemanticsNodes().isNotEmpty() }
+        // why: the card's title is read out by its content description; its title Text has cleared semantics
+        waitUntil(timeoutMillis = 2_000) { onAllNodes(hasContentDescription("Original", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("open-menu").performClick()
         waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Show translation").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Show translation").performClick()
-        waitUntil(timeoutMillis = 2_000) { onAllNodesWithText("Translated").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 2_000) {
+            onAllNodes(hasContentDescription("Original", substring = true)).fetchSemanticsNodes().isEmpty() &&
+                onAllNodes(hasContentDescription("Translated", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 }
