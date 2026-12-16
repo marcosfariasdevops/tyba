@@ -10,24 +10,32 @@ private const val TUNNEL_LOG_MAX_BYTES = 256L * 1024
 private val LEFT_OUT = listOf("Resolving address for", "Health metric request")
 
 /**
- * wireproxy's output for one run in [file]: replaced when the run starts, at most [maxBytes], without the lines that name the hosts the
- * app contacts. wireproxy logs no key (only an abbreviated peer public key). Never throws: a log that cannot be written stays empty.
+ * wireproxy's output for one run in [file]: replaced when the run starts, and started over when it would pass [maxBytes], so the newest
+ * lines stay; without the lines that name the hosts the app contacts. wireproxy logs no key (only an abbreviated peer public key). Never
+ * throws: a log that cannot be written stays empty.
  */
-internal class WireproxyOutputLog(file: File?, private val maxBytes: Long = TUNNEL_LOG_MAX_BYTES) : Closeable {
-    private var writer: Writer? = file?.let { f ->
+internal class WireproxyOutputLog(private val file: File?, private val maxBytes: Long = TUNNEL_LOG_MAX_BYTES) : Closeable {
+    private var writer: Writer? = open()
+    private var written = 0L
+
+    private fun open(): Writer? = file?.let { f ->
         runCatching {
             f.parentFile?.mkdirs()
             f.bufferedWriter()
         }.getOrNull()
     }
-    private var written = 0L
 
     @Synchronized
     fun line(text: String) {
-        val w = writer ?: return
-        if (LEFT_OUT.any { it in text }) return
+        if (writer == null || LEFT_OUT.any { it in text }) return
         val size = text.toByteArray().size + 1L
-        if (written + size > maxBytes) return
+        if (size > maxBytes) return
+        if (written + size > maxBytes) {
+            close()
+            writer = open()
+            written = 0
+        }
+        val w = writer ?: return
         written += size
         runCatching {
             w.write(text)

@@ -82,9 +82,8 @@ public class WireproxyTunnel(
             process = proc
             hook
             val tail = ArrayDeque<String>()
-            val output = WireproxyOutputLog(logFile())
             thread(isDaemon = true, name = "wireproxy-output") {
-                output.use { log ->
+                WireproxyOutputLog(logFile()).use { log ->
                     proc.inputStream.bufferedReader().forEachLine { line ->
                         synchronized(tail) {
                             if (tail.size == OUTPUT_LINES) tail.removeFirst()
