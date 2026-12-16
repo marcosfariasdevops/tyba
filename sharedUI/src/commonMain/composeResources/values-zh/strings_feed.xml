@@ -60,9 +60,11 @@
         <item quantity="other">%1$d 个新内容</item>
     </plurals>
     <string name="feed_highlight_counts">%1$s · %2$s</string>
+    <string name="music_shelf_quick_picks">快速精选</string>
     <string name="music_shelf_new_releases">新发行</string>
     <string name="music_shelf_continue_listening">继续收听</string>
     <string name="music_shelf_more_from_artists">你常听的艺人的更多内容</string>
+    <string name="music_shelf_artists">艺术家</string>
     <string name="music_shelf_see_all">查看全部</string>
     <string name="music_shelf_see_all_named">查看全部：%1$s</string>
     <string name="music_shelf_back">所有货架</string>
