@@ -159,6 +159,13 @@ public interface FeedDao {
     @Query("SELECT COUNT(*) FROM feed_items")
     public fun observeCount(): Flow<Int>
 
+    // why: the unseen test is the Feed's Hide watched filter (FEED_WHERE); [members] are the `feedKey`s of the subscriptions to read
+    @Query(
+        "SELECT f.* FROM feed_items f WHERE (f.source || char(31) || f.creatorId) IN (:members) " +
+            "AND NOT EXISTS (SELECT 1 FROM history h WHERE h.source = f.source AND h.itemId = f.itemId AND h.finished = 1)",
+    )
+    public fun observeUnseenOf(members: List<String>): Flow<List<FeedItem>>
+
     @Query("SELECT * FROM feed_items")
     public suspend fun list(): List<FeedItem>
 }
