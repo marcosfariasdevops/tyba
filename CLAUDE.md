@@ -30,7 +30,7 @@ Delegate when it pays: output that would fill the session (file dumps, logs, web
 
 ## Long jobs
 
-A job that takes more than about two minutes (the Flatpak build, a `tyba-gradle` compile, `sh scripts/dev/ci.sh <n>` waiting for CI) runs in the background. Say in one line what runs and when you will report, then wait for its notification with one blocking wait; never poll the same command in a loop.
+A job that takes more than about two minutes (a `tyba-gradle` compile, `sh scripts/dev/ci.sh <n>` waiting for CI) runs in the background. Say in one line what runs and when you will report, then wait for its notification with one blocking wait; never poll the same command in a loop.
 
 ## Context
 

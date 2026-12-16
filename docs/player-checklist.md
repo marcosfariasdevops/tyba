@@ -4,8 +4,8 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 
 ## How to run
 
-- Desktop: `sh scripts/package/flatpak.sh`.
-- Android: `tyba-gradle :androidApp:installDebug`.
+- Desktop: the Flatpak from the latest GitHub release.
+- Android: the APK from the latest GitHub release.
 - Media: the PeerTube extension from `tyba-official-extensions` for extension items; an RSS podcast feed for MP3; these public test streams, reached through a dev extension or a local fixture:
   - separate A/V (GPAC): video `https://download.tsi.telecom-paristech.fr/gpac/DASH_CONFORMANCE/TelecomParisTech/mp4-onDemand/mp4-onDemand-h264bl_hd.mp4`, audio `.../mp4-onDemand-aaclc_high.mp4` in the same folder;
   - DASH (Akamai): `https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd`;
