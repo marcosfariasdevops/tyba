@@ -136,6 +136,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_has_rule
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_kept_notice
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -204,7 +205,8 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
     val reselected = LocalShell.current.nav.reselected
     val reduce = reduceMotion()
     LaunchedEffect(reselected, state, reduce) {
-        reselected.collect { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
+        // why: collectLatest drops a scroll still waiting on a list that is not drawn, so it never blocks the next reselect
+        reselected.collectLatest { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
     }
 }
 
@@ -214,7 +216,8 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyListState) {
     val reselected = LocalShell.current.nav.reselected
     val reduce = reduceMotion()
     LaunchedEffect(reselected, state, reduce) {
-        reselected.collect { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
+        // why: collectLatest drops a scroll still waiting on a list that is not drawn, so it never blocks the next reselect
+        reselected.collectLatest { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
     }
 }
 
