@@ -40,6 +40,12 @@ class FeedShareTest {
         assertEquals(1.0, shares.getValue(SubKey("s", "known")).share)
     }
 
+    @Test fun aSubscriptionWithoutAGapIsDrownedNextToAnother() {
+        val shares = sharesOf(channel("busy", HOUR_MILLIS), channel("new", null), channel("unwalked", null, SubscriptionKind.SERIES))
+        assertTrue(shares.getValue(channel("new", null).key).drowned)
+        assertTrue(shares.getValue(channel("unwalked", null).key).drowned)
+    }
+
     @Test fun aZeroOrNegativeGapCountsAsNoGap() {
         val shares = sharesOf(channel("zero", 0L), channel("negative", -DAY_MILLIS))
         assertTrue(shares.values.all { it.itemsPerDay == 0.0 && it.share == 0.0 })
