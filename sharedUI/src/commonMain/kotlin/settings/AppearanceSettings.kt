@@ -69,6 +69,7 @@ import org.jetbrains.compose.resources.stringResource
 private val LayoutScreen.catalogueEntry: Setting
     get() = when (this) {
         LayoutScreen.FEED -> Setting.appearanceScreenFeed
+        LayoutScreen.FEED_COMICS -> Setting.appearanceScreenFeedComics
         LayoutScreen.HISTORY -> Setting.appearanceScreenHistory
         LayoutScreen.DOWNLOADS -> Setting.appearanceScreenDownloads
         LayoutScreen.BROWSE -> Setting.appearanceScreenBrowse

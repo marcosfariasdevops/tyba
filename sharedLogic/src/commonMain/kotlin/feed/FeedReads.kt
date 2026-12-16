@@ -102,9 +102,16 @@ private data class FeedInputs(val scope: GroupScope, val mode: CategoryMode, val
 // why: the DAO takes a flag per set, because an empty set means "any" and not "none"; this maps the filter to them once
 private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: Distractions, hideWatched: Boolean) {
     private val group = scope.group
-    val noGroup = group == null
-    val allChannels = group?.allChannels ?: true
-    val members = scope.members
+
+    // why: the subscriptions pick rides on the group's member test, so it is a group of its own that holds only them; a real group's members keep only the picked ones
+    private val picked = filter.subscriptions.map { it.feedKey() }
+    val noGroup = group == null && picked.isEmpty()
+    val allChannels = picked.isEmpty() && (group?.allChannels ?: true)
+    val members = when {
+        picked.isEmpty() -> scope.members
+        group == null || group.allChannels -> picked
+        else -> scope.members.filter { it in picked }
+    }
     val memberSources = members.map { it.substringBefore(Char(31)) }.distinct()
     val memberCreators = members.map { it.substringAfter(Char(31)) }.distinct()
     val groupSources = group?.sources.orEmpty().toList()
@@ -126,7 +133,7 @@ private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: D
 private const val FEED_DEBOUNCE_MILLIS = 1_000L
 
 @OptIn(FlowPreview::class)
-private fun Flow<List<FeedItem>>.settled(): Flow<List<FeedItem>> = flow {
+internal fun <T> Flow<T>.settled(): Flow<T> = flow {
     var first = true
     emitAll(debounce { if (first) 0L else FEED_DEBOUNCE_MILLIS }.onEach { first = false })
 }

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
@@ -36,6 +37,7 @@ internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = n
                     single<SubscriptionRepository> { graph.subscriptions }
                     single<GroupRepository> { graph.groups }
                     single<FeedRepository> { graph.feed }
+                    single<FeedHighlights> { graph.get() }
                     single<ChannelRepository> { graph.channels }
                     single<MediaLinkRepository> { graph.mediaLinkRepository }
                     single<UpdatesRepository> { graph.updates }

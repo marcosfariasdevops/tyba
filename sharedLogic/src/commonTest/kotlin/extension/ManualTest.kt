@@ -169,7 +169,7 @@ class ManualTest {
 
     @Test fun anOlderMajorAsksToUpdateTheExtensionBeforeDecoding() {
         val old = manifestJson("1.40.0").replace(""","audience":"general"""", "")
-        assertEquals("test.ext targets API 1.40.0; update the extension (this app speaks 2.0.0)", rejection(old))
+        assertEquals("test.ext targets API 1.40.0; update the extension (this app speaks 2.1.0)", rejection(old))
     }
 
     @Test fun aMissingAudienceHasAnUpdateMessage() {

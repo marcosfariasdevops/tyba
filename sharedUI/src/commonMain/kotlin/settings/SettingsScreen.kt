@@ -158,6 +158,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_reading_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_title
@@ -251,6 +252,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     READER_DISPLAY(SettingsCategory.READING, Res.string.reader_tab_display),
     READER_BOOKS(SettingsCategory.READING, Res.string.reader_section_books),
     SUBSCRIPTIONS(SettingsCategory.LIBRARY, Res.string.data_section_subscriptions),
+    FEED(SettingsCategory.LIBRARY, Res.string.nav_feed),
     NOTIFICATIONS(SettingsCategory.LIBRARY, Res.string.notify_section),
     UPDATES_SMART(SettingsCategory.LIBRARY, Res.string.updates_section_smart),
     AUTOLOAD(SettingsCategory.LIBRARY, Res.string.autoload_title),
