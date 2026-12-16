@@ -6,6 +6,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
@@ -527,6 +528,19 @@ class MigrationTest {
         assertEquals("a", db.pinnedThumbnails().observe("rss", "i").first()?.variantId)
         db.pinnedThumbnails().delete("rss", "i")
         assertEquals(null, db.pinnedThumbnails().observe("rss", "i").first())
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v49To50AddsTextVariantsAndKeepsData() = runBlocking<Unit> {
+        val file = fileAt(49) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        assertEquals(listOf("C"), db.subscriptions().list().map { it.name })
+        val row = TextVariant("a.ext", "v", "pt-BR", "Original", "Descrição", 5)
+        db.textVariants().upsert(row)
+        assertEquals(row, db.textVariants().get("a.ext", "v", "pt-BR"))
         db.close()
         file.delete()
     }

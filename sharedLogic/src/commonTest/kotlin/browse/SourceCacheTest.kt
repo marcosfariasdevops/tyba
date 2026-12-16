@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CACHE_KEEP_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CacheEntry
@@ -87,7 +88,7 @@ class SourceCacheTest {
                 setLastModified(now)
             }
             l.sourceCalls.write(CacheEntry.channelHeader("s", "new"), Creator("new", "N", "u"))
-            pruneCaches(l.db.channelCache(), l.cacheDir, l.ioDispatcher, l.clock())
+            pruneCaches(l.db.channelCache(), l.db.textVariants(), l.cacheDir, l.ioDispatcher, l.clock())
             assertNull(l.db.channelCache().get("s", "old", "creator"))
             assertNotNull(l.db.channelCache().get("s", "new", "creator"))
             assertFalse(oldFile.exists())
@@ -96,6 +97,17 @@ class SourceCacheTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test fun pruneDropsTextVariantsPastTheKeepTime() = runBlocking<Unit> {
+        var now = CACHE_KEEP_MILLIS * 2
+        val l = testGraph(clock = { now })
+        l.db.textVariants().upsert(TextVariant("s", "old", "en", "Old", null, 1_000))
+        now += CACHE_KEEP_MILLIS + 1
+        l.db.textVariants().upsert(TextVariant("s", "new", "en", "New", null, now))
+        pruneCaches(l.db.channelCache(), l.db.textVariants(), l.cacheDir, l.ioDispatcher, l.clock())
+        assertNull(l.db.textVariants().get("s", "old", "en"))
+        assertNotNull(l.db.textVariants().get("s", "new", "en"))
     }
 
     @Test fun lruMapKeepsTheEntriesUsedLast() {

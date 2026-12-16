@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -88,10 +89,15 @@ internal class CacheEntry<T> private constructor(
     }
 }
 
-/** Deletes cache rows and cache files older than [CACHE_KEEP_MILLIS]. */
-public suspend fun pruneCaches(cache: ChannelCacheDao, cacheDir: Path, ioDispatcher: CoroutineDispatcher, nowMillis: Long) {
+/** Deletes cache rows and cache files older than [CACHE_KEEP_MILLIS], including cached text variants. */
+public suspend fun pruneCaches(cache: ChannelCacheDao, variants: TextVariantDao, cacheDir: Path, ioDispatcher: CoroutineDispatcher, nowMillis: Long) {
     val before = nowMillis - CACHE_KEEP_MILLIS
     cache.deleteFetchedBefore(before)
+    variants.deleteFetchedBefore(before)
+    pruneCacheFiles(cacheDir, ioDispatcher, before)
+}
+
+private suspend fun pruneCacheFiles(cacheDir: Path, ioDispatcher: CoroutineDispatcher, before: Long) {
     withContext(ioDispatcher) {
         for (dir in listOf(SUBTITLES_DIR, TRANSCRIPTS_DIR)) {
             val fs = systemFileSystem()

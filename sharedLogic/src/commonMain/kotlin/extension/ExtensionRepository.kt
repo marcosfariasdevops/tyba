@@ -307,6 +307,11 @@ public class RoomExtensionRepository(
         } else {
             null
         }
+        val appTag = java.util.Locale.getDefault().toLanguageTag()
+        val rule = titlesLanguagePick(
+            prefs.prefValue(sourceTitlesLanguagePref(extensionId)),
+            otherLanguagesRule(prefs.prefValue(OtherLanguagesPref), prefs.prefValue(TitlesLanguagePref)),
+        )
         return ExtensionRuntime.load(
             verified,
             RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimitOf(extensionId), pacers) { sourceRelay.peerFor(extensionId) },
@@ -315,9 +320,8 @@ public class RoomExtensionRepository(
             settings(verified.manifest),
             sourceId = sourceId,
             images = prefs.currentImagePrefs(device.metered.value).let { if (networkPolicy.isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
-            contentLanguage = contentLanguageFor(titlesLanguagePick(prefs.prefValue(sourceTitlesLanguagePref(extensionId)), prefs.prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
-            // why: #1115 wires the read languages; until then bundles see none
-            keptLanguages = emptyList(),
+            contentLanguage = contentLanguageFor(rule, appTag),
+            keptLanguages = keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), appTag),
             filter = ContentFilter(
                 maxRating = prefs.prefValue(MaxContentRatingPref),
                 audience = verified.manifest.audienceOf(sourceId ?: verified.manifest.defaultSource()),
