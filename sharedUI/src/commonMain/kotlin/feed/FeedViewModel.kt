@@ -12,6 +12,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredKinds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.resolveAutomatic
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.shown
@@ -174,10 +176,16 @@ internal class FeedViewModel(
     // why: the offer and the pick are read together, so a kind the feed no longer holds falls back to Automatic without overwriting the pref
     // why: it starts from the stored kind, read from the rows prefState keeps loaded, so a Feed saved on Videos filters its first page and does not open unfiltered for a frame
     // why: Automatic shows what the subscriptions resolve to, also while the switcher is hidden because one family is followed
-    private val feedKinds = combine(prefs.pref(FeedKindPref), feed.followedTypes(), feed.subscriptionFamilies()) { saved, followed, families ->
+    // why: a fixed start gives the kind at every app start; a pick in the switcher lasts in the handle, like Library's section, and the stored kind is what LAST_USED opens on
+    private val picked = MutableStateFlow(handle.get<String>(KIND)?.let { n -> FeedKind.entries.firstOrNull { it.name == n } })
+    private val feedKinds = combine(prefs.pref(FeedKindPref), prefs.pref(FeedStartPref), picked, feed.followedTypes(), feed.subscriptionFamilies()) { stored, start, pick, followed, families ->
         val kinds = offeredKinds(followed)
-        FeedKinds(kinds, saved.takeIf { it in kinds } ?: FeedKind.AUTOMATIC, resolveAutomatic(families))
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, FeedKinds(emptyList(), prefs.prefState(FeedKindPref).value, FeedKind.DYNAMIC))
+        FeedKinds(kinds, startKind(stored, start, pick).takeIf { it in kinds } ?: FeedKind.AUTOMATIC, resolveAutomatic(families))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        FeedKinds(emptyList(), startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, picked.value), FeedKind.DYNAMIC),
+    )
 
     init {
         pager.setFilter(narrowed(selection.value), query.trim())
@@ -284,8 +292,10 @@ internal class FeedViewModel(
         viewModelScope.launch { prefs.set(LayoutScreen.FEED.pref, density) }
     }
 
-    /** Stores the kind the switcher picked; the list refilters once the pref reaches the state. */
+    /** Takes the kind the switcher picked: it lasts until the app closes, and is stored as the last used kind; the list refilters once it reaches the state. */
     fun setKind(kind: FeedKind) {
+        picked.value = kind
+        handle[KIND] = kind.name
         viewModelScope.launch { prefs.set(FeedKindPref, kind) }
     }
 
@@ -370,6 +380,8 @@ internal class FeedViewModel(
         handle.get<List<String>>(FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
     )
 
+    private fun startKind(stored: FeedKind, start: FeedStart, pick: FeedKind?): FeedKind = pick ?: start.kind ?: stored
+
     private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind)
 
     private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind) {
@@ -394,6 +406,7 @@ internal class FeedViewModel(
         const val CHANNEL = "channel"
         const val INSPECT = "inspect"
         const val LIMIT = "limit"
+        const val KIND = "kind"
         const val GROUP_KEY = "g:"
         const val CATEGORY_KEY = "c:"
 

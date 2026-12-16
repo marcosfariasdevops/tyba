@@ -7,6 +7,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class FeedKindTest {
+    @Test fun lastUsedHasNoKindAndEveryOtherStartIsItsKind() {
+        assertEquals(null, FeedStart.LAST_USED.kind)
+        assertEquals(FeedKind.entries, FeedStart.entries.mapNotNull { it.kind })
+        assertEquals(FeedStart.LAST_USED, FeedStartPref.default)
+    }
+
     @Test fun anEmptyFeedOffersNoKinds() {
         assertTrue(offeredKinds(emptySet()).isEmpty())
     }
