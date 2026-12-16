@@ -1,6 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -9,15 +14,22 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.ComicWorkCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -91,5 +103,36 @@ class FeedComicsTest {
         waitUntilAtLeastOneExists(hasContentDescription("Chapter 5.0", substring = true))
         onNodeWithTag("comic-work-rss/w1").assertDoesNotExist()
         onNodeWithContentDescription("Chapter 4.0", substring = true).assertExists()
+    }
+
+    private fun adultWork(): ComicWork {
+        val next = FeedItem(
+            "rss", "a1", "w1", "Creator", ContentType.COMIC, "Secret chapter title", "a1", publishedAtMillis = 1, fetchedAtMillis = 1,
+            entry = EntryRef("w1", "Secret Work", section = 1, number = 4.0), contentRating = ContentRating.EROTICA,
+        )
+        return ComicWork(SubKey("rss", "w1"), "Secret Work", null, 2, 1, next)
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.blurredCard(sfwMode: Boolean) {
+        val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = sfwMode, style = SfwStyle.BLUR)
+        setContent { TestHost(seeded()) { CompositionLocalProvider(LocalContentGate provides gate) { ComicWorkCard(adultWork(), {}, {}) } } }
+    }
+
+    private fun openLabelHas(text: String) = SemanticsMatcher("click label has $text") { it.config.getOrNull(SemanticsActions.OnClick)?.label?.contains(text) == true }
+
+    @Test fun aBlurredCardSpeaksNeitherTheWorkNameNorTheChapter() = runDesktopComposeUiTest(411, 891) {
+        blurredCard(sfwMode = true)
+        waitForIdle()
+        onAllNodes(openLabelHas("Secret")).assertCountEquals(0)
+        onAllNodes(openLabelHas("Open")).assertCountEquals(1)
+        onAllNodes(hasContentDescription("Continue from volume 1, chapter 4")).assertCountEquals(0)
+        onAllNodes(hasText("Secret", substring = true)).assertCountEquals(0)
+    }
+
+    @Test fun anUnblurredCardNamesTheWorkToAScreenReader() = runDesktopComposeUiTest(411, 891) {
+        blurredCard(sfwMode = false)
+        waitForIdle()
+        onAllNodes(openLabelHas("Open Secret Work")).assertCountEquals(1)
+        onNodeWithContentDescription("Continue from volume 1, chapter 4").assertExists()
     }
 }
