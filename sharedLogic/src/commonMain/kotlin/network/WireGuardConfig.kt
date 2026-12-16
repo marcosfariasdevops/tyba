@@ -114,7 +114,7 @@ internal fun WireGuardConfig.wireproxyConfig(endpoint: String, socksPort: Int, u
         appendLine("DNS = ${dns.ifEmpty { listOf("1.1.1.1") }.joinToString(", ")}")
         mtu?.let { appendLine("MTU = $it") }
         // why: wireproxy's /readyz answers 200 without a handshake unless it pings through the tunnel, so a dead tunnel looked up
-        appendLine("CheckAlive = ${if (addresses.any(::isIpv4Address)) CHECK_ALIVE_V4 else CHECK_ALIVE_V6}")
+        checkAlive()?.let { appendLine("CheckAlive = $it") }
         appendLine()
         appendLine("[Peer]")
         appendLine("PublicKey = ${peer.publicKey}")
@@ -139,6 +139,13 @@ private const val CHECK_ALIVE_V4 = "1.1.1.1"
 private const val CHECK_ALIVE_V6 = "2606:4700:4700::1111"
 
 private fun isIpv4Address(cidr: String): Boolean = ':' !in cidr.substringBefore('/')
+
+// why: a split tunnel cannot reach a public resolver, so it keeps the old readiness rather than never coming up
+private fun WireGuardConfig.checkAlive(): String? = when {
+    addresses.any(::isIpv4Address) && "0.0.0.0/0" in peer.allowedIps -> CHECK_ALIVE_V4
+    addresses.any { !isIpv4Address(it) } && "::/0" in peer.allowedIps -> CHECK_ALIVE_V6
+    else -> null
+}
 
 /** True when [text] has an [Interface] and a [Peer] section header line, as a wg-quick config does; says nothing about the keys being valid. */
 public fun looksLikeWireGuardConfig(text: String): Boolean {
