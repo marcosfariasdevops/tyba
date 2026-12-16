@@ -4,9 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -229,11 +228,10 @@ class TitleLanguagesTest {
             TestHost(graph, desktop = true) {
                 val useCase = LocalTitleLanguages.current
                 var menu by remember { mutableStateOf(false) }
-                key(useCase) {
-                    SideEffect {
-                        useCase?.choices("s", base, Detail(base, description = "Translated description", originalDescription = "Original description"), emptyList())
-                        menu = true
-                    }
+                LaunchedEffect(useCase) {
+                    useCase?.refreshVariants("s", "v", listOf("ja", "en"))
+                    useCase?.choices("s", base, Detail(base, description = "Translated description", originalDescription = "Original description"), emptyList())
+                    menu = true
                 }
                 val events = remember { testItemActions(graph).menuEvents() }
                 Column {
