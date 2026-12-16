@@ -43,4 +43,20 @@
     <string name="feed_kind_comics">Comics</string>
     <string name="feed_kind_music">Music</string>
     <string name="feed_kind_label">Feed type</string>
+    <string name="feed_highlights_label">Highlights</string>
+    <string name="feed_highlight_series">Series</string>
+    <string name="feed_highlight_comics">Comics</string>
+    <string name="feed_highlight_books">Books</string>
+    <string name="feed_highlight_podcasts">Podcasts</string>
+    <string name="feed_highlight_music">Music</string>
+    <string name="feed_highlight_rare_channels">Rare channels</string>
+    <plurals name="feed_highlight_works">
+        <item quantity="one">%1$d work</item>
+        <item quantity="other">%1$d works</item>
+    </plurals>
+    <plurals name="feed_highlight_new">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
+    <string name="feed_highlight_counts">%1$s · %2$s</string>
 </resources>

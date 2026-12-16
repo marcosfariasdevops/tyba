@@ -1,0 +1,128 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.feed
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_books
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_comics
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_counts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_music
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_podcasts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_rare_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_series
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_works
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlights_label
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+private val CARD_WIDTH = 176.dp
+private val COVER_WIDTH = 40.dp
+private val COVER_HEIGHT = 56.dp
+private val COVER_OVERLAP = 20.dp
+
+/**
+ * The Feed's highlights row (docs/ui.md): a carousel of one card per [HighlightGroup], each with up to three stacked covers, the group's label and its
+ * counts. A tap on a card calls [onPick] with its kind; [picked] is the selected one. The caller shows it only below the expanded width class.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FeedHighlightsRow(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(Res.string.feed_highlights_label)
+    // why: an uncontained carousel keeps every card at its own width, so the small cards are not stretched or masked as a multi-browse one would
+    HorizontalUncontainedCarousel(
+        state = rememberCarouselState { groups.size },
+        itemWidth = CARD_WIDTH,
+        modifier = modifier.fillMaxWidth().testTag("feed-highlights").semantics { contentDescription = label },
+        itemSpacing = Spacing.sm,
+        contentPadding = PaddingValues(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
+    ) { i ->
+        val group = groups[i]
+        HighlightCard(group, group.kind == picked) { onPick(group.kind) }
+    }
+}
+
+@Composable
+private fun HighlightCard(group: HighlightGroup, selected: Boolean, onClick: () -> Unit) {
+    val counts = stringResource(
+        Res.string.feed_highlight_counts,
+        pluralStringResource(Res.plurals.feed_highlight_works, group.works, group.works),
+        pluralStringResource(Res.plurals.feed_highlight_new, group.items, group.items),
+    )
+    Surface(
+        selected,
+        onClick,
+        Modifier.width(CARD_WIDTH).testTag("feed-highlight-${group.kind}"),
+        shape = MaterialTheme.shapes.large,
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(Modifier.padding(Spacing.md)) {
+            CoverStack(group.covers)
+            Text(
+                stringResource(group.kind.label),
+                Modifier.padding(top = Spacing.sm),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(counts, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+// why: the covers lean on one another from the left, the first on top, so up to three read as a stack; a group with none keeps the stack's height, so the cards match
+@Composable
+private fun CoverStack(covers: List<String>) {
+    Box(Modifier.fillMaxWidth().height(COVER_HEIGHT)) {
+        // why: later children draw on top, so the covers are laid down from the last to the first
+        covers.indices.reversed().forEach { i ->
+            AsyncImage(
+                covers[i],
+                null,
+                Modifier.offset(COVER_OVERLAP * i).size(COVER_WIDTH, COVER_HEIGHT).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant).mediaCorrection(),
+                contentScale = ContentScale.Crop,
+            )
+        }
+    }
+}
+
+private val HighlightKind.label: StringResource
+    get() = when (this) {
+        HighlightKind.SERIES -> Res.string.feed_highlight_series
+        HighlightKind.COMICS -> Res.string.feed_highlight_comics
+        HighlightKind.BOOKS -> Res.string.feed_highlight_books
+        HighlightKind.PODCASTS -> Res.string.feed_highlight_podcasts
+        HighlightKind.MUSIC -> Res.string.feed_highlight_music
+        HighlightKind.RARE_CHANNELS -> Res.string.feed_highlight_rare_channels
+    }

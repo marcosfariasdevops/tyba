@@ -43,4 +43,20 @@
     <string name="feed_kind_comics">漫画</string>
     <string name="feed_kind_music">音乐</string>
     <string name="feed_kind_label">动态类型</string>
+    <string name="feed_highlights_label">精选</string>
+    <string name="feed_highlight_series">剧集</string>
+    <string name="feed_highlight_comics">漫画</string>
+    <string name="feed_highlight_books">书籍</string>
+    <string name="feed_highlight_podcasts">播客</string>
+    <string name="feed_highlight_music">音乐</string>
+    <string name="feed_highlight_rare_channels">冷门频道</string>
+    <plurals name="feed_highlight_works">
+        <item quantity="one">%1$d 部作品</item>
+        <item quantity="other">%1$d 部作品</item>
+    </plurals>
+    <plurals name="feed_highlight_new">
+        <item quantity="one">%1$d 个新内容</item>
+        <item quantity="other">%1$d 个新内容</item>
+    </plurals>
+    <string name="feed_highlight_counts">%1$s · %2$s</string>
 </resources>

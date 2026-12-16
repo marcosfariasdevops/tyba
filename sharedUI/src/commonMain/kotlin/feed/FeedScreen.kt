@@ -105,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
@@ -328,6 +329,10 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     onAll = onOpenSubscriptions,
                 )
             }
+            // why: below the expanded width class only; the row stays while a pick empties the grid, so its card can be tapped again
+            if (state.highlights.isNotEmpty() && !shell.window.atLeastExpanded) {
+                FeedHighlightsRow(state.highlights, state.highlight, viewModel::pickHighlight)
+            }
             RefreshBox(refreshing, ::refresh) {
                 val current = items
                 val layout = gridLayout(density, width)
@@ -343,7 +348,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         if (searched.isNotEmpty()) {
                             EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
                         } else {
-                            EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { viewModel.select(FeedFilter()) })
+                            EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = viewModel::clearFilters)
                         }
                     }
 
