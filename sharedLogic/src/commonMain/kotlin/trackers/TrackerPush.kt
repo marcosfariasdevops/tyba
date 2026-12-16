@@ -1,18 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setIf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
@@ -23,7 +22,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
-import java.io.IOException
+import okio.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -55,24 +54,6 @@ private fun TrackerService.defaultPace(): Duration = when (this) {
 
 private class PushWork(val key: String, val work: TrackedWork, val remoteId: String, val comic: Boolean)
 
-internal suspend fun Library.pushTrackersOnce(pace: Duration? = null): TrackerPushReport {
-    val sent = mutableMapOf<TrackerService, Int>()
-    val failed = mutableSetOf<TrackerService>()
-    for (service in TrackerService.entries) {
-        val pushedPref = trackerPushedPref(service)
-        val account = prefValue(trackerAccountPref(service))
-        if (account == null) {
-            if (prefValue(pushedPref).isNotEmpty()) set(pushedPref, emptyMap())
-            continue
-        }
-        if (account.needsLogin) continue
-        val outcome = pushService(service, account, pushedPref, pace ?: service.defaultPace())
-        sent[service] = outcome.first
-        if (!outcome.second) failed += service
-    }
-    return TrackerPushReport(sent, failed)
-}
-
 private enum class Sent { OK, AUTH, STOP, SKIP }
 
 // why: Whether the tracker is overloaded or unreachable, so the rest of the pass would fail the same way.
@@ -83,138 +64,168 @@ private fun Exception.stopsPass(): Boolean = when (this) {
     else -> false
 }
 
-private suspend fun Library.pushService(service: TrackerService, signedIn: TrackerAccount, pushedPref: Pref<Map<String, String>>, pace: Duration): Pair<Int, Boolean> {
-    val accountPref = trackerAccountPref(service)
-    var stored = signedIn
-    var account = signedIn
-    var superseded = false
-    var refreshed = false
-    var sent = 0
-    var attempted = 0
-    var unflushed = 0
-    val pushed = prefValue(pushedPref).toMutableMap()
-    var persisted: Map<String, String> = pushed.toMap()
-    val works = trackerPushWorks(service)
-
-    // why: the account may have been signed out or in again meanwhile; a write from the copy read at the start would undo that
-    suspend fun store(new: TrackerAccount): Boolean {
-        if (!setIf(accountPref, stored, new)) {
-            superseded = true
-            return false
-        }
-        stored = new
-        account = new
-        return true
-    }
-
-    suspend fun refresh(): Boolean {
-        val refresh = account.refreshToken ?: return false
-        val tokens = MalClient(http, account.clientId).refresh(refresh, clock())
-        if (!store(account.copy(token = tokens.access, refreshToken = tokens.refresh, expiresAtMillis = tokens.expiresAtMillis, needsLogin = false))) return false
-        refreshed = true
-        return true
-    }
-
-    suspend fun signInAgain(): Pair<Int, Boolean> {
-        if (!store(account.copy(needsLogin = true))) return sent to true
-        return sent to false
-    }
-
-    suspend fun flush() {
-        if (pushed == persisted) return
-        persisted = pushed.toMap()
-        set(pushedPref, persisted)
-    }
-
-    suspend fun trySend(w: PushWork, entry: TrackerEntry): Sent = try {
-        sendEntry(service, account.token, account.clientId, w, entry)
-        Sent.OK
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: TrackerAuthException) {
-        Sent.AUTH
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: only a refusal of this one work is skipped; overload and network errors end the pass so the runner backs off
-        if (e.stopsPass()) Sent.STOP else Sent.SKIP
-    }
-
-    try {
-        if (service == TrackerService.MAL && account.refreshToken != null && account.expiresAtMillis - clock() < refreshWithin.inWholeMilliseconds) refresh()
-        if (superseded) return sent to true
-        for (w in works) {
-            val record = if (w.key !in pushed) db.trackerRecords().forWork(w.work.source, w.work.seriesId).firstOrNull { it.service == service.scheme } else null
-            val entry = trackerEntry(w.work, record)
-            val fingerprint = entry.fingerprint()
-            if (pushed[w.key] == fingerprint) continue
-            if (attempted++ > 0) delay(pace)
-            var outcome = trySend(w, entry)
-            if (outcome == Sent.AUTH) {
-                // why: a MAL token can die before its stated expiry; one refresh and one retry tell that from a revoked sign-in
-                if (service != TrackerService.MAL || refreshed || !refresh()) return signInAgain()
-                outcome = trySend(w, entry)
-                if (outcome == Sent.AUTH) return signInAgain()
+/** Sends the tracked works linked to AniList and MyAnimeList to those services (ADR 0005), each work again only when its entry changed. */
+internal class TrackerPush(
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val http: HttpClient,
+    /** [Clock]. */
+    private val clock: () -> Long,
+    private val tracking: TrackingRepository,
+) {
+    /** One pass over every signed-in service: sends each linked work whose entry changed since it was last sent. */
+    suspend fun pushOnce(pace: Duration? = null): TrackerPushReport {
+        val sent = mutableMapOf<TrackerService, Int>()
+        val failed = mutableSetOf<TrackerService>()
+        for (service in TrackerService.entries) {
+            val pushedPref = trackerPushedPref(service)
+            val account = prefs.prefValue(trackerAccountPref(service))
+            if (account == null) {
+                if (prefs.prefValue(pushedPref).isNotEmpty()) prefs.set(pushedPref, emptyMap())
+                continue
             }
-            when (outcome) {
-                Sent.STOP -> return sent to false
-                Sent.SKIP -> continue
-                else -> Unit
+            if (account.needsLogin) continue
+            val outcome = pushService(service, account, pushedPref, pace ?: service.defaultPace())
+            sent[service] = outcome.first
+            if (!outcome.second) failed += service
+        }
+        return TrackerPushReport(sent, failed)
+    }
+
+    private suspend fun pushService(service: TrackerService, signedIn: TrackerAccount, pushedPref: Pref<Map<String, String>>, pace: Duration): Pair<Int, Boolean> {
+        val accountPref = trackerAccountPref(service)
+        var stored = signedIn
+        var account = signedIn
+        var superseded = false
+        var refreshed = false
+        var sent = 0
+        var attempted = 0
+        var unflushed = 0
+        val pushed = prefs.prefValue(pushedPref).toMutableMap()
+        var persisted: Map<String, String> = pushed.toMap()
+        val works = trackerPushWorks(service)
+
+        // why: the account may have been signed out or in again meanwhile; a write from the copy read at the start would undo that
+        suspend fun store(new: TrackerAccount): Boolean {
+            if (!prefs.setIf(accountPref, stored, new)) {
+                superseded = true
+                return false
             }
-            sent++
-            pushed[w.key] = fingerprint
-            if (++unflushed % PUSHED_FLUSH_EVERY == 0) flush()
+            stored = new
+            account = new
+            return true
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: TrackerAuthException) {
-        return signInAgain()
-    } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-        // why: a failed refresh or read ends this pass; the runner retries it with backoff
-        return sent to false
-    } finally {
-        if (!superseded) withContext(NonCancellable) { flush() }
-    }
-    return sent to true
-}
 
-private suspend fun Library.sendEntry(service: TrackerService, token: String, clientId: String, w: PushWork, entry: TrackerEntry) {
-    when (service) {
-        TrackerService.ANILIST -> AniListClient(http).save(token, w.remoteId, entry)
-        TrackerService.MAL -> MalClient(http, clientId).save(token, w.remoteId, w.comic, entry)
-    }
-}
-
-private suspend fun Library.trackerPushWorks(service: TrackerService): List<PushWork> {
-    val links: Map<String, ExternalId> = db.externalIds().list().filter { it.localKey.startsWith("tracked|") && it.scheme == service.scheme && it.confirmed }.associateBy { it.localKey }
-    return db.tracked().list().mapNotNull { work ->
-        val key = LocalKeys.tracked(work.source, work.seriesId)
-        val link = links[key] ?: return@mapNotNull null
-        val comic = when (work.type) {
-            ContentType.COMIC -> true
-            ContentType.VIDEO, ContentType.LIVE -> false
-            ContentType.MUSIC, ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK -> return@mapNotNull null
+        suspend fun refresh(): Boolean {
+            val refresh = account.refreshToken ?: return false
+            val tokens = MalClient(http, account.clientId).refresh(refresh, clock())
+            if (!store(account.copy(token = tokens.access, refreshToken = tokens.refresh, expiresAtMillis = tokens.expiresAtMillis, needsLogin = false))) return false
+            refreshed = true
+            return true
         }
-        PushWork(key, work, link.id, comic)
-    }.sortedBy { it.key }
-}
 
-@OptIn(FlowPreview::class)
-internal suspend fun Library.runTrackerPush() {
-    val accounts = combine(TrackerService.entries.map { pref(trackerAccountPref(it)) }) { it.toList() }
-    combine(accounts, db.externalIds().observeTracked(), trackedWorks()) { a, _, _ -> a }
-        .debounce(5_000.milliseconds)
-        .collectLatest {
-            var wait = 1.minutes
-            while (true) {
-                val report = try {
-                    pushTrackersOnce()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    null
+        suspend fun signInAgain(): Pair<Int, Boolean> {
+            if (!store(account.copy(needsLogin = true))) return sent to true
+            return sent to false
+        }
+
+        suspend fun flush() {
+            if (pushed == persisted) return
+            persisted = pushed.toMap()
+            prefs.set(pushedPref, persisted)
+        }
+
+        suspend fun trySend(w: PushWork, entry: TrackerEntry): Sent = try {
+            sendEntry(service, account.token, account.clientId, w, entry)
+            Sent.OK
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: TrackerAuthException) {
+            Sent.AUTH
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: only a refusal of this one work is skipped; overload and network errors end the pass so the runner backs off
+            if (e.stopsPass()) Sent.STOP else Sent.SKIP
+        }
+
+        try {
+            if (service == TrackerService.MAL && account.refreshToken != null && account.expiresAtMillis - clock() < refreshWithin.inWholeMilliseconds) refresh()
+            if (superseded) return sent to true
+            for (w in works) {
+                val record = if (w.key !in pushed) db.trackerRecords().forWork(w.work.source, w.work.seriesId).firstOrNull { it.service == service.scheme } else null
+                val entry = trackerEntry(w.work, record)
+                val fingerprint = entry.fingerprint()
+                if (pushed[w.key] == fingerprint) continue
+                if (attempted++ > 0) delay(pace)
+                var outcome = trySend(w, entry)
+                if (outcome == Sent.AUTH) {
+                    // why: a MAL token can die before its stated expiry; one refresh and one retry tell that from a revoked sign-in
+                    if (service != TrackerService.MAL || refreshed || !refresh()) return signInAgain()
+                    outcome = trySend(w, entry)
+                    if (outcome == Sent.AUTH) return signInAgain()
                 }
-                if (report != null && report.failed.isEmpty()) break
-                delay(wait)
-                wait = (wait * 2).coerceAtMost(1.hours)
+                when (outcome) {
+                    Sent.STOP -> return sent to false
+                    Sent.SKIP -> continue
+                    else -> Unit
+                }
+                sent++
+                pushed[w.key] = fingerprint
+                if (++unflushed % PUSHED_FLUSH_EVERY == 0) flush()
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: TrackerAuthException) {
+            return signInAgain()
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+            // why: a failed refresh or read ends this pass; the runner retries it with backoff
+            return sent to false
+        } finally {
+            if (!superseded) withContext(NonCancellable) { flush() }
         }
+        return sent to true
+    }
+
+    private suspend fun sendEntry(service: TrackerService, token: String, clientId: String, w: PushWork, entry: TrackerEntry) {
+        when (service) {
+            TrackerService.ANILIST -> AniListClient(http).save(token, w.remoteId, entry)
+            TrackerService.MAL -> MalClient(http, clientId).save(token, w.remoteId, w.comic, entry)
+        }
+    }
+
+    private suspend fun trackerPushWorks(service: TrackerService): List<PushWork> {
+        val links: Map<String, ExternalId> = db.externalIds().list().filter { it.localKey.startsWith("tracked|") && it.scheme == service.scheme && it.confirmed }.associateBy { it.localKey }
+        return db.tracked().list().mapNotNull { work ->
+            val key = LocalKeys.tracked(work.source, work.seriesId)
+            val link = links[key] ?: return@mapNotNull null
+            val comic = when (work.type) {
+                ContentType.COMIC -> true
+                ContentType.VIDEO, ContentType.LIVE -> false
+                ContentType.MUSIC, ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK -> return@mapNotNull null
+            }
+            PushWork(key, work, link.id, comic)
+        }.sortedBy { it.key }
+    }
+
+    /** Pushes whenever an account, a link or a tracked work changes, retrying a failed pass with backoff; runs until cancelled. */
+    @OptIn(FlowPreview::class)
+    suspend fun run() {
+        val accounts = combine(TrackerService.entries.map { prefs.pref(trackerAccountPref(it)) }) { it.toList() }
+        combine(accounts, db.externalIds().observeTracked(), tracking.works()) { a, _, _ -> a }
+            .debounce(5_000.milliseconds)
+            .collectLatest {
+                var wait = 1.minutes
+                while (true) {
+                    val report = try {
+                        pushOnce()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (report != null && report.failed.isEmpty()) break
+                    delay(wait)
+                    wait = (wait * 2).coerceAtMost(1.hours)
+                }
+            }
+    }
 }

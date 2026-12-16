@@ -5,7 +5,8 @@
 # why: only the newest tag of a version (0.10.0 over 0.10.0-alpha.2 over -alpha.1) gets a section, because each one's notes
 # already list every change since the last stable release
 set -eu
-cd "$(dirname "$0")/../.."
+# why: Gradle on Windows passes this script's path with backslashes, which dirname does not split
+cd "$(dirname "$(printf %s "$0" | tr '\134' /)")/../.."
 echo "# Changelog"
 if [ "${1:-}" != --no-tags ]; then
   seen=
@@ -22,4 +23,5 @@ if [ "${1:-}" != --no-tags ]; then
     done
 fi
 echo
-sed '1,/^## /{/^## /!d}' CHANGELOG.md
+# why: awk, not sed: BSD sed (macOS) refuses a command list without ';' before the '}', and the macOS package build runs this
+awk 'found || /^## / { found = 1; print }' CHANGELOG.md

@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -20,16 +19,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PairingSessionTest {
-    private val la = testLibrary()
-    private val lb = testLibrary()
+    private val la = testGraph()
+    private val lb = testGraph()
     private val a = DeviceIdentity.generate()
     private val b = DeviceIdentity.generate()
     private val peerB = PairingPeer(b.id, "B", b.certificate)
     private val peerA = PairingPeer(a.id, "A", a.certificate)
     private val pipe = Pipe()
 
-    private fun sessionB(answerTimeoutMillis: Long = 120_000L) = PairingSession(lb, { "B" }, answerTimeoutMillis)
-    private val sa = PairingSession(la, { "A" })
+    private fun sessionB(answerTimeoutMillis: Long = 120_000L) = PairingSession(lb.db, lb.prefs, lb.clock, { "B" }, answerTimeoutMillis)
+    private val sa = PairingSession(la.db, la.prefs, la.clock, { "A" })
 
     private fun CoroutineScope.dial(): Job = async {
         check(sa.claim())
@@ -60,14 +59,14 @@ class PairingSessionTest {
         jobs.forEach { it.join() }
         assertEquals(PairingState.Paired("B"), sa.state.value)
         assertEquals(PairingState.Paired("A"), sb.state.value)
-        assertEquals(Base64.encode(b.certificate.encoded), la.db.sync().device(b.id)!!.certificate)
+        assertEquals(Base64.encode(b.certificate.der), la.db.sync().device(b.id)!!.certificate)
         assertNotNull(la.db.sync().device(a.id))
         assertNotNull(lb.db.sync().device(a.id))
         assertNotNull(lb.db.sync().device(b.id))
         assertEquals("10.0.0.2:4100", la.db.sync().peer(b.id)!!.lastAddress)
         assertNull(lb.db.sync().peer(a.id)!!.lastAddress)
-        assertEquals(true, la.prefValue(SyncOnPref))
-        assertEquals(true, lb.prefValue(SyncOnPref))
+        assertEquals(true, la.prefs.prefValue(SyncOnPref))
+        assertEquals(true, lb.prefs.prefValue(SyncOnPref))
     }
 
     @Test fun theDialedPeersRowAppearsWithTheAddressToDialItAt() = runBlocking<Unit> {

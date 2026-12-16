@@ -6,7 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkClaim
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolution
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.LinkResolver
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,10 +34,10 @@ class ApiV36Test {
     }
 
     @Test fun linkResolverResolvesHandleAgainstContextSourceOnly() = runTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         val code = """globalThis.extension = { async resolveHandle(h) { return h === "@alice" ? { kind: "creator", id: "UC1" } : null; } };"""
         val mb = """{"id":"a.ext","name":"A","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["a.test"],"capabilities":["creator"]}"""
-        lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("a.test"))
+        lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("a.test"))
         val resolver = LinkResolver(lib)
         assertEquals(LinkResolution.Claimed(LinkClaim("a.ext", null, UrlTarget(UrlKind.CREATOR, "UC1"))), resolver.resolveHandle("@alice", LinkContext("a.ext")))
         assertEquals(LinkResolution.Unclaimed, resolver.resolveHandle("@nobody", LinkContext("a.ext")))

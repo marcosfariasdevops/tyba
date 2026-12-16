@@ -21,26 +21,38 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordSearch
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSearchBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SearchField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** Browse's search on a real compact window (a full-screen search view) and a medium one (a docked dropdown). */
 @OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class BrowseSearchTest {
+    // why: viewModelScope runs on Main, which the JVM test classpath has none of
+    @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterTest fun reset() = Dispatchers.resetMain()
+
     private val a = BrowseSource("a", null, "Alpha", null, setOf(Capability.SEARCH))
     private val b = BrowseSource("b", null, "Beta", null, setOf(Capability.SEARCH))
     private val submitted = mutableStateListOf<String>()
 
-    private fun ComposeUiTest.browse(shell: Shell): BrowseSession {
-        val library = testLibrary()
-        runBlocking { library.recordSearch("cats") }
-        lateinit var session: BrowseSession
+    private fun ComposeUiTest.browse(shell: Shell): SearchField {
+        val graph = testGraph()
+        runBlocking { graph.browse.recordSearch("cats") }
+        lateinit var session: SearchField
         setContent {
-            TestHost(library, shell = shell) {
-                val scope = rememberCoroutineScope()
-                session = remember { BrowseSession(library, scope) }
+            TestHost(graph, shell = shell) {
+                session = remember { testBrowseViewModel(graph).field }
                 val keys = listOf("a", "b")
                 Column {
                     BrowseSearchBar(

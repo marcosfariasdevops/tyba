@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -13,10 +16,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.net.URI
-import java.security.MessageDigest
-import java.util.Locale
+import okio.Path
+import okio.Path.Companion.toPath
 
 /**
  * [subs] made readable for [readable]: a track whose declared or URL format is readable passes through untouched (format filled in);
@@ -28,7 +29,7 @@ public suspend fun prepareSubtitles(
     headers: Map<String, String>,
     readable: Set<SubtitleFormat>,
     http: HttpClient,
-    dir: File,
+    dir: Path,
     parallelism: Int = 4,
     timeoutMillis: Long = 10_000,
     io: CoroutineDispatcher = Dispatchers.IO,
@@ -46,12 +47,13 @@ private suspend fun prepareOne(
     headers: Map<String, String>,
     readable: Set<SubtitleFormat>,
     http: HttpClient,
-    dir: File,
+    dir: Path,
     timeoutMillis: Long,
 ): Subtitle {
     resolveSubtitleFormat(s.format, s.url, null)?.takeIf { it in readable }?.let { return s.withFormat(it) }
-    val cached = File(dir, sha1(s.url) + ".vtt")
-    if (cached.isFile) return s.copy(url = cached.path, format = "vtt")
+    val fs = systemFileSystem()
+    val cached = dir / (sha1(s.url) + ".vtt")
+    if (fs.metadataOrNull(cached)?.isRegularFile == true) return s.copy(url = cached.toString(), format = "vtt")
     return try {
         withTimeoutOrNull(timeoutMillis) {
             val text = read(s.url, headers, http)
@@ -59,16 +61,16 @@ private suspend fun prepareOne(
             if (sniffed != null && sniffed in readable) {
                 s.withFormat(sniffed)
             } else {
-                dir.mkdirs()
+                fs.createDirectories(dir)
                 // why: an interrupted write must never leave a truncated file that the cache check would reuse
-                val tmp = File(dir, cached.name + ".tmp")
+                val tmp = dir / (cached.name + ".tmp")
                 try {
-                    tmp.writeText(forEngine(text, s.format, s.url, readable).text)
-                    check(tmp.renameTo(cached)) { "cannot move the converted subtitle into place" }
+                    fs.write(tmp) { writeUtf8(forEngine(text, s.format, s.url, readable).text) }
+                    fs.atomicMove(tmp, cached)
                 } finally {
-                    tmp.delete()
+                    runCatching { fs.delete(tmp, mustExist = false) }
                 }
-                s.copy(url = cached.path, format = "vtt")
+                s.copy(url = cached.toString(), format = "vtt")
             }
         } ?: s
     } catch (e: CancellationException) {
@@ -81,15 +83,16 @@ private suspend fun prepareOne(
 // why: a subtitle is a few hundred KB at most; a larger body is a mistake or an attack and must not be read whole into memory
 private const val MAX_SUBTITLE_BYTES = 10L * 1024 * 1024
 
-private fun readLocal(f: File): String {
-    check(f.length() <= MAX_SUBTITLE_BYTES) { "subtitle file too large" }
-    return f.readText()
+private fun readLocal(f: Path): String {
+    val fs = systemFileSystem()
+    check((fs.metadata(f).size ?: 0L) <= MAX_SUBTITLE_BYTES) { "subtitle file too large" }
+    return fs.read(f) { readUtf8() }
 }
 
 private suspend fun read(url: String, headers: Map<String, String>, http: HttpClient): String = when {
-    url.startsWith("file:") -> readLocal(File(URI(url)))
-    !url.contains("://") -> readLocal(File(url))
+    url.startsWith("file:") -> readLocal(fileUriPath(url).toPath())
+    !url.contains("://") -> readLocal(url.toPath())
     else -> checkNotNull(http.getCapped(url, MAX_SUBTITLE_BYTES, headers)) { "subtitle too large" }.decodeToString()
 }
 
-private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.encodeToByteArray()).joinToString("") { "%02x".format(Locale.ROOT, it) }
+private fun sha1(s: String) = sha1Of(s.encodeToByteArray()).toHexString()

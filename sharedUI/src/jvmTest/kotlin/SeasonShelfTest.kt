@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -11,11 +12,12 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
@@ -42,10 +44,10 @@ globalThis.extension = {
   async series(id) { return { id, title: "Anime", url: "https://v.test/a", type: "video", sections: [ { id: "s1", title: "", number: 1, entryCount: 3 } ] }; },
   async section() { return { items: [ep(1), ep(2), ep(3)] }; } };"""
 
-    private fun library(code: String = this.code): Library {
-        val lib = testLibrary(db)
+    private fun seededGraph(code: String = this.code): TestGraph {
+        val lib = testGraph(db)
         val mb = """{"id":"v.ext","name":"V","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["v.test"],"capabilities":["detail"]}"""
-        runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("v.test")) }
+        runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("v.test")) }
         return lib
     }
 
@@ -56,8 +58,8 @@ globalThis.extension = {
     }
 
     @Test fun theSeasonsAreAShelfAndPickingOneListsItsEpisodes() = runDesktopComposeUiTest(420, 900) {
-        val lib = library()
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        val lib = seededGraph()
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
         onNodeWithTag("volume-s1").assertIsSelected()
         waitUntilAtLeastOneExists(hasText("Season 2"), 5_000)
@@ -68,32 +70,32 @@ globalThis.extension = {
     }
 
     @Test fun itOpensOnTheSeasonBeingWatchedAndCountsWhatIsWatched() = runDesktopComposeUiTest(420, 900) {
-        val lib = library()
+        val lib = seededGraph()
         watched(2, 1, finished = true)
         watched(2, 2, finished = false)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true), 5_000)
         onNodeWithTag("volume-s2").assertIsSelected()
         waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
     }
 
     @Test fun theOnlySeasonIsStillAShelf() = runDesktopComposeUiTest(420, 900) {
-        val lib = library(oneSeasonCode)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        val lib = seededGraph(oneSeasonCode)
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-3", substring = true), 5_000)
         waitUntilAtLeastOneExists(hasTestTag("volume-volume:1"), 5_000)
         onNodeWithTag("volume-volume:1").assertIsSelected()
     }
 
     @Test fun oneSeasonOnAWidePageUsesThePanes() = runDesktopComposeUiTest(1300, 900) {
-        val lib = library(oneSeasonCode)
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        val lib = seededGraph(oneSeasonCode)
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
     }
 
     @Test fun onAWidePageTheSeasonsAndTheEpisodesArePanesSideBySide() = runDesktopComposeUiTest(1300, 900) {
-        val lib = library()
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        val lib = seededGraph()
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
         waitUntilAtLeastOneExists(hasText("Seasons"), 5_000)
     }

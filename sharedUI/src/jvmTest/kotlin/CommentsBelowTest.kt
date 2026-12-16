@@ -36,15 +36,16 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentLinks
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsBelow
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,10 +61,13 @@ class CommentsBelowTest {
         Column(Modifier.height(600.dp).verticalScroll(page)) { content(page) }
     }
 
+    // why: the links of a comment as the player's ViewModel hands them over, over a library of their own
+    private fun links(graph: TestGraph = testGraph()) = CommentLinks(testLinkEvents(graph), testItemActions(graph).menuEvents(), {})
+
     @Composable
-    private fun threads(library: Library, fetch: suspend (String?) -> Page<Comment>): CommentThreads {
+    private fun threads(graph: TestGraph, fetch: suspend (String?) -> Page<Comment>): CommentThreads {
         val scope = rememberCoroutineScope()
-        return remember { CommentThreads(scope, library.autoload(AutoloadList.COMMENTS), fetch = fetch) }
+        return remember { CommentThreads(scope, graph.channels.autoload(AutoloadList.COMMENTS), fetch = fetch) }
     }
 
     private val pages = mapOf<String?, Page<Comment>>(
@@ -73,7 +77,7 @@ class CommentsBelowTest {
     )
 
     @Test fun pagesInAndExpandsReplies() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it) } } }
+        setContent { TestHost(testGraph()) { Page { CommentsBelow(threads(testGraph()) { pages.getValue(it) }, item, {}, it, links()) } } }
         waitUntil { runCatching { onNodeWithText("second page comment").assertExists() }.isSuccess }
         onNodeWithText("@alice").assertExists()
         onNodeWithContentDescription("Pinned").assertExists()
@@ -87,21 +91,21 @@ class CommentsBelowTest {
 
     @Test fun aSingleReplyIsSingular() = runComposeUiTest {
         val one = mapOf<String?, Page<Comment>>(null to Page(listOf(Comment("a", "only", CreatorRef("UC1", "@alice"), likes = 3, replies = 1, repliesCursor = "ra"))))
-        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { one.getValue(it) }, item, {}, it) } } }
+        setContent { TestHost(testGraph()) { Page { CommentsBelow(threads(testGraph()) { one.getValue(it) }, item, {}, it, links()) } } }
         waitUntil { runCatching { onNodeWithText("1 reply").assertExists() }.isSuccess }
     }
 
     @Test fun likesShowInTheMetaRowAndTheCommentsHeadingIsGone() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it) } } }
+        setContent { TestHost(testGraph()) { Page { CommentsBelow(threads(testGraph()) { pages.getValue(it) }, item, {}, it, links()) } } }
         waitUntil { runCatching { onNodeWithText("first comment").assertExists() }.isSuccess }
         onNodeWithText("1.2K likes").assertExists()
         onNodeWithText("Comments").assertDoesNotExist()
     }
 
     @Test fun withAutoloadOffEveryPageWaitsForTheButton() = runComposeUiTest {
-        val library = testLibrary()
-        runBlocking { library.set(autoloadPref(AutoloadList.COMMENTS), false) }
-        setContent { TestHost(library) { Page { CommentsBelow(threads(library) { pages.getValue(it) }, item, {}, it) } } }
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(autoloadPref(AutoloadList.COMMENTS), false) }
+        setContent { TestHost(graph) { Page { CommentsBelow(threads(graph) { pages.getValue(it) }, item, {}, it, links()) } } }
         waitForIdle()
         onNodeWithText("first comment").assertDoesNotExist()
         onNodeWithText("Load more comments").performClick()
@@ -115,7 +119,7 @@ class CommentsBelowTest {
 
     @Test fun aFailedPageOffersRetry() = runComposeUiTest {
         var fail = true
-        setContent { TestHost(testLibrary()) { Page { CommentsBelow(threads(testLibrary()) { if (fail) error("offline") else pages.getValue(it) }, item, {}, it) } } }
+        setContent { TestHost(testGraph()) { Page { CommentsBelow(threads(testGraph()) { if (fail) error("offline") else pages.getValue(it) }, item, {}, it, links()) } } }
         waitUntil { runCatching { onNodeWithText("Comments could not be loaded").assertExists() }.isSuccess }
         fail = false
         onNodeWithText("Retry").performClick()
@@ -125,8 +129,8 @@ class CommentsBelowTest {
     @Test fun theThreeOrdersShowAndReportTheChoice() = runComposeUiTest {
         val picked = mutableListOf<CommentOrder>()
         setContent {
-            TestHost(testLibrary()) {
-                Page { CommentsBelow(threads(testLibrary()) { pages.getValue(it) }, item, {}, it, order = CommentOrder.LIKED, onOrder = { o -> picked += o }) }
+            TestHost(testGraph()) {
+                Page { CommentsBelow(threads(testGraph()) { pages.getValue(it) }, item, {}, it, links(), order = CommentOrder.LIKED, onOrder = { o -> picked += o }) }
             }
         }
         onNodeWithText("Most liked").assertExists()
@@ -145,9 +149,9 @@ class CommentsBelowTest {
             ),
         )
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 var order by remember { mutableStateOf(CommentOrder.LIKED) }
-                Page { CommentsBelow(threads(testLibrary()) { hearted.getValue(it) }, item, {}, it, order = order, onOrder = { o -> order = o }) }
+                Page { CommentsBelow(threads(testGraph()) { hearted.getValue(it) }, item, {}, it, links(), order = order, onOrder = { o -> order = o }) }
             }
         }
         waitUntil { runCatching { onNodeWithText("plain one").assertExists() }.isSuccess }
@@ -166,10 +170,11 @@ class CommentsBelowTest {
         val feed = mapOf<String?, Page<Comment>>(null to Page(comments))
         Page {
             CommentsBelow(
-                threads(testLibrary()) { feed.getValue(it) },
+                threads(testGraph()) { feed.getValue(it) },
                 item,
                 onSeek,
                 it,
+                links(),
                 chapters = using,
                 onUseChapters = { c, list -> using = CommentChapters(c.id, c.author?.name.orEmpty(), list) },
                 onStopChapters = { using = null },
@@ -183,7 +188,7 @@ class CommentsBelowTest {
     }
 
     @Test fun rightClickOpensTheMenuWithChaptersJumpsAndCopy() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Chapters(listOf(timeline)) } }
+        setContent { TestHost(testGraph()) { Chapters(listOf(timeline)) } }
         rightClick("0:00 Intro")
         onNodeWithText("Use as chapters (3)").assertIsEnabled()
         onNodeWithText("Jump to 0:00").assertExists()
@@ -193,14 +198,14 @@ class CommentsBelowTest {
     }
 
     @Test fun aLongPressOpensTheSameMenu() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Chapters(listOf(timeline)) } }
+        setContent { TestHost(testGraph()) { Chapters(listOf(timeline)) } }
         waitUntil { runCatching { onNodeWithText("0:00 Intro", substring = true).assertExists() }.isSuccess }
         onNodeWithText("0:00 Intro", substring = true).performTouchInput { longClick() }
         onNodeWithText("Use as chapters (3)").assertExists()
     }
 
     @Test fun withoutATimelineUseAsChaptersIsDisabled() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Chapters(listOf(plain)) } }
+        setContent { TestHost(testGraph()) { Chapters(listOf(plain)) } }
         rightClick("love")
         onNodeWithText("Use as chapters (no timeline found)").assertIsNotEnabled()
         onNodeWithText("Jump to 1:30").assertExists()
@@ -209,14 +214,14 @@ class CommentsBelowTest {
 
     @Test fun jumpToSeeksToTheTimestamp() = runComposeUiTest {
         val seeks = mutableListOf<Long>()
-        setContent { TestHost(testLibrary()) { Chapters(listOf(plain)) { seeks += it } } }
+        setContent { TestHost(testGraph()) { Chapters(listOf(plain)) { seeks += it } } }
         rightClick("love")
         onNodeWithText("Jump to 1:30").performClick()
         assertEquals(listOf(90_000L), seeks)
     }
 
     @Test fun usingFromTheMenuShowsTheBannerAndUndoRemovesIt() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Chapters(listOf(timeline)) } }
+        setContent { TestHost(testGraph()) { Chapters(listOf(timeline)) } }
         rightClick("0:00 Intro")
         onNodeWithText("Use as chapters (3)").performClick()
         onNodeWithText("3 chapters from @alice").assertExists()
@@ -227,7 +232,7 @@ class CommentsBelowTest {
     }
 
     @Test fun theButtonUnderAChapterListUsesAndStops() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Chapters(listOf(timeline, plain)) } }
+        setContent { TestHost(testGraph()) { Chapters(listOf(timeline, plain)) } }
         waitUntil { runCatching { onNodeWithText("Use 3 chapters").assertExists() }.isSuccess }
         onNodeWithText("Use 3 chapters").performClick()
         onNodeWithText("3 chapters from @alice").assertExists()
@@ -257,10 +262,10 @@ class CommentsBelowTest {
                 ),
             ),
         )
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            TestHost(library, shell = testShell(openChannel = { opened += it })) {
-                Page { CommentsBelow(threads(library) { feed.getValue(it) }, item, {}, it) }
+            TestHost(graph, shell = testShell(openChannel = { opened += it })) {
+                Page { CommentsBelow(threads(graph) { feed.getValue(it) }, item, {}, it, links()) }
             }
         }
         waitUntil { runCatching { onNodeWithText("top comment").assertExists() }.isSuccess }
@@ -295,10 +300,10 @@ class CommentsBelowTest {
                 listOf(Comment("blank.1", "reply blank id", CreatorRef("", "@guest"))),
             ),
         )
-        val library = testLibrary()
+        val graph = testGraph()
         setContent {
-            TestHost(library, shell = testShell(openChannel = { opened += it })) {
-                Page { CommentsBelow(threads(library) { feed.getValue(it) }, item, {}, it) }
+            TestHost(graph, shell = testShell(openChannel = { opened += it })) {
+                Page { CommentsBelow(threads(graph) { feed.getValue(it) }, item, {}, it, links()) }
             }
         }
         waitUntil { runCatching { onNodeWithText("from blank id").assertExists() }.isSuccess }

@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import java.util.concurrent.ConcurrentHashMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 
 internal const val DIAL_BASE_MILLIS = 15_000L
 internal const val DIAL_MAX_MILLIS = 15 * 60_000L
@@ -19,14 +19,14 @@ internal class DialBackoff(
 ) {
     private class Entry(val failures: Int, val nextAt: Long)
 
-    private val entries = ConcurrentHashMap<String, Entry>()
+    private val entries = concurrentMap<String, Entry>()
 
     /** True with no failure recorded, or once the member's wait is over. */
     fun due(id: String): Boolean = entries[id]?.let { clock() >= it.nextAt } ?: true
 
     fun failed(id: String) {
         val now = clock()
-        entries.compute(id) { _, e ->
+        entries.update(id) { _, e ->
             val failures = (e?.failures ?: 0) + 1
             // why: past 20 doublings the wait is capped anyway, and a longer shift would overflow
             val wait = if (failures > 20) max else (base shl (failures - 1)).coerceAtMost(max)

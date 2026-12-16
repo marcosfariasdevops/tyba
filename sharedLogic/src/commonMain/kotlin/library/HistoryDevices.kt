@@ -33,9 +33,6 @@ public data class SeenDevice(val deviceId: String?, val deviceName: String?, val
 /** An item a device has a watch session of. */
 public data class ItemDevice(val source: String, val itemId: String, val deviceId: String)
 
-/** This device's sync id and name, for the rows it writes; the id exists with sync off too. */
-internal suspend fun Library.thisDevice(): Pair<String, String> = deviceSync.identity().id to deviceSync.name()
-
 /**
  * [entries] under [device]: a row counts for the device that wrote it and for every device with a session of its item ([sessions]);
  * [DeviceFilter.Unknown] keeps rows that count for no device.
@@ -64,10 +61,4 @@ public fun deviceChoices(me: String, paired: List<Pair<String, String>>, seen: L
     val devices = listOf(DeviceChoice(DeviceFilter.On(me), null, thisDevice = true)) + others.map { (id, name) -> DeviceChoice(DeviceFilter.On(id), name) } + removed
     if (devices.size < 2) return emptyList()
     return if (seen.any { it.deviceId == null }) devices + DeviceChoice(DeviceFilter.Unknown, null) else devices
-}
-
-/** The device chips of History and Stats, kept current (docs/sync.md). */
-public fun Library.deviceChoices(): Flow<List<DeviceChoice>> = flow {
-    val me = deviceSync.identity().id
-    emitAll(combine(db.sync().observeDevices(), db.history().observeDevices()) { paired, seen -> deviceChoices(me, paired.map { it.id to it.name }, seen) })
 }

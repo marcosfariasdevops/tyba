@@ -1,15 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.capabilitiesOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -21,9 +15,6 @@ public const val COMMENTS_SETTING: String = "player.comments"
 /** Stored as the lowercase name; unset or unknown reads PANEL. Applies to time-synced comments and live chat alike. */
 public val CommentsModePref: Pref<CommentsMode> =
     Pref(COMMENTS_SETTING, PrefScope.SYNCED, CommentsMode.PANEL, { it.name.lowercase() }) { v -> CommentsMode.entries.firstOrNull { it.name.lowercase() == v } }
-
-/** True when [source] is installed and [sourceId] (API 1.14.0) declares [Capability.TIMED_COMMENTS]. */
-public suspend fun Library.hasTimedComments(source: String, sourceId: String?): Boolean = db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.TIMED_COMMENTS) == true
 
 /**
  * The comments of one video (an item or a part), loaded in the windows the extension returns.
@@ -142,11 +133,3 @@ public class TimedCommentsTrack(
         val ORDER = compareBy<TimedComment>({ it.atSeconds }, { it.id })
     }
 }
-
-/** A track for [playId] (item id, or part id in parts mode) that opens the runtime once per window. */
-public fun Library.timedComments(source: String, playId: String, sourceId: String?): TimedCommentsTrack = TimedCommentsTrack(
-    fetch = { from ->
-        callSource(source, sourceId) { it.timedComments(playId, from) }
-    },
-    clock = clock,
-)

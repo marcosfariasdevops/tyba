@@ -1,9 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,15 +41,20 @@ class WatchSessionTest {
 
                 hostSession.command(Command.SetHostOnly(true))
                 guestSession.state.first { it?.hostOnly == true }
+                // why: rejections keeps no replay, so the collector must subscribe before the command or a fast reject is lost
+                val rejection = async(start = CoroutineStart.UNDISPATCHED) { guestSession.rejections.first() }
                 guestSession.command(Command.Pause)
-                assertEquals(RejectReason.HOST_ONLY, guestSession.rejections.first())
+                assertEquals(RejectReason.HOST_ONLY, rejection.await())
 
                 hostSide.end()
                 assertNull(hostSide.session.first { it == null })
                 assertNull(guestSide.session.first { it == null })
             } finally {
-                guestSide.end()
-                hostSide.end()
+                // why: a cancelled caller would rethrow the timeout from end() and hide the wait that actually timed out
+                withContext(NonCancellable) {
+                    guestSide.end()
+                    hostSide.end()
+                }
             }
         }
     }

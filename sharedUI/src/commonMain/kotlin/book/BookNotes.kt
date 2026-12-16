@@ -32,9 +32,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAnnotationExportEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.annotationExportJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.annotationExportMarkdown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_note_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_note_edit
@@ -47,9 +47,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import kotlinx.coroutines.launch
+import okio.IOException
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import java.io.IOException
 
 internal enum class BookNotesFormat(val label: String, val extension: String) {
     MARKDOWN("Markdown", "md"),

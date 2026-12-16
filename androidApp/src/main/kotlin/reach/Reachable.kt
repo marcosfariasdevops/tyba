@@ -10,26 +10,26 @@ import android.content.pm.PackageManager
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.net.toUri
-import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.AndroidStart
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.sharedui.BackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 
 /** Runs [SyncKeepAliveService] while sync is on and "Keep this device reachable" is on (ADR 0007). */
 object Reachable {
-    fun attach(context: Context, lib: Library) {
+    fun attach(context: Context, prefs: PrefStore) {
         val app = context.applicationContext
         MainScope().launch {
-            combine(lib.pref(SyncOnPref), lib.pref(SyncReachablePref)) { on, reachable -> on && reachable }.distinctUntilChanged().collect { run ->
+            combine(prefs.pref(SyncOnPref), prefs.pref(SyncReachablePref)) { on, reachable -> on && reachable }.distinctUntilChanged().collect { run ->
                 if (run) SyncKeepAliveService.start(app) else SyncKeepAliveService.stop(app)
             }
         }
@@ -77,14 +77,17 @@ class AndroidBackgroundReach(private val activity: Activity) : BackgroundReach {
 }
 
 /** Starts the service again after a reboot when both switches are on. */
-class BootReceiver : BroadcastReceiver() {
+class BootReceiver :
+    BroadcastReceiver(),
+    KoinComponent {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val pending = goAsync()
         MainScope().launch {
             try {
-                val lib = AndroidDownloads.library(context)
-                if (lib.prefValue(SyncOnPref) && lib.prefValue(SyncReachablePref)) SyncKeepAliveService.start(context.applicationContext)
+                get<AndroidStart>()
+                val prefs = get<PrefStore>()
+                if (prefs.prefValue(SyncOnPref) && prefs.prefValue(SyncReachablePref)) SyncKeepAliveService.start(context.applicationContext)
             } finally {
                 pending.finish()
             }

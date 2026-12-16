@@ -1,8 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAlignmentPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookColumnWidthPref
@@ -17,23 +14,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localPages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlin.math.ceil
 import kotlin.math.floor
 
 /** The source answers no `pages` call, so its chapters cannot be opened (API 1.26.0). */
 public class PagesUnsupported(public val source: String) : IllegalStateException("$source cannot open chapters")
-
-/**
- * A chapter's page images: the downloaded pages first (file URIs, ADR 0010) unless [forDownload], else from the cache while fresh
- * (docs/network.md, [ReusePagesPref]), else from the source and stored. Throws [PagesUnsupported] for a source without `pages`.
- */
-public suspend fun Library.chapterPages(source: String, itemId: String, forDownload: Boolean = false): Pages = (if (forDownload) null else localPages(source, itemId)) ?: cachedOrFetch(CacheEntry.pages(source, itemId)) {
-    callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
-}
 
 /** The gap between pages in vertical mode. */
 public enum class PageGap { NONE, SMALL, LARGE }
@@ -121,26 +106,10 @@ public fun <T : Any> workReaderPref(default: Pref<T>, source: String, seriesId: 
     return Pref(workKey(default, source, seriesId), PrefScope.SYNCED, null, { it?.let(default.encode).orEmpty() }) { default.decode(it) }
 }
 
-/** The work's value of [default], else [default] itself, following both as they change. */
-public fun <T : Any> Library.workReaderSetting(default: Pref<T>, source: String, seriesId: String): Flow<T> = combine(pref(workReaderPref(default, source, seriesId)), pref(default)) { work, global -> work ?: global }
-
-private fun workKey(default: Pref<*>, source: String, seriesId: String) = "reader.work.$source.$seriesId.${default.key.removePrefix("reader.")}"
-
-private fun workKeys(source: String, seriesId: String) = listOf(workReadingModePref(source, seriesId).key) + WorkReaderPrefs.map { workKey(it, source, seriesId) }
-
-/** Whether the work holds a value of its own for any reader setting, the mode included. */
-public fun Library.workReaderOverridden(source: String, seriesId: String): Flow<Boolean> = combine(workKeys(source, seriesId).map { db.settings().observe(it) }) { values -> values.any { it != null } }
-
-/** Drops every value the work holds, the mode included, so it follows Settings > Reader again. */
-public suspend fun Library.resetWorkReader(source: String, seriesId: String) {
-    workKeys(source, seriesId).forEach { db.settings().delete(it) }
-}
+internal fun workKey(default: Pref<*>, source: String, seriesId: String) = "reader.work.$source.$seriesId.${default.key.removePrefix("reader.")}"
 
 /** The user's pick for the work, else the source's hint, else the global default (docs/reader.md). */
 public fun effectiveReadingMode(perWork: ReadingMode?, sourceHint: ReadingMode?, global: ReadingMode): ReadingMode = perWork ?: sourceHint ?: global
-
-/** The mode to read the work in, following the per-work pick and the global default as they change. */
-public fun Library.readingMode(source: String, seriesId: String, sourceHint: ReadingMode?): Flow<ReadingMode> = combine(pref(workReadingModePref(source, seriesId)), pref(ReadingModePref)) { work, global -> effectiveReadingMode(work, sourceHint, global) }
 
 /** A rectangle of the page area, as fractions of its width and height (0 at the left and top), where a tap does [action]. */
 public data class TapRegion(val left: Float, val top: Float, val right: Float, val bottom: Float, val action: TapAction)
@@ -212,20 +181,4 @@ private const val KINDLE_BACK = 0.2f
 public fun missingChapters(from: Double?, to: Double?): Int {
     if (from == null || to == null || to <= from) return 0
     return (ceil(to).toInt() - 1 - floor(from).toInt()).coerceAtLeast(0)
-}
-
-/** How many entries [nextUnreadEntry] passes over at most, so a long finished run costs a bounded number of section reads. */
-private const val SKIP_READ_MAX_STEPS = 200
-
-/** Like [nextEntry], passing over entries already finished in history (the reader's "skip read chapters"); null when every later one is. */
-public suspend fun Library.nextUnreadEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit? = null): Item? {
-    var at = currentId
-    var from = ref
-    repeat(SKIP_READ_MAX_STEPS) {
-        val next = nextEntry(source, from, at, visit) ?: return null
-        if (db.history().get(source, next.id)?.finished != true) return next
-        at = next.id
-        from = next.entry ?: from
-    }
-    return null
 }

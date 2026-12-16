@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import java.io.IOException
+import okio.IOException
 
 /**
  * Where [AppNetwork] sends the app's traffic while a WireGuard tunnel is on: the SOCKS5 port on 127.0.0.1 with this run's login.

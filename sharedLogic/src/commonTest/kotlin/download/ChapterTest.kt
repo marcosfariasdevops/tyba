@@ -15,16 +15,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -42,6 +39,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.net.URI
 import java.nio.file.Files
@@ -81,7 +79,7 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
     var now = 1_000_000L
     val keys = Keys()
     val sourceCalls = AtomicInteger()
-    val lib = Library(
+    val lib = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         extensionHttp = HttpFetcher {
             sourceCalls.incrementAndGet()
@@ -118,7 +116,7 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
                 InstalledExtension(SOURCE, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
         }
-        m = DownloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { pagesFn?.invoke(it) ?: lib.chapterPages(it.source, it.itemId, forDownload = true) })
+        m = downloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { pagesFn?.invoke(it) ?: lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) })
     }
 
     val dao get() = lib.db.downloads()
@@ -268,7 +266,7 @@ class ChapterTest {
         t.m.delete(SOURCE, "c1")
         assertNull(t.dao.get(SOURCE, "c1"))
         assertFalse(folder.exists())
-        assertEquals("$SOURCE/c1", t.lib.prefValue(RemovedDownloadsPref).single().key)
+        assertEquals("$SOURCE/c1", t.lib.prefs.prefValue(RemovedDownloadsPref).single().key)
     }
 
     @Test fun moveCopiesTheFolderAndRemovesTheOldOne() = runBlocking<Unit> {
@@ -316,7 +314,7 @@ class ChapterTest {
         t.m.runNext()
         assertEquals(DownloadStatus.DONE, t.row("c1").status)
         assertEquals(1, t.sourceCalls.get())
-        val local = t.lib.localPages(SOURCE, "c1")!!
+        val local = t.lib.streams.localPages(SOURCE, "c1")!!
         assertEquals(2, local.images.size)
         assertTrue(local.images.all { it.url.startsWith("file:") })
         local.images.forEachIndexed { i, img ->
@@ -325,11 +323,11 @@ class ChapterTest {
         assertEquals(listOf<Int?>(800, null), local.images.map { it.width })
         assertEquals(listOf<Int?>(1200, null), local.images.map { it.height })
         assertEquals(emptyMap(), local.headers)
-        assertEquals(local, t.lib.chapterPages(SOURCE, "c1"))
+        assertEquals(local, t.lib.seriesRepository.chapterPages(SOURCE, "c1"))
         assertEquals(1, t.sourceCalls.get(), "read from disk, no call to the source")
-        assertNull(t.lib.localMedia(SOURCE, "c1"))
-        t.lib.set(ReusePagesPref, ReusePages.OFF)
-        val remote = t.lib.chapterPages(SOURCE, "c1", forDownload = true)
+        assertNull(t.lib.streams.localMedia(SOURCE, "c1"))
+        t.lib.prefs.set(ReusePagesPref, ReusePages.OFF)
+        val remote = t.lib.seriesRepository.chapterPages(SOURCE, "c1", forDownload = true)
         assertEquals("https://example.org/c1/1.png", remote.images.first().url)
         assertEquals(2, t.sourceCalls.get())
     }
@@ -341,16 +339,16 @@ class ChapterTest {
         t.m.runNext()
         assertEquals(DownloadStatus.DONE, t.row("c1").status)
         assertEquals(DownloadStatus.QUEUED, t.row("c2").status)
-        assertNull(t.lib.localPages(SOURCE, "c2"))
-        assertNull(t.lib.localPages(SOURCE, "unknown"))
-        val first = File(URI(t.lib.localPages(SOURCE, "c1")!!.images.first().url))
+        assertNull(t.lib.streams.localPages(SOURCE, "c2"))
+        assertNull(t.lib.streams.localPages(SOURCE, "unknown"))
+        val first = File(URI(t.lib.streams.localPages(SOURCE, "c1")!!.images.first().url))
         assertTrue(first.delete())
-        assertNull(t.lib.localPages(SOURCE, "c1"))
+        assertNull(t.lib.streams.localPages(SOURCE, "c1"))
     }
 
     private val outside = Files.createTempDirectory("chouter").toFile().also { it.deleteOnExit() }
 
-    private fun store(t: ChapterEnv) = DownloadStore(t.lib, t.host)
+    private fun store(t: ChapterEnv) = DownloadStore(t.lib.prefs, t.host)
     private fun folderRow(path: String) = DownloadEntry(SOURCE, "c1", ContentType.COMIC, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, pagesDone = 1, pageCount = 1, createdAtMillis = 1)
     private fun folder(parent: File, name: String, withIndex: Boolean) = File(parent, name).apply {
         mkdirs()
@@ -364,14 +362,14 @@ class ChapterTest {
         val elsewhere = folder(outside, "ch", true)
         val noIndex = folder(t.a, "noindex", false)
         File(t.a, "pages.json").writeText("{}")
-        store(t).deleteFiles(folderRow(elsewhere.path), "T", t.a)
-        store(t).deleteFiles(folderRow(noIndex.path), "T", t.a)
-        store(t).deleteFiles(folderRow(t.a.path), "T", t.a)
+        store(t).deleteFiles(folderRow(elsewhere.path), "T", t.a.toOkioPath())
+        store(t).deleteFiles(folderRow(noIndex.path), "T", t.a.toOkioPath())
+        store(t).deleteFiles(folderRow(t.a.path), "T", t.a.toOkioPath())
         assertTrue(elsewhere.isDirectory, "outside every location")
         assertTrue(noIndex.isDirectory, "no pages.json")
         assertTrue(File(t.a, "pages.json").exists(), "a location root")
         val ok = folder(t.a, "ok", true)
-        store(t).deleteFiles(folderRow(ok.path), "T", t.a)
+        store(t).deleteFiles(folderRow(ok.path), "T", t.a.toOkioPath())
         assertFalse(ok.exists())
     }
 
@@ -381,16 +379,16 @@ class ChapterTest {
         t.a.mkdirs()
         val ok = folder(t.a, "ok", true)
         val row = folderRow(ok.path)
-        val saved = store(t).copyTo(row, b)!!
+        val saved = store(t).copyTo(row, b.toOkioPath())!!
         store(t).deleteOriginals(row, saved)
         assertEquals(File(b, "ok").path, saved.path)
         assertTrue(File(b, "ok/pages.json").isFile && File(b, "ok/1.png").isFile)
         assertFalse(ok.exists())
         val noIndex = folder(t.a, "noindex", false)
-        assertNull(store(t).copyTo(folderRow(noIndex.path), b))
+        assertNull(store(t).copyTo(folderRow(noIndex.path), b.toOkioPath()))
         assertTrue(noIndex.isDirectory)
         val elsewhere = folder(outside, "ch", true)
-        assertNull(store(t).copyTo(folderRow(elsewhere.path), b))
+        assertNull(store(t).copyTo(folderRow(elsewhere.path), b.toOkioPath()))
         assertTrue(elsewhere.isDirectory)
     }
 }

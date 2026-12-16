@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
+import okio.Path.Companion.toOkioPath
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.ZipEntry
@@ -24,7 +25,7 @@ private fun <T> withFile(bytes: ByteArray, block: (File) -> T): T {
 
 private fun reasonOf(bytes: ByteArray): BookRejection {
     val viaBytes = assertFailsWith<BookRejected> { readEpubPackage(bytes) }.reason
-    val viaFile = assertFailsWith<BookRejected> { withFile(bytes) { openEpubPackage(it) } }.reason
+    val viaFile = assertFailsWith<BookRejected> { withFile(bytes) { openEpubPackage(it.toOkioPath()) } }.reason
     assertEquals(viaBytes, viaFile)
     return viaBytes
 }
@@ -147,7 +148,7 @@ class EpubPackageTest {
             assertEquals(BookRejection.TOO_LARGE, assertFailsWith<BookRejected> { p.bytes("OEBPS/c1.xhtml", max = 10) }.reason)
         }
         withFile(testEpub()) { f ->
-            openEpubPackage(f).use { p ->
+            openEpubPackage(f.toOkioPath()).use { p ->
                 assertEquals(BookRejection.TOO_LARGE, assertFailsWith<BookRejected> { p.bytes("OEBPS/c1.xhtml", max = 10) }.reason)
                 assertEquals(BookRejection.BROKEN, assertFailsWith<BookRejected> { p.bytes("OEBPS/none.xhtml") }.reason)
             }
@@ -165,11 +166,29 @@ class EpubPackageTest {
         assertEquals(BookRejection.TOO_LARGE, reasonOf(out.toByteArray()))
     }
 
+    @Test fun implicitDirectoriesDoNotCountAsEntries() {
+        val bytes = zipOf(*Array(MAX_ENTRIES) { "implicit/e$it" to "" })
+        withFile(bytes) { f ->
+            FileZip(f.toOkioPath()).use { zip -> assertEquals(MAX_ENTRIES, zip.names.size) }
+        }
+    }
+
+    @Test fun repeatedPathsCountAsSeparateEntries() {
+        val bytes = zipOf(*Array(MAX_ENTRIES + 1) { "e" + it.toString().padStart(5, '0') to "" })
+        // why: ZipOutputStream refuses duplicate names, so rename the last one in both headers after writing
+        val last = "e$MAX_ENTRIES".encodeToByteArray()
+        val duplicate = "e00000".encodeToByteArray()
+        val positions = (0..bytes.size - last.size).filter { i -> last.indices.all { bytes[i + it] == last[it] } }
+        assertEquals(2, positions.size)
+        positions.forEach { duplicate.copyInto(bytes, it) }
+        assertEquals(BookRejection.TOO_LARGE, reasonOf(bytes))
+    }
+
     @Test fun fileAndBytesAgree() {
         val bytes = testEpub(images = mapOf("a.png" to TINY_PNG), cover = "a.png")
         readEpubPackage(bytes).use { a ->
             withFile(bytes) { f ->
-                openEpubPackage(f).use { b ->
+                openEpubPackage(f.toOkioPath()).use { b ->
                     assertEquals(a.spine, b.spine)
                     assertEquals(a.toc, b.toc)
                     assertEquals(a.title, b.title)
@@ -182,7 +201,7 @@ class EpubPackageTest {
 
     @Test fun closeClosesTheFile() {
         withFile(testEpub()) { f ->
-            val p = openEpubPackage(f)
+            val p = openEpubPackage(f.toOkioPath())
             p.bytes("OEBPS/c1.xhtml")
             p.close()
             assertFailsWith<BookRejected> { p.bytes("OEBPS/c1.xhtml") }

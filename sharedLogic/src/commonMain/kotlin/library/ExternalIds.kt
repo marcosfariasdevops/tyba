@@ -6,8 +6,8 @@ import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
 import kotlinx.coroutines.flow.Flow
-import java.security.MessageDigest
 
 /** Where an [ExternalId] came from (ADR 0006). */
 public enum class ExternalIdOrigin { URL, EXTENSION, USER, SERVICE }
@@ -70,7 +70,7 @@ public fun externalIdOf(url: String): ExternalRef? {
 }
 
 /** The first 5 lowercase hex digits of SHA-256 over "scheme:id" (ADR 0006): what a lookup sends instead of the id. */
-public fun hashPrefix(scheme: String, id: String): String = MessageDigest.getInstance("SHA-256").digest("$scheme:$id".encodeToByteArray())
+public fun hashPrefix(scheme: String, id: String): String = sha256Of("$scheme:$id".encodeToByteArray())
     .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(5)
 
 @Dao
@@ -98,21 +98,6 @@ public interface ExternalIdDao {
     public suspend fun deleteAll()
 }
 
-/** [localKey]'s external ids, by scheme. */
-public fun Library.externalIds(localKey: String): Flow<List<ExternalId>> = db.externalIds().observe(localKey)
-
-/** The user's id for [localKey] in [scheme]: confirmed, replacing any row of that scheme; never overwritten by an automatic one. */
-public suspend fun Library.setExternalId(localKey: String, scheme: String, id: String) {
-    val s = scheme.trim().lowercase()
-    val i = id.trim()
-    require(s.isNotEmpty() && i.isNotEmpty()) { "Scheme and id must not be blank" }
-    db.externalIds().put(ExternalId(localKey, s, i, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = clock()))
-}
-
-public suspend fun Library.removeExternalId(localKey: String, scheme: String) {
-    db.externalIds().delete(localKey, scheme)
-}
-
 // why: an automatic id never beats one the user or the service gave, and the extension's own claim beats a guess from the url
 private fun ExternalIdOrigin.rank(): Int = when (this) {
     ExternalIdOrigin.URL -> 0
@@ -122,32 +107,32 @@ private fun ExternalIdOrigin.rank(): Int = when (this) {
 }
 
 /** Stores automatic [ids] ([origin] URL or EXTENSION, unconfirmed) for [localKey]; a USER, SERVICE or confirmed row, or a higher origin, stays. */
-internal suspend fun Library.rememberExternalIds(localKey: String, ids: Map<String, String>, origin: ExternalIdOrigin) {
+internal suspend fun TybaDatabase.rememberExternalIds(clock: () -> Long, localKey: String, ids: Map<String, String>, origin: ExternalIdOrigin) {
     for ((scheme, id) in ids) {
-        val old = db.externalIds().get(localKey, scheme)
+        val old = externalIds().get(localKey, scheme)
         if (old != null && (old.confirmed || old.origin.rank() > origin.rank())) continue
         // why: the same id again would only bump the time and send a sync change on every refresh
         if (old != null && old.id == id && old.origin == origin) continue
-        db.externalIds().put(ExternalId(localKey, scheme, id, origin, confirmed = false, updatedAtMillis = clock()))
+        externalIds().put(ExternalId(localKey, scheme, id, origin, confirmed = false, updatedAtMillis = clock()))
     }
 }
 
 /** The platform id in [url], if any, for [key] with origin URL. */
-internal suspend fun Library.rememberUrlId(key: MemberKey, url: String?) {
+internal suspend fun TybaDatabase.rememberUrlId(clock: () -> Long, key: MemberKey, url: String?) {
     val ref = url?.let(::externalIdOf) ?: return
-    rememberExternalIds(LocalKeys.member(key), mapOf(ref.scheme to ref.id), ExternalIdOrigin.URL)
+    rememberExternalIds(clock, LocalKeys.member(key), mapOf(ref.scheme to ref.id), ExternalIdOrigin.URL)
 }
 
 /** What a channel header read from the source says: the id in its url (URL) and the ids it declares (EXTENSION). */
-internal suspend fun Library.rememberCreatorIds(source: String, creator: Creator, creatorId: String = creator.id) {
+internal suspend fun TybaDatabase.rememberCreatorIds(clock: () -> Long, source: String, creator: Creator, creatorId: String = creator.id) {
     val key = MemberKey(source, SubscriptionKind.CHANNEL, creatorId)
-    rememberUrlId(key, creator.url)
-    rememberExternalIds(LocalKeys.member(key), creator.externalIds, ExternalIdOrigin.EXTENSION)
+    rememberUrlId(clock, key, creator.url)
+    rememberExternalIds(clock, LocalKeys.member(key), creator.externalIds, ExternalIdOrigin.EXTENSION)
 }
 
 /** What a series header read from the source says: the id in its url (URL) and the ids it declares (EXTENSION). */
-internal suspend fun Library.rememberSeriesIds(source: String, series: Series, seriesId: String = series.id) {
+internal suspend fun TybaDatabase.rememberSeriesIds(clock: () -> Long, source: String, series: Series, seriesId: String = series.id) {
     val key = MemberKey(source, SubscriptionKind.SERIES, seriesId)
-    rememberUrlId(key, series.url)
-    rememberExternalIds(LocalKeys.member(key), series.externalIds, ExternalIdOrigin.EXTENSION)
+    rememberUrlId(clock, key, series.url)
+    rememberExternalIds(clock, LocalKeys.member(key), series.externalIds, ExternalIdOrigin.EXTENSION)
 }

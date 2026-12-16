@@ -14,9 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -24,23 +22,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUBTITLES_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pushProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePartPosition
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePosition
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchPlayback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.canChangeItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isWatchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.sameItem
@@ -66,7 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
+import okio.Path
 import kotlin.math.roundToInt
 
 public const val SPEED_SETTING: String = "player.speed"
@@ -160,22 +150,32 @@ public fun interface UnplayableSink {
 
 /** The one player of the process. Every engine call runs in [scope] (the main thread). */
 public class PlayerController internal constructor(
-    private val library: Library,
+    private val parts: PlayerParts,
     public val engine: PlayerEngine,
     private val scope: CoroutineScope,
     private val systemLanguage: () -> String,
-    private val subtitleDir: File,
+    private val subtitleDir: Path,
     navigationSource: NavigationSource,
-    private val watchSessions: StateFlow<SessionControl?> = library.watchTogether.session,
+    private val watchSessions: StateFlow<SessionControl?> = parts.watchTogether.session,
     watchDispatcher: CoroutineDispatcher? = null,
 ) {
     public constructor(
-        library: Library,
+        parts: PlayerParts,
         engine: PlayerEngine,
         scope: CoroutineScope,
         systemLanguage: () -> String = { java.util.Locale.getDefault().language },
-        subtitleDir: File = File(library.cacheDir, SUBTITLES_DIR),
-    ) : this(library, engine, scope, systemLanguage, subtitleDir, LibraryNavigation(library))
+        subtitleDir: Path = parts.cacheDir / SUBTITLES_DIR,
+    ) : this(parts, engine, scope, systemLanguage, subtitleDir, RepositoryNavigation(parts.queue, parts.series), parts.watchTogether.session)
+
+    private val prefs get() = parts.prefs
+    private val device get() = parts.device
+    private val history get() = parts.history
+    private val streamRepository get() = parts.streams
+    private val sourceRelay get() = parts.sourceRelay
+    private val tunnelControl get() = parts.tunnelControl
+    private val http get() = parts.http
+    private val ioDispatcher get() = parts.ioDispatcher
+    private val clock get() = parts.clock
 
     private val _nowPlaying = MutableStateFlow<NowPlaying?>(null)
     public val nowPlaying: StateFlow<NowPlaying?> = _nowPlaying.asStateFlow()
@@ -219,26 +219,26 @@ public class PlayerController internal constructor(
     }
 
     /** Pauses after a while or at the end of the item; the player's menu drives it. */
-    public val sleepTimer: SleepTimer = SleepTimer(engine, scope, library.clock)
+    public val sleepTimer: SleepTimer = SleepTimer(engine, scope, clock)
 
     /** The options menu's rows; null while nothing plays. */
     public val options: StateFlow<List<OptionRow>?> =
-        combine(controls, nowPlaying, loop, sleepTimer.state, combine(library.pref(SkipSilencePref), library.pref(NormalizeVolumePref), ::Pair)) { c, np, l, s, (skip, norm) ->
+        combine(controls, nowPlaying, loop, sleepTimer.state, combine(prefs.pref(SkipSilencePref), prefs.pref(NormalizeVolumePref), ::Pair)) { c, np, l, s, (skip, norm) ->
             if (c == null || np == null) null else playerOptions(np, c, l, s, skip, norm)
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     init {
-        scope.launch { library.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
-        scope.launch { library.pref(NormalizeVolumePref).collect { engine.setNormalizeVolume(it) } }
-        scope.launch { library.pref(VolumeBoostPref).collect { engine.setVolumeBoost(it) } }
+        scope.launch { prefs.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
+        scope.launch { prefs.pref(NormalizeVolumePref).collect { engine.setNormalizeVolume(it) } }
+        scope.launch { prefs.pref(VolumeBoostPref).collect { engine.setVolumeBoost(it) } }
         scope.launch {
-            combine(library.pref(SubtitleScalePref), library.pref(SubtitleBackgroundAlphaPref), ::SubtitleAppearance)
+            combine(prefs.pref(SubtitleScalePref), prefs.pref(SubtitleBackgroundAlphaPref), ::SubtitleAppearance)
                 .collect { engine.setSubtitleAppearance(it) }
         }
         scope.launch { engine.state.collect { guarded { onState(it) } } }
         scope.launch { engine.events.collect { guarded { onEvent(it) } } }
-        scope.launch { combine(nowPlaying, engine.state) { np, s -> np != null && !s.ended }.distinctUntilChanged().collect { library.tunnelControl.playbackActive(it) } }
-        scope.launch { library.segmentActions().collect { actions = it } }
+        scope.launch { combine(nowPlaying, engine.state) { np, s -> np != null && !s.ended }.distinctUntilChanged().collect { tunnelControl.playbackActive(it) } }
+        scope.launch { streamRepository.segmentActions().collect { actions = it } }
         scope.launch {
             navigation.source.queue.collect {
                 guarded {
@@ -261,7 +261,7 @@ public class PlayerController internal constructor(
         }
     }
 
-    private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>): List<Subtitle> = prepareSubtitles(subs, headers, engine.subtitleFormats, library.http, subtitleDir, io = library.ioDispatcher)
+    private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>): List<Subtitle> = prepareSubtitles(subs, headers, engine.subtitleFormats, http, subtitleDir, io = ioDispatcher)
 
     private fun updateNavigation() {
         val (previous, next) = navigation.buttons(_nowPlaying.value)
@@ -315,20 +315,21 @@ public class PlayerController internal constructor(
         if (control === watchControl) guarded { control.command(command) }
     }
 
-    private fun proposeOpen(control: SessionControl, item: PlayItem, startMillis: Long = 0): Job? {
-        if (!control.isHost || sameItem(item, control.state.value?.item)) return null
-        return sendWatch(control, Command.Open(item.toWire(), startMillis.coerceAtLeast(0)))
+    private fun proposeOpen(control: SessionControl, item: PlayItem, startMillis: Long = 0, reader: ReaderPosition? = null): Job? {
+        val state = control.state.value ?: return null
+        if (!state.canChangeItem(control.selfId) || sameItem(item, state.item)) return null
+        return sendWatch(control, Command.Open(item.toWire(), startMillis.coerceAtLeast(0), reader))
     }
 
     /** Saves the place; [force] is false only for a save while playing, so an audiobook's source hears of it at [ProgressPush]'s pace. */
     private suspend fun record(np: NowPlaying, pos: Long, dur: Long?, force: Boolean = true) {
-        val p = np.part ?: return library.recordProgress(np.item, pos, dur, false)
+        val p = np.part ?: return history.recordProgress(np.item, pos, dur, false)
         val kind = if (np.detail?.partsKind == PartsKind.EPISODES) "episodes" else "parts"
-        library.recordPartProgress(np.item, PartRef(p.id, checkNotNull(np.partIndex) { "a part is playing without an index" } + 1, np.parts.size, kind), pos, dur)
-        if (np.item.type == ContentType.AUDIOBOOK && pushes.due(library.clock(), force)) {
+        history.recordPartProgress(np.item, PartRef(p.id, checkNotNull(np.partIndex) { "a part is playing without an index" } + 1, np.parts.size, kind), pos, dur)
+        if (np.item.type == ContentType.AUDIOBOOK && pushes.due(clock(), force)) {
             val finished = Progress.reached(np.item.type, pos, dur)
             // why: docs/library.md, the source's answer never holds up playback
-            scope.launch { library.pushProgress(np.item, p.id, pos, finished) }
+            scope.launch { history.pushProgress(np.item, p.id, pos, finished) }
         }
     }
 
@@ -361,9 +362,21 @@ public class PlayerController internal constructor(
     }
 
     private fun requestOpen(item: PlayItem, startMillis: Long?, autoplay: Boolean): Job? {
-        if (handedOver(item)) return null
         val control = watchControl
-        if (control != null) return if (item.type.isWatchPlayback) proposeOpen(control, item, startMillis ?: 0) else null
+        if (control != null) {
+            val start = (startMillis ?: 0).coerceAtLeast(0)
+            when (Opening.of(item)) {
+                Opening.Read -> return proposeOpen(control, item, reader = ReaderPosition(start.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), 0))
+
+                // why: library bookmarks hold an absolute text offset, while ReaderPosition is relative to a document chapter
+                Opening.ReadBook -> return proposeOpen(control, item, start)
+
+                Opening.Play -> return if (item.type.isWatchPlayback) proposeOpen(control, item, start) else null
+
+                is Opening.SeriesPage, Opening.Unavailable -> Unit
+            }
+        }
+        if (handedOver(item)) return null
         return launchLoad { start(item, push = true, startMillis = startMillis, autoplay = autoplay) }
     }
 
@@ -381,7 +394,7 @@ public class PlayerController internal constructor(
     // why: the media never waits for SponsorBlock or an extension; segments of an item that is no longer playing are dropped
     private fun loadSegments(item: PlayItem) {
         segmentsJob = scope.launch {
-            val found = library.fetchSegments(item)
+            val found = streamRepository.fetchSegments(item)
             _nowPlaying.update { np -> if (np != null && np.item.source == item.source && np.item.itemId == item.itemId) np.copy(segments = found) else np }
         }
     }
@@ -410,25 +423,25 @@ public class PlayerController internal constructor(
         val newVideo = current == null || current.item.source != item.source || current.item.itemId != item.itemId
         _nowPlaying.value = NowPlaying(item)
         // why: the server must change before the stream URL is resolved, because the URL may be bound to the exit IP; parts and reloads of the same item keep the server
-        if (newVideo) library.tunnelControl.beforeNewVideo()
+        if (newVideo) tunnelControl.beforeNewVideo()
     }
 
     private suspend fun load(item: PlayItem, partIndex: Int?, reuse: Detail?, startMillis: Long?, autoplay: Boolean) {
         var entry: EntryRef? = null
-        val s = PlaybackSession(item, library.clock()).also { session = it }
+        val s = PlaybackSession(item, clock()).also { session = it }
         var index: Int? = null
         try {
-            val r = library.resolveMedia(item, partIndex, reuse)
+            val r = streamRepository.resolveMedia(item, partIndex, reuse)
             index = r.partIndex
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
-            val prefs = library.playbackPrefs()
+            val playback = prefs.playbackPrefs(device.metered.value)
             val part = r.detail?.parts?.getOrNull(index ?: -1)
-            val start = startMillis ?: if (part != null) library.resumePartPosition(item, part.id) else library.resumePosition(item)
-            val p = plan(item, r.copy(streams = streams), prefs, systemLanguage(), start, translatedLabel)
+            val start = startMillis ?: if (part != null) history.resumePartPosition(item, part.id) else history.resumePosition(item)
+            val p = plan(item, r.copy(streams = streams), playback, systemLanguage(), start, translatedLabel)
             s.subtitleLanguage = p.subtitleLanguage
             val translation = p.translation?.let { prepared(listOf(it), streams.playerHeaders).single() }
             s.translation = translation
-            val relay = if (r.local != null || item.source == RSS_SOURCE) null else library.sourceRelay.proxyFor(item.source)
+            val relay = if (r.local != null || item.source == RSS_SOURCE) null else sourceRelay.proxyFor(item.source)
             val source = (if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation))
             s.relay = relay
             s.speed = p.speed
@@ -444,7 +457,7 @@ public class PlayerController internal constructor(
             updateNavigation()
             if (r.partIndex == null && item.source != RSS_SOURCE) loadSegments(item)
             entry?.let { loadEntries(shown, it) }
-            if (p.live) library.recordProgress(item, 0, null, true)
+            if (p.live) history.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
@@ -473,7 +486,7 @@ public class PlayerController internal constructor(
 
     // why: the engine collector runs beside play(); a session saved under the item read at its own tick keeps a new item from taking the previous item's watch time
     private suspend fun saveSession(np: NowPlaying, s: PlaybackSession) {
-        library.recordWatch(np.item, s.startedAtMillis, s.watchedMillis)
+        history.recordWatch(np.item, s.startedAtMillis, s.watchedMillis)
     }
 
     private suspend fun saveProgress() {
@@ -558,10 +571,10 @@ public class PlayerController internal constructor(
     }
 
     public fun setSkipSilence(on: Boolean) {
-        scope.launch { library.set(SkipSilencePref, on) }
+        scope.launch { prefs.set(SkipSilencePref, on) }
     }
     public fun setNormalizeVolume(on: Boolean) {
-        scope.launch { library.set(NormalizeVolumePref, on) }
+        scope.launch { prefs.set(NormalizeVolumePref, on) }
     }
 
     public fun goLive() {
@@ -580,7 +593,7 @@ public class PlayerController internal constructor(
         val v = steps / 20f
         engine.setSpeed(v)
         session?.speed = v
-        scope.launch { library.set(SpeedPref, v) }
+        scope.launch { prefs.set(SpeedPref, v) }
     }
 
     /** Changes speed for a hold gesture without saving it as the default speed. */
@@ -605,7 +618,7 @@ public class PlayerController internal constructor(
         val np = _nowPlaying.value ?: return
         _nowPlaying.value = np.copy(audioLanguage = lang)
         val remember = if (lang == np.streams?.let(::originalAudioOf)) ORIGINAL_AUDIO else lang
-        scope.launch { library.set(AudioLanguagePref, remember.orEmpty()) }
+        scope.launch { prefs.set(AudioLanguagePref, remember.orEmpty()) }
         if (np.streams?.let(::hasAdaptive) == true) {
             val p = lang?.substringBefore('-')?.lowercase()
             engine.state.value.audioTracks.firstOrNull { p != null && it.language?.substringBefore('-')?.lowercase() == p }
@@ -619,7 +632,7 @@ public class PlayerController internal constructor(
     public fun setAudioOnly(on: Boolean, remember: Boolean = true) {
         val np = _nowPlaying.value ?: return
         _nowPlaying.value = np.copy(audioOnly = on)
-        if (remember) scope.launch { library.set(AudioOnlyPref, on) }
+        if (remember) scope.launch { prefs.set(AudioOnlyPref, on) }
         reload()
     }
 
@@ -689,7 +702,7 @@ public class PlayerController internal constructor(
 
     /** Sets the volume boost multiplier (`1f..2f`) and persists it. */
     public fun setVolumeBoost(boost: Float) {
-        scope.launch { library.set(VolumeBoostPref, boost.coerceIn(1f, 2f)) }
+        scope.launch { prefs.set(VolumeBoostPref, boost.coerceIn(1f, 2f)) }
     }
 
     /** Shifts subtitle timing for the current item, clamped to the engine's supported range. */
@@ -700,12 +713,12 @@ public class PlayerController internal constructor(
 
     /** Sets subtitle text scale (`0.5f..2f`) and persists it. */
     public fun setSubtitleScale(scale: Float) {
-        scope.launch { library.set(SubtitleScalePref, scale.coerceIn(0.5f, 2f)) }
+        scope.launch { prefs.set(SubtitleScalePref, scale.coerceIn(0.5f, 2f)) }
     }
 
     /** Sets subtitle background opacity (`0f..1f`) and persists it. */
     public fun setSubtitleBackgroundAlpha(alpha: Float) {
-        scope.launch { library.set(SubtitleBackgroundAlphaPref, alpha.coerceIn(0f, 1f)) }
+        scope.launch { prefs.set(SubtitleBackgroundAlphaPref, alpha.coerceIn(0f, 1f)) }
     }
 
     /** Shows [chapters] from a comment in place of the item's own, until [clearCommentChapters] or the next item; nothing is saved. */
@@ -723,7 +736,7 @@ public class PlayerController internal constructor(
         val s = session ?: return
         s.subtitleLanguage = engine.state.value.subtitleTracks.firstOrNull { it.id == trackId }?.language.orEmpty()
         val language = s.subtitleLanguage
-        scope.launch { library.set(SubtitlesLanguagePref, language) }
+        scope.launch { prefs.set(SubtitlesLanguagePref, language) }
     }
 
     /**
@@ -738,7 +751,7 @@ public class PlayerController internal constructor(
         if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
         if (translatedSubtitle(streams, language, null) == null) return
         s.subtitleLanguage = language
-        scope.launch { library.set(SubtitlesLanguagePref, language) }
+        scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         if (np.subtitleTranslation == language) {
             own?.let { engine.selectSubtitle(it.id) }
             return
@@ -853,7 +866,7 @@ public class PlayerController internal constructor(
             }
         }
         val segmentActions = if (watch == null || (watch.isHost && sameItem(np.item, watch.state.value?.item))) actions else emptyMap()
-        val t = s.tick(es, library.clock(), np.live, np.segments, segmentActions)
+        val t = s.tick(es, clock(), np.live, np.segments, segmentActions)
         if (t.pickCaptions) subtitleTrack(es)?.let { engine.selectSubtitle(it.id) }
         if (t.recordProgress) record(np, es.positionMillis, es.durationMillis, force = !es.playing)
         if (t.saveWatch) saveSession(np, s)

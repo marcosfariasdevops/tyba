@@ -1,11 +1,9 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
-import java.net.URI
-import java.security.MessageDigest
 
 plugins {
     id("tyba.android.application")
-    alias(libs.plugins.kotlin.compose)
+    id("tyba.compose")
     alias(libs.plugins.baselineprofile)
 }
 
@@ -17,47 +15,6 @@ val wireproxyAbis = mapOf(
     "x86_64" to ("linux_amd64" to "e88c1d090740373fc606c1bafd81d9a5eadc642cce5667616e20e9d7a444f51c"),
     "x86" to ("linux_386" to "e24340318d5e9ea5f9e5746ec80370736d8712c76c5fa9868d449d69d2373244"),
 )
-
-// why: cacheable, so a new worktree takes the binaries from the build cache instead of downloading them again
-@CacheableTask
-abstract class FetchWireproxy : DefaultTask() {
-    @get:Input abstract val version: Property<String>
-
-    @get:Input abstract val abis: MapProperty<String, String>
-
-    @get:Input abstract val shas: MapProperty<String, String>
-
-    @get:OutputDirectory abstract val cache: DirectoryProperty
-
-    @get:OutputDirectory abstract val jniLibs: DirectoryProperty
-
-    @get:Inject abstract val fs: FileSystemOperations
-
-    @get:Inject abstract val archives: ArchiveOperations
-
-    @TaskAction
-    fun fetch() {
-        for ((abi, asset) in abis.get()) {
-            val archive = cache.get().asFile.resolve("wireproxy_${asset}_${version.get()}.tar.gz")
-            if (!archive.exists()) {
-                archive.parentFile.mkdirs()
-                val url = "https://github.com/windtf/wireproxy/releases/download/${version.get()}/wireproxy_$asset.tar.gz"
-                val part = File(archive.path + ".part")
-                URI(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
-                val got = MessageDigest.getInstance("SHA-256").digest(part.readBytes()).joinToString("") { "%02x".format(it) }
-                check(got == shas.get().getValue(abi)) { "wireproxy checksum mismatch for $url: $got" }
-                part.renameTo(archive)
-            }
-            val dir = jniLibs.get().asFile.resolve(abi)
-            fs.copy {
-                from(archives.tarTree(archives.gzip(archive))) { include("wireproxy") }
-                into(dir)
-                rename("wireproxy", "libwireproxy.so")
-                filePermissions { unix("rwxr-xr-x") }
-            }
-        }
-    }
-}
 
 // why: Android needs a versionCode that grows with every release; X.Y.Z[-alpha.N|-beta.N] maps to ((X*100+Y)*100+Z)*1000+pre, with pre = N
 // for alpha, 400+N for beta and 999 for stable, so a stable build outranks its own prereleases (0.10.0-alpha.19 is 1_000_019).
@@ -76,17 +33,19 @@ fun versionCodeOf(version: String): Int {
     return ((x * 100 + y) * 100 + z) * 1000 + pre
 }
 
-val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
-    version = wireproxyVersion
-    abis = wireproxyAbis.mapValues { it.value.first }
-    shas = wireproxyAbis.mapValues { it.value.second }
-    cache = layout.buildDirectory.dir("wireproxy-cache")
-    jniLibs = layout.buildDirectory.dir("generated/wireproxy/jniLibs")
+// why: Android execs only from nativeLibraryDir, so each ABI's binary goes into jniLibs as <abi>/libwireproxy.so
+val fetchWireproxy = wireproxyAbis.map { (abi, release) ->
+    tasks.register<FetchArchive>("fetchWireproxy-$abi") {
+        url = "https://github.com/windtf/wireproxy/releases/download/$wireproxyVersion/wireproxy_${release.first}.tar.gz"
+        sha256 = release.second
+        entries = mapOf("wireproxy" to "$abi/libwireproxy.so")
+        into = layout.buildDirectory.dir("generated/wireproxy/$abi")
+    }
 }
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
-    // why: androidApp has no test sources (only src/main and src/debug), so lint's unit-test and android-test analyses of the debug variant read nothing of ours (#438)
+    // why: #438, lint checks the app's code, not its unit tests (src/test, plain JVM and Robolectric), so lint's unit-test and android-test analyses of the debug variant are skipped
     lint { ignoreTestSources = true }
     defaultConfig {
         applicationId = "io.gitlab.marcosfariasdev.tyba"
@@ -139,7 +98,7 @@ android {
 androidComponents {
     beforeVariants { it.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true }
     onVariants { variant ->
-        variant.sources.jniLibs?.addGeneratedSourceDirectory(fetchWireproxy, FetchWireproxy::jniLibs)
+        fetchWireproxy.forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, FetchArchive::into) }
         // why: each split APK needs its own code, and a device-specific APK may replace the universal one of the same release
         variant.outputs.forEach { out ->
             val abi = out.filters.firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }?.identifier
@@ -149,13 +108,7 @@ androidComponents {
         // why: the release names: the universal APK keeps the plain one, each ABI's own APK carries its ABI
         if (variant.name == "release") {
             val apkName = "tyba-${project.version}-android"
-            tasks.register<Sync>("releaseApks") {
-                description = "Copies the signed release APKs to build/apk under their release names."
-                from(variant.artifacts.get(SingleArtifact.APK)) { include("*.apk") }
-                into(layout.buildDirectory.dir("apk"))
-                rename("""androidApp-universal-release\.apk""", "$apkName.apk")
-                rename("""androidApp-(.+)-release\.apk""", "$apkName-$1.apk")
-            }
+            registerReleaseApks(variant.artifacts.get(SingleArtifact.APK), apkName)
         }
     }
 }
@@ -172,15 +125,24 @@ baselineProfile {
     saveInSrc = true
 }
 
+val hostSqliteNatives = configurations.dependencyScope("hostSqliteNatives")
+val hostSqlite = configurations.resolvable("hostSqlite") {
+    extendsFrom(hostSqliteNatives.get())
+    isTransitive = false
+}
+
 dependencies {
     baselineProfile(projects.baselineprofile)
     implementation(projects.sharedUI)
+    implementation(libs.koin.android)
     implementation(libs.androidx.activity.compose)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.session)
     implementation(libs.media3.datasource.okhttp)
+    // why: Media3 takes AppNetwork.okHttp(relay); sharedLogic keeps OkHttp off its API (#714), so the app pins the version it runs with
+    implementation(libs.okhttp)
     implementation(libs.media3.muxer)
     // why: docs/player.md, MediaExtractorCompat reads an HLS or DASH segment from the playback cache with the extractors playback uses
     implementation(libs.media3.inspector)
@@ -204,7 +166,45 @@ dependencies {
     // why: the Android plugin does not pick kotlin-test's JUnit variant from the test task, as the JVM plugin does
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.koin.test)
+    // why: AndroidModuleTest names the HttpClient's engine, which the core module's client takes from appHttpClient
+    testImplementation(libs.ktor.client.core)
     testRuntimeOnly(libs.junit.platform.launcher)
+    // why: #767, AndroidRoomTest opens the database with Android Room and the Android bundled driver on Robolectric
+    testImplementation(libs.robolectric)
+    testImplementation(libs.junit4)
+    testImplementation(libs.room.runtime)
+    testImplementation(libs.sqlite.bundled)
+    testRuntimeOnly(libs.junit.vintage.engine)
+    add(hostSqliteNatives.name, libs.androidx.sqlite.bundled.jvm)
 }
 
-tasks.withType<Test>().configureEach { useJUnitPlatform() }
+// why: #767, the Android bundled driver ships only Android ABIs, and it loads androidx.sqlite.driver.bundled.path/name before its own
+// library, so the unit tests point it at the same version's natives for the host from the JVM artifact
+val hostSqliteDir = run {
+    val os = System.getProperty("os.name").lowercase()
+    val arch = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x64"
+    when {
+        "windows" in os -> "windows_$arch"
+        "mac" in os -> "osx_$arch"
+        else -> "linux_$arch"
+    }
+}
+val unpackHostSqlite = tasks.register<Sync>("unpackHostSqlite") {
+    description = "Unpacks the host's bundled SQLite natives for the unit tests."
+    from({ hostSqlite.get().files.map { zipTree(it) } }) {
+        include("natives/$hostSqliteDir/*")
+        eachFile { path = name }
+    }
+    includeEmptyDirs = false
+    into(layout.buildDirectory.dir("host-sqlite"))
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    val natives = layout.buildDirectory.dir("host-sqlite")
+    inputs.files(unpackHostSqlite).withPropertyName("hostSqlite").withPathSensitivity(PathSensitivity.NONE)
+    jvmArgumentProviders += CommandLineArgumentProvider {
+        listOf("-Dandroidx.sqlite.driver.bundled.path=${natives.get().asFile}", "-Dandroidx.sqlite.driver.bundled.name=${System.mapLibraryName("sqliteJni")}")
+    }
+}

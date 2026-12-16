@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.MemoryProbe
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.THREADS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.parseNmtSummary
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.lang.management.BufferPoolMXBean
 import java.lang.management.ManagementFactory
@@ -75,7 +76,7 @@ internal fun openDiagnostics(dataDir: File, appVersion: () -> String, scope: kot
     val runtime = ManagementFactory.getRuntimeMXBean()
     val ram = runCatching { (ManagementFactory.getOperatingSystemMXBean() as com.sun.management.OperatingSystemMXBean).totalMemorySize / (1024 * 1024) }.getOrNull()
     val gpus = if (linux) linuxGpus() else null
-    Diagnostics.open(File(dataDir, "diagnostics")) {
+    Diagnostics.open(File(dataDir, "diagnostics").toOkioPath()) {
         buildMap {
             put("app", appVersion())
             put("os", "${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})")

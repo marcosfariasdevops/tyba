@@ -23,16 +23,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoCategoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
@@ -45,6 +42,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_rename
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.label
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -72,8 +73,8 @@ class ContextMenusTest {
      */
     private fun check(
         items: List<String>,
-        seed: suspend (Library, TybaDatabase) -> Unit,
-        content: @Composable (Library, ListStack) -> Unit,
+        seed: suspend (TestGraph, TybaDatabase) -> Unit,
+        content: @Composable (TestGraph, ListStack) -> Unit,
         ready: ComposeUiTest.() -> Unit,
         entry: ComposeUiTest.() -> SemanticsNodeInteraction,
         more: ComposeUiTest.() -> SemanticsNodeInteraction,
@@ -83,7 +84,7 @@ class ContextMenusTest {
         for (viaRightClick in listOf(true, false)) {
             runDesktopComposeUiTest(width, 2000) {
                 val db = testDatabase()
-                val lib = testLibrary(db).also { runBlocking { seed(it, db) } }
+                val lib = testGraph(db).also { runBlocking { seed(it, db) } }
                 val stack = ListStack()
                 setContent { TestHost(lib, shell = testShell(stack = stack)) { content(lib, stack) } }
                 ready()
@@ -101,10 +102,10 @@ class ContextMenusTest {
     private fun playlist(tag: String, density: FeedDensity) = check(
         listOf(s(Res.string.folders_pick), s(Res.string.playlists_rename), s(Res.string.playlists_delete)),
         { lib, _ ->
-            lib.createPlaylist("Road trip")
-            lib.setDensity(LayoutScreen.PLAYLISTS, density)
+            lib.playlistRepository.createPlaylist("Road trip")
+            lib.prefs.set(LayoutScreen.PLAYLISTS.pref, density)
         },
-        { lib, _ -> PlaylistsSection(lib, {}, 800.dp, SectionBar("Library", null)) },
+        { _, _ -> PlaylistsScreen({}, 800.dp, SectionBar("Library", null)) },
         // why: the playlist list loads on its own
         { waitUntilAtLeastOneExists(hasTestTag(tag), 10_000) },
         { onNode(hasTestTag(tag) and hasContentDescription("Road trip", substring = true)) },
@@ -121,12 +122,12 @@ class ContextMenusTest {
     private fun groups(items: List<String>, last: Boolean) = check(
         items,
         { lib, db ->
-            lib.createGroup("Fun")
+            lib.groups.create("Fun")
             // why: a category is a group the auto-grouping made; the grouping itself needs fetched channels, so the row is written directly
-            lib.set(AutoCategoryPref, true)
+            lib.prefs.set(AutoCategoryPref, true)
             db.groups().insert(Group(name = "News", position = 9, autoCategory = "News"))
         },
-        { lib, _ -> GroupsScreen(lib, onBack = {}) },
+        { lib, _ -> GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(lib)) },
         { waitUntilAtLeastOneExists(rows) },
         { onAllNodes(rows).let { if (last) it.onLast() else it.onFirst() } },
         { onAllNodes(hasContentDescription(s(Res.string.common_more))).let { if (last) it.onLast() else it.onFirst() } },
@@ -140,8 +141,8 @@ class ContextMenusTest {
 
     @Test fun aTrackedWorkCardOpensItsStatusMenuOnARightClick() = check(
         TrackStatus.entries.map { s(it.label(ContentType.VIDEO)) },
-        { lib, _ -> lib.saveTracked(TrackedWork("x", "a", ContentType.VIDEO, "Alpha", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)) },
-        { lib, _ -> TrackingSection(lib, TrackStatus.CURRENT, null, 800.dp, SectionBar("Library", null)) {} },
+        { lib, _ -> lib.tracking.save(TrackedWork("x", "a", ContentType.VIDEO, "Alpha", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)) },
+        { _, _ -> TrackingScreen(TrackStatus.CURRENT, null, 800.dp, SectionBar("Library", null), onTag = {}) },
         // why: the tracked list loads on its own
         { waitUntilAtLeastOneExists(hasTestTag("tracked-card"), 10_000) },
         { onNodeWithTag("tracked-card") },

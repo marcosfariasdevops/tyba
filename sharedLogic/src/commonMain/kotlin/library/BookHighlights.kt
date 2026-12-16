@@ -8,7 +8,6 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
-import java.util.UUID
 
 /** A saved passage anchored to the document belonging to [source] and [itemId]. [endOffset] is exclusive. */
 @Serializable
@@ -52,26 +51,3 @@ public interface BookHighlightDao {
     @Query("SELECT * FROM book_highlights WHERE source = :source AND itemId = :itemId ORDER BY startOffset, id")
     public fun observeFor(source: String, itemId: String): Flow<List<BookHighlight>>
 }
-
-/** Watches the highlights of the item's document in reading order. */
-public fun Library.bookHighlightsOf(item: PlayItem): Flow<List<BookHighlight>> = db.bookHighlights().observeFor(item.source, item.itemId)
-
-/** Stores the passage at the given document offsets and returns its stable id. */
-public suspend fun Library.addBookHighlight(
-    item: PlayItem,
-    startOffset: Int,
-    endOffset: Int,
-    quote: String,
-    color: BookHighlightColor,
-): String {
-    val id = UUID.randomUUID().toString()
-    db.bookHighlights().insert(BookHighlight(id, item.source, item.itemId, startOffset, endOffset, quote, color))
-    return id
-}
-
-public suspend fun Library.setBookHighlightColor(id: String, color: BookHighlightColor): Unit = db.bookHighlights().setColor(id, color)
-
-/** Saves a margin note. Blank text removes the note while keeping its highlight. */
-public suspend fun Library.setBookHighlightNote(id: String, note: String?): Unit = db.bookHighlights().setNote(id, note?.trim()?.takeIf { it.isNotEmpty() })
-
-public suspend fun Library.deleteBookHighlight(id: String): Unit = db.bookHighlights().delete(id)

@@ -1,6 +1,8 @@
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -72,7 +74,7 @@ class LedgerTest(unittest.TestCase):
     def after(self, tools, n=5, with_tools=True):
         return [run(100 + i, LANDED + DAY * (i + 1), tools, with_tools=with_tools) for i in range(n)]
 
-    def test_record_keeps_a_baseline_outside_the_repo(self):
+    def test_record_keeps_a_baseline(self):
         code, out = self.record(self.before())
         self.assertEqual(code, 0)
         self.assertIn("#1 IMG-01", out)
@@ -155,6 +157,36 @@ class LedgerTest(unittest.TestCase):
         self.record(self.before())
         _, out = self.main("verify", "--repo", "o/other", "--forge", "github", "--load", self.runs_file(self.after(30)))
         self.assertEqual(out, "nothing pending for o/other\n")
+
+
+class LedgerPathTest(unittest.TestCase):
+    def setUp(self):
+        self.repo = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.repo)
+        subprocess.run(["git", "init", "-q", self.repo], check=True)
+        os.makedirs(os.path.join(self.repo, "sub"))
+        cwd = os.getcwd()
+        os.chdir(os.path.join(self.repo, "sub"))
+        self.addCleanup(os.chdir, cwd)
+        saved = os.environ.pop("CI_OPT_LEDGER", None)
+        if saved is not None:
+            self.addCleanup(os.environ.__setitem__, "CI_OPT_LEDGER", saved)
+
+    def test_the_ledger_lives_at_the_top_of_the_checkout(self):
+        self.assertEqual(os.path.realpath(ledger.ledger_path()),
+                         os.path.realpath(os.path.join(self.repo, ".ci-optimization", "ledger.jsonl")))
+
+    def test_import_takes_this_repositorys_entries_once(self):
+        old = os.path.join(self.repo, "old.jsonl")
+        with open(old, "w", encoding="utf-8") as f:
+            for i, repo in enumerate(["o/r", "o/other", "o/r"], start=1):
+                f.write(json.dumps({"id": i, "repo": repo, "rule": f"R-0{i}", "workflow": "ci.yml", "job": None, "step": None,
+                                    "recorded": "2027-01-01T00:00:00Z", "status": "pending", "notes": []}) + "\n")
+        for _ in range(2):
+            with redirect_stdout(io.StringIO()) as out:
+                ledger.main(["import", old, "--repo", "o/r", "--forge", "github"])
+        self.assertIn("imported 0 of 2", out.getvalue())
+        self.assertEqual([(e["id"], e["rule"]) for e in ledger.load()], [(1, "R-01"), (2, "R-03")])
 
 
 if __name__ == "__main__":

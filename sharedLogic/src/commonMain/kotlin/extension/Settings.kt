@@ -1,15 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 
 // why: the pace suits this device's network, so it is a device.* key that backups and sync skip; the extension's own settings travel
 public fun rateLimitKey(extensionId: String): String = "device.ext.$extensionId.rateLimit"
@@ -31,10 +28,6 @@ public fun extensionSettingPref(extensionId: String, key: String): Pref<String?>
 
 /** Whether the player shows [extensionId]'s comments below the video (on by default). */
 public fun commentsPref(extensionId: String): Pref<Boolean> = boolPref("ext.$extensionId.comments", PrefScope.SYNCED, true)
-
-public suspend fun Library.rateLimitOf(extensionId: String): RateLimit = prefValue(rateLimitPref(extensionId))
-
-public suspend fun Library.extensionSettings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> db.settings().get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
 
 /** Whether [manifest] declares a `server` setting whose key is missing or blank in [settings]. */
 public fun hasUnsetServerSetting(manifest: Manifest, settings: Map<String, String>): Boolean = manifest.settings.any { it.type == SETTING_SERVER && settings[extensionSettingKey(manifest.id, it.key)].isNullOrBlank() }

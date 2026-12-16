@@ -1,18 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.constantTimeEquals
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.pbkdf2HmacSha256
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.util.Base64
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
+import kotlin.io.encoding.Base64
 
 /** What the desktop lock asks for. */
 public enum class SecretKind {
@@ -50,12 +48,12 @@ internal val LockRecoveryPref: Pref<String?> = optionalStringPref("device.lock.r
 internal val LockFailuresPref: Pref<Int> = Pref("device.lock.failures", PrefScope.DEVICE, 0, Int::toString) { v -> v.toIntOrNull()?.takeIf { it >= 0 } }
 internal val LockRetryAtPref: Pref<Long> = Pref("device.lock.retryAt", PrefScope.DEVICE, 0L, Long::toString) { v -> v.toLongOrNull()?.takeIf { it >= 0 } }
 
-private val random = SecureRandom()
+private val random = secureRandom()
 
 internal fun hashSecret(secret: String, iterations: Int = PBKDF2_ITERATIONS): String {
-    val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
-    val b64 = Base64.getEncoder()
-    return "$HASH_SCHEME\$$iterations\$${b64.encodeToString(salt)}\$${b64.encodeToString(pbkdf2(secret, salt, iterations))}"
+    val salt = random.nextBytes(SALT_BYTES)
+    val b64 = Base64
+    return "$HASH_SCHEME\$$iterations\$${b64.encode(salt)}\$${b64.encode(pbkdf2HmacSha256(secret, salt, iterations, KEY_BITS))}"
 }
 
 // why: a stored value it cannot read is false, never an exception, so a damaged hash cannot open the lock
@@ -63,18 +61,9 @@ internal fun verifySecret(secret: String, stored: String?): Boolean {
     val parts = stored?.split('$') ?: return false
     if (parts.size != 4 || parts[0] != HASH_SCHEME) return false
     val iterations = parts[1].toIntOrNull()?.takeIf { it > 0 } ?: return false
-    val b64 = Base64.getDecoder()
+    val b64 = Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
     val (salt, expected) = runCatching { b64.decode(parts[2]) to b64.decode(parts[3]) }.getOrNull() ?: return false
-    return MessageDigest.isEqual(pbkdf2(secret, salt, iterations), expected)
-}
-
-private fun pbkdf2(secret: String, salt: ByteArray, iterations: Int): ByteArray {
-    val spec = PBEKeySpec(secret.toCharArray(), salt, iterations, KEY_BITS)
-    return try {
-        SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-    } finally {
-        spec.clearPassword()
-    }
+    return constantTimeEquals(pbkdf2HmacSha256(secret, salt, iterations, KEY_BITS), expected)
 }
 
 // why: capped at an hour, since the recovery code shares this count
@@ -102,59 +91,68 @@ public sealed interface Attempt {
     public data class Wait(val retryAtMillis: Long) : Attempt
 }
 
-/** Null while no PIN or password is set. */
-public suspend fun Library.lockSecretKind(): SecretKind? = if (prefValue(LockSecretPref) == null) null else prefValue(LockSecretKindPref)
+/** The desktop lock's PIN or password, its recovery code and the failure count (ADR 0012), stored in the device settings. */
+public class LockSecrets(
+    private val prefs: PrefStore,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], where the hashing runs. */
+    private val defaultDispatcher: CoroutineDispatcher,
+) {
+    /** Null while no PIN or password is set. */
+    public suspend fun kind(): SecretKind? = if (prefs.prefValue(LockSecretPref) == null) null else prefs.prefValue(LockSecretKindPref)
 
-/** When the next try is allowed; in the past when it is allowed now. */
-public suspend fun Library.lockRetryAt(): Long = prefValue(LockRetryAtPref)
+    /** When the next try is allowed; in the past when it is allowed now. */
+    public suspend fun retryAt(): Long = prefs.prefValue(LockRetryAtPref)
 
-/** Stores [secret] and a new recovery code, replacing both, and returns the code to show once (formatted). */
-public suspend fun Library.setLockSecret(kind: SecretKind, secret: String): String = setLockSecret(kind, secret, PBKDF2_ITERATIONS)
+    /** Stores [secret] and a new recovery code, replacing both, and returns the code to show once (formatted). */
+    public suspend fun setSecret(kind: SecretKind, secret: String): String = setSecret(kind, secret, PBKDF2_ITERATIONS)
 
-internal suspend fun Library.setLockSecret(kind: SecretKind, secret: String, iterations: Int): String {
-    require(kind.accepts(secret)) { "not a valid ${kind.name.lowercase()}" }
-    val code = newRecoveryCode()
-    val (secretHash, codeHash) = withContext(defaultDispatcher) { hashSecret(secret, iterations) to hashSecret(code, iterations) }
-    set(LockSecretPref, secretHash)
-    set(LockSecretKindPref, kind)
-    set(LockRecoveryPref, codeHash)
-    set(LockFailuresPref, 0)
-    set(LockRetryAtPref, 0L)
-    return formatRecoveryCode(code)
-}
-
-public suspend fun Library.checkLockSecret(input: String): Attempt {
-    val stored = prefValue(LockSecretPref)
-    return attempt { verifySecret(input, stored) }
-}
-
-/** Ok means the user may set a new PIN; the old one and this code stay valid until [setLockSecret]. */
-public suspend fun Library.checkRecoveryCode(input: String): Attempt {
-    val stored = prefValue(LockRecoveryPref)
-    return attempt { verifySecret(normalizeRecoveryCode(input), stored) }
-}
-
-/** Turns the lock off and forgets the secret and the recovery code. */
-public suspend fun Library.disableLock() {
-    set(AppLockPref, false)
-    for (p in listOf(LockSecretPref, LockRecoveryPref)) set(p, null)
-    set(LockFailuresPref, 0)
-    set(LockRetryAtPref, 0L)
-}
-
-// why: the PIN and the recovery code share one failure count, so the code is no way around the wait
-private suspend fun Library.attempt(check: () -> Boolean): Attempt {
-    val retryAt = prefValue(LockRetryAtPref)
-    if (clock() < retryAt) return Attempt.Wait(retryAt)
-    if (withContext(defaultDispatcher) { check() }) {
-        set(LockFailuresPref, 0)
-        set(LockRetryAtPref, 0L)
-        return Attempt.Ok
+    internal suspend fun setSecret(kind: SecretKind, secret: String, iterations: Int): String {
+        require(kind.accepts(secret)) { "not a valid ${kind.name.lowercase()}" }
+        val code = newRecoveryCode()
+        val (secretHash, codeHash) = withContext(defaultDispatcher) { hashSecret(secret, iterations) to hashSecret(code, iterations) }
+        prefs.set(LockSecretPref, secretHash)
+        prefs.set(LockSecretKindPref, kind)
+        prefs.set(LockRecoveryPref, codeHash)
+        prefs.set(LockFailuresPref, 0)
+        prefs.set(LockRetryAtPref, 0L)
+        return formatRecoveryCode(code)
     }
-    val failures = prefValue(LockFailuresPref) + 1
-    val wait = waitAfter(failures)
-    val next = if (wait > 0) clock() + wait else 0L
-    set(LockFailuresPref, failures)
-    set(LockRetryAtPref, next)
-    return Attempt.Wrong(next)
+
+    public suspend fun check(input: String): Attempt {
+        val stored = prefs.prefValue(LockSecretPref)
+        return attempt { verifySecret(input, stored) }
+    }
+
+    /** Ok means the user may set a new PIN; the old one and this code stay valid until [setSecret]. */
+    public suspend fun checkRecoveryCode(input: String): Attempt {
+        val stored = prefs.prefValue(LockRecoveryPref)
+        return attempt { verifySecret(normalizeRecoveryCode(input), stored) }
+    }
+
+    /** Turns the lock off and forgets the secret and the recovery code. */
+    public suspend fun disableLock() {
+        prefs.set(AppLockPref, false)
+        for (p in listOf(LockSecretPref, LockRecoveryPref)) prefs.set(p, null)
+        prefs.set(LockFailuresPref, 0)
+        prefs.set(LockRetryAtPref, 0L)
+    }
+
+    // why: the PIN and the recovery code share one failure count, so the code is no way around the wait
+    private suspend fun attempt(check: () -> Boolean): Attempt {
+        val retryAt = prefs.prefValue(LockRetryAtPref)
+        if (clock() < retryAt) return Attempt.Wait(retryAt)
+        if (withContext(defaultDispatcher) { check() }) {
+            prefs.set(LockFailuresPref, 0)
+            prefs.set(LockRetryAtPref, 0L)
+            return Attempt.Ok
+        }
+        val failures = prefs.prefValue(LockFailuresPref) + 1
+        val wait = waitAfter(failures)
+        val next = if (wait > 0) clock() + wait else 0L
+        prefs.set(LockFailuresPref, failures)
+        prefs.set(LockRetryAtPref, next)
+        return Attempt.Wrong(next)
+    }
 }

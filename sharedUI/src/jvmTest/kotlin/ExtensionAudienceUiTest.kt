@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -11,9 +12,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.Available
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.AvailableRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -33,7 +39,7 @@ class ExtensionAudienceUiTest {
         val entry = IndexEntry("test.ext", "Test extension", "1.0.0", "m.json", "b.js", "sig", audience = audience)
         val offer = Available("https://r.example/index.json", entry)
         val text = runBlocking { getString(label) }
-        setContent { TestHost(testLibrary()) { AvailableRow(offer, false) { } } }
+        setContent { TestHost(testGraph()) { AvailableRow(offer, false) { } } }
         onNodeWithText("1.0.0 · r.example · $text").assertIsDisplayed()
     }
 
@@ -47,7 +53,7 @@ class ExtensionAudienceUiTest {
 
     private fun checkLabels(adultAudience: String) = runDesktopComposeUiTest(400, 1600) {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         val manifest = """
             {
               "id": "test.ext", "name": "Test extension", "version": "1.0.0", "minApi": "2.0.0", "audience": "general", "domains": ["example.org"], "capabilities": [],
@@ -62,10 +68,12 @@ class ExtensionAudienceUiTest {
             db.extensions().upsertInstalled(InstalledExtension("test.ext", LOCAL_REPO, "Test extension", "1.0.0", manifest, "", "", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(library, SettingsSection.INSTALLED, {}, null) } }
+        setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, {}, null, lock = null, onJoinWatch = {}) } }
+        // why: the installed list and the open page come from the database through the screen's ViewModel, which waitForIdle does not wait for
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(shown, substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(shown, substring = true).assertIsDisplayed()
         onNodeWithText(absent, substring = true).assertDoesNotExist()
-        onNodeWithText("Test extension").performClick()
+        openInstalledExtension("Test extension")
         onNodeWithText(shown, substring = true).assertIsDisplayed()
         onNodeWithText(absent, substring = true).assertDoesNotExist()
     }

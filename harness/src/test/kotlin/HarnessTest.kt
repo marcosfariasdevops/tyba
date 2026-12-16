@@ -27,6 +27,7 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
+import okio.Path
 import java.io.File
 import kotlin.io.encoding.Base64
 import kotlin.io.path.createTempDirectory
@@ -353,7 +354,7 @@ class HarnessTest {
                 proxy: WebViewProxy,
                 request: io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest,
                 cookies: List<WebViewCookie>,
-                storageDir: File,
+                storageDir: Path,
             ) = WebViewLoadOutcome(
                 result = WebViewResult(
                     url = request.url,
@@ -372,10 +373,10 @@ class HarnessTest {
                 url: String,
                 title: String,
                 cookies: List<WebViewCookie>,
-                storageDir: File,
+                storageDir: Path,
             ): WebViewSessionSnapshot = error("unused")
 
-            override suspend fun clearStorage(extensionId: String, storageDir: File) {}
+            override suspend fun clearStorage(extensionId: String, storageDir: Path) {}
         }
         val http = HttpFetcher { req ->
             assertEquals("cf=s3cret", req.headers["Cookie"])

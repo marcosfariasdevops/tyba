@@ -18,16 +18,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UNWATCHED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadCadence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WeeklySlot
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withCalls
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -36,15 +32,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_rate_limit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_tuesday
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.channelCadenceLine
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.DayOfWeek
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
-import java.time.DayOfWeek
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 private const val NOW = 1_800_000_000_000L + 30 * 60_000L
 private const val DAY = 24 * 3_600_000L
@@ -53,7 +54,7 @@ private const val DAY = 24 * 3_600_000L
 class UpdatesSettingsTest {
     private fun str(r: StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(library: Library, section: SettingsSection) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, section, {}, null) } }
+    private fun ComposeUiTest.show(graph: TestGraph, section: SettingsSection) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(section, {}, null, lock = null, onJoinWatch = {}) } }
 
     @Test
     fun categoryHoldsNotificationsSmartUpdatesAndAutoload() = assertEquals(listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD), SettingsCategory.LIBRARY.sections.filter { it in listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD) })
@@ -63,7 +64,7 @@ class UpdatesSettingsTest {
         val sub = Subscription("yt", "a", "A")
         val cadence = UploadCadence(7 * DAY, NOW - DAY)
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 Text(channelCadenceLine(ChannelUpdate(sub, UNWATCHED, cadence, NOW + 3_600_000, slot = WeeklySlot(DayOfWeek.TUESDAY, 18 * 60)), NOW), Modifier.testTag("slot"))
                 Text(channelCadenceLine(ChannelUpdate(sub, UNWATCHED, cadence, NOW + 3_600_000), NOW), Modifier.testTag("gap"))
             }
@@ -75,17 +76,17 @@ class UpdatesSettingsTest {
 
     @Test
     fun toggleWritesTheSetting() = runComposeUiTest {
-        val library = testLibrary()
-        show(library, SettingsSection.UPDATES_SMART)
+        val graph = testGraph()
+        show(graph, SettingsSection.UPDATES_SMART)
         onAllNodesWithTag("tier-cadence-RARE").assertCountEquals(0)
         onNodeWithTag("smart-updates").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("smart-updates")) and isToggleable(), useUnmergedTree = true).performClick()
-        waitUntil { !runBlocking { library.pref(SmartUpdatesPref).first() } }
+        waitUntil { !runBlocking { graph.prefs.pref(SmartUpdatesPref).first() } }
     }
 
     @Test
     fun refreshNowRowOffersRefreshWhileIdle() = runComposeUiTest {
-        show(testLibrary(), SettingsSection.UPDATES_SMART)
+        show(testGraph(), SettingsSection.UPDATES_SMART)
         onNodeWithTag("updates-refresh").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("updates-refresh")) and hasText(str(Res.string.feed_refresh))).assertExists()
         onNode(hasAnyAncestor(hasTestTag("updates-refresh")) and hasText(str(Res.string.feed_stop))).assertDoesNotExist()
@@ -94,14 +95,14 @@ class UpdatesSettingsTest {
     @Test
     fun sourceStatsShowTiersCallsAndTheSourceLimit() = runComposeUiTest {
         // why: the screen reads library.clock(); one fixed instant keeps the stored hour bucket and the screen's window the same
-        val library = testFixture(newLibrary = { d, _ -> coreTestLibrary(db = d, clock = { NOW }) }).library
+        val graph = testFixture(newGraph = { d, _ -> coreTestGraph(db = d, clock = { NOW }) }).graph
         runBlocking {
-            library.subscriptions.importAll(listOf(Subscription("yt", "a", "A"), Subscription("yt", "b", "B")))
-            withTimeout(10_000) { library.sourceStats("yt").first { it.lastRoundMillis != null } }
-            withTimeout(10_000) { library.updates.first { !it.running } }
-            library.set(sourceStatsPref("yt"), SourceStats(retryAtMillis = NOW + 60_000).withCalls(CallCount(40, 3), NOW))
+            graph.subscriptions.importAll(listOf(Subscription("yt", "a", "A"), Subscription("yt", "b", "B")))
+            withTimeout(10_000) { graph.sourceCalls.sourceStats("yt").first { it.lastRoundMillis != null } }
+            withTimeout(10_000) { graph.feed.updates.first { !it.running } }
+            graph.prefs.set(sourceStatsPref("yt"), SourceStats(retryAtMillis = NOW + 60_000).withCalls(CallCount(40, 3), NOW))
         }
-        show(library, SettingsSection.UPDATES_SMART)
+        show(graph, SettingsSection.UPDATES_SMART)
         waitUntil { onAllNodesWithTag("source-stats-yt").fetchSemanticsNodes().isNotEmpty() }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasAnyAncestor(hasTestTag("source-stats-yt")) and hasText("40", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(str(Res.string.updates_rate_limit)).assertExists()

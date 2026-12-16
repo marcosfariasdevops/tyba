@@ -1,30 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveWorkLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.languageCovers
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 
-/** The tags calls for this work ask for (docs/library.md); null when the work has no pick and lists no languages, so the runtime's global list applies. [seriesLanguages]: the work's languages when the caller has the series, else read from the cached series. */
-public suspend fun Library.workLanguages(source: String, seriesId: String, seriesLanguages: List<String>? = null): List<String>? {
-    val pick = prefValue(workLanguagesPref(source, seriesId))
-    val listed = seriesLanguages ?: read(CacheEntry.series(source, seriesId))?.value?.languages.orEmpty()
-    if (pick.isBlank() && listed.isEmpty()) return null
-    val global = readingLanguagesFor(prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
-    return effectiveWorkLanguages(pick, global, listed)
-}
-
-/** Saves [tags] as the work's pick (empty: back to the default) and drops its cached section pages, which were filtered by the old list. */
-public suspend fun Library.pickWorkLanguages(source: String, seriesId: String, tags: List<String>) {
-    set(workLanguagesPref(source, seriesId), tags.joinToString(","))
-    db.channelCache().deleteSections(source, seriesId)
-}
-
-/** The languages a work's calls are ordered by (docs/library.md): its effective list, else the global one. */
-internal suspend fun Library.languageOrder(source: String, seriesId: String, seriesLanguages: List<String>? = null): List<String> = workLanguages(source, seriesId, seriesLanguages) ?: readingLanguagesFor(prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
-
+// why: a work's own language list and reading order (workLanguages, pickWorkLanguages, languageOrder) live on SeriesRepository; this file keeps the ranking helpers they use
 /** The place of [language] in [languages]: the index of the first tag covering it; [languages]`.size` for a null language or one not listed. */
 internal fun languageRank(language: String?, languages: List<String>): Int {
     if (language == null) return languages.size

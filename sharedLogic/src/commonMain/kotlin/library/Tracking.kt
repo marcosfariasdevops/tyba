@@ -7,15 +7,13 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import kotlinx.coroutines.flow.Flow
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.math.roundToInt
 
 /** Which list a tracked work is in (docs/library.md); one to one with AniList's statuses. */
@@ -56,23 +54,6 @@ public fun TrackedWork.withTags(tags: List<String>): TrackedWork = copy(tags = t
 
 /** Every tag on [rows], each once, sorted ignoring case (docs/backup.md). A tag exists while a work has it. */
 public fun trackTags(rows: List<TrackedWork>): List<String> = rows.flatMap { it.tagList }.distinct().sortedBy { it.lowercase() }
-
-/** Renames tag [from] on every work that has it; a work that has [to] already keeps it once. */
-public suspend fun Library.renameTrackTag(from: String, to: String) {
-    val name = to.trim()
-    if (name.isEmpty() || name == from) return
-    retagTracked(from) { tags -> tags.map { if (it == from) name else it } }
-}
-
-/** Takes tag [name] off every work. */
-public suspend fun Library.deleteTrackTag(name: String) {
-    retagTracked(name) { tags -> tags - name }
-}
-
-private suspend fun Library.retagTracked(tag: String, change: (List<String>) -> List<String>) {
-    val now = clock()
-    db.tracked().list().filter { tag in it.tagList }.forEach { db.tracked().upsert(it.withTags(change(it.tagList)).copy(updatedAtMillis = now)) }
-}
 
 @Dao
 public interface TrackedDao {
@@ -160,51 +141,10 @@ public fun scoreScalePref(type: ContentType): Pref<ScoreScale> = when (type) {
     ContentType.BOOK, ContentType.AUDIOBOOK -> enumPref("tracking.scoreScale.book", PrefScope.SYNCED, ScoreScale.STARS_5)
 }
 
-// why: the user-wide scale before #250; read once by seedScoreScales, then deleted
+// why: the user-wide scale before #250; read once by TrackingRepository.seedOnce, then deleted
 internal val LegacyScoreScalePref: Pref<ScoreScale> = enumPref("tracking.scoreScale", PrefScope.SYNCED, ScoreScale.POINT_10)
 
-// why: copies a stored legacy scale onto every type without its own, then deletes it; runs at every start and does nothing without the old row
-internal suspend fun Library.seedScoreScales() {
-    val raw = db.settings().get(LegacyScoreScalePref.key) ?: return
-    val legacy = LegacyScoreScalePref.decode(raw)
-    if (legacy != null) {
-        for (t in ScoreScaleTypes) if (db.settings().get(scoreScalePref(t).key) == null) set(scoreScalePref(t), legacy)
-    }
-    db.settings().delete(LegacyScoreScalePref.key)
-}
-
 internal val TrackingSeededPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}tracking.seeded", PrefScope.DEVICE, false)
-
-public fun Library.trackedWorks(): Flow<List<TrackedWork>> = db.tracked().observe()
-
-public fun Library.trackedWork(source: String, seriesId: String): Flow<TrackedWork?> = db.tracked().observeOne(source, seriesId)
-
-/** A new row for [series], not stored: the series page's dialog edits it before [saveTracked]. */
-public fun Library.newTracked(source: String, series: Series): TrackedWork {
-    val now = clock()
-    return TrackedWork(source, series.id, series.type, series.title, series.url, series.poster, total = series.totalEntries(), ongoing = series.ongoing, addedAtMillis = now, updatedAtMillis = now)
-}
-
-/** Stores the user's edit, with the progress counted from history and the update time set. */
-public suspend fun Library.saveTracked(row: TrackedWork) {
-    db.tracked().upsert(row.copy(progress = db.tracked().finishedEntries(row.source, row.seriesId), updatedAtMillis = clock()))
-}
-
-/** Moves a tracked work to [status] from a list's menu, with the dates [withStatus] sets. */
-public suspend fun Library.setTrackStatus(source: String, seriesId: String, status: TrackStatus, zone: ZoneId = ZoneId.systemDefault()) {
-    val row = db.tracked().get(source, seriesId) ?: return
-    db.tracked().upsert(row.withStatus(status, today(zone)).copy(updatedAtMillis = clock()))
-}
-
-public suspend fun Library.untrack(source: String, seriesId: String) {
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            db.tracked().delete(source, seriesId)
-            db.pendingProgress().deleteForWork(source, seriesId)
-            db.trackerRecords().deleteForWork(source, seriesId)
-        }
-    }
-}
 
 /** A status picked by hand: In progress sets the start date and Completed the finish date when they are empty; finishing again (from Again) counts a rewatch. */
 public fun TrackedWork.withStatus(status: TrackStatus, today: String): TrackedWork = when (status) {
@@ -232,7 +172,8 @@ internal fun Series.isLast(ref: EntryRef): Boolean {
     return (ref.sectionId == null || ref.sectionId == last.id) && ref.number == count.toDouble()
 }
 
-internal fun Library.today(zone: ZoneId): String = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate().toString()
+/** Today in [zone] by [clock], as an ISO date. */
+internal fun today(clock: () -> Long, zone: TimeZone): String = localDateOf(clock(), zone).toString()
 
 /**
  * What one change in history does to a tracked row (docs/library.md). [row]: the stored row, or [fresh] for an untracked series. [finishedNow]: an episode
@@ -250,73 +191,6 @@ internal fun nextTracked(row: TrackedWork?, fresh: TrackedWork, progress: Int, f
         if (r.status == TrackStatus.REPEATING && ended && finishedLast) r = r.withStatus(TrackStatus.COMPLETED, today)
     }
     return if (r == row) row else r.copy(updatedAtMillis = now)
-}
-
-/** Brings the series of [item] in step after its history row changed: progress recounted, status moved (docs/library.md). No-op for anything but an episode. */
-internal suspend fun Library.trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: ZoneId = ZoneId.systemDefault()) {
-    val ref = item.entry ?: return
-    val row = db.tracked().get(item.source, ref.seriesId)
-    if (row == null && !finishedNow) return
-    val series = read(CacheEntry.series(item.source, ref.seriesId))?.value
-    val now = clock()
-    val fresh = series?.let { newTracked(item.source, it) }
-        ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
-    val progress = db.tracked().finishedEntries(item.source, ref.seriesId)
-    val next = nextTracked(row, fresh, progress, finishedNow, series?.isLast(ref) == true, prefValue(TrackSeriesPref), today(zone), now) ?: return
-    if (next != row) db.tracked().upsert(next)
-}
-
-/** Recounts a tracked work's progress after an episode left history; its status stays. */
-internal suspend fun Library.recountTracked(source: String, seriesId: String) {
-    val row = db.tracked().get(source, seriesId) ?: return
-    val progress = db.tracked().finishedEntries(source, seriesId)
-    if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress, updatedAtMillis = clock()))
-}
-
-/**
- * Once per device (docs/library.md): series with finished episodes become In progress (Completed when every entry of an ended series is finished),
- * started on their earliest watch; followed series with nothing watched become Planned. Rows already tracked stay as they are.
- */
-public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault()) {
-    if (prefValue(TrackingSeededPref)) return
-    val now = clock()
-    val sessions = db.watchSessions().list().groupBy { ItemKey(it.source, it.itemId) }
-    val tracked = db.tracked().list().map { SubKey(it.source, it.seriesId) }.toSet()
-    fun date(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
-    val watched = db.history().list().filter { it.entry != null }.groupBy { SubKey(it.source, checkNotNull(it.entry).seriesId) }
-    for ((key, rows) in watched) {
-        if (key in tracked || rows.none { it.finished }) continue
-        val first = rows.minOf { r -> sessions[ItemKey(r.source, r.itemId)]?.minOf { it.startedAtMillis } ?: r.lastWatchedAtMillis }
-        val last = rows.maxOf { it.lastWatchedAtMillis }
-        val series = read(CacheEntry.series(key.source, key.creatorId))?.value
-        val ref = checkNotNull(rows.first().entry)
-        val fresh = series?.let { newTracked(key.source, it) } ?: TrackedWork(key.source, key.creatorId, rows.first().type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
-        val progress = rows.count { it.finished }
-        val total = fresh.total
-        val done = fresh.ongoing == false && total != null && progress >= total
-        db.tracked().upsert(
-            fresh.copy(
-                status = if (done) TrackStatus.COMPLETED else TrackStatus.CURRENT,
-                progress = progress,
-                startedOn = date(first),
-                finishedOn = if (done) date(last) else null,
-                addedAtMillis = now,
-                updatedAtMillis = now,
-            ),
-        )
-    }
-    for (s in db.subscriptions().list()) {
-        val key = SubKey(s.source, s.creatorId)
-        if (s.kind != SubscriptionKind.SERIES || key in tracked || key in watched) continue
-        val series = read(CacheEntry.series(s.source, s.creatorId))?.value
-        db.tracked().upsert(
-            TrackedWork(
-                s.source, s.creatorId, series?.type ?: ContentType.VIDEO, s.name, s.url.orEmpty(), s.avatar,
-                total = series?.totalEntries(), ongoing = series?.ongoing, addedAtMillis = now, updatedAtMillis = now,
-            ),
-        )
-    }
-    set(TrackingSeededPref, true)
 }
 
 /** What Statistics shows of the lists (docs/library.md). [scores]: how many works have each score, by tens (10..100). [completedByYear]: works finished per year. */

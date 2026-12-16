@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashStore
 import kotlinx.coroutines.MainScope
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -12,7 +13,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CrashLogTest {
-    private val store = CrashStore(File(createTempDirectory("crash").toFile(), "crashes"), { CrashEnvironment("1", "Linux", "pc") })
+    private val store = CrashStore(File(createTempDirectory("crash").toFile(), "crashes").toOkioPath(), { CrashEnvironment("1", "Linux", "pc") })
     private val before = Thread.getDefaultUncaughtExceptionHandler()
 
     @AfterTest fun restore() = Thread.setDefaultUncaughtExceptionHandler(before)

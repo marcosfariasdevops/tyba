@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import java.util.concurrent.CopyOnWriteArrayList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 
 /**
  * A source server that keeps one audiobook's place (API 1.35.0, docs/library.md), stamped with its own [clock], which need not agree with the device's.
@@ -11,7 +11,7 @@ public class FakeProgressServer {
     @Volatile public var clock: Long = 0L
 
     @Volatile public var place: String = ""
-    public val calls: MutableList<String> = CopyOnWriteArrayList()
+    public val calls: MutableList<String> = copyOnWriteList()
 
     /** Stores a place as written at [clock]. */
     public fun write(partId: String, seconds: Double, finished: List<String> = emptyList()) {

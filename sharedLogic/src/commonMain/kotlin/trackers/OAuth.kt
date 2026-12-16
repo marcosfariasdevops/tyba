@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.parseQueryString
-import java.security.SecureRandom
 
 /** Fixed redirects (ADR 0005): both services want the exact URI registered. */
 public object TrackerRedirects {
@@ -14,7 +14,7 @@ public object TrackerRedirects {
 }
 
 private const val VERIFIER_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
-private val random = SecureRandom()
+private val random = secureRandom()
 
 /** A PKCE verifier (43-128 chars of [A-Za-z0-9-._~], from SecureRandom); MAL takes it as the plain challenge. */
 public fun pkceVerifier(): String = buildString { repeat(64) { append(VERIFIER_ALPHABET[random.nextInt(VERIFIER_ALPHABET.length)]) } }

@@ -25,8 +25,8 @@ Preconditions:
 - **Like.** Commands: `click Like`, `expect Liked`, `shot liked`. The button reads "Liked" and the snackbar says "Saved to Liked".
 - **Save picker.** Commands: `click Save`, `click Save to playlist…`, `expect New playlist`, `shot save-picker`.
 - **Stored.** `sql.py build/verify/<run> "SELECT p.name FROM playlist_items i JOIN playlists p ON p.id=i.playlistId WHERE i.title='cats 1'"` returns `Liked`.
-- **Proof.** `journeys/player-like-save.journey` (PASS 2026-11-22, DB row present).
-- **Panes.** `size phone`, `click Browse`, `card Trending 1` (the phone's Browse search sits behind an icon), `expect Like`, `desc Show panel`, `expect Queue`; on `size desktop` the panel is already beside the video, and `hover`, `desc Settings`, `click Theater` hides it. Proof: `journeys/player-panes-phone.journey` and `journeys/player-panes-desktop.journey` (PASS 2026-11-22).
+- **Proof.** `journeys/player-like-save.journey`.
+- **Panes.** `size phone`, `click Browse`, `card Trending 1` (the phone's Browse search sits behind an icon), `expect Like`, `desc Show panel`, `expect Queue`; on `size desktop` the panel is already beside the video, and `hover`, `desc Settings`, `click Theater` hides it. Proof: `journeys/player-panes-phone.journey` and `journeys/player-panes-desktop.journey`.
 
 ## Gotchas
 

@@ -1,12 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -75,75 +69,10 @@ public class SmartMatcher internal constructor(private val rules: SmartRules) {
     internal fun matches(f: FeedItem): Boolean = matches(f.source, f.creatorId, f.type, f.title, f.durationSeconds)
 }
 
-/** Creates the playlist and collects the matching items already in the feed. */
-public suspend fun Library.createSmartPlaylist(name: String, rules: SmartRules): Long {
-    val n = name.trim()
-    require(n.isNotEmpty()) { "Playlist name is blank" }
-    rules.validate()
-    return db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            val id = db.playlists().insert(Playlist(name = n, createdAtMillis = clock(), rules = rules))
-            collectSmart(db.feed().list(), checkNotNull(db.playlists().get(id)))
-            id
-        }
-    }
-}
-
-/** Items that no longer match stay; [removeUnmatched] drops them. New matches in the feed are collected. */
-public suspend fun Library.setSmartRules(id: Long, rules: SmartRules) {
-    rules.validate()
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            val p = db.playlists().get(id) ?: return@immediateTransaction
-            require(p.smart) { "Not a smart playlist" }
-            db.playlists().setRules(id, rules)
-            collectSmart(db.feed().list(), p.copy(rules = rules))
-        }
-    }
-}
-
 /** An entry with [unmatched] set when its smart playlist's rules no longer match it; always false for other playlists. */
 public data class PlaylistItem(val entry: PlaylistEntry, val unmatched: Boolean)
 
 internal fun flagUnmatched(rules: SmartRules?, entries: List<PlaylistEntry>): List<PlaylistItem> {
     val m = rules?.matcher()
     return entries.map { PlaylistItem(it, m != null && !m.matches(it)) }
-}
-
-/** Entries in playlist order, flagged against the playlist's current rules. */
-public fun Library.playlistItems(id: Long): Flow<List<PlaylistItem>> = combine(gated(db.playlists().observeEntries(id)), db.playlists().observe().map { ps -> ps.firstOrNull { it.id == id }?.rules }.distinctUntilChanged()) { entries, rules -> flagUnmatched(rules, entries) }
-
-public suspend fun Library.removeUnmatched(id: Long) {
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            val rules = db.playlists().get(id)?.rules ?: return@immediateTransaction
-            for (i in flagUnmatched(rules, db.playlists().entries(id))) if (i.unmatched) db.playlists().deleteEntry(id, i.entry.source, i.entry.itemId)
-        }
-    }
-}
-
-// why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
-private const val KNOWN_CHUNK: Int = 400
-
-/** Call inside a transaction. Appends [allItems] that match and no hidden word or members-only switch hides (docs/library.md), oldest first, skipping ones already in or removed by hand. */
-internal suspend fun Library.collectSmart(allItems: List<FeedItem>, only: Playlist? = null) {
-    if (allItems.isEmpty()) return
-    val d = distractionsNow()
-    val items = if (d.filtersAfterSql(Surface.SMART_PLAYLIST) || d.hideMembersOnly) allItems.filterNot { d.hides(Surface.SMART_PLAYLIST, it.candidate()) } else allItems
-    if (items.isEmpty()) return
-    val smart = only?.let(::listOf) ?: db.playlists().listSmart()
-    if (smart.isEmpty()) return
-    val oldestFirst = items.sortedWith(compareBy(nullsLast()) { it.publishedAtMillis })
-    val now = clock()
-    for (p in smart) {
-        val m = checkNotNull(p.rules).matcher()
-        val matching = oldestFirst.filter(m::matches)
-        if (matching.isEmpty()) continue
-        val skip = HashSet<Pair<String, String>>()
-        for (ids in matching.map { it.itemId }.distinct().chunked(KNOWN_CHUNK)) db.playlists().knownAmong(p.id, ids).mapTo(skip) { it.source to it.itemId }
-        var position = (db.playlists().maxPosition(p.id) ?: -1) + 1
-        val add = matching.filter { skip.add(it.source to it.itemId) }
-            .map { it.toPlaylistEntry(p.id, position++, now) }
-        db.playlists().insertEntries(add)
-    }
 }

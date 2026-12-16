@@ -34,17 +34,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapRegions
-import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.navEnter
-import io.gitlab.marcosfariasdev.tyba.sharedui.navExit
-import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.navExit
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zone_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zone_next
@@ -77,10 +77,10 @@ internal class TapZonesHint(first: Boolean, private val markSeen: () -> Unit) {
     }
 }
 
-/** The hint of a reader that has just opened: visible if this device has never shown it and the zones are not off. */
+/** The hint of a reader that has just opened: visible if this device, as [prefs] remembers, has never shown it and the zones are not off. */
 @Composable
-internal fun rememberTapZonesHint(library: Library, zones: TapZones): TapZonesHint {
-    val seen = rememberPref(library, TapZonesSeenPref)
+internal fun rememberTapZonesHint(prefs: PrefStore, zones: TapZones): TapZonesHint {
+    val seen = rememberPref(prefs, TapZonesSeenPref)
     return remember { TapZonesHint(!seen.value && zones != TapZones.OFF) { seen.set(true) } }
 }
 

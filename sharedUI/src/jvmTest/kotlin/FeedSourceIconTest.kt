@@ -8,8 +8,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -20,14 +21,14 @@ class FeedSourceIconTest {
     @Test
     fun aFeedItemShowsItsSourceBadge() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         val now = System.currentTimeMillis()
         runBlocking {
-            lib.setDensity(LayoutScreen.FEED, FeedDensity.LIST)
+            lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
             db.feed().upsertAll(listOf(FeedItem("rss", "i1", "c1", "Alpha", ContentType.VIDEO, "Video 1", "u1", publishedAtMillis = now - 3 * 86_400_000L, fetchedAtMillis = now)))
         }
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         assertTrue(onAllNodes(hasContentDescription("Podcast / RSS"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 }

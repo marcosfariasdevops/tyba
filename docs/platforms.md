@@ -1,27 +1,33 @@
 # Platforms
 
-What Tyba runs on, how each build is made, and how the interface differs between them. Scope and the reasons: [PRD](PRD.md), [ADR 0001](adr/0001-stack-and-platforms.md), [ADR 0002](adr/0002-module-layout-and-no-di.md).
+What Tyba runs on, how each build is made, and how the interface differs between them. Scope and the reasons: [PRD](PRD.md), [ADR 0001](adr/0001-stack-and-platforms.md), [ADR 0002](adr/0002-module-layout-and-di.md).
 
 ## Builds
 
 | Platform | Needs | Architectures | Package | Player | Signed |
 |---|---|---|---|---|---|
 | Android | Android 10 (API 29) or later | arm64-v8a, armeabi-v7a, x86_64, x86 | `.apk`, universal or one per architecture | Media3 | Yes, with the key in a CI secret |
-| Linux | Flatpak, runtime `org.freedesktop.Platform//26.08` | x64, arm64 | `.flatpak` bundle | libmpv, bundled | Not applicable |
-| Windows | Windows 10 or later | x64 | `.msi` installer and portable `.zip` | libmpv, bundled | No |
-| macOS | macOS 11 or later | Apple silicon (arm64), Intel (x64) | `.tar.gz` with `Tyba.app` | libmpv from Homebrew (`brew install mpv`) | No |
+| Linux | Flatpak, runtime `org.gnome.Platform//51` | x64, arm64 | `.flatpak` bundle | libmpv, bundled | Not applicable |
+| Windows | Windows 10 or later | x64 | `.msi` installer | libmpv, bundled | No |
+| macOS | macOS 11 or later | Apple silicon (arm64), Intel (x64) | `.dmg` with `Tyba.app`, one per architecture | libmpv from Homebrew (`brew install mpv`) | No |
 
 - Every package comes from the `v*` tag pipeline (`.github/workflows/release.yml`) and is attached to the GitHub release; nothing is built by hand.
-- The Android APK and the Flatpak are built by their own jobs, the Flatpak once per architecture on its own GitHub runner (`ubuntu-24.04` and `ubuntu-24.04-arm`) from the same multi-arch Fedora image, as `tyba-<version>-linux-<arch>.flatpak`. Windows and macOS are built on Linux by `scripts/package/portable.sh` without `jpackage`: the app's release jars with the target's Skia, a runtime made with `jlink` from the target's Temurin jmods, and a launcher. The Windows packages also carry libmpv and the WireGuard helper, pinned by hash; the `.msi` is built by `scripts/package/msi.sh`, and the macOS `Tyba.app` loads Homebrew's mpv.
+- The Android APK and the Flatpak are built by their own jobs, the Flatpak once per architecture on its own GitHub runner (`ubuntu-24.04` and `ubuntu-24.04-arm`) from the same multi-arch Fedora image, as `tyba-<version>-linux-<arch>.flatpak`. Windows and macOS are Compose Multiplatform `nativeDistributions` packages (`jpackage`, configured in `desktopApp/build.gradle.kts`), built by `:desktopApp:packageReleaseDistributionForCurrentOS` in `.github/workflows/desktop.yml`, each on a runner of its own OS: `windows-2025` (`tyba-<version>-windows-x64.msi`), `macos-15` (`tyba-<version>-macos-arm64.dmg`) and `macos-15-intel` (`tyba-<version>-macos-x64.dmg`). The release calls that workflow, which then attaches the packages to the release; a pull request or a push to `dev` that changes desktop package inputs builds them too and keeps them as an Actions artifact for three days. The paths include the runtime modules and shared build inputs, with module agent guides excluded. They carry the ProGuard-shrunk release jars and a `jlink` runtime of the modules `runtimeModules` lists. The `FetchArchive` task downloads, pinned by hash, the WireGuard helper for both and libmpv for Windows into the app resources; the macOS `Tyba.app` loads Homebrew's mpv. The icons are `packaging/windows/tyba.ico` and `packaging/macos/tyba.icns`, made from the Flatpak's SVG by `scripts/package/icons.sh`. On macOS the version's major is lifted to 1, since a DMG refuses a 0.x version.
 - The desktop app runs on JDK 25 (the Temurin build named by `jdkBuild` in `desktopApp/build.gradle.kts`); building from source needs JDK 25 and the Android SDK ([README](../README.md)).
 - Updates: Android through Obtainium or the GitHub release; Linux, Windows and macOS by installing the new package. There is no in-app update, no Flathub or F-Droid listing yet, and the extensions index is checked daily ([PRD](PRD.md)).
 - Not supported: iOS and Android TV.
+
+## Build details
+
+- Version: the packaging scripts and the release pipeline pass the release version (`-PappVersion`); every other build, `:desktopApp:run` included, shows `0.0.0-dev` in Settings > About.
+- Releases are built on GitHub, not locally: a `v*` tag runs `.github/workflows/release.yml` and attaches every package to the tag's GitHub release; the signed extension repo comes from `tyba-official-extensions`' own release the same way.
+- Android baseline profile: regenerate it with `./gradlew :androidApp:generateBaselineProfile` (Gradle managed device `pixel6Api34`, needs KVM; add `-Pandroid.testoptions.manageddevices.emulator.gpu=guest` where the emulator crashes on start, as in a VM) and commit `androidApp/src/release/generated/baselineProfiles/`. The emulator has an empty library, so `androidApp/src/main/baseline-prof.txt` adds all of `sharedui` by hand. Measure it with `./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest`.
 
 ## Stack
 
 - UI: one Compose Multiplatform UI (Android and JVM desktop) in Material 3, adaptive. Libraries are chosen in `gradle/libs.versions.toml`: Room, Coil, JetBrains navigation, DataStore, WorkManager (Android downloads), Ktor (HTTP, and the point where the extension host allowlist is enforced), quickjs-kt (extensions), Media3 on Android.
 - Desktop player: libmpv through mpv_kmp, using the render API in software mode into a Compose canvas. Separate audio and video streams from an extension are joined as one `edl://` URL, because `audio-files` starts about 7 s out of sync.
-- JDK: Temurin 25 everywhere (toolchains, CI images, Flatpak job, portable runtimes). Every launcher passes `-XX:+UseCompactObjectHeaders`. The Flatpak launcher (`packaging/flatpak/tyba.sh`) trains an AOT cache in the first session of at least 20 s and uses it afterwards; it cannot use the one-step `-XX:AOTCacheOutput` because `jpackage` strips `bin/java`.
+- JDK: Temurin 25 everywhere (toolchains, CI images, Flatpak job, the Windows and macOS runtimes). Every launcher passes `-XX:+UseCompactObjectHeaders`. The Flatpak launcher (`packaging/flatpak/tyba.sh`) trains an AOT cache in the first session of at least 20 s and uses it afterwards; it cannot use the one-step `-XX:AOTCacheOutput` because `jpackage` strips `bin/java`.
 - Android: minimum API 29, so every device-sync socket can enforce TLS 1.3 (`TLSv1.3` only, see `sharedLogic/src/commonMain/kotlin/sync/Identity.kt`).
 - Theme: materialkolor builds a Material 3 scheme from the Linux accent, read from the portal's `org.freedesktop.appearance` through `gdbus`, so no new permission is needed.
 
@@ -35,7 +41,7 @@ The Flatpak runs on `org.gnome.Platform` with these permissions: network, PulseA
 
 ## Interface
 
-The interface is one adaptive Material 3 UI written in Compose Multiplatform, the same on every platform. It does not take the look of the system: "native" here means not Electron or web. The shared modules (`sharedLogic`, `sharedUI`) target the JVM and Android only ([ADR 0002](adr/0002-module-layout-and-no-di.md)).
+The interface is one adaptive Material 3 UI written in Compose Multiplatform, the same on every platform. It does not take the look of the system: "native" here means not Electron or web. The shared modules (`sharedLogic`, `sharedUI`) target the JVM and Android only ([ADR 0002](adr/0002-module-layout-and-di.md)).
 
 | | Android | Desktop (Linux, Windows, macOS) |
 |---|---|---|
@@ -48,9 +54,9 @@ Every size has the same three destinations: Feed, Library and Browse ([ui](ui.md
 
 ## Known limits
 
-- The Windows and macOS packages are not signed or notarized, so the system warns the first time one opens.
+- The Windows and macOS packages are not signed or notarized until certificates exist, so the system warns the first time one opens; the release notes say so (`scripts/release/github.sh`).
 - Windows and macOS run the same desktop app and are tested less than Android and Linux; [State](../STATE.md) lists what is unverified there.
 - The arm64 Flatpak is built in CI but not yet run on real aarch64 hardware.
-- The Windows 10 minimum is a promise, not a check: the `.msi` and the launcher do not test the Windows version, and nothing here has been run on an older one.
+- The Windows 10 minimum is a promise, not a check: the `.msi` does not test the Windows version, and nothing here has been run on an older one.
 - macOS playback needs Homebrew's mpv, because there is no portable libmpv build for macOS to bundle.
 - On GNOME without a tray extension there is no tray, so minimizing when the window closes only minimizes it.

@@ -1,0 +1,162 @@
+name: desktop
+
+# Builds the Windows MSI and the macOS DMGs with Compose's nativeDistributions (jpackage), each on a runner of its own OS, since jpackage
+# packages only for the OS it runs on (ADR 0001). release.yml calls it with upload, which attaches the packages to the tag's GitHub
+# release; a pull request or a push to dev that changes desktop package inputs builds them too, so a broken package shows before a release, and
+# keeps them as a short-lived Actions artifact.
+on:
+  workflow_call:
+    inputs:
+      upload:
+        description: Attach the packages to the GitHub release of the tag that runs the caller
+        type: boolean
+        default: false
+  # why: a pull request into a milestone branch runs the light gate (ADR 0024); the milestone's pull request into dev builds the packages
+  pull_request:
+    branches-ignore: ['milestone/**']
+    paths:
+      - 'desktopApp/**'
+      - 'sharedUI/**'
+      - 'sharedLogic/**'
+      - 'extension-api/**'
+      - 'build-logic/**'
+      - 'packaging/**'
+      - 'scripts/ci/**'
+      - 'scripts/release/**'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'CHANGELOG.md'
+      - 'LICENSE'
+      - 'settings.gradle.kts'
+      - '.github/actions/gradle/**'
+      - '.github/workflows/desktop.yml'
+      - '.github/workflows/release.yml'
+      - '!desktopApp/src/test/**'
+      - '!sharedUI/src/androidMain/**'
+      - '!sharedUI/src/*Test/**'
+      - '!sharedLogic/src/androidMain/**'
+      - '!sharedLogic/src/*Test/**'
+      - '!extension-api/src/*Test/**'
+      - '!**/AGENTS.md'
+  push:
+    branches: [dev]
+    # why: the same list as pull_request
+    paths:
+      - 'desktopApp/**'
+      - 'sharedUI/**'
+      - 'sharedLogic/**'
+      - 'extension-api/**'
+      - 'build-logic/**'
+      - 'packaging/**'
+      - 'scripts/ci/**'
+      - 'scripts/release/**'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'CHANGELOG.md'
+      - 'LICENSE'
+      - 'settings.gradle.kts'
+      - '.github/actions/gradle/**'
+      - '.github/workflows/desktop.yml'
+      - '.github/workflows/release.yml'
+      - '!desktopApp/src/test/**'
+      - '!sharedUI/src/androidMain/**'
+      - '!sharedUI/src/*Test/**'
+      - '!sharedLogic/src/androidMain/**'
+      - '!sharedLogic/src/*Test/**'
+      - '!extension-api/src/*Test/**'
+      - '!**/AGENTS.md'
+
+# why: a newer push to a pull request makes the older packages moot; a release run (workflow_call) is never cancelled
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # why: a tag names the release version (scripts/release/version.sh); any other ref takes the newest tag
+  CI_COMMIT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+
+jobs:
+  package:
+    name: package-${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      # why: one package failing must not cancel the others, and a rerun of the failed job alone builds its package
+      fail-fast: false
+      matrix:
+        include:
+          - { target: windows-x64, runner: windows-2025, format: msi }
+          - { target: macos-arm64, runner: macos-15, format: dmg }
+          - { target: macos-x64, runner: macos-15-intel, format: dmg }
+    # why: Git Bash on Windows, so the steps and the scripts they call are the same sh on every runner
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # why: Windows runners check out with CRLF line ends, which sh and gradlew cannot run
+      - name: line-ends
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # why: a checkout of a tag can leave it lightweight; the annotated tag holds the release notes (github.sh)
+      - name: tags
+        run: git fetch -q --force --tags origin
+      # why: a release builds from nothing cached, and so does this: the packages compile no Android code, and configuring the Android
+      # modules takes the SDK the runner image carries (ANDROID_HOME)
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+          android-sdk: 'false'
+      - name: package
+        env:
+          TARGET: ${{ matrix.target }}
+          FORMAT: ${{ matrix.format }}
+        run: |
+          version=$(sh scripts/release/version.sh)
+          # why: Compose's MSI setup (WixToolset.kt) registers downloadWix in the root project and reads its build directory, which
+          # Isolated Projects refuses (docs/build-performance.md, What cannot comply); only the Windows package turns it off
+          isolated=
+          [ "$RUNNER_OS" = Windows ] && isolated=-Dorg.gradle.isolated-projects=false
+          ./gradlew -q $isolated -PappVersion="$version" :desktopApp:packageReleaseDistributionForCurrentOS
+          mkdir -p dist
+          cp desktopApp/build/compose/binaries/main-release/"$FORMAT"/*."$FORMAT" "dist/tyba-$version-$TARGET.$FORMAT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+
+  # why: only this job writes, and only when release.yml asks; the package jobs keep the read-only token
+  upload:
+    needs: package
+    if: ${{ inputs.upload }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # why: a checkout of a tag can leave it lightweight; the annotated tag holds the release notes (github.sh)
+      - name: tags
+        run: git fetch -q --force --tags origin
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: dist
+          merge-multiple: true
+      - name: upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*

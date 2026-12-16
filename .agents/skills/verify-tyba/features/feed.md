@@ -28,7 +28,7 @@ Preconditions:
 - **Type chip.** Commands: `chip Podcast`, `expect-card Episode 112`, `shot feed-podcast`.
 - **Layout options.** Commands: `desc View`, `expect Columns`, `shot view-options`.
 - **Source menu.** Commands: `tag feed-source-chip`, `click Fake Tube`, `shot source-picked`. A menu left open swallows the next click: open it last in a journey.
-- **Proof.** `journeys/feed-filter.journey` (PASS 2026-11-22).
+- **Proof.** `journeys/feed-filter.journey`.
 
 ## Gotchas
 

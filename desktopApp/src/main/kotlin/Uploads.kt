@@ -2,17 +2,17 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.TrayState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NEW_UPLOADS_SHOWN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
-import io.gitlab.marcosfariasdev.tyba.sharedui.newUploadsSummary
-import io.gitlab.marcosfariasdev.tyba.sharedui.openActionLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.newUploadsSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.openActionLabel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +26,9 @@ import java.util.concurrent.TimeUnit
 
 /** While new-upload notifications are on, a refresh round every [BackgroundCheckPref], open window or not; [quiet] says the user is looking at the app. */
 fun watchUploads(
-    library: Library,
+    prefs: PrefStore,
+    feed: FeedRepository,
+    device: DeviceState,
     scope: CoroutineScope,
     tray: TrayState,
     quiet: () -> Boolean,
@@ -34,12 +36,12 @@ fun watchUploads(
     open: (List<FeedItem>) -> Unit,
 ) {
     val targets = NotificationTargets(open)
-    library.onNewUploads = { items -> if (!quiet()) notify(items, tray, targets, ioDispatcher) }
+    device.onNewUploads = { items -> if (!quiet()) notify(items, tray, targets, ioDispatcher) }
     scope.launch {
-        combine(library.pref(NewUploadsPref), library.pref(BackgroundCheckPref)) { on, every -> on to every }.collectLatest { (on, every) ->
+        combine(prefs.pref(NewUploadsPref), prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.collectLatest { (on, every) ->
             while (on) {
                 delay(TimeUnit.MINUTES.toMillis(every.minutes))
-                library.refreshLater(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
+                feed.refreshLater(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
             }
         }
     }

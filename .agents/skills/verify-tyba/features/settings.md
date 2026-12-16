@@ -24,10 +24,10 @@ Preconditions:
 - **Switch language.** Commands: `settings Language`, `click System default`, `click 简体中文`, `expect 语言`, `shot language-zh`. The whole UI is now in Chinese, with the top bar reading 动态 · 媒体库 · 浏览.
 - **Stored.** `sql.py build/verify/<run> "SELECT value FROM settings WHERE key='device.language'"` returns `zh-CN`.
 - **Shortcuts (desktop).** Commands: `settings Keyboard shortcuts`, `expect Reset all shortcuts`, `tag key-add-ToggleMute`, `expect Press keys…`.
-- **Proof.** `journeys/settings-language.journey` (PASS 2026-11-22, DB row present) and `journeys/settings-shortcuts.journey` (PASS 2026-11-22).
+- **Proof.** `journeys/settings-language.journey` and `journeys/settings-shortcuts.journey`.
 
 ## Gotchas
 
 - After a language switch, every later `click` needs the translated label (for example `设置` for Settings), and `settings` looks for the gear by its English description. End the journey after switching, or switch back first.
-- Recording a key chord needs a key-input command the journey runner doesn't have yet. Add one to `Journey.kt` (see SKILL.md) rather than calling into `Library`.
+- Recording a key chord needs a key-input command the journey runner doesn't have yet. Add one to `Journey.kt` (see SKILL.md) rather than calling a repository.
 - Devices and pairing need a second device and the LAN. A journey only proves the screens, never a sync.

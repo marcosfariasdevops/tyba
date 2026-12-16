@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -7,11 +12,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import java.io.File
-import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executor
+import okio.Path
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 public const val SAMPLE_EVERY_MILLIS: Long = 10_000
 
@@ -21,18 +24,20 @@ public const val SAMPLE_EVERY_MILLIS: Long = 10_000
  */
 public object Diagnostics {
     @Volatile public var memory: MemoryHistory? = null
-    private val probes = CopyOnWriteArrayList<MemoryProbe>(listOf(procStatusProbe(), heapProbe()))
-    private val facts = ConcurrentHashMap<String, String>()
+    private val probes = copyOnWriteList<MemoryProbe>(listOf(procStatusProbe(), heapProbe()))
+    private val facts = concurrentMap<String, String>()
 
     @Volatile private var setup: () -> Map<String, String> = { emptyMap() }
 
-    @Volatile private var dir: File? = null
+    @Volatile private var dir: Path? = null
+
+    private val fs = systemFileSystem()
 
     /** Opens the history in [dir] and marks the start of this run. [environment] is read at each report, after [facts]'s keys are known. File writes go through [writer]. */
-    public fun open(dir: File, writer: Executor = Executor { it.run() }, environment: () -> Map<String, String>): MemoryHistory {
+    public fun open(dir: Path, writer: (() -> Unit) -> Unit = { it() }, environment: () -> Map<String, String>): MemoryHistory {
         this.dir = dir
         setup = environment
-        return MemoryHistory(File(dir, "memory.log"), writer = writer).also {
+        return MemoryHistory(dir / "memory.log", writer = writer, fs = fs).also {
             memory = it
             it.mark(APP_START)
         }
@@ -78,23 +83,23 @@ public object Diagnostics {
 
     public fun environment(): Map<String, String> = runCatching { setup() }.getOrDefault(emptyMap()) + facts.toSortedMap()
 
-    public fun report(now: Instant = Instant.now()): String = memoryReport(memory?.entries().orEmpty(), environment(), now)
+    public fun report(now: Instant = Clock.System.now()): String = memoryReport(memory?.entries().orEmpty(), environment(), now)
 
-    public fun export(now: Instant = Instant.now()): String = memoryExport(memory?.entries().orEmpty(), environment(), now)
+    public fun export(now: Instant = Clock.System.now()): String = memoryExport(memory?.entries().orEmpty(), environment(), now)
 
-    private val trackingFlag get() = dir?.let { File(it, "native-tracking") }
+    private val trackingFlag get() = dir?.let { it / "native-tracking" }
 
     /** Asks the desktop launcher for HotSpot's native memory tracking from the next start: the flag is a file it looks for. */
     public var nativeTrackingRequested: Boolean
-        get() = trackingFlag?.exists() == true
+        get() = trackingFlag?.let { fs.exists(it) } == true
         set(on) {
             val f = trackingFlag ?: return
             runCatching {
                 if (on) {
-                    f.parentFile?.mkdirs()
-                    f.writeText("")
+                    f.parent?.let { fs.createDirectories(it) }
+                    fs.writeText(f, "")
                 } else {
-                    f.delete()
+                    fs.deleteQuietly(f)
                 }
             }
         }

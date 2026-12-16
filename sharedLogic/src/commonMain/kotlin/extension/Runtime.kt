@@ -44,7 +44,8 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
-import java.io.File
+import okio.FileSystem
+import okio.Path
 
 public interface ExtensionStore {
     public fun get(key: String): String?
@@ -348,7 +349,7 @@ public class ExtensionRuntime private constructor(
             filter: ContentFilter = ContentFilter(),
             webView: WebViewBackend? = null,
             webViewSession: WebViewSessionStore? = null,
-            webViewStorageDir: File? = null,
+            webViewStorageDir: Path? = null,
             clock: () -> Long = System::currentTimeMillis,
         ): ExtensionRuntime {
             val sources = ext.manifest.sources
@@ -369,7 +370,7 @@ public class ExtensionRuntime private constructor(
             val session = webViewSession ?: MemoryWebViewSessionStore()
             val sessionHttp = if (hasWebView) CookieJarHttp(policy, session, http, clock) else http
             val guarded = AllowlistedHttp(allowed, server.exact, sessionHttp)
-            val storageDir = webViewStorageDir ?: File(File(System.getProperty("java.io.tmpdir"), "tyba-webview"), sanitizedExtensionStorageName(ext.manifest.id))
+            val storageDir = webViewStorageDir ?: FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-webview" / sanitizedExtensionStorageName(ext.manifest.id)
             val languages = CallLanguages(filter.readingLanguages)
             val build: suspend () -> QuickJs = {
                 newContext(
@@ -395,7 +396,7 @@ public class ExtensionRuntime private constructor(
             policy: WebViewPolicy,
             webView: WebViewBackend?,
             session: WebViewSessionStore,
-            storageDir: File,
+            storageDir: Path,
             clock: () -> Long,
         ): QuickJs {
             val js = QuickJs.create(dispatcher)

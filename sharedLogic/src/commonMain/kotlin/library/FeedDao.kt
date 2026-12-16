@@ -35,7 +35,7 @@ public interface FeedDao {
     @Query("SELECT * FROM feed_items ORDER BY publishedAtMillis DESC, fetchedAtMillis DESC")
     public fun observe(): Flow<List<FeedItem>>
 
-    /** The newest [limit] items that pass the group, the filter's types and sources, and [text] (a LIKE pattern on title or channel); see [Library.feed] for the arguments. */
+    /** The newest [limit] items that pass the group, the filter's types and sources, and [text] (a LIKE pattern on title or channel); see `FeedReads.beforeGate` for the arguments. */
     @Query(FEED_WHERE + NEWEST_FIRST)
     public fun observeFiltered(
         noGroup: Boolean,

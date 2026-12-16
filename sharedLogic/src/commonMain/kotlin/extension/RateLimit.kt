@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.ktor.http.Url
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.concurrent.ConcurrentHashMap
 
 public sealed interface RateLimit {
     public data object Auto : RateLimit
@@ -81,12 +81,12 @@ public data class CallCount(val calls: Int = 0, val refusals: Int = 0) {
 
 // why: runtimes are opened per call, so the pace lives here, one pacer per (extension, host, route), for the app's lifetime
 public class Pacers(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
-    private val map = ConcurrentHashMap<Pair<String, String>, Pacer>()
-    private val counts = ConcurrentHashMap<String, CallCount>()
-    public fun of(extensionId: String, host: String, route: String? = null): Pacer = map.getOrPut(extensionId to (route?.let { "$host via $it" } ?: host)) { Pacer(now) }
+    private val map = concurrentMap<Pair<String, String>, Pacer>()
+    private val counts = concurrentMap<String, CallCount>()
+    public fun of(extensionId: String, host: String, route: String? = null): Pacer = map.getOrCreate(extensionId to (route?.let { "$host via $it" } ?: host)) { Pacer(now) }
 
     internal fun count(extensionId: String, refused: Boolean) {
-        counts.merge(extensionId, CallCount(1, if (refused) 1 else 0), CallCount::plus)
+        counts.mergeValue(extensionId, CallCount(1, if (refused) 1 else 0), CallCount::plus)
     }
 
     /** The calls counted for [extensionId] since the last drain; the count starts again from zero. */

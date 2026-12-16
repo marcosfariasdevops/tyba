@@ -1,0 +1,72 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
+
+import okio.IOException
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import kotlin.concurrent.thread
+
+private const val HEAD_TIMEOUT = 30_000
+
+private class SocketLoopbackProxy(private val dial: (String, Int) -> Upstream, private val allowHost: (String) -> Boolean) : LoopbackProxy {
+    private val login = ProxyLogin()
+    override val user: String get() = login.user
+    override val password: String get() = login.password
+
+    private val server by lazy {
+        ServerSocket(0, 50, InetAddress.getLoopbackAddress()).also { s ->
+            thread(isDaemon = true, name = "loopback-proxy") { while (!s.isClosed) runCatching { s.accept() }.onSuccess { c -> thread(isDaemon = true) { serve(c) } } }
+        }
+    }
+
+    override val port: Int get() = server.localPort
+
+    override fun authorization(): String = login.authorization
+
+    override fun close() {
+        runCatching { server.close() }
+    }
+
+    private fun serve(client: Socket): Unit = client.use {
+        client.soTimeout = HEAD_TIMEOUT
+        val input = BufferedInputStream(client.getInputStream())
+        val out = client.getOutputStream()
+        val head = readHead(input) ?: return
+        val step = when (val s = proxyStep(head, login.authorization, allowHost)) {
+            ProxyStep.Drop -> return
+            is ProxyStep.Refuse -> return out.write(s.reply.toByteArray())
+            is ProxyStep.Dial -> s
+        }
+        val upstream = runCatching { dial(step.host, step.port) }.getOrElse { return out.write(gatewayFailure(it).toByteArray()) }
+        upstream.use { opened ->
+            require(opened is SocketUpstream)
+            val up = opened.socket
+            if (step.forward == null) {
+                out.write(CONNECTION_ESTABLISHED.toByteArray())
+            } else {
+                up.getOutputStream().write(step.forward.toByteArray(Charsets.ISO_8859_1))
+            }
+            client.soTimeout = 0
+            splice(client, input, up, opened.input)
+        }
+    }
+}
+
+public actual fun openLoopbackProxy(dial: (String, Int) -> Upstream, allowHost: (String) -> Boolean): LoopbackProxy = SocketLoopbackProxy(dial, allowHost)
+
+/** The request or response head up to the blank line, read without taking a byte past it; null if the stream ends first. */
+public fun readHead(input: InputStream, max: Int = 64 * 1024): String? {
+    val buf = ByteArrayOutputStream()
+    var tail = 0
+    while (buf.size() < max) {
+        val b = input.read()
+        if (b < 0) return null
+        buf.write(b)
+        tail = (tail shl 8 or b) and 0xFFFFFFFF.toInt()
+        if (tail == 0x0D0A0D0A) return String(buf.toByteArray(), Charsets.ISO_8859_1).removeSuffix("\r\n\r\n")
+    }
+    return null
+}

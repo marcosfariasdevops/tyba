@@ -22,7 +22,6 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_channels_title
@@ -31,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -58,12 +58,12 @@ class GroupsPanesTest {
     private val rows = hasTestTag("group-row") or hasTestTag("group-card")
 
     @Test fun onACompactWindowTheListGivesWayToTheEditorAndBackComesBack() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.createGroup("Retro")
-            library.createGroup("Chill")
+            graph.groups.create("Retro")
+            graph.groups.create("Chill")
         }
-        setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(library, onBack = {}) } } }
+        setContent { TestHost(graph, shell = testShell()) { SystemBack { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(graph)) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
@@ -78,9 +78,9 @@ class GroupsPanesTest {
     }
 
     @Test fun onACompactWindowBackAsksBeforeDroppingADraft() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        runBlocking { library.createGroup("Retro") }
-        setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(library, onBack = {}) } } }
+        val graph = testGraph()
+        runBlocking { graph.groups.create("Retro") }
+        setContent { TestHost(graph, shell = testShell()) { SystemBack { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(graph)) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
@@ -92,12 +92,12 @@ class GroupsPanesTest {
     }
 
     @Test fun onAWideWindowTooTheEditorReplacesTheList() = runDesktopComposeUiTest(1300, 900) {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.createGroup("Retro")
-            library.createGroup("Chill")
+            graph.groups.create("Retro")
+            graph.groups.create("Chill")
         }
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SystemBack { GroupsScreen(library, onBack = {}) } } }
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { SystemBack { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(graph)) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
@@ -108,9 +108,9 @@ class GroupsPanesTest {
     }
 
     @Test fun aGroupOfYourOwnShowsItsChannelsFromItsMenu() = runDesktopComposeUiTest(1300, 900) {
-        val library = testLibrary()
-        runBlocking { library.createGroup("Retro") }
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { GroupsScreen(library, onBack = {}) } }
+        val graph = testGraph()
+        runBlocking { graph.groups.create("Retro") }
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(graph)) } }
         waitUntilAtLeastOneExists(rows)
         onAllNodesWithContentDescription(s(Res.string.common_more)).onFirst().performClick()
         onNodeWithText(s(Res.string.groups_view_channels)).performClick()

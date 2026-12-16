@@ -10,13 +10,14 @@ Prefix `GRADLE-`. The settings in Gradle's own performance guide, and what they 
 
 `gradle.properties`: `org.gradle.caching=true`, `org.gradle.parallel=true`, `org.gradle.configuration-cache=true`. Profile first (`--scan` or `--profile`) to see whether configuration, dependency resolution or a task dominates.
 
-### GRADLE-02: Use `uses: gradle/actions/setup-gradle`, with pull requests reading the cache only.
+### GRADLE-02: Give the Gradle home one cache owner, and let pull requests read it only.
 
 - Applies: gradle, github
 - Level: must
 - Source: https://github.com/gradle/actions/blob/main/docs/setup-gradle.md
 
-It caches the Gradle user home (dependencies, wrapper, build cache) and prunes it. By default it writes only from the default branch; when the integration branch is another (`dev`), set `cache-read-only: ${{ github.ref != 'refs/heads/dev' }}` (CACHE-01). Don't cache `~/.gradle` by hand beside it.
+Exactly one thing saves the Gradle user home (dependencies, wrapper, build cache), and only a push to the integration branch does; pull requests restore it and never save (CACHE-01). `uses: gradle/actions/setup-gradle` is the usual owner: it caches and prunes the home, and writes only from the default branch by default; when the integration branch is another (`dev`), set `cache-read-only: ${{ github.ref != 'refs/heads/dev' }}`. Two owners of the same paths (setup-gradle's cache plus a hand-written `actions/cache` of `~/.gradle`) race for one entry and double the quota use.
+**Pitfall:** `setup-gradle`'s default cache provider is proprietary. A repository that wants a free-software cache sets `cache-provider: basic` with `cache-disabled: true` (it then only installs Gradle) and owns the paths itself with `actions/cache/restore` and a save step on the integration branch only; that is as valid as the default, as long as it stays the single owner.
 
 ### GRADLE-03: Keep the configuration cache between CI runs.
 
@@ -24,7 +25,7 @@ It caches the Gradle user home (dependencies, wrapper, build cache) and prunes i
 - Level: should
 - Source: https://docs.gradle.org/current/userguide/configuration_cache.html
 
-`setup-gradle` saves configuration-cache entries only with an encryption key: a `GRADLE_ENCRYPTION_KEY` secret passed as `cache-encryption-key`. Without it every run configures from scratch.
+Gradle encrypts a configuration-cache entry with a key; without a stable one every run configures from scratch. `setup-gradle` takes it as the input `cache-encryption-key` (a `GRADLE_ENCRYPTION_KEY` secret) and exports it as the `GRADLE_ENCRYPTION_KEY` environment variable. When the cache is owned by hand (GRADLE-02), export that variable yourself for the Gradle steps; a wrapper action may name its own input for it.
 **Pitfall:** an input that changes on every commit (the git HEAD, a version from `git describe`, a timestamp) read at configuration time invalidates the entry: pass such values only to the tasks that package.
 
 ### GRADLE-04: Make test tasks cacheable and their inputs stable.

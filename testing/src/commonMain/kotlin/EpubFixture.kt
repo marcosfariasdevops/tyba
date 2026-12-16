@@ -1,11 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import java.io.ByteArrayOutputStream
-import java.time.LocalDateTime
-import java.util.zip.CRC32
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-
 /** Which DRM-like files [testEpub] adds. */
 public enum class EpubDrm { NONE, RIGHTS, ENCRYPTED, FONT_OBFUSCATION }
 
@@ -17,15 +11,11 @@ public val TINY_PNG: ByteArray = (
 
 private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-private val TEST_EPUB_ENTRY_TIME: LocalDateTime = LocalDateTime.of(2020, 1, 1, 0, 0)
+/** The zip of [entries] (name, content) in order: the first one stored, as the EPUB `mimetype` must be, the others deflated. */
+internal expect fun epubZipBytes(entries: List<Pair<String, ByteArray>>): ByteArray
 
-// why: a ZipEntry with no time takes the clock's, so two calls a 2-second tick apart gave different bytes and a different book hash (#518)
-private fun entry(name: String) = ZipEntry(name).apply { timeLocal = TEST_EPUB_ENTRY_TIME }
-
-private fun ZipOutputStream.put(name: String, data: ByteArray) {
-    putNextEntry(entry(name))
-    write(data)
-    closeEntry()
+private fun MutableList<Pair<String, ByteArray>>.put(name: String, data: ByteArray) {
+    add(name to data)
 }
 
 /**
@@ -92,44 +82,32 @@ public fun testEpub(
     val spine = chapters.indices.joinToString("") { "<itemref idref=\"c$it\"/>" }
     val opf = """<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="$version.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">$metadata</metadata><manifest>$manifest</manifest><spine$tocAttr$dir>$spine</spine></package>"""
 
-    val out = ByteArrayOutputStream()
-    ZipOutputStream(out).use { zip ->
-        val mime = "application/epub+zip".encodeToByteArray()
-        zip.putNextEntry(
-            entry("mimetype").apply {
-                method = ZipEntry.STORED
-                size = mime.size.toLong()
-                compressedSize = mime.size.toLong()
-                crc = CRC32().apply { update(mime) }.value
-            },
-        )
-        zip.write(mime)
-        zip.closeEntry()
-        zip.put(
-            "META-INF/container.xml",
-            """<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="${path("content.opf")}" media-type="application/oebps-package+xml"/></rootfiles></container>""".encodeToByteArray(),
-        )
-        zip.put(path("content.opf"), opf.encodeToByteArray())
-        for ((href, body) in chapters) {
-            val doc = """<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>${esc(href)}</title></head><body>$body</body></html>"""
-            zip.put(path(href), doc.encodeToByteArray())
-        }
-        images.forEach { (href, data) -> zip.put(path(href), data) }
-        if (withToc) zip.put(path(tocName), nav.encodeToByteArray())
-        when (drm) {
-            EpubDrm.NONE -> Unit
+    val zip = ArrayList<Pair<String, ByteArray>>()
+    zip.put("mimetype", "application/epub+zip".encodeToByteArray())
+    zip.put(
+        "META-INF/container.xml",
+        """<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="${path("content.opf")}" media-type="application/oebps-package+xml"/></rootfiles></container>""".encodeToByteArray(),
+    )
+    zip.put(path("content.opf"), opf.encodeToByteArray())
+    for ((href, body) in chapters) {
+        val doc = """<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>${esc(href)}</title></head><body>$body</body></html>"""
+        zip.put(path(href), doc.encodeToByteArray())
+    }
+    images.forEach { (href, data) -> zip.put(path(href), data) }
+    if (withToc) zip.put(path(tocName), nav.encodeToByteArray())
+    when (drm) {
+        EpubDrm.NONE -> Unit
 
-            EpubDrm.RIGHTS -> zip.put("META-INF/rights.xml", "<rights/>".encodeToByteArray())
+        EpubDrm.RIGHTS -> zip.put("META-INF/rights.xml", "<rights/>".encodeToByteArray())
 
-            EpubDrm.ENCRYPTED -> zip.put("META-INF/encryption.xml", encryption("http://www.w3.org/2001/04/xmlenc#aes128-cbc", path("c1.xhtml")).encodeToByteArray())
+        EpubDrm.ENCRYPTED -> zip.put("META-INF/encryption.xml", encryption("http://www.w3.org/2001/04/xmlenc#aes128-cbc", path("c1.xhtml")).encodeToByteArray())
 
-            EpubDrm.FONT_OBFUSCATION -> {
-                zip.put("META-INF/encryption.xml", encryption("http://www.idpf.org/2008/embedding", path("font.otf")).encodeToByteArray())
-                zip.put(path("font.otf"), byteArrayOf(1, 2, 3))
-            }
+        EpubDrm.FONT_OBFUSCATION -> {
+            zip.put("META-INF/encryption.xml", encryption("http://www.idpf.org/2008/embedding", path("font.otf")).encodeToByteArray())
+            zip.put(path("font.otf"), byteArrayOf(1, 2, 3))
         }
     }
-    return out.toByteArray()
+    return epubZipBytes(zip)
 }
 
 private fun encryption(algorithm: String, uri: String) = """<?xml version="1.0"?><encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#"><enc:EncryptedData><enc:EncryptionMethod Algorithm="$algorithm"/><enc:CipherData><enc:CipherReference URI="$uri"/></enc:CipherData></enc:EncryptedData></encryption>"""

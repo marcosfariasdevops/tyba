@@ -4,17 +4,17 @@ Thanks for helping with Tyba. Bugs and ideas go in the [issues](https://github.c
 
 ## Before you start
 
-For anything beyond a small fix, open an issue first and say what you plan, so we can agree on the approach before you spend time on it. Read the [PRD](docs/PRD.md) for what the app does and leaves out, and the [ADRs](docs/adr/README.md) behind the part you change: a change that goes against one edits that ADR in place and says why in the pull request (then `sh scripts/check/adr-index.sh > docs/adr/README.md`), and a change of behaviour updates the topic doc under `docs/`. The app has no sources of its own: source and scraping code goes to the extensions (the official ones are in [tyba-official-extensions](https://github.com/marcosfariasdevops/tyba-official-extensions)), never here ([ADR 0004](docs/adr/0004-extension-trust.md)). The UI follows Material 3 and its adaptive layouts. [AGENTS.md](AGENTS.md) holds the full rules; this page is the short version.
+For anything beyond a small fix, open an issue first and say what you plan, so we can agree on the approach before you spend time on it. Read the [PRD](docs/PRD.md) for what the app does and leaves out, and the [ADRs](docs/adr/README.md) behind the part you change: a change that goes against one edits that ADR in place and says why in the pull request (then `sh scripts/check/fast.sh --fix` regenerates the ADR index), and a change of behaviour updates the topic doc under `docs/`. The app has no sources of its own: source and scraping code goes to the extensions (the official ones are in [tyba-official-extensions](https://github.com/marcosfariasdevops/tyba-official-extensions)), never here ([ADR 0004](docs/adr/0004-extension-trust.md)). The UI follows Material 3 and its adaptive layouts. [AGENTS.md](AGENTS.md) holds the full rules; this page is the short version.
 
 ## Building and checking
 
-You need the JDK that `jdkBuild` in `desktopApp/build.gradle.kts` names and the Android SDK (`local.properties` with `sdk.dir`). Then:
+You need JDK 25 (`jdk` in `gradle/libs.versions.toml`) and the Android SDK (`local.properties` with `sdk.dir`). Then:
 
 ```sh
 sh scripts/dev/setup.sh                       # once: the git hooks and tyba-gradle
 ./gradlew :desktopApp:run                     # run the desktop app
 ./gradlew :androidApp:assembleDebug           # build the Android app
-tyba-gradle :sharedLogic:spotlessApply        # format each module you touched before committing
+sh scripts/check/fast.sh --fix                # format and regenerate before committing
 ```
 
 [`docs/testing.md`](docs/testing.md) says what to test and where. CI runs the full gate (tests, ktlint, detekt, Android lint, the architecture rules and the coverage floors) on every pull request; you only need to run the test you changed. Every tool runs with its full rule set and the tree holds zero findings: fix a finding rather than suppress it.
@@ -25,10 +25,45 @@ The interface is in English, Brazilian Portuguese and Simplified Chinese. A new 
 
 ## Commits and pull requests
 
-- Branch from `dev` as `<type>/<n>-<slug>` (`feat/12-seek-by-chapter`), and open the pull request into `dev`, not `master`.
-- Commit headers follow [Conventional Commits](https://www.conventionalcommits.org/): `fix(player): keep the queue after a seek`. The hooks the setup script enables check them, and so does CI; the release notes are made from them.
-- Keep a pull request to one change, and say in its description which issue it closes (`Closes #12`).
-- CI has to pass before the pull request is merged. Don't rebase a branch after review starts; to catch up with `dev`, merge `dev` into it.
+From issue to merge, with what each step runs:
+
+```mermaid
+flowchart TD
+    issue["issue<br/>gh issue create"] --> start["sh scripts/dev/start.sh n<br/>worktree type-n-slug from origin/dev"]
+    start --> commit["commit"]
+    commit --> hooks["commit-msg: Conventional Commits, Refs #n<br/>pre-commit: gitleaks"]
+    hooks --> commit
+    commit --> push["git push<br/>pre-push: scripts/check/fast.sh"]
+    push --> pr["sh scripts/dev/pr.sh<br/>draft pull request into dev"]
+    pr --> review["reviewer comment review<br/>at the tier review-tier.sh names, none for skip"]
+    pr --> ci["CI: required check"]
+    review --> fixes["apply every finding, one push"]
+    ci --> fixes
+    fixes --> ready["gh pr ready n"]
+    ready --> finish["sh scripts/dev/finish.sh n<br/>auto-merge into dev"]
+```
+
+- Branch from `dev` as `<type>/<n>-<slug>` (`feat/12-seek-by-chapter`), and open the pull request into `dev`, not `master`. An issue in a milestone that has an integration branch (`milestone/<m>-<slug>`) branches from it and opens its pull request into it instead; `start.sh` and `pr.sh` pick that base ([ADR 0024](docs/adr/0024-milestone-integration-branches.md)).
+- Commit headers follow [Conventional Commits](https://www.conventionalcommits.org/): `fix(player): keep the queue after a seek`. The release notes are made from them.
+- Keep a pull request to one change that closes its issue, and merge `dev` into the branch rather than rebasing it.
+
+[AGENTS.md](AGENTS.md) has the rules, and the [tyba-flow skill](.agents/skills/tyba-flow/SKILL.md) the procedure for each step: the hooks, review, CI and merging.
+
+## Releases
+
+A release happens only when a maintainer asks for one. The version and the notes come from the commits:
+
+```mermaid
+flowchart TD
+    dev["dev"] --> pr["pull request dev into master"]
+    pr --> master["master, CI push run"]
+    master --> tag["sh scripts/release/tag.sh --push<br/>tag v*"]
+    tag --> gate["release.yml gate<br/>tag name, tag on master, ci.yml passed"]
+    gate --> packages["packages<br/>APK, Windows and macOS"]
+    gate --> flatpak["flatpak-x64 and flatpak-arm64"]
+    packages --> release["GitHub release<br/>scripts/release/github.sh"]
+    flatpak --> release
+```
 
 ## Licence
 

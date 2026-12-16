@@ -16,6 +16,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okio.Path
 import java.io.File
 import java.io.IOException
 
@@ -36,15 +37,15 @@ class DesktopDownloadHost(
 
     override val muxExtension = "mkv"
 
-    override suspend fun mux(video: File, audio: File, out: File) {
-        run(ffmpeg, muxArgs(video.path, audio.path, out.path))
+    override suspend fun mux(video: Path, audio: Path, out: Path) {
+        run(ffmpeg, muxArgs(video.toString(), audio.toString(), out.toString()))
     }
 
     override val manifests = ManifestFetcher { url, headers, maxHeight, audioOnly, out, onProgress ->
         val streams = parseProbe(run(ffprobe, probeArgs(url, headers)))
         val indexes = pickManifestStreams(streams, maxHeight, audioOnly)
         if (indexes.isEmpty()) throw IOException("no streams in manifest")
-        run(ffmpeg, manifestArgs(url, headers, indexes, out.path)) { line -> progressBytes(line)?.let(onProgress) }
+        run(ffmpeg, manifestArgs(url, headers, indexes, out.toString())) { line -> progressBytes(line)?.let(onProgress) }
     }
 
     /** Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancelling kills the process. */

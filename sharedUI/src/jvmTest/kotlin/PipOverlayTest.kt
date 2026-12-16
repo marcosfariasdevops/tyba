@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
@@ -44,18 +45,18 @@ class PipOverlayTest {
         override val screenshots = Screenshots { null }
     }
 
-    private fun play(platform: Platform, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+    private fun play(platform: Platform, graph: TestGraph) = PlayerUi(graph.watchTogether, PlayerController(graph, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(graph, FakeDownloadHost(manifestsOn = true)))
 
     @Test fun overlayShowsOneSurfaceAndLeavesPip() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         val platform = Platform()
-        val ui = play(platform, library)
+        val ui = play(platform, graph)
         platform.windowMode.enterPictureInPicture()
         assertTrue(platform.windowMode.inPictureInPicture.value)
         setContent {
-            TestHost(library) {
+            TestHost(graph) {
                 val p = remember { ui }
-                CompositionLocalProvider(io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi provides p) { PipOverlay(p, null) }
+                PipOverlay(p, null)
             }
         }
         waitForIdle()
@@ -66,11 +67,11 @@ class PipOverlayTest {
     }
 
     @Test fun overlayTogglesPlayback() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         val platform = Platform()
-        val ui = play(platform, library)
+        val ui = play(platform, graph)
         setContent {
-            TestHost(library) {
+            TestHost(graph) {
                 val p = remember { ui }
                 PipOverlay(p, null)
             }

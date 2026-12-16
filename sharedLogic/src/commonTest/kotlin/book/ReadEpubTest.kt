@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import kotlin.io.path.createTempFile
 import kotlin.test.Test
@@ -20,7 +21,7 @@ private fun <T> opened(bytes: ByteArray, block: (OpenedBook) -> T): T {
     val f: File = createTempFile("read-epub", ".epub").toFile()
     try {
         f.writeBytes(bytes)
-        return openEpubFile(f).use(block)
+        return openEpubFile(f.toOkioPath()).use(block)
     } finally {
         f.delete()
     }

@@ -21,12 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
-import java.io.DataInputStream
-import java.io.DataOutputStream
-import java.io.IOException
-import javax.net.ssl.SSLSocket
+import okio.IOException
 import kotlin.coroutines.coroutineContext
 
 /** Both directions of one connection to a peer, one [Message] at a time. */
@@ -45,17 +40,14 @@ internal interface MessageChannel {
 private const val CLOSE_WAIT_MILLIS = 1
 
 /** The production [MessageChannel]: length-prefixed frames over a TLS socket. */
-internal class SocketChannel(private val socket: SSLSocket, private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : MessageChannel {
-    // why: a tunnel reads raw bytes from here after its last frame, so bytes the buffer already took are not lost
-    val input = DataInputStream(BufferedInputStream(socket.inputStream))
-    private val output = DataOutputStream(BufferedOutputStream(socket.outputStream))
+internal class SocketChannel(private val socket: TlsSocket, private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : MessageChannel {
     private val writeLock = Mutex()
 
     /** The largest frame [receive] takes; small until the peer is admitted. */
     @Volatile var maxFrameBytes: Int = MAX_GREETING_FRAME_BYTES
 
-    override suspend fun send(m: Message) = writeLock.withLock { withContext(ioDispatcher) { output.writeMessage(m) } }
-    override suspend fun receive(): Message? = withContext(ioDispatcher) { input.readMessage(maxFrameBytes) }
+    override suspend fun send(m: Message) = writeLock.withLock { withContext(ioDispatcher) { socket.output.writeMessage(m) } }
+    override suspend fun receive(): Message? = withContext(ioDispatcher) { socket.input.readMessage(maxFrameBytes) }
     override fun close() {
         // why: closing a TLS socket reads until the peer answers its close_notify or the read timeout ends, and a peer waiting on its
         // user (a pairing code, up to 2 min) or a silent member (90 s) answers late. Nothing is read after close, so the wait is cut short (#541)

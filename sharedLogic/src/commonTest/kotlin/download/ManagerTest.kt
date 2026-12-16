@@ -15,20 +15,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -64,7 +61,7 @@ private fun prog(url: String, h: Int = 720) = Stream(url, StreamKind.PROGRESSIVE
 
 private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
     var now = 1_000_000L
-    val lib = Library(
+    val lib = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = { now },
@@ -88,7 +85,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
             }
         },
     )
-    val m = DownloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { detail to streams })
+    val m = downloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { detail to streams })
     val dao get() = lib.db.downloads()
     suspend fun row(id: String) = dao.get("ext", id)!!
     fun files(sub: String = "a") = File(dir, sub).list().orEmpty().toList()
@@ -113,8 +110,11 @@ class ManagerTest {
         assertTrue(t.m.runNext())
         val r = t.row("1")
         assertEquals(DownloadStatus.DONE, r.status)
-        assertTrue(r.path!!.endsWith(".mp4") && File(r.path).parentFile.path == File(t.dir, "a").path)
-        assertContentEquals(t.bodies["https://m/v.mp4"], File(r.path).readBytes())
+        val path = assertNotNull(r.path)
+        val file = File(path)
+        assertTrue(path.endsWith(".mp4"))
+        assertEquals(File(t.dir, "a"), file.parentFile)
+        assertContentEquals(t.bodies["https://m/v.mp4"], file.readBytes())
         assertEquals(1000, r.sizeBytes)
         assertEquals(t.detail, decodeDetail(r.detailJson))
         assertEquals("r", t.requests.single().second)
@@ -194,7 +194,7 @@ class ManagerTest {
         assertEquals(DownloadStatus.DONE, t.row("m").status)
         assertEquals(DownloadStatus.QUEUED, t.row("a").status)
         assertFalse(t.m.runNext())
-        t.lib.set(ArchiveWifiOnlyPref, false)
+        t.lib.prefs.set(ArchiveWifiOnlyPref, false)
         assertTrue(t.m.runNext())
     }
 
@@ -218,7 +218,7 @@ class ManagerTest {
 
     @Test fun eviction() = runTest {
         val t = Env()
-        t.lib.set(ArchiveCapPref, 100)
+        t.lib.prefs.set(ArchiveCapPref, 100)
         val adir = File(t.dir, "a").apply { mkdirs() }
         suspend fun put(id: String, kind: DownloadKind, size: Long, at: Long, pinned: Boolean = false) {
             val f = File(adir, "$id.mp4").apply { writeBytes(ByteArray(size.toInt())) }
@@ -238,7 +238,7 @@ class ManagerTest {
 
     @Test fun evictsAfterDownload() = runTest {
         val t = Env()
-        t.lib.set(ArchiveCapPref, 100)
+        t.lib.prefs.set(ArchiveCapPref, 100)
         val adir = File(t.dir, "a").apply { mkdirs() }
         val f = File(adir, "old.mp4").apply { writeBytes(ByteArray(60)) }
         t.dao.upsert(item("old").toDownloadEntry(DownloadKind.ARCHIVE, false, null, 1).copy(status = DownloadStatus.DONE, path = f.path, sizeBytes = 60, completedAtMillis = 1))
@@ -281,7 +281,7 @@ class ManagerTest {
         val t = Env()
         t.m.archiveWatched(item("1"), 480, true)
         assertNull(t.dao.get("ext", "1"))
-        t.lib.set(ArchivePref, true)
+        t.lib.prefs.set(ArchivePref, true)
         t.m.archiveWatched(item("1"), 480, true)
         val r = t.row("1")
         assertEquals(DownloadKind.ARCHIVE, r.kind)
@@ -295,7 +295,7 @@ class ManagerTest {
 
     @Test fun comicsAreDownloadableButNeverArchivedAndSeriesCardsAreNeither() = runTest {
         val t = Env()
-        t.lib.set(ArchivePref, true)
+        t.lib.prefs.set(ArchivePref, true)
         val comic = item("c", ContentType.COMIC)
         t.m.archive(comic, 480, false)
         assertNull(t.dao.get("ext", "c"))
@@ -306,7 +306,7 @@ class ManagerTest {
         t.m.download(series)
         t.m.archive(series, 480, false)
         assertNull(t.dao.get("ext", "s"))
-        assertNull(t.lib.archivePlan(comic, 480, false))
+        assertNull(t.lib.streams.archivePlan(comic, 480, false))
     }
 
     @Test fun alwaysArchive() = runTest {
@@ -335,22 +335,22 @@ class ManagerTest {
 
     @Test fun removedItemStaysOutOfTheArchiveUntilRestored() = runTest {
         val t = Env()
-        t.lib.set(ArchivePref, true)
+        t.lib.prefs.set(ArchivePref, true)
         t.m.archiveWatched(item("1"), 480, false)
         t.m.delete("ext", "1")
-        val removed = t.lib.prefValue(RemovedDownloadsPref).single()
+        val removed = t.lib.prefs.prefValue(RemovedDownloadsPref).single()
         assertEquals(RemovedDownload("ext", "1", "Title 1", null, removed.removedAtMillis), removed)
         t.m.archiveWatched(item("1"), 480, false)
         assertEquals(emptyList(), t.dao.list())
-        t.lib.restoreRemovedDownload(removed.key)
+        t.lib.prefs.restoreRemovedDownload(removed.key)
         t.m.archiveWatched(item("1"), 480, false)
         assertEquals(DownloadKind.ARCHIVE, t.row("1").kind)
     }
 
     @Test fun archiveRulesSkipAndShapeArchivesButNotManualDownloads() = runTest {
         val t = Env()
-        t.lib.set(ArchivePref, true)
-        t.lib.set(ArchiveRulesPref, listOf(ArchiveRule(source = "ext", type = ContentType.PODCAST), ArchiveRule(action = ArchiveAction.AUDIO_ONLY)))
+        t.lib.prefs.set(ArchivePref, true)
+        t.lib.prefs.set(ArchiveRulesPref, listOf(ArchiveRule(source = "ext", type = ContentType.PODCAST), ArchiveRule(action = ArchiveAction.AUDIO_ONLY)))
         t.m.archiveWatched(item("p", ContentType.PODCAST), 480, false)
         t.m.archiveWatched(item("v"), 480, false)
         assertEquals(listOf("v"), t.dao.list().map { it.itemId })
@@ -364,7 +364,7 @@ class ManagerTest {
         t.m.download(item("1"))
         t.m.delete("ext", "1")
         t.m.download(item("1"))
-        assertEquals(emptyList(), t.lib.prefValue(RemovedDownloadsPref))
+        assertEquals(emptyList(), t.lib.prefs.prefValue(RemovedDownloadsPref))
     }
 
     @Test fun downloadQueuesAFailedArchiveRowAndAPausedOne() = runTest {
@@ -380,10 +380,10 @@ class ManagerTest {
 
     @Test fun removedListKeepsOnlyTheNewest() = runTest {
         val t = Env()
-        t.lib.set(RemovedDownloadsPref, List(600) { RemovedDownload("old", "$it") })
+        t.lib.prefs.set(RemovedDownloadsPref, List(600) { RemovedDownload("old", "$it") })
         t.m.download(item("1"))
         t.m.delete("ext", "1")
-        val removed = t.lib.prefValue(RemovedDownloadsPref)
+        val removed = t.lib.prefs.prefValue(RemovedDownloadsPref)
         assertEquals(500, removed.size)
         assertEquals("ext/1", removed.first().key)
     }
@@ -403,8 +403,8 @@ class ManagerTest {
     @Test fun deleteAllWritesTheRemovedListOnceNewestFirst() = runTest {
         val t = Env()
         for (id in listOf("1", "2", "3")) t.m.download(item(id))
-        t.lib.set(RemovedDownloadsPref, listOf(RemovedDownload("old", "0")))
-        t.lib.pref(RemovedDownloadsPref).test {
+        t.lib.prefs.set(RemovedDownloadsPref, listOf(RemovedDownload("old", "0")))
+        t.lib.prefs.pref(RemovedDownloadsPref).test {
             assertEquals(listOf("old/0"), awaitItem().map { it.key })
             t.now += 10
             t.m.deleteAll(t.dao.list())
@@ -419,10 +419,10 @@ class ManagerTest {
 
     @Test fun deleteAllKeepsOnlyTheNewestRemovedEntries() = runTest {
         val t = Env()
-        t.lib.set(RemovedDownloadsPref, List(KEPT) { RemovedDownload("old", "$it") })
+        t.lib.prefs.set(RemovedDownloadsPref, List(KEPT) { RemovedDownload("old", "$it") })
         for (id in listOf("1", "2", "3")) t.m.download(item(id))
         t.m.deleteAll(t.dao.list())
-        val removed = t.lib.prefValue(RemovedDownloadsPref)
+        val removed = t.lib.prefs.prefValue(RemovedDownloadsPref)
         assertEquals(KEPT, removed.size)
         assertEquals(setOf("ext/1", "ext/2", "ext/3"), removed.take(3).map { it.key }.toSet())
         assertEquals("old/${KEPT - 4}", removed.last().key)
@@ -589,7 +589,7 @@ class ManagerTest {
 
     @Test fun watcher() = runTest {
         val t = Env()
-        t.lib.set(ArchivePref, true)
+        t.lib.prefs.set(ArchivePref, true)
         val engine = FakeEngine()
         val c = PlayerController(t.lib, engine, backgroundScope)
         t.m.watchPlayback(c, backgroundScope) { t.now }

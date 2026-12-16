@@ -1,7 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crash
 
-import java.io.File
-import java.time.Instant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.appendText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.isFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import okio.FileSystem
+import okio.Path
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 private const val ERROR_LOG_FILE_BYTES: Long = 256 * 1024
 private const val REPEAT_SILENCE_MILLIS = 60_000L
@@ -11,12 +17,13 @@ private const val REPEAT_SILENCE_MILLIS = 60_000L
  * The same error repeated within a minute is written once, so a failing peer or source cannot fill it.
  */
 public class ErrorLog(
-    private val dir: File,
+    private val dir: Path,
     private val maxBytes: Long = ERROR_LOG_FILE_BYTES,
-    private val clock: () -> Instant = Instant::now,
+    private val clock: () -> Instant = { Clock.System.now() },
+    private val fs: FileSystem = systemFileSystem(),
 ) {
-    public val current: File get() = File(dir, "errors.log")
-    public val previous: File get() = File(dir, "errors.1.log")
+    public val current: Path get() = dir / "errors.log"
+    public val previous: Path get() = dir / "errors.1.log"
     private var lastKey: String? = null
     private var lastAt = 0L
 
@@ -26,25 +33,28 @@ public class ErrorLog(
         try {
             val now = clock()
             val key = "$tag|$message|${e?.javaClass?.name}"
-            if (key == lastKey && now.toEpochMilli() - lastAt < REPEAT_SILENCE_MILLIS) return
+            if (key == lastKey && now.toEpochMilliseconds() - lastAt < REPEAT_SILENCE_MILLIS) return
             lastKey = key
-            lastAt = now.toEpochMilli()
-            dir.mkdirs()
-            if (current.length() > maxBytes) {
-                previous.delete()
-                current.renameTo(previous)
+            lastAt = now.toEpochMilliseconds()
+            fs.createDirectories(dir)
+            if ((fs.metadataOrNull(current)?.size ?: 0L) > maxBytes) {
+                fs.deleteQuietly(previous)
+                fs.atomicMove(current, previous)
             }
-            current.appendText("$now [$tag] $message\n${e?.stackTraceToString()?.let { it.lines().take(12).joinToString("\n") + "\n" }.orEmpty()}")
+            fs.appendText(
+                current,
+                "$now [$tag] $message\n${e?.stackTraceToString()?.let { it.lines().take(12).joinToString("\n") + "\n" }.orEmpty()}",
+            )
         } catch (_: Throwable) {
             // why: the log is a diagnostic and must never turn a handled error into a crash
         }
     }
 
-    public fun files(): List<File> = listOf(current, previous).filter { it.isFile }
+    public fun files(): List<Path> = listOf(current, previous).filter { fs.isFile(it) }
 
     public fun deleteAll() {
-        current.delete()
-        previous.delete()
+        fs.deleteQuietly(current)
+        fs.deleteQuietly(previous)
     }
 }
 
@@ -55,9 +65,9 @@ public object CrashReports {
     @Volatile public var errors: ErrorLog? = null
 
     /** Opens both in [dir], the app's data directory. */
-    public fun open(dir: File, environment: () -> CrashEnvironment): CrashStore {
-        errors = ErrorLog(File(dir, "logs"))
-        return CrashStore(File(dir, "crashes"), environment).also { store = it }
+    public fun open(dir: Path, environment: () -> CrashEnvironment): CrashStore {
+        errors = ErrorLog(dir / "logs")
+        return CrashStore(dir / "crashes", environment).also { store = it }
     }
 
     /** Records an error that was caught and handled, for the user to export if it keeps happening. */

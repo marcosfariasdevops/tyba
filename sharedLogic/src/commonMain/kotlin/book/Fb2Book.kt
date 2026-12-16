@@ -4,8 +4,7 @@ import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.nodes.TextNode
 import com.fleeksoft.ksoup.parser.Parser
-import java.nio.charset.Charset
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 /** A FictionBook 2 book: its [document] and the picture bytes of its `binary` elements, keyed by the src of the [Block.Image] that shows them. */
 public class Fb2Book(public val document: BookDocument, public val images: Map<String, ByteArray>)
@@ -161,10 +160,11 @@ private class Html(val record: Boolean) {
     }
 }
 
-private fun charsetOf(bytes: ByteArray): Charset {
-    val head = String(bytes, 0, minOf(bytes.size, ENCODING_SCAN), Charsets.ISO_8859_1)
-    val name = encodingDeclaration.find(head)?.groupValues?.get(1) ?: return Charsets.UTF_8
-    return runCatching { Charset.forName(name) }.getOrDefault(Charsets.UTF_8)
+// why: the declaration is ASCII, so each byte is read as one character (ISO-8859-1) to search it
+private fun decodeDeclared(bytes: ByteArray): String {
+    val head = buildString { for (i in 0 until minOf(bytes.size, ENCODING_SCAN)) append((bytes[i].toInt() and 0xFF).toChar()) }
+    val name = encodingDeclaration.find(head)?.groupValues?.get(1)
+    return (name?.let { decodeCharset(bytes, 0, bytes.size, it) }) ?: bytes.decodeToString()
 }
 
 private fun specs(bodies: List<Element>): List<Spec> {
@@ -209,13 +209,13 @@ public fun readFb2(bytes: ByteArray): Fb2Book {
 private fun read(bytes: ByteArray): Fb2Book {
     val utf16 = bytes.size >= 2 && ((bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) || (bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()))
     // why: a UTF-16 file cannot be searched for its encoding declaration as bytes, so its byte order mark decides
-    val xml = (if (utf16) decodeText(bytes) else String(bytes, charsetOf(bytes))).trimStart(Char(0xFEFF))
+    val xml = (if (utf16) decodeText(bytes) else decodeDeclared(bytes)).trimStart(Char(0xFEFF))
     val root = Ksoup.parse(xml, parser = Parser.xmlParser()).getAllElements().firstOrNull { it.local() == "fictionbook" } ?: throw broken("not a FictionBook document")
     val bodies = root.kids("body")
     if (bodies.isEmpty()) throw broken("no body")
     val binaries = HashMap<String, ByteArray>()
     for (b in root.kids("binary")) {
-        val data = runCatching { Base64.getMimeDecoder().decode(b.text().trim()) }.getOrNull()
+        val data = runCatching { Base64.Mime.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(b.text().trim()) }.getOrNull()
         if (data != null && b.attr("id").isNotEmpty()) binaries[IMAGE_PREFIX + b.attr("id")] = data
     }
     val specs = specs(bodies)

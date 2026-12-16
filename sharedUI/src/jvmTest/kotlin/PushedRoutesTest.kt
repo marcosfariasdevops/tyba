@@ -1,11 +1,26 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PushedRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.pushedKinds
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.topLevelScreenName
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PushedRoutesTest {
-    // why: an exhaustive `when` over the sealed marker, so a new PushedRoute stops this test compiling until it is listed
+    // why: the marker is not sealed (each route lives in its feature package), so the registry test below compares the registry with this list
     private fun samples(): List<PushedRoute> = listOf(
         ChannelRoute("s", "c"),
         SeriesRoute("s", "id"),
@@ -15,15 +30,10 @@ class PushedRoutesTest {
         BrowseSourceRoute("s"),
         BrowseSectionRoute("s", "x"),
         BrowseResultsRoute("s", "q"),
-    ).onEach { r ->
-        when (r) {
-            is ChannelRoute, is SeriesRoute, is MediaLinkRoute, is RemotePlaylistRoute, is TagRoute, is BrowseSourceRoute, is BrowseSectionRoute, is BrowseResultsRoute -> Unit
-        }
-    }
+    )
 
     @Test fun everyPushedRouteIsInTheRegistryThatTopReads() {
         val registered: Set<KClass<*>> = pushedKinds.map { it.type }.toSet()
-        assertEquals(PushedRoute::class.java.permittedSubclasses.map { it.kotlin }.toSet(), registered)
         assertEquals(registered, samples().map { it::class }.toSet())
     }
 

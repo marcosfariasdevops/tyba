@@ -13,3 +13,6 @@ sharedUI/src/commonMain/composeResources/files/about/
 crash-*
 __pycache__/
 *.pyc
+
+# JVM crash dumps
+hs_err_pid*.log

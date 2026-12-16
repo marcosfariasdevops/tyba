@@ -7,6 +7,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryStatus
 import kotlin.test.Test
 
 class EntryStatusTest {
@@ -16,21 +17,21 @@ class EntryStatusTest {
     @Test
     fun countsAndTheReasonShareTheEntryLine() = runComposeUiTest {
         val item = chapter(ItemStats(views = 1200, likes = 34, comments = 0), "Removed by the source")
-        setContent { TestHost(testLibrary()) { Text(entryStatus(item).orEmpty()) } }
+        setContent { TestHost(testGraph()) { Text(entryStatus(item).orEmpty()) } }
         onNodeWithText("Unavailable: Removed by the source · 1.2K views · 34 likes · 0 comments").assertExists()
     }
 
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun anEmptyReasonStillSaysUnavailable() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Text(entryStatus(chapter(unavailable = "")).orEmpty()) } }
+        setContent { TestHost(testGraph()) { Text(entryStatus(chapter(unavailable = "")).orEmpty()) } }
         onNodeWithText("Unavailable").assertExists()
     }
 
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun anAvailableChapterWithNoCountsHasNoStatusLine() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { Text(entryStatus(chapter()).orEmpty()) } }
+        setContent { TestHost(testGraph()) { Text(entryStatus(chapter()).orEmpty()) } }
         onNodeWithText("Unavailable").assertDoesNotExist()
     }
 }

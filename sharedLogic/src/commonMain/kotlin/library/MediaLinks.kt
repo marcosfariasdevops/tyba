@@ -9,13 +9,9 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 /** Which channel or series a media link member is (ADR 0006): its source, its kind and its id there. */
 public data class MemberKey(val source: String, val kind: SubscriptionKind, val refId: String) {
@@ -237,84 +233,9 @@ public interface MediaLinkDao {
     public suspend fun prune()
 }
 
-internal fun Library.linkRows(): Flow<Pair<List<MediaLink>, List<MediaLinkMember>>> = combine(db.mediaLinks().observe(), db.mediaLinks().observeMembers()) { l, m -> l to m }
+internal fun TybaDatabase.linkRows(): Flow<Pair<List<MediaLink>, List<MediaLinkMember>>> = combine(mediaLinks().observe(), mediaLinks().observeMembers()) { l, m -> l to m }
 
-/** Every media link with its members, kept up to date. */
-public fun Library.mediaLinks(): Flow<MediaLinks> = combine(linkRows(), db.subscriptions().observe()) { (l, m), subs -> mediaLinks(l, m, subs) }
-
-/** Media link [id]; null once it is gone. */
-public fun Library.mediaLink(id: Long): Flow<MediaLinkView?> = mediaLinks().map { it.byId(id) }.distinctUntilChanged()
-
-private fun NewMember.row(linkId: Long, position: Int) = MediaLinkMember(linkId, key.source, key.kind, key.refId, name, avatar, url, type, position)
-
-/**
- * Makes a new media link of [a] and [b] and returns its id: named after [a], with [a]'s avatar. Never merges with an existing one, so
- * either may be in other links too. Throws [IllegalArgumentException] when both are the same member.
- */
-public suspend fun Library.newMediaLink(a: NewMember, b: NewMember): Long = db.useWriterConnection { tx ->
-    tx.immediateTransaction {
-        require(a.key != b.key) { "Cannot link a member with itself" }
-        val id = db.mediaLinks().insert(
-            MediaLink(name = a.name, avatarSource = a.key.source, avatarKind = a.key.kind, avatarRefId = a.key.refId, createdAtMillis = clock()),
-        )
-        db.mediaLinks().addMembers(listOf(a.row(id, 0), b.row(id, 1)))
-        rememberUrlId(a.key, a.url)
-        rememberUrlId(b.key, b.url)
-        rematchMediaLinks(listOf(id))
-        id
-    }
-}
-
-/** Appends [member] to media link [id]; a member already in it stays where it is. Throws [IllegalArgumentException] for an unknown id. */
-public suspend fun Library.addToMediaLink(id: Long, member: NewMember) {
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            requireNotNull(db.mediaLinks().get(id)) { "No media link $id" }
-            val members = db.mediaLinks().members(id)
-            if (members.any { it.key == member.key }) return@immediateTransaction
-            db.mediaLinks().addMembers(listOf(member.row(id, (members.maxOfOrNull { it.position } ?: -1) + 1)))
-            rememberUrlId(member.key, member.url)
-            rematchMediaLinks(listOf(id))
-        }
-    }
-}
-
-/** Takes [key] out of media link [id]; a link left with fewer than two members goes, with its matches and group ticks. */
-public suspend fun Library.removeFromMediaLink(id: Long, key: MemberKey) {
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            db.mediaLinks().removeMember(id, key.source, key.kind, key.refId)
-            db.mediaLinks().prune()
-            rematchMediaLinks(listOf(id))
-        }
-    }
-}
-
-/** Moves [key] to index [to] (clamped) of media link [id]'s members. */
-public suspend fun Library.moveMember(id: Long, key: MemberKey, to: Int) {
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            val members = db.mediaLinks().members(id).toMutableList()
-            val from = members.indexOfFirst { it.key == key }
-            if (from < 0) return@immediateTransaction
-            val m = members.removeAt(from)
-            members.add(to.coerceIn(0, members.size), m)
-            db.mediaLinks().putMembers(members.mapIndexed { i, it -> it.copy(position = i) })
-        }
-    }
-}
-
-/** Renames media link [id] to [name], trimmed; throws [IllegalArgumentException] for a blank one. */
-public suspend fun Library.renameMediaLink(id: Long, name: String) {
-    val n = name.trim()
-    require(n.isNotEmpty()) { "Name is blank" }
-    db.mediaLinks().rename(id, n)
-}
-
-/** Shows [key]'s avatar for media link [id]. */
-public suspend fun Library.setMediaLinkAvatar(id: Long, key: MemberKey) {
-    db.mediaLinks().setAvatar(id, key.source, key.kind, key.refId)
-}
+internal fun NewMember.row(linkId: Long, position: Int) = MediaLinkMember(linkId, key.source, key.kind, key.refId, name, avatar, url, type, position)
 
 /** One row of the Subscriptions list: a subscription on its own, or a media link standing for its members. */
 public sealed interface SubscriptionRow {
@@ -354,6 +275,3 @@ public fun subscriptionsOnScreen(rows: List<SubscriptionRow>, onScreen: Set<Any?
         is SubscriptionRow.Linked -> r.link.followed
     }
 }
-
-/** The feed items of media link [id]'s followed members, of any kind, newest first, Distractions applied. */
-public fun Library.mediaLinkUploads(id: Long): Flow<List<FeedItem>> = combine(db.mediaLinks().observeUploads(id), distractions()) { items, d -> items.filterNot { d.hides(Surface.MEDIA_LINK_PAGE, it.candidate()) } }

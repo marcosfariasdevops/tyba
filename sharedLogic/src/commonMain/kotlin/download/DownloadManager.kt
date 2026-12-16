@@ -15,42 +15,40 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_EPUB_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubPackage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gated
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderSetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.pickAudio
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playbackPrefs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.resolveMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -75,8 +73,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
+import okio.Path
+import okio.Path.Companion.toPath
+import kotlin.concurrent.atomics.AtomicBoolean
 
 private const val PROGRESS_EVERY_MILLIS = 500L
 private const val WAKE_EVERY_MILLIS = 30_000L
@@ -85,19 +84,31 @@ private const val WAKE_EVERY_MILLIS = 30_000L
 private const val REMOVED_KEPT = 500
 
 public class DownloadManager(
-    private val library: Library,
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val device: DeviceState,
+    private val gatekeeper: ContentGatekeeper,
+    private val sourceCalls: SourceCalls,
+    private val sourceRelay: SourceRelay,
+    private val streamRepository: StreamRepository,
+    private val seriesRepository: SeriesRepository,
+    private val thisDevice: ThisDevice,
+    private val workReader: WorkReaderSettings,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
     private val host: DownloadHost,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope] in the app. */
+    private val scope: CoroutineScope,
     /** No request timeout on purpose: downloads run for minutes. */
     private val http: HttpClient = appHttpClient(),
-    private val scope: CoroutineScope = library.scope,
-    private val systemLanguage: () -> String = { java.util.Locale.getDefault().language },
+    private val systemLanguage: () -> String = ::deviceLanguage,
     /** Detail + streams for an item; tests replace it. */
-    internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { library.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
+    internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { streamRepository.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
     // why: tests replace it
-    internal val pages: suspend (PlayItem) -> Pages = { library.chapterPages(it.source, it.itemId, forDownload = true) },
+    internal val pages: suspend (PlayItem) -> Pages = { seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) },
 ) {
-    private val dao get() = library.db.downloads()
-    private val store = DownloadStore(library, host)
+    private val dao get() = db.downloads()
+    private val store = DownloadStore(prefs, host)
     private val fetcher = ArtifactFetcher(http, host)
     private val lock = Mutex()
 
@@ -110,7 +121,10 @@ public class DownloadManager(
     private var moving = false
     private val _busy = MutableStateFlow(false)
 
-    public fun downloads(): Flow<List<DownloadEntry>> = library.gated(dao.observe())
+    public fun downloads(): Flow<List<DownloadEntry>> = gatekeeper.gated(dao.observe())
+
+    /** Every download row, before the content gate: what an item's own actions read. */
+    internal fun rows(): Flow<List<DownloadEntry>> = dao.observe()
     public val supportsManifests: Boolean get() = host.manifests != null
     public fun locations(): List<DownloadLocation> = store.locations()
 
@@ -120,22 +134,22 @@ public class DownloadManager(
      * True while a row runs or is queued, also waiting for its retry, but not an archive waiting for Wi-Fi (that one starts on a
      * network change, which makes it RUNNING); keeps the Android worker, and its notification, alive.
      */
-    public fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), library.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
+    public fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), prefs.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
         rows.any { it.status == DownloadStatus.RUNNING || (it.status == DownloadStatus.QUEUED && !(it.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())) }
     }.distinctUntilChanged()
 
     /** True while at least one download runs (004.5 keeps an Android foreground worker alive on it). */
     public val busy: StateFlow<Boolean> get() = _busy
 
-    private suspend fun defaultHeight(): Int? = (library.downloadQuality().first() as? Quality.Max)?.height
+    private suspend fun defaultHeight(): Int? = (prefs.downloadQuality().first() as? Quality.Max)?.height
 
     /** Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. Takes the item off the removed list. */
     public suspend fun download(item: PlayItem, audioOnly: Boolean = false) {
         if (!item.type.downloadable || item.kind == ItemKind.SERIES) return
-        library.restoreRemovedDownload(downloadKey(item.source, item.itemId))
+        prefs.restoreRemovedDownload(downloadKey(item.source, item.itemId))
         val e = dao.get(item.source, item.itemId)
         when {
-            e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly && !item.type.readable && !item.type.downloadsChapters, defaultHeight(), library.clock()))
+            e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly && !item.type.readable && !item.type.downloadsChapters, defaultHeight(), clock()))
 
             else -> {
                 if (e.kind == DownloadKind.ARCHIVE) dao.upsert(e.copy(kind = DownloadKind.MANUAL))
@@ -153,7 +167,7 @@ public class DownloadManager(
     public suspend fun downloadSection(source: String, ref: EntryRef): Int {
         var queued = 0
         val known = dao.keys().toMutableSet()
-        for (item in SectionWalk(library, source, ref).toEnd().items) {
+        for (item in SectionWalk(seriesRepository, source, ref).toEnd().items) {
             if (!item.openable || !item.type.downloadable || !known.add(downloadKey(source, item.id))) continue
             download(item.toPlayItem(source))
             queued++
@@ -163,10 +177,10 @@ public class DownloadManager(
 
     /** Every chapter of the series, every section walked to its end, in section order then entry order; unopenable entries left out. read from history (finished), downloaded from the downloads table. */
     public suspend fun seriesChapters(source: String, seriesId: String, seriesTitle: String): List<SeriesChapter> {
-        val series = library.seriesInfo(source, seriesId).series
-        val finished = library.db.history().list().filter { it.source == source && it.finished }.map { it.itemId }.toSet()
+        val series = seriesRepository.info(source, seriesId).series
+        val finished = db.history().list().filter { it.source == source && it.finished }.map { it.itemId }.toSet()
         val items = series.sections.flatMap { section ->
-            SectionWalk(library, source, EntryRef(seriesId, seriesTitle, section.id, section.number), series = series).toEnd().items
+            SectionWalk(seriesRepository, source, EntryRef(seriesId, seriesTitle, section.id, section.number), series = series).toEnd().items
         }
         return items.filter { it.openable }.distinctBy { it.id }.map {
             SeriesChapter(it.toPlayItem(source), it.id in finished, dao.get(source, it.id) != null)
@@ -204,21 +218,21 @@ public class DownloadManager(
     }
 
     /** The DONE rows among [rows] whose item's history row is finished. */
-    public suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry> = rows.filter { it.status == DownloadStatus.DONE && library.db.history().get(it.source, it.itemId)?.finished == true }
+    public suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry> = rows.filter { it.status == DownloadStatus.DONE && db.history().get(it.source, it.itemId)?.finished == true }
 
     /** Archive download (30 s rule, always-archive): no-op for live, when a row exists, when the item was removed or when a rule says never (ADR 0010). Works with the toggle off. */
     public suspend fun archive(item: PlayItem, height: Int?, audioOnly: Boolean) {
         if (!item.type.archivable || item.kind == ItemKind.SERIES || dao.get(item.source, item.itemId) != null) return
         val key = downloadKey(item.source, item.itemId)
-        if (library.prefValue(RemovedDownloadsPref).any { it.key == key }) return
-        val plan = library.archivePlan(item, height, audioOnly) ?: return
-        dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, plan.audioOnly, plan.height, library.clock()))
+        if (prefs.prefValue(RemovedDownloadsPref).any { it.key == key }) return
+        val plan = streamRepository.archivePlan(item, height, audioOnly) ?: return
+        dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, plan.audioOnly, plan.height, clock()))
         kick()
     }
 
     /** The 30 s rule: archive() only when "Archive as you go" is on (grill §4). */
     public suspend fun archiveWatched(item: PlayItem, height: Int?, audioOnly: Boolean) {
-        if (library.pref(ArchivePref).first()) archive(item, height, audioOnly)
+        if (prefs.pref(ArchivePref).first()) archive(item, height, audioOnly)
     }
 
     public suspend fun pause(source: String, itemId: String) {
@@ -248,16 +262,16 @@ public class DownloadManager(
         lock.withLock { running[downloadKey(source, itemId)] }?.cancelAndJoin()
         val e = dao.get(source, itemId) ?: return null
         if (keepFinished && e.status == DownloadStatus.DONE) return null
-        store.deleteFiles(e, fileBase(e), File(currentLocation().path))
+        store.deleteFiles(e, fileBase(e), currentLocation().path.toPath())
         dao.delete(source, itemId)
-        return RemovedDownload(source, itemId, e.title, e.creatorName, library.clock())
+        return RemovedDownload(source, itemId, e.title, e.creatorName, clock())
     }
 
     // why: one write for all of [removed] (oldest first), put at the head of the list newest first
     private suspend fun rememberRemoved(removed: List<RemovedDownload>) {
         val newest = removed.asReversed()
         val keys = newest.map { it.key }.toSet()
-        library.set(RemovedDownloadsPref, (newest + library.prefValue(RemovedDownloadsPref).filterNot { it.key in keys }).take(REMOVED_KEPT))
+        prefs.set(RemovedDownloadsPref, (newest + prefs.prefValue(RemovedDownloadsPref).filterNot { it.key in keys }).take(REMOVED_KEPT))
     }
 
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
@@ -273,12 +287,12 @@ public class DownloadManager(
             running.values.filterNotNull()
         }.forEach { it.cancelAndJoin() }
         try {
-            val target = File(to.path).apply { mkdirs() }
+            val target = to.path.toPath().also { it.mkdirs() }
             val rows = dao.list()
             for (e in rows) {
                 if (e.status == DownloadStatus.DONE) continue
                 if (e.status == DownloadStatus.RUNNING) dao.upsert(e.copy(status = DownloadStatus.QUEUED))
-                store.deleteFiles(e, fileBase(e), File(from.path))
+                store.deleteFiles(e, fileBase(e), from.path.toPath())
             }
             moveFiles(rows.filter { it.status == DownloadStatus.DONE }, target)
             store.choose(to)
@@ -289,11 +303,11 @@ public class DownloadManager(
     }
 
     // why: every file is copied first and the rows are saved together, so a failure on one file leaves every row and the chosen folder on the old location
-    private suspend fun moveFiles(done: List<DownloadEntry>, target: File) {
+    private suspend fun moveFiles(done: List<DownloadEntry>, target: Path) {
         val moved = mutableListOf<Pair<DownloadEntry, DownloadEntry>>()
         try {
             for (e in done) store.copyTo(e, target)?.let { moved += e to it }
-            library.db.useWriterConnection { tx ->
+            db.useWriterConnection { tx ->
                 tx.immediateTransaction<Unit> {
                     for ((_, copy) in moved) dao.upsert(copy)
                 }
@@ -312,10 +326,10 @@ public class DownloadManager(
         scope.launch {
             for (e in dao.list()) {
                 val next = nextStatus(e.status, DownloadEvent.RELAUNCH)
-                    ?: if (e.status == DownloadStatus.DONE && e.path?.let { File(it).exists() } != true) nextStatus(e.status, DownloadEvent.FILE_MISSING) else null
+                    ?: if (e.status == DownloadStatus.DONE && e.path?.let { it.toPath().exists() } != true) nextStatus(e.status, DownloadEvent.FILE_MISSING) else null
                 if (next != null) dao.upsert(e.copy(status = next))
             }
-            launch { library.db.feed().observeAlwaysArchive().collect { queueAlwaysArchive(it) } }
+            launch { db.feed().observeAlwaysArchive().collect { queueAlwaysArchive(it) } }
             launch { followReading() }
             while (true) {
                 while (true) {
@@ -354,8 +368,8 @@ public class DownloadManager(
     /** Marks the oldest runnable row RUNNING and registers it, or null. [limit]: free slots required (null for inline runs). */
     private suspend fun claim(limit: Int?): DownloadEntry? = lock.withLock {
         if (moving || (limit != null && running.size >= limit)) return null
-        val wifiOnly = library.pref(ArchiveWifiOnlyPref).first()
-        val now = library.clock()
+        val wifiOnly = prefs.pref(ArchiveWifiOnlyPref).first()
+        val now = clock()
         for (e in dao.runnable(now)) {
             if (e.key in running || (e.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())) continue
             if (dao.markRunning(e.source, e.itemId) != 1) continue
@@ -378,10 +392,10 @@ public class DownloadManager(
 
     /** Deletes the oldest evictable archive rows over the cap; [skip] is counted but never deleted (the file just written, and delete() would cancel the running job from inside itself). */
     private suspend fun evictArchive(skip: String? = null) {
-        val cap = library.pref(ArchiveCapPref).first()
+        val cap = prefs.pref(ArchiveCapPref).first()
         // why: nothing is evicted under the cap, so the common case reads one sum and no rows
         if (dao.archiveUsedBytes() <= cap) return
-        val watched = library.db.history().downloadWatches().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
+        val watched = db.history().downloadWatches().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
         evictionPlan(dao.list(), watched, cap, skip = skip).forEach { delete(it.source, it.itemId) }
     }
 
@@ -389,7 +403,7 @@ public class DownloadManager(
         // why: a pause between claim and the job's registration found no job to cancel, so the row is checked here
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) return
         try {
-            val dir = File(currentLocation().path).apply { mkdirs() }
+            val dir = currentLocation().path.toPath().also { it.mkdirs() }
             val base = fileBase(e)
             if (e.kind == DownloadKind.ARCHIVE) evictArchive()
             if (e.type.paged) return processChapter(e, dir, base)
@@ -401,7 +415,7 @@ public class DownloadManager(
                 e.type,
                 e.height,
                 e.audioOnly,
-                pickAudio(streams, library.playbackPrefs().savedAudio, systemLanguage()),
+                pickAudio(streams, prefs.playbackPrefs(device.metered.value).savedAudio, systemLanguage()),
                 host.manifests != null,
             )
             if (choice == DownloadChoice.Unavailable) {
@@ -410,17 +424,17 @@ public class DownloadManager(
             }
             var lastReport = 0L
             fun report(done: Long, total: Long?) {
-                val now = library.clock()
+                val now = clock()
                 if (now - lastReport < PROGRESS_EVERY_MILLIS) return
                 lastReport = now
                 scope.launch { dao.setProgress(e.source, e.itemId, done, total) }
             }
-            val relay = library.sourceRelay.proxyFor(e.source)
+            val relay = sourceRelay.proxyFor(e.source)
             // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
             val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), relay?.http ?: http, ::report) }
             val file = art.file
             // why: one conditional write, so a pause between a read and the write cannot be overwritten with DONE
-            if (dao.completeIfRunning(e.source, e.itemId, file.path, file.length(), library.clock(), encodeDetail(detail), encodeSubtitles(art.subtitles)) == 0) {
+            if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), encodeDetail(detail), encodeSubtitles(art.subtitles)) == 0) {
                 fetcher.discard(art)
                 return
             }
@@ -433,7 +447,7 @@ public class DownloadManager(
             val attempts = row.attempts + 1
             val next = nextStatus(DownloadStatus.RUNNING, DownloadEvent.FAIL, attempts)
             if (next == DownloadStatus.QUEUED) {
-                dao.requeueIfRunning(e.source, e.itemId, attempts, library.clock() + retryDelayMillis(attempts))
+                dao.requeueIfRunning(e.source, e.itemId, attempts, clock() + retryDelayMillis(attempts))
             } else {
                 dao.failIfRunning(e.source, e.itemId, attempts, t.message ?: t::class.simpleName)
             }
@@ -441,7 +455,7 @@ public class DownloadManager(
     }
 
     // why: pages go to `<base>.chapter.part` and the folder is renamed only when all are there, so a half chapter never looks finished (ADR 0010)
-    private suspend fun processChapter(e: DownloadEntry, dir: File, base: String) {
+    private suspend fun processChapter(e: DownloadEntry, dir: Path, base: String) {
         val pages = try {
             pages(e.toPlayItem())
         } catch (_: PagesUnsupported) {
@@ -454,28 +468,28 @@ public class DownloadManager(
         val count = pages.images.size
         val temp = chapterTempDir(dir, base)
         // why: a different page count means another edition of the chapter, so the pages already there may not match
-        if (e.pageCount != null && e.pageCount != count) temp.deleteRecursively()
+        if (e.pageCount != null && e.pageCount != count) temp.deleteTree()
         temp.mkdirs()
-        val have = pages.images.indices.count { File(temp, pageFileName(it, count, pages.images[it].url)).exists() }
+        val have = pages.images.indices.count { (temp / pageFileName(it, count, pages.images[it].url)).exists() }
         dao.setPages(e.source, e.itemId, have, count)
-        val relay = library.sourceRelay.proxyFor(e.source)
+        val relay = sourceRelay.proxyFor(e.source)
         val names = fetchChapter(relay?.http ?: http, pages, temp) { done -> dao.setPages(e.source, e.itemId, done, count) }
         writeChapterIndex(temp, pages.images, names)
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
-            temp.deleteRecursively()
+            temp.deleteTree()
             return
         }
-        val folder = File(dir, base)
-        folder.deleteRecursively()
-        check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
-        val size = names.sumOf { File(folder, it).length() }
+        val folder = dir / base
+        folder.deleteTree()
+        check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
+        val size = names.sumOf { (folder / it).size() }
         // why: a pause after the check above still wins, and then the folder is not a download
-        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree()
     }
 
     // why: chapters go to `<base>.audiobook.part`, one file each, and the folder is renamed only when all are there, so a half book never looks finished (ADR 0010 and docs/library.md)
-    private suspend fun processAudiobook(e: DownloadEntry, dir: File, base: String) {
-        val detail = library.callSource(e.source) { it.detail(e.itemId) }
+    private suspend fun processAudiobook(e: DownloadEntry, dir: Path, base: String) {
+        val detail = sourceCalls.callSource(e.source) { it.detail(e.itemId) }
         val parts = detail.parts
         if (parts.isEmpty()) {
             dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
@@ -485,16 +499,16 @@ public class DownloadManager(
         val chapters = parts.map { AudiobookChapter(it.id, it.title, it.durationSeconds) }
         val temp = audiobookTempDir(dir, base)
         // why: another chapter list is another edition of the book, so the files already there may not match
-        if (readAudiobookIndex(temp)?.parts?.map { it.id } != parts.map { it.id }) temp.deleteRecursively()
+        if (readAudiobookIndex(temp)?.parts?.map { it.id } != parts.map { it.id }) temp.deleteTree()
         temp.mkdirs()
         writeAudiobookIndex(temp, AudiobookIndex(chapters))
         var done = parts.indices.count { finishedChapterFile(temp, it, count) != null }
         dao.setPages(e.source, e.itemId, done, count)
-        val relay = library.sourceRelay.proxyFor(e.source)
+        val relay = sourceRelay.proxyFor(e.source)
         val names = parts.mapIndexed { i, part ->
             finishedChapterFile(temp, i, count)?.name ?: run {
-                val streams = library.callSource(e.source) { it.streams(part.id) }.fromExtension().copy(subtitles = emptyList())
-                val choice = chooseDownload(streams, e.type, null, true, pickAudio(streams, library.playbackPrefs().savedAudio, systemLanguage()), host.manifests != null)
+                val streams = sourceCalls.callSource(e.source) { it.streams(part.id) }.fromExtension().copy(subtitles = emptyList())
+                val choice = chooseDownload(streams, e.type, null, true, pickAudio(streams, prefs.playbackPrefs(device.metered.value).savedAudio, systemLanguage()), host.manifests != null)
                 if (choice == DownloadChoice.Unavailable) {
                     dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
                     return
@@ -507,21 +521,21 @@ public class DownloadManager(
         }
         writeAudiobookIndex(temp, AudiobookIndex(chapters.mapIndexed { i, c -> c.copy(file = names[i]) }))
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
-            temp.deleteRecursively()
+            temp.deleteTree()
             return
         }
-        val folder = File(dir, base)
-        folder.deleteRecursively()
-        check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
-        val size = (names + AUDIOBOOK_INDEX).sumOf { File(folder, it).length() }
+        val folder = dir / base
+        folder.deleteTree()
+        check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
+        val size = (names + AUDIOBOOK_INDEX).sumOf { (folder / it).size() }
         // why: a pause after the check above still wins, and then the folder is not a download
-        if (dao.completeAudiobookIfRunning(e.source, e.itemId, folder.path, size, count, library.clock(), encodeDetail(detail)) == 0) folder.deleteRecursively()
+        if (dao.completeAudiobookIfRunning(e.source, e.itemId, folder.toString(), size, count, clock(), encodeDetail(detail)) == 0) folder.deleteTree()
     }
 
     // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0010 and docs/reader.md)
-    private suspend fun processBook(e: DownloadEntry, dir: File, base: String) {
+    private suspend fun processBook(e: DownloadEntry, dir: Path, base: String) {
         val content = try {
-            library.bookContent(e.source, e.itemId)
+            streamRepository.bookContent(e.source, e.itemId)
         } catch (_: BookUnsupported) {
             null
         }
@@ -530,12 +544,12 @@ public class DownloadManager(
             dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
             return
         }
-        val client = library.sourceRelay.proxyFor(e.source)?.http ?: http
+        val client = sourceRelay.proxyFor(e.source)?.http ?: http
         if (epubUrl != null) processEpub(e, dir, base, client, epubUrl, content.headers) else processHtmlBook(e, dir, base, client, content)
     }
 
-    private suspend fun processEpub(e: DownloadEntry, dir: File, base: String, client: HttpClient, url: String, headers: Map<String, String>) {
-        val part = File(dir, "$base.epub.part")
+    private suspend fun processEpub(e: DownloadEntry, dir: Path, base: String, client: HttpClient, url: String, headers: Map<String, String>) {
+        val part = dir / "$base.epub.part"
         try {
             // why: a source's EPUB is untrusted, so the fetch stops at the cap instead of filling the disk first (docs/reader.md)
             fetchTo(client, url, headers, part) { done, total ->
@@ -543,36 +557,36 @@ public class DownloadManager(
             }
             openEpubPackage(part).use { }
         } catch (r: BookRejected) {
-            part.delete()
-            totalFile(part).delete()
+            part.deleteQuietly()
+            totalFile(part).deleteQuietly()
             dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, r.message ?: UNAVAILABLE_ERROR)
             return
         }
-        totalFile(part).delete()
-        val file = File(dir, "$base.epub")
-        check(part.renameTo(file)) { "cannot move ${part.name} to ${file.name}" }
+        totalFile(part).deleteQuietly()
+        val file = dir / "$base.epub"
+        check(part.renameOver(file)) { "cannot move ${part.name} to ${file.name}" }
         // why: a pause after the fetch still wins, and then the file is not a download
-        if (dao.completeIfRunning(e.source, e.itemId, file.path, file.length(), library.clock(), null, null) == 0) file.delete()
+        if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), null, null) == 0) file.deleteQuietly()
     }
 
-    private suspend fun processHtmlBook(e: DownloadEntry, dir: File, base: String, client: HttpClient, content: BookContent) {
+    private suspend fun processHtmlBook(e: DownloadEntry, dir: Path, base: String, client: HttpClient, content: BookContent) {
         val temp = bookTempDir(dir, base)
-        temp.deleteRecursively()
+        temp.deleteTree()
         val size = fetchBook(client, content, temp) { done, count -> dao.setPages(e.source, e.itemId, done, count) }
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
-            temp.deleteRecursively()
+            temp.deleteTree()
             return
         }
-        val folder = File(dir, base)
-        folder.deleteRecursively()
-        check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
-        val count = folder.listFiles().orEmpty().count { it.name.startsWith("img-") }
-        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
+        val folder = dir / base
+        folder.deleteTree()
+        check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
+        val count = folder.children().count { it.name.startsWith("img-") }
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree()
     }
 
     // why: the chapter this device opened last starts both; a history row sync brought from another device never does (ADR 0010)
     private suspend fun followReading() {
-        library.db.history().observeLatestOf(library.thisDevice().first)
+        db.history().observeLatestOf(thisDevice.idAndName().first)
             .filterNotNull()
             .filter { it.type.paged && it.entry != null }
             .distinctUntilChangedBy { downloadKey(it.source, it.itemId) }
@@ -595,8 +609,8 @@ public class DownloadManager(
     internal suspend fun readAlong(row: HistoryEntry) {
         val ref = row.entry ?: return
         if (!row.type.paged) return
-        val count = library.prefValue(DownloadAheadPref)
-        val deleteRead = library.prefValue(DeleteReadPref)
+        val count = prefs.prefValue(DownloadAheadPref)
+        val deleteRead = prefs.prefValue(DeleteReadPref)
         if (count == 0 && !deleteRead) return
         val ahead = if (count > 0) aheadOf(row.source, ref, row.itemId, count) else emptyList()
         if (deleteRead) {
@@ -607,26 +621,26 @@ public class DownloadManager(
             readToDelete(work, row.source, ref.seriesId, row.itemId, finished).filter { it.itemId !in keep }.forEach { removeRow(it.source, it.itemId, keepFinished = false) }
         }
         if (ahead.isEmpty()) return
-        val removed = library.prefValue(RemovedDownloadsPref).map { it.key }.toSet()
+        val removed = prefs.prefValue(RemovedDownloadsPref).map { it.key }.toSet()
         for (item in ahead) {
             val key = downloadKey(row.source, item.id)
             if (!item.type.paged || key in removed || dao.get(row.source, item.id) != null) continue
-            dao.upsert(item.toPlayItem(row.source).toDownloadEntry(DownloadKind.ARCHIVE, audioOnly = false, height = null, nowMillis = library.clock()))
+            dao.upsert(item.toPlayItem(row.source).toDownloadEntry(DownloadKind.ARCHIVE, audioOnly = false, height = null, nowMillis = clock()))
         }
         kick()
     }
 
     // why: the same walk as the reader's Next, with the work's "skip read chapters", so the chapters downloaded are the ones it opens
     private suspend fun aheadOf(source: String, ref: EntryRef, currentId: String, count: Int): List<Item> {
-        val skipRead = library.workReaderSetting(SkipReadPref, source, ref.seriesId).first()
-        return chaptersAhead(currentId, ref, count) { at, id -> if (skipRead) library.nextUnreadEntry(source, at, id) else library.nextEntry(source, at, id) }
+        val skipRead = workReader.setting(SkipReadPref, source, ref.seriesId).first()
+        return chaptersAhead(currentId, ref, count) { at, id -> if (skipRead) seriesRepository.nextUnreadEntry(source, at, id) else seriesRepository.nextEntry(source, at, id) }
     }
 
     internal suspend fun queueAlwaysArchive(feed: List<FeedItem>) {
-        val subs = library.db.subscriptions().list()
+        val subs = db.subscriptions().list()
         if (subs.none { it.alwaysArchiveSinceMillis != null }) return
         val height = defaultHeight()
-        alwaysArchiveCandidates(subs, feed, dao.keys().toSet() + library.prefValue(RemovedDownloadsPref).map { it.key })
+        alwaysArchiveCandidates(subs, feed, dao.keys().toSet() + prefs.prefValue(RemovedDownloadsPref).map { it.key })
             .forEach { archive(it.toPlayItem(), height, audioOnly = false) }
     }
 }

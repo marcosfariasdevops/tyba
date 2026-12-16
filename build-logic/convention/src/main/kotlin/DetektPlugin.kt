@@ -21,7 +21,7 @@ class DetektPlugin : Plugin<Project> {
             val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
             extensions.configure<DetektExtension> {
                 buildUponDefaultConfig.set(true)
-                config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+                config.setFrom(isolated.rootProject.projectDirectory.file("config/detekt/detekt.yml"))
                 source.setFrom(layout.projectDirectory.dir("src"))
                 parallel.set(true)
             }
@@ -52,8 +52,12 @@ class DetektPlugin : Plugin<Project> {
                 tasks.withType(Detekt::class.java).matching {
                     it.name != "detekt" &&
                         !it.name.endsWith("SourceSet") &&
-                        !(androidApp && (it.name.contains("Release") || it.name == "detektMain" || it.name == "detektTest" ||
-                                it.name.endsWith("UnitTest") || it.name.endsWith("AndroidTest"))) &&
+                        !(
+                            androidApp && (
+                                it.name.contains("Release") || it.name == "detektMain" || it.name == "detektTest" ||
+                                    it.name.endsWith("UnitTest") || it.name.endsWith("AndroidTest")
+                                )
+                            ) &&
                         !(androidTest && it.name != "detektNonMinifiedRelease")
                 }
             val detektChecks =
@@ -67,4 +71,3 @@ class DetektPlugin : Plugin<Project> {
         }
     }
 }
-

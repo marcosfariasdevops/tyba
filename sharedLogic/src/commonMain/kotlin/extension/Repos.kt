@@ -1,22 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.currentImagePrefs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isHeavyLoad
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.underHeavyLoad
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.encodedPath
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 
 public fun normalizeRepoUrl(input: String): String {
     val s = input.trim()
@@ -32,21 +32,10 @@ public fun normalizeRepoUrl(input: String): String {
     }.buildString()
 }
 
-private const val INDEX_MAX_BYTES = 1024 * 1024
-
 // why: a repo is untrusted until its key is pinned, so a download must not be able to fill memory
 internal suspend fun HttpClient.getLimited(url: String, max: Int): ByteArray = getCapped(url, max.toLong()) ?: throw ExtensionRejected("$url is larger than $max bytes")
 
 public data class RepoPreview(val url: String, val index: RepoIndex, val key: KeyCheck)
-
-public suspend fun Library.previewRepo(input: String): RepoPreview {
-    val url = normalizeRepoUrl(input)
-    val index = parseIndex(http.getLimited(url, INDEX_MAX_BYTES).decodeToString())
-    val presented = decodeKey(index.publicKey)
-    // why: ADR 0004: the official repo's key ships with the app, so it never asks for trust on first use
-    val pinned = (db.extensions().repo(url)?.publicKey ?: OFFICIAL_REPO_KEY.takeIf { url == OFFICIAL_REPO_URL })?.let(::decodeKey)
-    return RepoPreview(url, index, checkRepoKey(pinned, presented))
-}
 
 public fun Repo.fingerprint(): String = fingerprint(decodeKey(publicKey))
 
@@ -82,7 +71,8 @@ private const val STORE_TOTAL_MAX = 8 * 1024 * 1024
 internal class DbExtensionStore(
     private val extensionId: String,
     initial: List<StoredValue>,
-    private val library: Library,
+    private val dao: ExtensionDao,
+    private val writes: StoreWrites,
 ) : ExtensionStore {
     private val map = initial.associate { it.key to it.value }.toMutableMap()
 
@@ -94,59 +84,38 @@ internal class DbExtensionStore(
         val total = map.entries.sumOf { (k, v) -> if (k == key) 0 else k.length + v.length } + if (value == null) 0 else key.length + value.length
         if (total > STORE_TOTAL_MAX) throw ExtensionRejected("store is full")
         if (value == null) map.remove(key) else map[key] = value
-        val dao = library.db.extensions()
-        library.storeWrites.trySend { if (value == null) dao.removeStore(extensionId, key) else dao.putStore(StoredValue(extensionId, key, value)) }
+        writes.trySend { if (value == null) dao.removeStore(extensionId, key) else dao.putStore(StoredValue(extensionId, key, value)) }
     }
 }
 
-/** Returns once every store write queued before the call is in the database. */
-internal suspend fun Library.awaitStoreWrites() {
-    CompletableDeferred<Unit>().also { done -> storeWrites.send { done.complete(Unit) } }.await()
-}
+/**
+ * Extension store and WebView session writes, run one at a time in call order on [scope] with [dispatcher]; a failed write is logged and the
+ * next one runs.
+ */
+public class StoreWrites(scope: CoroutineScope, dispatcher: CoroutineDispatcher) {
+    // why: a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
+    private val channel = Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
+        scope.launch(dispatcher) {
+            for (write in ch) {
+                try {
+                    write()
+                } catch (e: CancellationException) {
+                    // why: a cancelled scope must end the loop, not log each queued write as a failure
+                    throw e
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    CrashReports.error("extension-store", e)
+                }
+            }
+        }.invokeOnCompletion { ch.close() }
+    }
 
-public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = null): ExtensionRuntime? {
-    val dao = db.extensions()
-    // why: a store's writes are fire-and-forget, so wait for them or a new runtime reads stale values
-    awaitStoreWrites()
-    val ext = dao.installed(extensionId) ?: return null
-    // why: an installed extension is checked again on every open, so one that a newer app rejects throws here, once, as ExtensionUnloadable
-    val verified = try {
-        if (ext.isLocal) {
-            parseUnsignedExtension(ext.manifest.encodeToByteArray(), ext.code.encodeToByteArray()).let { VerifiedExtension(it.manifest, ext.code) }
-        } else {
-            val repo = dao.repo(ext.repoUrl) ?: return null
-            verifyExtension(decodeKey(repo.publicKey), ext.manifest.encodeToByteArray(), ext.code.encodeToByteArray(), ext.signature)
-        }
-    } catch (e: ExtensionRejected) {
-        throw ExtensionUnloadable(extensionId, e.errorText(), e)
+    /** Queues [write] behind the writes already waiting. */
+    internal fun trySend(write: suspend () -> Unit) {
+        channel.trySend(write)
     }
-    val webViewSession = if (Capability.WEBVIEW in verified.manifest.capabilities) {
-        DbWebViewSessionStore(
-            extensionId,
-            prefValue(webViewCookiesPref(extensionId)),
-            prefValue(webViewUserAgentPref(extensionId)),
-            this,
-        )
-    } else {
-        null
+
+    /** Returns once every write queued before the call is in the database. */
+    internal suspend fun await() {
+        CompletableDeferred<Unit>().also { done -> channel.send { done.complete(Unit) } }.await()
     }
-    return ExtensionRuntime.load(
-        verified,
-        RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimitOf(extensionId), pacers) { sourceRelay.peerFor(extensionId) },
-        DbExtensionStore(extensionId, dao.storeOf(extensionId), this),
-        if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
-        extensionSettings(verified.manifest),
-        sourceId = sourceId,
-        images = currentImagePrefs().let { if (isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
-        contentLanguage = contentLanguageFor(titlesLanguagePick(prefValue(sourceTitlesLanguagePref(extensionId)), prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
-        filter = ContentFilter(
-            maxRating = prefValue(MaxContentRatingPref),
-            audience = verified.manifest.audienceOf(sourceId ?: verified.manifest.defaultSource()),
-            readingLanguages = readingLanguagesFor(prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag()),
-        ),
-        webView = webView,
-        webViewSession = webViewSession,
-        webViewStorageDir = webViewStorageDir(extensionId),
-        clock = clock,
-    )
 }

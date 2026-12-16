@@ -22,6 +22,8 @@ internal class InMemoryWatchNetwork(
         override val selfId = "host"
         override val events = this@InMemoryWatchNetwork.events.receiveAsFlow()
 
+        override fun remove(id: String) = leave(id)
+
         override suspend fun send(to: String, frame: JsonObject) {
             guests[to]?.deliver(frame)
         }

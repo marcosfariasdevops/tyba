@@ -11,7 +11,7 @@ Prefix `WF-`. How a workflow's jobs are triggered, ordered and skipped: what dec
 - Source: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
 
 `concurrency: { group: ci-${{ github.event.pull_request.number || github.ref }}, cancel-in-progress: ${{ github.event_name == 'pull_request' }} }`.
-**Pitfall:** cancelling on pushes to the integration branch too: a run that fills the cache or gates a release is then lost to the next merge. Cancel pull request runs only.
+**Pitfall:** cancelling on pushes to the integration branch too: a run that fills the cache or gates a release is then lost to the next merge. Cancel pull request runs only. Keying a push's group on `github.sha` (instead of the ref) gives every push its own group, so none is cancelled by a later one.
 
 ### WF-02: Do not run the same checks twice for one change.
 

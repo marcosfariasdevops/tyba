@@ -1,21 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.advanceQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.LibraryNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.RepositoryNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playerParts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -23,12 +24,19 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class WatchPlaybackTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     @Test fun playerActionsSendCommandsWithoutChangingTheEngine() = runTest {
         val f = fixture()
         follow(f)
@@ -117,7 +125,7 @@ class WatchPlaybackTest {
 
     @Test fun guestsCannotAdvanceTheQueueFromControlsOrEngineEvents() = runTest {
         val f = fixture()
-        f.library.enqueue(track.copy(itemId = "next"))
+        f.library.queueRepository.enqueue(track.copy(itemId = "next"))
         follow(f)
         f.controller.next()
         f.controller.previous()
@@ -211,6 +219,39 @@ class WatchPlaybackTest {
         assertEquals(500L, f.engine.loaded.last().startMillis)
     }
 
+    @Test fun onlyGuestsWithItemChangePermissionCanProposeAnItemFromTheLibrary() = runTest {
+        val f = fixture()
+        follow(f)
+        val next = track.copy(itemId = "next")
+        val guest = Participant(f.session.selfId, "Guest", Readiness.Ready)
+        f.session.state.update { it?.copy(participants = listOf(guest)) }
+        f.controller.prepare(next, 500)
+        runCurrent()
+        assertTrue(f.session.commands.isEmpty())
+
+        val withPermission = guest.copy(guestPermissions = GuestPermissions(changeItem = true))
+        f.session.state.update { it?.copy(participants = listOf(withPermission)) }
+        f.controller.prepare(next, 500)
+        runCurrent()
+        assertEquals<List<Command>>(listOf(Command.Open(next.toWire(), 500)), f.session.commands)
+        assertEquals(1, f.engine.loaded.size)
+    }
+
+    @Test fun permittedReaderItemsOpenWithTheirReaderPositionThroughTheSession() = runTest {
+        val f = fixture(host = true)
+        follow(f)
+        val comic = track.copy(itemId = "comic", type = ContentType.COMIC)
+        val book = track.copy(itemId = "book", type = ContentType.BOOK)
+        f.controller.open(comic, 4)
+        f.controller.open(book, 250)
+        runCurrent()
+        assertEquals<List<Command>>(
+            listOf(Command.Open(comic.toWire(), reader = ReaderPosition(4, 0)), Command.Open(book.toWire(), positionMillis = 250)),
+            f.session.commands,
+        )
+        assertEquals(1, f.engine.loaded.size)
+    }
+
     @Test fun openingAPodcastDuringASessionSendsNoCommandAndLoadsNothing() = runTest {
         val f = fixture(host = true)
         follow(f)
@@ -224,10 +265,10 @@ class WatchPlaybackTest {
     @Test fun hostPreviousProposesThePreviousQueuedItem() = runTest {
         val f = fixture(host = true)
         val previous = track.copy(itemId = "previous")
-        f.library.enqueue(previous)
-        f.library.enqueue(track)
-        f.library.advanceQueue()
-        f.library.advanceQueue()
+        f.library.queueRepository.enqueue(previous)
+        f.library.queueRepository.enqueue(track)
+        f.library.queueRepository.advanceQueue()
+        f.library.queueRepository.advanceQueue()
         follow(f)
 
         f.controller.previous()
@@ -240,7 +281,7 @@ class WatchPlaybackTest {
     @Test fun hostEndOfItemProposesTheNextQueuedVideo() = runTest {
         val f = fixture(host = true)
         val next = track.copy(itemId = "video", type = ContentType.VIDEO)
-        f.library.enqueue(next)
+        f.library.queueRepository.enqueue(next)
         follow(f, playing = true)
         f.engine.finish()
         runCurrent()
@@ -255,7 +296,7 @@ class WatchPlaybackTest {
         f.controller.setLoop(true)
         assertTrue(f.controller.loop.value)
         val next = track.copy(itemId = "next")
-        f.library.enqueue(next)
+        f.library.queueRepository.enqueue(next)
         f.active.value = f.session
         follow(f)
         assertFalse(f.controller.loop.value)
@@ -296,7 +337,7 @@ class WatchPlaybackTest {
         val f = fixture()
         follow(f)
         f.session.state.update { it?.copy(item = track.copy(source = "missing").toWire()) }
-        runCurrent()
+        settleUntil { f.session.reports.lastOrNull() is Readiness.Failed }
 
         assertEquals(
             listOf(Readiness.Loading, Readiness.Ready, Readiness.Loading, Readiness.Failed(LoadFailure.EXTENSION_MISSING)),
@@ -328,21 +369,34 @@ class WatchPlaybackTest {
 
     private fun TestScope.fixture(autoStart: Boolean = true, host: Boolean = false): Fixture {
         val clock = { testScheduler.currentTime }
-        val library = testLibrary(clock = clock)
+        val library = testGraph(clock = clock)
         val engine = FakeEngine(autoStart = autoStart)
         val session = FakeSessionControl(if (host) "host" else "guest", clock)
         val active = MutableStateFlow<SessionControl?>(session)
         val controller = PlayerController(
-            library,
+            playerParts(library),
             engine,
             backgroundScope,
             { "en" },
             library.cacheDir,
-            LibraryNavigation(library),
+            RepositoryNavigation(library.queueRepository, library.seriesRepository),
             watchSessions = active,
             watchDispatcher = StandardTestDispatcher(testScheduler),
         )
         return Fixture(library, controller, engine, session, active)
+    }
+
+    // why: the load runs off the test scheduler, so runCurrent can return before its result lands; wait for it instead of reading early
+    private suspend fun TestScope.settleUntil(done: () -> Boolean) {
+        threads.run {
+            withTimeout(10_000) {
+                while (true) {
+                    testScheduler.runCurrent()
+                    if (done()) break
+                    delay(5)
+                }
+            }
+        }
     }
 
     private fun TestScope.follow(f: Fixture, playing: Boolean = false) {
@@ -351,7 +405,7 @@ class WatchPlaybackTest {
     }
 
     private class Fixture(
-        val library: Library,
+        val library: TestGraph,
         val controller: PlayerController,
         val engine: FakeEngine,
         val session: FakeSessionControl,

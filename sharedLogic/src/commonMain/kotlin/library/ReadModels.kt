@@ -1,13 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 
 /** What the groups screens, the group editor and the feed filter all combine. [channelCategories]: each channel's item categories, for rules on Categories. */
 public data class GroupedSubscriptions(
@@ -135,37 +129,3 @@ public fun sourceName(source: String, extensions: List<InstalledExtension>, rssL
 
 /** Why a channel is in a group. */
 public enum class GroupReason { MATCHED, ADDED }
-
-private class GroupRows(val groups: List<Group>, val members: List<GroupMember>, val bans: List<GroupBan>, val exclusions: List<GroupExclusion>, val links: List<GroupMediaLink>)
-
-// why: the categories query reads the whole feed on every feed write, so it runs only while some rule looks at categories
-@OptIn(ExperimentalCoroutinesApi::class)
-public fun Library.groupedSubscriptions(): Flow<GroupedSubscriptions> {
-    val rows = combine(db.groups().observe(), db.groups().observeMembers(), db.groups().observeBans(), db.groups().observeExclusions(), db.groups().observeMediaLinks(), ::GroupRows)
-    val categories = db.groups().observe().map { gs -> gs.any { RuleField.CATEGORIES in it.rule?.fields.orEmpty() } }.distinctUntilChanged()
-        .flatMapLatest { needed -> if (needed) channelCategories() else flowOf(emptyMap()) }
-    return combine(rows, db.subscriptions().observe(), db.extensions().observeInstalled(), linkRows(), categories) { r, s, e, (c, l), k ->
-        GroupedSubscriptions(r.groups, r.members, s, e, mediaLinks(c, l, s), r.bans, k, r.exclusions, r.links)
-    }
-}
-
-/** Each channel's item categories (non-blank), kept up to date. */
-public fun Library.channelCategories(): Flow<Map<SubKey, Set<String>>> = db.itemCategories().observeByCreator().map(::categoriesByChannel)
-
-private fun categoriesByChannel(rows: List<CreatorCategory>): Map<SubKey, Set<String>> = rows.groupBy({ SubKey(it.source, it.creatorId) }, { it.category }).mapValues { (_, cs) -> cs.toSet() }
-
-/** [groupedSubscriptions] read once, through the DAOs, so it can run inside a write transaction. */
-internal suspend fun Library.groupModel(): GroupedSubscriptions {
-    val subs = db.subscriptions().list()
-    return GroupedSubscriptions(
-        db.groups().list(), db.groups().listMembers(), subs, emptyList(), mediaLinks(db.mediaLinks().list(), db.mediaLinks().listMembers(), subs),
-        db.groups().listBans(), categoriesByChannel(db.itemCategories().listByCreator()), db.groups().listExclusions(), db.groups().listMediaLinks(),
-    )
-}
-
-public fun Library.installedExtensions(): Flow<List<InstalledExtension>> = db.extensions().observeInstalled()
-
-/** The user's groups, without the categories. */
-public fun Library.groups(): Flow<List<Group>> = db.groups().observeUserGroups()
-public fun Library.extensionRepos(): Flow<List<Repo>> = db.extensions().observeRepos()
-public fun Library.grants(): Flow<List<Grant>> = db.extensions().observeGrants()

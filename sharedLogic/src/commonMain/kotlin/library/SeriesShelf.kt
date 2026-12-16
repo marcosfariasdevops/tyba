@@ -8,6 +8,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionReads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -129,7 +132,8 @@ private data class Raw(
 @OptIn(ExperimentalCoroutinesApi::class)
 public class SeriesShelf internal constructor(
     private val scope: CoroutineScope,
-    private val library: Library,
+    private val entries: SeriesRepository,
+    private val prefs: PrefStore,
     private val source: String,
     private val series: Series,
     chosen: String?,
@@ -146,17 +150,17 @@ public class SeriesShelf internal constructor(
 
     init {
         scope.launch {
-            combine(library.pref(workLanguagesPref(source, series.id)), library.pref(ReadingLanguagesPref)) { _, _ -> library.languageOrder(source, series.id, series.languages) }
+            combine(prefs.pref(workLanguagesPref(source, series.id)), prefs.pref(ReadingLanguagesPref)) { _, _ -> entries.languageOrder(source, series.id, series.languages) }
                 .distinctUntilChanged()
                 .collect { o -> raw.update { it.copy(languages = o) } }
         }
-        scope.launch { library.customVolumes(source, series.id).collect { c -> raw.update { it.copy(custom = c) } } }
-        scope.launch { library.pref(blockPrefOf(series.type)).collect { b -> raw.update { it.copy(blockSize = b) } } }
-        scope.launch { library.seriesGrouping(source, series.id).collect { g -> raw.update { it.copy(grouping = g) } } }
-        scope.launch { library.seriesContinue(source, series.id).collect { c -> raw.update { it.copy(continuing = c?.item) } } }
-        scope.launch { library.sectionReads(source, series.id).collect { r -> raw.update { it.copy(reads = r) } } }
+        scope.launch { entries.customVolumes(source, series.id).collect { c -> raw.update { it.copy(custom = c) } } }
+        scope.launch { prefs.pref(blockPrefOf(series.type)).collect { b -> raw.update { it.copy(blockSize = b) } } }
+        scope.launch { entries.grouping(source, series.id).collect { g -> raw.update { it.copy(grouping = g) } } }
+        scope.launch { entries.seriesContinue(source, series.id).collect { c -> raw.update { it.copy(continuing = c?.item) } } }
+        scope.launch { entries.sectionReads(source, series.id).collect { r -> raw.update { it.copy(reads = r) } } }
         scope.launch {
-            raw.map { r -> knownIds(r) }.distinctUntilChanged().flatMapLatest { ids -> library.seriesProgress(source, ids) }
+            raw.map { r -> knownIds(r) }.distinctUntilChanged().flatMapLatest { ids -> entries.progress(source, ids) }
                 .collect { p -> raw.update { it.copy(progress = p) } }
         }
         scope.launch { raw.map { needsWalk(it) }.distinctUntilChanged().collect { needed -> if (needed) startWalk() else stopWalk() } }
@@ -184,7 +188,7 @@ public class SeriesShelf internal constructor(
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                ShelfPage(SectionWalk(library, source, page.walk.ref, page.walk.items), page.generation, e.errorText())
+                ShelfPage(SectionWalk(entries, source, page.walk.ref, page.walk.items), page.generation, e.errorText())
             } finally {
                 paging -= id
             }
@@ -226,7 +230,7 @@ public class SeriesShelf internal constructor(
         val v = state.value.volumes.firstOrNull { it.id == id } ?: return emptyList()
         val chapters = if (v.volume.kind == VolumeKind.SOURCE) {
             val s = series.sections.firstOrNull { it.id == id } ?: return emptyList()
-            SectionWalk(library, source, refOf(s), series = series).toEnd().items
+            SectionWalk(entries, source, refOf(s), series = series).toEnd().items
         } else {
             v.chapters
         }
@@ -252,7 +256,7 @@ public class SeriesShelf internal constructor(
         raw.update { if (it.walked != null) it.copy(walkError = null) else it.copy(walk = ShelfWalk.WALKING, walkError = null) }
         val job = scope.launch {
             try {
-                val all = library.allChapters(source, series)
+                val all = entries.allChapters(source, series)
                 raw.update { it.copy(walk = ShelfWalk.DONE, walked = all, walkError = null) }
             } catch (e: CancellationException) {
                 throw e
@@ -279,10 +283,10 @@ public class SeriesShelf internal constructor(
         if (running != null && running.first == gen) return running.second
         running?.second?.cancel()
         val job = scope.launch {
-            val empty = SectionWalk(library, source, refOf(section), series = series)
+            val empty = SectionWalk(entries, source, refOf(section), series = series)
             if (raw.value.pages[section.id] == null) {
-                library.cachedSectionEntries(source, series.id, section.id, series)?.let { c ->
-                    setPage(section.id, ShelfPage(SectionWalk(library, source, empty.ref, c.items, c.nextCursor, series), -1, null))
+                entries.cachedSectionEntries(source, series.id, section.id, series)?.let { c ->
+                    setPage(section.id, ShelfPage(SectionWalk(entries, source, empty.ref, c.items, c.nextCursor, series), -1, null))
                 }
             }
             setPage(
@@ -354,9 +358,3 @@ public class SeriesShelf internal constructor(
         )
     }
 }
-
-/**
- * The shelf of [series] (a comic or a video series) on [source], living in [scope]. [chosen]: a volume the user picked before (a saved id); [selectable]: the page
- * can act on picked chapters (the series page can, a media link's tab cannot).
- */
-public fun Library.seriesShelf(scope: CoroutineScope, source: String, series: Series, chosen: String? = null, selectable: Boolean = false): SeriesShelf = SeriesShelf(scope, this, source, series, chosen, selectable)

@@ -8,7 +8,7 @@ The reader opens comics (`ContentType.COMIC`, a chapter is an ordered list of pa
 - The extension call is `pages(itemId)` (API 1.26.0): `images` in reading order (each `url`, optional `width` and `height`) and `headers` sent with every image request of the chapter. Without `pages`, an item shows "This source cannot open chapters". `Series.readingMode` (`vertical`, `paged-ltr`, `paged-rtl`) is a hint.
 - Every place that plays an item (cards, series page, history, queue, links) opens the reader when the item is a comic.
 - History is per chapter. The row's position and duration hold the page index and page count (`pageIndex`, `pageCount`, never read as time). A chapter is finished when its last page has been seen. Rows read "Ch. 12 · p. 8/20". Continue reopens the last chapter at its page or moves to the next one. Finishing a chapter feeds tracking like finishing an episode.
-- Chapters download for offline reading; `chapterPages` reads downloaded pages first.
+- Chapters download for offline reading; `SeriesRepository.chapterPages` reads downloaded pages first.
 
 ## Comic reader
 
@@ -53,7 +53,7 @@ The zones overlay draws each region over a scrim with its action in words (previ
 
 ## Image formats
 
-- Format is read from the first 64 bytes, not the URL (`sharedUI/src/commonMain/kotlin/ImageFormats.kt`). A format the platform cannot decode shows "This image format is not supported here" with no Retry.
+- Format is read from the first 64 bytes, not the URL (`sharedUI/src/commonMain/kotlin/core/ImageFormats.kt`). A format the platform cannot decode shows "This image format is not supported here" with no Retry.
 - Coil 3 loads images through the proxy and DNS-over-HTTPS, with the chapter's headers. Paged modes use `HorizontalPager` with zoomimage; vertical mode is the app's own code.
 - **Animated GIF and WebP** play on both platforms. Desktop decodes every frame through Skiko's `Codec` into an `AnimatedSkiaImage` (delays of 0 or 10 ms show for 100 ms; an off-screen animation stops; three frames held, about 40 MB for 1500x2200); Android uses `coil-gif`'s `AnimatedImageDecoder`. A half of a split wide page and a slice of a tall strip show their first frame.
 - **AVIF and JPEG XL** decode on the desktop in pure Java (javif `org.glavo:avif`, jxlatte pinned to a commit through a JitPack repository limited to it), one decode at a time (a JPEG XL page needs 160-256 MB of heap against the 768 MB cap), about 0.6-0.9 s a page, hidden by preloading. 10 and 12 bit AVIF keep the top 8 bits; animated AVIF shows its first frame; animated JPEG XL does not decode. On Android, AVIF decodes from Android 12 and JPEG XL is unsupported.
@@ -132,7 +132,7 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 ### Progress
 
 - History is per entry. The row's position and duration hold a text offset and the entry's text length (named accessors). The offset counts characters in reading order across the spine; an image, a rule and each break between blocks count as one. It does not depend on font, size or window, so a position carries between devices. An entry is finished when its end is on screen or the offset passes 95%. Rows read "Ch. 3 · 42%", or "42%" for a whole book. Progress syncs like any history.
-- After the last page of an HTML-chapter entry comes the next entry through `nextEntry`; the transition is a stop as in the comic reader.
+- After the last page of an HTML-chapter entry comes the next entry through `SeriesRepository.nextEntry`; the transition is a stop as in the comic reader.
 
 ### Downloads
 
@@ -144,16 +144,16 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 
 - Library's "Open a book file" reads an EPUB, FB2, Markdown or text file the user picks under the built-in source "On this device" (source id `@device`, which no extension id can take). It is not an extension.
 - The format comes from the content, not the name: a zip is an EPUB, a FictionBook XML document is FB2, other text is Markdown when it has a heading line or a code fence and plain text otherwise (the picked file's name settles text against Markdown: `.md`, `.markdown`; `.txt`); data with a NUL byte, or more than 5% control characters other than tab, line breaks, form feed and escape, is refused. The copy keeps the format's extension (`.epub`, `.fb2`, `.md`, `.txt`) and reading and positions work as for an EPUB (text offsets, table of contents, links). A copy of a non-EPUB format is limited to 20 MB.
-- FB2: each top-level section of the main body is a chapter, nested sections are headings of the next levels, the notes body is the last chapter and note links go to it, pictures come from the `binary` elements, the declared encoding decodes the text. Markdown (GitHub flavour, JetBrains' parser, then the same conversion as an HTML chapter): chapters start at the shallowest heading level used at least twice, else it is one chapter; only http(s) links and images are kept, and the images of a local Markdown file are fetched from their URL when the book opens, as in an HTML chapter (intended). Plain text: blank lines split paragraphs, hard-wrapped lines are joined, and a line alone such as "Chapter 3", "Part II", "Prologue" or "第三章" starts a chapter. Text that is not UTF-8 is read as windows-1252 (UTF-16 with a byte order mark is also read). The title is the book's own (FB2 `book-title`, first Markdown heading), else the first line, else "Untitled". A zipped FB2 (`.fb2.zip`) is not supported.
+- FB2: each top-level section of the main body is a chapter, nested sections are headings of the next levels, the notes body is the last chapter and note links go to it, pictures come from the `binary` elements, the declared encoding decodes the text. Markdown (GitHub flavour, JetBrains' parser, then the same conversion as an HTML chapter): chapters start at the shallowest heading level used at least twice, else it is one chapter; only http(s) links and images are kept, and the images of a local Markdown file are fetched from their URL when the book opens, as in an HTML chapter. Plain text: blank lines split paragraphs, hard-wrapped lines are joined, and a line alone such as "Chapter 3", "Part II", "Prologue" or "第三章" starts a chapter. Text that is not UTF-8 is read as windows-1252 (UTF-16 with a byte order mark is also read). The title is the book's own (FB2 `book-title`, first Markdown heading), else the first line, else "Untitled". A zipped FB2 (`.fb2.zip`) is not supported.
 - The file is checked (DRM, fixed layout, parse), then copied into the app's data folder under the SHA-256 of its bytes; the app keeps no reference to the original path. The hash is the work id and the entry id; the work joins the library as a tracked work (Planned) with the book's title and no cover row (the cover is read from the copy).
 - The library row, history row and reader settings sync; the file and its backup do not. A device without the file shows "Not on this device" with Open a book file; opening the same file there joins the same row and progress.
 - A local work cannot be followed: no refresh, feed, notifications or follow button. "Remove from this device" deletes the copy and keeps the library row; a copy whose work left the library is deleted at the next start.
 - Drag across text with a mouse or long-press a word on a touch screen to start a selection. Tap another passage to extend it, including after turning the page or scrolling. Use the selection actions to copy the passage or save it in one of four colors. Tap a saved highlight to change its color or remove it. Highlights sync with their document offsets across devices, independently of layout and font size.
 - Add or edit a note from a saved highlight. Clear its text and choose **Remove note** to keep the highlight and remove its note. The **Notes** tab in the contents sheet lists this document’s highlights and notes. Select a row to jump to its passage, or use **Export annotations** to save all rows as Markdown or JSON, with book, chapter, quote, note, color and reading percentage.
 
-- Not supported: fixed-layout EPUB, pictures from files in Markdown, publisher CSS, tables as grids, MathML layout, text to speech, PDF, MOBI, AZW.
+- Not supported: fixed-layout EPUB, pictures from files in Markdown, publisher CSS, tables as grids, MathML layout, text to speech on desktop (Android has Read aloud), PDF, MOBI, AZW.
 - Every device in a sync group needs a version that knows books.
 
 ## Decisions
 
-The extension API that carries `pages` and `book` is in [docs/adr/0004-extension-trust.md](adr/0004-extension-trust.md). Layout rules shared with the other screens are in [docs/ui.md](ui.md).
+The extension API that carries `pages` and `book` is in [ADR 0003](adr/0003-extensions-are-sandboxed-scripts.md); a book is a series of entries on a shelf ([ADR 0019](adr/0019-every-work-is-a-shelf.md)). Layout rules shared with the other screens are in [docs/ui.md](ui.md).

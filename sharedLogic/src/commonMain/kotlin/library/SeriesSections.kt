@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -58,7 +59,7 @@ public data class SeriesSectionsState(
 @OptIn(ExperimentalCoroutinesApi::class)
 public class SeriesSections internal constructor(
     scope: CoroutineScope,
-    private val library: Library,
+    private val entries: SeriesRepository,
     private val source: String,
     chosenSection: String?,
     chosenVolume: String?,
@@ -154,7 +155,7 @@ public class SeriesSections internal constructor(
         inFlight[section.id]?.let { return it }
         val generation = generation
         val run = own.async(start = CoroutineStart.LAZY) {
-            val empty = SectionWalk(library, source, EntryRef(series.id, series.title, section.id, section.number), series = series)
+            val empty = SectionWalk(entries, source, EntryRef(series.id, series.title, section.id, section.number), series = series)
             if (mutable.value.pages[section.id] == null) cached(empty.ref)?.let { putPage(section.id, SectionPage(it)) }
             val page = try {
                 SectionPage(load(empty), generation)
@@ -183,7 +184,7 @@ public class SeriesSections internal constructor(
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 // why: the failure is reported, never fatal here; CancellationException is rethrown above
-                putPage(sectionId, SectionPage(SectionWalk(library, source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText()))
+                putPage(sectionId, SectionPage(SectionWalk(entries, source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText()))
             } finally {
                 paging.remove(sectionId)
             }
@@ -207,22 +208,3 @@ public class SeriesSections internal constructor(
         job.cancel()
     }
 }
-
-/** The sections holder of series [seriesId] on [source]; it does nothing until [SeriesSections.show] gives it the series. */
-public fun Library.seriesSections(
-    scope: CoroutineScope,
-    source: String,
-    seriesId: String,
-    chosenSection: String? = null,
-    chosenVolume: String? = null,
-    selectable: Boolean = false,
-): SeriesSections = SeriesSections(
-    scope,
-    this,
-    source,
-    chosenSection,
-    chosenVolume,
-    cached = { ref -> cachedSectionEntries(source, ref.seriesId, checkNotNull(ref.sectionId))?.let { SectionWalk(this, source, ref, it.items, it.nextCursor) } },
-    progressOf = { seriesProgress(source, it) },
-    shelfOf = { s, series, volume -> seriesShelf(s, source, series, volume, selectable) },
-)

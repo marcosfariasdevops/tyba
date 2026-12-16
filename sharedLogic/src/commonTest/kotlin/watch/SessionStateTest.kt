@@ -30,14 +30,14 @@ class SessionStateTest {
     )
 
     @Test
-    fun membershipIsRequiredAndOnlyHostCanOpenOrSetPolicy() {
+    fun membershipIsRequiredAndTheHostOnlyPresetRestrictsGuests() {
         val hostCommands = listOf(Command.Open(watchItem), Command.SetHostOnly(true))
         (controls + hostCommands).forEach { command ->
             assertEquals(Outcome.Rejected(RejectReason.NOT_PARTICIPANT), opened.apply("unknown", command, 300))
         }
-        hostCommands.forEach { command ->
-            assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), opened.copy(hostOnly = true).apply(guest.id, command, 300))
-        }
+        val locked = opened.copy(hostOnly = true)
+        assertEquals(Outcome.Rejected(RejectReason.HOST_ONLY), locked.apply(guest.id, Command.Open(watchItem), 300))
+        assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), locked.apply(guest.id, Command.SetHostOnly(true), 300))
         assertEquals(opened.copy(hostOnly = true, revision = 8), applied(opened, Command.SetHostOnly(true)))
     }
 
@@ -50,6 +50,121 @@ class SessionStateTest {
         val locked = opened.copy(hostOnly = true)
         // why: the buffering guest holds the play at the anchored position
         assertEquals(locked.copy(playing = true, stalled = true, atMillis = 300, revision = 8), applied(locked, Command.Play))
+    }
+
+    @Test
+    fun guestPermissionsForPlaybackAndItemChangesAreIndependent() {
+        val item = watchItem.copy(itemId = "next")
+        val playback = GuestPermissions(playback = true)
+        val changeItem = GuestPermissions(changeItem = true)
+        val locked = applied(opened, Command.SetHostOnly(true))
+        val canPlay = applied(locked, Command.SetGuestPermissions(guest.id, playback))
+        assertIs<Outcome.Applied>(canPlay.apply(guest.id, Command.Seek(450), 300))
+        assertEquals(Outcome.Rejected(RejectReason.PERMISSION_DENIED), canPlay.apply(guest.id, Command.Open(item), 300))
+
+        val canOpen = applied(canPlay, Command.SetGuestPermissions(guest.id, changeItem))
+        assertEquals(Outcome.Rejected(RejectReason.PERMISSION_DENIED), canOpen.apply(guest.id, Command.Seek(450), 300))
+        assertEquals(item, assertIs<Outcome.Applied>(canOpen.apply(guest.id, Command.Open(item), 300)).state.item)
+        assertEquals(
+            Outcome.Rejected(RejectReason.NOT_HOST),
+            canOpen.apply(guest.id, Command.SetGuestPermissions(host.id, playback), 300),
+        )
+        val reset = applied(canOpen, Command.SetHostOnly(true))
+        assertEquals(Outcome.Rejected(RejectReason.HOST_ONLY), reset.apply(guest.id, Command.Open(item), 300))
+    }
+
+    @Test
+    fun aGuestNeedsItemChangePermissionToTurnIntoAnotherChapter() {
+        val series = EntryRef("series", "Series")
+        val first = watchItem.copy(itemId = "chapter-1", entry = series)
+        val second = first.copy(itemId = "chapter-2")
+        val reading = opened.copy(item = first)
+        val next = Command.Page(ReaderPosition(0, 0), second)
+        val readInPlace = Command.Page(ReaderPosition(0, 10), first)
+        assertIs<Outcome.Applied>(reading.apply(guest.id, readInPlace, 300))
+        assertEquals(Outcome.Rejected(RejectReason.PERMISSION_DENIED), reading.apply(guest.id, next, 300))
+        val canChangeItem = applied(reading, Command.SetGuestPermissions(guest.id, GuestPermissions(changeItem = true)))
+        assertEquals(second, assertIs<Outcome.Applied>(canChangeItem.apply(guest.id, next, 300)).state.item)
+        assertEquals(Outcome.Rejected(RejectReason.PERMISSION_DENIED), canChangeItem.apply(guest.id, readInPlace, 300))
+    }
+
+    @Test
+    fun aGuestCannotChangePermissionsOrTransferTheHost() {
+        val other = WatchPeer("other", "Other")
+        val withOther = opened.joined(other, 300)
+        val commands = listOf(
+            Command.SetGuestPermissions(guest.id, GuestPermissions(playback = true, changeItem = true)),
+            Command.SetGuestPermissions(other.id, GuestPermissions(playback = true)),
+            Command.TransferHost(guest.id),
+            Command.TransferHost(other.id),
+        )
+        commands.forEach { command ->
+            assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), withOther.apply(guest.id, command, 300), command.toString())
+        }
+    }
+
+    @Test
+    fun transferringHostKeepsPlaybackAndGuestPermissionsAndMovesAuthority() {
+        val other = WatchPeer("other", "Other")
+        val withOther = opened.joined(other, 300)
+        val configured = applied(withOther, Command.SetGuestPermissions(other.id, GuestPermissions(addToQueue = true)))
+        val transferred = applied(configured, Command.TransferHost(guest.id))
+
+        assertEquals(guest.id, transferred.hostId)
+        assertEquals(host.id, transferred.creatorId)
+        assertEquals(configured.positionMillis, transferred.positionMillis)
+        assertEquals(configured.participants, transferred.participants)
+        assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), transferred.apply(host.id, Command.SetHostOnly(true), 300))
+        assertIs<Outcome.Applied>(transferred.apply(guest.id, Command.SetHostOnly(true), 300))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), transferred.apply(guest.id, Command.TransferHost("unknown"), 300))
+
+        val departed = transferred.left(guest.id, 400)
+        assertEquals(host.id, departed.hostId)
+        assertEquals(listOf(host.id, other.id), departed.participants.map { it.id })
+        assertEquals(transferred, transferred.left(host.id, 400))
+    }
+
+    @Test
+    fun aHostCanGrantOnlyPlaybackOrDeclineAControlRequest() {
+        val locked = applied(opened, Command.SetHostOnly(true))
+        assertTrue(locked.isHostOnlyPreset)
+        val grantedQueue = applied(locked, Command.SetGuestPermissions(guest.id, GuestPermissions(addToQueue = true)))
+        assertFalse(grantedQueue.isHostOnlyPreset)
+        val requested = assertIs<Outcome.Applied>(grantedQueue.apply(guest.id, Command.RequestControl, 300)).state
+        assertEquals(setOf(guest.id), requested.controlRequests)
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), requested.apply(guest.id, Command.RequestControl, 300))
+
+        val grant = Command.ResolveControlRequest(guest.id, ControlRequestResolution.GRANT_PLAYBACK)
+        assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), requested.apply(guest.id, grant, 300))
+        val approved = applied(requested, grant)
+        assertEquals(emptySet(), approved.controlRequests)
+        assertEquals(host.id, approved.hostId)
+        assertEquals(GuestPermissions(playback = true, addToQueue = true), approved.guestPermissions(guest.id))
+        assertFalse(approved.canChangeItem(guest.id))
+        assertTrue(approved.canChangeItem(host.id))
+        assertFalse(approved.canChangeItem("unknown"))
+        assertIs<Outcome.Applied>(approved.apply(guest.id, Command.Seek(500), 300))
+        assertEquals(Outcome.Rejected(RejectReason.PERMISSION_DENIED), approved.apply(guest.id, Command.Open(watchItem), 300))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), approved.apply(host.id, grant, 300))
+
+        val declined = applied(requested, Command.ResolveControlRequest(guest.id, ControlRequestResolution.DENY))
+        assertEquals(emptySet(), declined.controlRequests)
+        assertEquals(requested.participants, declined.participants)
+    }
+
+    @Test
+    fun aRequestEndsWhenItsGuestLeavesOrBecomesHost() {
+        val requested = assertIs<Outcome.Applied>(opened.apply(guest.id, Command.RequestControl, 300)).state
+        val transfer = Command.ResolveControlRequest(guest.id, ControlRequestResolution.TRANSFER_HOST)
+        val approved = applied(requested, transfer)
+        assertEquals(guest.id, approved.hostId)
+        assertEquals(emptySet(), approved.controlRequests)
+        assertEquals(approved.controlRequests, applied(requested, Command.TransferHost(guest.id)).controlRequests)
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), approved.apply(guest.id, Command.RequestControl, 300))
+
+        val departed = requested.left(guest.id, 400)
+        assertEquals(emptySet(), departed.controlRequests)
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), departed.apply(host.id, transfer, 400))
     }
 
     @Test
@@ -168,7 +283,10 @@ class SessionStateTest {
         val series = EntryRef("series", "Series")
         val first = watchItem.copy(itemId = "chapter-1", entry = series)
         val second = watchItem.copy(itemId = "chapter-2", entry = series)
-        val reading = opened.copy(item = first, reader = ReaderPosition(0, 30))
+        val reading = applied(
+            opened.copy(item = first, reader = ReaderPosition(0, 30)),
+            Command.SetGuestPermissions(guest.id, GuestPermissions(playback = true, changeItem = true)),
+        )
         val turned = assertIs<Outcome.Applied>(reading.apply(guest.id, Command.Page(ReaderPosition(0, 0), second), 300)).state
         assertEquals(second, turned.item)
         assertEquals(ReaderPosition(0, 0), turned.reader)
@@ -176,7 +294,8 @@ class SessionStateTest {
         val otherWork = watchItem.copy(itemId = "other", entry = EntryRef("elsewhere", "Elsewhere"))
         assertEquals(Outcome.Rejected(RejectReason.INVALID), reading.apply(guest.id, Command.Page(ReaderPosition(0, 0), otherWork), 300))
         assertEquals(Outcome.Rejected(RejectReason.INVALID), reading.apply(host.id, Command.Page(ReaderPosition(0, 0), watchItem.copy(itemId = "loose")), 300))
-        assertEquals(Outcome.Rejected(RejectReason.HOST_ONLY), reading.copy(hostOnly = true).apply(guest.id, Command.Page(ReaderPosition(0, 0), second), 300))
+        val locked = applied(reading, Command.SetHostOnly(true))
+        assertEquals(Outcome.Rejected(RejectReason.HOST_ONLY), locked.apply(guest.id, Command.Page(ReaderPosition(0, 0), second), 300))
         val samePage = assertIs<Outcome.Applied>(reading.apply(guest.id, Command.Page(ReaderPosition(0, 31), first), 300)).state
         assertEquals(reading.participants, samePage.participants)
     }

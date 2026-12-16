@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hostAllowed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import kotlinx.datetime.TimeZone
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -13,10 +15,10 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.protobuf.ProtoBuf
 import kotlinx.serialization.protobuf.ProtoNumber
-import java.io.IOException
-import java.time.Instant
-import java.time.ZoneId
-import java.util.zip.GZIPInputStream
+import okio.Buffer
+import okio.GzipSource
+import okio.IOException
+import okio.buffer
 import kotlin.math.roundToInt
 
 // why: the unpacked bytes are held whole next to the decoded tree, so the cap follows the heap
@@ -113,7 +115,7 @@ internal fun decodeMihonBackup(bytes: ByteArray, maxBytes: Int = MIHON_MAX_BYTES
     val size = (0..3).fold(0L) { acc, i -> acc or ((bytes[bytes.size - 4 + i].toLong() and 0xff) shl (8 * i)) }
     if (size > maxBytes) throw BackupRejected("Backup is too large")
     val raw = try {
-        GZIPInputStream(bytes.inputStream()).use { input ->
+        GzipSource(Buffer().write(bytes)).buffer().use { input ->
             val out = ByteArray(size.toInt())
             var filled = 0
             while (filled < out.size) {
@@ -121,7 +123,7 @@ internal fun decodeMihonBackup(bytes: ByteArray, maxBytes: Int = MIHON_MAX_BYTES
                 if (n < 0) break
                 filled += n
             }
-            if (filled != out.size || input.read() >= 0) throw BackupRejected("Backup is too large")
+            if (filled != out.size || !input.exhausted()) throw BackupRejected("Backup is too large")
             out
         }
     } catch (e: IOException) {
@@ -244,4 +246,4 @@ internal fun trackerScore(syncId: Int, score: Float): Int? {
 }
 
 /** The ISO date of a Mihon timestamp in [zone]; null for 0 or less. */
-internal fun trackerDate(millis: Long, zone: ZoneId): String? = if (millis <= 0) null else Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
+internal fun trackerDate(millis: Long, zone: TimeZone): String? = if (millis <= 0) null else localDateOf(millis, zone).toString()

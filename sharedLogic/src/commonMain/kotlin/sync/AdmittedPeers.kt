@@ -1,11 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -16,7 +15,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicInteger
+import okio.IOException
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.decrementAndFetch
 
 /** Whether a tunnel request is served; [Deny.reason] is the [Message.Bye] reason sent back. */
 internal sealed interface RelayDecision {
@@ -46,7 +47,10 @@ internal fun relayDecision(member: Boolean, relayOn: Boolean, relayAllowed: Bool
  * messages. It works on a [MessageChannel] that is already authenticated, so the service keeps the connection's lifecycle and this can run over a [Pipe].
  */
 internal class AdmittedPeers(
-    private val library: Library,
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val syncHost: SyncHost,
+    private val clock: () -> Long,
     store: SyncStore,
     private val selection: SyncSelection,
     private val records: PeerRecords,
@@ -57,21 +61,21 @@ internal class AdmittedPeers(
     /** Runs after a batch of a peer's changes is applied, with the tables it touched. */
     onApplied: suspend (Set<String>) -> Unit = {},
 ) {
-    private val dao get() = library.db.sync()
+    private val dao get() = db.sync()
     private val local = MutableStateFlow<RemotePlayback?>(null)
     private val paused = MutableStateFlow(0L)
 
     /** Bumped when a peer starts playing while this device does, so this device pauses (handoff). */
     val pauseRequests: StateFlow<Long> = paused.asStateFlow()
-    private val open = AtomicInteger()
+    private val open = AtomicInt(0)
     private val offer: Flow<Message.Offer> =
-        combine(library.pref(RelayOnPref), library.syncHost.relayAllowed, combine(library.pref(ProxyPref), library.pref(TunnelOnPref)) { proxy, tunnel -> proxy != null || tunnel }, library.db.extensions().observeInstalled(), port) { on, allowed, routed, exts, p ->
+        combine(prefs.pref(RelayOnPref), syncHost.relayAllowed, combine(prefs.pref(ProxyPref), prefs.pref(TunnelOnPref)) { proxy, tunnel -> proxy != null || tunnel }, db.extensions().observeInstalled(), port) { on, allowed, routed, exts, p ->
             Message.Offer(on && allowed && !routed, exts.map { it.id }.sorted(), p ?: 0)
         }.distinctUntilChanged()
 
     // why: off screen with nothing playing, the connection pings slowly and sends changes in batches (docs/sync.md)
-    private val idle: Flow<Boolean> = combine(library.syncHost.onScreen, local) { on, p -> !on && p?.playing != true }
-    private val session = SyncSession(store, dao, library.clock, local, offer, idle = idle, onApplied = onApplied)
+    private val idle: Flow<Boolean> = combine(syncHost.onScreen, local) { on, p -> !on && p?.playing != true }
+    private val session = SyncSession(store, dao, clock, local, offer, idle = idle, onApplied = onApplied)
 
     /** What this device plays now; null when nothing does. Sent to every admitted peer. */
     fun publish(p: RemotePlayback?) {
@@ -113,12 +117,12 @@ internal class AdmittedPeers(
     suspend fun serveTunnel(peerId: String, request: Message.Tunnel, channel: MessageChannel, admit: () -> Unit, bridge: suspend (Upstream) -> Unit) {
         val member = dao.device(peerId) != null
         if (member) admit()
-        val on = library.prefValue(RelayOnPref)
-        val allowed = library.syncHost.relayAllowed.value
-        val proxySet = library.prefValue(ProxyPref) != null || library.prefValue(TunnelOnPref)
+        val on = prefs.prefValue(RelayOnPref)
+        val allowed = syncHost.relayAllowed.value
+        val proxySet = prefs.prefValue(ProxyPref) != null || prefs.prefValue(TunnelOnPref)
         // why: the slot is taken only if the rules still allow it at that moment, so two requests cannot both take the last one
         while (true) {
-            val n = open.get()
+            val n = open.load()
             when (val d = relayDecision(member, on, allowed, proxySet, n)) {
                 is RelayDecision.Deny -> return channel.send(Message.Bye(d.reason))
                 RelayDecision.Allow -> if (open.compareAndSet(n, n + 1)) break
@@ -131,16 +135,16 @@ internal class AdmittedPeers(
                     tunnelDial(request.host, request.port)
                 } catch (e: TunnelException) {
                     null.also { channel.send(Message.Bye(e.reason)) }
-                } catch (ignored: java.io.IOException) {
+                } catch (ignored: IOException) {
                     null.also { channel.send(Message.Bye(BYE_UNREACHABLE)) }
                 }
             } ?: return
-            up.socket.use {
+            up.use {
                 channel.send(Message.TunnelOpen)
                 bridge(up)
             }
         } finally {
-            open.decrementAndGet()
+            open.decrementAndFetch()
             records.tunnelClosed(peerId)
         }
     }

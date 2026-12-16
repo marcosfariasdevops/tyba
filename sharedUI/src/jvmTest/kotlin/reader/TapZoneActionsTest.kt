@@ -9,7 +9,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -19,7 +19,7 @@ class TapZoneActionsTest {
     private var bars = 0
 
     private fun androidx.compose.ui.test.ComposeUiTest.page() {
-        setContent { TestHost(testLibrary()) { Box(Modifier.fillMaxSize().tapZoneActions({ turns += it }, { bars++ }).testTag("page")) } }
+        setContent { TestHost(testGraph()) { Box(Modifier.fillMaxSize().tapZoneActions({ turns += it }, { bars++ }).testTag("page")) } }
         waitForIdle()
     }
 

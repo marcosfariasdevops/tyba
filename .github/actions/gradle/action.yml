@@ -5,6 +5,12 @@ inputs:
   cache:
     description: "'false' builds without the Gradle and Android SDK caches, as the release does"
     default: 'true'
+  android-sdk:
+    description: "'false' installs no Android SDK and leaves the one the runner image carries (the desktop packages compile no Android code)"
+    default: 'true'
+  fallback-job:
+    description: "A job whose Gradle home and build cache to restore when this job has none of its own: a job no push runs (ci.yml's compile) never saves a home"
+    default: ''
   encryption-key:
     description: The GRADLE_ENCRYPTION_KEY secret, so a configuration cache entry one run saves is readable by the next; empty keeps none
     default: ''
@@ -12,27 +18,68 @@ inputs:
 runs:
   using: composite
   steps:
+    # why: Temurin ships a .zip for Windows and a .tar.gz elsewhere, and setup-java unpacks by the file's extension
     - name: jdk
-      shell: sh
-      run: sh scripts/ci/jdk.sh "$RUNNER_TEMP/jdk.tar.gz"
+      shell: bash
+      run: |
+        file="$RUNNER_TEMP/jdk.tar.gz"
+        [ "$RUNNER_OS" = Windows ] && file="$RUNNER_TEMP/jdk.zip"
+        echo "JDK_FILE=$file" >> "$GITHUB_ENV"
+        sh scripts/ci/jdk.sh "$file"
     # why: the major only names the tool cache entry; the archive is the exact build scripts/ci/jdk.sh fetched
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: jdkfile
-        jdk-file: ${{ runner.temp }}/jdk.tar.gz
+        jdk-file: ${{ env.JDK_FILE }}
         java-version: '25'
-    # why: with an empty cache a job fetches every dependency, and Maven Central answers bursts with 429; Gradle's own 3 tries at
-    # 125 ms apart give up too soon. In the job's Gradle home, so the repository's builds keep the defaults
-    # why: #535, the Kotlin daemon's 1536 MB (sized for the 12 GB dev machine) ran out of heap compiling sharedUI and sharedLogic's
+    # why: Maven Central can throttle downloads on a cache miss with HTTP 429. Gradle retries this with exponential backoff
+    # and defaults to 3 total attempts. Set 8 attempts with a 2 s initial delay in the CI Gradle user home.
+    # why: #535, a Kotlin daemon of 1536 MB ran out of heap compiling sharedUI and sharedLogic's
     # tests in full-module runs; the runner has 16 GB for this one job. The Gradle home's value overrides gradle.properties. No periodic GC
     # or heap-free ratios: they hand an idle daemon's heap back to the dev machine, and the runner ends with the job
     - name: ci-properties
-      shell: sh
+      shell: bash
       run: |
         mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}"
-        printf '%s\n' systemProp.org.gradle.internal.repository.max.retries=8 systemProp.org.gradle.internal.repository.initial.backoff=2000 \
+        printf '%s\n' systemProp.org.gradle.internal.repository.max.tentatives=8 systemProp.org.gradle.internal.repository.initial.backoff=2000 \
           'kotlin.daemon.jvmargs=-Xmx4g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' \
           >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+    # why: #803, Maven Central answered the runners' downloads with HTTP 429 (7 of the last 25 failed runs). Google's mirror of it serves
+    # the same artifacts without that throttle, so an init script in the Gradle user home (it reaches every build, build-logic's included,
+    # and no file in the tree changes) puts it first in both the plugin and the dependency repositories of every settings file. The
+    # content filter keeps the groups only Google's Maven serves (androidx, com.android, com.google.android, firebase, gms, testing.platform)
+    # off it, so those cost no request there; the other com.google groups (Guava, KSP, ZXing, protobuf, gson) live on Central, so they go
+    # through the mirror too, and
+    # Central stays behind it as the fallback for what the mirror lacks. The tree has no gradle/verification-metadata.xml, so no checksum
+    # is verified against the mirror; its files are the ones Central serves, over HTTPS. Part of the cache key (this file is in it)
+    - name: maven-central-mirror
+      shell: sh
+      run: |
+        mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+        cat > "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/maven-central-mirror.init.gradle" <<'EOF'
+        def addMirror = { repositories ->
+          def mirror = repositories.maven {
+            name = 'mavenCentralMirror'
+            url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+            content {
+              excludeGroupByRegex('androidx.*')
+              excludeGroupByRegex('com\\.android.*')
+              excludeGroupByRegex('com\\.google\\.(android|firebase|gms|testing\\.platform).*')
+            }
+          }
+          repositories.remove(mirror)
+          repositories.add(0, mirror)
+        }
+        // settingsEvaluated, not beforeSettings: a settings file with no pluginManagement repositories (build-logic's) gets Gradle's
+        // default, the plugin portal, which a repository added earlier would replace; here it is declared before the mirror goes in front
+        settingsEvaluated { settings ->
+          if (settings.pluginManagement.repositories.isEmpty()) {
+            settings.pluginManagement.repositories.gradlePluginPortal()
+          }
+          addMirror(settings.pluginManagement.repositories)
+          addMirror(settings.dependencyResolutionManagement.repositories)
+        }
+        EOF
     # why: setup-gradle's default cache provider is proprietary (#559, ADR 0016), so it only installs Gradle here and the caches below
     # are actions/cache's (MIT). basic names the MIT provider, and cache-disabled keeps it from saving one entry all three jobs race for
     - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -44,8 +91,18 @@ runs:
     # saves the grown one. The accessors are here because a configuration cache entry points at them and is discarded without them
     # (#554); the old ones a restored entry carries go in Gradle's cleanup of what has not been used for 7 days. This file is in the key
     # so a change to the paths saves a new entry instead of hitting one that lacks them
+    # why: every job restores the Gradle home, but only a push to dev or master saves it (../gradle-save, #771): at about 1 GB per job a pull
+    # request's entries pushed the repository past its 10 GB, and GitHub's least-recently-used eviction then left dev cold, so every job fetched
+    # from Maven Central at once and met HTTP 429. A pull request restores dev's entry (its base's caches are readable)
+    # why: the key is computed once, here, and the restore and ../gradle-save both read it from the environment, so they cannot drift
     - if: ${{ inputs.cache == 'true' }}
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      shell: bash
+      env:
+        KEY: gradle-home-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', '.github/actions/gradle/action.yml') }}
+      run: echo "GRADLE_HOME_KEY=$KEY" >> "$GITHUB_ENV"
+    - if: ${{ inputs.cache == 'true' }}
+      id: home
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.gradle/caches/modules-2
@@ -55,8 +112,15 @@ runs:
           ~/.gradle/caches/*/kotlin-dsl
           ~/.gradle/caches/*/dependencies-accessors
           ~/.gradle/wrapper/dists
-        key: gradle-home-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', '.github/actions/gradle/action.yml') }}
-        restore-keys: gradle-home-${{ github.job }}-
+        key: ${{ env.GRADLE_HOME_KEY }}
+        restore-keys: |
+          gradle-home-${{ github.job }}-
+          ${{ inputs.fallback-job != '' && format('gradle-home-{0}-', inputs.fallback-job) || '' }}
+    - if: ${{ inputs.cache == 'true' }}
+      shell: bash
+      env:
+        HIT: ${{ steps.home.outputs.cache-hit }}
+      run: echo "GRADLE_HOME_HIT=$HIT" >> "$GITHUB_ENV"
     # why: what changes with every commit, written by every run (#544): the build cache, the configuration cache, and build-logic's
     # outputs and execution history, without which the first call finds ':build-logic:convention:processResources' changed and
     # configures anyway (ADR 0016, #554). A pull request's entries are scoped to it, so its next push restores its own last build and
@@ -64,30 +128,53 @@ runs:
     - if: ${{ inputs.cache == 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
+        path: ~/.gradle/caches/build-cache-1
+        key: gradle-build-${{ github.job }}-${{ github.sha }}
+        restore-keys: |
+          gradle-build-${{ github.job }}-
+          ${{ inputs.fallback-job != '' && format('gradle-build-{0}-', inputs.fallback-job) || '' }}
+    # why: a configuration cache entry holds serialised task state (Detekt's patternSet, the test actions) of the convention plugins' classes.
+    # Restored from an earlier push of a pull request that changed build-logic, it failed to load ("Could not load the value of field
+    # `patternSet` of task ...detekt..." at configuration, #788) while Gradle's own input check passed on the restored outputs. So it is
+    # keyed by the build scripts and build-logic sources too, and a restore-key only matches the same ones: a build-logic change configures
+    # from scratch, a change elsewhere reuses the entry
+    - if: ${{ inputs.cache == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
         path: |
-          ~/.gradle/caches/build-cache-1
           .gradle/configuration-cache
           build-logic/convention/build
           build-logic/.gradle/*/executionHistory
-        key: gradle-build-${{ github.job }}-${{ github.sha }}
-        restore-keys: gradle-build-${{ github.job }}-
+        key: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml') }}-${{ github.sha }}
+        restore-keys: gradle-config-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'build-logic/**/*.kt', '.github/actions/gradle/action.yml') }}-
+    # why: #789, a configuration cache entry points at the plugin jars of the Gradle home it was stored with. With no Gradle home
+    # restored (an entry GitHub evicted), the restored entry failed the build at configuration ("Class
+    # 'org.jetbrains.kotlin.gradle.plugin.internal.CustomPropertiesFileValueSource' not found in class loader" of build-logic), so the
+    # job never saved a new home and failed on every run. The same holds for a Gradle home a restore-key matched (cache-hit false): a
+    # pull request that changes a build script compiles it into its Gradle home, which only a push to dev saves, so its next push
+    # restored the configuration cache entry without the compiled scripts ("Class 'GenerateTrackerClientIds' not found in class loader
+    # ... project-sharedUI(export)", #723). The home key hashes the same build files as the entry's, so only an exact home hit keeps it
+    - if: ${{ inputs.cache == 'true' && steps.home.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: rm -rf .gradle/configuration-cache
     # why: configuration-time values can hold secrets, so Gradle encrypts the configuration cache with this key (ADR 0016); empty
     # leaves Gradle its own key per Gradle home, which a new runner does not have
     - name: encryption-key
       if: ${{ inputs.encryption-key != '' }}
-      shell: sh
+      shell: bash
       env:
         KEY: ${{ inputs.encryption-key }}
       run: echo "GRADLE_ENCRYPTION_KEY=$KEY" >> "$GITHUB_ENV"
     # why: the job's own SDK, the pinned one scripts/ci/android-sdk.sh installs, rather than whatever the runner image carries
-    - if: ${{ inputs.cache == 'true' }}
+    - if: ${{ inputs.cache == 'true' && inputs.android-sdk == 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/android-sdk
         key: android-sdk-${{ hashFiles('scripts/ci/android-sdk.sh') }}
     # why: AGP fails when ANDROID_HOME and ANDROID_SDK_ROOT (which the runner image sets) name different SDKs
     - name: android-sdk
-      shell: sh
+      if: ${{ inputs.android-sdk == 'true' }}
+      shell: bash
       run: |
         echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
         echo "ANDROID_SDK_ROOT=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"

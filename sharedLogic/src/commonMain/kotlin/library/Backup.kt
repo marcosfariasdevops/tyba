@@ -1,14 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import androidx.room.deferredTransaction
-import androidx.room.useReaderConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.format
+import kotlinx.datetime.format.char
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -17,19 +18,21 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToJsonElement
-import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import java.io.ByteArrayOutputStream
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
+import kotlinx.serialization.json.okio.decodeFromBufferedSource
+import kotlinx.serialization.json.okio.encodeToBufferedSink
+import okio.Buffer
+import okio.ForwardingSink
+import okio.ForwardingSource
+import okio.GzipSink
+import okio.GzipSource
+import okio.IOException
+import okio.Sink
+import okio.Source
+import okio.buffer
+import kotlin.time.Instant
 
 /** ... 4: sections (ADR 0008), and Secrets in an encrypted file (ADR 0008). 5: one entry per Backup table (ADR 0008); older files are not read. */
 public const val BACKUP_VERSION: Int = 5
@@ -399,8 +402,8 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
 
 /** A table of the file with its decoded value. */
 internal class Present<W>(val table: BackupTable<W>, val value: W) {
-    suspend fun restore(lib: Library, replace: Boolean, run: RestoreRun) = table.restore(lib, value, replace, run)
-    suspend fun afterCommit(lib: Library, replace: Boolean, run: RestoreRun) = table.afterCommit(lib, value, replace, run)
+    suspend fun restore(lib: BackupStores, replace: Boolean, run: RestoreRun) = table.restore(lib, value, replace, run)
+    suspend fun afterCommit(lib: BackupStores, replace: Boolean, run: RestoreRun) = table.afterCommit(lib, value, replace, run)
 }
 
 /** A read [backup] with every table the reader knows decoded, in [BackupTables.all] order. */
@@ -541,53 +544,23 @@ private val json = Json {
     encodeDefaults = true
 }
 
-/**
- * The [sections] of the library as a gzip backup (ADR 0008), encrypted with [password] when one is given (ADR 0008). Secrets need a password.
- * Throws [BackupRejected] when it is larger than a restore accepts (512 MB of JSON).
- */
-public suspend fun Library.exportBackup(sections: Set<BackupSection> = DEFAULT_BACKUP_SECTIONS, password: String? = null): ByteArray = exportBackup(sections, password, DEFAULT_KDF)
-
-internal suspend fun Library.exportBackup(sections: Set<BackupSection>, password: String?, kdf: KdfParams): ByteArray {
-    require(password == null || password.length >= BACKUP_PASSWORD_MIN) { "a backup password has at least $BACKUP_PASSWORD_MIN characters" }
-    require(BackupSection.SECRETS !in sections || password != null) { "secrets go only in an encrypted backup" }
-    val gzip = encodeBackup(readBackup(sections))
-    return if (password == null) gzip else withContext(defaultDispatcher) { encryptBackup(gzip, password, kdf) }
-}
-
-// why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
-private suspend fun Library.readBackup(sections: Set<BackupSection>): Backup = db.useReaderConnection { tx ->
-    tx.deferredTransaction {
-        val run = ExportRun()
-        Backup(BACKUP_VERSION, clock(), sections, BackupTables.all.filter { it.section in sections }.associate { it.name to it.exported(this@readBackup, run) })
-    }
-}
-
-private suspend fun <W> BackupTable<W>.exported(lib: Library, run: ExportRun): JsonElement = json.encodeToJsonElement(serializer, export(lib, run))
+internal suspend fun <W> BackupTable<W>.exported(lib: BackupStores, run: ExportRun): JsonElement = json.encodeToJsonElement(serializer, export(lib, run))
 
 @OptIn(ExperimentalSerializationApi::class)
 internal fun encodeBackup(backup: Backup, maxBytes: Int = MAX_BACKUP_BYTES): ByteArray {
-    val out = ByteArrayOutputStream()
-    GZIPOutputStream(out).use { gzip -> json.encodeToStream(Backup.serializer(), backup, LimitedStream(gzip, maxBytes)) }
-    return out.toByteArray()
+    val out = Buffer()
+    LimitedSink(GzipSink(out), maxBytes).buffer().use { json.encodeToBufferedSink(Backup.serializer(), backup, it) }
+    return out.readByteArray()
 }
 
 // why: the JSON streams into gzip, so a big library never sits in memory as one string; the cap still refuses what a restore would
-private class LimitedStream(private val target: java.io.OutputStream, private val maxBytes: Int) : java.io.OutputStream() {
+private class LimitedSink(delegate: Sink, private val maxBytes: Int) : ForwardingSink(delegate) {
     private var written = 0L
 
-    override fun write(b: Int) {
-        count(1)
-        target.write(b)
-    }
-
-    override fun write(b: ByteArray, off: Int, len: Int) {
-        count(len)
-        target.write(b, off, len)
-    }
-
-    private fun count(n: Int) {
-        written += n
+    override fun write(source: Buffer, byteCount: Long) {
+        written += byteCount
         if (written > maxBytes) throw BackupRejected("Backup is too large")
+        super.write(source, byteCount)
     }
 }
 
@@ -595,24 +568,16 @@ private class LimitedStream(private val target: java.io.OutputStream, private va
 internal val backupDecodeCap: Int = minOf(MAX_BACKUP_BYTES.toLong(), Runtime.getRuntime().maxMemory() / 4).toInt()
 
 // why: the inflated JSON is counted as it streams, so a bomb is refused at the cap without ever being held whole
-private class CappedInputStream(private val source: java.io.InputStream, private val maxBytes: Int) : java.io.InputStream() {
-    private var read = 0L
+private class CappedSource(delegate: Source, private val maxBytes: Int) : ForwardingSource(delegate) {
+    private var total = 0L
 
-    override fun read(): Int {
-        val b = source.read()
-        if (b >= 0) count(1)
-        return b
-    }
-
-    override fun read(b: ByteArray, off: Int, len: Int): Int {
-        val n = source.read(b, off, len)
-        if (n > 0) count(n)
+    override fun read(sink: Buffer, byteCount: Long): Long {
+        val n = super.read(sink, byteCount)
+        if (n > 0) {
+            total += n
+            if (total > maxBytes) throw BackupRejected("Backup is too large")
+        }
         return n
-    }
-
-    private fun count(n: Int) {
-        read += n
-        if (read > maxBytes) throw BackupRejected("Backup is too large")
     }
 }
 
@@ -623,12 +588,12 @@ internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = 
     if (encrypted && password == null) throw BackupRejected("This backup is encrypted; enter its password")
     val gzip = if (encrypted) decryptBackup(bytes, checkNotNull(password)) else bytes
     val root = try {
-        GZIPInputStream(gzip.inputStream()).buffered().use { input ->
-            json.decodeFromStream<JsonElement>(CappedInputStream(input, maxBytes)).jsonObject
+        CappedSource(GzipSource(Buffer().write(gzip)), maxBytes).buffer().use { input ->
+            json.decodeFromBufferedSource<JsonElement>(input).jsonObject
         }
     } catch (e: BackupRejected) {
         throw e
-    } catch (e: java.io.IOException) {
+    } catch (e: IOException) {
         throw BackupRejected("Not a gzip backup file", e)
     } catch (e: SerializationException) {
         throw BackupRejected("Unreadable backup: ${e.message}", e)
@@ -666,51 +631,25 @@ internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = 
 
 private fun <W> BackupTable<W>.presentFrom(element: JsonElement): Present<W> = Present(this, json.decodeFromJsonElement(serializer, element))
 
-private val fileStamp = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")
+private val fileStamp = LocalDateTime.Format {
+    year()
+    char('-')
+    monthNumber()
+    char('-')
+    day()
+    char('-')
+    hour()
+    minute()
+}
 
-public fun backupFileName(nowMillis: Long): String = "tyba-backup-${fileStamp.format(Instant.ofEpochMilli(nowMillis).atOffset(ZoneOffset.UTC))}Z.json.gz"
+public fun backupFileName(nowMillis: Long): String = "tyba-backup-${Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(TimeZone.UTC).format(fileStamp)}Z.json.gz"
 
 private val autoBackupName = Regex("""tyba-backup-(\d{4}-\d{2}-\d{2}-\d{4})(Z?)\.json\.gz""")
 
 /** The files of [names] that [backupFileName] could have written and are older than the newest [keep]. */
-internal fun backupsToPrune(names: List<String>, keep: Int, zone: ZoneId = ZoneId.systemDefault()): List<String> = // why: old names are local time and new ones UTC, so each is read as an instant before the newest are picked
+internal fun backupsToPrune(names: List<String>, keep: Int, zone: TimeZone = TimeZone.currentSystemDefault()): List<String> = // why: old names are local time and new ones UTC, so each is read as an instant before the newest are picked
     names.mapNotNull { name ->
         val m = autoBackupName.matchEntire(name) ?: return@mapNotNull null
         val stamp = LocalDateTime.parse(m.groupValues[1], fileStamp)
-        name to (if (m.groupValues[2] == "Z") stamp.toInstant(ZoneOffset.UTC) else stamp.atZone(zone).toInstant())
+        name to (if (m.groupValues[2] == "Z") stamp.toInstant(TimeZone.UTC) else stamp.toInstant(zone))
     }.sortedWith(compareByDescending<Pair<String, Instant>> { it.second }.thenByDescending { it.first }).drop(keep).map { it.first }
-
-/**
- * Writes a backup of the auto-backup sections into [folder] when one is set and the interval has passed, then deletes the copies beyond
- * [AutoBackupKeepPref]. Returns whether it wrote. A failed attempt is logged and waits one interval; it leaves the last-backup time and every old copy alone; a failed prune does not undo the backup.
- */
-public suspend fun Library.autoBackupIfDue(folder: AutoBackupFolder): Boolean {
-    if (prefValue(AutoBackupFolderPref) == null) return false
-    val interval = prefValue(AutoBackupIntervalPref).millis
-    val recent = listOf(AutoBackupLastPref, AutoBackupTriedPref).mapNotNull { prefValue(it)?.toLongOrNull() }.maxOrNull()
-    if (recent != null && clock() - recent < interval) return false
-    try {
-        folder.write(backupFileName(clock()), exportBackup(prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: the failure is reported, never fatal here; CancellationException is rethrown above
-        set(AutoBackupTriedPref, clock().toString())
-        CrashReports.error("autobackup", e)
-        throw e
-    }
-    set(AutoBackupLastPref, clock().toString())
-    // why: pruning comes after the write so a failed write never costs an old copy
-    try {
-        backupsToPrune(folder.list(), prefValue(AutoBackupKeepPref)).forEach { name ->
-            try {
-                folder.delete(name)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {}
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {}
-    return true
-}

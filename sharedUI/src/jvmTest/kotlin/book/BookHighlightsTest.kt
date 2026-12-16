@@ -18,20 +18,17 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookHighlightsOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -52,15 +49,15 @@ class BookHighlightsTest {
     private fun item(hash: String) = PlayItem(LOCAL_SOURCE, hash, ContentType.BOOK, "Row title", "u")
 
     /** Opens the book with the chrome hidden, so no bar covers the text the tests press on. */
-    private fun SkikoComposeUiTest.openBook(library: Library, hash: String, ready: String, vararg chapters: Pair<String, String>): PlayItem {
-        library.localBookFile(hash).writeBytes(testEpub(chapters = chapters.toList()))
-        runBlocking { library.set(TapZonesSeenPref, true) }
+    private fun SkikoComposeUiTest.openBook(graph: TestGraph, hash: String, ready: String, vararg chapters: Pair<String, String>): PlayItem {
+        graph.localBooks.file(hash).toFile().writeBytes(testEpub(chapters = chapters.toList()))
+        runBlocking { graph.prefs.set(TapZonesSeenPref, true) }
         val book = item(hash)
         lateinit var ui: PlayerUi
         setContent {
-            TestHost(library) {
-                ui = LocalPlayerUi.current
-                CompositionLocalProvider(LocalBookMeasureDispatcher provides UnconfinedTestDispatcher()) { BookReaderScreen(ui) }
+            PlayerTestHost(graph) { player ->
+                ui = player
+                CompositionLocalProvider(LocalBookMeasureDispatcher provides UnconfinedTestDispatcher()) { BookReaderScreen(ui, WatchControls.None) }
             }
         }
         waitForIdle()
@@ -92,39 +89,39 @@ class BookHighlightsTest {
         waitForIdle()
     }
 
-    private fun SkikoComposeUiTest.stored(library: Library, book: PlayItem, expected: Int): List<BookHighlight> {
+    private fun SkikoComposeUiTest.stored(graph: TestGraph, book: PlayItem, expected: Int): List<BookHighlight> {
         // why: the write runs on the library's own IO scope, so the row lands after the test clock has idled
-        waitUntil(timeoutMillis = 10_000) { runBlocking { library.bookHighlightsOf(book).first() }.size == expected }
-        return runBlocking { library.bookHighlightsOf(book).first() }
+        waitUntil(timeoutMillis = 10_000) { runBlocking { graph.bookmarkRepository.highlightsOf(book).first() }.size == expected }
+        return runBlocking { graph.bookmarkRepository.highlightsOf(book).first() }
     }
 
     @Test fun aHighlightAddedFromTheSelectionActionsIsStoredEvenThoughTheActionsLeaveTheScreen() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        val book = openBook(library, "hl1", "P001", "c1.xhtml" to paragraphs(20))
+        val graph = testGraph()
+        val book = openBook(graph, "hl1", "P001", "c1.xhtml" to paragraphs(20))
         act("P001", SELECT)
         saveWith("Yellow")
-        val rows = stored(library, book, 1)
+        val rows = stored(graph, book, 1)
         assertEquals(BookHighlightColor.YELLOW, rows.single().color)
         assertTrue(rows.single().quote.startsWith("P001"))
     }
 
     @Test fun tappingASavedHighlightRecolorsItAndThenRemovesIt() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        val book = openBook(library, "hl2", "P001", "c1.xhtml" to paragraphs(20))
-        runBlocking { library.addBookHighlight(book, 0, 20, "P001 lorem ipsum dol", BookHighlightColor.YELLOW) }
+        val graph = testGraph()
+        val book = openBook(graph, "hl2", "P001", "c1.xhtml" to paragraphs(20))
+        runBlocking { graph.bookmarkRepository.addHighlight(book, 0, 20, "P001 lorem ipsum dol", BookHighlightColor.YELLOW) }
         onRoot().performMouseInput { click(pointIn("P001")) }
         waitForIdle()
         saveWith("Green", menu = "Change color")
-        waitUntil(timeoutMillis = 10_000) { runBlocking { library.bookHighlightsOf(book).first() }.singleOrNull()?.color == BookHighlightColor.GREEN }
+        waitUntil(timeoutMillis = 10_000) { runBlocking { graph.bookmarkRepository.highlightsOf(book).first() }.singleOrNull()?.color == BookHighlightColor.GREEN }
         onRoot().performMouseInput { click(pointIn("P001")) }
         waitForIdle()
         onNodeWithText("Remove highlight").performClick()
-        stored(library, book, 0)
+        stored(graph, book, 0)
     }
 
     @Test fun aMouseDragIntoALaterParagraphSelectsTheTextUnderThePointer() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
-        val book = openBook(library, "hl3", "P001", "c1.xhtml" to paragraphs(20))
+        val graph = testGraph()
+        val book = openBook(graph, "hl3", "P001", "c1.xhtml" to paragraphs(20))
         val from = pointIn("P001")
         val to = pointIn("P003", dx = 120f)
         onRoot().performMouseInput {
@@ -136,27 +133,27 @@ class BookHighlightsTest {
         }
         waitForIdle()
         saveWith("Blue")
-        val quote = stored(library, book, 1).single().quote
+        val quote = stored(graph, book, 1).single().quote
         assertTrue(quote.startsWith("P001") && "P002" in quote && "P003" in quote, "the range runs from the first paragraph into the third: $quote")
     }
 
     @Test fun aParagraphSplitOverPagesOffersOnlyTheTextOfThePageAndExtendsOnlyWithAnAnchor() = runDesktopComposeUiTest(400, 300) {
-        val library = testLibrary()
+        val graph = testGraph()
         val words = (1..300).joinToString(" ") { "w${it.toString().padStart(3, '0')}" }
-        val book = openBook(library, "hl4", "w001", "c1.xhtml" to "<p>$words</p>")
+        val book = openBook(graph, "hl4", "w001", "c1.xhtml" to "<p>$words</p>")
         assertEquals(listOf(SELECT), labelsOf("w001"), "extending needs an anchor first")
         act("w001", SELECT)
         assertEquals(listOf(SELECT, EXTEND), labelsOf("w001"))
         saveWith("Pink")
-        val row = stored(library, book, 1).single()
+        val row = stored(graph, book, 1).single()
         assertTrue("w300" !in row.quote, "the other page's text is not in the selection: ${row.quote}")
         assertTrue(row.endOffset < words.length, "the range ends where the page ends")
     }
 
     @Test fun aTapOnALinkStillFollowsItButWithASelectionItExtendsTheSelectionInstead() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
+        val graph = testGraph()
         val book = openBook(
-            library,
+            graph,
             "hl5",
             "go on",
             "c1.xhtml" to "<p><a href=\"c2.xhtml\">go on please</a></p><p>Beta paragraph here</p>",
@@ -167,13 +164,13 @@ class BookHighlightsTest {
         waitForIdle()
         assertTrue(onAllNodesWithText("Second chapter text", substring = true).fetchSemanticsNodes().isEmpty(), "the tap extended the selection, not the link")
         saveWith("Yellow")
-        assertEquals(0, stored(library, book, 1).single().startOffset)
+        assertEquals(0, stored(graph, book, 1).single().startOffset)
     }
 
     @Test fun aTapOnALinkWithoutASelectionFollowsIt() = runDesktopComposeUiTest(400, 800) {
-        val library = testLibrary()
+        val graph = testGraph()
         openBook(
-            library,
+            graph,
             "hl6",
             "go on",
             "c1.xhtml" to "<p><a href=\"c2.xhtml\">go on please</a></p>",

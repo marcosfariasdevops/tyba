@@ -5,8 +5,8 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 ## How to run
 
 - Desktop: `sh scripts/package/flatpak.sh`.
-- Android: `ANDROID_HOME=${ANDROID_HOME:-$HOME/.local/opt/android-sdk} ./gradlew :androidApp:installDebug`.
-- Media: a PeerTube repo from `tyba-extensions` for extension items; an RSS podcast feed for MP3; these public test streams, reached through a dev extension or a local fixture:
+- Android: `tyba-gradle :androidApp:installDebug`.
+- Media: the PeerTube extension from `tyba-official-extensions` for extension items; an RSS podcast feed for MP3; these public test streams, reached through a dev extension or a local fixture:
   - separate A/V (GPAC): video `https://download.tsi.telecom-paristech.fr/gpac/DASH_CONFORMANCE/TelecomParisTech/mp4-onDemand/mp4-onDemand-h264bl_hd.mp4`, audio `.../mp4-onDemand-aaclc_high.mp4` in the same folder;
   - DASH (Akamai): `https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd`;
   - live HLS (Unified Streaming): `https://demo.unified-streaming.com/k8s/live/stable/scte35.isml/.m3u8`.
@@ -33,11 +33,11 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 | Audio language in the options menu (2+ tracks), labels from the source | [ ] | [ ] |
 | Captions: Auto-translate list; the language carries to the next video | [ ] | [ ] |
 | Settings › Watching & listening › Subtitles › Preferred language: on (own or translated) for videos in another language, off for videos in it | [ ] | [ ] |
-| Bar (docs/player.md): edge-to-edge gradient top and bottom scrims with M3 Expressive controls (morphing filled Play/Pause, tonal skips and chapter chip); SeekBar flanked by current time and clickable duration / `-remaining · Ends at HH:MM` toggle; 3-zone row on medium/expanded (volume + chapter pill left, centered transport with ±10 s on expanded, right aspect/pickers/panel/PiP/fullscreen); compact bottom bar + center transport overlay with ±10 s under 600 dp with lock, captions and options in the top bar; fullscreen/theater adaptive M3 side sheet (`>= 600 dp`) or `ModalBottomSheet` (`< 600 dp`) with `ConnectedTabs` for Options, Subtitles (with size/background/delay), Chapters and Queue; lock controls, hold-to-speed, pinch-to-zoom, aspect ratio (`Fit`/`Fill`/`Stretch`), volume boost up to 200 %, A–B loop, and expressive speed slider | [ ] | [ ] |
-| Details: Like and Dislike connected with counts; Save opens Watch later and Save to playlist…; Download is an icon under 480 dp; the ⋮ opens the item menu; views, date and category sit under the channel's name; the arrow at the channel row's right end (with its tooltip) shows the description under that row (docs/player.md) | [ ] | [ ] |
+| Bar and controls as [docs/player.md](player.md#controls) describes them: scrims, seek bar, the three layouts by width, the side or bottom sheet in fullscreen and theater, lock, hold-to-speed, pinch zoom, aspect, volume boost, A–B loop and speed slider all work and look right | [ ] | [ ] |
+| Details under the video as [docs/player.md](player.md#video-page) describes them: the action row (vote toggles, Save, Download split button, overflow) fits at narrow and wide widths, and the description opens from the channel row | [ ] | [ ] |
 | Subtitles on/off (and `c`) | [ ] | [ ] |
 | Chapters on the seek bar and in the Chapters tab | [ ] | [ ] |
-| Seek bar frame preview (docs/player.md): hover (desktop) or drag (Android) over the buffered part shows a small frame above the time label within ~200 ms, for progressive, HLS and DASH sources; past the buffered part, the label only; no frame on live | [ ] | [ ] |
+| Seek bar frame preview ([docs/player.md](player.md#seek-bar-frames)): hover (desktop) or drag (Android) over the buffered part shows a frame within ~200 ms for progressive, HLS and DASH; none on live | [ ] | [ ] |
 | Side panel tabs: hidden when empty; Queue by default when the queue has items, else Up next | [ ] | [ ] |
 | Up next: tap plays the suggestion; nothing autoplays at the end | [ ] | [ ] |
 | Like / Dislike exclude each other; Disliked playlist in Library | [ ] | [ ] |
@@ -58,8 +58,8 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 | PiP button (video only): desktop shrinks to an always-on-top corner player (about 20% of the screen wide, video aspect, bottom right), controls and seek bar on mouse move or while paused, drag moves it, double-click or the back button restores the old size and position, color correction still applies; Android enters system PiP | [ ] | [ ] |
 | Audio-only mode | [ ] | [ ] |
 | Music player: music in audio-only mode opens the music layout; phone: cover, like/dislike/save/download, seek, loop/prev/play/next/speed, "Next" bar pulls up to Queue / Up next / About; tablet and desktop: queue beside the cover, "More like this" row, bottom dock (volume on desktop); the camera button switches back to video | [ ] | [ ] |
-| Every shortcut of grill §9 | [ ] | [ ] (hardware keyboard) |
-| Description links (ADR 0003, needs an extension with `resolveUrl`): a claimed video link opens the item menu at the tap with "Play: <title>" on top; a channel or playlist link opens its page and collapses the player; a spinner shows beside the link while it resolves (at most 3 s) | [ ] | [ ] |
+| Every shortcut in the `?` list (`Keymap.kt`) | [ ] | [ ] (hardware keyboard) |
+| Description links (URL claiming in [docs/extensions.md](extensions.md), needs an extension with `resolveUrl`): a claimed video link opens the item menu at the tap with "Play: <title>" on top; a channel or playlist link opens its page and collapses the player; a spinner shows beside the link while it resolves (at most 3 s) | [ ] | [ ] |
 | Description timestamps seek; a link to the playing video with `t=` seeks; an unclaimed link asks (domain in bold, Open / Copy / Cancel, "Don't ask again for <domain>"), and a trusted domain is listed under Settings > Watching & listening > Links and can be removed there | [ ] | [ ] |
 | Links in channel descriptions and community posts behave the same; tapping a post's link does not also open the post | [ ] | [ ] |
 | Screenshot: `~/Pictures/tyba/` inside the Flatpak (xdg-pictures) / `Pictures/tyba` | [ ] | [ ] |
@@ -107,7 +107,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 
 ## Hardware
 
-Not blocking step 5 (grill §10).
+Not blocking.
 
 - [ ] VA-API hwdec with `--device=dri`
 - [ ] An OpenGL render path

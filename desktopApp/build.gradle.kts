@@ -1,14 +1,13 @@
-import java.net.URI
-import java.security.MessageDigest
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.Locale
 
 plugins {
     id("tyba.jvm")
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.compose)
+    id("tyba.kover")
+    id("tyba.compose")
     alias(libs.plugins.kotlin.serialization)
+    // why: #715, Compose Hot Reload (:desktopApp:hotRunJvm); the Compose plugin on the root classpath brings it, so its version follows `compose` in the catalog
+    id("org.jetbrains.compose.hot-reload")
 }
 
 dependencies {
@@ -22,6 +21,8 @@ dependencies {
     implementation(libs.mpv.kmp.core)
     implementation(libs.mpv.kmp.compose)
     implementation(libs.jna)
+    // why: the playlist fetch and the player bridge take AppNetwork's OkHttpClient, which sharedLogic keeps off its API (#714)
+    implementation(libs.okhttp)
     // why: the native StatusNotifierItem tray (docs/ui.md); the unixsocket transport is the JDK's own AF_UNIX channel, no native library
     implementation(libs.dbus.java.core)
     implementation(libs.dbus.java.unixsocket)
@@ -29,6 +30,10 @@ dependencies {
     runtimeOnly(libs.slf4j.nop)
     testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.koin.test)
+    // why: DesktopModuleTest names the HttpClient's engine, which the core module's client takes from appHttpClient
+    testImplementation(libs.ktor.client.core)
+    testImplementation(libs.koin.compose)
     // why: UiShots (:desktopApp:shots) renders the real App offscreen with an in-memory Room library
     testImplementation(libs.compose.ui.test)
     testImplementation(libs.room.runtime)
@@ -47,7 +52,7 @@ tasks.test {
     filter.excludeTestsMatching("*.shots.*")
     filter.excludeTestsMatching("*.verify.*")
     // why: ComicFixtureTest seeds the fixture extensions from harness/fixtures, so a changed fixture must not replay a cached pass (#451)
-    inputs.dir(rootProject.file("harness/fixtures")).withPropertyName("fixtures").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(layout.settingsDirectory.dir("harness/fixtures")).withPropertyName("fixtures").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 tasks.register<Test>("shots") {
     group = "verification"
@@ -58,8 +63,8 @@ tasks.register<Test>("shots") {
     maxParallelForks = 3
     // -Pshots=feed-* renders only the shots whose name matches the glob
     providers.gradleProperty("shots").orNull?.let { systemProperty("shots.only", it) }
-    systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
-    systemProperty("shots.dir", rootProject.layout.buildDirectory.dir("shots").get().asFile.absolutePath)
+    systemProperty("fixtures.dir", layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
+    systemProperty("shots.dir", layout.settingsDirectory.dir("build/shots").asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
 }
@@ -70,9 +75,9 @@ tasks.register<Test>("journey") {
     classpath = sourceSets.test.get().runtimeClasspath
     testClassesDirs = sourceSets.test.get().output.classesDirs
     filter.includeTestsMatching("*.verify.Journey")
-    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", rootProject.file(it).absolutePath) }
-    systemProperty("journey.out", rootProject.file(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
-    systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
+    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", layout.settingsDirectory.asFile.resolve(it).absolutePath) }
+    systemProperty("journey.out", layout.settingsDirectory.asFile.resolve(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
+    systemProperty("fixtures.dir", layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
     // why: -PjourneyJfr records the journey with JFR's profile settings into journey.jfr beside its evidence, for the hot methods and allocations
@@ -80,114 +85,129 @@ tasks.register<Test>("journey") {
 }
 
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
-// the rest is what :desktopApp:suggestRuntimeModules lists. scripts/package/portable.sh links the same list.
+// the rest is what :desktopApp:suggestRuntimeModules lists.
 // why: jdk.management registers the DiagnosticCommand MBean the memory diagnostics read native memory tracking through, and without jdk.jfr
 // JDK 25 exposes only jfrConfigure on it (docs/performance.md)
 val runtimeModules = listOf("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.jfr", "jdk.management", "jdk.security.auth", "jdk.unsupported")
 
-// why: #133, the Temurin jmods of the JDK that runs the build. This JDK ships none (JEP 493), yet ProGuard reads the JDK's classes
-// from them, and jlink builds each portable target's runtime from that target's jmods; the versions must match the build JDK exactly.
+// why: #133, the Temurin jmods of the JDK that runs the build. This JDK ships none (JEP 493), yet ProGuard reads the JDK's classes from
+// them; the version must match the build JDK exactly. ProGuard reads only class files, so the Linux x64 jmods serve every host.
 val jdkBuild = "25.0.5.1+2"
 
-// why: cacheable, so a new worktree takes the extracted jmods from the build cache instead of downloading them again
-@CacheableTask
-abstract class Jmods : DefaultTask() {
-    @get:Input abstract val url: Property<String>
-
-    @get:OutputDirectory abstract val into: DirectoryProperty
-
-    @get:Inject abstract val fs: FileSystemOperations
-
-    @get:Inject abstract val archives: ArchiveOperations
-
-    @TaskAction
-    fun fetch() {
-        val archive = temporaryDir.resolve(url.get().substringAfterLast('/'))
-        if (!archive.exists()) {
-            val part = File(archive.path + ".part")
-            URI(url.get()).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
-            val want = URI(url.get() + ".sha256.txt").toURL().readText().trim().substringBefore(' ')
-            val got = MessageDigest.getInstance("SHA-256").digest(part.readBytes()).joinToString("") { "%02x".format(it) }
-            check(want == got) { "jmods checksum mismatch for ${url.get()}: $got, want $want" }
-            part.renameTo(archive)
-        }
-        fs.sync {
-            from(if (archive.name.endsWith(".zip")) archives.zipTree(archive) else archives.tarTree(archive))
-            include("**/*.jmod")
-            eachFile { relativePath = RelativePath(true, name) }
-            includeEmptyDirs = false
-            into(this@Jmods.into)
-        }
-    }
+val hostJmods = tasks.register<Jmods>("jmods-linux-x64") {
+    url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-${jdkBuild.replace("+", "%2B")}/OpenJDK25U-jmods_x64_linux_hotspot_${jdkBuild.replace("+", "_")}.tar.gz"
+    into = layout.buildDirectory.dir("jmods/linux-x64")
 }
-
-fun jmods(os: String, arch: String) = tasks.register<Jmods>("jmods-$os-$arch") {
-    val v = jdkBuild.replace("+", "_")
-    val ext = if (os == "windows") "zip" else "tar.gz"
-    url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-${jdkBuild.replace("+", "%2B")}/OpenJDK25U-jmods_${arch}_${os}_hotspot_$v.$ext"
-    into = layout.buildDirectory.dir("jmods/$os-$arch")
-}
-
-val hostJmods = jmods("linux", "x64")
-val proguardJdk = tasks.register("proguardJdk") {
-    val dir = hostJmods.flatMap { it.into }
-    val out = layout.buildDirectory.file("jmods/proguard-jdk.pro")
-    inputs.dir(dir)
-    outputs.file(out)
-    doLast {
-        out.get().asFile.writeText(
-            dir.get().asFile.listFiles()!!.filter { it.name.endsWith(".jmod") }.sorted()
-                .joinToString("\n") { "-libraryjars '${it.absolutePath}'(!**.jar;!module-info.class)" } + "\n",
-        )
-    }
+val proguardJdk = tasks.register<ProguardJdk>("proguardJdk") {
+    jmods = hostJmods.flatMap { it.into }
+    out = layout.buildDirectory.file("jmods/proguard-jdk.pro")
 }
 tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
     dependsOn(proguardJdk)
-    val out = layout.buildDirectory.dir("compose/tmp/main-release/proguard")
-    // why: ProGuard rewrites every class, so a signed jar (BouncyCastle) no longer matches its signature and the JVM refuses to load it;
-    // OpenJDK does not need a signed JCE provider, so the signature files go
-    doLast {
-        val signature = Regex("META-INF/[^/]+\\.(SF|RSA|DSA|EC)")
-        out.get().asFile.listFiles { f -> f.name.endsWith(".jar") }!!.forEach { jar ->
-            val names = ZipFile(jar).use { z -> z.entries().asSequence().map { it.name }.toList() }
-            if (names.none { signature.matches(it) }) return@forEach
-            val tmp = File(jar.path + ".tmp")
-            ZipFile(jar).use { z ->
-                ZipOutputStream(tmp.outputStream()).use { zo ->
-                    z.entries().asSequence().filterNot { signature.matches(it.name) }.forEach { e ->
-                        zo.putNextEntry(ZipEntry(e.name))
-                        z.getInputStream(e).use { it.copyTo(zo) }
-                        zo.closeEntry()
-                    }
-                }
-            }
-            tmp.renameTo(jar)
-        }
+    // why: ProGuard rewrites every class, so a signed jar (BouncyCastle) no longer matches its signature and the JVM refuses to load it
+    doLast(StripJarSignatures(layout.buildDirectory.dir("compose/tmp/main-release/proguard")))
+}
+
+// why: jpackage packages only for the OS it runs on (packageDistributionForCurrentOS), so the host decides which launcher and native files
+// the package gets; the names follow Compose's app resources folders (windows-x64, macos-arm64, ...)
+val hostOs = System.getProperty("os.name").lowercase(Locale.ROOT).let {
+    when {
+        "windows" in it -> "windows"
+        "mac" in it -> "macos"
+        else -> "linux"
     }
 }
+val hostTarget = "$hostOs-" + if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x64"
+
+// why: the Windows package bundles libmpv and both packages the WireGuard helper (ADR 0009), each pinned by hash; Linux gets them from the
+// Flatpak's modules. shinchiro's build is the usual libmpv for Windows
+val wireproxy = "https://github.com/windtf/wireproxy/releases/download/v1.1.3/wireproxy_"
+val natives = mapOf(
+    "windows-x64" to listOf(
+        // why: mpv-kmp looks for mpv-2.dll, libmpv.dll or mpv.dll, not shinchiro's libmpv-2.dll
+        Triple(
+            "https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-dev-x86_64-20261111-git-bcde6b93cc.7z",
+            "273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452",
+            mapOf("libmpv-2.dll" to "mpv-2.dll"),
+        ),
+        Triple("${wireproxy}windows_amd64.tar.gz", "bce041ea9fe0f8a3351301dcbe29cdf6a523bb25cf9c62f17ebb5699a8051d0f", mapOf("wireproxy.exe" to "wireproxy.exe")),
+    ),
+    "macos-arm64" to listOf(
+        Triple("${wireproxy}darwin_arm64.tar.gz", "28d34342c48c309b628d9c06ab4efc05b82fba49821f360605c02139c02547a5", mapOf("wireproxy" to "wireproxy")),
+    ),
+    "macos-x64" to listOf(
+        Triple("${wireproxy}darwin_amd64.tar.gz", "5d89742a0f381d9508d3ad828a0d300dceee24fa49015427eaff42a23f7a50bd", mapOf("wireproxy" to "wireproxy")),
+    ),
+)
+val fetchNatives = natives[hostTarget].orEmpty().mapIndexed { i, (archive, sha, members) ->
+    tasks.register<FetchArchive>("fetchNatives-$hostTarget-$i") {
+        url = archive
+        sha256 = sha
+        entries = members
+        into = layout.buildDirectory.dir("natives/$hostTarget-$i")
+    }
+}
+val appResources = tasks.register<Sync>("appResources") {
+    fetchNatives.forEach { from(it.flatMap { task -> task.into }) }
+    into(layout.buildDirectory.dir("app-resources/$hostTarget"))
+}
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(appResources) }
 
 compose.desktop {
     application {
         mainClass = "io.gitlab.marcosfariasdev.tyba.desktop.MainKt"
-        // why: the Flatpak builds libmpv into /app/lib (player comes in a later step).
-        jvmArgs("-Djna.library.path=/app/lib", "-Dmpv.kmp.native.dir=/app/lib")
         // why: with no cap the heap grows to a quarter of RAM and never gives it back (1.9-3 GB measured, #8); 512m held at 2000 subscriptions
         // with no OOM, so 768m leaves headroom for image decodes. The periodic GC and free ratios return idle heap to the OS.
-        // Keep scripts/package/portable.sh (which bypasses jvmArgs) in step.
         jvmArgs("-Xmx768m", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:+UseCompactObjectHeaders")
-        // why: glibc keeps memory that Skia, Coil, QuickJS and mpv free, so resident size climbed to 1.3 GB and stayed after playback closed;
-        // a malloc_trim every 30 s gave back 50-230 MB each time (docs/performance.md). Only glibc trims, so scripts/package/portable.sh (Windows, macOS) leaves it out.
-        jvmArgs("-XX:TrimNativeHeapInterval=30000")
         // why: JDK 25 warns on, and a later JDK blocks, native calls (System.loadLibrary from bundled SQLite, JNA, Skiko) without it
         jvmArgs("--enable-native-access=ALL-UNNAMED")
+        // why: jpackage's launcher expands $APPDIR to the app folder, where Compose puts the app resources under resources/
+        when (hostOs) {
+            "windows" -> jvmArgs(
+                "-Djna.library.path=\$APPDIR/resources",
+                "-Dmpv.kmp.native.dir=\$APPDIR/resources",
+                "-Dtyba.wireproxy=\$APPDIR/resources/wireproxy.exe",
+            )
+
+            // why: there is no portable libmpv build for macOS to bundle, so the player loads Homebrew's (brew install mpv), whose prefix
+            // is /opt/homebrew on Apple silicon and /usr/local on Intel
+            "macos" -> (if (hostTarget == "macos-arm64") "/opt/homebrew/lib" else "/usr/local/lib").let { brew ->
+                jvmArgs("-Djna.library.path=$brew", "-Dmpv.kmp.native.dir=$brew", "-Dtyba.wireproxy=\$APPDIR/resources/wireproxy")
+            }
+
+            // why: the Flatpak builds libmpv into /app/lib. glibc keeps memory that Skia, Coil, QuickJS and mpv free, so resident size
+            // climbed to 1.3 GB and stayed after playback closed; a malloc_trim every 30 s gave back 50-230 MB each time
+            // (docs/performance.md). Only glibc trims, so only the Linux launcher passes it
+            else -> jvmArgs("-Djna.library.path=/app/lib", "-Dmpv.kmp.native.dir=/app/lib", "-XX:TrimNativeHeapInterval=30000")
+        }
         nativeDistributions {
+            // why: the Flatpak (scripts/package/flatpak.sh) packages the Linux app image, so Linux has no format here
+            targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
             packageName = "tyba"
             // why: installers take only digits, so a pre-release like 0.10.0-alpha.1 packages as 0.10.0
             val numericVersion = project.version.toString().substringBefore('-')
             packageVersion = numericVersion
-            // why: a macOS package refuses a 0.x version, so the DMG/PKG lifts the major to 1
-            macOS { packageVersion = numericVersion.replace(Regex("^0\\."), "1.") }
+            description = "Video, live and podcast aggregator"
+            vendor = "Tyba"
             modules(*runtimeModules.toTypedArray())
+            appResourcesRootDir = layout.buildDirectory.dir("app-resources")
+            windows {
+                packageName = "Tyba"
+                iconFile = layout.settingsDirectory.file("packaging/windows/tyba.ico")
+                menu = true
+                menuGroup = "Tyba"
+                // why: the UpgradeCode of the earlier wixl MSI, so a new MSI replaces an installed one instead of installing beside it
+                upgradeUuid = "b4a7f362-f5fa-4f0a-9a4e-24f281eda36e"
+            }
+            macOS {
+                packageName = "Tyba"
+                bundleID = "io.gitlab.marcosfariasdev.tyba"
+                dockName = "Tyba"
+                iconFile = layout.settingsDirectory.file("packaging/macos/tyba.icns")
+                minimumSystemVersion = "11.0"
+                // why: a macOS package refuses a 0.x version, so the DMG lifts the major to 1
+                packageVersion = numericVersion.replace(Regex("^0\\."), "1.")
+            }
         }
         // why: #133, the release image drops the unused Compose and icon classes; shrink only, so crash traces stay readable
         buildTypes.release.proguard {
@@ -195,51 +215,5 @@ compose.desktop {
             optimize.set(false)
             configurationFiles.from(project.file("proguard-rules.pro"), layout.buildDirectory.file("jmods/proguard-jdk.pro"))
         }
-    }
-}
-
-// scripts/package/portable.sh: the release jars for another OS, with that OS's Skia in place of this host's, and a runtime linked from that
-// OS's jmods (jpackage builds only for its own OS)
-val jlink = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(libs.versions.jdk.get().toInt()) }.map { it.metadata.installationPath.file("bin/jlink") }
-mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64"), "macos-x64" to ("mac" to "x64")).forEach { (target, jdk) ->
-    val jogl = if (jdk.first == "windows") "windows-amd64" else "macosx-universal"
-    val runtime = configurations.named("runtimeClasspath")
-    val skia = configurations.create("portableSkia-$target") {
-        isCanBeConsumed = false
-        isTransitive = false
-        withDependencies {
-            val host = runtime.get().resolvedConfiguration.resolvedArtifacts.first { it.name.startsWith("skiko-awt-runtime-") }
-            add(project.dependencies.create("org.jetbrains.skiko:skiko-awt-runtime-$target:${host.moduleVersion.id.version}"))
-        }
-    }
-    tasks.register<Sync>("portableJars-$target") {
-        // why: mpv-kmp brings JOGL's natives for every OS; only this target's are kept
-        from(tasks.named("proguardReleaseJars")) {
-            exclude("*linux-x64*")
-            exclude { "-natives-" in it.name && jogl !in it.name }
-        }
-        from(skia)
-        into(layout.buildDirectory.dir("portable/$target/app"))
-    }
-    val jmods = jmods(jdk.first, jdk.second)
-    tasks.register<Exec>("portableRuntime-$target") {
-        val out = layout.buildDirectory.dir("portable/$target/runtime")
-        val modulePath = jmods.flatMap { it.into }
-        // why: a local copy, since the configuration cache cannot store the build script the top-level list belongs to
-        val modules = runtimeModules
-        inputs.dir(modulePath)
-        inputs.property("modules", modules)
-        outputs.dir(out)
-        doFirst { out.get().asFile.deleteRecursively() }
-        executable(jlink.get().asFile)
-        argumentProviders.add(
-            CommandLineArgumentProvider {
-                listOf(
-                    "--module-path", modulePath.get().asFile.path, "--add-modules", modules.joinToString(","),
-                    // why: --strip-debug also strips native symbols with this host's objcopy, which cannot read Windows or macOS binaries
-                    "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path,
-                )
-            },
-        )
     }
 }

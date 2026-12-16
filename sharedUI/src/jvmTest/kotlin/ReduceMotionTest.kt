@@ -9,6 +9,14 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PulsingLiveDot
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Routes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.navExit
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -28,7 +36,7 @@ class ReduceMotionTest {
             val shell = testShell(stack = ListStack(Routes.LIBRARY))
             lateinit var state: androidx.compose.foundation.lazy.grid.LazyGridState
             setContent {
-                TestHost(testLibrary(), Accessibility(reduceMotion = reduce), shell) {
+                TestHost(testGraph(), Accessibility(reduceMotion = reduce), shell) {
                     state = rememberLazyGridState(initialFirstVisibleItemIndex = 150)
                     ScrollToTopOnReselect(Routes.LIBRARY, state)
                     LazyVerticalGrid(GridCells.Fixed(2), state = state) { items((0 until 200).toList()) { Text("item $it") } }
@@ -51,7 +59,7 @@ class ReduceMotionTest {
     @Test fun liveDotComposes() {
         for (reduce in listOf(true, false)) {
             runComposeUiTest {
-                setContent { TestHost(testLibrary(), Accessibility(reduceMotion = reduce)) { PulsingLiveDot() } }
+                setContent { TestHost(testGraph(), Accessibility(reduceMotion = reduce)) { PulsingLiveDot() } }
             }
         }
     }

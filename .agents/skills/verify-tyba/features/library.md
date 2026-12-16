@@ -24,7 +24,7 @@ Preconditions:
 - **History stats.** Commands: `library History`, `click Stats`, `click 30 days`, `shot history-stats-30d`.
 - **Bookmarks.** Commands: `library Bookmarks`, `expect-card Retro Bytes`, `card Retro Bytes`, `expect Play all`, `shot bookmarks-channel`.
 - **Playlists import dialog.** Commands: `library Playlists`, `expect-card Disliked`, `tag create-fab`, `click Add from link`, `expect Add a playlist from a link`, `shot playlist-import`.
-- **Proof.** `journeys/library-tour.journey` (PASS 2026-11-22).
+- **Proof.** `journeys/library-tour.journey`.
 
 ## Gotchas
 

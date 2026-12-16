@@ -1,8 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.security.MessageDigest
@@ -37,31 +35,31 @@ class CustomFontsTest {
     }
 
     @Test fun importCopiesUnderTheHashAndIsIdempotent() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val bytes = ttf(1)
-        val ref = lib.importCustomFont(bytes) { true }
+        val ref = lib.localBooks.importFont(bytes) { true }
         assertEquals("custom:" + sha(bytes), ref)
-        val file = lib.customFontFile(ref)!!
+        val file = lib.localBooks.fontFile(ref)!!.toFile()
         assertTrue(file.isFile)
         assertTrue(bytes.contentEquals(file.readBytes()))
-        assertEquals(ref, lib.importCustomFont(bytes) { true })
+        assertEquals(ref, lib.localBooks.importFont(bytes) { true })
     }
 
     @Test fun aFileThatIsNotAFontOrFailsToLoadLeavesNothing() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         val junk = "not a font".encodeToByteArray()
-        assertFailsWith<InvalidFont> { lib.importCustomFont(junk) { true } }
+        assertFailsWith<InvalidFont> { lib.localBooks.importFont(junk) { true } }
         val bytes = ttf(2)
-        assertFailsWith<InvalidFont> { lib.importCustomFont(bytes) { false } }
-        assertNull(lib.customFontFile(customFontRef(sha(bytes))))
-        assertNull(lib.customFontFile(customFontRef(sha(junk))))
+        assertFailsWith<InvalidFont> { lib.localBooks.importFont(bytes) { false } }
+        assertNull(lib.localBooks.fontFile(customFontRef(sha(bytes))))
+        assertNull(lib.localBooks.fontFile(customFontRef(sha(junk))))
     }
 
     @Test fun aMissingOrMalformedRefHasNoFile() {
-        val lib = testLibrary()
-        assertNull(lib.customFontFile(customFontRef(sha(ttf(3)))))
-        assertNull(lib.customFontFile("custom:../x"))
-        assertNull(lib.customFontFile(""))
+        val lib = testGraph()
+        assertNull(lib.localBooks.fontFile(customFontRef(sha(ttf(3)))))
+        assertNull(lib.localBooks.fontFile("custom:../x"))
+        assertNull(lib.localBooks.fontFile(""))
     }
 
     @Test fun prefsDefaultAndTravelWithAWork() = runBlocking {
@@ -70,8 +68,8 @@ class CustomFontsTest {
         assertEquals("reader.book.hyphenation", BookHyphenationPref.key)
         assertTrue(BookCustomFontPref in BookReaderPrefs)
         assertTrue(BookHyphenationPref in BookReaderPrefs)
-        val lib = testLibrary()
-        lib.set(BookCustomFontPref, "custom:x")
-        assertEquals("custom:x", lib.pref(BookCustomFontPref).first())
+        val lib = testGraph()
+        lib.prefs.set(BookCustomFontPref, "custom:x")
+        assertEquals("custom:x", lib.prefs.pref(BookCustomFontPref).first())
     }
 }

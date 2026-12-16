@@ -20,9 +20,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SLEEP_MINUTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepTimer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
-import io.gitlab.marcosfariasdev.tyba.sharedui.COMMON_LANGUAGES
-import io.gitlab.marcosfariasdev.tyba.sharedui.LanguagePicker
-import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.COMMON_LANGUAGES
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_unknown_language

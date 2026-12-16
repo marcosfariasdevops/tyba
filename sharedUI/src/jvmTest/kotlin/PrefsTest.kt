@@ -4,8 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -16,23 +15,23 @@ import kotlin.test.assertEquals
 class PrefsTest {
     @Test
     fun theFirstCompositionReadsTheStoredValueNotTheDefault() = runComposeUiTest {
-        val library = testLibrary()
-        runBlocking { library.set(CommentsBelowPref, !CommentsBelowPref.default) }
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(CommentsBelowPref, !CommentsBelowPref.default) }
         // why: wait for the library's own copy of the rows, so the composition below can only start from the stored value
-        runBlocking { withTimeout(5_000) { library.prefState(CommentsBelowPref).first { it != CommentsBelowPref.default } } }
+        runBlocking { withTimeout(5_000) { graph.prefs.prefState(CommentsBelowPref).first { it != CommentsBelowPref.default } } }
         val seen = mutableListOf<Boolean>()
-        setContent { Recorder({ seen += it }) { rememberPref(library, CommentsBelowPref).value } }
+        setContent { Recorder({ seen += it }) { rememberPref(graph.prefs, CommentsBelowPref).value } }
         waitForIdle()
         assertEquals(!CommentsBelowPref.default, seen.first())
     }
 
     @Test
     fun aLaterWriteIsObserved() = runComposeUiTest {
-        val library = testLibrary()
+        val graph = testGraph()
         var value = CommentsBelowPref.default
-        setContent { value = rememberPref(library, CommentsBelowPref).value }
+        setContent { value = rememberPref(graph.prefs, CommentsBelowPref).value }
         waitForIdle()
-        runBlocking { library.set(CommentsBelowPref, !CommentsBelowPref.default) }
+        runBlocking { graph.prefs.set(CommentsBelowPref, !CommentsBelowPref.default) }
     }
 }
 

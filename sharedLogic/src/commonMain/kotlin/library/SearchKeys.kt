@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 public const val SEARCH_TRIGGER_SETTING: String = "search.trigger"
@@ -12,10 +11,6 @@ public val SearchTriggerPref: Pref<String> =
     Pref(SEARCH_TRIGGER_SETTING, PrefScope.SYNCED, DEFAULT_SEARCH_TRIGGER, { it }) { it.takeIf { v -> v in SEARCH_TRIGGERS } }
 
 public fun searchKeyPref(source: String): Pref<String> = stringPref(SEARCH_KEY_PREFIX + source, PrefScope.SYNCED)
-
-public fun Library.searchKeyOverrides(): Flow<Map<String, String>> = db.settings().observePrefix(SEARCH_KEY_PREFIX).map { rows ->
-    rows.filter { it.key.startsWith(SEARCH_KEY_PREFIX) }.associate { it.key.removePrefix(SEARCH_KEY_PREFIX) to it.value }
-}
 
 public fun normalizeSearchKey(raw: String): String = raw.lowercase().filter { !it.isWhitespace() && it.toString() !in SEARCH_TRIGGERS }
 

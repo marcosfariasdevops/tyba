@@ -15,10 +15,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlists
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistsContaining
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SaveToPlaylistScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -37,22 +34,22 @@ class SaveToPlaylistPickerTest {
     }
 
     @Test fun tapTogglesAtOnceAndBuiltinsStayHidden() = runComposeUiTest {
-        val lib = testLibrary()
-        val id = runBlocking { lib.createPlaylist("Mine") }
-        setContent { TestHost(lib) { SaveToPlaylistDialog(item, wide = true) {} } }
+        val lib = testGraph()
+        val id = runBlocking { lib.playlistRepository.createPlaylist("Mine") }
+        setContent { TestHost(lib) { SaveToPlaylistScreen(item, wide = true) {} } }
         waitForIdle()
         assertEquals(1, cards())
         onNode(hasContentDescription("Mine, 0 items, not saved")).performClick()
         assertOne(hasContentDescription("Mine, 1 items, saved"))
-        assertTrue(id in runBlocking { lib.playlistsContaining(item).first() })
+        assertTrue(id in runBlocking { lib.playlistRepository.playlistsContaining(item).first() })
         onNode(hasContentDescription("Mine, 1 items, saved")).performClick()
         assertOne(hasContentDescription("Mine, 0 items, not saved"))
-        assertTrue(runBlocking { lib.playlistsContaining(item).first() }.isEmpty())
+        assertTrue(runBlocking { lib.playlistRepository.playlistsContaining(item).first() }.isEmpty())
     }
 
     @Test fun newPlaylistCreatesAndChecksIt() = runComposeUiTest {
-        val lib = testLibrary()
-        setContent { TestHost(lib) { SaveToPlaylistDialog(item, wide = false) {} } }
+        val lib = testGraph()
+        setContent { TestHost(lib) { SaveToPlaylistScreen(item, wide = false) {} } }
         assertOne(hasText("Create your first playlist"))
         onNodeWithTag("picker-new").performClick()
         assertOne(hasSetTextAction())
@@ -62,14 +59,15 @@ class SaveToPlaylistPickerTest {
     }
 
     @Test fun searchOnlyPastTwelveAndFilters() = runComposeUiTest {
-        val lib = testLibrary()
-        runBlocking { repeat(12) { lib.createPlaylist("List $it") } }
-        setContent { TestHost(lib) { SaveToPlaylistDialog(item, wide = true) {} } }
+        val lib = testGraph()
+        runBlocking { repeat(12) { lib.playlistRepository.createPlaylist("List $it") } }
+        setContent { TestHost(lib) { SaveToPlaylistScreen(item, wide = true) {} } }
         waitForIdle()
         assertTrue(cards() > 0)
         assertTrue(onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
-        runBlocking { lib.createPlaylist("Needle") }
-        waitForIdle()
+        runBlocking { lib.playlistRepository.createPlaylist("Needle") }
+        // why: the playlists reach the picker through its ViewModel's scope, on a real thread the test clock does not drive
+        waitUntil { onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().size)
         onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("need")
         waitForIdle()

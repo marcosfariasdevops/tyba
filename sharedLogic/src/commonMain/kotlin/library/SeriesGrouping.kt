@@ -36,14 +36,3 @@ public interface SeriesGroupingDao {
     @Query("DELETE FROM series_grouping")
     public suspend fun deleteAll()
 }
-
-/** The work's own grouping; null when it follows the global setting. */
-public fun Library.seriesGrouping(source: String, seriesId: String): Flow<SeriesGrouping?> = db.seriesGrouping().observe(source, seriesId)
-
-/** Sets how the work groups its entries; [blockSize] is coerced into [GroupSizeRange]. */
-public suspend fun Library.setSeriesGrouping(source: String, seriesId: String, blockSize: Int, overSource: Boolean) {
-    db.seriesGrouping().upsert(SeriesGrouping(source, seriesId, blockSize.coerceIn(GroupSizeRange), overSource, clock()))
-}
-
-/** Back to the global setting. */
-public suspend fun Library.clearSeriesGrouping(source: String, seriesId: String): Unit = db.seriesGrouping().delete(source, seriesId)

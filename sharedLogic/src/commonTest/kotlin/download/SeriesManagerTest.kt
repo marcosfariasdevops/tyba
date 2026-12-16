@@ -14,18 +14,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPageProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -76,7 +72,7 @@ globalThis.extension = {
 
 private class SeriesEnv(bundle: String = SERIES_BUNDLE, scope: CoroutineScope = CoroutineScope(UnconfinedTestDispatcher())) {
     val keys = Keys()
-    val lib = Library(
+    val lib = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
         scope = scope,
@@ -94,7 +90,7 @@ private class SeriesEnv(bundle: String = SERIES_BUNDLE, scope: CoroutineScope = 
                 InstalledExtension(SRC, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
         }
-        m = DownloadManager(lib, FakeDownloadHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.chapterPages(it.source, it.itemId, forDownload = true) })
+        m = downloadManager(lib, FakeDownloadHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) })
     }
 
     val dao get() = lib.db.downloads()
@@ -179,7 +175,7 @@ class SeriesManagerTest {
 
     @Test fun readAlongQueuesTheNextChaptersAsArchiveRows() = runBlocking<Unit> {
         val t = SeriesEnv()
-        t.lib.set(DownloadAheadPref, 2)
+        t.lib.prefs.set(DownloadAheadPref, 2)
         t.m.readAlong(t.opened(2))
         val rows = t.dao.list().associateBy { it.itemId }
         assertEquals(setOf("c3", "c4"), rows.keys, "the next two, across the section's second page and into the next section")
@@ -188,8 +184,8 @@ class SeriesManagerTest {
 
     @Test fun readAlongLeavesExistingAndRemovedChaptersAlone() = runBlocking<Unit> {
         val t = SeriesEnv()
-        t.lib.set(DownloadAheadPref, 3)
-        t.lib.set(RemovedDownloadsPref, listOf(RemovedDownload(SRC, "c3")))
+        t.lib.prefs.set(DownloadAheadPref, 3)
+        t.lib.prefs.set(RemovedDownloadsPref, listOf(RemovedDownload(SRC, "c3")))
         t.done(4)
         t.m.readAlong(t.opened(2))
         assertEquals(setOf("c4", "c5"), t.dao.list().map { it.itemId }.toSet())
@@ -198,8 +194,8 @@ class SeriesManagerTest {
 
     @Test fun readAlongFollowsTheWorksSkipReadChapters() = runBlocking<Unit> {
         val t = SeriesEnv()
-        t.lib.set(DownloadAheadPref, 1)
-        t.lib.set(workReaderPref(SkipReadPref, SRC, "cm"), true)
+        t.lib.prefs.set(DownloadAheadPref, 1)
+        t.lib.prefs.set(workReaderPref(SkipReadPref, SRC, "cm"), true)
         t.finish("c3")
         t.m.readAlong(t.opened(2))
         assertEquals(listOf("c4"), t.dao.list().map { it.itemId })
@@ -215,8 +211,8 @@ class SeriesManagerTest {
 
     @Test fun deleteReadDropsTheWorksReadChaptersButNotTheOpenPinnedOrAheadOnes() = runBlocking<Unit> {
         val t = SeriesEnv()
-        t.lib.set(DeleteReadPref, true)
-        t.lib.set(DownloadAheadPref, 1)
+        t.lib.prefs.set(DeleteReadPref, true)
+        t.lib.prefs.set(DownloadAheadPref, 1)
         t.done(1, DownloadKind.ARCHIVE)
         t.done(2)
         t.done(3)
@@ -225,17 +221,17 @@ class SeriesManagerTest {
         listOf("c1", "c2", "c3", "c4").forEach { t.finish(it) }
         t.m.readAlong(t.opened(2))
         assertEquals(setOf("c2", "c3", "c4", "c5"), t.dao.list().map { it.itemId }.toSet(), "c1 read and deleted; c2 open, c3 next, c4 pinned, c5 unread")
-        assertTrue(t.lib.prefValue(RemovedDownloadsPref).isEmpty(), "a chapter read on is not a removal")
+        assertTrue(t.lib.prefs.prefValue(RemovedDownloadsPref).isEmpty(), "a chapter read on is not a removal")
     }
 
     @Test fun aChapterOpenedOnThisDeviceStartsReadAlongAndOneFromAnotherDoesNot() = runBlocking<Unit> {
         val threads = TestThreads()
         val scope = threads.scope()
         val t = SeriesEnv(scope = scope)
-        t.lib.set(DownloadAheadPref, 1)
+        t.lib.prefs.set(DownloadAheadPref, 1)
         t.m.start()
         t.lib.db.history().upsert(t.opened(3).copy(deviceId = "another", lastWatchedAtMillis = 5))
-        t.lib.recordPageProgress(chapter(1), 0, 10)
+        t.lib.history.recordPageProgress(chapter(1), 0, 10)
         threads.use {
             it.run { withTimeout(10_000) { t.dao.observe().first { rows -> rows.any { r -> r.itemId == "c2" } } } }
             assertNull(t.dao.get(SRC, "c4"), "the row synced from another device starts nothing")

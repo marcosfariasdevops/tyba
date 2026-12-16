@@ -2,6 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingText
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.searchSettings
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test

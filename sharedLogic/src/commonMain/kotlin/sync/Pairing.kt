@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.DigestAlgorithm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.newDigest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import kotlin.io.encoding.Base64
 
 /** Where pairing stands, for the pairing screen. */
@@ -20,11 +20,11 @@ public sealed interface PairingState {
 
 public enum class PairingFailure { UNREACHABLE, CLOSED, MISMATCH, DECLINED, TIMEOUT, PROTOCOL, VERSION }
 
-internal fun newNonce(): ByteArray = ByteArray(16).also { SecureRandom().nextBytes(it) }
+internal fun newNonce(): ByteArray = secureRandom().nextBytes(16)
 
-internal fun sha256(vararg parts: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").run {
+internal fun sha256(vararg parts: ByteArray): ByteArray = newDigest(DigestAlgorithm.SHA256).run {
     parts.forEach { update(it) }
-    digest()
+    finish()
 }
 
 internal fun commitment(nonce: ByteArray): String = Base64.encode(sha256(nonce))
@@ -33,8 +33,8 @@ internal fun commitment(nonce: ByteArray): String = Base64.encode(sha256(nonce))
  * The 6 digits both devices show. They bind both certificates and both nonces; the one who dials commits to its nonce before it sees the other's,
  * so a device in the middle, which holds different certificates on each side, gets two different codes except by a one-in-a-million chance.
  */
-internal fun pairingCode(dialer: X509Certificate, listener: X509Certificate, dialerNonce: ByteArray, listenerNonce: ByteArray): String {
-    val h = sha256(dialer.encoded, listener.encoded, dialerNonce, listenerNonce)
+internal fun pairingCode(dialer: DeviceCertificate, listener: DeviceCertificate, dialerNonce: ByteArray, listenerNonce: ByteArray): String {
+    val h = sha256(dialer.der, listener.der, dialerNonce, listenerNonce)
     val v = ((h[0].toLong() and 0xff) shl 24) or ((h[1].toLong() and 0xff) shl 16) or ((h[2].toLong() and 0xff) shl 8) or (h[3].toLong() and 0xff)
     return (v % 1_000_000).toString().padStart(6, '0')
 }
@@ -47,8 +47,8 @@ internal fun pairingCode(dialer: X509Certificate, listener: X509Certificate, dia
 internal suspend fun exchangePairing(
     channel: MessageChannel,
     dialed: Boolean,
-    mine: X509Certificate,
-    theirs: X509Certificate,
+    mine: DeviceCertificate,
+    theirs: DeviceCertificate,
     ask: suspend (code: String) -> Boolean?,
     onAccepted: () -> Unit = {},
 ): PairingFailure? {

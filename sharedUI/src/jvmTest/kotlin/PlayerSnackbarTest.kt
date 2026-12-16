@@ -9,6 +9,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_screenshot_failed
 import kotlinx.coroutines.runBlocking
@@ -19,9 +20,9 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class PlayerSnackbarTest {
     @Test fun theAppsOneSnackbarShowsWhileThePlayerIsExpanded() = runDesktopComposeUiTest(1000, 800) {
-        val library = testLibrary()
-        val ui = testPlayerUi(library)
-        setContent { App(library, ui, desktop = DesktopUi()) }
+        val graph = testGraph()
+        val ui = testPlayerUi(graph)
+        setContent { TestApp(graph, ui, desktop = DesktopUi()) }
         ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
         ui.expanded = true
         waitForIdle()

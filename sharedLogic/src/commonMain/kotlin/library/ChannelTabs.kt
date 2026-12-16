@@ -187,12 +187,3 @@ public class ChannelTabs(
         }
     }
 }
-
-public fun Library.channelTabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs = ChannelTabs(
-    scope,
-    { read(CacheEntry.channelTab(source, creatorId, it)) },
-    { t, c -> channelTab(source, creatorId, t, c) },
-    distractions(),
-    autoload(AutoloadList.CHANNEL),
-    { sourceBusy(source) },
-)

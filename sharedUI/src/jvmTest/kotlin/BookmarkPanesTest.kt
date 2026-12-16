@@ -23,8 +23,9 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibrarySection
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
@@ -51,17 +52,17 @@ class BookmarkPanesTest {
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.openChannel(wide: Boolean) {
-        val library = testLibrary()
+        val graph = testGraph()
         runBlocking {
-            library.set(StartSectionPref, LibrarySection.BOOKMARKS)
+            graph.prefs.set(StartSectionPref, LibrarySection.BOOKMARKS)
             listOf("Alpha video", "Beta video").forEachIndexed { i, t ->
                 val item = PlayItem("test", "id$i", ContentType.VIDEO, t, "https://x/$i", creatorId = "c1", creatorName = "Chan", durationSeconds = 600, thumbnails = listOf(SizedImage("https://x/$i.jpg", 320, 180)))
-                library.addBookmark(item, 30_000L, "note $t")
-                library.addBookmark(item, 90_000L)
+                graph.bookmarkRepository.add(item, 30_000L, "note $t")
+                graph.bookmarkRepository.add(item, 90_000L)
             }
         }
         val card = hasContentDescription("Chan, ", substring = true)
-        setContent { TestHost(library, shell = testShell(rail = wide, large = wide)) { SystemBack { LibraryScreen(library, onPlay = {}) } } }
+        setContent { TestHost(graph, shell = testShell(rail = wide, large = wide)) { SystemBack { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } } }
         waitUntilAtLeastOneExists(card)
         onAllNodes(card)[0].performClick()
         waitUntilAtLeastOneExists(hasTestTag("bookmark-list-pane"))

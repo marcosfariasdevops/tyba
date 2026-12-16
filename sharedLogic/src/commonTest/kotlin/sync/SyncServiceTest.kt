@@ -5,25 +5,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.history
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneHistory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import java.io.DataOutputStream
 import java.io.IOException
 import java.net.SocketTimeoutException
 import javax.net.ssl.SSLSocket
@@ -44,8 +37,8 @@ private class Node(
     clock: () -> Long = { System.currentTimeMillis() },
     dialEveryMillis: Long = 100,
 ) {
-    val library: Library = testLibrary(clock = clock, syncHost = host)
-    val sync = SyncService(library, platformName = name, port = 0, dialEveryMillis = dialEveryMillis, greetingTimeoutMillis = greetingTimeoutMillis)
+    val library: TestGraph = testGraph(clock = clock, syncHost = host)
+    val sync = SyncService(library.db, library.prefs, library.syncHost, library.clock, platformName = name, port = 0, dialEveryMillis = dialEveryMillis, greetingTimeoutMillis = greetingTimeoutMillis)
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
 }
@@ -75,9 +68,10 @@ class SyncServiceTest {
     private val threads = TestThreads()
 
     // why: a TLS connection to the node from a device it has never seen
-    private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): SSLSocket = threads.run {
+    private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): TlsSocket = threads.run {
         val port = to.sync.boundPort.first { it != null }!!
-        (syncTls(identity).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply {
+        syncTls(identity).syncSocket().apply {
+            connect(PeerAddress("127.0.0.1", port), 5_000)
             // why: room for a TLS handshake on a loaded CI machine, and still under the 15 s greeting timeout, so a read timeout means B kept the connection
             soTimeout = 10_000
             startHandshake()
@@ -146,13 +140,13 @@ class SyncServiceTest {
         val item = PlayItem("yt", "v", ContentType.VIDEO, "V", "u")
         // why: the library's own service reads the identity the node's service stored, so both name the same device
         assertEquals(a.id(), a.library.deviceSync.identity().id)
-        a.library.recordProgress(item, 30_000, 100_000, live = false)
-        a.library.recordWatch(item, 1, 30_000)
+        a.library.history.recordProgress(item, 30_000, 100_000, live = false)
+        a.library.history.recordWatch(item, 1, 30_000)
         val row = eventually { b.library.db.history().get("yt", "v") }
         assertEquals(a.id() to "Desktop", row.deviceId to row.deviceName)
         val session = eventually { b.library.db.watchSessions().list().singleOrNull() }
         assertEquals(a.id(), session.deviceId)
-        assertEquals(listOf("v"), b.library.history(device = DeviceFilter.On(a.id())).first().map { it.itemId })
+        assertEquals(listOf("v"), b.library.history.entries(device = DeviceFilter.On(a.id())).first().map { it.itemId })
     }
 
     @Test fun prunedHistoryRowsStayOnThePeer() = runBlocking<Unit> {
@@ -164,8 +158,8 @@ class SyncServiceTest {
         a.library.db.history().upsert(HistoryEntry("yt", "new", ContentType.VIDEO, "new", "u", lastWatchedAtMillis = 400 * day))
         eventually { b.library.db.history().get("yt", "old") }
         eventually { b.library.db.history().get("yt", "new") }
-        a.library.set(HistoryKeepPref, Retention.DAYS_30)
-        assertEquals(1, a.library.pruneHistory(nowMillis = 401 * day))
+        a.library.prefs.set(HistoryKeepPref, Retention.DAYS_30)
+        assertEquals(1, a.library.history.prune(nowMillis = 401 * day))
         a.library.db.history().upsert(HistoryEntry("yt", "marker", ContentType.VIDEO, "marker", "u", lastWatchedAtMillis = 401 * day))
         eventually { b.library.db.history().get("yt", "marker") }
         assertNotNull(b.library.db.history().get("yt", "old"))
@@ -201,7 +195,7 @@ class SyncServiceTest {
         b.sync.selection.setSyncs(SyncType.HISTORY, true)
         eventually { b.library.db.history().get("yt", "there") }
         eventually { a.library.db.history().get("yt", "here") }
-        eventually<Boolean> { b.library.prefValue(RefetchPref).isEmpty().takeIf { it } }
+        eventually<Boolean> { b.library.prefs.prefValue(RefetchPref).isEmpty().takeIf { it } }
     }
 
     @Test fun catchUpWaitsForAMemberThatWasAway() = runBlocking<Unit> {
@@ -220,7 +214,7 @@ class SyncServiceTest {
         val a = node("A")
         val b = node("B")
         pair(a, b)
-        b.library.set(SyncPausedPref, true)
+        b.library.prefs.set(SyncPausedPref, true)
         val aid = a.id()
         b.library.db.subscriptions().upsert(Subscription("yt", "held", "Held"))
         a.library.db.subscriptions().upsert(Subscription("yt", "waits", "Waits"))
@@ -229,7 +223,7 @@ class SyncServiceTest {
         assertNull(a.library.db.subscriptions().get("yt", "held"))
         assertNull(b.library.db.subscriptions().get("yt", "waits"))
 
-        b.library.set(SyncPausedPref, false)
+        b.library.prefs.set(SyncPausedPref, false)
         eventually { a.library.db.subscriptions().get("yt", "held") }
         eventually<Subscription> { b.library.db.subscriptions().get("yt", "waits") }
     }
@@ -315,12 +309,12 @@ class SyncServiceTest {
         val cid = c.id()
         eventually { a.sync.devices().first().firstOrNull { it.id == cid } }
         eventually { b.sync.status.value[cid]?.takeIf { it.connected } }
-        b.library.set(RefetchPref, mapOf(cid to setOf(SyncType.entries.first())))
+        b.library.prefs.set(RefetchPref, mapOf(cid to setOf(SyncType.entries.first())))
         a.sync.remove(cid)
         withTimeout(10_000) { b.sync.devices().first { list -> list.none { it.id == cid } } }
         eventually { b.library.db.sync().removed(cid) }
         eventually { true.takeIf { cid !in b.sync.status.value && b.library.db.sync().peer(cid) == null } }
-        eventually { true.takeIf { cid !in b.library.prefValue(RefetchPref) && cid !in b.library.prefValue(PeerDetailsPref) } }
+        eventually { true.takeIf { cid !in b.library.prefs.prefValue(RefetchPref) && cid !in b.library.prefs.prefValue(PeerDetailsPref) } }
 
         c.sync.rename("Renamed")
         c.sync.networkChanged()
@@ -347,11 +341,11 @@ class SyncServiceTest {
         val socket = stranger(b)
         threads.run {
             assertIs<Message.Hello>(SocketChannel(socket).receive())
-            DataOutputStream(socket.outputStream).apply {
+            socket.output.apply {
                 writeInt(MAX_FRAME_BYTES)
                 flush()
             }
-            val read = runCatching { socket.inputStream.read() }
+            val read = runCatching { socket.input.readByte().toInt() }
             assertTrue(read.getOrNull() == -1 || read.exceptionOrNull().let { it is IOException && it !is SocketTimeoutException }, "still reading: $read")
         }
     }
@@ -394,12 +388,12 @@ class SyncServiceTest {
         b.sync.start()
         val port = b.sync.boundPort.first { it != null }!!
         threads.run {
-            val old = syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
+            val old = syncContext(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
             old.soTimeout = 5_000
             old.enabledProtocols = arrayOf("TLSv1.2")
             assertFails { old.startHandshake() }
             old.close()
-            val current = syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
+            val current = syncContext(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
             current.soTimeout = 5_000
             current.enabledProtocols = arrayOf("TLSv1.3")
             current.startHandshake()
@@ -523,12 +517,16 @@ class SyncServiceTest {
         assertTrue(SyncType.QUEUE !in syncs)
 
         b.sync.stop()
-        val after = eventually { a.sync.overview().first().peers.single().takeIf { !it.status.connected } }
-        assertTrue(after.details.received >= live.details.received)
+        // why: the overview reads the stored details through an observer that can lag the write, so it is awaited until it shows what is stored
+        val after = eventually {
+            a.sync.overview().first().peers.single().takeIf { !it.status.connected && it.details.received == a.library.prefs.prefValue(PeerDetailsPref)[b.id()]?.received }
+        }
+        // why: the count is the open connection's, and a newer connection replacing the first starts it at 0, so it is no floor from `live`; what stays is what was stored
+        assertEquals(live.details.syncs, after.details.syncs)
         assertEquals("0.14.2", after.details.app)
 
         a.sync.remove(b.id())
-        assertTrue(a.library.prefValue(PeerDetailsPref).isEmpty())
+        assertTrue(a.library.prefs.prefValue(PeerDetailsPref).isEmpty())
     }
 
     @Test fun knownAddressesKeepTheDialOrder() = runBlocking<Unit> {
@@ -548,6 +546,6 @@ class SyncServiceTest {
         assertEquals("fd7a::1", parseAddress("[fd7a::1]:9000")?.hostString)
         assertNull(parseAddress("a b"))
         assertNull(parseAddress("host:99999"))
-        assertIs<java.net.InetSocketAddress>(parseAddress("tyba://10.0.0.5"))
+        assertIs<PeerAddress>(parseAddress("tyba://10.0.0.5"))
     }
 }

@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import io.gitlab.marcosfariasdev.tyba.AndroidStart
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
@@ -18,12 +19,17 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.takeWhile
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 
 @OptIn(FlowPreview::class)
-class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+class DownloadWorker(context: Context, params: WorkerParameters) :
+    CoroutineWorker(context, params),
+    KoinComponent {
     override suspend fun doWork(): Result {
+        get<AndroidStart>()
         // after a process death this recreates the manager, whose start() resumes queued rows
-        val m = AndroidDownloads.get(applicationContext)
+        val m = AndroidDownloads.start(applicationContext, get())
         setForeground(info(emptyList()))
         // why: sample throttles to one notification update per second
         combine(m.downloads(), m.pending()) { d, p -> d to p }.takeWhile { it.second }.sample(1000).collect { setForeground(info(it.first)) }

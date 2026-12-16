@@ -4,15 +4,10 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Query
 import androidx.room.Upsert
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import kotlinx.coroutines.flow.Flow
-import java.util.UUID
 
 /** What kind of volume a [Volume] is. */
 public enum class VolumeKind { SOURCE, NUMBERED, BLOCK, CUSTOM, LOOSE }
@@ -128,51 +123,3 @@ public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List
 
 /** The source's sections as they are (docs/library.md): one SOURCE volume per section, with no item ids (its chapters are paged per section). */
 public fun sourceVolumes(sections: List<Section>): List<Volume> = sections.map { Volume(it.id, VolumeKind.SOURCE, it.title.ifBlank { null }, it.number, emptyList()) }
-
-/** The user's volumes of a series, by position. */
-public fun Library.customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = db.customVolumes().observe(source, seriesId)
-
-/** Adds a volume at the end; [itemIds] are moved here (removed from the series' other volumes). Returns it, with a new unique id. */
-public suspend fun Library.addCustomVolume(source: String, seriesId: String, title: String, fromNumber: Double? = null, toNumber: Double? = null, itemIds: List<String> = emptyList()): CustomVolume {
-    val dao = db.customVolumes()
-    // why: the read decides the writes (the next position, who loses the moved chapters); two calls at once must not read the same state
-    return db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            val all = dao.list(source, seriesId)
-            val now = clock()
-            val moving = itemIds.toSet()
-            all.filter { v -> v.itemIds.any { it in moving } }.forEach { dao.upsert(it.copy(itemIds = it.itemIds.filter { id -> id !in moving }, updatedAtMillis = now)) }
-            val made = CustomVolume(source, seriesId, UUID.randomUUID().toString(), title, (all.maxOfOrNull { it.position } ?: -1) + 1, fromNumber, toNumber, itemIds.distinct(), now)
-            dao.upsert(made)
-            made
-        }
-    }
-}
-
-/** Saves a changed title or range (matched by source, seriesId, id). */
-public suspend fun Library.updateCustomVolume(volume: CustomVolume): Unit = db.customVolumes().upsert(volume.copy(updatedAtMillis = clock()))
-
-/** Moves [itemIds] into volume [volumeId] (appended, no repeats) and out of the series' other volumes. */
-public suspend fun Library.moveToCustomVolume(source: String, seriesId: String, volumeId: String, itemIds: List<String>) {
-    val dao = db.customVolumes()
-    val moving = itemIds.toSet()
-    val now = clock()
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            for (v in dao.list(source, seriesId)) {
-                val next = if (v.id == volumeId) (v.itemIds + itemIds).distinct() else v.itemIds.filter { it !in moving }
-                if (next != v.itemIds) dao.upsert(v.copy(itemIds = next, updatedAtMillis = now))
-            }
-        }
-    }
-}
-
-public suspend fun Library.deleteCustomVolume(source: String, seriesId: String, id: String): Unit = db.customVolumes().delete(source, seriesId, id)
-
-/** Deletes every own volume of the series ("Restore source volumes"). */
-public suspend fun Library.clearCustomVolumes(source: String, seriesId: String): Unit = db.customVolumes().deleteSeries(source, seriesId)
-
-/** Every chapter of [series]: each section in order, walked to its end ([SectionWalk.toEnd]). Source errors propagate. */
-public suspend fun Library.allChapters(source: String, series: Series): List<Item> = series.sections.flatMap { s ->
-    SectionWalk(this, source, EntryRef(series.id, series.title, s.id, s.number), series = series).toEnd().items
-}

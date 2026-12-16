@@ -1,18 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
 import io.ktor.client.HttpClient
-import io.ktor.client.HttpClientConfig
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.engine.okhttp.OkHttpConfig
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
@@ -20,27 +13,13 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readBuffer
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.io.readByteArray
-import okhttp3.Credentials
-import okhttp3.Dns
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.Interceptor
-import okhttp3.OkHttpClient
-import okhttp3.dnsoverhttps.DnsOverHttps
-import java.io.IOException
-import java.net.Authenticator
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.net.PasswordAuthentication
-import java.net.Proxy
-import java.net.ProxySelector
-import java.net.SocketAddress
-import java.net.URI
-import java.net.UnknownHostException
+import okio.IOException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 public enum class ProxyType(public val scheme: String) { HTTP("http"), SOCKS("socks5") }
 
@@ -54,10 +33,10 @@ public data class ProxySetting(val type: ProxyType, val host: String, val port: 
 
 /** "http://host:port" or "socks5://host:port"; null when it is not one. */
 public fun parseProxy(text: String): ProxySetting? {
-    val uri = runCatching { URI(text.trim()) }.getOrNull() ?: return null
+    val uri = parseUri(text.trim()) ?: return null
     val type = ProxyType.entries.firstOrNull { it.scheme == uri.scheme?.lowercase() } ?: return null
     val host = uri.host?.removeSurrounding("[", "]")?.takeIf { it.isNotBlank() } ?: return null
-    if (uri.port !in 1..65535 || !uri.path.isNullOrEmpty() || uri.userInfo != null) return null
+    if (uri.port !in 1..65535 || !uri.rawPath.isNullOrEmpty() || uri.userInfo != null) return null
     return ProxySetting(type, host, uri.port)
 }
 
@@ -162,7 +141,7 @@ public fun IOException.isProxyAuthFailure(): Boolean = this is ProxyAuthExceptio
     message?.let { (it.contains("SOCKS", true) && it.contains("authentication failed", true)) || it.contains("Failed to authenticate with proxy", true) || it.contains("No acceptable methods", true) } == true
 
 /** An https URL a custom resolver may use; null when it is not one. */
-public fun parseDohUrl(text: String): String? = text.trim().toHttpUrlOrNull()?.takeIf { it.isHttps && it.host.isNotEmpty() }?.toString()
+public fun parseDohUrl(text: String): String? = httpsUrlOrNull(text.trim())
 
 public data class NetworkSettings(
     val proxy: ProxySetting? = null,
@@ -180,107 +159,17 @@ public data class NetworkSettings(
 
 /**
  * The one network every request of the app goes through, so a proxy or a resolver change applies everywhere at once.
- * Clients built from [client] read the current settings at each new connection; [apply] closes idle ones.
+ * Clients from [appHttpClient] read the current settings at each new connection; [apply] closes idle ones.
  */
 public object AppNetwork {
     @Volatile public var settings: NetworkSettings = NetworkSettings()
         private set
 
-    @Volatile private var resolver: Dns = Dns.SYSTEM
-    private val plain = OkHttpClient()
-
-    /** Set by the library that owns the tunnel; tests set and clear it themselves. */
+    /** Set by [startAppNetwork]; tests set and clear it themselves. */
     @Volatile internal var tunnelHooks: TunnelControl? = null
 
-    private val selector = object : ProxySelector() {
-        override fun select(uri: URI?): List<Proxy> = listOf(proxy() ?: Proxy.NO_PROXY)
-
-        // why: no fallback to a direct connection, a proxy that fails must not leak the request around it
-        override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {}
-    }
-
-    // why: the JDK asks one process-wide Authenticator for a SOCKS5 login; it answers only for the configured proxy's port, and with nothing for any other asker
-    private val socksLogin = object : Authenticator() {
-        override fun getPasswordAuthentication(): PasswordAuthentication? {
-            val t = settings.tunnel
-            if (t?.port != null && requestingProtocol.equals("SOCKS5", true) && requestingPort == t.port) return PasswordAuthentication(t.user, t.password.toCharArray())
-            val p = settings.proxy ?: return null
-            if (p.type != ProxyType.SOCKS || !requestingProtocol.equals("SOCKS5", true) || requestingPort != p.port) return null
-            return PasswordAuthentication(p.user, p.password.toCharArray())
-        }
-    }
-
-    init {
-        Authenticator.setDefault(socksLogin)
-    }
-
-    private val outsideSelector = object : ProxySelector() {
-        override fun select(uri: URI?): List<Proxy> = listOf(proxyOutsideTunnel() ?: Proxy.NO_PROXY)
-
-        // why: no fallback to a direct connection, a proxy that fails must not leak the request around it
-        override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {}
-    }
-
-    private val proxyAuthenticator = okhttp3.Authenticator { _, response ->
-        val p = settings.proxy
-        // why: a second 407 means the credentials were wrong, so stop instead of looping
-        if (p == null || p.type != ProxyType.HTTP || !p.hasCredentials || response.request.header("Proxy-Authorization") != null) {
-            null
-        } else {
-            response.request.newBuilder().header("Proxy-Authorization", Credentials.basic(p.user, p.password, Charsets.UTF_8)).build()
-        }
-    }
-
-    private val proxyAuthGuard = Interceptor { chain ->
-        // why: fail closed with a clear error, not a 407 page or a bare socket message
-        val response = try {
-            chain.proceed(chain.request())
-        } catch (e: IOException) {
-            if (settings.proxy != null && e.isProxyAuthFailure()) throw ProxyAuthException(authMessage(), e)
-            throw e
-        }
-        if (response.code == 407 && settings.proxy?.type == ProxyType.HTTP) {
-            response.close()
-            throw ProxyAuthException(authMessage())
-        }
-        response
-    }
-
-    public val client: OkHttpClient = OkHttpClient.Builder()
-        .proxySelector(selector)
-        .proxyAuthenticator(proxyAuthenticator)
-        .addInterceptor { chain ->
-            ensureTunnel()
-            chain.proceed(chain.request())
-        }
-        .addInterceptor(
-            BlockSwitch(
-                canSwitch = { settings.tunnel?.port != null && tunnelHooks?.canSwitch == true },
-                switch = {
-                    tunnelHooks?.switchAfterBlock()
-                    ensureTunnel()
-                },
-            ),
-        )
-        .addInterceptor(proxyAuthGuard)
-        .dns { host -> lookup(host) }
-        .build()
-
-    /**
-     * For the few requests that must not use the WireGuard tunnel: adding a provider and its first server list (ADR 0009).
-     * The proxy and DoH still apply.
-     */
-    public val outsideTunnel: OkHttpClient = OkHttpClient.Builder()
-        .proxySelector(outsideSelector)
-        .proxyAuthenticator(proxyAuthenticator)
-        .addInterceptor(proxyAuthGuard)
-        .dns { host -> lookup(host) }
-        .build()
-
-    /** The configured proxy as a [Proxy], ignoring the tunnel; null for a direct connection. */
-    public fun proxyOutsideTunnel(): Proxy? = settings.proxy?.let {
-        Proxy(if (it.type == ProxyType.HTTP) Proxy.Type.HTTP else Proxy.Type.SOCKS, InetSocketAddress(it.host, it.port))
-    }
+    // why: built after settings, so its clients and the process-wide SOCKS5 login read them from the first request
+    internal val engine: NetworkEngine = networkEngine()
 
     /** The user-facing reason a proxy login failed, for the current proxy. */
     public fun authMessage(): String {
@@ -302,49 +191,30 @@ public object AppNetwork {
         }
         if (t.port != null && t.port == hooks.route.value?.port) return
         if (!hooks.awaitSettled(TUNNEL_WAIT_MILLIS)) throw TunnelDownException(hooks.downMessage())
-        val until = System.nanoTime() + TUNNEL_APPLY_NANOS
-        while (System.nanoTime() < until) {
+        val until = TimeSource.Monotonic.markNow() + TUNNEL_APPLY
+        while (until.hasNotPassedNow()) {
             val now = settings.tunnel ?: return
             if (now.port != null && now.port == hooks.route.value?.port) return
-            Thread.sleep(25)
+            // why: callers are OkHttp and socket threads, which block here as they did on Thread.sleep
+            runBlocking { delay(TUNNEL_POLL) }
         }
         throw TunnelDownException(hooks.downMessage())
     }
 
-    /** The proxy as a [Proxy], its address resolved by the system; null for a direct connection. */
-    public fun proxy(): Proxy? = settings.tunnel?.let {
-        // why: port 1 has no listener, so a caller that skips the interceptor still fails closed
-        Proxy(Proxy.Type.SOCKS, InetSocketAddress(InetAddress.getLoopbackAddress(), it.port ?: 1))
-    } ?: proxyOutsideTunnel()
-
     /** [host]'s addresses through the chosen resolver. Local names always ask the system, a public resolver cannot know them. */
-    public fun lookup(host: String): List<InetAddress> = when {
-        isIpLiteral(host) -> listOf(InetAddress.getByName(host.removeSurrounding("[", "]")))
-        isLocalName(host) -> Dns.SYSTEM.lookup(host)
-        else -> resolver.lookup(host)
-    }
+    public fun lookup(host: String): List<IpAddress> = engine.lookup(host)
 
     public fun apply(next: NetworkSettings) {
         if (next == settings) return
-        resolver = resolverFor(next)
+        engine.reconfigure(next)
         settings = next
-        client.connectionPool.evictAll()
-        outsideTunnel.connectionPool.evictAll()
-    }
-
-    private fun resolverFor(s: NetworkSettings): Dns {
-        if (s.doh == DohProvider.OFF) return Dns.SYSTEM
-        val url = (if (s.doh == DohProvider.CUSTOM) parseDohUrl(s.dohUrl) else s.doh.url)?.toHttpUrlOrNull()
-            // why: a resolver that cannot be built fails every lookup instead of quietly asking the system
-            ?: return Dns { throw UnknownHostException("no DNS-over-HTTPS URL") }
-        return DnsOverHttps.Builder().client(plain).url(url)
-            .apply { if (s.doh.bootstrap.isNotEmpty()) bootstrapDnsHosts(s.doh.bootstrap.map(InetAddress::getByName)) }
-            .build()
+        engine.evictConnections()
     }
 }
 
 private const val TUNNEL_WAIT_MILLIS = 20_000L
-private const val TUNNEL_APPLY_NANOS = 3_000_000_000L
+private val TUNNEL_APPLY = 3.seconds
+private val TUNNEL_POLL = 25.milliseconds
 
 private val IPV4 = Regex("""(\d{1,3})(\.\d{1,3}){3}""")
 private val IPV6 = Regex("""\[?[0-9a-fA-F:.]*:[0-9a-fA-F:.]*]?""")
@@ -359,18 +229,9 @@ internal fun isLocalName(host: String): Boolean {
     return '.' !in h || LOCAL_SUFFIXES.any { h.endsWith(it) }
 }
 
-/** A Ktor client on [AppNetwork]. */
-public fun appHttpClient(block: HttpClientConfig<OkHttpConfig>.() -> Unit = {}): HttpClient = HttpClient(OkHttp) {
-    engine { preconfigured = AppNetwork.client }
-    block()
-}
-
-/** A Ktor client on [AppNetwork.outsideTunnel], with a 30 s request timeout; never through the tunnel (ADR 0009). */
+/** A Ktor client on [AppNetwork]'s route outside the tunnel, with a 30 s request timeout; never through the tunnel (ADR 0009). */
 public val outsideTunnelHttp: HttpClient by lazy {
-    HttpClient(OkHttp) {
-        engine { preconfigured = AppNetwork.outsideTunnel }
-        install(HttpTimeout) { requestTimeoutMillis = 30_000 }
-    }
+    appHttpClient(Route.OUTSIDE_TUNNEL) { install(HttpTimeout) { requestTimeoutMillis = 30_000 } }
 }
 
 // why: reads at most [max] bytes with [headers]; null when the body is larger, IllegalArgumentException on a status other than 2xx
@@ -378,48 +239,4 @@ internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<S
     require(res.status.isSuccess()) { "HTTP ${res.status.value} from $url" }
     if ((res.contentLength() ?: 0) > max) return@execute null
     res.bodyAsChannel().readBuffer(max + 1).readByteArray().takeIf { it.size <= max }
-}
-
-/** Reads the stored settings into [AppNetwork] once; call before the first request. */
-public suspend fun Library.applyNetwork() {
-    // why: a tunnel that is on starts as "not up", so the first request cannot leave directly while it connects
-    val tunnel = if (tunnelWanted(prefValue(TunnelOnPref), prefValue(TunnelSourcePref), prefValue(TunnelServersPref), prefValue(TunnelProviderPref))) TunnelRoute(null) else null
-    seedDoh()
-    val doh = resolveDoh(prefValue(DohPref), prefValue(DohUrlPref), prefValue(DohTrustedUrlPref), prefValue(DohActivePref)).use
-    AppNetwork.apply(NetworkSettings(prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref)), doh.provider, doh.url, tunnel))
-}
-
-// why: an install that already had a custom resolver keeps it; only what arrives later is held
-private suspend fun Library.seedDoh() {
-    val wanted = prefValue(DohPref)
-    val url = prefValue(DohUrlPref)
-    if (prefValue(DohTrustedUrlPref) == null) set(DohTrustedUrlPref, if (wanted == DohProvider.CUSTOM) parseDohUrl(url).orEmpty() else "")
-    if (prefValue(DohActivePref) == null) set(DohActivePref, resolveDoh(wanted, url, prefValue(DohTrustedUrlPref), null).use)
-}
-
-private fun ProxySetting.withLogin(user: String, password: String) = copy(user = user, password = password)
-
-/** Stores [proxy] with its login, or clears all three for null; the login is dropped with the proxy so it cannot meet a later one. */
-public suspend fun Library.setProxy(proxy: ProxySetting?) {
-    set(ProxyPref, proxy)
-    set(ProxyUserPref, proxy?.user.orEmpty())
-    set(ProxyPasswordPref, proxy?.password.orEmpty())
-}
-
-/** The stored proxy with its login. */
-public suspend fun Library.storedProxy(): ProxySetting? = prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref))
-
-/** Keeps [AppNetwork] on the stored settings as they change. */
-public fun Library.watchNetwork(): Job = scope.launch {
-    // why: the resolver in use is remembered, so a custom URL that arrives later has one to fall back to
-    launch { dohResolution().collect { if (it.pending == null && prefValue(DohActivePref) != it.use) set(DohActivePref, it.use) } }
-    // why: the control's route starts empty, so a tunnel that is on counts as "not up" until it has a route and never as off
-    val wanted = combine(pref(TunnelOnPref), pref(TunnelSourcePref), pref(TunnelServersPref), pref(TunnelProviderPref), ::tunnelWanted).distinctUntilChanged()
-    val tunnel = combine(wanted, tunnelControl.route) { on, route -> if (on) route ?: TunnelRoute(null) else null }
-    combine(
-        combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), dohResolution()) { proxy, user, password, doh ->
-            NetworkSettings(proxy?.withLogin(user, password), doh.use.provider, doh.use.url)
-        },
-        tunnel,
-    ) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)
 }

@@ -1,8 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import java.net.URLDecoder
-import java.net.URLEncoder
-
 /** What a test connection to an address found. */
 public enum class Reach {
     /** A tyba device answered; [Probe.deviceId] says which. */
@@ -41,7 +38,7 @@ private const val PAIR_LINK_PREFIX = "tyba://pair?"
  * The device that scans it dials those addresses and pairs only with the device of that id (docs/sync.md).
  */
 public data class PairLink(val deviceId: String, val name: String, val addresses: List<String>) {
-    public fun encode(): String = PAIR_LINK_PREFIX + (listOf("id" to deviceId, "n" to name) + addresses.map { "a" to it }).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+    public fun encode(): String = PAIR_LINK_PREFIX + (listOf("id" to deviceId, "n" to name) + addresses.map { "a" to it }).joinToString("&") { (k, v) -> "$k=${urlEncode(v)}" }
 
     public companion object {
         /** A link from [encode]; null for anything else, so the address field can take either. */
@@ -50,7 +47,7 @@ public data class PairLink(val deviceId: String, val name: String, val addresses
             if (!t.startsWith(PAIR_LINK_PREFIX)) return null
             val params = t.removePrefix(PAIR_LINK_PREFIX).split('&').mapNotNull { p ->
                 val k = p.substringBefore('=', "").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                runCatching { k to URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrNull()
+                runCatching { k to urlDecode(p.substringAfter('=')) }.getOrNull()
             }
             val id = params.firstOrNull { it.first == "id" }?.second?.takeIf { it.isNotBlank() } ?: return null
             val addresses = params.filter { it.first == "a" }.map { it.second }.filter { parseAddress(it) != null }
@@ -59,6 +56,3 @@ public data class PairLink(val deviceId: String, val name: String, val addresses
         }
     }
 }
-
-// why: the Charset overloads need Android 13 (API 33), and minSdk is 26
-private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")

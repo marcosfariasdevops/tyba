@@ -8,23 +8,107 @@ For sessions with other people, see [Watch together](watch-together.md).
 - Each device has an EC P-256 key and a self-signed certificate; its id is the SHA-256 fingerprint of the public key.
 - Pairing runs a commit-then-reveal nonce exchange bound to both certificates, and both users confirm the same 6-digit code, so a man in the middle cannot match a code it learns after committing.
 - Pairing with one member joins the whole group: the member list is the `sync_devices` table, and removals are recorded in `sync_removed`.
-- After pairing, every connection is mutual TLS 1.3 accepting only listed certificates.
+- After pairing, every connection is mutual TLS 1.3 with a self-signed certificate on each side, which the handshake accepts as valid (`AnyCertificate`); the device id is then read from it, and the diagram below shows what a connection from an unpaired device gets.
 - Repos (with their pinned key), extensions and grants sync without the restore dialog, since a paired device is trusted. An extension row applies only if its signature verifies against its repo's pinned key and it passes the install rules: id and version are the signed manifest's, no move to another repo, not older than installed. Manual installs stay local.
+
+What a later connection accepts:
+
+```mermaid
+flowchart TD
+    A["TLS 1.3 handshake<br/>mutual, self-signed certificates"] --> B{"valid self-signed<br/>certificate?"}
+    B -- no --> X["handshake fails"]
+    B -- yes --> C["peer id = SHA-256 fingerprint<br/>of its public key"]
+    C --> D{"this device,<br/>or not the expected id?"}
+    D -- yes --> X
+    D -- no --> E["Hello exchange"]
+    E --> F{"versions match?"}
+    F -- no --> M["Admission.Mismatch<br/>update this or the peer"]
+    F -- yes --> G{"pairing asked?"}
+    G -- yes --> O{"open for pairing<br/>on both sides?"}
+    O -- yes --> P["Admission.Pair<br/>pairing exchange"]
+    O -- no --> Y["Bye BYE_PAIRING_CLOSED<br/>or PairingFailure.CLOSED for the dialer"]
+    G -- no --> H{"id in sync_devices?"}
+    H -- no --> R["Bye BYE_NOT_PAIRED"]
+    H -- yes --> I["Admission.Admit<br/>sync session"]
+```
+
+A removed device stays out: its `sync_removed` row is synced, so every member drops its `sync_devices` row until it is paired again.
 
 ## Rows and conflicts
 - SQLite triggers write each changed row's key to `sync_log` with a hybrid timestamp and the writing device. Deletes are tombstones, dropped after 90 days. A peer's row wins on a greater (timestamp, device). Peers pull by a per-device `seq` cursor.
 - Rows with numeric ids use random 63-bit ids. Devices sync only when their database versions match; protocol 4 is current.
 - Triggers are installed when the database opens and reconciled with the rows when stale. A tombstone is logged before the row goes, and a winning parent re-logs its children. History-like tables seed at their own time. Retention deletes are local and leave no tombstone.
-- Rows that only the author rule cannot settle (see review below) wait at timestamp -1, unsent.
+- Rows that only the author rule cannot settle wait at timestamp -1, unsent, until reviewed (see [What each device syncs](#what-each-device-syncs)).
 - User groups, user playlists and playlist folders with the same trimmed, case-insensitive name merge into the row with the smaller id, with children moved and unioned. Bookmarks and media links are not merged by name. An edit racing a same-name merge goes the way of an edit racing a delete.
 - A switch off past the tombstone lifetime cannot trust the local copy, so the type is re-pulled in full.
 
+How one row change travels from a write on this device to a peer's table.
+
+```mermaid
+flowchart TD
+  W["Write to a synced table"] --> T["SQLite trigger"]
+  T --> L["sync_log row<br/>hybrid ts + device + seq"]
+  L --> E{"ts above 0?"}
+  E -- "no, distrusted (ts 0)" --> U["Never sent"]
+  E -- "yes" --> P["Peer sends Message.Pull<br/>with its per-device seq cursor"]
+  P --> C["Message.Changes<br/>rows with seq above the cursor"]
+  C --> O{"SyncType of the table on?"}
+  O -- "no" --> X["Not applied"]
+  O -- "yes" --> R{"Greater (ts, device)<br/>than the local row?"}
+  R -- "no" --> K["Local row kept"]
+  R -- "yes" --> A["Apply: write the row, or a tombstone<br/>kept 90 days (TOMBSTONE_MAX_AGE_MILLIS)"]
+  A --> N{"Last page of the pull?"}
+  N -- "yes" --> M["mergeSameNamed for groups, playlists, folders:<br/>smaller id wins, children moved and unioned"]
+  N -- "no" --> D["Next page"]
+```
+
 ## Pairing and reach
 - Devices discover each other with mDNS (`_tyba._tcp`) on the local network. For a VPN that does not forward mDNS, a paired device can carry a manual address (host or host:port; a MagicDNS name works). The default port is 47110; a busy port falls back to a free one.
-- Pairing is done once: pick a discovered device or type an address, then both devices show the same 6-digit code and the user confirms that they match.
+- Pairing is done once: pick a discovered device or type an address, then both devices show the same 6-digit code and the user confirms that they match. Both devices must be open for pairing (`PairingState.Open`); a listener that is not answers `Bye(BYE_PAIRING_CLOSED)` and the dialer fails with `PairingFailure.CLOSED`.
+
+How two devices pair:
+
+```mermaid
+sequenceDiagram
+    participant A as Dialer
+    participant B as Listener
+    Note over A,B: Discovery: mDNS _tyba._tcp, a typed address, or a scanned tyba://pair link (pins the fingerprint)
+    A->>B: TLS 1.3 handshake on SYNC_PORT 47110
+    A->>B: Hello with pairing set
+    B->>A: Hello with pairing set
+    A->>B: Commit, SHA-256 of the dialer nonce
+    B->>A: Nonce, the listener nonce
+    A->>B: Reveal, the dialer nonce
+    Note over B: commitment of the reveal must match, else PairingFailure.MISMATCH
+    Note over A,B: pairingCode over both certificates and both nonces, PairingState.Compare
+    A->>B: Confirm
+    B->>A: Confirm
+    Note over A,B: both yes, store rows in sync_devices, delete sync_removed row
+    Note over A,B: sync_devices is synced, so the whole group learns of the new device
+```
 - The pairing dialog shows a QR code of a `tyba://pair` link with every address of this device. Another device pairs by scanning it or by pasting the link into the address field. A scanned link pins the device: pairing succeeds only with the device whose certificate fingerprint is the link's id. The codes are still compared.
 - Android has a Scan QR button in the pairing dialog (CameraX to read frames, ZXing core to decode them; no ML Kit, no Play Services). The camera permission is asked only when the button is tapped, and the camera runs only while the scan screen is open. The button is hidden on a device without a camera and on the desktop. Android also registers the `tyba://pair` link, so a system camera can open it.
 - A `tyba://pair` link opened from outside the app shows "Pair with <name> at <address>?" and dials only after the user agrees. A link from the in-app scanner or the address field pairs at once.
+
+How the app treats a link:
+
+```mermaid
+flowchart TD
+    L["tyba://pair link"] --> S{"from where?"}
+    S -- "opened from outside the app<br/>PairRequest scanned = false" --> P{"PairLink.parse ok?"}
+    S -- "in-app scanner<br/>PairRequest scanned = true" --> P
+    S -- "typed or pasted in the address field" --> T["SyncService.pairTo"]
+    P -- no --> E["error dialog, nothing starts"]
+    P -- yes --> Q{"opened from outside?"}
+    Q -- yes --> C["ask: Pair with name at address?"]
+    C -- cancel --> Z["nothing happens"]
+    C -- agree --> O["SyncService.openPairing"]
+    Q -- no --> O
+    O --> T
+    T --> U{"text is a PairLink?"}
+    U -- yes --> D["dial its addresses, pair only with its id"]
+    U -- no --> V["dial the address, no pin"]
+```
 - Removing a device removes it for every member; pairing with it again clears the removal.
 
 ## Check the connection
@@ -42,7 +126,20 @@ Any typed address can be tested too.
 - A type that is off is neither sent nor applied. Turning it back on re-pulls its tables in full from every member and re-sends this device's changes for those tables. A type off longer than the tombstone lifetime is re-pulled without trusting the local copy.
 - Changing a switch, or Sync now, restarts the connections, and they redial at once.
 - Settings > Devices shows, per peer: online or last seen, last successful sync, changes still to send and to receive, and progress while it catches up. It also shows this device's switches with the row count of each type, the size of the sync log, and Sync now.
-- Rows a long-off type cannot settle wait for review: one notice per type on the Devices page, with Restore all, Delete all and a per-row Review list.
+- Rows a long-off type cannot settle wait for review: one notice per type on the Devices page, with Restore all, Delete all (confirmed) and a per-row Review list. Restore sends the row as a local edit; delete removes it through the triggers, so the delete travels. A peer's later full pull still settles rows it wrote last and no longer has.
+
+What happens when a data type's switch is turned back on.
+
+```mermaid
+flowchart TD
+  S["Switch on again<br/>SyncSelection setSyncs"] --> Q{"Off for longer than<br/>TOMBSTONE_MAX_AGE_MILLIS,<br/>or no recorded off time?"}
+  Q -- "no" --> R["renumber: this device's sync_log entries<br/>get new seq, so they are sent again"]
+  Q -- "yes" --> Z["distrust: live entries get ts 0,<br/>lose to any peer and are not sent,<br/>tombstones are renumbered so they still go out"]
+  R --> F["Full re-pull of the type's tables<br/>from every member"]
+  Z --> F2["Full re-pull of the type's tables<br/>from every member"]
+  F2 --> G["settleDistrusted: a distrusted row<br/>last written by the pulled peer and not sent again is deleted"]
+  G --> H["The rest move to ts -1 (REVIEW_TS)<br/>and wait unsent for review: Restore all or Delete all"]
+```
 
 ## Battery
 - Failed dials back off per member from 15 s, doubling to 15 min. The backoff resets on a network change, a new mDNS find of that member, a member-list change and Sync now. A dialed session that ends within 30 s in a `Bye` or an error counts as a failed dial; a restart (`Bye("restart")`) does not.
@@ -50,7 +147,28 @@ Any typed address can be tested too.
 - The Android keep-reachable service (see Android below) holds no Wi-Fi lock; the multicast lock is held for 60 s after start and after each network change.
 - Network policy (`device.sync.network`, Android UI): Automatic (default: unmetered networks; over a VPN only members with a manual address are dialed), Only these Wi-Fi networks (a list of names, "Also over VPN" on by default; reading the name needs the location permission, asked only when this choice is picked), or Always. Outside the policy, sync stops: no socket, no mDNS, no locks.
 - Battery saver pauses sync unless the app is on screen.
-- Feed refresh is coordinated by a synced one-row `refresh_lease`. A background round is skipped while another device's lease is valid, and a device on battery skips a background round when the group's last round finished within the background-check interval. A round the user starts always runs.
+- Feed refresh is coordinated by a synced one-row `refresh_lease`: one device refreshes the feed for the group and the others skip their background round. The rule and its diagram are in [Library > Feed refresh](library.md#feed-refresh).
+
+The life of the connection to one paired member.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Connected: inbound connection, not dialed
+  Idle --> Dialing: member due in DialBackoff
+  Dialing --> Connected: TLS and Hello accepted
+  Dialing --> Backoff: dial failed
+  Connected --> Connected: Ping every 30 s, 4 min while idle
+  Connected --> Backoff: dialed session ends in Bye or error within 30 s
+  Connected --> Idle: Bye restart or a longer session
+  Backoff --> Dialing: wait over, 15 s doubling to 15 min
+  Backoff --> Idle: reset by a network change, an mDNS find, a member list change or Sync now
+  Connected --> Paused: device.sync.paused
+  Paused --> Idle: unpaused, continues from the cursors
+  Idle --> Outside: outside device.sync.network policy
+  Connected --> Outside: outside device.sync.network policy
+  Outside --> Idle: network allowed again
+```
 
 ## Android
 - Sync runs while the app is on screen (and a minute after) and before each background new-upload check.
@@ -59,17 +177,80 @@ Any typed address can be tested too.
 
 ## Stream relay
 - A paired device can relay one source's traffic when a source blocks this device's address. The relaying device opts in with "Let my devices stream through this one" (`device.sync.relay`, off by default).
-- The relay is a TLS-pinned tunnel on the sync port. Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one.
+- The relay is a TLS-pinned tunnel on the sync port. Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one. A second failure through the peer puts the source back on direct.
 - The route covers the source's extension requests, the player and the downloads. Other sources and the app's own requests stay direct. The player shows "Through <device>".
 - A device with a proxy set neither relays nor lets the automatic route move a source; an explicit always-through route still works.
 - The relay refuses non-public addresses and ports other than 80 and 443, accepts at most 16 tunnels, needs the INTERNET and multicast permissions, its upload caps relayed streams, and on Android relays only on an unmetered network while sync runs.
+
+One request of one source, from its route to the retry through a peer.
+
+```mermaid
+flowchart TD
+  R["Request of one source"] --> P{"relayRoutePref<br/>device.relay.extensionId"}
+  P -- "Off" --> D["Direct"]
+  P -- "Through a chosen device" --> T{"that device connected<br/>and relaying now?"}
+  T -- "no" --> F1["RelayUnavailable: the request fails,<br/>never direct, a proxy set here does not matter"]
+  T -- "yes" --> V["Through that device"]
+  P -- "Auto" --> A{"already moved to a peer this run,<br/>still relaying, no proxy set here?"}
+  A -- "yes" --> V
+  A -- "no" --> D
+  D --> B{"block-like failure?<br/>HTTP 403 or 429, or looksBlocked:<br/>blocked, region-locked, not a bot"}
+  B -- "no" --> OK["Done"]
+  B -- "yes" --> X{"route Auto, no ProxyPref or TunnelOnPref,<br/>and a connected peer with device.sync.relay<br/>that has the extension?"}
+  X -- "no" --> F2["The failure stands"]
+  X -- "yes" --> RR["SourceRelay.reroute:<br/>retry once through that peer"]
+  RR --> V2["Through that peer"]
+  V2 -- "the retry fails too" --> D2["Direct again: the source is forgotten"]
+```
+
+How a tunnel is opened on the sync port, and where the relaying device can refuse it.
+
+```mermaid
+sequenceDiagram
+  participant Q as Requesting device<br/>SyncService.openTunnel
+  participant L as Relaying device<br/>AdmittedPeers.serveTunnel
+  participant S as Source host
+  Q->>L: new mutual TLS connection to the peer's sync port, its certificate id must be the paired device id
+  Q->>L: Message.Tunnel with host and port
+  L-->>Q: Message.Hello
+  Note over L: relayDecision, in order: group member, device.sync.relay on and allowed by the platform,<br/>no proxy or WireGuard tunnel, fewer than MAX_TUNNELS (16) open
+  alt a rule fails
+    L-->>Q: Message.Bye with the reason: not paired, relay off, proxy set or busy
+  else relayTarget refuses the target
+    L-->>Q: Message.Bye with the reason: refused or unreachable
+    Note over L: only ports in RELAY_PORTS (80 and 443), every resolved address public<br/>and outside this device's own networks
+  else the target is dialed
+    L->>S: dial by dialPublic
+    Note over L: an IOException while dialing also ends in Message.Bye with unreachable
+    L-->>Q: Message.TunnelOpen
+    Q->>S: bytes of the request, spliced through the tunnel
+    S-->>Q: bytes of the response, spliced back
+  end
+```
 
 ## Handoff and live state
 - A change is sent within a second while two devices are connected. Now-playing travels as a live message.
 - A device that opens with nothing playing takes up the item and queue a peer played in the last 6 hours, paused at the peer's position. Pressing play there pauses the other device, which shows "Playing on <device>".
 
+How now-playing reaches a peer, what a device that opens takes up, and how play on one device pauses the other.
+
+```mermaid
+sequenceDiagram
+  participant B as Device B<br/>plays an item
+  participant A as Device A<br/>opens with nothing playing
+  B->>A: Message.Now with a RemotePlayback, live while connected
+  B->>B: HandoffPref handoff.last, the last playback, synced and stored
+  Note over A: Handoff.takeUp: the newest peer playback within HANDOFF_WINDOW_MILLIS (6 hours),<br/>live or stored, only while the Handoff type is on and sync is not paused
+  A->>A: PlayerController.prepare, paused at the peer's position
+  A-->>A: HandoffEvent.Prepared
+  A->>B: Message.Now with playing true, after the user presses play
+  Note over B: SyncService pauseRequests counts the peer that started playing while B plays
+  B->>B: engine.pause
+  B-->>B: HandoffEvent.PlayingElsewhere, shown as Playing on the device name
+```
+
 ## History by device
-- Every watch session and history row records `deviceId` and `deviceName`. History and Stats show a chip row: All, This device, each paired device, removed devices that still have entries, and "Earlier (unknown device)" when some rows have none. The row shows only when more than one device is involved.
+- Every watch session and history row records `deviceId` and `deviceName`, from `ThisDevice` (`sync/ThisDevice.kt`, in Koin). History and Stats show a chip row: All, This device, each paired device, removed devices that still have entries, and "Earlier (unknown device)" when some rows have none. The row shows only when more than one device is involved.
 - An item appears under every device that watched it; a history row keeps the device that wrote it last. Stats count each session under its own device. A removed device keeps its entries and chip, labelled with the name on its newest row.
 
 ## Decisions

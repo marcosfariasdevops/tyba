@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 
 /**
@@ -49,21 +48,3 @@ public class ChapterVisit(private val languages: List<String>, private val hidde
 }
 
 private fun <T, R : Any> List<T>.lastNotNullOfOrNull(transform: (T) -> R?): R? = asReversed().firstNotNullOfOrNull(transform)
-
-/** The visit for [seriesId]: the work's reading order and the Distractions rules as they are now, matched on the chapter's title and nothing else (docs/reader.md). */
-internal suspend fun Library.chapterVisit(source: String, seriesId: String): ChapterVisit {
-    val rules = distractionsNow()
-    return ChapterVisit(languageOrder(source, seriesId)) { rules.hides(Surface.READER, Candidate(source, null, null, it.title, it.type, it.short, it.membersOnly)) }
-}
-
-/**
- * The chapter the reader opens after [currentId] (docs/reader.md): [nextEntry] over entries, one release each, passing over what the Distractions
- * rules hide, and with [skipRead] over entries whose release is already finished. Null at the end. Source errors propagate.
- */
-public suspend fun Library.readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean = false): Item? {
-    val visit = chapterVisit(source, ref.seriesId)
-    return if (skipRead) nextUnreadEntry(source, ref, currentId, visit) else nextEntry(source, ref, currentId, visit)
-}
-
-/** The chapter the reader opens before [currentId]: the mirror of [readerNext] without skipping read chapters. */
-public suspend fun Library.readerPrevious(source: String, ref: EntryRef, currentId: String): Item? = previousEntry(source, ref, currentId, chapterVisit(source, ref.seriesId))

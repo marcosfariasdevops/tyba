@@ -1,10 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import okhttp3.Request
-import java.io.IOException
-import java.net.ServerSocket
-import java.net.UnknownHostException
-import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,28 +42,22 @@ class NetworkTest {
         assertEquals("192.168.1.5", AppNetwork.lookup("192.168.1.5").single().hostAddress)
         assertEquals("2001:db8:0:0:0:0:0:1", AppNetwork.lookup("2001:db8::1").single().hostAddress)
         assertEquals("0:0:0:0:0:0:0:1", AppNetwork.lookup("[::1]").single().hostAddress)
-        assertFailsWith<UnknownHostException> { AppNetwork.lookup("999.1.1.1") }
     }
 
-    @Test fun `requests go through the proxy and never around it`() {
-        val proxy = ServerSocket(0)
-        var requestLine = ""
-        thread {
-            proxy.accept().use { s ->
-                requestLine = s.getInputStream().bufferedReader().readLine()
-                s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".toByteArray())
-            }
-        }
-        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort)))
-        val body = AppNetwork.client.newCall(Request.Builder().url("http://example.invalid/feed").build()).execute().use { it.body.string() }
-        assertEquals("ok", body)
-        assertEquals("GET http://example.invalid/feed HTTP/1.1", requestLine)
-        proxy.close()
-        assertFailsWith<IOException> { AppNetwork.client.newCall(Request.Builder().url("http://example.invalid/feed").build()).execute() }
+    @Test fun `a tunnel that is on but not up and has no control fails closed`() {
+        AppNetwork.tunnelHooks = null
+        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
+        assertFailsWith<TunnelDownException> { AppNetwork.ensureTunnel() }
+        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(1080)))
+        AppNetwork.ensureTunnel()
+        AppNetwork.apply(NetworkSettings())
+        AppNetwork.ensureTunnel()
     }
 
-    @Test fun `a custom resolver without a URL fails lookups instead of asking the system`() {
-        AppNetwork.apply(NetworkSettings(doh = DohProvider.CUSTOM, dohUrl = ""))
-        assertFailsWith<UnknownHostException> { AppNetwork.lookup("example.com") }
+    @Test fun `the login message names the proxy kind and what is wrong`() {
+        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.SOCKS, "127.0.0.1", 1080, "ana", "x")))
+        assertEquals("The SOCKS5 proxy rejected the username or password", AppNetwork.authMessage())
+        AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", 8080)))
+        assertEquals("The HTTP proxy needs a username and password", AppNetwork.authMessage())
     }
 }

@@ -15,11 +15,17 @@ expect() {
 }
 
 all="check coverageRatchet"
+# why: build-logic is its own build, so its tests (and spotless and detekt) run only when a path it reads changes (#756, #758)
+bl="check coverageRatchet :build-logic:convention:test"
 
 # Nothing Gradle reads
 expect "docs/testing.md" ""
 expect "README.md
 AGENTS.md
+sharedUI/AGENTS.md
+build-logic/AGENTS.md
+.codex/agents/reviewer.toml
+.codex/hooks.json
 docs/adr/0001-stack-and-platforms.md" ""
 expect "scripts/check/docs.sh
 scripts/release/tag.sh
@@ -36,53 +42,59 @@ expect ".github/ISSUE_TEMPLATE/bug_report.yml
 .github/pull_request_template.md
 CODE_OF_CONDUCT.md" ""
 
-# Global files run everything
-expect "build.gradle.kts" "$all"
+# Global files run everything; the ones build-logic reads also run its tests
+expect "build.gradle.kts" "$bl"
 expect "settings.gradle.kts" "$all"
 expect "gradle.properties" "$all"
-expect "gradle/libs.versions.toml" "$all"
-expect "build-logic/convention/src/main/kotlin/Conventions.kt" "$all"
+expect "gradle/libs.versions.toml" "$bl"
+expect "gradle/dependency-floors.txt" "$bl"
+expect "gradle/wrapper/gradle-wrapper.properties" "$bl"
+expect "build-logic/convention/src/main/kotlin/Conventions.kt" "$bl"
+expect "build-logic/convention/src/test/kotlin/JmodsTest.kt" "$bl"
+expect "build-logic/convention/build.gradle.kts" "$bl"
 expect "config/lint/lint.xml" "$all"
-expect ".editorconfig" "$all"
+expect ".editorconfig" "$bl"
 expect ".github/workflows/ci.yml" "$all"
 expect ".github/actions/gradle/action.yml" "$all"
 expect "scripts/ci/affected.sh" "$all"
 expect "some-new-dir/file" "$all"
 expect "docs/a.md
-gradle/libs.versions.toml" "$all"
+gradle/libs.versions.toml" "$bl"
 
-# A module, the modules that depend on it, and :testing for ArchitectureTest
-expect "desktopApp/src/main/kotlin/Main.kt" ":testing:check :desktopApp:check coverageRatchet"
-expect "harness/src/main/kotlin/A.kt" ":testing:check :harness:check coverageRatchet"
-expect "harness/fixtures/fake-channel/manifest.json" ":testing:check :desktopApp:check :harness:check coverageRatchet"
-expect "androidApp/src/main/AndroidManifest.xml" ":testing:check :androidApp:check :baselineprofile:check coverageRatchet"
-expect "baselineprofile/build.gradle.kts" ":testing:check :androidApp:check :baselineprofile:check coverageRatchet"
-ui=":testing:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
+# A module, the modules that depend on it, and :architecture for ArchitectureTest
+expect "desktopApp/src/main/kotlin/Main.kt" ":architecture:check :desktopApp:check coverageRatchet"
+expect "harness/src/main/kotlin/A.kt" ":architecture:check :harness:check coverageRatchet"
+expect "harness/fixtures/fake-channel/manifest.json" ":architecture:check :desktopApp:check :harness:check coverageRatchet"
+expect "androidApp/src/main/AndroidManifest.xml" ":architecture:check :androidApp:check :baselineprofile:check coverageRatchet"
+expect "baselineprofile/build.gradle.kts" ":architecture:check :androidApp:check :baselineprofile:check coverageRatchet"
+ui=":architecture:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
 expect "sharedUI/src/commonMain/kotlin/App.kt" "$ui"
 expect "CHANGELOG.md" "$ui"
 expect "LICENSE" "$ui"
 expect "scripts/release/changelog.sh" "$ui"
-logic=":sharedLogic:check :testing:check :sharedUI:check :androidApp:check :desktopApp:check :harness:check :baselineprofile:check coverageRatchet"
+logic=":sharedLogic:check :testing:check :architecture:check :sharedUI:check :androidApp:check :desktopApp:check :harness:check :baselineprofile:check coverageRatchet"
 expect "sharedLogic/src/commonMain/kotlin/A.kt" "$logic"
 expect "testing/src/jvmMain/kotlin/Fakes.kt" "$logic"
 expect "extension-api/src/commonMain/kotlin/A.kt" ":extension-api:check $logic"
 expect "desktopApp/x.kt
-docs/a.md" ":testing:check :desktopApp:check coverageRatchet"
+docs/a.md" ":architecture:check :desktopApp:check coverageRatchet"
 
 # Files one root task reads: the floors only coverageRatchet, the detekt config only the detekt tasks
+out=$(printf 'settings.gradle.kts\nconfig/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
+[ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=$bl|lint=lint|" ] || { echo "FAIL detekt config and a global file: $out"; failed=1; }
 expect "config/coverage/floors.properties" "coverageRatchet"
 expect "config/coverage/floors.properties
-desktopApp/x.kt" ":testing:check :desktopApp:check coverageRatchet"
-out=$(printf 'config/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
-[ "$out" = "spotless=|static=detektChecks|check=|lint=|" ] || { echo "FAIL detekt config: $out"; failed=1; }
-out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
-[ "$out" = "spotless=|static=detektChecks|check=coverageRatchet|lint=|" ] || { echo "FAIL detekt config and floors: $out"; failed=1; }
-out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
-[ "$out" = "spotless=:testing:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks|check=:testing:check :desktopApp:check coverageRatchet|lint=|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
+desktopApp/x.kt" ":architecture:check :desktopApp:check coverageRatchet"
+out=$(printf 'config/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
+[ "$out" = "spotless=|static=detektChecks :build-logic:convention:detektChecks|check=|lint=|" ] || { echo "FAIL detekt config: $out"; failed=1; }
+out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
+[ "$out" = "spotless=|static=detektChecks :build-logic:convention:detektChecks|check=coverageRatchet|lint=|" ] || { echo "FAIL detekt config and floors: $out"; failed=1; }
+out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
+[ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=:architecture:check :desktopApp:check coverageRatchet|lint=|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
 
 # A push to dev or master
-out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
-[ "$out" = "spotless=spotlessCheck|static=detektChecks|check=check coverageRatchet|lint=lint|" ] || { echo "FAIL --all: $out"; failed=1; }
+out=$(sh scripts/ci/affected.sh --all | grep -v '^compile=' | tr '\n' '|')
+[ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=check coverageRatchet :build-logic:convention:test|lint=lint|" ] || { echo "FAIL --all: $out"; failed=1; }
 
 # A path with a space is one path
 expect "docs/a b.md" ""
@@ -94,14 +106,14 @@ git -C "$tmp" add . && git -C "$tmp" -c user.name=t -c user.email=t@t commit -qm
 git -C "$tmp" mv harness/A.kt desktopApp/A.kt && git -C "$tmp" -c user.name=t -c user.email=t@t commit -qm b --no-verify
 moved=$(git -C "$tmp" diff --no-renames --name-only HEAD~1 HEAD | sh scripts/ci/affected.sh - | sed -n 's/^check=//p')
 rm -rf "$tmp"
-[ "$moved" = ":testing:check :desktopApp:check :harness:check coverageRatchet" ] || { echo "FAIL move: $moved"; failed=1; }
+[ "$moved" = ":architecture:check :desktopApp:check :harness:check coverageRatchet" ] || { echo "FAIL move: $moved"; failed=1; }
 
 # The spotless and static steps name the same modules
-out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
-[ "$out" = "spotless=:testing:spotlessCheck :desktopApp:spotlessCheck|static=:testing:detektChecks :desktopApp:detektChecks|lint=|" ] || { echo "FAIL static: $out"; failed=1; }
-out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
-[ "$out" = "spotless=spotlessCheck|static=detektChecks|lint=lint|" ] || { echo "FAIL static all: $out"; failed=1; }
-out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v -e '^check=' -e '^compile=' | tr '\n' '|')
+[ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=:architecture:detektChecks :desktopApp:detektChecks|lint=|" ] || { echo "FAIL static: $out"; failed=1; }
+out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v -e '^check=' -e '^compile=' | tr '\n' '|')
+[ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|lint=lint|" ] || { echo "FAIL static all: $out"; failed=1; }
+out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=|static=|check=|lint=|" ] || { echo "FAIL none: $out"; failed=1; }
 
 # Android lint only for the affected modules that have it (the Android library and app conventions)
@@ -109,6 +121,27 @@ out=$(printf 'sharedLogic/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected
 [ "$out" = ":sharedLogic:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint logic: $out"; failed=1; }
 out=$(printf 'extension-api/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^lint=//p')
 [ "$out" = ":extension-api:lint :sharedLogic:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint api: $out"; failed=1; }
+
+# The light gate's compile tasks (#964): the affected modules' main and test compilations, by each module's convention plugin
+out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^compile=//p')
+[ "$out" = ":architecture:compileKotlin :architecture:compileTestKotlin :desktopApp:compileKotlin :desktopApp:compileTestKotlin" ] ||
+    { echo "FAIL compile jvm: $out"; failed=1; }
+out=$(printf 'sharedUI/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^compile=//p')
+want=":architecture:compileKotlin :architecture:compileTestKotlin :sharedUI:compileKotlinJvm :sharedUI:compileTestKotlinJvm"
+want="$want :sharedUI:compileAndroidMain :sharedUI:compileAndroidHostTest :androidApp:compileDebugKotlin :androidApp:compileDebugUnitTestKotlin"
+want="$want :desktopApp:compileKotlin :desktopApp:compileTestKotlin :baselineprofile:compileNonMinifiedReleaseKotlin"
+[ "$out" = "$want" ] || { echo "FAIL compile ui: $out"; failed=1; }
+out=$(printf 'docs/a.md\nconfig/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | sed -n 's/^compile=//p')
+[ -z "$out" ] || { echo "FAIL compile none: $out"; failed=1; }
+out=$(printf 'extension-api/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^compile=//p')
+case "$out" in ":extension-api:compileKotlinJvm :extension-api:compileTestKotlinJvm :extension-api:compileAndroidMain :sharedLogic:"*) ;;
+    *) echo "FAIL compile without an Android host test: $out"; failed=1 ;; esac
+# why: every module compiles in a global change, so a module of a kind compile_tasks does not know fails here rather than going unchecked
+out=$(sh scripts/ci/affected.sh --all | sed -n 's/^compile=//p')
+for m in $(sed -n 's/^include(\(.*\))/\1/p' settings.gradle.kts | tr -d '": ' | tr ',' ' '); do
+    case " $out " in *" :$m:compile"*) ;; *) echo "FAIL compile --all misses $m"; failed=1 ;; esac
+done
+case " $out " in *" :build-logic:convention:compileTestKotlin "*) ;; *) echo "FAIL compile --all misses build-logic"; failed=1 ;; esac
 
 [ $failed = 0 ] && echo "affected.sh: all cases pass"
 exit $failed

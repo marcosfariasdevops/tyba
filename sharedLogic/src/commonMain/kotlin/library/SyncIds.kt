@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import java.security.MessageDigest
-import java.security.SecureRandom
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
 
 private const val FLOOR: Long = 1L shl 32
-private val random = SecureRandom()
+private val random = secureRandom()
 
 /**
  * A fresh id for a row with a numeric key, unique across the devices of a sync group (ADR 0007).
@@ -14,7 +14,7 @@ public fun newRowId(): Long = (random.nextLong() and Long.MAX_VALUE) or FLOOR
 
 /** The same id on every device for the same [key], so rows that mean the same thing merge instead of doubling. */
 public fun stableRowId(key: String): Long {
-    val h = MessageDigest.getInstance("SHA-256").digest(key.encodeToByteArray())
+    val h = sha256Of(key.encodeToByteArray())
     val v = h.take(8).fold(0L) { acc, b -> (acc shl 8) or (b.toLong() and 0xff) }
     return (v and Long.MAX_VALUE) or FLOOR
 }

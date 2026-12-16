@@ -22,15 +22,13 @@ import coil3.annotation.DelicateCoilApi
 import coil3.request.ImageRequest
 import com.github.takahirom.roborazzi.RoborazziOptions
 import io.github.takahirom.roborazzi.captureRoboImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedui.App
-import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
@@ -41,9 +39,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
 import kotlinx.coroutines.runBlocking
+import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.nio.file.Files
@@ -108,18 +108,18 @@ class ScreenshotTest {
     private fun shot(width: Width, dark: Boolean, name: String, steps: ComposeUiTest.() -> Unit = {}) {
         val thumbs = Thumbs(File(work, "thumbs"))
         val showcase = Showcase(thumbs, now = NOW)
-        val fixture = testFixture(testDatabase()) { d, _ -> Library(d, clock = { NOW }, cacheDir = work) }
+        val fixture = testFixture(testDatabase()) { d, _ -> TestGraph(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
         runBlocking {
             fixture.seed(showcase.subscriptions + showcase.feed + showcase.playlists + showcase.history)
-            fixture.library.set(ThemePalettePref, ThemePalette.TYBA)
-            fixture.library.set(ThemeModePref, if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
+            fixture.graph.prefs.set(ThemePalettePref, ThemePalette.TYBA)
+            fixture.graph.prefs.set(ThemeModePref, if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
         }
         runDesktopComposeUiTest(width.dp, width.height) {
-            val library: Library = fixture.library
+            val graph: TestGraph = fixture.graph
             setContent {
                 CompositionLocalProvider(LocalDensity provides Density(1f)) {
                     focus = LocalFocusManager.current
-                    App(library, testPlayerUi(library), desktop = if (width.desktop) DesktopUi() else null)
+                    TestApp(graph, testPlayerUi(graph), desktop = if (width.desktop) DesktopUi() else null)
                 }
             }
             waitForIdle()

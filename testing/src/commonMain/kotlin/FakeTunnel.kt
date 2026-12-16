@@ -1,14 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import java.util.concurrent.CopyOnWriteArrayList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 
 /** A [Tunnel] that starts no process: it records the servers it was asked to start and answers with [port]. */
 public class FakeTunnel(override val available: Boolean = true, private val port: Int = 1080) : Tunnel {
     /** The names of the servers started, in order. */
-    public val started: MutableList<String> = CopyOnWriteArrayList()
+    public val started: MutableList<String> = copyOnWriteList()
 
     /** The configs started, in order. */
-    public val configs: MutableList<WireGuardConfig> = CopyOnWriteArrayList()
+    public val configs: MutableList<WireGuardConfig> = copyOnWriteList()
 
     /** When true the next [start] throws [TunnelDownException] and clears this. */
     @Volatile public var failNext: Boolean = false

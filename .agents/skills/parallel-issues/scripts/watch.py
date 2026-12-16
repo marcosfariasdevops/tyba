@@ -2,7 +2,7 @@
 """Watch the CI state of several pull requests and print one line per change.
 
 Forge from the remote URL: github.com through `gh`, anything else as Forgejo/Gitea through its API
-(token from FORGEJO_TOKEN, GITEA_TOKEN or git's credential helper). Meant to run as a background watcher:
+(token from FORGEJO_TOKEN, GITEA_TOKEN or git's credential helper). Meant to run in the background (in Claude Code, under a Monitor):
 each printed line is an event. Exits when every pull request has merged or closed, or with
 --settled once none is pending.
 """

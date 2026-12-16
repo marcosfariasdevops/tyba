@@ -16,7 +16,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import coil3.network.HttpException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
@@ -25,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -91,8 +91,7 @@ internal fun watchLoadFailure(error: Throwable): LoadFailure {
 }
 
 @Composable
-internal fun rememberWatchReader(library: Library, chapter: PlayItem): WatchReader? {
-    val session by library.watchTogether.session.collectAsState()
+internal fun rememberWatchReader(session: SessionControl?, chapter: PlayItem): WatchReader? {
     val control = session ?: return null
     val state by control.state.collectAsState()
     if (!state.isShowing(chapter)) return null

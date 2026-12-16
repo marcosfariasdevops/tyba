@@ -7,13 +7,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
@@ -29,7 +26,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.plugin
@@ -94,19 +93,19 @@ class PlayerScreenStateTest {
         override val screenshots = Screenshots { shot }
     }
 
-    private class Screen(val library: Library, val s: PlayerScreenState, val platform: Platform, val controller: PlayerController) {
+    private class Screen(val graph: TestGraph, val s: PlayerScreenState, val platform: Platform, val controller: PlayerController) {
         var collapsed = 0
         val engine get() = platform.engine
         val fullscreen get() = platform.windowMode.fullscreen.value
     }
 
-    private fun TestScope.screen(library: Library = testLibrary(), shot: String? = null, levels: Levels = VideoDim()): Screen {
+    private fun TestScope.screen(graph: TestGraph = testGraph(), shot: String? = null, levels: Levels = VideoDim()): Screen {
         val platform = Platform(shot, levels)
-        val controller = PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher()))
-        val ui = PlayerUi(library, controller, platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+        val controller = PlayerController(graph, platform.engine, CoroutineScope(UnconfinedTestDispatcher()))
+        val ui = PlayerUi(graph.watchTogether, controller, platform, DownloadManager(graph, FakeDownloadHost(manifestsOn = true)))
         lateinit var screen: Screen
-        val s = PlayerScreenState(ui, backgroundScope, { screen.collapsed++ }, now = { testScheduler.currentTime })
-        screen = Screen(library, s, platform, controller)
+        val s = PlayerScreenState(ui, backgroundScope, { screen.collapsed++ }, { graph.watchTogether.session.value }, { item, at, note -> graph.bookmarkRepository.add(item, at, note) }, now = { testScheduler.currentTime })
+        screen = Screen(graph, s, platform, controller)
         return screen
     }
 
@@ -175,7 +174,7 @@ class PlayerScreenStateTest {
         t.s.dismissBookmark()
         assertEquals(42_000L, assertIs<PlayerSnack.BookmarkSaved>(threads.run { withTimeout(5_000) { saved.await() } }).atMillis)
         assertNull(t.s.bookmarkAt)
-        assertEquals(listOf(42_000L to "note"), t.library.bookmarksOf(item).first().map { it.positionMillis to it.note })
+        assertEquals(listOf(42_000L to "note"), t.graph.bookmarkRepository.of(item).first().map { it.positionMillis to it.note })
     }
 
     @Test fun noBookmarkOnLiveOrOnError() = runTest {
@@ -200,10 +199,10 @@ class PlayerScreenStateTest {
             }
         }
         val db = testDatabase()
-        val library = io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary(http = http, db = db)
+        val graph = testGraph(http = http, db = db)
         db.subscriptions().upsert(Subscription(RSS_SOURCE, "c", "C"))
         db.feed().upsertAll(listOf(FeedItem(RSS_SOURCE, "p", "c", "C", ContentType.VIDEO, "Tp", "https://x/p.mp4", chaptersUrl = "https://x/ch.json")))
-        val t = screen(library)
+        val t = screen(graph)
         t.controller.open(rss("p"))
         until { t.controller.nowPlaying.value?.loading == true }
         t.s.addBookmark()

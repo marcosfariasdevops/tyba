@@ -1,10 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -14,8 +12,8 @@ import kotlin.test.assertTrue
 
 class PeerRecordsTest {
     private var now = 1_000L
-    private val library: Library = testLibrary(clock = { now })
-    private val records = PeerRecords(library, SyncStore(library.db, library.clock))
+    private val library: TestGraph = testGraph(clock = { now })
+    private val records = PeerRecords(library.db, library.prefs, library.clock, SyncStore(library.db, library.clock))
 
     private suspend fun member(id: String = "p") = library.db.sync().putDevice(SyncDevice(id, "Phone", "cert", 1))
     private suspend fun peer(id: String = "p") = records.overview("me").first().single { it.device.id == id }
@@ -85,8 +83,8 @@ class PeerRecordsTest {
         records.forget("p")
         library.db.sync().deleteDevice("p")
         assertNull(library.db.sync().peer("p"))
-        assertTrue(library.prefValue(LastSeenPref).isEmpty())
-        assertTrue(library.prefValue(PeerDetailsPref).isEmpty())
+        assertTrue(library.prefs.prefValue(LastSeenPref).isEmpty())
+        assertTrue(library.prefs.prefValue(PeerDetailsPref).isEmpty())
         assertTrue(records.status.value.isEmpty() && records.offers.value.isEmpty() && records.tunnels.value.isEmpty() && records.remote.value.isEmpty())
         assertNull(records.heard("p", playback(atMillis = 6, playing = true)))
         // why: the closing connection reports after the peer is forgotten, and must not bring it back
@@ -112,8 +110,8 @@ class PeerRecordsTest {
 
     @Test fun aNonMemberIsNotRecorded() = runBlocking<Unit> {
         records.mismatched("stranger", Message.Hello("X", DB_VERSION + 1, app = "9"), PeerProblem.UPDATE_THIS, "a:1")
-        assertTrue(library.prefValue(LastSeenPref).isEmpty())
-        assertTrue(library.prefValue(PeerDetailsPref).isEmpty())
+        assertTrue(library.prefs.prefValue(LastSeenPref).isEmpty())
+        assertTrue(library.prefs.prefValue(PeerDetailsPref).isEmpty())
     }
 
     @Test fun aHelloWithoutTheNewerFieldsKeepsThemUnknown() = runBlocking<Unit> {
@@ -150,14 +148,14 @@ class PeerRecordsTest {
     @Test fun lastSeenIsTheLatestOfConnectionAnswerAndBatch() = runBlocking<Unit> {
         member()
         assertNull(peer().lastSeenAtMillis)
-        library.set(LastSeenPref, mapOf("p" to 300L))
+        library.prefs.set(LastSeenPref, mapOf("p" to 300L))
         assertEquals(300L, peer().lastSeenAtMillis)
-        library.set(PeerDetailsPref, mapOf("p" to PeerDetails(connectedAtMillis = 200)))
+        library.prefs.set(PeerDetailsPref, mapOf("p" to PeerDetails(connectedAtMillis = 200)))
         assertEquals(300L, peer().lastSeenAtMillis)
         library.db.sync().putPeer(SyncPeer("p", lastSeenAtMillis = 900))
         assertEquals(900L, peer().lastSeenAtMillis)
         assertEquals(900L, peer().lastSyncAtMillis)
-        library.set(PeerDetailsPref, mapOf("p" to PeerDetails(connectedAtMillis = 1_200)))
+        library.prefs.set(PeerDetailsPref, mapOf("p" to PeerDetails(connectedAtMillis = 1_200)))
         assertEquals(1_200L, peer().lastSeenAtMillis)
         assertEquals(900L, peer().lastSyncAtMillis)
     }

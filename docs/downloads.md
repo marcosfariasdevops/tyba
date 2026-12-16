@@ -4,19 +4,62 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 
 ## Downloader
 
-- The built-in downloader fetches the streams an extension resolved. DASH audio and video are muxed with ffmpeg on desktop and the Media3 MP4 muxer on Android.
-- HLS and DASH manifests download on desktop only; on Android a manifest-only item is "Download unavailable".
+- The built-in downloader fetches the streams an extension resolved. Separate audio and video streams are muxed with ffmpeg on desktop and the Media3 MP4 muxer on Android.
+- A stream that is only an HLS or DASH manifest downloads on desktop only; on Android such an item is "Download unavailable".
 - An optional desktop setting may use a yt-dlp the user installed. Tyba never bundles it.
 - Files live in app storage, movable to an SD card or the desktop Videos folder. There is no re-encoding.
 - Each archived item costs a second fetch of the stream.
-- Downloads are not synced.
+- Downloads are not synced (rows are backed up, files are not).
+- A relayed source downloads through the relay peer: `SourceRelay.proxyFor(source)` hands the fetch its HTTP client, and ffmpeg reads the same route from `RelayContext`.
+
+The path of one download, from the choice to the library row, and the relay route for a relayed source.
+
+```mermaid
+flowchart TD
+    A["DownloadManager.download (MANUAL)<br/>or archive (ARCHIVE)"] --> Q["downloads row, status QUEUED"]
+    Q --> C["claim: oldest runnable row<br/>MAX_PARALLEL_DOWNLOADS = 2"]
+    C --> R["status RUNNING, process"]
+    R --> T{"entry type"}
+    T -->|"paged, BOOK, downloadsChapters"| O["processChapter, processBook,<br/>processAudiobook:<br/>pages, content or streams resolved"]
+    T -->|"video, music, podcast"| S["resolve streams, chooseDownload"]
+    S --> U{"DownloadChoice"}
+    U -->|"Unavailable: error unavailable"| F["FAILED"]
+    O -->|"nothing to fetch, or book rejected"| F
+    U -->|"Single, Separate, Manifest"| P1["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
+    O --> P2["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
+    P1 --> FE["ArtifactFetcher.fetch<br/>RelayContext for ffmpeg"]
+    P2 --> D["fetch into the download location"]
+    FE --> D
+    D --> DONE["status DONE: completeIfRunning (streams, EPUB),<br/>completeChapterIfRunning (paged, HTML book),<br/>completeAudiobookIfRunning (audiobook)"]
+```
 
 ## Archive as you go
 
 - Off by default: a card on the feed offers it once, and it lives in Settings > Downloads.
-- It triggers after 30 s of playback, or for every new item of an "always archive" creator, as a background download at the watched quality. Live streams are not archived.
+- It triggers after 30 s of playback, or for every new item of an "always archive" creator, as a background download at the watched quality. Live streams and items played from a downloaded file are not archived.
 - A 10 GB default cap evicts the oldest-watched first. Pinned items and manual downloads are never evicted.
-- An item evicted from the archive goes on the removed list and is not downloaded ahead again until restored.
+- An item evicted from the archive goes on the removed list (device-only, the newest 500) and is not downloaded ahead again until restored.
+
+The archive request path: the triggers, the removed list, the rules and the cap.
+
+```mermaid
+flowchart TD
+    W["watchPlayback: ArchiveTrigger<br/>after 30 s of playback"] --> AW{"archiveWatched:<br/>ArchivePref downloads.archive"}
+    AW -->|"off"| X["nothing"]
+    AW -->|"on"| AR["archive"]
+    AA["queueAlwaysArchive:<br/>new feed item of an always archive creator"] --> AR
+    AR --> G{"archivable type,<br/>not SERIES, no downloads row,<br/>key not in RemovedDownloadsPref"}
+    G -->|"no"| X
+    G -->|"yes"| PL["StreamRepository.archivePlan:<br/>ArchiveRulesPref downloads.archiveRules<br/>first match wins"]
+    PL -->|"NEVER"| X
+    PL -->|"ARCHIVE, AUDIO_ONLY, MAX_QUALITY"| ROW["downloads row<br/>kind ARCHIVE, QUEUED"]
+    ROW --> RUN["claim waits for host.unmetered<br/>when ArchiveWifiOnlyPref is on,<br/>then process: evictArchive<br/>(no skip) before the type branch,<br/>status DONE"]
+    RUN --> EV{"evictArchive: archiveUsedBytes over<br/>ArchiveCapPref downloads.capBytes"}
+    RUN --> AF["video, music, podcast only:<br/>evictArchive again after DONE,<br/>skip = e.key"]
+    AF --> EV
+    EV -->|"yes"| EP["evictionPlan: oldest watched first,<br/>isEvictable only, never the skipped new file"]
+    EP --> DEL["delete: files removed,<br/>key added to RemovedDownloadsPref"]
+```
 
 ## Archive rules
 
@@ -24,6 +67,19 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 - A rule matches source, content type (video, music, podcast) and length (longer than 15 min, 30 min, 1 h, 2 h; unknown length never matches).
 - A rule acts as archive, never, audio only, or at most a height (360p to 1080p, lowering only).
 - Manual downloads ignore the rules. A rule change affects only later items. An item the rules skip is not on the removed list.
+
+The rule check inside `StreamRepository.archivePlan`, one rule at a time.
+
+```mermaid
+flowchart TD
+    I["PlayItem, height, audioOnly"] --> M{"first ArchiveRule where<br/>source, type, longerThanSeconds match"}
+    M -->|"none"| A0["ArchivePlan: height, audioOnly unchanged"]
+    M -->|"found"| AC{"rule.action"}
+    AC -->|"ARCHIVE"| A0
+    AC -->|"NEVER"| N["null: not archived,<br/>not on the removed list"]
+    AC -->|"AUDIO_ONLY"| A1["ArchivePlan: audioOnly true"]
+    AC -->|"MAX_QUALITY"| A2["ArchivePlan: min of height and maxHeight,<br/>maxHeight when height is unknown,<br/>height kept when maxHeight is unset"]
+```
 
 ## Comic chapters
 
@@ -37,11 +93,27 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 ## Download ahead and delete after read
 
 - Two synced global settings in Settings > Downloads > Comic chapters: **Download ahead** (off, 1, 2, 3, 5, 10) and **Delete chapters once read** (off).
-- Both run when this device's latest history row names another comic chapter, never from a synced row. The walk matches the reader's Next (`nextEntry`, or `nextUnreadEntry` with "skip read chapters").
+- Both run when this device's latest history row names another comic chapter, never from a synced row. The walk matches the reader's Next (`SeriesRepository.nextEntry`, or `SeriesRepository.nextUnreadEntry` with "skip read chapters").
 - Chapters ahead are archive rows: they wait for Wi-Fi, count toward archive space and are evicted oldest-watched first. Existing rows and removed-list items are skipped.
 - Delete after read removes the work's finished, unpinned chapter downloads of any kind (manual ones too; pinning keeps one), except the open chapter and those ahead. It does not put them on the removed list.
 - A chapter finished on another device is deleted here when a chapter of the work next opens.
 - Book entries stay manual.
+
+The life of a comic chapter row, from the walk of the reader's Next to its deletion.
+
+```mermaid
+flowchart TD
+    O["followReading:<br/>latest history row of this device<br/>names a paged chapter"] --> RA["readAlong"]
+    RA --> CFG{"DownloadAheadPref downloads.ahead is 0<br/>and DeleteReadPref downloads.deleteRead is off"}
+    CFG -->|"yes"| X["nothing"]
+    CFG -->|"no"| WK["ahead over 0: aheadOf, chaptersAhead<br/>SeriesRepository.nextEntry or nextUnreadEntry"]
+    WK --> RT["deleteRead on: readToDelete, DONE, not pinned,<br/>history finished, not open, not ahead,<br/>then removeRow, not on RemovedDownloadsPref"]
+    RT --> SK{"for each chapter ahead:<br/>row exists or key in RemovedDownloadsPref"}
+    SK -->|"yes"| X
+    SK -->|"no"| Q["downloads row<br/>type COMIC, kind ARCHIVE, QUEUED"]
+    Q --> PC["processChapter:<br/>pages into fileBase.chapter.part,<br/>pagesDone of pageCount"]
+    PC --> DN["rename to the chapter directory with pages.json,<br/>status DONE"]
+```
 
 ## Decisions
 

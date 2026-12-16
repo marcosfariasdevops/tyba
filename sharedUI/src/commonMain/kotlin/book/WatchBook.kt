@@ -30,13 +30,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.offsetOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.pageOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.positionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.screenOfPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -54,6 +54,11 @@ internal fun BookDocument.bookPosition(position: ReaderPosition): BookPosition? 
     if (chapter.length == 0) return BookPosition(position.section, 0)
     val offset = position.offset.coerceIn(0, (chapter.length - 1).toLong()).toInt()
     return positionOf(chapterStart(position.section) + offset)
+}
+
+internal fun BookDocument.sessionBookPosition(state: SessionState): BookPosition? {
+    state.reader?.let { return bookPosition(it) }
+    return positionOf(state.positionMillis.coerceIn(0, length.toLong()).toInt())
 }
 
 internal fun watchScreenOf(position: BookPosition, measured: List<MeasuredBlock>, pages: List<BookPageSlice>, screens: List<BookScreen>): Int = screens.screenOfPage(pages.pageOf(measured, position.block, position.char))
@@ -108,8 +113,7 @@ internal class WatchBook(
 }
 
 @Composable
-internal fun rememberWatchBook(library: Library, item: PlayItem): WatchBook? {
-    val control by library.watchTogether.session.collectAsState()
+internal fun rememberWatchBook(control: SessionControl?, item: PlayItem): WatchBook? {
     val session = control ?: return null
     val state by session.state.collectAsState()
     if (!state.isBook(item.source, item.itemId)) return null

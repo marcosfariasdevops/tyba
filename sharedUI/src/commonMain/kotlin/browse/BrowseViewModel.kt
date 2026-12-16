@@ -1,0 +1,185 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.browse
+
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelfLabelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelvesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseTypePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeysUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/**
+ * What Browse's pages read besides the searches (docs/ui.md): the type picked on the home, the pinned shelves with their labels and whether explore feeds are hidden.
+ * Each is the stored value on the first frame, so a page is laid out once. The rest is what the cards and bars show: the installed [sources] (nothing until loaded),
+ * the search [keys], the [subs] and the user's [groups] (null until loaded) for Subscribe, the items' [statuses], the Browse and search [density], whether search
+ * hides subscribed channels, and the bar's [sfw] switch.
+ */
+internal data class BrowseUiState(
+    val type: ContentType? = null,
+    val pins: List<ShelfPin>? = null,
+    val labels: List<ShelfLabel> = emptyList(),
+    val hideFeeds: Boolean = false,
+    val sources: InstalledSources = InstalledSources(),
+    val keys: SearchKeys = SearchKeys(),
+    val subs: List<Subscription> = emptyList(),
+    val groups: GroupedSubscriptions? = null,
+    val statuses: ItemStatuses = ItemStatuses(),
+    val density: FeedDensity = LayoutScreen.BROWSE.default,
+    val searchDensity: FeedDensity = LayoutScreen.SEARCH.default,
+    val hideSubscribed: Boolean = false,
+    val sfw: SfwToggle = SfwToggle(),
+)
+
+/**
+ * Browse's state (docs/ui.md), owned by App so it outlives the Browse destination: back from a channel, playlist or video shows the same query, results and scroll.
+ * The search field's query and the scope it searches live in [field], over the handle, so they survive process death; the searches, the catalog and the
+ * suggestions run on [viewModelScope].
+ */
+internal class BrowseViewModel(
+    private val browse: BrowseRepository,
+    private val prefs: PrefStore,
+    handle: SavedStateHandle,
+    sources: InstalledSourcesUseCase,
+    searchKeys: SearchKeysUseCase,
+    layout: LayoutDensityUseCase,
+    gate: ContentGateUseCase,
+    private val itemStatus: ItemStatusUseCase,
+    private val subscriptions: SubscriptionRepository,
+    groups: GroupRepository,
+    actions: ItemActions,
+) : ViewModel() {
+    /** What the item menu of a card does. */
+    val menu = actions.menuEvents()
+
+    /** What a page's frame does besides searching: the menu, Subscribe and the search results' switches. */
+    val frame = BrowseFrameEvents(menu, ::subscribe, { setDensity(LayoutScreen.SEARCH, it) }, ::setHideSubscribed, ::turnSfwOff)
+
+    /** The scope the searches, the catalog and the pin edits run on, so a pin made as a page closes still lands. */
+    val scope: CoroutineScope get() = viewModelScope
+
+    /** The search field every Browse page shares: its query, scope, results and suggestions. */
+    val field = SearchField(browse, handle, viewModelScope)
+    val homeGrid = LazyGridState()
+
+    /** The type the home grid was last scrolled for, so coming back to it keeps its scroll and picking another type starts at the top. */
+    var homeType: ContentType? = null
+
+    /** The search of a "See all N" page: one source's full results, apart from the grouped results. */
+    val resultsSearch = browse.searchSession(viewModelScope)
+
+    /** The "See all" page [resultsSearch] holds the results of. */
+    var resultsFor: BrowseResultsRoute? = null
+    val catalog = browse.catalog(viewModelScope)
+
+    private val type = prefs.prefState(BrowseTypePref)
+    private val pins = prefs.prefState(BrowseShelvesPref)
+    private val labels = prefs.prefState(BrowseShelfLabelsPref)
+    private val hideFeeds = prefs.prefState(HideExploreFeedsPref)
+
+    private val density = layout.density(LayoutScreen.BROWSE)
+    private val searchDensity = layout.density(LayoutScreen.SEARCH)
+    private val hideSubscribed = prefs.prefState(HideSubscribedInSearchPref)
+    private val maxRating = prefs.prefState(MaxContentRatingPref)
+    private val sfwMode = prefs.prefState(SfwModePref)
+
+    private val stored = combine(type, pins, labels, hideFeeds) { t, p, l, h -> BrowseUiState(t, p, l, h) }
+    private val around = combine(
+        sources.sources().onStart { emit(InstalledSources()) },
+        searchKeys.keys().onStart { emit(SearchKeys()) },
+        subscriptions.all().onStart { emit(emptyList()) },
+        groups.grouped().map<GroupedSubscriptions, GroupedSubscriptions?> { it }.onStart { emit(null) },
+        itemStatus.statuses(),
+        ::Around,
+    )
+    private val chrome = combine(density, searchDensity, hideSubscribed, gate.sfw()) { d, s, h, sfw -> Chrome(d, s, h, sfw) }
+
+    val uiState: StateFlow<BrowseUiState> = combine(stored, around, chrome) { base, a, c ->
+        base.copy(
+            sources = a.sources, keys = a.keys, subs = a.subs, groups = a.groups, statuses = a.statuses,
+            density = c.density, searchDensity = c.searchDensity, hideSubscribed = c.hideSubscribed, sfw = c.sfw,
+        )
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
+        BrowseUiState(
+            type.value, pins.value, labels.value, hideFeeds.value,
+            statuses = itemStatus.statusesNow(),
+            density = density.value, searchDensity = searchDensity.value, hideSubscribed = hideSubscribed.value,
+            sfw = SfwToggle(sfwModeOffered(maxRating.value), sfwMode.value),
+        ),
+    )
+
+    private class Around(val sources: InstalledSources, val keys: SearchKeys, val subs: List<Subscription>, val groups: GroupedSubscriptions?, val statuses: ItemStatuses)
+
+    private class Chrome(val density: FeedDensity, val searchDensity: FeedDensity, val hideSubscribed: Boolean, val sfw: SfwToggle)
+
+    /** Picks the type the home shows. */
+    fun selectType(picked: ContentType) {
+        field.widened = false
+        viewModelScope.launch { prefs.set(BrowseTypePref, picked) }
+    }
+
+    /** Sets the density of Browse's home and shelves ([LayoutScreen.BROWSE]) or of its search results ([LayoutScreen.SEARCH]). */
+    fun setDensity(screen: LayoutScreen, picked: FeedDensity) {
+        viewModelScope.launch { prefs.set(screen.pref, picked) }
+    }
+
+    /** Hides, or shows again, the channels already subscribed to in search results. */
+    fun setHideSubscribed(hide: Boolean) {
+        viewModelScope.launch { prefs.set(HideSubscribedInSearchPref, hide) }
+    }
+
+    /** Turns SFW mode [on] or off from the bar's switch. */
+    fun setSfw(on: Boolean) {
+        viewModelScope.launch { prefs.set(SfwModePref, on) }
+    }
+
+    /** The empty state's way out when SFW mode hid everything. */
+    fun turnSfwOff() = setSfw(false)
+
+    /** Subscribes to [creator] of [source], into the [ticked] groups and the [pending] new ones. */
+    suspend fun subscribe(source: String, creator: CreatorRef, ticked: Set<Long>, pending: List<String>) {
+        subscriptions.subscribe(source, creator, ticked, pending)
+    }
+
+    private companion object {
+        // why: the type and the pins keep running through a configuration change, then stop once nothing reads them
+        const val STOP_AFTER_MILLIS = 5_000L
+    }
+}

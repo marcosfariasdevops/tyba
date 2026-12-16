@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.player
 
-import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
 import android.content.ContentValues
 import android.content.Context
@@ -67,7 +66,7 @@ import java.io.ByteArrayOutputStream
 import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
 
-class AndroidPlayerPlatform private constructor(
+class AndroidPlayerPlatform internal constructor(
     private val context: Context,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : PlayerPlatform {
@@ -314,13 +313,5 @@ class AndroidPlayerPlatform private constructor(
 
         // why: a window brightness of 0 turns some screens fully off
         private const val MIN_WINDOW_BRIGHTNESS = 0.01f
-
-        // why: the instance only holds the application context, which lives as long as the process
-        @SuppressLint("StaticFieldLeak")
-        @Volatile
-        private var instance: AndroidPlayerPlatform? = null
-        fun get(context: Context): AndroidPlayerPlatform = instance ?: synchronized(this) {
-            instance ?: AndroidPlayerPlatform(context.applicationContext).also { instance = it }
-        }
     }
 }

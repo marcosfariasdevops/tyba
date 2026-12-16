@@ -23,6 +23,7 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

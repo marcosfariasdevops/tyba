@@ -9,9 +9,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.DataInputStream
-import java.io.DataOutputStream
-import java.io.EOFException
+import okio.BufferedSink
+import okio.BufferedSource
+import okio.EOFException
 
 /** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0007). 3: tunnels and relay offers (ADR 0007). 4: pace (docs/sync.md). */
 public const val SYNC_PROTOCOL: Int = 4
@@ -159,7 +159,8 @@ internal val wireJson = Json {
     encodeDefaults = true
 }
 
-internal fun DataOutputStream.writeMessage(m: Message) {
+/** A 4-byte big-endian length, then the JSON; flushed. */
+internal fun BufferedSink.writeMessage(m: Message) {
     val bytes = wireJson.encodeToString(Message.serializer(), m).encodeToByteArray()
     writeInt(bytes.size)
     write(bytes)
@@ -167,13 +168,13 @@ internal fun DataOutputStream.writeMessage(m: Message) {
 }
 
 /** Null at the end of the stream. Throws on a frame over [maxBytes] before reading it. */
-internal fun DataInputStream.readMessage(maxBytes: Int = MAX_FRAME_BYTES): Message? {
+internal fun BufferedSource.readMessage(maxBytes: Int = MAX_FRAME_BYTES): Message? {
     val size = try {
         readInt()
     } catch (_: EOFException) {
         return null
     }
     require(size in 0..maxBytes) { "Frame of $size bytes" }
-    val bytes = ByteArray(size).also { readFully(it) }
+    val bytes = readByteArray(size.toLong())
     return wireJson.decodeFromString(Message.serializer(), bytes.decodeToString())
 }

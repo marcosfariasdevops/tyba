@@ -1,11 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -111,18 +110,20 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
         _state.value = LockState.OPEN
         release()
     }
-}
 
-/**
- * An [AppLock] that follows the settings. With [needsSecret] (the desktop) it stays off until a PIN or password is
- * stored, so a lock with no way to open it never shows.
- */
-public fun Library.appLock(scope: CoroutineScope, needsSecret: Boolean): AppLock {
-    val lock = AppLock(scope, clock)
-    scope.launch {
-        combine(pref(AppLockPref), pref(LockTimeoutPref), pref(LockSecretPref)) { on, timeout, secret ->
-            (on && (!needsSecret || secret != null)) to timeout
-        }.collect { (on, timeout) -> lock.configure(on, timeout) }
+    public companion object {
+        /**
+         * An [AppLock] that follows the lock settings in [prefs]. With [needsSecret] (the desktop) it stays off until a PIN or password is
+         * stored, so a lock with no way to open it never shows.
+         */
+        public fun following(prefs: PrefStore, clock: () -> Long, scope: CoroutineScope, needsSecret: Boolean): AppLock {
+            val lock = AppLock(scope, clock)
+            scope.launch {
+                combine(prefs.pref(AppLockPref), prefs.pref(LockTimeoutPref), prefs.pref(LockSecretPref)) { on, timeout, secret ->
+                    (on && (!needsSecret || secret != null)) to timeout
+                }.collect { (on, timeout) -> lock.configure(on, timeout) }
+            }
+            return lock
+        }
     }
-    return lock
 }

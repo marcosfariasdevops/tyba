@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,10 +12,10 @@ class FontSizeCapTest {
     @Test fun theCapIsTwentyMegabytes() = assertEquals(20L * 1024 * 1024, MAX_FONT_BYTES)
 
     @Test fun aFileOverTheCapIsRefusedBeforeItIsStored() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         // why: the test library's directory is shared with other tests, so compare with what was stored before
-        val before = lib.fontsDir.listFiles().orEmpty().map { it.name }.toSet()
-        assertFailsWith<InvalidFont> { lib.importCustomFont(ttf(MAX_FONT_BYTES.toInt() + 1)) { true } }
-        assertEquals(before, lib.fontsDir.listFiles().orEmpty().map { it.name }.toSet())
+        val before = lib.localBooks.fontsDir.toFile().listFiles().orEmpty().map { it.name }.toSet()
+        assertFailsWith<InvalidFont> { lib.localBooks.importFont(ttf(MAX_FONT_BYTES.toInt() + 1)) { true } }
+        assertEquals(before, lib.localBooks.fontsDir.toFile().listFiles().orEmpty().map { it.name }.toSet())
     }
 }

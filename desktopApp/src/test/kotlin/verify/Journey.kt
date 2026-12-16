@@ -39,6 +39,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import io.gitlab.marcosfariasdev.tyba.desktop.TestApp
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.ShotsPlatform
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.card
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.click
@@ -61,18 +62,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.App
-import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
@@ -89,6 +87,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.setMain
+import okio.Path.Companion.toOkioPath
 import java.awt.image.BufferedImage
 import java.io.File
 import java.lang.management.ManagementFactory
@@ -227,7 +226,7 @@ class Journey {
             platform.engine,
             FakeDownloadHost(listOf(DownloadLocation(File(out, "downloads").path))),
             threads.scope(),
-            newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
+            newGraph = { d, clock -> TestGraph(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work.toOkioPath()) },
         )
         val showcase = Showcase(Thumbs(File(work, "thumbs")))
         if (seed != "empty") runBlocking { fixture.seed(showcase.all(fixtures, File(work, "comic")) + Showcase.stableLook) }
@@ -238,13 +237,13 @@ class Journey {
                 db.feed().upsertAll(bulk)
                 // why: History's grid needs as many rows as a year of use for its scroll timings to mean anything
                 val now = System.currentTimeMillis()
-                bulk.take(BULK_HISTORY).forEachIndexed { i, it -> fixture.at(now - (i + 1) * DAY / 4) { recordProgress(it.toPlayItem(), 60_000, 600_000, live = false) } }
+                bulk.take(BULK_HISTORY).forEachIndexed { i, it -> fixture.at(now - (i + 1) * DAY / 4) { history.recordProgress(it.toPlayItem(), 60_000, 600_000, live = false) } }
             }
         }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
-        fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
-        val ui = PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads)
+        fixture.graph.startup.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
+        val ui = PlayerUi(fixture.graph.watchTogether, fixture.controller, platform, fixture.downloads)
         var failure: Throwable? = null
         // why: JOURNEY_JFR=1 (journey.sh) profiles the steps alone, without the seeding, into journey.jfr beside the evidence
         val recording = if (System.getProperty("journey.jfr").toBoolean()) Recording(Configuration.getConfiguration("profile")).apply { start() } else null
@@ -256,7 +255,7 @@ class Journey {
                         override val lifecycle: Lifecycle get() = reg
                     }
                     val start = System.nanoTime()
-                    setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { App(fixture.library, ui, desktop = if (size.desktop) DesktopUi() else null) } }
+                    setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { TestApp(fixture.graph, ui, desktop = if (size.desktop) DesktopUi() else null) } }
                     waitForIdle()
                     startup = (System.nanoTime() - start) / NANOS_PER_MICRO
                     log("      startup: first composition ${startup / MICROS_PER_MILLI} ms")

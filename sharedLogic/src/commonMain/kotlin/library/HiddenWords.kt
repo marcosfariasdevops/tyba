@@ -1,8 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -94,25 +91,3 @@ private fun fold(s: String): String = buildString(s.length) {
         append(if (i >= 0) BASE[i] else c)
     }
 }
-
-/** Adds [word] (trimmed) unless the same entry is there; throws [IllegalArgumentException] when it does not [HiddenWord.validate]. */
-public suspend fun Library.addHiddenWord(word: HiddenWord) {
-    val w = word.copy(text = word.text.trim())
-    w.validate()
-    val now = prefValue(HiddenWordsPref)
-    if (w !in now) set(HiddenWordsPref, now + w)
-}
-
-public suspend fun Library.removeHiddenWord(word: HiddenWord): Unit = set(HiddenWordsPref, prefValue(HiddenWordsPref) - word)
-
-/** Hides [channel] from search, Explore and Up next; a subscription to it overrides this while it lasts. */
-public suspend fun Library.hideChannel(channel: HiddenChannel) {
-    val now = prefValue(HiddenChannelsPref)
-    if (now.none { it.key == channel.key }) set(HiddenChannelsPref, now + channel)
-}
-
-public suspend fun Library.unhideChannel(key: SubKey): Unit = set(HiddenChannelsPref, prefValue(HiddenChannelsPref).filterNot { it.key == key })
-
-/** Whether "Hide this channel" is offered: not subscribed (unsubscribing is the tool there) and not hidden already. */
-public fun Library.canHideChannel(source: String, creatorId: String): Flow<Boolean> = combine(subscriptions.of(source, creatorId), pref(HiddenChannelsPref)) { sub, hidden -> sub == null && hidden.none { it.key == SubKey(source, creatorId) } }
-    .distinctUntilChanged()

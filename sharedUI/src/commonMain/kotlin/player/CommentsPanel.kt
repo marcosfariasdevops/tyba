@@ -10,19 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,25 +30,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.TimedCommentsTrack
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSorts
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSurfaces
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentThreads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.sourceSortFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timedComments
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chat_latest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_failed
@@ -63,9 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_overlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_panel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_seek
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -95,47 +76,23 @@ internal class CommentsUi(
     val tab get() = available && mode == CommentsMode.PANEL
 }
 
-/** Computed once per item in the player; chat and the track collect only while the mode is not Off. */
-@Composable
-internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: CommentsMode, positionMillis: Long): CommentsUi {
-    val source = n?.item?.source
-    val sourceId = n?.item?.sourceId
-    val live = n != null && isLive(n)
-    val known by remember(library, source, sourceId, live) { source?.let { library.commentSurfaces(it, sourceId, live) } ?: flowOf(CommentSurfaces()) }.collectAsState(null)
+/** What the player draws for [n] from the ViewModel's [comments] (docs/player.md); chat and the track are there only while the mode is not Off. */
+internal fun commentsUi(n: NowPlaying?, comments: PlayerComments, mode: CommentsMode, order: CommentOrder, onOrder: (CommentOrder) -> Unit): CommentsUi {
+    val known = comments.surfaces
     val surfaces = known ?: CommentSurfaces()
     val chatOn = surfaces.chat.on
-    val timedOn = surfaces.timed.on
     val belowOn = surfaces.below.on
-    val chat = n?.let { rememberChatState(library, it.item, chatOn && mode != CommentsMode.OFF) }
-    val track = n?.let { rememberTimedComments(library, it, timedOn && mode != CommentsMode.OFF, positionMillis) }
-    val sorts by produceState<List<CommentSort>?>(null, library, source, sourceId, belowOn) {
-        value = if (source != null && belowOn) library.commentSorts(source, sourceId) else emptyList()
-    }
-    val order by remember(library) { library.pref(CommentOrderPref) }.collectAsState(CommentOrder.LIKED)
-    val offered = sorts.orEmpty()
-    val sort = sourceSortFor(order, offered)
-    val setScope = rememberCoroutineScope()
-    // why: each item's threads get their own scope, so their autoload collector stops when the item changes; a new order starts a new list at the first page, and the list waits for the orders so it loads once
-    val below = n?.item?.takeIf { belowOn && sorts != null }?.let { i ->
-        key(i.source, i.sourceId, i.itemId, sort) {
-            val scope = rememberCoroutineScope()
-            remember { library.commentThreads(scope, i.source, i.sourceId, i.itemId, sort) }
-        }
-    }
     return CommentsUi(
-        chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below,
-        order = order, onOrder = { o -> setScope.launch { library.set(CommentOrderPref, o) } }, offered = offered,
-        belowPending = n != null && (known == null || (belowOn && sorts == null)),
+        chatOn, surfaces.timed.on, mode, comments.chat.takeIf { chatOn }, comments.track, comments.below,
+        order = order, onOrder = onOrder, offered = comments.sorts.orEmpty(),
+        belowPending = n != null && (known == null || (belowOn && comments.sorts == null)),
         belowOff = known?.below?.off,
     )
 }
 
-/** The track for the playing part (or item), loaded as the position moves by 5 s or more or jumps; null when [enabled] is false. */
+/** Loads [track] for the playing part (or item) as the position moves by 5 s or more or jumps. */
 @Composable
-internal fun rememberTimedComments(library: Library, n: NowPlaying, enabled: Boolean, positionMillis: Long): TimedCommentsTrack? {
-    val track = remember(n.item.source, n.item.sourceId, n.playId, enabled) {
-        if (enabled) library.timedComments(n.item.source, n.playId, n.item.sourceId) else null
-    }
+internal fun LoadTimedComments(track: TimedCommentsTrack?, positionMillis: Long) {
     val position by rememberUpdatedState(positionMillis)
     LaunchedEffect(track) {
         track ?: return@LaunchedEffect
@@ -146,7 +103,6 @@ internal fun rememberTimedComments(library: Library, n: NowPlaying, enabled: Boo
             track.ensure(it / 1000.0)
         }
     }
-    return track
 }
 
 /** The comment's colour when it reads on [surface] (contrast 3:1), else null for the default text colour. */
@@ -203,11 +159,6 @@ private fun CommentRow(c: TimedComment, surface: Color, seekLabel: String, onSee
         color = readableColor(c.color, surface) ?: MaterialTheme.colorScheme.onSurface,
         overflow = TextOverflow.Ellipsis,
     )
-}
-
-/** Remembers the mode on this device (applies to chat and time-synced comments). */
-internal fun saveCommentsMode(scope: CoroutineScope, library: Library, mode: CommentsMode) {
-    scope.launch { library.set(CommentsModePref, mode) }
 }
 
 internal fun commentsModeLabel(m: CommentsMode) = when (m) {

@@ -43,6 +43,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -84,7 +85,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFontPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookHyphenationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMarginsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookNotOnDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookNote
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPageSlice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPagesPerScreenPref
@@ -92,14 +92,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookReadingPace
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookReadingTimeIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MeasuredBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Run
@@ -111,57 +109,50 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.cyclePagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.length
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.notePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.offsetOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.pageOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.paginate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.positionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.screenOfPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.stepBookTextSize
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookHighlightsOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordBookProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumeOffset
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightNote
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
-import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
-import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
-import io.gitlab.marcosfariasdev.tyba.sharedui.ListScrollbar
-import io.gitlab.marcosfariasdev.tyba.sharedui.PrefState
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
-import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
-import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
-import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PrefState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.TapZonesOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberTapZonesHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.tapZoneActions
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberWatchStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_reader_broken
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_reader_drm
@@ -173,7 +164,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_reader_unsupported
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_read_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_retry
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -184,25 +175,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import kotlin.random.Random
 import kotlin.time.TimeSource
 
 /** Where a chapter is measured and cut into pages; null measures off the main thread, and a test swaps in one that runs at once. */
 internal val LocalBookMeasureDispatcher = staticCompositionLocalOf<CoroutineDispatcher?> { null }
-
-/** What opening the book came to. */
-private sealed interface BookReaderLoad {
-    data object Loading : BookReaderLoad
-
-    class Ready(val book: OpenedBook, val startOffset: Int) : BookReaderLoad
-
-    data object Unsupported : BookReaderLoad
-
-    data object NotOnDevice : BookReaderLoad
-
-    class Refused(val reason: BookRejection) : BookReaderLoad
-
-    class Failed(val message: String) : BookReaderLoad
-}
 
 /** How long the place has to stay before it is written to history, so turning pages quickly writes once. */
 private const val BOOK_PROGRESS_DEBOUNCE_MS = 1_000L
@@ -228,45 +206,95 @@ private class BookDisplayPrefs(
 )
 
 /**
+ * What the reader's parts below its destination read and write through [BookReaderViewModel]: the stores of the per-work settings ([prefs]) and of the
+ * imported fonts ([books]), and its events as lambdas, so none of them sees the ViewModel.
+ */
+internal class BookReaderActions(
+    val prefs: PrefStore,
+    val books: LocalBookRepository,
+    val open: suspend (start: Int?, watchStart: ReaderPosition?) -> BookReaderLoad,
+    val timeIndex: suspend (BookDocument) -> BookReadingTimeIndex,
+    val recordProgress: suspend (offset: Int, length: Int, atEnd: Boolean) -> Unit,
+    val keepProgress: (offset: Int, length: Int, atEnd: Boolean) -> Unit,
+    val toggleBookmark: (offset: Int, length: Int) -> Unit,
+    val addHighlight: (start: Int, end: Int, quote: String, color: BookHighlightColor) -> Unit,
+    val setHighlightColor: (id: String, color: BookHighlightColor) -> Unit,
+    val deleteHighlight: (id: String) -> Unit,
+    val setHighlightNote: (id: String, note: String?) -> Unit,
+    val useDefaults: () -> Unit,
+)
+
+private fun BookReaderViewModel.actions() = BookReaderActions(
+    prefs,
+    books,
+    ::open,
+    ::readingTimeIndex,
+    ::recordProgress,
+    ::keepProgress,
+    ::toggleBookmark,
+    ::addHighlight,
+    ::setHighlightColor,
+    ::deleteHighlight,
+    ::setHighlightNote,
+    ::useDefaults,
+)
+
+/**
  * The book reader (docs/reader.md, docs/reader.md), drawn over the whole app while [PlayerUi.readingBook] is set. Opening the next entry swaps [PlayerUi.readingBook],
- * so every entry gets its own state; leaving closes it.
+ * so every entry gets its own state; leaving closes it. [together] is Watch together's session and start, from App.
  */
 @Composable
-internal fun BookReaderScreen(player: PlayerUi) {
+internal fun BookReaderScreen(player: PlayerUi, together: WatchControls) {
     val item = player.readingBook ?: return
-    val library = player.library
-    // why: the screen stays on while a book is open, as for a comic; one flag for the whole reader
-    DisposableEffect(library) {
-        library.reading.value = true
-        onDispose { library.reading.value = false }
+    key(item.source, item.itemId) { BookEntryScreen(player, together, item) }
+}
+
+/** One open entry of the book reader, with its [viewModel]. */
+// why: the reader is an overlay of App, whose owner keeps a ViewModel under its key until the app ends, so each opening takes a key of its own (saved, so a
+// restored reader finds its ViewModel again) and starts from the book as it is stored. Each opening's ViewModel then stays in that owner until the app
+// ends; an accepted cost (its flows stop once nothing collects them) until the readers get an owner of their own with the rest of #959
+@Composable
+private fun BookEntryScreen(
+    player: PlayerUi,
+    together: WatchControls,
+    item: PlayItem,
+    session: Long = rememberSaveable(item.source, item.itemId) { Random.nextLong() },
+    viewModel: BookReaderViewModel = koinViewModel(key = "book-reader-${item.source}-${item.itemId}-$session", parameters = bookReaderParameters(item)),
+) {
+    // why: the screen stays on while a book is open, as for a comic; the next entry's reader sets it again in the same frame this one clears it
+    DisposableEffect(viewModel) {
+        viewModel.setReading(true)
+        onDispose { viewModel.setReading(false) }
     }
-    key(item.source, item.itemId) { BookReaderEntry(player, item) }
+    val state by viewModel.uiState.collectAsState()
+    val actions = remember(viewModel) { viewModel.actions() }
+    BookReaderEntry(player, together, item, state, actions)
 }
 
 @Composable
-private fun BookReaderEntry(player: PlayerUi, item: PlayItem) {
-    val library = player.library
-    val watch = rememberWatchBook(library, item)
-    val preferredFlow = rememberReaderPref(library, BookFlowPref, item).value
+private fun BookReaderEntry(player: PlayerUi, together: WatchControls, item: PlayItem, uiState: BookReaderUiState, actions: BookReaderActions) {
+    val prefStore = actions.prefs
+    val watch = rememberWatchBook(uiState.session, item)
+    val preferredFlow = rememberReaderPref(prefStore, BookFlowPref, item).value
     val flow = if (watch == null) preferredFlow else BookFlow.PAGED
-    val pagesPerScreen = rememberReaderPref(library, BookPagesPerScreenPref, item)
-    val fontSize = rememberReaderPref(library, BookTextSizePref, item)
-    val zones = rememberReaderPref(library, TapZonesPref, item).value
-    val statusBar = rememberReaderPref(library, BookStatusBarPref, item).value
-    val fullscreen = rememberReaderPref(library, ReaderFullscreenPref, item)
-    val orientation = rememberReaderPref(library, ReaderOrientationPref, item).value
-    val volumeKeys = rememberReaderPref(library, VolumeKeysPref, item).value
-    val custom = rememberCustomFont(library, rememberReaderPref(library, BookCustomFontPref, item).value)
-    val hyphenate = rememberReaderPref(library, BookHyphenationPref, item).value && hyphenationSupported
+    val pagesPerScreen = rememberReaderPref(prefStore, BookPagesPerScreenPref, item)
+    val fontSize = rememberReaderPref(prefStore, BookTextSizePref, item)
+    val zones = rememberReaderPref(prefStore, TapZonesPref, item).value
+    val statusBar = rememberReaderPref(prefStore, BookStatusBarPref, item).value
+    val fullscreen = rememberReaderPref(prefStore, ReaderFullscreenPref, item)
+    val orientation = rememberReaderPref(prefStore, ReaderOrientationPref, item).value
+    val volumeKeys = rememberReaderPref(prefStore, VolumeKeysPref, item).value
+    val custom = rememberCustomFont(actions.books, rememberReaderPref(prefStore, BookCustomFontPref, item).value)
+    val hyphenate = rememberReaderPref(prefStore, BookHyphenationPref, item).value && hyphenationSupported
     val style = bookStyle(
-        rememberReaderPref(library, BookFontPref, item).value,
+        rememberReaderPref(prefStore, BookFontPref, item).value,
         fontSize.value,
-        rememberReaderPref(library, BookLineSpacingPref, item).value,
-        rememberReaderPref(library, BookMarginsPref, item).value,
-        rememberReaderPref(library, BookThemePref, item).value,
-        rememberReaderPref(library, BookAlignmentPref, item).value,
-        rememberReaderPref(library, BookParagraphSpacingPref, item).value,
-        rememberReaderPref(library, BookColumnWidthPref, item).value,
+        rememberReaderPref(prefStore, BookLineSpacingPref, item).value,
+        rememberReaderPref(prefStore, BookMarginsPref, item).value,
+        rememberReaderPref(prefStore, BookThemePref, item).value,
+        rememberReaderPref(prefStore, BookAlignmentPref, item).value,
+        rememberReaderPref(prefStore, BookParagraphSpacingPref, item).value,
+        rememberReaderPref(prefStore, BookColumnWidthPref, item).value,
         (custom as? CustomFont.Ready)?.family,
     )
     val windowMode = player.platform.windowMode
@@ -283,7 +311,7 @@ private fun BookReaderEntry(player: PlayerUi, item: PlayItem) {
     val watchStart = remember(item) { player.readingBookWatchStart }
     val load by produceState<BookReaderLoad>(BookReaderLoad.Loading, attempt) {
         value = BookReaderLoad.Loading
-        val result = openForReading(library, item, start, watchStart)
+        val result = actions.open(start, watchStart)
         value = result
         awaitDispose { (result as? BookReaderLoad.Ready)?.book?.close() }
     }
@@ -302,7 +330,7 @@ private fun BookReaderEntry(player: PlayerUi, item: PlayItem) {
     val prefs = BookDisplayPrefs(remember(style, language, hyphenate) { style.hyphenated(language, hyphenate) }, flow, pagesPerScreen, fontSize, zones, statusBar, fullscreen, volumeKeys)
     Surface(Modifier.fillMaxSize(), color = style.background, contentColor = style.content) {
         when (val state = load) {
-            is BookReaderLoad.Ready -> BookReaderReady(player, item, state.book, state.startOffset, prefs, watch, close) { pageShown = true }
+            is BookReaderLoad.Ready -> BookReaderReady(player, together, item, state.book, state.startOffset, prefs, watch, uiState, actions, close) { pageShown = true }
 
             else -> {
                 BackHandler { close() }
@@ -322,28 +350,6 @@ private fun BookRejection.message() = when (this) {
     BookRejection.DRM -> Res.string.book_reader_drm
     BookRejection.FIXED_LAYOUT -> Res.string.book_reader_fixed_layout
     BookRejection.TOO_LARGE, BookRejection.BROKEN, BookRejection.NOT_EPUB -> Res.string.book_reader_broken
-}
-
-private suspend fun openForReading(library: Library, item: PlayItem, start: Int?, watchStart: ReaderPosition?): BookReaderLoad = try {
-    val book = library.openBook(item.source, item.itemId, title = item.title)
-    val sessionOffset = watchStart?.let { position ->
-        val doc = book.document
-        val chapter = position.section.coerceIn(0, doc.chapters.lastIndex.coerceAtLeast(0))
-        val length = doc.chapterStart(chapter + 1) - doc.chapterStart(chapter)
-        doc.chapterStart(chapter) + position.offset.coerceIn(0L, length.toLong()).toInt()
-    }
-    BookReaderLoad.Ready(book, sessionOffset ?: start ?: library.resumeOffset(item))
-} catch (e: CancellationException) {
-    throw e
-} catch (ignored: BookUnsupported) {
-    BookReaderLoad.Unsupported
-} catch (ignored: BookNotOnDevice) {
-    BookReaderLoad.NotOnDevice
-} catch (e: BookRejected) {
-    BookReaderLoad.Refused(e.reason)
-} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-    // why: the failure is reported, never fatal here; CancellationException is rethrown above
-    BookReaderLoad.Failed(e.errorText())
 }
 
 /** A centred message with Close and, when there is [retry], Retry. */
@@ -372,48 +378,24 @@ internal class BookReaderMoves {
     var local: ((BookPosition) -> Unit)? = null
 }
 
-/** The next entry of [item]'s work, or null: none for a book on this device and none when the lookup fails. */
-@Composable
-private fun rememberNextBookEntry(library: Library, item: PlayItem): PlayItem? {
-    val ref = item.entry
-    val skipRead = rememberReaderPref(library, SkipReadPref, item).value
-    val next by produceState<PlayItem?>(null, ref, skipRead) {
-        value = if (ref == null || item.source == LOCAL_SOURCE) {
-            null
-        } else {
-            bookNeighbour { library.readerNext(item.source, ref, item.itemId, skipRead) }?.toPlayItem(item.source)
-        }
-    }
-    return next
-}
-
-private suspend fun <T> bookNeighbour(find: suspend () -> T?): T? = try {
-    find()
-} catch (e: CancellationException) {
-    throw e
-} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-    // why: the failure is reported, never fatal here; CancellationException is rethrown above
-    println("(tyba.reader) book entry lookup failed: ${e.errorText()}")
-    null
-}
-
 @OptIn(FlowPreview::class)
 @Composable
 private fun BookReaderReady(
     player: PlayerUi,
+    together: WatchControls,
     item: PlayItem,
     book: OpenedBook,
     startOffset: Int,
     prefs: BookDisplayPrefs,
     watch: WatchBook?,
+    uiState: BookReaderUiState,
+    actions: BookReaderActions,
     close: () -> Unit,
     onPageShown: () -> Unit,
 ) {
-    val library = player.library
     val doc = book.document
     val selection = remember(item, doc) { BookSelection() }
-    val savedInteraction = rememberBookTextInteraction(library, item, selection)
-    val noteScope = rememberCoroutineScope()
+    val savedInteraction = rememberBookTextInteraction(uiState.highlights, selection)
     val saveNotes = rememberBookNotesSaver()
     var editingNote by remember(item) { mutableStateOf<BookHighlight?>(null) }
     val workTitle = item.entry?.seriesTitle ?: doc.title
@@ -426,10 +408,10 @@ private fun BookReaderReady(
     var searchOpen by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<BookNote?>(null) }
     val timeIndex by produceState<BookReadingTimeIndex?>(null, doc) {
-        value = withContext(library.ioDispatcher) { BookReadingTimeIndex(doc) }
+        value = actions.timeIndex(doc)
     }
     val pace = remember(doc) { BookReadingPace() }
-    val marks = rememberBookBookmarks(library, item, length)
+    val marks = rememberBookBookmarks(uiState.bookmarks) { at -> actions.toggleBookmark(at, length) }
     var pageProgress by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     val jumpHistory = remember { mutableStateListOf<Int>() }
     val moves = remember(watch, prefs.flow) { BookReaderMoves() }
@@ -459,15 +441,15 @@ private fun BookReaderReady(
         onDispose {}
     }
     val uri = LocalUriHandler.current
-    val zonesHint = rememberTapZonesHint(library, prefs.zones)
+    val zonesHint = rememberTapZonesHint(actions.prefs, prefs.zones)
 
     val offsetNow by rememberUpdatedState(offset)
     val atEndNow by rememberUpdatedState(atEnd)
-    LaunchedEffect(library, item) {
-        snapshotFlow { offset to atEnd }.debounce(BOOK_PROGRESS_DEBOUNCE_MS).collect { (at, end) -> library.recordBookProgress(item, at, length, end) }
+    LaunchedEffect(actions, item) {
+        snapshotFlow { offset to atEnd }.debounce(BOOK_PROGRESS_DEBOUNCE_MS).collect { (at, end) -> actions.recordProgress(at, length, end) }
     }
-    // why: leaving inside the debounce would lose the last place, so it is written once more on the library's scope, which outlives this screen
-    DisposableEffect(library, item) { onDispose { library.scope.launch { library.recordBookProgress(item, offsetNow, length, atEndNow) } } }
+    // why: leaving inside the debounce would lose the last place, so it is written once more as the screen leaves, on a scope that outlives it
+    DisposableEffect(actions, item) { onDispose { actions.keepProgress(offsetNow, length, atEndNow) } }
 
     val jumpWithHistory = { target: BookPosition ->
         val targetOffset = doc.offsetOf(target)
@@ -497,7 +479,7 @@ private fun BookReaderReady(
             }
         }
     }
-    val next = rememberNextBookEntry(library, item)
+    val next = uiState.next
     val terms = Terms.of(ContentType.BOOK)
     val nextLabel = next?.let { n -> n.entry?.let { entryLabel(terms, it.section, it.number) } ?: n.title }
     val readNext: () -> Unit = {
@@ -674,7 +656,8 @@ private fun BookReaderReady(
                 onFind = { searchOpen = true },
                 bookmarked = marks.onPage(offsetNow),
                 onBookmark = { marks.toggle(offsetNow) },
-                onWatch = rememberWatchStart(item, reader = {
+                together = together,
+                onWatch = together.start(item, reader = {
                     val section = doc.positionOf(offsetNow).chapter
                     ReaderPosition(section, (offsetNow - doc.chapterStart(section)).toLong())
                 }),
@@ -693,13 +676,13 @@ private fun BookReaderReady(
             )
         }
         if (selection.active) {
-            BookSelectionActions(library, item, doc, selection, Modifier.align(Alignment.TopCenter)) { row ->
+            BookSelectionActions(actions, doc, selection, Modifier.align(Alignment.TopCenter)) { row ->
                 selection.clear()
                 editingNote = row
             }
         }
         TapZonesOverlay(zonesHint, prefs.zones, tapMode)
-        ReaderPlayer(player, chrome)
+        ReaderPlayer(player, rememberPref(actions.prefs, ReaderPlayerTuckPref), chrome)
         if (searchOpen) {
             BookSearch(
                 doc,
@@ -723,9 +706,11 @@ private fun BookReaderReady(
             onClose = { speechControlsOpen = false },
         )
     }
-    if (settingsOpen) BookSettingsSheet(library, item, onShowZones = zonesHint::show, sessionPaged = watch != null) { settingsOpen = false }
+    if (settingsOpen) {
+        BookSettingsSheet(item, actions.prefs, actions.books, uiState.overridden, actions.useDefaults, onShowZones = zonesHint::show, sessionPaged = watch != null) { settingsOpen = false }
+    }
     if (tocOpen) {
-        val highlights by remember(library, item) { library.bookHighlightsOf(item) }.collectAsState(emptyList())
+        val highlights = uiState.highlights
         val rows = bookBookmarkRows(doc, marks.marks.value, length)
         BookTocSheet(
             doc.toc,
@@ -749,7 +734,7 @@ private fun BookReaderReady(
             row,
             onSave = { note ->
                 editingNote = null
-                noteScope.launch { library.setBookHighlightNote(row.id, note) }
+                actions.setHighlightNote(row.id, note)
             },
             onDismiss = { editingNote = null },
         )
@@ -850,7 +835,7 @@ private fun BookPagedMode(
     val density = LocalDensity.current
     val measureOn = LocalBookMeasureDispatcher.current ?: measureDispatcher
     val session = watch?.control?.state?.collectAsState()?.value
-    val target = watch?.let { doc.bookPosition(session?.reader ?: ReaderPosition(0, 0)) }
+    val target = session?.let { doc.sessionBookPosition(it) }
     var localChapter by remember { mutableIntStateOf(doc.positionOf(offset).chapter) }
     var landing by remember { mutableStateOf<BookLanding>(doc.positionOf(offset).let { BookLanding.At(it.block, it.char) }) }
     val chapter = target?.chapter ?: localChapter

@@ -34,8 +34,8 @@ class SubscriptionsNavTest {
     private fun ComposeUiTest.onFeed() = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.feed_empty_no_subs)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun threeDestinationsAndSubscriptionsOpensFromTheFeedAndBackReturns() = runComposeUiTest {
-        val library = testLibrary()
-        setContent { App(library, testPlayerUi(library)) }
+        val graph = testGraph()
+        setContent { TestApp(graph, testPlayerUi(graph)) }
         onFeed()
         listOf(Res.string.nav_feed, Res.string.nav_library, Res.string.nav_browse).forEach { onAllNodesWithText(s(it)).onFirst().assertExists() }
         onAllNodes(hasText(s(Res.string.nav_subscriptions)) and hasClickAction()).assertCountEquals(0)
@@ -45,8 +45,8 @@ class SubscriptionsNavTest {
     }
 
     @Test fun reselectingFeedFromSubscriptionsReturnsToTheFeed() = runComposeUiTest {
-        val library = testLibrary()
-        setContent { App(library, testPlayerUi(library)) }
+        val graph = testGraph()
+        setContent { TestApp(graph, testPlayerUi(graph)) }
         onFeed()
         openSubscriptions()
         onAllNodes(hasText(s(Res.string.nav_feed)) and hasClickAction()).onFirst().performClick()

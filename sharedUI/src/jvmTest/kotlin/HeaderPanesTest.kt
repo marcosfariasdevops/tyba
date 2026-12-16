@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -7,30 +8,32 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
 /** docs/ui.md: a page's header is a supporting pane beside its grid from an expanded page width, and the grid's first row below it. */
 @OptIn(ExperimentalTestApi::class)
 class HeaderPanesTest {
-    private fun mediaLink(): Pair<io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library, Long> {
+    private fun mediaLink(): Pair<TestGraph, Long> {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         val id = runBlocking {
             val a = Subscription("rss", "https://h/a", "Alpha")
             val b = Subscription("other", "b", "Alpha too")
             db.subscriptions().upsert(a)
             db.subscriptions().upsert(b)
-            library.newMediaLink(a.asMember(), b.asMember())
+            graph.mediaLinkRepository.newMediaLink(a.asMember(), b.asMember())
         }
-        return library to id
+        return graph to id
     }
 
     @Test fun onAWideWindowTheMediaLinkHeaderIsASupportingPane() = runDesktopComposeUiTest(1300, 900) {
-        val (library, id) = mediaLink()
-        setContent { TestHost(library, shell = testShell(rail = true, large = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
+        val (graph, id) = mediaLink()
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(graph, MediaLinkRoute(id)) }) } }
         waitUntilAtLeastOneExists(hasTestTag("link-preference"))
         onNodeWithTag("link-header-pane").assertExists()
         onNodeWithTag("link-main-pane").assertExists()
@@ -38,8 +41,8 @@ class HeaderPanesTest {
     }
 
     @Test fun onACompactWindowTheMediaLinkHeaderIsTheGridsFirstRow() = runDesktopComposeUiTest(400, 800) {
-        val (library, id) = mediaLink()
-        setContent { TestHost(library, shell = testShell()) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
+        val (graph, id) = mediaLink()
+        setContent { TestHost(graph, shell = testShell()) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(graph, MediaLinkRoute(id)) }) } }
         waitUntilAtLeastOneExists(hasTestTag("link-preference"))
         onNodeWithTag("link-header-pane").assertDoesNotExist()
     }

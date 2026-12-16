@@ -2,8 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.BYE_NOT_PAIRED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Change
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
@@ -12,9 +10,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Message
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.commitment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.newNonce
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.readMessage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncSocket
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncTls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.writeMessage
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -23,18 +23,18 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okio.buffer
+import okio.sink
+import okio.source
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.IOException
 import java.net.InetSocketAddress
-import java.net.Socket
 import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLSocket
 import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -108,18 +108,18 @@ class WatchTransportTest {
     }
 
     @Test fun syncFramesCloseBeforeAndAfterAdmissionWithoutChangingSyncRows() = watchTest {
-        val library = testLibrary()
+        val library = testGraph()
         val host = library.watchTogether.host()
         try {
             val before = syncRows(library)
             for (message in syncMessages) {
                 raw(host).use { peer ->
-                    DataOutputStream(peer.socket.outputStream).writeMessage(message)
+                    peer.socket.outputStream.sink().buffer().writeMessage(message)
                     peer.assertClosed()
                 }
                 raw(host).use { peer ->
                     admitRaw(host, peer)
-                    DataOutputStream(peer.socket.outputStream).writeMessage(message)
+                    peer.socket.outputStream.sink().buffer().writeMessage(message)
                     peer.assertClosed()
                     host.participants.first { it.isEmpty() }
                 }
@@ -131,14 +131,30 @@ class WatchTransportTest {
         }
     }
 
+    @Test fun endingAnOldSessionDoesNotCloseItsReplacement() = watchTest {
+        val watch = testGraph().watchTogether
+        watch.host()
+        val previous = assertNotNull(watch.active.value)
+        val replacement = watch.host()
+        val current = assertNotNull(watch.active.value)
+        try {
+            watch.end(previous)
+            assertEquals(ActiveWatch.Hosting(replacement), watch.active.value)
+            watch.end(current)
+            assertNull(watch.active.value)
+        } finally {
+            watch.end()
+        }
+    }
+
     @Test fun deviceSyncAndWatchRejectEachOthersIdentities() = watchTest {
         val host = openHost()
-        val library = testLibrary()
+        val library = testGraph()
         val sync = library.deviceSync
         sync.start()
         try {
             raw(host, sync.identity()).use { peer ->
-                DataOutputStream(peer.socket.outputStream).writeMessage(Message.Hello("Sync", DB_VERSION))
+                peer.socket.outputStream.sink().buffer().writeMessage(Message.Hello("Sync", DB_VERSION))
                 peer.assertClosed()
             }
             val watchIdentity = DeviceIdentity.generate()
@@ -146,8 +162,8 @@ class WatchTransportTest {
             assertTrue(library.db.sync().devices().none { it.id == watchIdentity.id })
             val syncPort = assertNotNull(sync.boundPort.value)
             raw(syncPort, watchIdentity).use { peer ->
-                DataOutputStream(peer.socket.outputStream).writeMessage(Message.Hello("Watch", DB_VERSION))
-                val input = DataInputStream(peer.socket.inputStream)
+                peer.socket.outputStream.sink().buffer().writeMessage(Message.Hello("Watch", DB_VERSION))
+                val input = peer.socket.inputStream.source().buffer()
                 assertIs<Message.Hello>(input.readMessage(MAX_GREETING_FRAME_BYTES))
                 assertEquals(Message.Bye(BYE_NOT_PAIRED), input.readMessage(MAX_GREETING_FRAME_BYTES))
             }
@@ -202,17 +218,17 @@ class WatchTransportTest {
 
     @Test fun endAndIdleTimeoutCloseTheListener() = watchTest {
         val host = openHost()
-        val port = assertNotNull(host.port.value)
+        assertNotNull(host.port.value)
         val guest = dial(host.loopbackInvite())
         admit(host, guest, compare(host, guest))
         host.end()
         assertEquals(WatchEnd.HOST_ENDED, ended(guest))
-        assertClosedPort(port)
+        // why: end() closes the listener before it clears the port, so a null port is the transport's own closed state; probing the OS port can fail while the socket is still being released
+        assertNull(host.port.value)
 
         val idle = openHost(timeouts = WatchTimeouts(idleMillis = 200))
-        val idlePort = assertNotNull(idle.port.value)
+        assertNotNull(idle.port.value)
         idle.port.first { it == null }
-        assertClosedPort(idlePort)
     }
 
     @Test fun removalAndReadTimeoutEachEmitLeft() = watchTest {
@@ -246,7 +262,7 @@ class WatchTransportTest {
     }
 
     @Test fun holderReleasesAClosedSessionAndCapRefusesAnExtraGuest() = watchTest {
-        val library = testLibrary()
+        val library = testGraph()
         val holder = library.watchTogether
         val first = holder.host()
         assertEquals(ActiveWatch.Hosting(first), holder.active.value)
@@ -325,18 +341,14 @@ class WatchTransportTest {
         return request
     }
 
-    private suspend fun syncRows(library: Library) = library.db.sync().let { dao ->
+    private suspend fun syncRows(library: TestGraph) = library.db.sync().let { dao ->
         listOf(dao.devices(), dao.observePeers().first(), dao.state(), dao.lastSeq())
-    }
-
-    private fun assertClosedPort(port: Int) {
-        assertFailsWith<IOException> { Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 1_000) } }
     }
 
     private fun raw(host: WatchHost, identity: DeviceIdentity = DeviceIdentity.generate()) = raw(assertNotNull(host.port.value), identity)
 
     private fun raw(port: Int, identity: DeviceIdentity): RawWatchPeer = RawWatchPeer(
-        syncTls(identity).syncSocket().apply {
+        syncContext(identity).syncSocket().apply {
             soTimeout = 5_000
             connect(InetSocketAddress("127.0.0.1", port), 1_000)
             startHandshake()

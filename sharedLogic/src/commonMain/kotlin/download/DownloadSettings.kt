@@ -2,19 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.decodeQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.encode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -70,20 +66,20 @@ private fun legacyRemoved(v: String): List<RemovedDownload> = v.lines().mapNotNu
 }
 
 /** Lets archiving save [key] again. */
-public suspend fun Library.restoreRemovedDownload(key: String): Unit = set(RemovedDownloadsPref, prefValue(RemovedDownloadsPref).filterNot { it.key == key })
+public suspend fun PrefStore.restoreRemovedDownload(key: String): Unit = set(RemovedDownloadsPref, prefValue(RemovedDownloadsPref).filterNot { it.key == key })
 public val ArchiveCardPref: Pref<Boolean> = boolPref(ARCHIVE_CARD_SETTING, PrefScope.SYNCED, false)
 
-public fun Library.downloadQuality(): Flow<Quality> = combine(pref(DownloadQualityPref), pref(QualityPref)) { d, p -> d ?: p }
-public fun Library.downloadQualityFollowsPlayback(): Flow<Boolean> = pref(DownloadQualityPref).map { it == null }
+public fun PrefStore.downloadQuality(): Flow<Quality> = combine(pref(DownloadQualityPref), pref(QualityPref)) { d, p -> d ?: p }
+public fun PrefStore.downloadQualityFollowsPlayback(): Flow<Boolean> = pref(DownloadQualityPref).map { it == null }
 
 /** True until the feed's one-time archive offer is accepted or declined. */
-public fun Library.archiveOfferShown(): Flow<Boolean> = pref(ArchiveCardPref).map { !it }
+public fun PrefStore.archiveOfferShown(): Flow<Boolean> = pref(ArchiveCardPref).map { !it }
 
 /** Later on the feed's archive offer: retires it and leaves archiving off. */
-public suspend fun Library.declineArchiveOffer(): Unit = set(ArchiveCardPref, true)
+public suspend fun PrefStore.declineArchiveOffer(): Unit = set(ArchiveCardPref, true)
 
 /** Yes to the feed's one-time archive offer: turns archiving on and retires the offer, together. */
-public suspend fun Library.acceptArchiveOffer() {
+public suspend fun PrefStore.acceptArchiveOffer() {
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
             set(ArchivePref, true)
@@ -91,6 +87,3 @@ public suspend fun Library.acceptArchiveOffer() {
         }
     }
 }
-
-/** Sets or clears "always archive" for a subscription; only items published after now are archived (grill §5). */
-public suspend fun Library.setAlwaysArchive(key: SubKey, on: Boolean): Unit = db.subscriptions().setAlwaysArchive(key.source, key.creatorId, if (on) clock() else null)

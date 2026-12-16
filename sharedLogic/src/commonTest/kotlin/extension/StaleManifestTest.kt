@@ -2,8 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.hasTimedComments
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -24,10 +23,10 @@ class StaleManifestTest {
     @Test fun aStaleManifestReadsAsNone() = assertNull(stale.manifestOrNull())
 
     @Test fun aStaleExtensionOffersNoChatOrTimedComments() = runBlocking {
-        val lib = testLibrary()
+        val lib = testGraph()
         lib.db.extensions().insertRepos(listOf(Repo(stale.repoUrl, "key")))
         lib.db.extensions().upsertInstalled(stale)
-        assertFalse(lib.hasChat("old.ext"))
-        assertFalse(lib.hasTimedComments("old.ext", null))
+        assertFalse(lib.extensions.hasChat("old.ext"))
+        assertFalse(lib.streams.hasTimedComments("old.ext", null))
     }
 }

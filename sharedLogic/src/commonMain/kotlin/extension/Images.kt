@@ -1,13 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -32,8 +28,6 @@ public fun imageSettingKey(k: ImageKind): String = "images.${k.name.lowercase()}
 
 /** Unknown or unset = the kind's default. */
 public fun imageQualityPref(k: ImageKind): Pref<ImageQuality> = enumPref(imageSettingKey(k), PrefScope.SYNCED, k.default)
-
-public fun Library.imagePrefs(): Flow<ImagePrefs> = combine(ImageKind.entries.map { k -> pref(imageQualityPref(k)) }) { qs -> ImagePrefs(ImageKind.entries.zip(qs).toMap()) }
 
 /** The URL to load: null when [sizes] is empty (caller keeps its single URL). */
 public fun pickImage(sizes: List<SizedImage>, kind: ImageKind, q: ImageQuality): String? {

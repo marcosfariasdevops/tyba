@@ -1,10 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.Charset
-import java.nio.charset.CodingErrorAction
-
 /** The kinds of book file the reader opens; [extension] is the one the stored copy keeps (docs/reader.md). */
 public enum class BookFormat(public val extension: String) { EPUB("epub"), FB2("fb2"), MARKDOWN("md"), TEXT("txt") }
 
@@ -42,13 +37,14 @@ public fun detectBookFormat(head: ByteArray, fileName: String? = null): BookForm
 
 // why: files from older systems are not UTF-8 and any byte string is valid windows-1252, so a strict UTF-8 attempt decides which one this is
 internal fun decodeText(bytes: ByteArray): String {
-    if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
-    if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+    if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) return utf16(bytes, "UTF-16BE")
+    if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) return utf16(bytes, "UTF-16LE")
     val body = if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) 3 else 0
     return try {
-        Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
-            .decode(ByteBuffer.wrap(bytes, body, bytes.size - body)).toString()
+        bytes.decodeToString(body, bytes.size, throwOnInvalidSequence = true)
     } catch (ignored: CharacterCodingException) {
-        String(bytes, body, bytes.size - body, Charset.forName("windows-1252"))
+        decodeCharset(bytes, body, bytes.size - body, "windows-1252") ?: bytes.decodeToString(body, bytes.size)
     }
 }
+
+private fun utf16(bytes: ByteArray, charset: String): String = decodeCharset(bytes, 2, bytes.size - 2, charset) ?: bytes.decodeToString(2, bytes.size)

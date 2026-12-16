@@ -7,13 +7,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
-import java.io.File
+import okio.Path
 
 /** How long a cached channel tab or Explore page stands in for the source (docs/network.md); OFF always asks it. */
 public enum class ReusePages(public val minutes: Long) { OFF(0), MIN_15(15), MIN_30(30), HOUR_1(60), HOURS_3(180) }
@@ -89,43 +88,17 @@ internal class CacheEntry<T> private constructor(
     }
 }
 
-private suspend fun Library.windowMillis(window: CacheWindow): Long = when (window) {
-    CacheWindow.HEADERS -> prefValue(ReuseHeadersPref).minutes
-    CacheWindow.PAGES -> prefValue(ReusePagesPref).minutes
-} * 60_000
-
-/** [entry]'s value with its freshness, in one read; null when there is no row or it no longer decodes (an older JSON shape counts as absent). */
-internal suspend fun <T> Library.read(entry: CacheEntry<T>): Cached<T>? {
-    val row = db.channelCache().get(entry.source, entry.owner, entry.key) ?: return null
-    val value = try {
-        lenientJson.decodeFromString(entry.serializer, row.json)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: a background pass must not fail its caller; the error log keeps the cause for the user to export
-        CrashReports.error("source-cache", e)
-        return null
-    }
-    // why: a row fetched before its source's titles language changed holds the old language, so it is fetched again (docs/library.md)
-    return Cached(value, isFresh(row.fetchedAtMillis, clock(), windowMillis(entry.window)) && !titlesStale(entry.source, row.fetchedAtMillis))
-}
-
-/** Stores [value] for [entry], stamped with [Library.clock]. */
-internal suspend fun <T> Library.write(entry: CacheEntry<T>, value: T) = db.channelCache().put(ChannelCacheEntry(entry.source, entry.owner, entry.key, lenientJson.encodeToString(entry.serializer, value), clock()))
-
-/** The cached value while it is fresh, else [fetch]'s answer, stored. A failed fetch stores nothing. One read. */
-internal suspend fun <T> Library.cachedOrFetch(entry: CacheEntry<T>, fetch: suspend () -> T): T {
-    read(entry)?.takeIf { it.fresh }?.let { return it.value }
-    return fetch().also { write(entry, it) }
-}
-
 /** Deletes cache rows and cache files older than [CACHE_KEEP_MILLIS]. */
-public suspend fun Library.pruneCaches(nowMillis: Long = clock()) {
+public suspend fun pruneCaches(cache: ChannelCacheDao, cacheDir: Path, ioDispatcher: CoroutineDispatcher, nowMillis: Long) {
     val before = nowMillis - CACHE_KEEP_MILLIS
-    db.channelCache().deleteFetchedBefore(before)
+    cache.deleteFetchedBefore(before)
     withContext(ioDispatcher) {
         for (dir in listOf(SUBTITLES_DIR, TRANSCRIPTS_DIR)) {
-            File(cacheDir, dir).listFiles()?.filter { it.isFile && it.lastModified() < before }?.forEach { it.delete() }
+            val fs = systemFileSystem()
+            fs.listOrNull(cacheDir / dir)?.forEach { f ->
+                val meta = fs.metadataOrNull(f)
+                if (meta?.isRegularFile == true && (meta.lastModifiedAtMillis ?: 0L) < before) runCatching { fs.delete(f, mustExist = false) }
+            }
         }
     }
 }

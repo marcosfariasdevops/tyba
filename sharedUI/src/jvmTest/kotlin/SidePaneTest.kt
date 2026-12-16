@@ -18,6 +18,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePane
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneAnchors
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue

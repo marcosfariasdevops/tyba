@@ -1,6 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
-import java.io.File
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.readText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toPath
 
 /** Reads some of the process's memory figures, in KB (a count for [THREADS]). Returns nothing it cannot read; never throws. */
 public fun interface MemoryProbe {
@@ -28,8 +32,8 @@ public fun parseProcStatus(text: String): Map<String, Long> {
 }
 
 /** Linux and Android: `/proc/self/status`. Empty where there is no such file. */
-public fun procStatusProbe(file: File = File("/proc/self/status")): MemoryProbe = MemoryProbe {
-    runCatching { if (file.exists()) parseProcStatus(file.readText()) else emptyMap() }.getOrDefault(emptyMap())
+public fun procStatusProbe(file: Path = "/proc/self/status".toPath(), fs: FileSystem = systemFileSystem()): MemoryProbe = MemoryProbe {
+    runCatching { if (fs.exists(file)) parseProcStatus(fs.readText(file)) else emptyMap() }.getOrDefault(emptyMap())
 }
 
 /** The Java heap as the runtime sees it: in use, committed and its cap. */

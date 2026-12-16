@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -16,27 +15,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.externalIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setGroupMediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -69,7 +51,7 @@ private class Side(
     // why: SQLite stamps changes with the real time and the store rejects a change a day ahead of its clock, so the test clock starts at the real time, once, and only moves by hand
     val now: AtomicLong = AtomicLong(System.currentTimeMillis()),
 ) {
-    val library: Library = testLibrary(clock = { now.get() })
+    val library: TestGraph = testGraph(clock = { now.get() })
     val store = SyncStore(library.db, clock = { now.get() })
     val clockAhead = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
     val playback = MutableStateFlow<RemotePlayback?>(null)
@@ -247,15 +229,15 @@ class SyncSessionTest {
 
     @Test fun groupExclusionsTravelAndLeaveWithTheExcludedGroup() = runTest {
         val (a, b) = pair()
-        val study = a.library.createGroup("Study")
-        val chill = a.library.createGroup("Chill", rule = GroupRule(setOf(RuleField.NAME), "lofi"), excluded = listOf(study))
+        val study = a.library.groups.create("Study")
+        val chill = a.library.groups.create("Chill", rule = GroupRule(setOf(RuleField.NAME), "lofi"), excluded = listOf(study))
         val first = Pipe()
         connect(a, b, first)
         b.awaitCaughtUp()
         assertEquals(listOf(GroupExclusion(chill, study)), b.library.db.groups().listExclusions())
         first.cut()
 
-        a.library.deleteGroup(study)
+        a.library.groups.delete(study)
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
@@ -267,25 +249,25 @@ class SyncSessionTest {
         val (a, b) = pair()
         a.add("s0", "s1")
         val manga = NewMember(MemberKey("manga.ext", SubscriptionKind.SERIES, "m1"), "The manga", avatar = "av", url = "http://m")
-        val id = a.library.newMediaLink(Subscription("yt", "s0", "s0").asMember(), Subscription("yt", "s1", "s1").asMember())
-        a.library.addToMediaLink(id, manga)
-        a.library.renameMediaLink(id, "Both")
+        val id = a.library.mediaLinkRepository.newMediaLink(Subscription("yt", "s0", "s0").asMember(), Subscription("yt", "s1", "s1").asMember())
+        a.library.mediaLinkRepository.addToMediaLink(id, manga)
+        a.library.mediaLinkRepository.renameMediaLink(id, "Both")
         val first = Pipe()
         connect(a, b, first)
         b.awaitCaughtUp()
-        val seen = b.library.mediaLinks().first().links.single()
+        val seen = b.library.mediaLinkRepository.mediaLinks().first().links.single()
         assertEquals(id, seen.id)
         assertEquals("Both", seen.name)
         assertEquals(listOf("s0", "s1", "m1"), seen.members.map { it.member.refId })
         assertEquals(listOf(true, true, false), seen.members.map { it.followed })
         first.cut()
 
-        a.library.removeFromMediaLink(id, manga.key)
-        a.library.removeFromMediaLink(id, MemberKey("yt", SubscriptionKind.CHANNEL, "s1"))
+        a.library.mediaLinkRepository.removeFromMediaLink(id, manga.key)
+        a.library.mediaLinkRepository.removeFromMediaLink(id, MemberKey("yt", SubscriptionKind.CHANNEL, "s1"))
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        assertTrue(b.library.mediaLinks().first().isEmpty())
+        assertTrue(b.library.mediaLinkRepository.mediaLinks().first().isEmpty())
         again.cut()
     }
 
@@ -294,39 +276,39 @@ class SyncSessionTest {
         a.add("s0", "s1")
         val s0 = Subscription("yt", "s0", "s0")
         val s1 = Subscription("yt", "s1", "s1")
-        val link = a.library.newMediaLink(s0.asMember(), s1.asMember())
-        val group = a.library.createGroup("G")
-        a.library.setGroupMediaLinks(group, setOf(link))
+        val link = a.library.mediaLinkRepository.newMediaLink(s0.asMember(), s1.asMember())
+        val group = a.library.groups.create("G")
+        a.library.groups.setMediaLinks(group, setOf(link))
         val first = Pipe()
         connect(a, b, first)
         b.awaitCaughtUp()
-        assertEquals(setOf(s0.key, s1.key), b.library.groupedSubscriptions().first().membersOf(group).map { it.key }.toSet())
+        assertEquals(setOf(s0.key, s1.key), b.library.groups.grouped().first().membersOf(group).map { it.key }.toSet())
         first.cut()
 
-        a.library.setGroupMediaLinks(group, emptySet())
+        a.library.groups.setMediaLinks(group, emptySet())
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        assertEquals(emptyList(), b.library.groupedSubscriptions().first().membersOf(group))
+        assertEquals(emptyList(), b.library.groups.grouped().first().membersOf(group))
         again.cut()
     }
 
     @Test fun anExternalIdSetOnOneDeviceReachesTheOtherAndItsRemovalToo() = runTest {
         val (a, b) = pair()
-        a.library.setExternalId("tracked|yt|s0", "mal", "42")
-        a.library.setExternalId("tracked|yt|s0", "anilist", "7")
+        a.library.tracking.setExternalId("tracked|yt|s0", "mal", "42")
+        a.library.tracking.setExternalId("tracked|yt|s0", "anilist", "7")
         val first = Pipe()
         connect(a, b, first)
         b.awaitCaughtUp()
-        assertEquals(listOf("anilist:7", "mal:42"), b.library.externalIds("tracked|yt|s0").first().map { "${it.scheme}:${it.id}" })
-        assertTrue(b.library.externalIds("tracked|yt|s0").first().all { it.origin == ExternalIdOrigin.USER && it.confirmed })
+        assertEquals(listOf("anilist:7", "mal:42"), b.library.tracking.externalIds("tracked|yt|s0").first().map { "${it.scheme}:${it.id}" })
+        assertTrue(b.library.tracking.externalIds("tracked|yt|s0").first().all { it.origin == ExternalIdOrigin.USER && it.confirmed })
         first.cut()
 
-        a.library.removeExternalId("tracked|yt|s0", "mal")
+        a.library.tracking.removeExternalId("tracked|yt|s0", "mal")
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        assertEquals(listOf("anilist"), b.library.externalIds("tracked|yt|s0").first().map { it.scheme })
+        assertEquals(listOf("anilist"), b.library.tracking.externalIds("tracked|yt|s0").first().map { it.scheme })
         again.cut()
     }
 
@@ -466,9 +448,9 @@ class SyncSessionTest {
 
     @Test fun aChildBeforeItsParentWaitsForTheNextPage() = runTest {
         val (a, b) = pair()
-        val playlist = a.library.createPlaylist("Mix")
-        repeat(5) { a.library.addToPlaylist(playlist, PlayItem("yt", "v$it", ContentType.VIDEO, "V$it", "u$it")) }
-        a.library.renamePlaylist(playlist, "Mix 2")
+        val playlist = a.library.playlistRepository.createPlaylist("Mix")
+        repeat(5) { a.library.playlistRepository.addToPlaylist(playlist, PlayItem("yt", "v$it", ContentType.VIDEO, "V$it", "u$it")) }
+        a.library.playlistRepository.renamePlaylist(playlist, "Mix 2")
         val all = a.store.after(0, "b", limit = 1_000)
         // why: the rename moves the playlist's log entry behind its entries, so the entries come first and the playlist on page 2
         assertEquals(List(SMALL_PAGE) { "playlist_items" }, all.take(SMALL_PAGE).map { it.table })
@@ -758,20 +740,20 @@ class SyncSessionTest {
     @Test fun aFreshPeerReceivesEveryPlaylistWithItsItemsAndFolders() = runTest {
         val a = Side("a", peer = "b")
         val b = Side("b", peer = "a")
-        val old = a.library.createPlaylist("Old")
-        for (v in listOf("o1", "o2", "o3", "o4")) a.library.addToPlaylist(old, video(v))
-        b.library.addToPlaylist(b.library.createPlaylist("Fresh"), video("b1"))
+        val old = a.library.playlistRepository.createPlaylist("Old")
+        for (v in listOf("o1", "o2", "o3", "o4")) a.library.playlistRepository.addToPlaylist(old, video(v))
+        b.library.playlistRepository.addToPlaylist(b.library.playlistRepository.createPlaylist("Fresh"), video("b1"))
         pair(a, b)
-        val shows = a.library.createFolder("Shows")
-        val fresh = a.library.createPlaylist("Fresh")
-        a.library.addToPlaylist(fresh, video("f1"))
-        a.library.addToPlaylist(fresh, video("f2"))
-        a.library.setInFolder(shows, old, true)
-        a.library.setInFolder(shows, fresh, true)
+        val shows = a.library.playlistRepository.createFolder("Shows")
+        val fresh = a.library.playlistRepository.createPlaylist("Fresh")
+        a.library.playlistRepository.addToPlaylist(fresh, video("f1"))
+        a.library.playlistRepository.addToPlaylist(fresh, video("f2"))
+        a.library.playlistRepository.setInFolder(shows, old, true)
+        a.library.playlistRepository.setInFolder(shows, fresh, true)
         // why: the playlist's entry now comes after its items and its folder membership, so children arrive before their parent
-        a.library.renamePlaylist(old, "Old one")
+        a.library.playlistRepository.renamePlaylist(old, "Old one")
         a.library.db.playlists().insertExclusions(listOf(SmartExclusion(fresh, "yt", "x")))
-        a.library.addBookmark(video("bm"), 5_000)
+        a.library.bookmarkRepository.add(video("bm"), 5_000)
         stripLog(a, "playlist_items", "bookmarks")
 
         val pipe = Pipe()
@@ -796,8 +778,8 @@ class SyncSessionTest {
 
     @Test fun aPairedPeerThatSkippedStaleRowsGetsThemOnceTheSenderReinstalls() = runTest {
         val (a, b) = pair()
-        val mix = a.library.createPlaylist("Mix")
-        for (v in listOf("v1", "v2", "v3", "v4")) a.library.addToPlaylist(mix, video(v))
+        val mix = a.library.playlistRepository.createPlaylist("Mix")
+        for (v in listOf("v1", "v2", "v3", "v4")) a.library.playlistRepository.addToPlaylist(mix, video(v))
         stripLog(a, "playlist_items")
         val first = Pipe()
         connect(a, b, first)

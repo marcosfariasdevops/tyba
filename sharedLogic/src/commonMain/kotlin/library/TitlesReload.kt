@@ -1,12 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentLanguageFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.titlesLanguagePick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -115,66 +120,91 @@ internal class TitlesQueue(
     }
 }
 
-/** The `contentLanguage` each installed source runs with now, by extension id, as [ExtensionRuntime][io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime] gets it. */
-internal fun Library.titlesLanguages(): Flow<Map<String, String>> = combine(installedExtensions(), prefRows.filterNotNull()) { exts, rows ->
-    val appTag = java.util.Locale.getDefault().toLanguageTag()
-    exts.associate { e -> e.id to contentLanguageFor(titlesLanguagePick(rows.read(sourceTitlesLanguagePref(e.id)), rows.read(TitlesLanguagePref)), appTag) }
-}.distinctUntilChanged()
-
-/** Extension ids whose titles language just changed; screens that show their text load it again. */
-public val Library.titlesChanged: SharedFlow<String> get() = titlesChanges.asSharedFlow()
-
-internal fun newTitlesChanges(): MutableSharedFlow<String> = MutableSharedFlow(extraBufferCapacity = 64)
-
-/** Watches the titles language of every source until the scope ends; [start] runs it. A change queues the source's works ([noteTitlesLanguage]). */
-internal suspend fun Library.watchTitlesLanguage() {
-    queueStaleTitles()
-    titlesLanguages().collect { langs -> for ((source, lang) in langs) noteTitlesLanguage(source, lang) }
-}
-
 /**
- * Records that [source] runs with [language]. A change from the language seen before marks what is stored for [source] as stale
- * ([titlesStaleBeforePref]), tells [titlesChanged] and queues its subscriptions. The first look only records it: what is stored was fetched
- * with it as far as this device knows.
+ * Reloads the subscriptions' text after a source's titles language changed (docs/library.md): it notes each source's language, marks what was
+ * fetched before a change as stale, tells the screens ([changed]) and queues the works for [TitlesQueue].
  */
-internal suspend fun Library.noteTitlesLanguage(source: String, language: String) {
-    val seen = prefValue(titlesSeenLanguagePref(source))
-    if (seen == language) return
-    set(titlesSeenLanguagePref(source), language)
-    if (seen.isEmpty()) return
-    set(titlesStaleBeforePref(source), clock())
-    titlesChanges.tryEmit(source)
-    queueStaleTitles(source)
-}
+public class TitlesReload internal constructor(
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val pacers: Pacers,
+    private val extensions: ExtensionRepository,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val scope: CoroutineScope,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+    // why: lazy, since the source calls read this reload's stale marks, and the feed and the channels are built over the source calls
+    feed: Lazy<FeedRepository>,
+    channels: Lazy<ChannelRepository>,
+    sourceCalls: Lazy<SourceCalls>,
+) {
+    private val feed: FeedRepository by feed
+    private val channels: ChannelRepository by channels
+    private val sourceCalls: SourceCalls by sourceCalls
 
-/** Queues the subscriptions (of [source], or of every source) last refreshed before their source's titles language changed. */
-internal suspend fun Library.queueStaleTitles(source: String? = null) {
-    val subs = db.subscriptions().list().filter { source == null || it.source == source }
-    val before = subs.map { it.source }.distinct().associateWith { prefValue(titlesStaleBeforePref(it)) }
-    titlesQueue.stale(subs.filter { it.titlesStale(before.getValue(it.source)) }.map { it.key })
+    // why: one queue for the app's lifetime, so the gap between one source's reloads holds whichever screen asked (docs/library.md)
+    private val queue: TitlesQueue by lazy { TitlesQueue(scope, clock, pacers::blockedFor) { reload(it) } }
+    private val changes: MutableSharedFlow<String> = MutableSharedFlow(extraBufferCapacity = 64)
+
+    /** Extension ids whose titles language just changed; screens that show their text load it again. */
+    public val changed: SharedFlow<String> get() = changes.asSharedFlow()
+
+    /** The `contentLanguage` each installed source runs with now, by extension id, as [ExtensionRuntime][io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime] gets it. */
+    private fun languages(): Flow<Map<String, String>> = combine(extensions.installed(), prefs.prefRows.filterNotNull()) { exts, rows ->
+        val appTag = java.util.Locale.getDefault().toLanguageTag()
+        exts.associate { e -> e.id to contentLanguageFor(titlesLanguagePick(rows.read(sourceTitlesLanguagePref(e.id)), rows.read(TitlesLanguagePref)), appTag) }
+    }.distinctUntilChanged()
+
+    /** Watches the titles language of every source until the scope ends; [start] runs it. A change queues the source's works ([noteLanguage]). */
+    internal suspend fun watchLanguage() {
+        queueStale()
+        languages().collect { langs -> for ((source, lang) in langs) noteLanguage(source, lang) }
+    }
+
+    /**
+     * Records that [source] runs with [language]. A change from the language seen before marks what is stored for [source] as stale
+     * ([titlesStaleBeforePref]), tells [changed] and queues its subscriptions. The first look only records it: what is stored was fetched
+     * with it as far as this device knows.
+     */
+    internal suspend fun noteLanguage(source: String, language: String) {
+        val seen = prefs.prefValue(titlesSeenLanguagePref(source))
+        if (seen == language) return
+        prefs.set(titlesSeenLanguagePref(source), language)
+        if (seen.isEmpty()) return
+        prefs.set(titlesStaleBeforePref(source), clock())
+        changes.tryEmit(source)
+        queueStale(source)
+    }
+
+    /** Queues the subscriptions (of [source], or of every source) last refreshed before their source's titles language changed. */
+    private suspend fun queueStale(source: String? = null) {
+        val subs = db.subscriptions().list().filter { source == null || it.source == source }
+        val before = subs.map { it.source }.distinct().associateWith { prefs.prefValue(titlesStaleBeforePref(it)) }
+        queue.stale(subs.filter { it.titlesStale(before.getValue(it.source)) }.map { it.key })
+    }
+
+    /** Moves the works on screen ahead of the rest of the reload (docs/library.md); those not waiting are left alone. */
+    public fun onScreen(keys: Collection<SubKey>) {
+        if (keys.isNotEmpty()) queue.shown(keys)
+    }
+
+    /** Whether a cache row of [sourceKey] written at [writtenAtMillis] is from before its titles language changed. */
+    internal suspend fun stale(sourceKey: String, writtenAtMillis: Long): Boolean {
+        if (sourceKey.isEmpty()) return false
+        return writtenAtMillis < prefs.prefValue(titlesStaleBeforePref(parseSourceKey(sourceKey).first))
+    }
+
+    /** One work of the reload: its uploads or latest section again, and a channel's header; a work refreshed since the change is skipped. */
+    internal suspend fun reload(key: SubKey) {
+        val sub = db.subscriptions().get(key.source, key.creatorId) ?: return
+        if (!sub.titlesStale(prefs.prefValue(titlesStaleBeforePref(sub.source)))) return
+        feed.refreshSubscription(sub.source, sub.creatorId)
+        if (sub.kind == SubscriptionKind.CHANNEL && channels.supportsCreator(sub.source)) {
+            val c = sourceCalls.callSourceOrNull(sub.source) { it.creator(sub.creatorId) } ?: return
+            sourceCalls.write(CacheEntry.channelHeader(sub.source, sub.creatorId), c)
+            db.storeDetails(clock, sub.source, sub.creatorId, c)
+        }
+    }
 }
 
 private fun Subscription.titlesStale(staleBefore: Long) = source != RSS_SOURCE && lastRefreshMillis?.let { it < staleBefore } == true
-
-/** Moves the works on screen ahead of the rest of the reload (docs/library.md); those not waiting are left alone. */
-public fun Library.titlesOnScreen(keys: Collection<SubKey>) {
-    if (keys.isNotEmpty()) titlesQueue.shown(keys)
-}
-
-/** Whether a cache row of [sourceKey] written at [writtenAtMillis] is from before its titles language changed. */
-internal suspend fun Library.titlesStale(sourceKey: String, writtenAtMillis: Long): Boolean {
-    if (sourceKey.isEmpty()) return false
-    return writtenAtMillis < prefValue(titlesStaleBeforePref(parseSourceKey(sourceKey).first))
-}
-
-/** One work of the reload: its uploads or latest section again, and a channel's header; a work refreshed since the change is skipped. */
-internal suspend fun Library.reloadTitles(key: SubKey) {
-    val sub = db.subscriptions().get(key.source, key.creatorId) ?: return
-    if (!sub.titlesStale(prefValue(titlesStaleBeforePref(sub.source)))) return
-    refreshSubscription(sub.source, sub.creatorId)
-    if (sub.kind == SubscriptionKind.CHANNEL && supportsCreator(sub.source)) {
-        val c = callSourceOrNull(sub.source) { it.creator(sub.creatorId) } ?: return
-        write(CacheEntry.channelHeader(sub.source, sub.creatorId), c)
-        storeDetails(sub.source, sub.creatorId, c)
-    }
-}

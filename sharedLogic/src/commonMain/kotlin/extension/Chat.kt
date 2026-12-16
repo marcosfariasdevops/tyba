@@ -1,10 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
@@ -20,8 +17,6 @@ import kotlinx.coroutines.channels.produce
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.io.encoding.Base64
@@ -48,8 +43,7 @@ public fun interface ChatConnector {
 /** Ktor WebSockets on the platform engine (OkHttp). The client is created on first use. */
 public class KtorChatConnector(
     client: () -> HttpClient = {
-        appHttpClient {
-            engine { config { dns(PublicOnlyDns(AppNetwork.client.dns)) } }
+        appHttpClient(publicOnlyDns = true) {
             // why: a redirect could carry the socket off the manifest domains the URL was checked against
             followRedirects = false
             // why: with the OkHttp engine this is OkHttp's ping, which fails a half-open socket instead of stalling on it
@@ -179,19 +173,4 @@ public fun chatSession(
 @OptIn(ExperimentalEncodingApi::class)
 public suspend fun ChatConnection.sendFrame(frame: String, binary: Boolean) {
     if (binary) sendBinary(Base64.decode(frame)) else send(frame)
-}
-
-/** True when [source] (under [sourceId], API 1.14.0) is installed and declares [Capability.CHAT]. */
-public suspend fun Library.hasChat(source: String, sourceId: String? = null): Boolean = db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
-
-/** Chat for one item: opens the source's runtime, runs [chatSession] with [Library.chatConnector], closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed or no longer loads. */
-public fun Library.chat(source: String, itemId: String, sourceId: String? = null): Flow<ChatEvent> = flow {
-    // why: not callSourceOrNull, which would count an exception thrown by the collector as a source failure and may reroute
-    val rt = try {
-        openRuntime(source, sourceId)
-    } catch (e: ExtensionUnloadable) {
-        emit(ChatEvent.Failed(e.errorText()))
-        return@flow
-    }
-    if (rt == null) emit(ChatEvent.Failed(notInstalled(source).message.orEmpty())) else rt.use { emitAll(chatSession(it, itemId, chatConnector)) }
 }

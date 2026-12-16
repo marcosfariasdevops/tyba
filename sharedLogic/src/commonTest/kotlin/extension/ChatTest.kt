@@ -8,8 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatPart
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.http.Url
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
@@ -307,11 +307,11 @@ class ChatTest {
     }
 
     @Test fun anExceptionFromTheCollectorReachesTheCaller() = runBlocking<Unit> {
-        val l = Library(testDatabase(), extensionHttp = { error("no http") }, chatConnector = OneFrame())
+        val l = TestGraph(testDatabase(), extensionHttp = { error("no http") }, chatConnector = OneFrame())
         val ext = parseUnsignedExtension(lenientJson.encodeToString(chatManifest()).encodeToByteArray(), code.encodeToByteArray())
-        l.installUnsigned(ext, approved = setOf("chat.example.org"))
-        val e = assertFailsWith<IllegalStateException> { l.chat("test.ext", "lv1").collect { if (it is ChatEvent.Messages) error("collector failed") } }
+        l.extensions.installUnsigned(ext, approved = setOf("chat.example.org"))
+        val e = assertFailsWith<IllegalStateException> { l.extensions.chat("test.ext", "lv1").collect { if (it is ChatEvent.Messages) error("collector failed") } }
         assertEquals("collector failed", e.message)
-        assertEquals(ChatEvent.Failed("extension not installed: nope"), l.chat("nope", "lv1").toList().single())
+        assertEquals(ChatEvent.Failed("extension not installed: nope"), l.extensions.chat("nope", "lv1").toList().single())
     }
 }

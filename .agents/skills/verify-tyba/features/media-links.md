@@ -34,7 +34,7 @@ Preconditions:
 - **Copies.** Commands: `tag link-tab-recent`, `scroll Chapter 10.5`, `more Chapter 10.5`, `expect Play on Fake Sources`, `click Mark as watched`; the mirror's copy shows the watched mark under `tag link-tab-member 4`, `click Arc 3`. Then `tag link-preference`, `click Prefer Fake Sources`, `expect Plays from Fake Sources`: the single 10.5 card turns to "Vol. 3 Ch. 10.5" and its menu offers `Play on Fake Channel`. The Feed (`chip Comic`) follows the same preference.
 - **Group.** Commands: `subscriptions`, `desc Manage groups`, `tag create-fab`, `fill Name|Fixture`, `scroll Ticking one puts its followed members in the group`, `tag media-link-row`, `click Save`, `click Feed`, `chip Fixture`. Shows S2 E1-2 and chapters 10, 10.5 (once), 11 and 12, and no clips.
 - **Stored.** `media_link_members` has 4 rows (sr2 VIDEO, cm1 COMIC, fc-clips CHANNEL, fs-cm1 COMIC); `media_links.preferredSource` is `fake-sources`; `history` has `finished=1` for both `cm1-c10.5` and `fs-cm1-c10.5`; `feed_matches` holds the 10.5 pair with `preferred=1` on the mirror; `group_media_links` holds the Fixture group and `group_members` has no rows for it.
-- **Proof.** `journeys/media-links.journey` (PASS 2026-11-24, desktop).
+- **Proof.** `journeys/media-links.journey`.
 
 ## Gotchas
 

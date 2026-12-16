@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -20,11 +21,12 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.width
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.test.Test
@@ -45,10 +47,10 @@ globalThis.extension = {
 
     private val db = testDatabase()
 
-    private fun library(): Library {
-        val lib = testLibrary(db)
+    private fun seededGraph(): TestGraph {
+        val lib = testGraph(db)
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
-        runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
+        runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         return lib
     }
 
@@ -57,8 +59,8 @@ globalThis.extension = {
     }
 
     @Test fun theShelfListsTheVolumesAndPickingOneListsItsChapters() = runDesktopComposeUiTest(420, 900) {
-        val lib = library()
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        val lib = seededGraph()
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-2", substring = true), 5_000)
         onNodeWithTag("volume-v1").assertIsSelected()
         onNodeWithTag("volume-v2").performClick()
@@ -67,18 +69,18 @@ globalThis.extension = {
     }
 
     @Test fun itOpensOnTheVolumeBeingReadAndCountsWhatIsRead() = runDesktopComposeUiTest(420, 900) {
-        val lib = library()
+        val lib = seededGraph()
         read(2, 3, finished = true)
         read(2, 4, finished = false)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Ch 2-4", substring = true), 5_000)
         onNodeWithTag("volume-v2").assertIsSelected()
         waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
     }
 
     @Test fun onAWidePageTheShelfAndTheChaptersArePanesSideBySide() = runDesktopComposeUiTest(1300, 900) {
-        val lib = library()
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        val lib = seededGraph()
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
         onNodeWithTag("volume-main-pane").assertExists()
@@ -87,8 +89,8 @@ globalThis.extension = {
 
     // why: docs/ui.md, the chapters pane is resized by the same drag handle as every side pane
     @Test fun draggingTheShelfHandleWidensTheShelf() = runDesktopComposeUiTest(1300, 900) {
-        val lib = library()
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        val lib = seededGraph()
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
         val before = onNodeWithTag("volume-chapters-pane").getBoundsInRoot().width
         onNodeWithTag("volume-pane-handle").performMouseInput {
@@ -107,15 +109,15 @@ globalThis.extension = {
     }
 
     @Test fun belowAnExpandedPageTheShelfStillHasItsHandle() = runDesktopComposeUiTest(700, 900) {
-        val lib = library()
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        val lib = seededGraph()
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
         onNodeWithTag("volume-pane-handle").assertExists()
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.openShelf() {
-        val lib = library()
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        val lib = seededGraph()
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-2", substring = true), 5_000)
     }
 

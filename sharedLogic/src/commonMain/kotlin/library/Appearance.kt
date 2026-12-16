@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -28,7 +29,7 @@ public data class Appearance(
     val layout: UiLayout = UiLayoutPref.default,
 )
 
-public fun Library.appearance(): Flow<Appearance> {
+public fun PrefStore.appearance(): Flow<Appearance> {
     val access = combine(pref(HighContrastPref), pref(AnimationsPref), pref(ColorCorrectionPref), pref(ColorCorrectionIntensityPref), pref(ColorCorrectionScopePref)) { c, a, t, i, s ->
         Appearance(highContrast = c, animations = a, correction = t, correctionIntensity = i, correctionScope = s)
     }

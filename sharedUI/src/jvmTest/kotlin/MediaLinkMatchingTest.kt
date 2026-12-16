@@ -19,18 +19,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rematchAll
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSourceOrder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_also_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_dismiss
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_matches
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -57,48 +57,50 @@ class MediaLinkMatchingTest {
 
     @Test
     fun sourceOrderMovesASourceUp() = runComposeUiTest {
-        val lib = testLibrary()
-        runBlocking { lib.setSourceOrder(listOf("peertube", "youtube")) }
-        setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsScreen(lib, SettingsSection.SOURCE_ORDER, {}, null) } }
+        val lib = testGraph()
+        runBlocking { lib.mediaLinkRepository.setSourceOrder(listOf("peertube", "youtube")) }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.SOURCE_ORDER, {}, null, lock = null, onJoinWatch = {}) } }
+        // why: the order loads through ExtensionsViewModel, whose scope runs on the real Main dispatcher and not the test's clock
+        waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithTag("source-order-youtube").fetchSemanticsNodes().isNotEmpty() }
         // why: dragging has no test input here, so this is the accessibility path to the same move
         val up = s(Res.string.source_order_up, "youtube")
         val actions = onNodeWithTag("source-order-youtube").performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
         runOnUiThread { actions.first { it.label == up }.action() }
-        waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefValue(SourceOrderPref) } == listOf("youtube", "peertube", "rss") }
+        waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefs.prefValue(SourceOrderPref) } == listOf("youtube", "peertube", "rss") }
     }
 
     @Test
     fun subscriptionsSuggestsAPairAndDismissRemembersIt() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
             db.subscriptions().upsert(yt)
             db.subscriptions().upsert(pt)
             db.feed().upsertAll(pairs)
         }
-        setContent { TestHost(lib) { SubscriptionsScreen(lib, onManageGroups = {}, onBack = {}) } }
+        setContent { TestHost(lib) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(lib)) } }
         waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag("suggested-links").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("suggested-links").performClick()
         onNodeWithText(s(Res.string.match_suggested_matches, 3), substring = true).assertExists()
         onNodeWithText(s(Res.string.match_dismiss)).performClick()
-        waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefValue(DismissedLinksPref) }.size == 1 }
+        waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefs.prefValue(DismissedLinksPref) }.size == 1 }
         waitUntil(timeoutMillis = WAIT) { onAllNodesWithText(s(Res.string.match_suggested_none)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
     fun theFeedShowsOneCopyWithTheOtherSourceBeside() = runComposeUiTest {
         val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testGraph(db)
         runBlocking {
-            lib.setDensity(LayoutScreen.FEED, FeedDensity.LIST)
+            lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(yt)
             db.subscriptions().upsert(pt)
             db.feed().upsertAll(pairs)
-            lib.newMediaLink(yt.asMember(), pt.asMember())
-            lib.setSourceOrder(listOf("youtube"))
-            lib.rematchAll()
+            lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+            lib.mediaLinkRepository.setSourceOrder(listOf("youtube"))
+            lib.mediaLinkRepository.rematchAll()
         }
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntil(timeoutMillis = WAIT) { onAllNodes(hasContentDescription("Talk number 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(3, onAllNodes(hasContentDescription("alk number", substring = true) and hasClickAction()).fetchSemanticsNodes().size)
         assertEquals(3, onAllNodes(hasContentDescription(s(Res.string.match_also_on, "peertube")), useUnmergedTree = true).fetchSemanticsNodes().size)

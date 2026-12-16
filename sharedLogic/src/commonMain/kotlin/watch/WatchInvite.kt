@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.parseAddress
-import java.net.InetSocketAddress
-import java.net.URLDecoder
-import java.net.URLEncoder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.urlDecode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.urlEncode
 
 /** Default TCP port for an open watch session. */
 public const val WATCH_PORT: Int = 47111
@@ -28,7 +28,7 @@ public data class WatchInvite(
     /** Encodes an invitation for sharing as a link or QR code. */
     public fun encode(): String = INVITE_PREFIX + (
         listOf("f" to fingerprint, "t" to token, "e" to expiresAtMillis.toString(), "n" to hostName) + addresses.map { "a" to it }
-        ).joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }
+        ).joinToString("&") { (key, value) -> "$key=${urlEncode(value)}" }
 
     public companion object {
         /** Reads an invite link with at least one usable address. */
@@ -37,7 +37,7 @@ public data class WatchInvite(
             if (!link.startsWith(INVITE_PREFIX)) return null
             val params = link.removePrefix(INVITE_PREFIX).split('&').mapNotNull { param ->
                 val key = param.substringBefore('=', "").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                runCatching { key to URLDecoder.decode(param.substringAfter('='), "UTF-8") }.getOrNull()
+                runCatching { key to urlDecode(param.substringAfter('=')) }.getOrNull()
             }.groupBy({ it.first }, { it.second })
             val fingerprint = params["f"]?.singleOrNull()?.takeIf(fingerprintPattern::matches) ?: return null
             val token = params["t"]?.singleOrNull()?.takeIf(tokenPattern::matches) ?: return null
@@ -49,6 +49,6 @@ public data class WatchInvite(
     }
 }
 
-internal fun watchAddress(text: String): InetSocketAddress? = parseAddress(text, WATCH_PORT)?.takeIf {
+internal fun watchAddress(text: String): PeerAddress? = parseAddress(text, WATCH_PORT)?.takeIf {
     it.hostString.none { char -> char in "/?#@[]" || char.isISOControl() }
 }

@@ -6,6 +6,7 @@ import androidx.room.immediateTransaction
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
@@ -93,7 +94,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         c.execSQL("UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) WHERE id = 0")
     }
 
-    private val columnCache = java.util.concurrent.ConcurrentHashMap<String, Columns>()
+    private val columnCache = concurrentMap<String, Columns>()
 
     private suspend fun columns(c: PooledConnection, table: String): Columns = columnCache[table] ?: c.usePrepared("PRAGMA table_info(${quoted(table)})") { st ->
         val all = mutableListOf<String>()
@@ -458,7 +459,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         }
     }
 
-    private val parentKeyCache = java.util.concurrent.ConcurrentHashMap<String, List<ParentKey>>()
+    private val parentKeyCache = concurrentMap<String, List<ParentKey>>()
 
     private suspend fun parentKeys(c: PooledConnection, table: String): List<ParentKey> = parentKeyCache[table] ?: c.usePrepared(
         "SELECT id, \"table\", \"from\", \"to\" FROM pragma_foreign_key_list(?1) ORDER BY id, seq",

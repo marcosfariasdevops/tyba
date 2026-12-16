@@ -5,6 +5,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.AudienceSerializer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ExtensionOrigin
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LenientOriginSerializer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.ED25519_PUBLIC_KEY_SIZE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.ED25519_SIGNATURE_SIZE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.ed25519Verify
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.nullable
@@ -14,8 +18,6 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonPrimitive
-import org.bouncycastle.math.ec.rfc8032.Ed25519
-import java.security.MessageDigest
 import kotlin.io.encoding.Base64
 
 @Serializable
@@ -57,9 +59,9 @@ internal val lenientJson = Json { ignoreUnknownKeys = true }
 
 public fun parseIndex(json: String): RepoIndex = lenientJson.decodeFromString(json)
 
-public fun decodeKey(base64: String): ByteArray = Base64.decode(base64).also { if (it.size != Ed25519.PUBLIC_KEY_SIZE) throw ExtensionRejected("bad repo key") }
+public fun decodeKey(base64: String): ByteArray = Base64.decode(base64).also { if (it.size != ED25519_PUBLIC_KEY_SIZE) throw ExtensionRejected("bad repo key") }
 
-internal fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
+internal fun sha256(bytes: ByteArray): ByteArray = sha256Of(bytes)
 
 // why: hashing each file first gives a fixed-length message, so no split point between the two files is ambiguous
 public fun signedMessage(manifest: ByteArray, bundle: ByteArray): ByteArray = sha256(manifest) + sha256(bundle)
@@ -76,7 +78,7 @@ internal fun strictUtf8(bytes: ByteArray): String = try {
 public fun verifyExtension(repoKey: ByteArray, manifest: ByteArray, bundle: ByteArray, signatureBase64: String): VerifiedExtension {
     val sig = runCatching { Base64.decode(signatureBase64) }.getOrNull()
     val msg = signedMessage(manifest, bundle)
-    if (sig?.size != Ed25519.SIGNATURE_SIZE || !Ed25519.verify(sig, 0, repoKey, 0, msg, 0, msg.size)) {
+    if (sig?.size != ED25519_SIGNATURE_SIZE || !ed25519Verify(sig, repoKey, msg)) {
         throw ExtensionRejected("signature check failed")
     }
     val text = strictUtf8(manifest)

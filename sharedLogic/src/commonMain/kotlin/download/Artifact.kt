@@ -2,17 +2,17 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.STORED_AS_IS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.forEngine
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
-import java.io.File
-import java.security.MessageDigest
-import java.util.Locale
+import okio.Path
+import okio.Path.Companion.toPath
 
 /** What a finished fetch wrote: the media file and the subtitles kept (urls are local paths). */
-internal data class Artifact(val file: File, val subtitles: List<Subtitle>)
+internal data class Artifact(val file: Path, val subtitles: List<Subtitle>)
 
 internal class ArtifactFetcher(private val http: HttpClient, private val host: DownloadHost) {
     /** Writes [choice] of [streams] into [dir] as `<base>.<ext>`: fetches into `<base>.part` (resuming), or video+audio parts then mux, or the manifest; then the subtitles picked for [language] (converted, else kept with a fallback suffix); then renames the part. [choice] is never Unavailable. */
@@ -20,13 +20,13 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
         choice: DownloadChoice,
         streams: Streams,
         audioOnly: Boolean,
-        dir: File,
+        dir: Path,
         base: String,
         language: String,
         http: HttpClient = this.http,
         onProgress: (done: Long, total: Long?) -> Unit,
     ): Artifact {
-        val part = File(dir, "$base.part")
+        val part = dir / "$base.part"
         val ext = when (choice) {
             is DownloadChoice.Single -> {
                 fetchTo(http, choice.stream.url, streams.playerHeaders, part, onProgress = onProgress)
@@ -34,8 +34,8 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
             }
 
             is DownloadChoice.Separate -> {
-                val v = File(dir, "$base.video.part")
-                val a = File(dir, "$base.audio.part")
+                val v = dir / "$base.video.part"
+                val a = dir / "$base.audio.part"
                 var vd = 0L
                 var vt: Long? = null
                 var ad = 0L
@@ -51,10 +51,10 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
                     onProgress(vd + ad, vt?.let { x -> at?.let { x + it } })
                 }
                 host.mux(v, a, part)
-                v.delete()
-                a.delete()
-                totalFile(v).delete()
-                totalFile(a).delete()
+                v.deleteQuietly()
+                a.deleteQuietly()
+                totalFile(v).deleteQuietly()
+                totalFile(a).deleteQuietly()
                 host.muxExtension
             }
 
@@ -68,46 +68,46 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
         val subs = pickSubtitles(streams.subtitles, language).mapNotNull { s ->
             runCatching {
                 val lang = s.language.replace(Regex("[^A-Za-z0-9-]"), "_")
-                val sub = File(dir, "$base.$lang.sub.part")
-                sub.delete()
-                totalFile(sub).delete()
+                val sub = dir / "$base.$lang.sub.part"
+                sub.deleteQuietly()
+                totalFile(sub).deleteQuietly()
                 fetchTo(http, s.url, streams.playerHeaders, sub)
                 // shortcut: a 10 MiB cap, no streaming; real subtitles are far smaller
-                if (sub.length() > 10L shl 20) {
-                    sub.delete()
-                    totalFile(sub).delete()
+                if (sub.size() > 10L shl 20) {
+                    sub.deleteQuietly()
+                    totalFile(sub).deleteQuietly()
                     return@runCatching null
                 }
                 val out = runCatching { forEngine(sub.readText(), s.format, s.url, STORED_AS_IS) }.getOrNull()
                 if (out != null) {
-                    val f = File(dir, "$base.$lang.${out.format.extension}")
-                    f.delete()
+                    val f = dir / "$base.$lang.${out.format.extension}"
+                    f.deleteQuietly()
                     f.writeText(out.text)
-                    sub.delete()
-                    totalFile(sub).delete()
-                    s.copy(url = f.path, format = out.format.name.lowercase())
+                    sub.deleteQuietly()
+                    totalFile(sub).deleteQuietly()
+                    s.copy(url = f.toString(), format = out.format.name.lowercase())
                 } else {
                     val suffix = s.url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "")
                         .takeIf { it.length in 2..4 && it.all(Char::isLetterOrDigit) } ?: "vtt"
-                    val f = File(dir, "$base.$lang.$suffix")
-                    f.delete()
-                    check(sub.renameTo(f)) { "Cannot write ${f.path}" }
-                    totalFile(sub).delete()
-                    s.copy(url = f.path)
+                    val f = dir / "$base.$lang.$suffix"
+                    f.deleteQuietly()
+                    check(sub.renameOver(f)) { "Cannot write $f" }
+                    totalFile(sub).deleteQuietly()
+                    s.copy(url = f.toString())
                 }
             }.onFailure { if (it is CancellationException) throw it }.getOrNull()
         }
-        val file = File(dir, "$base.$ext")
-        file.delete()
-        check(part.renameTo(file)) { "Cannot write ${file.path}" }
-        totalFile(part).delete()
+        val file = dir / "$base.$ext"
+        file.deleteQuietly()
+        check(part.renameOver(file)) { "Cannot write $file" }
+        totalFile(part).deleteQuietly()
         return Artifact(file, subs)
     }
 
     /** Deletes what [fetch] wrote (the row was cancelled meanwhile). */
     fun discard(a: Artifact) {
-        a.file.delete()
-        a.subtitles.forEach { File(it.url).delete() }
+        a.file.deleteQuietly()
+        a.subtitles.forEach { it.url.toPath().deleteQuietly() }
     }
 }
 
@@ -133,6 +133,6 @@ private fun String.truncateUtf8(maxBytes: Int): String {
 
 internal fun fileBase(e: DownloadEntry): String {
     val title = e.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").trim().truncateUtf8(MAX_TITLE_BYTES)
-    val hash = MessageDigest.getInstance("SHA-1").digest(e.key.encodeToByteArray()).joinToString("") { "%02x".format(Locale.ROOT, it) }.take(8)
+    val hash = sha1Of(e.key.encodeToByteArray()).toHexString().take(8)
     return "$title [$hash]"
 }

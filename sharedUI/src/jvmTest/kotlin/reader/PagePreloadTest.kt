@@ -12,7 +12,7 @@ import coil3.size.Scale
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
-import io.gitlab.marcosfariasdev.tyba.sharedui.addPlatformDecoders
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
 import io.gitlab.marcosfariasdev.tyba.sharedui.fixture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking

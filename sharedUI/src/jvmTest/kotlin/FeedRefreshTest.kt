@@ -11,10 +11,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -22,14 +23,18 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
-import java.time.LocalDate
-import java.time.ZoneId
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 @OptIn(ExperimentalTestApi::class)
 class FeedRefreshTest {
@@ -37,46 +42,46 @@ class FeedRefreshTest {
     private val gate = CompletableDeferred<Unit>()
     private val clock = AtomicLong(1_000_000L)
     private val db = testDatabase()
-    private val lib: Library = testFixture(db) { d, _ ->
+    private val lib: TestGraph = testFixture(db) { d, _ ->
         val http = HttpClient(
             MockEngine {
                 gate.await()
                 respond("", HttpStatusCode.NotFound)
             },
         ) { expectSuccess = true }
-        coreTestLibrary(db = d, http = http, clock = { clock.get() })
-    }.library
+        coreTestGraph(db = d, http = http, clock = { clock.get() })
+    }.graph
 
     @AfterTest fun closeThreads() = threads.close()
 
-    private val zone = ZoneId.systemDefault()
+    private val zone = TimeZone.currentSystemDefault()
 
-    private fun at(day: LocalDate, hour: Int, minute: Int) = day.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
+    private fun at(day: LocalDate, hour: Int, minute: Int) = LocalDateTime(day.year, day.month, day.day, hour, minute).toInstant(zone).toEpochMilliseconds()
 
     @Test fun aRoundStartedFromTheFeedFinishesAfterTheFeedIsLeft() = runComposeUiTest {
         runBlocking { db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/bad", "Bad"))) }
         var shown by mutableStateOf(true)
-        setContent { TestHost(lib, desktop = true) { if (shown) FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib, desktop = true) { if (shown) FeedScreen({}, onOpenSubscriptions = {}) } }
         onNodeWithContentDescription("Refresh").performClick()
-        waitUntil(timeoutMillis = 15_000) { lib.updates.value.running }
+        waitUntil(timeoutMillis = 15_000) { lib.feed.updates.value.running }
         shown = false
         waitForIdle()
         gate.complete(Unit)
-        waitUntil(timeoutMillis = 15_000) { !lib.updates.value.running }
+        waitUntil(timeoutMillis = 15_000) { !lib.feed.updates.value.running }
         assertNotNull(runBlocking { db.subscriptions().list().single().lastRefreshMillis }, "the round stored its result")
     }
 
     @Test fun todayFollowsTheLibraryClockPastMidnight() = runComposeUiTest {
-        val day = LocalDate.of(2026, 3, 10)
+        val day = LocalDate(2026, 3, 10)
         clock.set(at(day, 23, 59))
         runBlocking {
             db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
             db.feed().upsertAll(listOf(FeedItem("rss", "i1", "c1", "Alpha", ContentType.VIDEO, "Late upload", "u1", publishedAtMillis = clock.get(), fetchedAtMillis = clock.get())))
         }
-        setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithContentDescription("Late upload", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, onAllNodes(hasText("Today")).fetchSemanticsNodes().size)
-        clock.set(at(day.plusDays(1), 0, 1))
+        clock.set(at(day.plus(1, DateTimeUnit.DAY), 0, 1))
         mainClock.advanceTimeBy(2 * 60_000L)
         waitForIdle()
         assertEquals(1, onAllNodes(hasText("Yesterday")).fetchSemanticsNodes().size)

@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceCertificate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MAX_GREETING_FRAME_BYTES
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.commitment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.deviceIdOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.newNonce
@@ -19,12 +21,8 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
-import java.io.DataInputStream
-import java.io.DataOutputStream
-import java.io.IOException
-import java.security.cert.X509Certificate
-import java.util.concurrent.atomic.AtomicBoolean
-import javax.net.ssl.SSLSocket
+import okio.IOException
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.io.encoding.Base64
 
 /** The time limits for establishing and maintaining a watch connection. */
@@ -45,26 +43,26 @@ public const val IDLE_TIMEOUT_MILLIS: Long = 30 * 60 * 1_000L
 
 internal class WatchFailure(val reason: WatchEnd) : IOException(reason.name)
 
-internal fun watchFingerprint(certificate: X509Certificate): String = sha256(certificate.publicKey.encoded)
+internal fun watchFingerprint(certificate: DeviceCertificate): String = sha256(certificate.publicKey)
     .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
 // why: a name is shown in the host's accept dialog; control and direction-override characters could disguise who asks
-internal fun String.watchName(): String = filterNot { Character.getType(it).let { t -> t == Character.CONTROL.toInt() || t == Character.FORMAT.toInt() } }.trim().take(64)
+internal fun String.watchName(): String = filterNot { it.category == CharCategory.CONTROL || it.category == CharCategory.FORMAT }.trim().take(64)
 
 private const val GOODBYE_MILLIS = 500L
 
-internal class WatchConnection(private val socket: SSLSocket) {
-    private val input by lazy { DataInputStream(socket.inputStream) }
-    private val output by lazy { DataOutputStream(socket.outputStream) }
+internal class WatchConnection(private val socket: TlsSocket) {
+    private val input get() = socket.input
+    private val output get() = socket.output
     private val writeLock = Any()
-    private val finishing = AtomicBoolean()
+    private val finishing = AtomicBoolean(false)
     val closed = CompletableDeferred<Unit>()
-    val isFinishing: Boolean get() = finishing.get()
+    val isFinishing: Boolean get() = finishing.load()
 
     @Volatile private var ready = false
 
-    val certificate: X509Certificate
-        get() = socket.session.peerCertificates.single() as X509Certificate
+    val certificate: DeviceCertificate
+        get() = socket.peerCertificate()
 
     val id: String get() = deviceIdOf(certificate)
 
@@ -84,7 +82,7 @@ internal class WatchConnection(private val socket: SSLSocket) {
 
     fun write(message: WatchMessage) {
         synchronized(writeLock) {
-            if (!finishing.get()) writeTransport(message)
+            if (!finishing.load()) writeTransport(message)
         }
     }
 
@@ -94,13 +92,13 @@ internal class WatchConnection(private val socket: SSLSocket) {
 
     fun send(frame: JsonObject) {
         synchronized(writeLock) {
-            if (finishing.get() || socket.isClosed) throw IOException("Watch connection closed")
+            if (finishing.load() || socket.isClosed) throw IOException("Watch connection closed")
             if (frame.watchType?.startsWith(SESSION_TYPE_PREFIX) == true) output.writeWatchFrame(frame.toString(), MAX_WATCH_FRAME_BYTES)
         }
     }
 
     fun close() {
-        finishing.set(true)
+        finishing.store(true)
         runCatching { socket.close() }
         closed.complete(Unit)
     }
@@ -122,25 +120,25 @@ internal class WatchConnection(private val socket: SSLSocket) {
     }
 
     suspend fun <T> deadline(millis: Long, notifyPeer: Boolean = false, block: suspend () -> T): T = supervisorScope {
-        val expired = AtomicBoolean()
+        val expired = AtomicBoolean(false)
         val exchange = async { block() }
         // why: cancelling a coroutine does not interrupt a blocking TLS read or write; closing the socket unblocks it
         val watchdog = launch {
             delay(millis)
-            expired.set(true)
+            expired.store(true)
             if (notifyPeer) finish("timeout") else close()
             exchange.cancel()
         }
         try {
-            exchange.await().also { if (expired.get()) throw WatchFailure(WatchEnd.TIMEOUT) }
+            exchange.await().also { if (expired.load()) throw WatchFailure(WatchEnd.TIMEOUT) }
         } catch (e: CancellationException) {
             // why: an external cancellation must also unblock the exchange before the scope can finish
             close()
             currentCoroutineContext().ensureActive()
-            if (expired.get()) throw WatchFailure(WatchEnd.TIMEOUT)
+            if (expired.load()) throw WatchFailure(WatchEnd.TIMEOUT)
             throw e
         } catch (e: IOException) {
-            if (expired.get()) throw WatchFailure(WatchEnd.TIMEOUT)
+            if (expired.load()) throw WatchFailure(WatchEnd.TIMEOUT)
             throw e
         } finally {
             watchdog.cancel()
@@ -179,7 +177,7 @@ internal class WatchConnection(private val socket: SSLSocket) {
     }
 }
 
-internal fun WatchConnection.dialerCode(mine: X509Certificate): String {
+internal fun WatchConnection.dialerCode(mine: DeviceCertificate): String {
     val nonce = newNonce()
     write(WatchMessage.Commit(commitment(nonce)))
     val other = decodeNonce(expect<WatchMessage.Nonce>().nonce)
@@ -187,7 +185,7 @@ internal fun WatchConnection.dialerCode(mine: X509Certificate): String {
     return pairingCode(mine, certificate, nonce, other)
 }
 
-internal fun WatchConnection.listenerCode(mine: X509Certificate): String {
+internal fun WatchConnection.listenerCode(mine: DeviceCertificate): String {
     val hash = expect<WatchMessage.Commit>().hash
     val nonce = newNonce()
     write(WatchMessage.Nonce(Base64.encode(nonce)))

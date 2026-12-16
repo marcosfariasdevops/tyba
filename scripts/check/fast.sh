@@ -1,13 +1,17 @@
 #!/bin/sh
 # Runs the CI checks that take seconds, so a push does not wait a CI run to learn about a commit header, a doc link or a line
-# ktlint would format (#681). CI still runs all of them; Gradle tests, detekt and Android lint stay in CI only (docs/testing.md).
+# ktlint would format (#681). CI still runs all of them; the compile runs after it in the pre-push hook (scripts/check/compile.sh), and
+# Gradle tests, detekt and Android lint stay in CI (docs/testing.md).
 # - the commit lint and the test-commit lint on <base>..HEAD
 # - scripts/check/docs.sh and scripts/check/agents.sh
+# - the shell tests of scripts/dev/tests and scripts/ci when a path they read changed (the checks job's conditions; it runs the
+#   pr-agent trigger and desktop paths tests every time, this script when scripts/ci or .github changed)
 # - ktlint on the Kotlin files Spotless checks (<module>/src/**/*.kt and <module>/*.gradle.kts) that differ from the merge base,
 #   at the version in gradle/libs.versions.toml, with the rules in .editorconfig (Spotless reads the same file)
 # Usage: sh scripts/check/fast.sh [--fix] [<base ref>]   (default base: origin/dev)
 #        sh scripts/check/fast.sh --pin   (CI: fails when the ktlint pin below is not the version in gradle/libs.versions.toml)
-# --fix lets ktlint format those files in place instead of only reporting them. The pre-push hook runs it without --fix.
+# --fix first regenerates what a script owns (docs/adr/README.md from scripts/check/adr-index.sh, and scripts/check/agents.sh --write),
+# then lets ktlint format those files in place instead of only reporting them. The pre-push hook runs it without --fix.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -28,6 +32,13 @@ ref=${1:-origin/dev}
 base=$(git merge-base "$ref" HEAD) || { echo "fast.sh: no merge base with $ref; run git fetch origin, or pass a base ref" >&2; exit 1; }
 failed=
 
+# why: these files are generated, so an agent should never type the commands that regenerate them
+if [ -n "$fix" ]; then
+    index=$(sh scripts/check/adr-index.sh)
+    [ "$index" = "$(cat docs/adr/README.md)" ] || { printf '%s\n' "$index" > docs/adr/README.md; echo "fast.sh: regenerated docs/adr/README.md"; }
+    sh scripts/check/agents.sh --write > /dev/null 2>&1 || true
+fi
+
 run() {
     name=$1
     shift
@@ -39,12 +50,34 @@ run test-commits sh scripts/check/test-commits.sh "$base..HEAD"
 run docs sh scripts/check/docs.sh "$base"
 run agents sh scripts/check/agents.sh
 
-# why: the same files Spotless's kotlin and kotlinGradle targets cover in each subproject (build.gradle.kts); build-logic and
-# spikes are no subprojects, so CI formats neither
+# why: the shell tests take seconds and the checks job runs them on the same paths (ci.yml), so a red one costs a CI run (#1022);
+# their output shows only when one fails
+# why: the committed range, as the checks job reads it; the working tree would count a file a test regenerated in its own copy
+changed() { ! git diff --quiet "$base" HEAD -- "$@"; }
+# why: a git hook exports GIT_DIR and friends, which would point the tests' throwaway repositories at this one
+quiet() {
+    # shellcheck disable=SC2046 # one name per word
+    out=$(unset $(git rev-parse --local-env-vars); "$@" 2>&1) || {
+        printf '%s\n' "$out" >&2
+        return 1
+    }
+}
+if changed scripts/dev scripts/check .claude/hooks .claude/settings.json .github/workflows/cache-cleanup.yml; then
+    for t in scripts/dev/tests/*-test.sh; do [ -f "$t" ] && run "$(basename "$t" .sh)" quiet sh "$t"; done
+fi
+if changed scripts/ci/affected.sh scripts/ci/affected-test.sh '*.gradle.kts'; then run affected-test quiet sh scripts/ci/affected-test.sh; fi
+if changed scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh '*.gradle.kts'; then run nightly-test quiet sh scripts/ci/nightly-test.sh; fi
+if changed scripts/ci .github; then
+    run pr-agent-trigger-test quiet sh scripts/ci/pr-agent-trigger-test.sh
+    run desktop-paths-test quiet sh scripts/ci/desktop-paths-test.sh
+fi
+
+# why: the same files Spotless's kotlin and kotlinGradle targets cover in each subproject (build.gradle.kts), and in build-logic's convention
+# project (#756); spikes are no subprojects, so CI formats nothing there
 modules=$(sed -n 's/^include(\(.*\))$/\1/p' settings.gradle.kts | tr -d '": ' | tr ',' '|')
 [ -n "$modules" ] || { echo "fast.sh: found no one-line include(...) in settings.gradle.kts, so it cannot tell which Kotlin files Spotless checks" >&2; exit 1; }
 files=$({ git diff --name-only --diff-filter=d "$base" -- '*.kt' '*.kts'; git ls-files --others --exclude-standard -- '*.kt' '*.kts'; } |
-    grep -E "^($(printf '%s' "$modules" | tr -d ':'))/(src/.*\.kt|[^/]*\.gradle\.kts)$" || true)
+    grep -E "^(build-logic/convention|$(printf '%s' "$modules" | tr -d ':'))/(src/.*\.kt|[^/]*\.gradle\.kts)$" || true)
 
 ktlint() {
     if [ "$version" != "$pinned" ]; then

@@ -1,8 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 
 /** What a library scope bar offers: the user groups in their order and the [categoryMode]'s categories, most used first. */
 public data class ScopeChoices(
@@ -10,9 +8,6 @@ public data class ScopeChoices(
     val categoryMode: CategoryMode = CategoryMode.OFF,
     val categories: List<String> = emptyList(),
 )
-
-/** The Feed's and the Subscriptions list's [ScopeChoices], updated as groups, categories or the category mode change. */
-public fun Library.scopeChoices(): Flow<ScopeChoices> = combine(groups(), filterCategoriesMostUsedFirst()) { groups, (mode, categories) -> ScopeChoices(groups, mode, categories) }
 
 /**
  * A library scope: the [selection] that narrows the Feed or the Subscriptions list, with every pick the [ScopeChoices]

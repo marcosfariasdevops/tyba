@@ -4,16 +4,82 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 
 ## One network for the app
 
-- Every request on the JVM side goes through one OkHttp client, `AppNetwork.client`: Ktor clients (`appHttpClient()`), Coil (a Ktor fetcher), Media3 (`OkHttpDataSource`) and the extension runtime. Its proxy selector and DNS read the current settings at each new connection, so a change applies at once and idle connections are dropped. A connection already open (a video playing) keeps its route until the next load.
-- Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on. It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
-- Device sync, mDNS and relay connections to peers stay on the LAN and bypass all of this. While a proxy or the tunnel is on, this device neither relays nor uses relays.
+- `AppNetwork` holds the app's routing and DNS settings in common code. Ktor callers, including Coil and the extension runtime, use `appHttpClient(route, publicOnlyDns)`. The common `NetworkEngine` interface is implemented by `OkHttpNetworkEngine` in `jvmSharedMain`, with a base client for each route. Media3 uses `AppNetwork.okHttp(relay)` to select the app client or a client configured for the peer relay. The proxy selectors and DNS read the current settings at each new connection, and applying new settings drops idle connections. An open connection, such as a video already playing, keeps its route until the next load.
+- Each app applies the stored settings before its first request: `startAppNetwork` (from the desktop's `Main.kt` and Android's `AndroidStart`) hands `AppNetwork` the `TunnelControl` hooks, starts the tunnel control, applies the stored proxy and DoH (`NetworkPreferences.applyStored`) and then follows their changes (`NetworkPreferences.watch`).
+- The extension runtime and chat use `publicOnlyDns`: a public name keeps only its public addresses (the common `publicOnly` filter, [ADR 0004](adr/0004-extension-trust.md)). Address checks run on the common `IpAddress`.
+- Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on (`openLoopbackProxy`: the request handling is common, the sockets are platform). It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
+- Device sync, mDNS, relay connections and watch together sessions go straight to the peer (on the LAN or at a manual or VPN address) and bypass all of this. While a proxy or the tunnel is on, this device neither relays nor lets the automatic relay route move a source; an explicit always-through route still works ([Device sync](sync.md)).
+
+How one request picks its route, resolver and upstream (the tunnel replaces the proxy, and a proxy or tunnel means DoH is not used for app traffic):
+
+```mermaid
+flowchart TD
+    C["Callers: appHttpClient(route, publicOnlyDns)<br/>Coil, extension runtime, chat<br/>Media3 via AppNetwork.okHttp(relay)"] --> E["AppNetwork / OkHttpNetworkEngine<br/>settings read at each new connection"]
+    E --> T{"Tunnel on and Route.APP?<br/>NetworkSettings.tunnel"}
+    T -- yes --> U{"Tunnel up?<br/>ensureTunnel, waits up to 20 s"}
+    U -- no --> X1["TunnelDownException<br/>no direct fallback"]
+    U -- yes --> S["wireproxy local SOCKS5<br/>name unresolved, resolved inside the tunnel"]
+    T -- "no, or Route.OUTSIDE_TUNNEL" --> P{"Proxy on?<br/>device.net.proxy"}
+    P -- yes --> PX["HTTP or SOCKS5 proxy<br/>SOCKS5 gets the name unresolved<br/>DoH not used"]
+    PX -- "407 or rejected SOCKS5 login" --> X2["ProxyAuthException<br/>no retry without credentials"]
+    P -- no --> D{"Name"}
+    D -- "IP literal, no dot or local suffix" --> SYS["System resolver"]
+    D -- "public name" --> R{"net.doh preset or custom URL?"}
+    R -- Off --> SYS
+    R -- "preset or custom" --> DOH["DnsOverHttps<br/>presets carry bootstrap addresses"]
+    SYS --> F["publicOnly filter<br/>only when publicOnlyDns is set"]
+    DOH --> F
+    F --> SRC["Source"]
+    S --> SRC
+    PX --> SRC
+```
+
+How desktop mpv and ffmpeg reach the same route through the loopback bridge (`ProxyBridge` is used only while `NetworkSettings.routed` is true):
+
+```mermaid
+sequenceDiagram
+    participant M as mpv or ffmpeg
+    participant B as ProxyBridge<br/>openLoopbackProxy on 127.0.0.1
+    participant N as AppNetwork.engine<br/>dialLikeApp
+    participant U as Proxy, tunnel or DoH address
+    M->>B: CONNECT host:443
+    B-->>M: 407 Proxy Authentication Required
+    M->>B: CONNECT host:443 with Proxy-Authorization (random password per run)
+    B->>N: dial(host, 443)
+    N->>U: connect the way AppNetwork does
+    U-->>N: connected
+    B-->>M: 200 Connection established
+    M->>U: bytes through the bridge
+    Note over B,M: a dial failure answers 502, a rejected proxy login 502 Proxy Authentication Failed
+```
+
+What bypasses all of it, and what a proxy or tunnel turns off:
+
+```mermaid
+flowchart LR
+    L["LAN peers"] --> SY["Device sync: SyncTls listener"]
+    L --> MD["mDNS discovery: _tyba._tcp.local."]
+    L --> RL["Relay connections between paired devices"]
+    LV["LAN or VPN peers"] --> WT["Watch together connections"]
+    SY --> BY["Direct sockets, not AppNetwork"]
+    MD --> BY
+    RL --> BY
+    WT --> BY
+    PT{"device.net.proxy set<br/>or device.net.tunnel on?"} -- yes --> OFF["This device offers no relay<br/>the automatic relay route is off<br/>an explicit always-through route still works"]
+```
 
 [Watch together](watch-together.md) uses direct LAN or VPN connections on its own listener.
+
+## Peer connections
+
+[Device sync](sync.md) and Watch together share the `SyncTls` listener and socket interfaces. The Android and desktop implementation in `jvmSharedMain` uses JSSE. Both peers present a certificate over TLS 1.3. The transport checks its validity and self-signature. Common code checks the public key fingerprint against the paired device or invitation and handles new admissions ([ADR 0007](adr/0007-device-sync.md)).
+
+Sync and watch frames use a four-byte big-endian length followed by UTF-8 JSON. The reader checks the size before reading the payload. When a peer accepts a relay request, the relay continues reading from the same buffered source so it keeps any tunnel bytes received with the final frame.
 
 ## Proxy
 
 - HTTP or SOCKS5, host and port, optional username and password. Through SOCKS5 the target name goes to the proxy unresolved.
-- The address and login are device-only (`device.net.proxy`, `device.net.proxy.user`, `device.net.proxy.password`): never synced, never in a backup. The login is plain text in the local table; the field is masked.
+- The address and login are device-only (`device.net.proxy`, `device.net.proxy.user`, `device.net.proxy.password`): never synced. A backup carries the address in its Network section and the login in its Secrets section (encrypted backups only, [Backup](backup.md)). The login is sealed at rest where the platform has a secret store ([Secrets at rest](#secrets-at-rest)); the field is masked.
 - Fails closed: an unreachable proxy fails the request, a 407 or rejected SOCKS5 login raises a `ProxyAuthException`. There is no direct fallback and no retry without credentials.
 
 ## DNS-over-HTTPS
@@ -24,17 +90,127 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 - Lookups are not cached beyond connection reuse.
 - The choice is synced and backed up (`net.doh`, `net.doh.url`). A preset or Off from a restore or a peer applies at once. A custom URL from a restore or a peer is held as pending: `device.net.doh.active` is the resolver in use, `device.net.doh.trusted` the custom URL this device accepted, and Settings > Network offers Use and Keep current. A URL typed on this device applies at once.
 
+How a custom DoH URL from a peer or a restore waits for the user (a URL typed on this device applies at once through `NetworkPreferences.setCustomDohUrl`):
+
+```mermaid
+sequenceDiagram
+    participant P as Peer or restore
+    participant L as PrefStore
+    participant W as NetworkPreferences.watch<br/>resolveDoh
+    participant U as Settings Network
+    P->>L: net.doh is CUSTOM and net.doh.url is the new URL
+    L->>W: dohResolution()
+    W->>W: URL differs from device.net.doh.trusted, so it is pending
+    W-->>U: pendingDohUrl() shows the URL
+    Note over W: device.net.doh.active stays the resolver in use
+    alt Use
+        U->>L: confirmDohUrl() sets device.net.doh.trusted
+        L->>W: dohResolution()
+        W->>L: apply the URL and set device.net.doh.active
+    else Keep current
+        U->>L: keepCurrentDoh() writes net.doh and net.doh.url back from device.net.doh.active
+    end
+```
+
 ## WireGuard tunnel
 
 - An optional userspace tunnel (`wireproxy`, pinned, run as a child process) replaces the proxy as the upstream through its local SOCKS5 port (random login per run). App traffic only: no system VPN, no TUN device. Names resolve inside the tunnel; only the server endpoint name is resolved by the app (DoH or system).
 - Sources: imported `.conf` files, or every server of one Mullvad account (registered as a device through the API) or one Windscribe account (from one imported generated config). One source is active (`device.net.tunnel.source`).
-- Block detection: 3 consecutive 429 or 403 responses from one host move to the next server in round robin and retry once.
-- Filter by country or city (`device.net.tunnel.filter`); a filter matching nothing fails closed. Optional rotation (all off by default): each new playback session, every N minutes (waits until no video is open), a random server at start.
+- Block detection (`BlockSwitch`): 3 consecutive 429 or 403 responses from one host move to the next server in round robin and retry the request once (a request with a one-shot body keeps its refusal; only later calls use the new server). Any other response resets that host's count.
+- Filter by country or city (`device.net.tunnel.filter`) applies to a provider source only; imported `.conf` servers are used as listed. A filter matching nothing fails closed. Optional rotation (all off by default): each new playback session (`device.net.tunnel.rotate.video`), every N minutes (`device.net.tunnel.rotate.minutes`, waits until no video is open), a random server at start (`device.net.tunnel.rotate.start`). A new-session or timed rotation picks a random other server and only runs while the tunnel is up; the pick at start is random, and on imported files may be the current server.
 - Fails closed: requests wait up to 20 s for the tunnel, then fail with `TunnelDownException`. Readiness is wireproxy's `/readyz`, polled every 250 ms for up to 15 s.
-- All tunnel configs, account numbers and keys are device-only (`device.net.tunnel.*`), never synced and never in a backup. The provider server list is a device-only pref refreshed at most once a day; the first fetch leaves the tunnel (`AppNetwork.outsideTunnel`), later ones go through it.
+- All tunnel configs, account numbers and keys are device-only (`device.net.tunnel.*`), never synced and never in a backup. The provider server list is a device-only pref refreshed at most once a day; the first fetch leaves the tunnel (`Route.OUTSIDE_TUNNEL`), later ones go through it.
+- The `wireproxy` config file holds the private key, so it is written readable by the owner only in the tunnel work dir and deleted as soon as the tunnel is up or failed to start.
 - Each install uses one of a Mullvad account's 5 device slots until the provider is removed; Windscribe invalidates a key when Pro ends. Requests in flight during a server switch fail. A paused video counts as open, so timed rotation waits until it is closed.
-- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, portable Windows and macOS, Android per ABI from `nativeLibraryDir`), verified by sha256.
+- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, the Windows and macOS app resources, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
 - Settings > Network has a "Learn more" page for the tunnel (`settings/tunnel`).
+
+How the tunnel moves between states (`TunnelState`; `TunnelControl.apply` sets them and `WireproxyTunnel.launch` starts the child process and polls `/readyz` every 250 ms for up to 15 s while the state is Connecting):
+
+```mermaid
+stateDiagram-v2
+    [*] --> Off
+    [*] --> Unavailable
+    state "Off with no server or the tunnel off" as Off
+    state "Unavailable with no executable wireproxy in this build" as Unavailable
+    state "Connecting while wireproxy starts with a random SOCKS5 login" as Connecting
+    state "Up with SOCKS5 port on 127.0.0.1" as Up
+    state "Failed with a message shown in Settings" as Failed
+    Off --> Connecting : tunnel on and a server chosen
+    Off --> Failed : provider filter matches no server, also from Unavailable or Up or Connecting
+    Connecting --> Up : readyz answers 200
+    Connecting --> Failed : no endpoint address or process exits or 15 s pass or the config is refused
+    Up --> Connecting : server switch and in-flight requests fail
+    Failed --> Connecting : another server or settings change
+    Connecting --> Off : tunnel turned off
+    Up --> Off : tunnel turned off
+    Failed --> Off : tunnel turned off
+    note right of Connecting
+        A request waits for Up
+        and gives up after 20 s while still Connecting
+        Failed or Unavailable fail it at once
+        with TunnelDownException
+    end note
+```
+
+How the active server is chosen and what moves it (`TunnelControl`; the prefs are `device.net.tunnel.*`):
+
+```mermaid
+flowchart TD
+    SRC{"device.net.tunnel.source"} -- FILES --> FILES["Imported .conf files<br/>device.net.tunnel.servers"]
+    SRC -- PROVIDER --> PROV["Mullvad or Windscribe account<br/>device.net.tunnel.provider and .relays"]
+    PROV --> FLT["ServerFilter by country or city<br/>device.net.tunnel.filter"]
+    FLT --> MATCH{"Any server matches?"}
+    MATCH -- no --> FAIL["Target.NoMatch<br/>TunnelState.Failed, requests fail closed"]
+    MATCH -- yes --> CUR
+    FILES --> CUR["Current server<br/>FILES: device.net.tunnel.current<br/>PROVIDER: device.net.tunnel.provider.current"]
+    CUR --> START["Tunnel.start(WireGuardConfig)"]
+    R1["App start<br/>device.net.tunnel.rotate.start"] -- random server --> CUR
+    R2["New playback session<br/>device.net.tunnel.rotate.video"] -- random other server --> CUR
+    R3["Every N minutes, once no video is open<br/>device.net.tunnel.rotate.minutes"] -- random other server --> CUR
+    R4["3 consecutive 429 or 403 from one host<br/>BlockSwitch"] -- "next server, round robin, retry once" --> CUR
+```
+
+How the provider server list is fetched, and how a Mullvad device takes and frees one of the 5 slots:
+
+```mermaid
+sequenceDiagram
+    participant U as Settings Network
+    participant L as TunnelProviders
+    participant T as TunnelControl
+    participant M as Mullvad API
+    participant P as Provider server list
+    U->>L: TunnelProviders.addMullvad(accountNumber)
+    opt an account is already stored
+        L->>M: TunnelProviders.remove calls removeDevice to free its slot
+    end
+    L->>M: MullvadApi.login over Route.OUTSIDE_TUNNEL
+    M-->>L: device id and addresses, or MAX_DEVICES_REACHED when 5 slots are taken
+    L->>P: fetchProviderServers over Route.OUTSIDE_TUNNEL
+    alt list fetch failed
+        L->>M: removeDevice frees the slot
+    else list stored
+        L->>L: set TunnelRelaysPref with the fetch time, TunnelProviderPref and TunnelSourcePref PROVIDER
+    end
+    Note over L,P: once the tunnel is Up later fetches go through it
+    T->>T: apply(Target.Provider) once the tunnel is Up
+    T->>L: TunnelProviders.refreshRelays()
+    opt the list is RELAY_REFRESH_MILLIS (24 h) old or older
+        L->>P: fetchProviderServers through the tunnel
+    end
+    U->>L: TunnelProviders.remove()
+    L->>M: removeDevice frees the slot
+```
+
+Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, and `available` is true when that file is executable):
+
+| Platform | Source | Found at run time |
+| --- | --- | --- |
+| Flatpak | module `wireproxy` in `packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml`, sha256 per architecture | `/app/bin/wireproxy` |
+| Windows | `FetchArchive` task in `desktopApp`, sha256 | `resources\wireproxy.exe` in the app folder through `-Dtyba.wireproxy` |
+| macOS | `FetchArchive` task in `desktopApp`, sha256 per architecture | `resources/wireproxy` in the app folder through `-Dtyba.wireproxy` |
+| Android | `FetchArchive` task in `androidApp`, sha256 per ABI | `libwireproxy.so` in `nativeLibraryDir` |
+| Dev run | none | `wireproxy` on `PATH` |
 
 ## Cache instead of the source
 
@@ -42,10 +218,64 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 - Two synced settings under Settings > Updates > Smart updates: **Reuse pages for** (Never, 15 min, 30 min default, 1 h, 3 h) covers channel tab first pages (with their cursor) and Explore section first pages; **Reuse channel headers for** (Never, 6 h, 1 day default, 1 week) covers channel headers and Explore's section list. Never means always ask the source.
 - Explore pages live in `channel_cache` with the source as owner (empty `creatorId`, keys `explore:sections` and `explore:feed:<section>`) and travel with the feed cache sync type, so a peer's fetch serves this device.
 - Pull-style refreshes still ask the source: a channel page's refresh, feed refresh rounds, every page after the first.
-- Rebuildable files go to the platform cache dir (`Library.cacheDir`: `$XDG_CACHE_HOME/tyba`, in the Flatpak `~/.var/app/<id>/cache/tyba`; Android's `cacheDir`): images (Coil, 256 MB), converted subtitles, podcast transcripts.
-- Once a day, `channel_cache` rows and cache files older than 30 days are pruned. Search stays in memory (10 min), bounded to the last 64 lists.
+- Rebuildable files go to the platform cache dir (`CacheDir`: `$XDG_CACHE_HOME/tyba`, in the Flatpak `~/.var/app/<id>/cache/tyba`; Android's `cacheDir`): images (Coil, 256 MB), converted subtitles, podcast transcripts.
+- At start and then once a day (`pruneCaches`, from `AppStartup`), `channel_cache` rows (by `fetchedAtMillis`) and the converted subtitle and podcast transcript files older than 30 days are pruned; images stay under Coil's 256 MB limit. Search stays in memory (10 min), bounded to the last 64 lists.
 - A new upload can take up to the page window to show on a channel page unless the user refreshes; the feed is unaffected.
+
+How opening a channel or Explore page decides between the cache and the source (`SourceCalls.read` in `extension/SourceCalls.kt` and `isFresh` in `SourceCache.kt`; `SourceCalls.cachedOrFetch` for the one-read case):
+
+```mermaid
+flowchart TD
+    OPEN["Open a channel or Explore page"] --> KIND{"How is it asked?"}
+    KIND -- "pull-style refresh or a page after the first" --> SRC["Call the source"]
+    KIND -- "first page" --> ROW{"channel_cache row for<br/>source, owner and key?"}
+    ROW -- "none or JSON no longer decodes" --> SRC
+    ROW -- "found" --> WIN{"Which window?"}
+    WIN -- "channel header or explore:sections" --> HDR["cache.reuseHeaders<br/>ReuseHeadersPref"]
+    WIN -- "channel tab or explore:feed:section" --> PGS["cache.reusePages<br/>ReusePagesPref"]
+    HDR --> AGE
+    PGS --> AGE
+    AGE{"isFresh: age = now - fetchedAtMillis<br/>is not negative and under the window,<br/>and the row is not older than titlesStaleBefore?"}
+    AGE -- "yes" --> SERVE["Serve the row, no call to the source"]
+    AGE -- "no: older, Never, or stamped ahead of the clock" --> DRAW["Draw the cached row<br/>Cached.fresh is false"]
+    DRAW --> SRC
+    SRC --> STORE["write: channel_cache put with the Clock"]
+    STORE --> SHOW["Replace the drawn page in place"]
+```
+
+## Secrets at rest
+
+Secret settings are sealed below `Pref` ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)), so `PrefStore`'s `pref`, `prefState`, `prefValue` and `set` read and write them as before.
+
+- Secret keys (`isSecretKey`, the one list): `device.net.tunnel.servers`, `device.net.tunnel.provider`, `device.net.proxy.user`, `device.net.proxy.password`, `device.trackers.<service>.account`, `device.ext.<id>.secret.<key>`, the extensions' WebView cookies `device.ext.<id>.webview.cookies` (a value that does not open reads as no cookies, so the user signs in to the site again) and `device.sync.identity`. `SecretKeysTest` fails a setting whose key has a credential word in it (password, secret, token, account, identity, user, provider...) unless it is on the list or exempted there with a reason; the lock's PBKDF2 hash is exempt.
+- `SecretVault` (common) seals and opens bytes bound to associated data, the setting's key. `AesGcmVault` does AES-256-GCM (random 96-bit nonce, 128-bit tag) under a 32-byte key a platform store keeps as bytes; a store with its own cipher, such as Android Keystore, implements `SecretVault` itself. A vault goes to `PrefStore(db, scope, secretVault)`; the one `coreModule` builds has none yet, so every platform runs on plain text.
+- A sealed row is `sealed:1:` and the Base64 of what the vault sealed; the number is the format's version. `SecretSettings` seals on write and opens on read, and keeps opened values in memory by key and sealed text, so `prefRows` does not call the store again on every settings change.
+- Start-up (`sealPlainSecrets`, first in `AppStartup.start`) seals the plain secret rows and sets `device.secrets.scrubPending` in one write transaction. While that mark is set it scrubs: `PRAGMA wal_checkpoint(TRUNCATE)`, `VACUUM` and the checkpoint again, so neither `tyba.db` nor its `-wal` keeps a plain copy. A checkpoint reports a reader holding the WAL as busy in its row rather than failing; then, or on a crash or an error, the mark stays and the next start scrubs again. Without a vault nothing is sealed.
+- A sealed value that does not open (a reset keyring, data restored on another device, a value copied under another key) reads as unset, and `set` overwrites it. It is never deleted, so a store that comes back opens it again.
+- `PrefStore.secretState` is the model a screen shows: `SEALED`, `PLAIN` (no store on this device: plain text, guarded by the platform's file isolation) or `UNAVAILABLE` (the store failed a seal, until a seal or an open succeeds again, or sealed rows exist and this device has no store), and `unreadable`, the keys whose sealed value does not open.
+- A write never goes in plain text where it should be sealed: with a vault, a failed seal throws `SecretVaultException` and writes nothing; without one, writing a key whose row is sealed throws too. Setting the default still deletes the row. A Secrets restore skips only the keys it cannot seal again and names them in `RestoreResult.skippedSecrets`. The WebView session writes its cookies through the same path; a seal that fails there is logged and nothing is written.
+
+How a secret setting is read and written:
+
+```mermaid
+flowchart TD
+    W["set(pref, value)"] --> K{"isSecretKey?"}
+    K -->|"no"| P["plain row"]
+    K -->|"yes"| V{"vault?"}
+    V -->|"yes"| S["vault.seal(value, key)"]
+    S -->|"sealed"| R["row sealed:1:..."]
+    S -->|"throws"| E["SecretVaultException, nothing written"]
+    V -->|"no"| O{"row already sealed?"}
+    O -->|"yes"| E
+    O -->|"no"| P
+    G["prefValue, pref, prefRows"] --> Q{"row starts with sealed:1:?"}
+    Q -->|"no"| A["the stored text"]
+    Q -->|"yes"| B{"opens with the vault?"}
+    B -->|"yes"| C["the opened value"]
+    B -->|"no, or no vault"| U["unset: the default"]
+```
 
 ## Decisions
 
 - [0009: One app network for the proxy, DNS-over-HTTPS and tunnel](adr/0009-one-app-network.md)
+- [0023: Secret settings are sealed at rest with a key from the platform's secret store](adr/0023-secrets-sealed-at-rest.md)

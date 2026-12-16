@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncTls
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -21,8 +20,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
-import java.io.IOException
-import java.net.InetSocketAddress
+import okio.IOException
 import kotlin.time.TimeSource
 
 /** Why a watch join or an admitted session finished on the guest. */
@@ -159,7 +157,7 @@ public class WatchGuest internal constructor(
             }
             try {
                 candidate.deadline(minOf(remaining, timeouts.connectMillis.toLong())) {
-                    socket.connect(InetSocketAddress(target.hostString, target.port), timeouts.connectMillis)
+                    socket.connect(target, timeouts.connectMillis)
                     candidate.handshake()
                 }
                 if (watchFingerprint(candidate.certificate) == invite.fingerprint) return candidate

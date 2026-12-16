@@ -1,12 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.sync.Mutex
@@ -73,7 +70,8 @@ internal data class Selection(
  * each peer still owes in full because they were turned back on here. [SyncService] asks it what a session exchanges.
  */
 public class SyncSelection internal constructor(
-    private val library: Library,
+    private val prefs: PrefStore,
+    private val clock: () -> Long,
     private val store: SyncStore,
     /** The other members of the group, to re-pull a type from when it is turned back on. */
     private val members: suspend () -> List<String>,
@@ -88,57 +86,57 @@ public class SyncSelection internal constructor(
      * review, still unsent (docs/library.md). Its own deletions still go out.
      */
     public suspend fun setSyncs(type: SyncType, on: Boolean) {
-        val wasOn = library.prefValue(type.onPref)
+        val wasOn = prefs.prefValue(type.onPref)
         val tables = type.tables.toSet()
         if (on && !wasOn) {
             val peers = members()
             val since = lock.withLock {
-                val m = library.prefValue(RefetchPref)
-                val from = library.prefValue(RefetchFromPref)
-                library.set(RefetchFromPref, from.mapValues { (_, t) -> t - tables }.filterValues { it.isNotEmpty() })
-                library.set(RefetchPref, m + peers.associateWith { m[it].orEmpty() + type })
-                val off = library.prefValue(SyncOffSincePref)
-                library.set(SyncOffSincePref, off - type.name)
+                val m = prefs.prefValue(RefetchPref)
+                val from = prefs.prefValue(RefetchFromPref)
+                prefs.set(RefetchFromPref, from.mapValues { (_, t) -> t - tables }.filterValues { it.isNotEmpty() })
+                prefs.set(RefetchPref, m + peers.associateWith { m[it].orEmpty() + type })
+                val off = prefs.prefValue(SyncOffSincePref)
+                prefs.set(SyncOffSincePref, off - type.name)
                 off[type.name]
             }
-            val long = since == null || library.clock() - since > TOMBSTONE_MAX_AGE_MILLIS
+            val long = since == null || clock() - since > TOMBSTONE_MAX_AGE_MILLIS
             if (store.enabled()) {
                 if (long) store.distrust(tables) else store.renumber(tables)
             }
         } else if (!on && wasOn) {
             lock.withLock {
-                val off = library.prefValue(SyncOffSincePref)
-                if (type.name !in off) library.set(SyncOffSincePref, off + (type.name to library.clock()))
+                val off = prefs.prefValue(SyncOffSincePref)
+                if (type.name !in off) prefs.set(SyncOffSincePref, off + (type.name to clock()))
             }
         }
-        library.set(type.onPref, on)
+        prefs.set(type.onPref, on)
     }
 
     /** Whether handoff runs: sync on and not paused, with the Handoff type on. Off, it neither takes up a peer's playback nor stores this one's. */
     internal val handoff: Flow<Boolean> =
-        combine(library.pref(SyncOnPref), library.pref(SyncType.HANDOFF.onPref), library.pref(SyncPausedPref)) { on, handoff, paused -> on && handoff && !paused }
+        combine(prefs.pref(SyncOnPref), prefs.pref(SyncType.HANDOFF.onPref), prefs.pref(SyncPausedPref)) { on, handoff, paused -> on && handoff && !paused }
 
     /** Pause, then each [SyncType]'s switch in order; a change means every session should start over. */
     internal val switches: Flow<List<Boolean>> =
-        combine(listOf(library.pref(SyncPausedPref)) + SyncType.entries.map { library.pref(it.onPref) }) { it.toList() }
+        combine(listOf(prefs.pref(SyncPausedPref)) + SyncType.entries.map { prefs.pref(it.onPref) }) { it.toList() }
 
     /** What a session with [peer] exchanges now; its [Exchange.caughtUp] clears the types it re-pulled. */
     internal suspend fun exchange(peer: String): Exchange = Exchange(peer, current(peer))
 
     private suspend fun current(peer: String): Selection {
-        if (library.prefValue(SyncPausedPref)) return Selection.PAUSED
-        val on = SyncType.entries.filter { library.prefValue(it.onPref) }.toSet()
-        val refetch = library.prefValue(RefetchPref)[peer].orEmpty() intersect on
+        if (prefs.prefValue(SyncPausedPref)) return Selection.PAUSED
+        val on = SyncType.entries.filter { prefs.prefValue(it.onPref) }.toSet()
+        val refetch = prefs.prefValue(RefetchPref)[peer].orEmpty() intersect on
         val tables = refetch.flatMap { it.tables }.toSet()
-        val from = library.prefValue(RefetchFromPref)[peer].orEmpty().filterKeys { it in tables }
+        val from = prefs.prefValue(RefetchFromPref)[peer].orEmpty().filterKeys { it in tables }
         return Selection(on.flatMap { it.tables }.toSet() + Tables.alwaysSynced, SyncType.HANDOFF in on, tables, refetch, from)
     }
 
     /** Drops what [peer] still owed, when it leaves the group. */
     internal suspend fun forget(peer: String) {
         lock.withLock {
-            library.set(RefetchPref, library.prefValue(RefetchPref) - peer)
-            library.set(RefetchFromPref, library.prefValue(RefetchFromPref) - peer)
+            prefs.set(RefetchPref, prefs.prefValue(RefetchPref) - peer)
+            prefs.set(RefetchFromPref, prefs.prefValue(RefetchFromPref) - peer)
         }
     }
 
@@ -148,9 +146,9 @@ public class SyncSelection internal constructor(
         /** Stores that the full pull of [table] from the peer reached [seq], so the next session starts after it. */
         suspend fun progressed(table: String, seq: Long) {
             lock.withLock {
-                val all = library.prefValue(RefetchFromPref)
+                val all = prefs.prefValue(RefetchFromPref)
                 val mine = all[peer].orEmpty()
-                library.set(RefetchFromPref, all + (peer to (mine + (table to maxOf(mine[table] ?: 0L, seq)))))
+                prefs.set(RefetchFromPref, all + (peer to (mine + (table to maxOf(mine[table] ?: 0L, seq)))))
             }
         }
 
@@ -166,11 +164,11 @@ public class SyncSelection internal constructor(
             if (done.isEmpty()) return
             cleared = done.size == selection.refetchTypes.size
             lock.withLock {
-                val left = library.prefValue(RefetchPref).let { m -> m + (peer to (m[peer].orEmpty() - done)) }
-                library.set(RefetchPref, left.filterValues { it.isNotEmpty() })
-                val all = library.prefValue(RefetchFromPref)
+                val left = prefs.prefValue(RefetchPref).let { m -> m + (peer to (m[peer].orEmpty() - done)) }
+                prefs.set(RefetchPref, left.filterValues { it.isNotEmpty() })
+                val all = prefs.prefValue(RefetchFromPref)
                 val kept = all[peer].orEmpty() - done.flatMap { it.tables }.toSet()
-                library.set(RefetchFromPref, (all + (peer to kept)).filterValues { it.isNotEmpty() })
+                prefs.set(RefetchFromPref, (all + (peer to kept)).filterValues { it.isNotEmpty() })
             }
             store.settleDistrusted(done.flatMap { it.tables }.toSet(), peer)
         }

@@ -19,6 +19,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OriginBadge
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.Available
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.AvailableRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.origin
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,25 +43,25 @@ class ExtensionOriginBadgeTest {
 
     @Test fun aLinkedOriginOpensItsUrl() = runDesktopComposeUiTest {
         val uri = Recorder()
-        setContent { CompositionLocalProvider(LocalUriHandler provides uri) { TestHost(testLibrary()) { OriginBadge(ExtensionOrigin("Mihon", "https://github.com/x")) } } }
+        setContent { CompositionLocalProvider(LocalUriHandler provides uri) { TestHost(testGraph()) { OriginBadge(ExtensionOrigin("Mihon", "https://github.com/x")) } } }
         onNodeWithText("From Mihon").assertHasClickAction()
         onNodeWithTag("extension-origin").performClick()
         assertEquals(listOf("https://github.com/x"), uri.opened)
     }
 
     @Test fun anOriginWithoutAUrlIsPlainText() = runDesktopComposeUiTest {
-        setContent { TestHost(testLibrary()) { OriginBadge(ExtensionOrigin("Mihon")) } }
+        setContent { TestHost(testGraph()) { OriginBadge(ExtensionOrigin("Mihon")) } }
         onNodeWithText("From Mihon").assertHasNoClickAction()
     }
 
     @Test fun aNonWebUrlIsNotALink() = runDesktopComposeUiTest {
-        setContent { TestHost(testLibrary()) { OriginBadge(ExtensionOrigin("Mihon", "javascript:alert(1)")) } }
+        setContent { TestHost(testGraph()) { OriginBadge(ExtensionOrigin("Mihon", "javascript:alert(1)")) } }
         onNodeWithText("From Mihon").assertHasNoClickAction()
     }
 
     @Test fun noOriginOrABlankNameShowsNothing() = runDesktopComposeUiTest {
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testGraph()) {
                 OriginBadge(null)
                 OriginBadge(ExtensionOrigin(" ", "https://x.example"))
             }
@@ -64,16 +71,14 @@ class ExtensionOriginBadgeTest {
 
     private fun page(origin: String?, block: androidx.compose.ui.test.ComposeUiTest.() -> Unit) = runDesktopComposeUiTest(400, 800) {
         val db = testDatabase()
-        val library = testLibrary(db)
+        val graph = testGraph(db)
         runBlocking {
             db.extensions().insertRepos(listOf(Repo("https://r/index.json", "k")))
             db.extensions().upsertInstalled(InstalledExtension("e", "https://r/index.json", "Ext", "1", manifest(origin), "", "sig", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(library) { SettingsScreen(library, SettingsSection.INSTALLED, { }, null) } }
-        waitForIdle()
-        onNodeWithText("Ext", substring = true).performClick()
-        waitForIdle()
+        setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, { }, null, lock = null, onJoinWatch = {}) } }
+        openInstalledExtension("Ext")
         block()
     }
 
@@ -85,20 +90,20 @@ class ExtensionOriginBadgeTest {
 
     @Test fun aRepoRowNamesItsOriginAndLinksIt() = runDesktopComposeUiTest {
         val uri = Recorder()
-        setContent { CompositionLocalProvider(LocalUriHandler provides uri) { TestHost(testLibrary()) { AvailableRow(entry(ExtensionOrigin("Mihon", "https://github.com/x")), false) { } } } }
+        setContent { CompositionLocalProvider(LocalUriHandler provides uri) { TestHost(testGraph()) { AvailableRow(entry(ExtensionOrigin("Mihon", "https://github.com/x")), false) { } } } }
         onNodeWithText("From Mihon", substring = true).assertExists()
         onNodeWithContentDescription("From Mihon").performClick()
         assertEquals(listOf("https://github.com/x"), uri.opened)
     }
 
     @Test fun aRepoRowWithoutAUrlHasNoLink() = runDesktopComposeUiTest {
-        setContent { TestHost(testLibrary()) { AvailableRow(entry(ExtensionOrigin("Mihon")), false) { } } }
+        setContent { TestHost(testGraph()) { AvailableRow(entry(ExtensionOrigin("Mihon")), false) { } } }
         onNodeWithText("From Mihon", substring = true).assertExists()
         onAllNodesWithContentDescription("From Mihon").assertCountEquals(0)
     }
 
     @Test fun aRepoRowWithoutAnOriginKeepsTodaysHint() = runDesktopComposeUiTest {
-        setContent { TestHost(testLibrary()) { AvailableRow(entry(null), false) { } } }
+        setContent { TestHost(testGraph()) { AvailableRow(entry(null), false) { } } }
         onNodeWithText("From", substring = true).assertDoesNotExist()
     }
 }

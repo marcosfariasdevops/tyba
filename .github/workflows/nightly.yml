@@ -25,6 +25,10 @@ env:
 jobs:
   fuzz:
     if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'fuzz') }}
+    # why: gradle-save deletes the job's superseded Gradle home cache entries (#771)
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -51,10 +55,16 @@ jobs:
         with:
           path: sharedLogic/.cifuzz-corpus
           key: fuzz-corpus-${{ github.run_id }}
+      - if: ${{ success() }}
+        uses: ./.github/actions/gradle-save
 
   # why: R8 and ProGuard ran only on a v* tag in release.yml, so a shrink break reached users first; here it fails a night instead
   release-builds:
     if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'release-builds') }}
+    # why: gradle-save deletes the job's superseded Gradle home cache entries (#771)
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -111,13 +121,34 @@ jobs:
         with:
           path: ${{ runner.temp }}/tyba-nightly
           key: nightly-release-builds-${{ github.run_id }}
+      - if: ${{ success() }}
+        uses: ./.github/actions/gradle-save
 
-  # why: the arm64 Flatpak builds on GitHub's arm64 runner, which the x64 release-builds job cannot reach, so a break in it fails a night
-  # and not a release. Its own state, so the x64 job passing does not mark this one. By hand it also keeps the bundle, to try it
-  # on a real aarch64 machine before a release.
-  flatpak-arm64:
-    # why: it is a release build too, so the same word in the jobs input switches it on
+  flatpak-arm64-plan:
     if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'release-builds') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.changed.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # why: nightly.sh compares the commit the build last passed with this one
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tyba-nightly
+          key: nightly-flatpak-arm64-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nightly-flatpak-arm64-state-
+      - name: changed
+        id: changed
+        run: sh scripts/ci/nightly.sh changed flatpak-arm64 desktopApp >> "$GITHUB_OUTPUT"
+
+  # why: only the ARM64 runner can build this bundle. On demand, keep it for testing on a real device.
+  flatpak-arm64:
+    needs: flatpak-arm64-plan
+    if: ${{ needs.flatpak-arm64-plan.outputs.run == 'true' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     container:
@@ -135,42 +166,43 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # why: nightly.sh compares the commit a job last passed with this one
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/tyba-nightly
-          key: nightly-flatpak-arm64-${{ github.run_id }}
-          restore-keys: nightly-flatpak-arm64-
-      - name: changed
-        id: changed
-        run: sh scripts/ci/nightly.sh changed flatpak-arm64 androidApp desktopApp | tee -a "$GITHUB_OUTPUT"
-      - if: ${{ steps.changed.outputs.run == 'true' }}
-        uses: ./.github/actions/flatpak
+      - uses: ./.github/actions/flatpak
         with:
           arch: arm64
-      - name: passed
-        if: ${{ steps.changed.outputs.run == 'true' }}
-        run: sh scripts/ci/nightly.sh passed flatpak-arm64
       - name: bundle
-        if: ${{ github.event_name == 'workflow_dispatch' && steps.changed.outputs.run == 'true' }}
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tyba-linux-arm64-flatpak
           path: dist/*.flatpak
           retention-days: 7
-      # why: a failed build must not lose what the others recorded, so the state is saved whatever the result
-      - if: ${{ always() }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+
+  # why: save only after a successful build, on the same runner image as the restore for a matching cache format.
+  flatpak-arm64-record:
+    needs: flatpak-arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: passed
+        run: sh scripts/ci/nightly.sh passed flatpak-arm64
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/tyba-nightly
-          key: nightly-flatpak-arm64-${{ github.run_id }}
+          key: nightly-flatpak-arm64-state-${{ github.run_id }}-${{ github.run_attempt }}
 
   # why: the budget bounds it: it runs the groups whose sources changed, the one tried longest ago first, and leaves the groups that do
   # not fit in PIT_BUDGET_MINUTES for the next night
   pitest:
     if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'pitest') }}
+    # why: gradle-save deletes the job's superseded Gradle home cache entries (#771)
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
@@ -198,3 +230,5 @@ jobs:
         with:
           path: ${{ runner.temp }}/tyba-nightly
           key: nightly-pitest-${{ github.run_id }}
+      - if: ${{ success() }}
+        uses: ./.github/actions/gradle-save

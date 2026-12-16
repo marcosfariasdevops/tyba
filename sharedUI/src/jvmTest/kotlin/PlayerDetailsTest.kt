@@ -6,8 +6,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -29,22 +33,27 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscribe
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerActions
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerChannel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDetails
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -57,22 +66,36 @@ class PlayerDetailsTest {
     private val comment = Comment("a", "first comment", CreatorRef("UC1", "@alice"))
 
     @Composable
-    private fun Details(library: Library, ui: (CommentThreads?) -> CommentsUi, fetch: (suspend (String?) -> Page<Comment>)?, now: NowPlaying) {
+    private fun Details(graph: TestGraph, ui: (CommentThreads?) -> CommentsUi, fetch: (suspend (String?) -> Page<Comment>)?, now: NowPlaying) {
         val scope = rememberCoroutineScope()
-        val threads = fetch?.let { f -> remember { CommentThreads(scope, library.autoload(AutoloadList.COMMENTS), fetch = f) } }
+        val threads = fetch?.let { f -> remember { CommentThreads(scope, graph.channels.autoload(AutoloadList.COMMENTS), fetch = f) } }
         val page = rememberScrollState()
-        val host = PlayerActionsHost(LocalPlayerUi.current, scope, LocalNotices.current)
+        val actions = remember { testItemActions(graph) }
+        val host = PlayerActionsHost({}, { 0L }, { WatchControls.None }, scope, LocalNotices.current, remember { actions.menuEvents() }, remember { testLinkEvents(graph) }, actions::player)
+        // why: the channel row's state and its subscribe and unsubscribe, as PlayerViewModel hands them to the player, over the test's library
+        val subscriptions by remember { graph.subscriptions.all() }.collectAsState(null)
+        val groups by remember { graph.groups.grouped() }.collectAsState(null)
+        var subscribing by remember { mutableStateOf<ChannelTarget?>(null) }
+        val channel = PlayerChannel(
+            subscriptions,
+            channelTargets(now.item.source, now.item.creatorChannels()),
+            subscribing,
+            groups,
+            onSubscribing = { subscribing = it },
+            onSubscribe = { t, ids, new -> graph.subscriptions.subscribe(t.source, t.creator, ids, new) },
+            onUnsubscribe = { t -> scope.launch { graph.subscriptions.remove(t.source, t.creator.id) } },
+        )
         CompositionLocalProvider(LocalPlayerActions provides host) {
             Column(Modifier.height(800.dp).verticalScroll(page)) {
-                VideoDetails(now, ui(threads), {}, { _, _, _ -> }, {}, page, Modifier)
+                VideoDetails(now, ui(threads), channel, {}, { _, _, _ -> }, {}, page, Modifier)
             }
         }
     }
 
     private fun on(threads: CommentThreads?) = CommentsUi(false, false, CommentsMode.OFF, null, null, below = threads)
 
-    private fun ComposeUiTest.show(library: Library = testLibrary(), ui: (CommentThreads?) -> CommentsUi = ::on, now: NowPlaying = playing, fetch: (suspend (String?) -> Page<Comment>)?) {
-        setContent { TestHost(library) { Details(library, ui, fetch, now) } }
+    private fun ComposeUiTest.show(graph: TestGraph = testGraph(), ui: (CommentThreads?) -> CommentsUi = ::on, now: NowPlaying = playing, fetch: (suspend (String?) -> Page<Comment>)?) {
+        setContent { TestHost(graph) { Details(graph, ui, fetch, now) } }
         waitForIdle()
     }
 
@@ -108,9 +131,9 @@ class PlayerDetailsTest {
     }
 
     @Test fun withAutoloadOffALoadCommentsButtonHoldsTheirPlace() = runComposeUiTest {
-        val library = testLibrary()
-        runBlocking { library.set(autoloadPref(AutoloadList.COMMENTS), false) }
-        show(library) { Page(listOf(comment)) }
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(autoloadPref(AutoloadList.COMMENTS), false) }
+        show(graph) { Page(listOf(comment)) }
         onNodeWithText("Load comments").assertExists()
         onNodeWithText("first comment").assertDoesNotExist()
         onNodeWithText("Load comments").performClick()
@@ -125,8 +148,8 @@ class PlayerDetailsTest {
     }
 
     @Test fun aSubscribedChannelShowsUnsubscribeAndLeavesOnConfirmation() = runComposeUiTest {
-        val lib = testLibrary()
-        runBlocking { lib.subscribe("s", CreatorRef("UC1", "Alice")) }
+        val lib = testGraph()
+        runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
         waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
         onNodeWithText("Unsubscribe").performClick()
@@ -145,7 +168,7 @@ class PlayerDetailsTest {
     }
 
     @Test fun theSubscribeControlOpensTheSubscribeDialogAndFollows() = runComposeUiTest {
-        val lib = testLibrary()
+        val lib = testGraph()
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
         waitUntil { runCatching { onNodeWithText("Subscribe").assertExists() }.isSuccess }
         onNodeWithText("Subscribe").performClick()
@@ -156,8 +179,8 @@ class PlayerDetailsTest {
     }
 
     @Test fun theDescriptionArrowTogglesWithTheSubscribeControlPresent() = runComposeUiTest {
-        val lib = testLibrary()
-        runBlocking { lib.subscribe("s", CreatorRef("UC1", "Alice")) }
+        val lib = testGraph()
+        runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
         waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
         onNodeWithContentDescription("Show description").performClick()

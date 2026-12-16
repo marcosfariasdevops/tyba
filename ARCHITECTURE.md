@@ -1,46 +1,126 @@
 # Architecture
 
-Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-and-platforms.md)), in the module layout of [ADR 0002](docs/adr/0002-module-layout-and-no-di.md). The shared modules build for the JVM (the desktop) and Android; the Gradle setup they share is in the `build-logic` convention plugins.
+Kotlin Multiplatform with Compose Multiplatform ([ADR 0001](docs/adr/0001-stack-and-platforms.md)), in the module layout of [ADR 0002](docs/adr/0002-module-layout-and-di.md). The shared modules build for the JVM (the desktop) and Android; the Gradle setup they share is in the `build-logic` convention plugins.
 
 ## Modules
 
 | Module | What it holds |
 |---|---|
 | `extension-api` | The contract between the app and an extension (`Api.kt`): capabilities, models, API versions. Apache-2.0, so extensions can depend on it. |
-| `sharedLogic` | Everything below the UI. `library` is the Room database and `Library`, the one object the app is built around; `extension` runs extensions in QuickJS, checks signatures and trust, and fetches repos; `player` is the controller, queue, navigation and shortcuts over a platform engine; `download`, `sync` (device sync, pairing, relay), `watch` (watch together session transport), `network` (proxy, DNS-over-HTTPS, WireGuard), `trackers` (AniList, MyAnimeList), `integrations` (SponsorBlock, DeArrow, Return YouTube Dislike), `subtitle`, `lock`, `crash` and `diagnostics`. |
-| `sharedUI` | Every screen, in Compose with Material 3 Adaptive, reading and writing through `Library`. |
+| `sharedLogic` | Everything below the UI. `library` is the Room database (`TybaDatabase` and its DAOs) and the models of the domains not yet in a feature package; the repositories Koin builds from their own dependencies sit in their feature packages: `artwork` (`ArtworkRepository`), `tracking` (`TrackingRepository`), `updates` (`UpdatesRepository`), `bookmarks` (`BookmarkRepository`), `queue` (`QueueRepository`), `book` (`LocalBookRepository`), `series` (`SeriesRepository`, with `SeriesFeed` and `WorkLanguages`), `medialink` (`MediaLinkRepository`, with `Copies`), `backup` (`BackupRepository`), `extension` (`ExtensionRepository`), `browse` (`BrowseRepository`), `stream` (`StreamRepository`), `history` (`HistoryRepository`), `channels` (`ChannelRepository`), `subscriptions` (`SubscriptionRepository`), `feed` (`FeedRepository`, with `FeedWrites` and `FeedReads`), `groups` (`GroupRepository`) and `playlists` (`PlaylistRepository`); `settings` is `PrefStore`, which reads and writes every `Pref` over the settings table and seals the secret ones; `extension` runs extensions in QuickJS, checks signatures and trust, and fetches repos; `player` is the controller, queue, navigation and shortcuts over a platform engine; `download`, `sync` (device sync, pairing, relay), `watch` (watch together session transport), `network` (proxy, DNS-over-HTTPS, WireGuard), `trackers` (AniList, MyAnimeList), `integrations` (SponsorBlock, DeArrow, Return YouTube Dislike), `subtitle`, `lock`, `crash` and `diagnostics`. |
+| `sharedUI` | Every screen, in Compose with Material 3 Adaptive, in one package per feature. A destination keeps its state in a ViewModel over the repositories Koin builds (`HistoryViewModel`, [docs/ui.md](docs/ui.md#screen-state)) and passes the composables below it state and callbacks; the use cases several ViewModels share (`ItemStatusUseCase`, `LinkTrustUseCase`, ...) are in `core/`, and `coreUiModule` also provides `ItemActions` from `sharedLogic`. Navigation is one `NavHost` in `App`: string `Routes` (`core/Navigator.kt`) for the top-level places and for the fixed sub-pages under a place's route (`feed/subscriptions`, `settings/failed`, ...), whose prefix keeps the place selected in the nav, and a typed `@Serializable` `PushedRoute` in the feature's package, registered with `composable<T>` and listed in `pushedKinds` (`core/PushedRoute.kt`, checked by `PushedRoutesTest`), for a pushed page. |
 | `androidApp` | The Android shell: activity, Media3 player engine, foreground services, notifications, QR scanner, background work. |
 | `desktopApp` | The desktop shell: window frame, libmpv player engine, tray, notifications, picture-in-picture, packaging for Flatpak, Windows and macOS. |
-| `testing` | Fakes shared by the tests: a fake player engine and its contract, a test `Library`, a fake tunnel, fixtures. |
+| `testing` | Fakes shared by the tests: a fake player engine and its contract, `TestGraph` (the production Koin graph over an in-memory database), `AppFixture`, a fake tunnel, fixtures. |
+| `architecture` | The Konsist rules (`ArchitectureTest`) that hold the module layering and source conventions over every module's Kotlin files; the repo-wide input of its test task lives here. |
 | `harness` | `tyba-harness`, a CLI that records and replays an extension's HTTP traffic and signs a repo's `index.json`. |
 | `baselineprofile` | Generates and measures the Android baseline profile. |
 
-Extensions themselves live in the `tyba-extensions` repo, never here ([ADR 0004](docs/adr/0004-extension-trust.md)); the sandbox, signing and integrations are in [docs/extensions.md](docs/extensions.md).
+Extensions themselves live in the `tyba-official-extensions` repo, never here ([ADR 0004](docs/adr/0004-extension-trust.md)); the sandbox, signing and integrations are in [docs/extensions.md](docs/extensions.md).
 
 ## Conventions
 
 - `desktopApp` is a plain `kotlin("jvm")` module with `src/main` and `src/test`.
+- Layout by feature ([ADR 0002](docs/adr/0002-module-layout-and-di.md)): inside `sharedLogic` and `sharedUI`, one package per feature (`history/`, `feed/`, `subscriptions/`, ...) holds its models, DAO, repository, Koin module, ViewModel and screens, and code several features share goes in `core/`. The root of `sharedUI` holds only the app entry (`App`, `AppViewModel`, `AppModule`, `UiModule`); `sharedLogic`'s `library/` still holds domains not yet moved. A file moves to its feature package in the pull request that touches the feature, not in one mechanical move. Gradle feature modules are not used for now, since every domain shares one Room `TybaDatabase`.
 - Packages: `io.gitlab.marcosfariasdev.tyba.sharedlogic`, `...sharedui` (resources in `...sharedui.resources`), `io.gitlab.marcosfariasdev.tyba` for `androidApp` and `...tyba.desktop` for `desktopApp`. A source file's directory is its package relative to the module's base package (`sharedLogic/src/commonMain/kotlin/library/Database.kt`), never the full `io/gitlab/...` chain.
-- The shared modules target `jvm()` and Android only. `commonMain` may use JDK APIs Android also ships, `java.io.File` included.
-- Convention plugins in the included build `build-logic`: `tyba.kmp`, `tyba.kmp.library` (adds the Android library target, SDK levels from the catalog, namespace `io.gitlab.marcosfariasdev.tyba.<lowercase project name>`), `tyba.jvm` and `tyba.android.application`. A new shared module is `plugins { id("tyba.kmp.library") }` and nothing else. The JDK and SDK levels are catalog versions, Compose libraries come from the catalog, and modules depend on each other through type-safe project accessors (`projects.sharedLogic`).
-- No DI container. The entry points (`MainActivity`, `Main.kt`) build the graph once. `App`, the screens and the platform interfaces take what they need as parameters or, for the whole tree, through a `CompositionLocal` (`LocalPlayerUi`, `LocalDesktop`). Tests build the same graph with `testLibrary(...)` and `AppFixture` from `testing`.
-- Gradle task paths are `:sharedLogic:jvmTest` and `:sharedUI:jvmTest`. Nothing persisted depends on package names: sync messages carry explicit `@SerialName`s.
+- The shared modules target `jvm()` and Android, and `commonMain` is platform-neutral: `CommonMainJdkImportsTest` rejects imports from `java`, `javax`, `okhttp3` and `org.bouncycastle`. Platform code goes to `androidMain` or `jvmMain` behind `expect`/`actual` functions or interfaces; an `actual` identical on both targets sits in `jvmSharedMain`, the intermediate source set of the JVM and Android targets ([ADR 0002](docs/adr/0002-module-layout-and-di.md)).
+- Convention plugins in the included build `build-logic`: `tyba.kmp`, `tyba.kmp.library` (adds the Android library target, SDK levels from the catalog, namespace `io.gitlab.marcosfariasdev.tyba.<lowercase project name>`), `tyba.jvm`, `tyba.android.application` and `tyba.android.test` (the Android test module of `baselineprofile`; each with `tyba.detekt`, `tyba.spotless` and the app version from `-PappVersion`), `tyba.kover` (the modules the root coverage report measures), `tyba.pitest` (PIT over a multiplatform module's jvm target, `:sharedLogic:pitest`) and `tyba.compose` (the Compose compiler and JetBrains Compose plugins, the stability configuration and, in a multiplatform module, the Material 3 opt-ins, for a module that draws UI: `sharedUI`, `androidApp`, `desktopApp`). A new shared module is `plugins { id("tyba.kmp.library") }` and nothing else. The JDK and SDK levels are catalog versions, Compose libraries come from the catalog, and modules depend on each other through type-safe project accessors (`projects.sharedLogic`).
+- Koin builds the graph ([ADR 0002](docs/adr/0002-module-layout-and-di.md)): `sharedLogicModules` (`di/Modules.kt`: `coreModule` from `core/CoreModule.kt` with the app's infrastructure and the settings (`PrefStore`), then one module per domain: the repositories in `repositoryModule`, each service's in its feature package (`syncModule`, `watchModule`, `networkModule`, `trackersModule`, `integrationsModule`, `titlesModule`, `readerModule`) and `startupModule` with `AppStartup`, the start-up `App` runs and the notices it reports, `lockModule` with the lock's `LockSecrets`, `downloadModule` with `DownloadManager` and `playerModule` with `PlayerParts` and `PlayerController`; each class takes the repositories and services it uses as constructor parameters, and no facade hands out the graph), `uiModule` in `sharedUI` (`UiModule.kt`; it includes `appModule` for `AppViewModel`, `coreUiModule` for the shared use cases, `itemDialogsModule` and one module per feature with its ViewModels, `historyModule`, `feedModule`, `browseModule`, `subscriptionsModule`, `settingsModule`, `playerModule` and the rest of the feature packages; the `watchModule` and `playerModule` there are the UI's, apart from `sharedLogic`'s of the same name), and a platform module in each app (`androidModule`, `desktopModule`) for what differs per platform: the database file and the cache and books directories `coreModule` names, the `SyncHost` and the WireGuard `Tunnel` (`androidSyncHost` and `androidTunnel`, `desktopSyncHost` and `desktopTunnel`), the player engine and platform, the download host, the app scope and the tracker clients. Each app sets the core module's `DeviceState` (the metered network, the battery, the WebView engine, where new uploads are posted), and `NetworkPolicy` reads it with the settings (heavy load, network images, the device sync verdict). Before the first request each app calls `startAppNetwork` (`Main.kt` on the desktop; on Android `AndroidStart`, which Koin builds once, every entry point gets first and which also attaches the platform's hooks). `TybaApp` and `Main.kt` call `startKoin`; Android components take what they need with `get()` or `inject()`. `App` takes the graph with `koinInject` and passes it down as parameters; a `CompositionLocal` carries only a value or a platform service the whole tree reads (`LocalDesktop`, `LocalFloatingLift`), never a dependency; a destination takes its ViewModel with `koinViewModel` (declared with `viewModelOf` in the feature's module, its `SavedStateHandle` from the back stack entry); `ArchitectureTest` holds `koinInject` and `koinViewModel` to destinations and keeps every other composable away from the container. Tests build the same graph by hand with `testGraph(...)` and `TestGraph(db, ...)` (`TestGraph` in `testing`: its own Koin application over the shared modules with the core module's values as defaults, and `get<T>()` for a part); the UI tests wrap it in an `AppFixture` from `testing`, which adds the player and the download queue over fakes, and hand its parts to `App` on an isolated Koin application (`TestApp`).
+- Shared code accesses local storage through the `systemFileSystem()` accessor in `sharedLogic`, backed by Okio in `jvmSharedMain`.
+- Tests: `commonTest` of `sharedLogic` and `sharedUI` runs on the JVM (`:sharedLogic:jvmTest`, `:sharedUI:jvmTest`) and on the Android host (`:sharedLogic:testAndroidHostTest`, `:sharedUI:testAndroidHostTest`, enabled by `enableAndroidHostTest()` in `build-logic`); `jvmSharedTest` (`sharedLogic`) tests the `jvmSharedMain` actuals on both targets; `jvmTest` holds what needs the desktop JVM (desktop UI fixtures, Roborazzi goldens, Jazzer fuzzing). Nothing persisted depends on package names: sync messages carry explicit `@SerialName`s.
 
 ## How data moves
 
 1. A repo's signed `index.json` lists extensions; an installed extension is a JS bundle run in QuickJS, and its HTTP goes through the app's own client, limited to the hosts it declares or the user grants ([ADR 0003](docs/adr/0003-extensions-are-sandboxed-scripts.md), [ADR 0004](docs/adr/0004-extension-trust.md)).
-2. `Library` calls extensions (and RSS feeds directly) to refresh subscriptions, search and resolve streams, and keeps the results in the database.
-3. The UI observes `Library`'s flows; the platform shells pass `Library` down to it, with no DI framework ([ADR 0002](docs/adr/0002-module-layout-and-no-di.md)).
-4. The player controller in `sharedLogic` drives a platform engine (Media3 or libmpv) and writes history and progress back to `Library`.
+2. `FeedRepository` runs the refresh rounds that call extensions (and RSS feeds directly) for the subscriptions' uploads, `BrowseRepository` calls them to search and to page through their sections, and `StreamRepository` calls them to resolve streams; they keep the results in the database.
+3. The UI observes the repositories' flows (history through `HistoryRepository`, groups and categories through `GroupRepository`, subscriptions through `SubscriptionRepository`, the feed and its refresh through `FeedRepository`, Browse and search through `BrowseRepository`); each destination's ViewModel takes the repositories it reads from Koin, which builds one of each ([ADR 0002](docs/adr/0002-module-layout-and-di.md)).
+4. The player controller in `sharedLogic` drives a platform engine (Media3 or libmpv) and writes history and progress through `HistoryRepository`.
 5. Device sync exchanges database changes with the other paired devices directly, by table and with the device's choices of what it syncs ([ADR 0007](docs/adr/0007-device-sync.md)).
 
+The flowchart follows those steps: extensions fill the database, the UI reads it through flows, the player writes history back, and sync copies tables between devices.
+
+```mermaid
+flowchart LR
+    index["Signed repo index.json"] --> runtime["ExtensionRuntime<br/>QuickJS"]
+    runtime --> calls["SourceCalls and the repositories"]
+    rss["RSS feeds"] --> calls
+    calls --> room[("Room TybaDatabase<br/>table history and others")]
+    history["HistoryRepository"] --> room
+    calls --> history
+    room --> flows["Repository flows"]
+    flows --> ui["sharedUI App"]
+    ui --> controller["PlayerController"]
+    controller --> engine["PlayerEngine<br/>Media3 or libmpv"]
+    controller --> history
+    room <--> sync["SyncService<br/>SyncStore"]
+    sync <--> other[("Database of a paired device")]
+```
+
+## Koin graph
+
+The graph shows which Koin modules `startKoin` loads and what each provides; the platform module is the only one that differs per app.
+
+```mermaid
+flowchart LR
+    tyba["TybaApp (Android)"] --> androidModule
+    main["Main.kt (desktop)"] --> desktopModule
+    tyba --> sharedLogicModules
+    main --> sharedLogicModules
+    tyba --> uiModule
+    main --> uiModule
+    sharedLogicModules --> coreModule["coreModule<br/>TybaDatabase and its DAOs, HttpClient, HttpFetcher,<br/>BackgroundScope, Clock, IoDispatcher, DefaultDispatcher,<br/>Pacers, ChatConnector, StoreWrites,<br/>DeviceState, NetworkPolicy"]
+    sharedLogicModules --> repositoryModule["repositoryModule<br/>built from their dependencies: ArtworkRepository,<br/>TrackingRepository, UpdatesRepository, BookmarkRepository,<br/>QueueRepository, LocalBookRepository,<br/>SeriesRepository, MediaLinkRepository, BackupRepository,<br/>ExtensionRepository, BrowseRepository, StreamRepository,<br/>HistoryRepository, Copies, SeriesFeed, WorkLanguages,<br/>ChannelRepository, SubscriptionRepository, FeedRepository,<br/>GroupRepository, PlaylistRepository, FeedWrites, FeedReads, Refresh,<br/>SourceCalls, ContentGatekeeper, LinkResolver"]
+    sharedLogicModules --> services["syncModule, watchModule, networkModule,<br/>trackersModule, integrationsModule, titlesModule, readerModule<br/>SyncService, SourceRelay, WatchTogether, TunnelControl,<br/>TrackerLogin, BrandingCache, TitlesReload, WorkReaderSettings,<br/>ThisDevice, NetworkPreferences, TrackerPush"]
+    sharedLogicModules --> startupModule["startupModule<br/>AppStartup"]
+    sharedLogicModules --> lockModule["lockModule<br/>LockSecrets"]
+    sharedLogicModules --> downloadModule["downloadModule<br/>DownloadManager"]
+    sharedLogicModules --> playerModule["playerModule<br/>PlayerParts, PlayerController"]
+    uiModule --> playerUi["PlayerUi"]
+    uiModule --> appModule["appModule<br/>AppViewModel, HandoffParts, ShellImages"]
+    uiModule --> coreUiModule["coreUiModule<br/>ItemStatusUseCase, ItemActions and the other shared use cases"]
+    uiModule --> itemDialogsModule["itemDialogsModule<br/>ThumbnailVariantsViewModel, ChannelListViewModel"]
+    uiModule --> featureModules["one module per feature<br/>historyModule, feedModule, browseModule, subscriptionsModule,<br/>settingsModule, playerModule and the rest, each with its ViewModels"]
+    repositoryModule --> featureModules
+    featureModules --> screen["HistoryScreen takes HistoryViewModel with koinViewModel"]
+    androidModule --> platform["SyncHost, Tunnel, PlayerEngine, PlayerPlatform,<br/>DownloadHost, TrackerConfig, AppScope"]
+    desktopModule --> platform
+    androidModule --> paths["DatabaseFile, CacheDir, BooksDir"]
+    desktopModule --> paths
+    paths --> coreModule
+    coreModule --> repositoryModule
+    platform -->|"SyncHost, Tunnel"| services
+    repositoryModule <--> services
+    services --> startupModule
+    repositoryModule --> startupModule
+    startupModule --> app["App takes PlayerUi, AppStartup and the services it reads with koinInject"]
+    playerUi --> app
+```
+
 ## Module dependencies
+
+The graph shows each module's direct dependencies in the Gradle build files (an arrow points to the module it uses). Solid arrows are production dependencies; dotted arrows are test-only (`testing` from `sharedLogic`, `sharedUI` and `desktopApp` test source sets, which is why production code has no `sharedLogic` and `testing` cycle) or build-time (`androidApp` takes `baselineprofile` as its baseline profile producer, not as an import). The table lists everything a module can import, including what comes through `api` dependencies, so it has no row for `baselineprofile`.
+
+```mermaid
+flowchart LR
+    androidApp --> sharedUI
+    androidApp -.-> baselineprofile
+    desktopApp --> sharedUI
+    desktopApp -.-> testing
+    sharedUI --> sharedLogic
+    sharedUI -.-> testing
+    harness --> sharedLogic
+    sharedLogic --> extensionApi["extension-api"]
+    sharedLogic -.-> testing
+    testing --> sharedLogic
+    architecture
+```
 
 | module | imports |
 |---|---|
 | `extension-api` | - |
 | `sharedLogic` | `extension-api`, `testing` |
 | `testing` | `extension-api`, `sharedLogic` |
+| `architecture` | - |
 | `sharedUI` | `extension-api`, `sharedLogic`, `testing` |
 | `androidApp` | `extension-api`, `sharedLogic`, `sharedUI` |
 | `desktopApp` | `extension-api`, `sharedLogic`, `sharedUI`, `testing` |

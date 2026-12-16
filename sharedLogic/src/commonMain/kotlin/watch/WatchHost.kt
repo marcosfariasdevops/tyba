@@ -1,10 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsListener
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.UnadmittedSlots
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.newNonce
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncServerSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncTls
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -29,10 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
-import java.io.IOException
-import java.net.BindException
-import javax.net.ssl.SSLServerSocket
-import javax.net.ssl.SSLSocket
+import okio.IOException
 import kotlin.io.encoding.Base64
 
 /** A guest asking for admission, with the code both people compare. */
@@ -65,7 +63,7 @@ public class WatchHost internal constructor(
     private val pending = mutableMapOf<String, Pending>()
     private val eventQueue = Channel<HostEvent>(Channel.UNLIMITED)
     private val frameSlots = Semaphore(QUEUED_SESSION_FRAMES)
-    private var server: SSLServerSocket? = null
+    private var server: TlsListener? = null
     private var idleJob: Job? = null
     private var ending = false
     internal val closed = CompletableDeferred<Unit>()
@@ -106,12 +104,7 @@ public class WatchHost internal constructor(
             check(!ending) { "Watch session has ended" }
             if (server != null) return@withContext
             val tls = syncTls(identity)
-            val listener = try {
-                tls.syncServerSocket(preferredPort)
-            } catch (_: BindException) {
-                tls.syncServerSocket(0)
-            }
-            listener.needClientAuth = true
+            val listener = tls.watchListener(preferredPort)
             server = listener
             boundPort.value = listener.localPort
             scheduleIdle()
@@ -150,7 +143,7 @@ public class WatchHost internal constructor(
     }
 
     /** Removes a guest and closes its link. */
-    public fun remove(id: String) {
+    override fun remove(id: String) {
         val connection = synchronized(lock) { admitted[id] } ?: return
         scope.launch { connection.finish("removed") }
     }
@@ -188,15 +181,15 @@ public class WatchHost internal constructor(
         pendingRequests.value = pending.values.filterNot { it.answer.isCompleted }.map { it.request }
     }
 
-    private suspend fun listen(listener: SSLServerSocket) {
+    private suspend fun listen(listener: TlsListener) {
         try {
-            while (!listener.isClosed) register(listener.accept() as SSLSocket)
+            while (!listener.isClosed) register(listener.accept())
         } catch (_: IOException) {
             if (!listener.isClosed) endSession()
         }
     }
 
-    private fun register(socket: SSLSocket) {
+    private fun register(socket: TlsSocket) {
         val connection = WatchConnection(socket)
         synchronized(lock) {
             if (ending) {
@@ -204,7 +197,7 @@ public class WatchHost internal constructor(
                 return
             }
             // why: closing an evicted TLS socket can block on its reader, which must not stall the accept loop
-            val slot = slots.hold(socket.inetAddress.hostAddress.orEmpty()) { scope.launch { connection.close() } }
+            val slot = slots.hold(socket.remoteHost.orEmpty()) { scope.launch { connection.close() } }
             val job = scope.launch(start = CoroutineStart.LAZY) { receive(connection, slot) }
             connections[connection] = job
             job.start()

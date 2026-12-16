@@ -1,14 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.get
@@ -16,7 +14,7 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
-import java.io.IOException
+import okio.IOException
 
 /** Where the tunnel's servers come from: imported config files, or the relay list of a provider account. */
 public enum class TunnelSource { FILES, PROVIDER }
@@ -108,109 +106,117 @@ internal suspend fun fetchProviderServers(http: HttpClient, kind: ProviderKind, 
     return servers
 }
 
-private suspend fun Library.storeProvider(account: ProviderAccount, servers: List<ProviderServer>) {
-    set(TunnelRelaysPref, ProviderRelays(clock(), servers))
-    set(TunnelProviderPref, account)
-    set(TunnelProviderCurrentPref, "")
-    set(TunnelFilterPref, ServerFilter())
-    set(TunnelSourcePref, TunnelSource.PROVIDER)
-}
-
 private fun Throwable.listFailure(): ProviderAdd.Failed = if (this is ServerListException) ProviderAdd.Failed(ProviderFailure.NO_SERVERS, message) else ProviderAdd.Failed(ProviderFailure.NETWORK, message)
 
-/** Registers this device on a Mullvad account and stores it with the relay list, replacing any stored account. */
-public suspend fun Library.addMullvadProvider(accountNumber: String, outside: HttpClient = outsideTunnelHttp): ProviderAdd {
-    val number = normalizeMullvadAccount(accountNumber) ?: return ProviderAdd.Failed(ProviderFailure.BAD_ACCOUNT_NUMBER)
-    if (prefValue(TunnelProviderPref) != null) removeProvider(outside)
-    val api = MullvadApi(outside)
-    val account = try {
-        api.login(number)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: MullvadException) {
-        val reason = when (e.error) {
-            MullvadError.INVALID_ACCOUNT -> ProviderFailure.INVALID_ACCOUNT
-            MullvadError.MAX_DEVICES_REACHED -> ProviderFailure.TOO_MANY_DEVICES
-            else -> ProviderFailure.NETWORK
+/** The WireGuard provider account (Mullvad, Windscribe) and its relay list (ADR 0009), stored in the device settings. */
+public class TunnelProviders(
+    private val prefs: PrefStore,
+    private val http: HttpClient,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) {
+    private suspend fun storeProvider(account: ProviderAccount, servers: List<ProviderServer>) {
+        prefs.set(TunnelRelaysPref, ProviderRelays(clock(), servers))
+        prefs.set(TunnelProviderPref, account)
+        prefs.set(TunnelProviderCurrentPref, "")
+        prefs.set(TunnelFilterPref, ServerFilter())
+        prefs.set(TunnelSourcePref, TunnelSource.PROVIDER)
+    }
+
+    /** Registers this device on a Mullvad account and stores it with the relay list, replacing any stored account. */
+    public suspend fun addMullvad(accountNumber: String, outside: HttpClient = outsideTunnelHttp): ProviderAdd {
+        val number = normalizeMullvadAccount(accountNumber) ?: return ProviderAdd.Failed(ProviderFailure.BAD_ACCOUNT_NUMBER)
+        if (prefs.prefValue(TunnelProviderPref) != null) remove(outside)
+        val api = MullvadApi(outside)
+        val account = try {
+            api.login(number)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: MullvadException) {
+            val reason = when (e.error) {
+                MullvadError.INVALID_ACCOUNT -> ProviderFailure.INVALID_ACCOUNT
+                MullvadError.MAX_DEVICES_REACHED -> ProviderFailure.TOO_MANY_DEVICES
+                else -> ProviderFailure.NETWORK
+            }
+            return ProviderAdd.Failed(reason, e.message)
+        } catch (e: IOException) {
+            return ProviderAdd.Failed(ProviderFailure.NETWORK, e.message)
         }
-        return ProviderAdd.Failed(reason, e.message)
-    } catch (e: IOException) {
-        return ProviderAdd.Failed(ProviderFailure.NETWORK, e.message)
+        val servers = try {
+            fetchProviderServers(outside, ProviderKind.MULLVAD, clock())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the device was registered a moment ago; leaving it would use up one of the account's device slots
+            runCatching { api.removeDevice(api.token(account.accountNumber), account.deviceId) }
+            return e.listFailure()
+        }
+        storeProvider(account, servers)
+        return ProviderAdd.Added(ProviderKind.MULLVAD, servers.size)
     }
-    val servers = try {
-        fetchProviderServers(outside, ProviderKind.MULLVAD, clock())
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: the device was registered a moment ago; leaving it would use up one of the account's device slots
-        runCatching { api.removeDevice(api.token(account.accountNumber), account.deviceId) }
-        return e.listFailure()
-    }
-    storeProvider(account, servers)
-    return ProviderAdd.Added(ProviderKind.MULLVAD, servers.size)
-}
 
-/** Stores the Windscribe account in [text] (a WireGuard config with a preshared key) with the relay list, replacing any stored account. */
-public suspend fun Library.addWindscribeProvider(text: String, outside: HttpClient = outsideTunnelHttp): ProviderAdd {
-    val account = when (val r = parseWindscribeConfig(text)) {
-        is WindscribeImport.Ok -> r.account
-        is WindscribeImport.Invalid -> return ProviderAdd.Failed(ProviderFailure.BAD_CONFIG, problem = r.problem)
-        WindscribeImport.NoPresharedKey -> return ProviderAdd.Failed(ProviderFailure.NO_PRESHARED_KEY)
+    /** Stores the Windscribe account in [text] (a WireGuard config with a preshared key) with the relay list, replacing any stored account. */
+    public suspend fun addWindscribe(text: String, outside: HttpClient = outsideTunnelHttp): ProviderAdd {
+        val account = when (val r = parseWindscribeConfig(text)) {
+            is WindscribeImport.Ok -> r.account
+            is WindscribeImport.Invalid -> return ProviderAdd.Failed(ProviderFailure.BAD_CONFIG, problem = r.problem)
+            WindscribeImport.NoPresharedKey -> return ProviderAdd.Failed(ProviderFailure.NO_PRESHARED_KEY)
+        }
+        if (prefs.prefValue(TunnelProviderPref) != null) remove(outside)
+        val servers = try {
+            fetchProviderServers(outside, ProviderKind.WINDSCRIBE, clock())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            return e.listFailure()
+        }
+        storeProvider(account, servers)
+        return ProviderAdd.Added(ProviderKind.WINDSCRIBE, servers.size)
     }
-    if (prefValue(TunnelProviderPref) != null) removeProvider(outside)
-    val servers = try {
-        fetchProviderServers(outside, ProviderKind.WINDSCRIBE, clock())
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        // why: the failure is reported, never fatal here; CancellationException is rethrown above
-        return e.listFailure()
-    }
-    storeProvider(account, servers)
-    return ProviderAdd.Added(ProviderKind.WINDSCRIBE, servers.size)
-}
 
-/** Removes the stored account; a Mullvad device is deleted on the account first. Returns whether that worked; the local removal always happens. */
-public suspend fun Library.removeProvider(outside: HttpClient = outsideTunnelHttp): Boolean {
-    val account = prefValue(TunnelProviderPref)
-    val remote = if (account is MullvadAccount) {
-        try {
-            val api = MullvadApi(outside)
-            api.removeDevice(api.token(account.accountNumber), account.deviceId)
+    /** Removes the stored account; a Mullvad device is deleted on the account first. Returns whether that worked; the local removal always happens. */
+    public suspend fun remove(outside: HttpClient = outsideTunnelHttp): Boolean {
+        val account = prefs.prefValue(TunnelProviderPref)
+        val remote = if (account is MullvadAccount) {
+            try {
+                val api = MullvadApi(outside)
+                api.removeDevice(api.token(account.accountNumber), account.deviceId)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (ignored: Exception) {
+                false
+            }
+        } else {
             true
+        }
+        prefs.set(TunnelProviderPref, null)
+        prefs.set(TunnelRelaysPref, ProviderRelays())
+        prefs.set(TunnelProviderCurrentPref, "")
+        prefs.set(TunnelFilterPref, ServerFilter())
+        prefs.set(TunnelFreeOnlyPref, false)
+        prefs.set(TunnelSourcePref, TunnelSource.FILES)
+        if (prefs.prefValue(TunnelServersPref).isEmpty()) prefs.set(TunnelOnPref, false)
+        return remote
+    }
+
+    /** Fetches the relay list again when it is a day old or forced, through the app client and so through the tunnel; true when the list changed. */
+    public suspend fun refreshRelays(force: Boolean = false): Boolean {
+        val account = prefs.prefValue(TunnelProviderPref)
+        if (account == null) return false
+        val age = clock() - prefs.prefValue(TunnelRelaysPref).fetchedAtMillis
+        if (!force && age < RELAY_REFRESH_MILLIS) return false
+        val servers = try {
+            fetchProviderServers(http, account.kind, clock())
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: Exception) {
-            false
+            return false
         }
-    } else {
-        true
+        storeRelays(servers)
+        return true
     }
-    set(TunnelProviderPref, null)
-    set(TunnelRelaysPref, ProviderRelays())
-    set(TunnelProviderCurrentPref, "")
-    set(TunnelFilterPref, ServerFilter())
-    set(TunnelFreeOnlyPref, false)
-    set(TunnelSourcePref, TunnelSource.FILES)
-    if (prefValue(TunnelServersPref).isEmpty()) set(TunnelOnPref, false)
-    return remote
-}
 
-/** Fetches the relay list again when it is a day old or forced, through the app client and so through the tunnel; true when the list changed. */
-public suspend fun Library.refreshProviderRelays(force: Boolean = false): Boolean {
-    val account = prefValue(TunnelProviderPref)
-    if (account == null) return false
-    val age = clock() - prefValue(TunnelRelaysPref).fetchedAtMillis
-    if (!force && age < RELAY_REFRESH_MILLIS) return false
-    val servers = try {
-        fetchProviderServers(http, account.kind, clock())
-    } catch (e: CancellationException) {
-        throw e
-    } catch (ignored: Exception) {
-        return false
-    }
-    storeRelays(servers)
-    return true
+    private suspend fun storeRelays(servers: List<ProviderServer>) = prefs.set(TunnelRelaysPref, ProviderRelays(clock(), servers))
 }
-
-private suspend fun Library.storeRelays(servers: List<ProviderServer>) = set(TunnelRelaysPref, ProviderRelays(clock(), servers))

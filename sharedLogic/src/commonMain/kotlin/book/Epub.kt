@@ -3,13 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.util.zip.ZipFile
-import java.util.zip.ZipInputStream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.openZip
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.size
+import okio.Buffer
+import okio.FileSystem
+import okio.IOException
+import okio.Path
+import okio.Path.Companion.toPath
+import okio.Source
+import okio.use
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Why an EPUB was refused (docs/reader.md). */
@@ -31,6 +33,8 @@ private val CONTENT_TYPES = setOf("application/xhtml+xml", "text/html")
 private val FONT_OBFUSCATION = setOf("http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC")
 private const val MAX_TOC_DEPTH = 32
 private const val MAX_TOC_ENTRIES = 20_000
+private const val READ_CHUNK = 64L * 1024
+private val ZIP_ROOT = "/".toPath()
 
 /** The entries of an EPUB zip. */
 internal interface ZipSource : AutoCloseable {
@@ -43,96 +47,71 @@ internal interface ZipSource : AutoCloseable {
     fun read(name: String, max: Long = MAX_ENTRY_BYTES): ByteArray
 }
 
-private fun InputStream.readCapped(max: Long): ByteArray {
-    val out = ByteArrayOutputStream()
-    val buf = ByteArray(64 * 1024)
+/** Reads [source] whole; [BookRejected] with TOO_LARGE once it passes [max] bytes. */
+private fun Source.readCapped(max: Long): ByteArray {
+    val out = Buffer()
     while (true) {
-        val n = read(buf)
-        if (n < 0) return out.toByteArray()
-        out.write(buf, 0, n)
-        if (out.size() > max) throw BookRejected(BookRejection.TOO_LARGE, "a resource is larger than $max bytes")
+        if (read(out, READ_CHUNK) < 0) return out.readByteArray()
+        if (out.size > max) throw BookRejected(BookRejection.TOO_LARGE, "a resource is larger than $max bytes")
     }
 }
 
-private fun missing(name: String) = BookRejected(BookRejection.BROKEN, "missing entry $name")
+internal fun missingEntry(name: String) = BookRejected(BookRejection.BROKEN, "missing entry $name")
 
-internal class FileZip(file: File) : ZipSource {
-    private val zip: ZipFile
-    override val names: Set<String>
+// why: Okio reads a zip's central directory once and opens the file again for each entry, so the closed flag keeps the old contract that reads after close fail;
+// it also means a copy deleted while its book is open fails the next chapter read as BROKEN (and an image read as null), where an open ZipFile read on
+internal class FileZip(path: Path) : ZipSource {
+    private val zip: FileSystem
+    private val sizes: Map<String, Long?>
+
+    @Volatile private var closed = false
 
     init {
-        if (file.length() > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the file is larger than 100 MB")
+        if (path.size() > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the file is larger than 100 MB")
         zip = try {
-            ZipFile(file)
+            if (fileZipEntryCount(path) > MAX_ENTRIES) throw BookRejected(BookRejection.TOO_LARGE, "more than $MAX_ENTRIES entries")
+            path.openZip()
         } catch (e: IOException) {
             throw BookRejected(BookRejection.NOT_EPUB, "not a zip file: ${e.message}", e)
         } catch (e: IllegalArgumentException) {
             throw BookRejected(BookRejection.NOT_EPUB, "not a zip file: ${e.message}", e)
         }
-        try {
-            if (zip.size() > MAX_ENTRIES) throw BookRejected(BookRejection.TOO_LARGE, "more than $MAX_ENTRIES entries")
-            names = zip.entries().asSequence().filterNot { it.isDirectory }.map { it.name }.toSet()
-        } catch (e: BookRejected) {
-            zip.close()
-            throw e
-        }
-    }
-
-    override fun size(name: String): Long? = try {
-        zip.getEntry(name)?.size?.takeIf { it >= 0 }
-    } catch (e: IllegalStateException) {
-        throw BookRejected(BookRejection.BROKEN, "the archive is closed: ${e.message}", e)
-    }
-
-    override fun read(name: String, max: Long): ByteArray = try {
-        val entry = zip.getEntry(name) ?: throw missing(name)
-        zip.getInputStream(entry).use { it.readCapped(max) }
-    } catch (e: IOException) {
-        throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
-    } catch (e: IllegalStateException) {
-        throw BookRejected(BookRejection.BROKEN, "the archive is closed: ${e.message}", e)
-    }
-
-    override fun close() = zip.close()
-}
-
-internal class BytesZip(bytes: ByteArray) : ZipSource {
-    private val files = HashMap<String, ByteArray>()
-    override val names: Set<String> get() = files.keys
-
-    init {
-        if (bytes.size > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the file is larger than 100 MB")
-        var total = 0L
-        var count = 0
-        try {
-            ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-                while (true) {
-                    val e = zip.nextEntry ?: break
-                    if (++count > MAX_ENTRIES) throw BookRejected(BookRejection.TOO_LARGE, "more than $MAX_ENTRIES entries")
-                    if (e.isDirectory) continue
-                    val data = zip.readCapped(MAX_ENTRY_BYTES)
-                    total += data.size
-                    if (total > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the archive expands past 100 MB")
-                    files[e.name] = data
-                }
-            }
+        val entries = try {
+            zip.listRecursively(ZIP_ROOT).toList()
         } catch (e: IOException) {
             throw BookRejected(BookRejection.NOT_EPUB, "not a zip file: ${e.message}", e)
-        } catch (e: IllegalArgumentException) {
-            throw BookRejected(BookRejection.NOT_EPUB, "not a zip file: ${e.message}", e)
         }
+        sizes = entries.mapNotNull { p -> zip.metadataOrNull(p)?.takeIf { it.isRegularFile }?.let { p.relativeTo(ZIP_ROOT).toString() to it.size?.takeIf { s -> s >= 0 } } }.toMap()
     }
 
-    override fun size(name: String): Long? = files[name]?.size?.toLong()
+    override val names: Set<String> get() = sizes.keys
+
+    override fun size(name: String): Long? {
+        if (closed) throw BookRejected(BookRejection.BROKEN, "the archive is closed")
+        return sizes[name]
+    }
 
     override fun read(name: String, max: Long): ByteArray {
-        val data = files[name] ?: throw missing(name)
-        if (data.size > max) throw BookRejected(BookRejection.TOO_LARGE, "$name is larger than $max bytes")
-        return data
+        if (closed) throw BookRejected(BookRejection.BROKEN, "the archive is closed")
+        if (name !in sizes) throw missingEntry(name)
+        return try {
+            zip.source(ZIP_ROOT / name).use { it.readCapped(max) }
+        } catch (e: IOException) {
+            throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
+        } catch (e: IllegalStateException) {
+            throw BookRejected(BookRejection.BROKEN, "unreadable entry $name: ${e.message}", e)
+        }
     }
 
-    override fun close() = files.clear()
+    override fun close() {
+        closed = true
+    }
 }
+
+internal expect fun fileZipEntryCount(path: Path): Int
+
+/** An EPUB held in memory, read entry by entry; [BookRejected] for a file it refuses. */
+internal expect fun bytesZip(bytes: ByteArray): ZipSource
 
 public data class EpubTocEntry(val title: String, val href: String, val depth: Int)
 
@@ -163,11 +142,11 @@ public class EpubPackage internal constructor(
     override fun close(): Unit = zip.close()
 }
 
-/** Opens the EPUB at [file]; the package keeps the file open until [EpubPackage.close]. Throws [BookRejected] for a file it refuses. */
-public fun openEpubPackage(file: File): EpubPackage = open(FileZip(file), file.name)
+/** Opens the EPUB at [path]; the package reads from the file until [EpubPackage.close]. Throws [BookRejected] for a file it refuses. */
+public fun openEpubPackage(path: Path): EpubPackage = open(FileZip(path), path.name)
 
 /** Reads an EPUB held in memory. Throws [BookRejected] for a file it refuses. */
-public fun readEpubPackage(bytes: ByteArray): EpubPackage = open(BytesZip(bytes), null)
+public fun readEpubPackage(bytes: ByteArray): EpubPackage = open(bytesZip(bytes), null)
 
 private fun open(zip: ZipSource, fileName: String?): EpubPackage {
     var ok = false
@@ -312,13 +291,13 @@ private val scheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
 
 private fun percentDecode(s: String): String {
     if ('%' !in s) return s
-    val out = ByteArrayOutputStream()
+    val out = Buffer()
     var i = 0
     while (i < s.length) {
         val hi = if (s[i] == '%' && i + 2 < s.length) s[i + 1].digitToIntOrNull(16) else null
         val lo = if (hi != null) s[i + 2].digitToIntOrNull(16) else null
         if (hi != null && lo != null) {
-            out.write(hi * 16 + lo)
+            out.writeByte(hi * 16 + lo)
             i += 3
         } else {
             val end = s.indexOf('%', i + 1).let { if (it < 0) s.length else it }
@@ -326,7 +305,7 @@ private fun percentDecode(s: String): String {
             i = end
         }
     }
-    return out.toByteArray().decodeToString()
+    return out.readByteArray().decodeToString()
 }
 
 /** [href] (percent-decoded, fragment kept) resolved against the folder of [base], an entry name; null when it leaves the archive or is absolute (has a scheme). */

@@ -2,29 +2,30 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import java.security.cert.X509Certificate
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.io.encoding.Base64
 
 private const val ANSWER_TIMEOUT_MILLIS = 120_000L
 
 /** The other device of a pairing exchange, as its connection names it. */
-internal data class PairingPeer(val id: String, val name: String, val certificate: X509Certificate)
+internal data class PairingPeer(val id: String, val name: String, val certificate: DeviceCertificate)
 
 /**
  * Pairing as the pairing screen sees it (docs/sync.md): whether this device is open for it, the one exchange that may run, the code shown and the
  * user's answer, and what a successful pairing stores. [SyncService] hands it connections; it never dials or reads a socket.
  */
 internal class PairingSession(
-    private val library: Library,
+    private val db: TybaDatabase,
+    private val prefs: PrefStore,
+    private val clock: () -> Long,
     /** This device's name for its own row. */
     private val name: suspend () -> String,
     private val answerTimeoutMillis: Long = ANSWER_TIMEOUT_MILLIS,
@@ -42,7 +43,7 @@ internal class PairingSession(
     private val accepted = MutableStateFlow<String?>(null)
 
     /** A peer may pair with this device now: it shows Open and no exchange runs. */
-    val acceptsRequest: Boolean get() = _state.value == PairingState.Open && !busy.get()
+    val acceptsRequest: Boolean get() = _state.value == PairingState.Open && !busy.load()
 
     fun open() {
         _state.value = PairingState.Open
@@ -57,7 +58,7 @@ internal class PairingSession(
     fun claim(): Boolean = busy.compareAndSet(false, true)
 
     fun release() {
-        busy.set(false)
+        busy.store(false)
     }
 
     fun connecting(address: String) {
@@ -115,7 +116,7 @@ internal class PairingSession(
             )
             if (failure != null) return fail(failure)
             store(me, peer, dialed, address)
-            library.set(SyncOnPref, true)
+            prefs.set(SyncOnPref, true)
             _state.value = PairingState.Paired(peer.name)
         } finally {
             accepted.compareAndSet(peer.id, null)
@@ -124,16 +125,16 @@ internal class PairingSession(
 
     // why: one transaction, so the dial loop that wakes on the new member row already finds the address to dial it at (#542)
     private suspend fun store(me: DeviceIdentity, peer: PairingPeer, dialed: Boolean, address: String?) {
-        val dao = library.db.sync()
-        val now = library.clock()
+        val dao = db.sync()
+        val now = clock()
         val myName = name()
-        library.db.useWriterConnection { tx ->
+        db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 if (dao.device(me.id) == null) dao.putDevice(SyncDevice(me.id, myName, me.certificateText, now))
                 // why: pairing again with a removed device clears the removal, and the deletion travels to the group
                 dao.deleteRemoval(peer.id)
                 dao.putPeer((dao.peer(peer.id) ?: SyncPeer(peer.id)).let { if (dialed) it.copy(lastAddress = address) else it })
-                dao.putDevice(SyncDevice(peer.id, peer.name, Base64.encode(peer.certificate.encoded), now))
+                dao.putDevice(SyncDevice(peer.id, peer.name, Base64.encode(peer.certificate.der), now))
             }
         }
     }
