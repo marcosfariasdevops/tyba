@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
@@ -242,6 +243,18 @@ class FeedViewModelTest {
         vm.pickHighlight(HighlightKind.PODCASTS)
 
         assertEquals(listOf("Pod episode"), vm.uiState.first { it.highlight == HighlightKind.PODCASTS && it.items?.size == 1 }.items.orEmpty().map { it.title })
+    }
+
+    @Test fun theListFilterIsTheOneThePagerReadsWithTheHighlightPicksSubscriptions() = runTest {
+        seedDrowned()
+        val vm = viewModel()
+        assertEquals(FeedFilter(), vm.uiState.first { it.highlights.size == 2 && it.items?.size == 3 }.listFilter)
+
+        vm.pickHighlight(HighlightKind.RARE_CHANNELS)
+
+        val picked = vm.uiState.first { it.highlight == HighlightKind.RARE_CHANNELS && it.items?.size == 1 }
+        assertEquals(setOf(SubKey("rss", "weekly")), picked.listFilter.subscriptions)
+        assertEquals(FeedFilter(), picked.selection)
     }
 
     @Test fun theHighlightPickIsRestoredFromTheSavedState() = runTest {
@@ -624,6 +637,23 @@ class FeedViewModelTest {
         graph.history.markWatched(chapter("a1", "w1", 10, 1.0).toPlayItem())
         val state = vm.uiState.first { it.works.singleOrNull()?.unread == 1 }
         assertEquals("a2", state.works.single().next.itemId)
+    }
+
+    @Test fun theListFilterOfATypeFeedHoldsTheKindsTypesAndKeepsTheSavedPicksApart() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0))
+        val vm = viewModel()
+        vm.select(FeedFilter(types = setOf(ContentType.VIDEO)))
+        val state = vm.uiState.first { it.kind == FeedKind.COMICS && it.selection.types == setOf(ContentType.VIDEO) && it.items?.size == 1 }
+        assertEquals(setOf(ContentType.COMIC), state.listFilter.types)
+        assertEquals(setOf(ContentType.VIDEO), state.selection.types)
+    }
+
+    @Test fun theListFilterFollowsTheKindAutomaticResolvesTo() = runTest {
+        (1..4).forEach { n -> db.subscriptions().upsert(Subscription("rss", "w$n", "Work $n", kind = SubscriptionKind.SERIES)) }
+        db.feed().upsertAll(listOf(chapter("a1", "w1", 10, 1.0), chapter("b1", "w2", 30, 1.0), chapter("c1", "w3", 40, 1.0), chapter("d1", "w4", 50, 1.0)))
+        graph.prefs.set(FeedKindPref, FeedKind.AUTOMATIC)
+        val state = viewModel().uiState.first { it.resolved == FeedKind.COMICS && it.items?.size == 4 }
+        assertEquals(setOf(ContentType.COMIC), state.listFilter.types)
     }
 
     @Test fun theGateKeepsAHiddenChapterOutOfTheCards() = runTest {

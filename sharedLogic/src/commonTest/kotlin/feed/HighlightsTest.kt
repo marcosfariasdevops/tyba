@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -175,6 +178,40 @@ class HighlightsTest {
         assertEquals(90, summary.newestMillis)
         assertEquals("ok", summary.cover)
         assertNull(unseenOf(rows.take(1), gate).getValue(SubKey("s", "a")).cover)
+    }
+
+    @Test fun aWorkWhoseEveryUnseenItemIsBlurredIsMarkedBlurred() {
+        val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR)
+        val blurredOnly = listOf(item("a", "1", ContentType.COMIC, 90, "blur", ContentRating.EROTICA), item("a", "2", ContentType.COMIC, 10, "blur2", ContentRating.EROTICA))
+        val mixed = listOf(item("b", "1", ContentType.COMIC, 90, "blur", ContentRating.EROTICA), item("b", "2", ContentType.COMIC, 10, "ok", ContentRating.SAFE))
+        val summaries = unseenOf(blurredOnly + mixed, gate)
+        assertTrue(summaries.getValue(SubKey("s", "a")).blurred)
+        assertFalse(summaries.getValue(SubKey("s", "b")).blurred)
+        assertFalse(unseenOf(listOf(item("c", "1", ContentType.COMIC, 5)), ContentGate()).getValue(SubKey("s", "c")).blurred)
+    }
+
+    @Test fun aBlurredWorkGivesNoCoverNotEvenItsAvatarAndKeepsTheFlagForItsName() {
+        val blurredWork = DrownedWork(sub("a", SubscriptionKind.SERIES, avatar = "avatar"), ContentType.COMIC, 2, 5, cover = null, blurred = true)
+        val shownWork = DrownedWork(sub("b", SubscriptionKind.SERIES, avatar = "avatar-b"), ContentType.COMIC, 1, 4, cover = null)
+        val group = highlightGroups(listOf(blurredWork, shownWork)).single()
+        val byKey = group.entries.associateBy { it.key.creatorId }
+        assertNull(byKey.getValue("a").cover)
+        assertTrue(byKey.getValue("a").blurred)
+        assertEquals("avatar-b", byKey.getValue("b").cover)
+        assertFalse(byKey.getValue("b").blurred)
+        assertEquals(listOf("avatar-b"), group.covers)
+    }
+
+    @Test fun aWorkWithOnlyBlurredItemsLeaksNeitherItsThumbnailNorItsAvatarThroughTheFlow() = runBlocking<Unit> {
+        val l = testGraph()
+        l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        l.prefs.set(SfwModePref, true)
+        l.db.subscriptions().upsert(Subscription("s", "series", "series", avatar = "avatar", uploadGapMillis = 30 * DAY_MILLIS, kind = SubscriptionKind.SERIES))
+        l.db.feed().upsertAll(listOf(item("series", "c1", ContentType.COMIC, 300, "leak.png", ContentRating.EROTICA)))
+        val entry = l.get<FeedHighlights>().highlights().first().single().entries.single()
+        assertNull(entry.cover)
+        assertTrue(entry.blurred)
+        assertEquals(1, entry.newItems)
     }
 
     @Test fun highlightsGroupTheDrownedSubscriptionsWithUnseenItems() = runBlocking<Unit> {

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -22,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -108,6 +110,19 @@ class MusicFeedTest {
         waitUntilAtLeastOneExists(hasContentDescription("Fresh album", substring = true))
         onNode(hasContentDescription("Fresh album", substring = true)).performClick()
         assertEquals(listOf("album"), played.map { it.itemId })
+    }
+
+    @Test fun tappingFeedAgainScrollsTheShelvesBackToTheTop() = runDesktopComposeUiTest(1300, 260) {
+        val lib = seeded(heard = true)
+        val shell = testShell()
+        setContent { TestHost(lib, shell = shell) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_RELEASES"))
+        onNodeWithTag("music-shelves").performScrollToIndex(2)
+        waitUntil { onAllNodesWithTag("music-shelf/NEW_RELEASES").fetchSemanticsNodes().isEmpty() }
+
+        shell.nav.select(Destination.Feed)
+
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_RELEASES"))
     }
 
     @Test fun seeAllNarrowsTheBodyToAGridOfThatShelf() = runDesktopComposeUiTest(1300, 900) {

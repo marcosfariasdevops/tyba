@@ -14,11 +14,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
@@ -116,6 +120,19 @@ class FeedHighlightsTest {
         onNodeWithTag("feed-highlight-work-rss-weekly").assertTextEquals("Weekly", "1 new")
         onNodeWithTag("feed-highlight-work-rss-pod").assertTextEquals("Pod", "1 new")
         waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
+    }
+
+    @Test fun aWorkWhoseNewItemsAreAllBlurredShowsItsNameMaskedInThePane() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = false)
+        runBlocking {
+            lib.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+            lib.prefs.set(SfwModePref, true)
+            lib.db.subscriptions().upsert(Subscription("rss", "comic", "Comic", avatar = "https://example.invalid/avatar.png", uploadGapMillis = 30 * DAY, kind = SubscriptionKind.SERIES))
+            lib.db.feed().upsertAll(listOf(upload("c1", "comic", ContentType.COMIC).copy(contentRating = ContentRating.EROTICA)))
+        }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-comic"))
+        onNodeWithTag("feed-highlight-work-rss-comic").assertTextEquals("•••••", "1 new")
     }
 
     @Test fun tappingASectionHeaderNarrowsTheGridAndTappingItAgainClears() = runDesktopComposeUiTest(1300, 900) {
