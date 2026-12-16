@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
@@ -8,7 +9,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -112,18 +115,29 @@ internal class RoomFeedHighlights(
     private val db: TybaDatabase,
     private val shares: FeedShares,
     private val gatekeeper: ContentGatekeeper,
+    private val channels: ChannelRepository,
 ) : FeedHighlights {
-    // why: only the drowned subscriptions' unseen items are read (they are low volume), so the gate runs on the rows themselves and a
-    // hidden item can neither count nor lend its thumbnail as a cover
+    // why: only the drowned subscriptions' unseen items are read (they are low volume), so the gate and the Feed's distraction rules run
+    // on the rows themselves and a hidden item can neither count nor lend its thumbnail as a cover
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun highlights(): Flow<List<HighlightGroup>> = combine(shares.shares(), db.subscriptions().observe()) { shareOf, subs ->
-        subs.filter { shareOf[it.key]?.drowned == true }
-    }.distinctUntilChanged().flatMapLatest { drowned ->
+    override fun highlights(): Flow<List<HighlightGroup>> = combine(shares.shares(), db.subscriptions().observe(), channels.distractions()) { shareOf, subs, d ->
+        subs.filter { shareOf[it.key]?.drowned == true } to d
+    }.distinctUntilChanged().flatMapLatest { (drowned, d) ->
         if (drowned.isEmpty()) {
             flowOf(emptyList())
         } else {
-            combine(db.feed().observeUnseenOf(drowned.map { it.key.feedKey() }), gatekeeper.contentGate()) { rows, gate ->
-                val unseen = unseenOf(rows, gate)
+            val keys = drowned.map { it.key }
+            // why: a refresh writes feed_items many times, so the read settles like the Feed's (the first read stays immediate)
+            val rows = db.feed().observeUnseenOf(
+                members = drowned.map { it.key.feedKey() },
+                sources = keys.map { it.source }.distinct(),
+                creators = keys.map { it.creatorId }.distinct(),
+                showShorts = !d.hideShorts,
+                showLives = !d.hideLives,
+                showMembersOnly = !d.hideMembersOnly,
+            ).settled()
+            combine(rows, gatekeeper.contentGate()) { unseenRows, gate ->
+                val unseen = unseenOf(unseenRows.filterNot { d.hides(Surface.FEED, it.candidate()) }, gate)
                 highlightGroups(drowned.mapNotNull { sub -> unseen[sub.key]?.let { DrownedWork(sub, it.dominantType, it.newItems, it.newestMillis, it.cover) } })
             }
         }

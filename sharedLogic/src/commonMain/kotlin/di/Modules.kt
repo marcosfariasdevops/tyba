@@ -185,7 +185,7 @@ public val repositoryModule: Module get() = module {
     single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<FeedRepository> { RoomFeedRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<FeedShares> { RoomFeedShares(get(), get()) }
-    single<FeedHighlights> { RoomFeedHighlights(get(), get(), get()) }
+    single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get()) }
     single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<PlaylistRepository> { RoomPlaylistRepository(get(), get(), get(), get(), get(), get(Clock)) }
     single { LinkResolver(get(), get(), get(BackgroundScope), get(DefaultDispatcher)) }

@@ -128,7 +128,7 @@ private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: D
 private const val FEED_DEBOUNCE_MILLIS = 1_000L
 
 @OptIn(FlowPreview::class)
-private fun Flow<List<FeedItem>>.settled(): Flow<List<FeedItem>> = flow {
+internal fun <T> Flow<T>.settled(): Flow<T> = flow {
     var first = true
     emitAll(debounce { if (first) 0L else FEED_DEBOUNCE_MILLIS }.onEach { first = false })
 }
