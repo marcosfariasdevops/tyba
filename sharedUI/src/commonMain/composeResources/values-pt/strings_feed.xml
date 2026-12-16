@@ -63,9 +63,11 @@
         <item quantity="other">%1$d novos</item>
     </plurals>
     <string name="feed_highlight_counts">%1$s · %2$s</string>
+    <string name="music_shelf_quick_picks">Escolhas rápidas</string>
     <string name="music_shelf_new_releases">Novos lançamentos</string>
     <string name="music_shelf_continue_listening">Continuar ouvindo</string>
     <string name="music_shelf_more_from_artists">Mais dos artistas que você ouve</string>
+    <string name="music_shelf_artists">Artistas</string>
     <string name="music_shelf_see_all">Ver tudo</string>
     <string name="music_shelf_see_all_named">Ver tudo em %1$s</string>
     <string name="music_shelf_back">Todas as prateleiras</string>

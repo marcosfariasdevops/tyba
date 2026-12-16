@@ -314,8 +314,8 @@ internal class FeedViewModel(
     private val heard = feedKinds.map { it.effective == FeedKind.MUSIC }.distinctUntilChanged().flatMapLatest { music -> if (music) history.entries() else flowOf(emptyList()) }
 
     // why: the shelves are picked from the page the Feed's own query reads, so the scope's picks, hide watched, the content gate and the distraction filters apply as they do to the grid
-    private val shelves = combine(pager.items, heard, feedKinds) { items, played, kinds ->
-        if (kinds.effective == FeedKind.MUSIC && items != null) musicShelves(items, played, clock()) else emptyList()
+    private val shelves = combine(pager.items, heard, feedKinds, subscriptions.all()) { items, played, kinds, subs ->
+        if (kinds.effective == FeedKind.MUSIC && items != null) musicShelves(items, played, clock(), subs) else emptyList()
     }
 
     private val listPart = combine(pager.items, pager.end, pager.more, feedKinds, shelves) { items, end, more, kinds, shelves ->

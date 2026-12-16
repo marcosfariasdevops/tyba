@@ -63,9 +63,11 @@
         <item quantity="other">%1$d new</item>
     </plurals>
     <string name="feed_highlight_counts">%1$s · %2$s</string>
+    <string name="music_shelf_quick_picks">Quick picks</string>
     <string name="music_shelf_new_releases">New releases</string>
     <string name="music_shelf_continue_listening">Continue listening</string>
     <string name="music_shelf_more_from_artists">More from artists you listen to</string>
+    <string name="music_shelf_artists">Artists</string>
     <string name="music_shelf_see_all">See all</string>
     <string name="music_shelf_see_all_named">See all in %1$s</string>
     <string name="music_shelf_back">All shelves</string>

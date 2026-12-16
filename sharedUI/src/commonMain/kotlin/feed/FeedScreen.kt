@@ -408,7 +408,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             items(open.items, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> feedEntry(item, (item as? FeedItem)?.publishedAtMillis, layout) }
                         }
                     } else if (shelves.isNotEmpty()) {
-                        MusicShelves(shelves, state.statuses, margin, onPlay, viewModel::openShelf)
+                        MusicShelves(shelves, state.statuses, margin, onPlay, viewModel::openShelf, onOpenArtist = { artist ->
+                            shell.nav.openChannel(ChannelRoute(artist.source, artist.creatorId, artist.name, artist.avatar))
+                        })
                     } else {
                         when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
                             FeedView.LOADING ->
