@@ -279,13 +279,14 @@ public class ExtensionRuntime private constructor(
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
 
+    public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
+    public suspend fun segments(source: String, itemId: String, url: String): List<Segment> = call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
+
     /** Whether the bundle has `localizedText` (API 2.1.0). */
     public suspend fun hasLocalizedText(): Boolean = implements("localizedText")
 
     /** The item's text in [language] (API 2.1.0), or null when the bundle offers no such translation or no `localizedText`. */
     public suspend fun localizedText(itemId: String, language: String): LocalizedText? = if (hasLocalizedText()) call<LocalizedText?>("localizedText", JsonPrimitive(itemId), JsonPrimitive(language)) else null
-    public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
-    public suspend fun segments(source: String, itemId: String, url: String): List<Segment> = call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
 
     public suspend fun chat(id: String): ChatEndpoint {
         val ep = call<ChatEndpoint>("chat", JsonPrimitive(id))

@@ -316,6 +316,7 @@ public class RoomExtensionRepository(
             sourceId = sourceId,
             images = prefs.currentImagePrefs(device.metered.value).let { if (networkPolicy.isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
             contentLanguage = contentLanguageFor(titlesLanguagePick(prefs.prefValue(sourceTitlesLanguagePref(extensionId)), prefs.prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
+            // why: #1115 wires the read languages; until then bundles see none
             keptLanguages = emptyList(),
             filter = ContentFilter(
                 maxRating = prefs.prefValue(MaxContentRatingPref),
