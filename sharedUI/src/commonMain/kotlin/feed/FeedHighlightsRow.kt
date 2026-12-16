@@ -4,12 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,19 +30,27 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PORTRAIT_ASPECT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_biweekly
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_daily
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_few_per_week
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_monthly
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_rarely
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_weekly
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_counts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_podcasts
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_rare_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_series
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_videos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_works
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlights_label
 import org.jetbrains.compose.resources.StringResource
@@ -48,9 +58,13 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val CARD_WIDTH = 176.dp
-private val COVER_WIDTH = 40.dp
-private val COVER_HEIGHT = 56.dp
+private val COVER_HEIGHT = 60.dp
 private val COVER_OVERLAP = 20.dp
+private val PORTRAIT_WIDTH = 40.dp
+private val SQUARE_SIZE = 48.dp
+private val VIDEO_SIZE = 44.dp
+private val WIDE_WIDTH = 64.dp
+private const val WIDE_ASPECT = 16f / 9f
 
 /**
  * The Feed's highlights row (docs/ui.md): a carousel of one card per [HighlightGroup], each with up to three stacked covers, the group's label and its
@@ -86,7 +100,7 @@ private fun HighlightCard(group: HighlightGroup, selected: Boolean, modifier: Mo
         contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
     ) {
         Column(Modifier.padding(Spacing.md)) {
-            CoverStack(group.covers)
+            CoverStack(group)
             Text(
                 stringResource(group.kind.label),
                 Modifier.padding(top = Spacing.sm),
@@ -101,14 +115,22 @@ private fun HighlightCard(group: HighlightGroup, selected: Boolean, modifier: Mo
 
 // why: the covers lean on one another from the left, the first on top, so up to three read as a stack; a group with none keeps the stack's height, so the cards match
 @Composable
-private fun CoverStack(covers: List<String>) {
+private fun CoverStack(group: HighlightGroup) {
+    val art = group.entries.mapNotNull { if (group.kind == HighlightKind.VIDEOS) it.avatar ?: it.cover else it.cover }.take(3)
     Box(Modifier.fillMaxWidth().height(COVER_HEIGHT)) {
         // why: later children draw on top, so the covers are laid down from the last to the first
-        covers.indices.reversed().forEach { i ->
+        art.indices.reversed().forEach { i ->
+            val shape = if (group.kind == HighlightKind.VIDEOS) CircleShape else MaterialTheme.shapes.small
+            val sizing = when (group.kind) {
+                HighlightKind.COMICS, HighlightKind.BOOKS -> Modifier.width(PORTRAIT_WIDTH).aspectRatio(PORTRAIT_ASPECT)
+                HighlightKind.MUSIC, HighlightKind.PODCASTS -> Modifier.size(SQUARE_SIZE)
+                HighlightKind.VIDEOS -> Modifier.size(VIDEO_SIZE)
+                HighlightKind.SERIES -> Modifier.width(WIDE_WIDTH).aspectRatio(WIDE_ASPECT)
+            }
             AsyncImage(
-                covers[i],
+                art[i],
                 null,
-                Modifier.offset(COVER_OVERLAP * i).size(COVER_WIDTH, COVER_HEIGHT).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant).mediaCorrection(),
+                Modifier.offset(COVER_OVERLAP * i).then(sizing).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant).mediaCorrection(),
                 contentScale = ContentScale.Crop,
             )
         }
@@ -130,5 +152,15 @@ internal val HighlightKind.label: StringResource
         HighlightKind.BOOKS -> Res.string.feed_highlight_books
         HighlightKind.PODCASTS -> Res.string.feed_highlight_podcasts
         HighlightKind.MUSIC -> Res.string.feed_highlight_music
-        HighlightKind.RARE_CHANNELS -> Res.string.feed_highlight_rare_channels
+        HighlightKind.VIDEOS -> Res.string.feed_highlight_videos
+    }
+
+internal val UploadFrequency.label: StringResource
+    get() = when (this) {
+        UploadFrequency.DAILY -> Res.string.feed_frequency_daily
+        UploadFrequency.FEW_PER_WEEK -> Res.string.feed_frequency_few_per_week
+        UploadFrequency.WEEKLY -> Res.string.feed_frequency_weekly
+        UploadFrequency.BIWEEKLY -> Res.string.feed_frequency_biweekly
+        UploadFrequency.MONTHLY -> Res.string.feed_frequency_monthly
+        UploadFrequency.RARELY -> Res.string.feed_frequency_rarely
     }

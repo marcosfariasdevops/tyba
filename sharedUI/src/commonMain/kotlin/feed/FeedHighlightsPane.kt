@@ -2,18 +2,34 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,23 +46,40 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PORTRAIT_ASPECT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_counts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_paused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_see_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_see_all_named
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlights_label
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-private val WORK_COVER_WIDTH = 32.dp
-private val WORK_COVER_HEIGHT = 44.dp
+private val NARROW_PANE_WIDTH = 280.dp
+private val MAX_SECTION_ENTRIES = 6
+private val GRID_CELL_WIDTH = 64.dp
+private val PORTRAIT_WIDTH = 56.dp
+private val SQUARE_SIZE = 56.dp
+private val SERIES_WIDTH = 96.dp
+private val VIDEO_AVATAR = 48.dp
+private const val WIDE_ASPECT = 16f / 9f
 
 /**
  * The Feed's highlights pane (docs/ui.md), the supporting pane beside the grid from the expanded width class: a section per [HighlightGroup], its
- * header (the label and counts, one selectable node) over the list of its works. A tap on a header calls [onPick] with its kind; [picked] is the selected one.
+ * header (the label and counts, one selectable node) over up to six tiles of its works, or a grid of covers when the pane is narrower than 280 dp.
+ * A tap on a header or See all calls [onPick] with its kind; [picked] is the selected one.
  */
 @Composable
 internal fun FeedHighlightsPane(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, modifier: Modifier = Modifier, alsoNew: Boolean = false) {
@@ -54,19 +88,57 @@ internal fun FeedHighlightsPane(groups: List<HighlightGroup>, picked: HighlightK
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Spacing.sm)) {
-            item(key = "title", contentType = "title") {
-                Text(
-                    stringResource(if (alsoNew) Res.string.feed_also_new_label else Res.string.feed_highlights_label),
-                    Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (maxWidth < NARROW_PANE_WIDTH) NarrowPane(groups, picked, onPick, alsoNew) else WidePane(groups, picked, onPick, alsoNew)
+        }
+    }
+}
+
+@Composable
+private fun PaneTitle(alsoNew: Boolean) {
+    Text(
+        stringResource(if (alsoNew) Res.string.feed_also_new_label else Res.string.feed_highlights_label),
+        Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).semantics { heading() },
+        style = MaterialTheme.typography.titleMedium,
+    )
+}
+
+@Composable
+private fun WidePane(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, alsoNew: Boolean) {
+    val list = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(Spacing.sm)) {
+            item(key = "title", contentType = "title") { PaneTitle(alsoNew) }
             groups.forEach { group ->
                 item(key = "section-${group.kind}", contentType = "section") { SectionHeader(group, group.kind == picked) { onPick(group.kind) } }
-                items(group.entries, key = { "${group.kind}/${it.key.source}/${it.key.creatorId}" }, contentType = { "work" }) { WorkRow(it) }
+                items(group.entries.take(MAX_SECTION_ENTRIES), key = { "${group.kind}/${it.key.source}/${it.key.creatorId}" }, contentType = { "work" }) { WorkTile(group.kind, it) }
+                if (group.entries.size > MAX_SECTION_ENTRIES) item(key = "see-all-${group.kind}", contentType = "see-all") { SeeAll(group, onPick) }
             }
         }
+        ListScrollbar(list, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    }
+}
+
+@Composable
+private fun NarrowPane(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, alsoNew: Boolean) {
+    val grid = rememberLazyGridState()
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            GridCells.Adaptive(GRID_CELL_WIDTH),
+            Modifier.fillMaxSize(),
+            grid,
+            contentPadding = PaddingValues(Spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            item(key = "title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") { PaneTitle(alsoNew) }
+            groups.forEach { group ->
+                item(key = "section-${group.kind}", span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(group, group.kind == picked) { onPick(group.kind) } }
+                items(group.entries.take(MAX_SECTION_ENTRIES), key = { "${group.kind}/${it.key.source}/${it.key.creatorId}" }, span = { GridItemSpan(1) }, contentType = { "work" }) { NarrowCell(group.kind, it) }
+                if (group.entries.size > MAX_SECTION_ENTRIES) item(key = "see-all-${group.kind}", span = { GridItemSpan(maxLineSpan) }, contentType = "see-all") { SeeAll(group, onPick) }
+            }
+        }
+        ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 
@@ -95,25 +167,107 @@ private fun SectionHeader(group: HighlightGroup, selected: Boolean, onClick: () 
 }
 
 @Composable
-private fun WorkRow(work: HighlightEntry) {
+private fun WorkTile(kind: HighlightKind, work: HighlightEntry) {
+    val terms = tileTerms(work)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.xs).semantics(mergeDescendants = true) {}.testTag("feed-highlight-work-${work.key.source}-${work.key.creatorId}"),
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.xs)
+            .semantics(mergeDescendants = true) { contentDescription = terms.label }.testTag("feed-highlight-work-${work.key.source}-${work.key.creatorId}"),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            work.cover,
-            null,
-            Modifier.size(WORK_COVER_WIDTH, WORK_COVER_HEIGHT).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant).mediaCorrection(),
-            contentScale = ContentScale.Crop,
-        )
-        // why: the name is masked where the content gate blurs every new item, as the Comics card masks it
-        Text(if (work.blurred) work.name.masked() else work.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            pluralStringResource(Res.plurals.feed_highlight_new, work.newItems, work.newItems),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        HighlightArt(kind, work, wideArtModifier(kind).testTag("feed-highlight-art-${work.key.source}-${work.key.creatorId}"))
+        Column(Modifier.weight(1f)) {
+            // why: the name is masked where the content gate blurs every new item, as the Comics card masks it
+            Text(terms.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                stringResource(Res.string.feed_highlight_counts, terms.newLabel, terms.cadence),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
+}
+
+@Composable
+private fun NarrowCell(kind: HighlightKind, work: HighlightEntry) {
+    val terms = tileTerms(work)
+    Tip(terms.name) {
+        Box(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = terms.label }
+                .testTag("feed-highlight-work-${work.key.source}-${work.key.creatorId}"),
+        ) {
+            HighlightArt(kind, work, Modifier.fillMaxWidth().testTag("feed-highlight-art-${work.key.source}-${work.key.creatorId}"))
+            BadgeBox(Modifier.align(Alignment.TopEnd).padding(4.dp), MaterialTheme.colorScheme.primary) {
+                Text(terms.newLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary, maxLines = 1)
+            }
+        }
+    }
+}
+
+private class TileTerms(val name: String, val label: String, val newLabel: String, val cadence: String)
+
+@Composable
+private fun tileTerms(work: HighlightEntry): TileTerms {
+    val name = if (work.blurred) work.name.masked() else work.name
+    val newLabel = pluralStringResource(Res.plurals.feed_highlight_new, work.newItems, work.newItems)
+    val cadence = if (work.paused) stringResource(Res.string.feed_highlight_paused) else stringResource(work.frequency.label)
+    return TileTerms(name, listOf(name, newLabel, cadence).joinToString(", "), newLabel, cadence)
+}
+
+@Composable
+private fun SeeAll(group: HighlightGroup, onPick: (HighlightKind) -> Unit) {
+    val section = stringResource(group.kind.label)
+    val visible = stringResource(Res.string.feed_highlight_see_all, group.entries.size)
+    val name = stringResource(Res.string.feed_highlight_see_all_named, section, group.entries.size)
+    TextButton(
+        onClick = { onPick(group.kind) },
+        modifier = Modifier.padding(horizontal = Spacing.md).semantics { contentDescription = name }.testTag("feed-highlight-see-all-${group.kind}"),
+    ) { Text(visible) }
+}
+
+private fun wideArtModifier(kind: HighlightKind): Modifier = when (kind) {
+    HighlightKind.COMICS, HighlightKind.BOOKS -> Modifier.width(PORTRAIT_WIDTH)
+    HighlightKind.MUSIC, HighlightKind.PODCASTS -> Modifier.size(SQUARE_SIZE)
+    HighlightKind.SERIES -> Modifier.width(SERIES_WIDTH)
+    HighlightKind.VIDEOS -> Modifier.size(VIDEO_AVATAR)
+}
+
+@Composable
+private fun HighlightArt(kind: HighlightKind, work: HighlightEntry, modifier: Modifier = Modifier) {
+    when (kind) {
+        HighlightKind.COMICS, HighlightKind.BOOKS -> HighlightImage(work.cover, modifier.aspectRatio(PORTRAIT_ASPECT))
+
+        HighlightKind.SERIES -> HighlightImage(work.cover, modifier.aspectRatio(WIDE_ASPECT))
+
+        HighlightKind.PODCASTS -> HighlightImage(work.cover, modifier.aspectRatio(1f))
+
+        HighlightKind.MUSIC -> Box(modifier.aspectRatio(1f)) {
+            HighlightImage(work.cover, Modifier.fillMaxSize())
+            if (!work.blurred) {
+                BadgeBox(Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
+                    Icon(Icons.Default.MusicNote, null, Modifier.size(12.dp), tint = OnScrim)
+                }
+            }
+        }
+
+        HighlightKind.VIDEOS -> Box(modifier, contentAlignment = Alignment.Center) {
+            if (work.blurred) {
+                Box(Modifier.size(VIDEO_AVATAR).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+            } else {
+                Avatar(work.name, work.avatar, VIDEO_AVATAR)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HighlightImage(url: String?, modifier: Modifier) {
+    AsyncImage(
+        url,
+        null,
+        modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant).mediaCorrection(),
+        contentScale = ContentScale.Crop,
+    )
 }
