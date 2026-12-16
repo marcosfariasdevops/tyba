@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RefreshLease
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.builtinPlaylistId
@@ -543,9 +544,37 @@ class MigrationTest {
         assertEquals(listOf("C"), db.subscriptions().list().map { it.name })
         val row = TextVariant("a.ext", "v", "pt-BR", "Original", "Descrição", 5)
         db.textVariants().upsert(row)
-        assertEquals(row, db.textVariants().get("a.ext", "v", "pt-BR"))
+        assertEquals(row, db.textVariants().get("a.ext", TextVariantKind.ITEM, "v", "pt-BR"))
         db.close()
         file.delete()
+    }
+
+    @Test fun v52To53KeepsTextVariantsAsItems() = runBlocking<Unit> {
+        val file = fileAt(52) {
+            execSQL(
+                "INSERT INTO text_variants (source, itemId, language, title, description, fetchedAtMillis) " +
+                    "VALUES ('a.ext', 'v', 'pt-BR', 'Original', 'Descrição', 5)",
+            )
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        try {
+            val row = TextVariant("a.ext", "v", "pt-BR", "Original", "Descrição", 5, TextVariantKind.ITEM)
+            assertEquals(row, db.textVariants().get("a.ext", TextVariantKind.ITEM, "v", "pt-BR"))
+            val kind = db.useReaderConnection { c ->
+                c.usePrepared("SELECT kind FROM text_variants WHERE source = 'a.ext' AND itemId = 'v'") { st ->
+                    st.step()
+                    st.getText(0)
+                }
+            }
+            assertEquals("item", kind)
+            val series = row.copy(itemId = "s", kind = TextVariantKind.SERIES)
+            db.textVariants().upsert(series)
+            assertEquals(series, db.textVariants().get("a.ext", TextVariantKind.SERIES, "s", "pt-BR"))
+            assertNull(db.textVariants().get("a.ext", TextVariantKind.ITEM, "s", "pt-BR"))
+        } finally {
+            db.close()
+            file.delete()
+        }
     }
 
     @Test fun v43To44AddsThumbnailVariantsWithAnEmptyDefault() = runBlocking<Unit> {

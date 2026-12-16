@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
@@ -135,5 +136,27 @@ globalThis.extension = {
         onNodeWithTag("title-language-chip").performClick()
         waitUntilAtLeastOneExists(hasText("Original series"), 5_000)
         waitUntilAtLeastOneExists(hasText("Original description"), 5_000)
+    }
+
+    @Test fun moreLanguagesIsInTheOverflowOnACompactPage() = runComposeUiTest(420, 900) {
+        val lib = seededTextGraph()
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        waitUntilAtLeastOneExists(hasTestTag("title-language-chip"), 5_000)
+        onNodeWithTag("title-language-menu").assertDoesNotExist()
+        onNodeWithContentDescription("More options").performClick()
+        waitUntilAtLeastOneExists(hasText("More languages"), 5_000)
+        onNodeWithText("More languages").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("language-picker"), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag("language-fr"), 5_000)
+    }
+
+    @Test fun moreLanguagesIsAnInlineButtonOnAMediumPage() = runComposeUiTest(700, 900) {
+        val lib = seededTextGraph()
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+        waitUntilAtLeastOneExists(hasTestTag("title-language-chip"), 5_000)
+        onNodeWithTag("title-language-menu").assertExists()
+        onNodeWithContentDescription("More options").performClick()
+        waitForIdle()
+        onNodeWithText("More languages").assertDoesNotExist()
     }
 }

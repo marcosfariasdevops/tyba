@@ -46,8 +46,10 @@ class TitleLanguagesTest : UiTest() {
 
     private fun detail(item: Item, description: String = "Translated description", originalDescription: String? = "Original description", textLanguages: List<String> = emptyList()) = Detail(item, description = description, originalDescription = originalDescription, textLanguages = textLanguages)
 
+    private fun itemUseCase(fetcher: LocalizedTextFetcher) = TitleLanguagesUseCase(fetcher, seriesFetcher = SeriesLocalizedTextFetcher { _, _, _ -> null })
+
     @Test fun choicesKeepKnownKeptLanguagesThenOriginalThenSentDedupedByPrimarySubtag() {
-        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
+        val useCase = itemUseCase({ _, _, _ -> null })
         val sent = item(originalLanguage = "pt", originalTitle = "Original", textLanguage = "en")
         assertEquals(listOf("pt-BR", "en"), useCase.choices("s", sent, detail(sent), listOf("pt-BR", "dead")))
         val both = item(originalLanguage = "ja", originalTitle = "Original", textLanguage = "en")
@@ -55,7 +57,7 @@ class TitleLanguagesTest : UiTest() {
     }
 
     @Test fun aFetchedVariantIsKnownToChoices() = runBlocking<Unit> {
-        val useCase = TitleLanguagesUseCase({ _, _, language -> LocalizedText("T-$language", "D-$language") })
+        val useCase = itemUseCase({ _, _, language -> LocalizedText("T-$language", "D-$language") })
         val sent = item(originalLanguage = "pt", originalTitle = "Original", textLanguage = "en")
         useCase.choices("s", sent, detail(sent), emptyList())
         useCase.text("s", "v", "fr")
@@ -73,7 +75,7 @@ class TitleLanguagesTest : UiTest() {
 
     @Test fun textReturnsTheOriginalAndSentTextWithoutCallingTheSourceAndCallsItOtherwise() = runBlocking<Unit> {
         val calls = mutableListOf<String>()
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             calls += language
             if (language == "xx") null else LocalizedText("T-$language", "D-$language")
         })
@@ -90,11 +92,12 @@ class TitleLanguagesTest : UiTest() {
     }
 
     @Test fun aPickLastsForTheSessionOnly() {
-        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
-        useCase.pick("s\u0000v", "ja")
-        assertEquals("ja", useCase.picked("s\u0000v").value)
-        val recreated = TitleLanguagesUseCase({ _, _, _ -> null })
-        assertNull(recreated.picked("s\u0000v").value)
+        val useCase = itemUseCase({ _, _, _ -> null })
+        val key = titleLanguageKey("s", "v")
+        useCase.pick(key, "ja")
+        assertEquals("ja", useCase.picked(key).value)
+        val recreated = itemUseCase({ _, _, _ -> null })
+        assertNull(recreated.picked(key).value)
     }
 
     @Test fun aCardMenuNeedsTheOriginalLanguageKnown() = runBlocking<Unit> {
@@ -123,7 +126,7 @@ class TitleLanguagesTest : UiTest() {
     @Test fun theChipCyclesAndShowsItsLoadingState() = runComposeUiTest(600, 400) {
         val graph = testGraph()
         val gate = CompletableDeferred<LocalizedText?>()
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             when (language) {
                 "fr" -> gate.await()
                 else -> null
@@ -154,7 +157,7 @@ class TitleLanguagesTest : UiTest() {
 
     @Test fun moreLanguagesListsTheDetailsTextLanguages() = runComposeUiTest(600, 400) {
         val graph = testGraph()
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             when (language) {
                 "fr" -> LocalizedText("French title", "French description")
                 else -> null
@@ -174,7 +177,7 @@ class TitleLanguagesTest : UiTest() {
 
     @Test fun aFailedPickRestoresThePreviousSamePrimaryVariantAndLeavesItsText() = runComposeUiTest(600, 400) {
         val graph = testGraph()
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             if (language == "pt-BR") LocalizedText("BR title", "BR description") else null
         })
         val base = item(originalLanguage = null, originalTitle = null, textLanguage = "en")
@@ -199,7 +202,7 @@ class TitleLanguagesTest : UiTest() {
     @Test fun aMoreLanguagesPickLoadsWhenItSharesTheBasePrimarySubtag() = runComposeUiTest(600, 400) {
         val graph = testGraph()
         val calls = mutableListOf<String>()
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             calls += language
             if (language == "pt-PT") LocalizedText("Portugal title", "Portugal description") else null
         })
@@ -217,7 +220,7 @@ class TitleLanguagesTest : UiTest() {
 
     @Test fun aCardPickShowsItsTextOnTheDetailPage() = runComposeUiTest {
         val graph = testGraph()
-        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
+        val useCase = itemUseCase({ _, _, _ -> null })
         val base = item()
         val d = detail(base)
         useCase.choices("s", base, d, listOf("en"))
@@ -231,7 +234,7 @@ class TitleLanguagesTest : UiTest() {
         val graph = testGraph()
         val gate = CompletableDeferred<Unit>()
         var calls = 0
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             calls++
             gate.await()
             LocalizedText("T-$language", "D-$language")
@@ -313,7 +316,7 @@ class TitleLanguagesTest : UiTest() {
 
     @Test fun aSeriesChipRendersWithItsAccessibleNameAndCyclesItsHeader() = runComposeUiTest(600, 400) {
         val graph = testGraph()
-        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
+        val useCase = itemUseCase({ _, _, _ -> null })
         val s = series()
         setContent { ShowSeries(graph, useCase, s, listOf("ja", "en")) }
         waitForIdle()
@@ -326,7 +329,7 @@ class TitleLanguagesTest : UiTest() {
 
     @Test fun aSeriesWithoutTheNewFieldsHasNoChip() = runComposeUiTest(600, 400) {
         val graph = testGraph()
-        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
+        val useCase = itemUseCase({ _, _, _ -> null })
         val s = Series("m", "Plain", "https://example.org/m", description = "Plain description")
         setContent { ShowSeries(graph, useCase, s, emptyList()) }
         waitForIdle()

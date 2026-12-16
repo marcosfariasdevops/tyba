@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.CancellationException
@@ -45,9 +46,11 @@ class TitleLanguagesUseCaseTest {
         textLanguages = listOf("fr", "de"),
     )
 
+    private fun itemUseCase(fetcher: LocalizedTextFetcher, cached: CachedVariantsFetcher? = null) = TitleLanguagesUseCase(fetcher, cached, SeriesLocalizedTextFetcher { _, _, _ -> null })
+
     @Test fun selectLoadsThePickedVariantIntoTheState() = runTest {
         val calls = mutableListOf<String>()
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             calls += language
             LocalizedText("T-$language", "D-$language")
         })
@@ -64,7 +67,7 @@ class TitleLanguagesUseCaseTest {
     }
 
     @Test fun selectKeepsTheTextAndRestoresThePickWhenThereIsNoVariant() = runTest {
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             if (language == "fr") LocalizedText("French title", "French description") else null
         })
         val base = item()
@@ -82,7 +85,7 @@ class TitleLanguagesUseCaseTest {
 
     @Test fun selectReturnsTheSentTextWithoutCallingTheSource() = runTest {
         val calls = mutableListOf<String>()
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             calls += language
             LocalizedText("T-$language", "D-$language")
         })
@@ -97,7 +100,7 @@ class TitleLanguagesUseCaseTest {
     }
 
     @Test fun statesAreKeyedBySourceAndItemId() = runTest {
-        val useCase = TitleLanguagesUseCase({ source, _, language -> LocalizedText("$source-$language", null) })
+        val useCase = itemUseCase({ source, _, language -> LocalizedText("$source-$language", null) })
         val base = item()
         useCase.choices("a", base, null, listOf("ja", "en"))
         useCase.choices("b", base, null, listOf("ja", "en"))
@@ -112,7 +115,7 @@ class TitleLanguagesUseCaseTest {
     }
 
     @Test fun aFetcherThatThrowsLeavesTheTextAndReportsTheLanguage() = runTest {
-        val useCase = TitleLanguagesUseCase({ _, _, _ -> error("network down") })
+        val useCase = itemUseCase({ _, _, _ -> error("network down") })
         val base = item()
         useCase.choices("s", base, detail(base), listOf("ja", "en"))
         val key = titleLanguageKey("s", "v")
@@ -124,14 +127,14 @@ class TitleLanguagesUseCaseTest {
     }
 
     @Test fun aCancelledFetchIsNotSwallowed() = runTest {
-        val useCase = TitleLanguagesUseCase({ _, _, _ -> throw CancellationException("left the page") })
+        val useCase = itemUseCase({ _, _, _ -> throw CancellationException("left the page") })
         val base = item()
         useCase.choices("s", base, detail(base), listOf("ja", "en"))
         assertFailsWith<CancellationException> { useCase.select(titleLanguageKey("s", "v"), "fr") }
     }
 
     @Test fun aCardPickLoadsItsTextWhenTheDetailSelectsIt() = runTest {
-        val useCase = TitleLanguagesUseCase({ _, _, language -> LocalizedText("T-$language", "D-$language") })
+        val useCase = itemUseCase({ _, _, language -> LocalizedText("T-$language", "D-$language") })
         val base = item()
         useCase.choices("s", base, detail(base), listOf("en"))
         val key = titleLanguageKey("s", "v")
@@ -146,7 +149,7 @@ class TitleLanguagesUseCaseTest {
 
     @Test fun aSlowFetchOvertakenByALaterPickLeavesTheLaterTitle() = runTest {
         val gate = CompletableDeferred<Unit>()
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             if (language == "fr") gate.await()
             LocalizedText("T-$language", null)
         })
@@ -163,7 +166,7 @@ class TitleLanguagesUseCaseTest {
 
     @Test fun aCardPickDuringALoadStopsTheSpinner() = runTest {
         val gate = CompletableDeferred<Unit>()
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             gate.await()
             LocalizedText("T-$language", null)
         })
@@ -179,7 +182,7 @@ class TitleLanguagesUseCaseTest {
     }
 
     @Test fun aCardPickWhoseTextFailsClearsTheCardTitle() = runTest {
-        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
+        val useCase = itemUseCase({ _, _, _ -> null })
         val base = item()
         useCase.choices("s", base, detail(base), listOf("en"))
         val key = titleLanguageKey("s", "v")
@@ -190,7 +193,7 @@ class TitleLanguagesUseCaseTest {
     }
 
     @Test fun aFailedCardPickWithNoPickLeftDropsTheEarlierText() = runTest {
-        val useCase = TitleLanguagesUseCase({ _, _, language -> if (language == "de") LocalizedText("T-de", "D-de") else null })
+        val useCase = itemUseCase({ _, _, language -> if (language == "de") LocalizedText("T-de", "D-de") else null })
         val base = item()
         useCase.choices("s", base, detail(base), listOf("en"))
         val key = titleLanguageKey("s", "v")
@@ -205,13 +208,13 @@ class TitleLanguagesUseCaseTest {
 
     @Test fun seriesChoicesCycleOriginalAndSentWithoutCallingTheSource() = runTest {
         val calls = mutableListOf<String>()
-        val useCase = TitleLanguagesUseCase({ _, _, language ->
+        val useCase = itemUseCase({ _, _, language ->
             calls += language
             LocalizedText("T-$language", null)
         })
         val s = series()
         assertEquals(listOf("ja", "en"), useCase.choices("s", s, listOf("ja", "en")))
-        val key = titleLanguageKey("s", "series:m")
+        val key = titleLanguageKey("s", "m", TextVariantKind.SERIES)
         useCase.select(key, "ja")
         assertEquals(LocalizedText("Original", "Original description"), useCase.state(key).value.text)
         useCase.select(key, "en")
@@ -220,17 +223,52 @@ class TitleLanguagesUseCaseTest {
     }
 
     @Test fun seriesKeyIsSeparateFromAnItemWithTheSameId() = runTest {
-        val useCase = TitleLanguagesUseCase({ _, itemId, language -> LocalizedText("$itemId-$language", null) })
+        val itemCalls = mutableListOf<String>()
+        val seriesCalls = mutableListOf<String>()
+        val useCase = TitleLanguagesUseCase(
+            LocalizedTextFetcher { _, itemId, language ->
+                itemCalls += "$itemId-$language"
+                LocalizedText("item:$itemId-$language", null)
+            },
+            seriesFetcher = SeriesLocalizedTextFetcher { _, itemId, language ->
+                seriesCalls += "$itemId-$language"
+                LocalizedText("series:$itemId-$language", null)
+            },
+        )
         val base = item()
         val s = series(id = base.id)
         useCase.choices("s", base, detail(base), listOf("ja", "en"))
         useCase.choices("s", s, listOf("ja", "en"))
         val itemKey = titleLanguageKey("s", "v")
-        val seriesKey = titleLanguageKey("s", "series:v")
+        val seriesKey = titleLanguageKey("s", "v", TextVariantKind.SERIES)
         useCase.select(itemKey, "fr")
         useCase.select(seriesKey, "de")
-        assertEquals("v-fr", useCase.state(itemKey).value.text?.title)
+        assertEquals("item:v-fr", useCase.state(itemKey).value.text?.title)
         assertEquals("series:v-de", useCase.state(seriesKey).value.text?.title)
+        assertEquals(listOf("v-fr"), itemCalls)
+        assertEquals(listOf("v-de"), seriesCalls)
+    }
+
+    @Test fun anItemWithASeriesPrefixedIdNeverTakesTheSeriesPath() = runTest {
+        val itemCalls = mutableListOf<String>()
+        var seriesCalls = 0
+        val useCase = TitleLanguagesUseCase(
+            LocalizedTextFetcher { _, itemId, language ->
+                itemCalls += "$itemId-$language"
+                LocalizedText("item-$language", null)
+            },
+            seriesFetcher = SeriesLocalizedTextFetcher { _, _, _ ->
+                seriesCalls++
+                LocalizedText("series", null)
+            },
+        )
+        val base = item().copy(id = "series:x")
+        useCase.choices("s", base, detail(base), listOf("ja", "en"))
+        val key = titleLanguageKey("s", "series:x")
+        useCase.select(key, "fr")
+        assertEquals(0, seriesCalls)
+        assertEquals(listOf("series:x-fr"), itemCalls)
+        assertEquals("item-fr", useCase.state(key).value.text?.title)
     }
 
     @Test fun seriesMoreLanguagesFetchThroughLocalizedSeriesText() = runBlocking<Unit> {
@@ -245,7 +283,7 @@ class TitleLanguagesUseCaseTest {
         graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("a.test"))
         val useCase = TitleLanguagesUseCase(graph.sourceCalls)
         useCase.choices("a.ext", series(), listOf("ja", "en"))
-        val key = titleLanguageKey("a.ext", "series:m")
+        val key = titleLanguageKey("a.ext", "m", TextVariantKind.SERIES)
         useCase.select(key, "fr")
         val state = useCase.state(key).value
         assertEquals("series:m:fr", state.text?.title)
@@ -253,7 +291,7 @@ class TitleLanguagesUseCaseTest {
     }
 
     @Test fun aSeriesWithoutTheNewFieldsHasNoChoices() {
-        val useCase = TitleLanguagesUseCase({ _, _, _ -> null })
+        val useCase = itemUseCase({ _, _, _ -> null })
         assertEquals(emptyList(), useCase.choices("s", Series("m", "Plain", "https://example.org/m"), emptyList()))
     }
 }
