@@ -225,14 +225,12 @@ internal class FeedViewModel(
         FeedKinds(emptyList(), startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, picked.value), FeedKind.DYNAMIC),
     )
 
-    // why: the screen says whether a surface shows the groups (the row or the side pane); null until it says, so a restored pick is not dropped before then
-    private val surface = MutableStateFlow<Boolean?>(null)
     private val resumed = MutableStateFlow(true)
     private val dynamic = feedKinds.map { it.effective == FeedKind.DYNAMIC }.distinctUntilChanged()
 
-    // why: the groups are read only while the Feed is the Dynamic one and a surface shows them (no query on an expanded window or under a type feed), and not while the Feed is off
-    // screen; a null is "not read yet", which also keeps the Feed from waiting on them, since the shares hold back while a refresh round runs
-    private val read: StateFlow<List<HighlightGroup>?> = combine(dynamic, surface) { d, s -> d && s == true }.distinctUntilChanged()
+    // why: the groups are read only while the Feed is the Dynamic one (no query under a type feed), and not while the Feed is off screen; a null is "not read yet",
+    // which also keeps the Feed from waiting on them, since the shares hold back while a refresh round runs and a restored pick is not dropped before they are read
+    private val read: StateFlow<List<HighlightGroup>?> = dynamic
         .flatMapLatest { on ->
             if (on) {
                 val groups: Flow<List<HighlightGroup>?> = resumed.flatMapLatest { r -> if (r) highlights.highlights() else emptyFlow() }
@@ -252,9 +250,9 @@ internal class FeedViewModel(
     init {
         pager.setFilter(narrowed(selection.value), query.trim())
         // why: a new kind or highlight pick refilters the pager while the user's own type picks stay untouched in the selection
-        // why: a pick lasts only while a surface shows its group: it ends when the kind stops being Dynamic, the surface goes (a window widened to expanded), or the read groups lack it
+        // why: a pick lasts only while its group shows (as a card or a section): it ends when the kind stops being Dynamic or the read groups lack it
         viewModelScope.launch {
-            combine(dynamic, surface, read, highlightPick) { d, s, groups, pick -> pick != null && (!d || s == false || (groups != null && groups.none { it.kind == pick })) }
+            combine(dynamic, read, highlightPick) { d, groups, pick -> pick != null && (!d || (groups != null && groups.none { it.kind == pick })) }
                 .filter { it }.collect { setHighlight(null) }
         }
         viewModelScope.launch {
@@ -340,14 +338,6 @@ internal class FeedViewModel(
     fun pause() {
         resumed.value = false
         pager.pause()
-    }
-
-    /**
-     * Tells the ViewModel whether a surface shows the highlight groups: the row below the expanded width class, the side pane from it, so the screen says
-     * true at every width. With none the groups are not read and a highlight pick ends, since nothing would show the narrowing.
-     */
-    fun showHighlights(shown: Boolean) {
-        surface.value = shown
     }
 
     fun search(text: String) {

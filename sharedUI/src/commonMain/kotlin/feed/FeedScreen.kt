@@ -111,6 +111,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneMainOnly
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -213,11 +214,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         viewModel.resume()
         onDispose { viewModel.pause() }
     }
-    // why: one surface or the other shows the highlight groups at every width (the row below the expanded width class, the pane from it), so the ViewModel always reads them
-    // and a pick survives the window changing class; it ends only when the kind is not Dynamic or there are no groups
-    LaunchedEffect(viewModel) { viewModel.showHighlights(true) }
+    // why: the Dynamic feed picked its layout by itself (docs/ui.md): with groups, the row below the expanded width class and the pane from it
     val expandedWindow = LocalShell.current.window.atLeastExpanded
-    val highlightsPane = expandedWindow && state.highlights.isNotEmpty()
+    val highlighted = state.layout == FeedLayout.HIGHLIGHTS
     val searched = search.query.trim()
     val items = state.items
     val feedEnd = state.end
@@ -378,7 +377,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 )
             }
             // why: below the expanded width class only (the pane takes over from it); the row stays while a pick empties the grid, so its card can be tapped again
-            if (state.highlights.isNotEmpty() && !expandedWindow) {
+            if (highlighted && !expandedWindow) {
                 FeedHighlightsRow(state.highlights, state.highlight, viewModel::pickHighlight)
             }
             // why: the grid sits in the main pane when the highlights are a pane beside it, so its layout follows the pane's own width
@@ -481,11 +480,12 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     }
                 }
             }
-            if (highlightsPane) {
-                // why: the highlights show as Material's supporting pane from the expanded width class, the grid in the main pane, resized on the same anchors as every side pane
+            if (expandedWindow) {
+                // why: the highlights show as Material's supporting pane from the expanded width class, the grid in the main pane, resized on the same anchors as every side pane;
+                // the scaffold stays when the groups come and go (the pane hides in the Unified layout), so the grid and its pull-to-refresh keep their state
                 SidePaneScaffold(
                     calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2),
-                    SidePaneBeside,
+                    if (highlighted) SidePaneBeside else SidePaneMainOnly,
                     "feed-grid",
                     "feed-highlights-pane",
                     Modifier.fillMaxSize(),
