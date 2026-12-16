@@ -7,6 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DAY_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HOUR_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideShortsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
@@ -199,5 +201,24 @@ class HighlightsTest {
         assertEquals(listOf(HighlightEntry(SubKey("s", "weekly"), "weekly", "w1.png", 1, 100)), groups[1].entries)
         // why: c2 is newer but above the default age limit, so it is neither counted (1 item) nor the cover (c1.png)
         assertEquals(listOf("c1.png"), groups[0].covers)
+    }
+
+    @Test fun theFeedsDistractionRulesApplyToTheUnseenItems() = runBlocking<Unit> {
+        val l = testGraph()
+        l.db.subscriptions().upsert(Subscription("s", "hourly", "hourly", uploadGapMillis = HOUR_MILLIS))
+        l.db.subscriptions().upsert(Subscription("s", "weekly", "weekly", uploadGapMillis = 7 * DAY_MILLIS))
+        l.db.feed().upsertAll(
+            listOf(
+                item("hourly", "h1", ContentType.VIDEO, 400),
+                item("weekly", "w1", ContentType.VIDEO, 100),
+                item("weekly", "short", ContentType.VIDEO, 200).copy(short = true),
+                item("weekly", "live", ContentType.LIVE, 300),
+            ),
+        )
+        assertEquals(3, l.get<FeedHighlights>().highlights().first().single().items)
+        l.prefs.set(HideShortsPref, true)
+        l.prefs.set(HideLivesPref, true)
+        val entry = l.get<FeedHighlights>().highlights().first().single().entries.single()
+        assertEquals(HighlightEntry(SubKey("s", "weekly"), "weekly", null, 1, 100), entry)
     }
 }
