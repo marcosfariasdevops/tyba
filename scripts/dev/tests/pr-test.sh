@@ -58,15 +58,17 @@ sh "$pr" --body-file "$tmp/body.md" > /dev/null 2>&1 && code=0 || code=$?
 expect "a milestone's issue exits 0" [ "$code" = 0 ]
 expect "a milestone's issue opens into its integration branch" gh_called 'pr create --base milestone/3-kmp-conventions --draft *'
 
-# A milestone without an integration branch: the draft goes into dev
+# A milestone without an integration branch: no pull request, since a milestone's work never goes straight into dev (#1199)
 new_repo
 git switch -q -c feat/26-n
 git commit -q --allow-empty -m "feat: n"
 gh_rule 0 'pr list *' "echo '[]'"
 gh_rule 0 'issue view 26 *' "echo '{\"title\":\"feat: n\",\"milestone\":{\"number\":4}}'"
 gh_rule 0 'pr create *' "echo https://github.com/o/r/pull/54"
-sh "$pr" --body-file "$tmp/body.md" > /dev/null 2>&1 && code=0 || code=$?
-expect "a milestone without a branch opens into dev" gh_called 'pr create --base dev --draft *'
+err=$(sh "$pr" --body-file "$tmp/body.md" 2>&1 > /dev/null) && code=0 || code=$?
+expect "a milestone without a branch exits 1" [ "$code" = 1 ]
+expect "a milestone without a branch opens no pull request" ! gh_called 'pr create*'
+expect "a milestone without a branch names the command that makes it" has "$err" "scripts/dev/milestone.sh start 4"
 
 # No body for a new pull request, or a branch with no issue number: nothing is pushed
 new_repo

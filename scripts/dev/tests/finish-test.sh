@@ -140,6 +140,32 @@ sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
 expect "an approved low-risk head exits 0" [ "$code" = 0 ]
 expect "auto-merge is tied to the reviewed head" gh_called 'pr merge 9 --auto --merge --match-head-commit head'
 
+# A milestone's branch merges into dev only once every issue of the milestone is closed (#1199), draft or ready, approved or not
+for draft in true false; do
+    new_repo
+    gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN "$draft" milestone/3-kmp head "$approve" head)")"
+    gh_rule 0 'api repos/{owner}/{repo}/milestones/3' "echo '{\"open_issues\":2}'"
+    gh_rule 0 'pr merge *' "true"
+    err=$(sh "$finish" 9 2>&1 > /dev/null) && code=0 || code=$?
+    expect "a milestone with open issues (draft $draft) exits 1" [ "$code" = 1 ]
+    expect "a milestone with open issues (draft $draft) is not merged" ! gh_called 'pr merge*'
+    expect "a milestone with open issues (draft $draft) names how many are open" has "$err" "2 open issues"
+done
+new_repo
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false milestone/3-kmp head "$approve" head)")"
+gh_rule 0 'api repos/{owner}/{repo}/milestones/3' "echo '{\"open_issues\":0}'"
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "a finished milestone exits 0" [ "$code" = 0 ]
+expect "a finished milestone is merged" gh_called 'pr merge 9 --auto --merge --match-head-commit head'
+# A work pull request into a milestone branch asks nothing about the milestone
+new_repo
+gh_rule 0 'pr view 9 *' "$(answer "$(BASE=milestone/3-kmp pr_json OPEN false feat/9-x head "$approve" head)")"
+gh_rule 0 'pr merge *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "a work pull request into a milestone exits 0" [ "$code" = 0 ]
+expect "a work pull request into a milestone asks nothing about the milestone" ! gh_called 'api *'
+
 # Risk no longer waits for a person: a high-risk approval merges too, and the pull request is labelled risk:high
 new_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head 'Verdict: approve, reviewed by M (V), round 1, risk high' head)")"
