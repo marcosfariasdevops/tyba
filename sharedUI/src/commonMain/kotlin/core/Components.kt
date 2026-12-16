@@ -207,6 +207,7 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) = Scroll
 @Composable
 internal fun ScrollToTopOnReselect(route: String, state: LazyListState) = ScrollToTopOnReselect(route, state) { animate -> if (animate) state.animateScrollToItem(0) else state.scrollToItem(0) }
 
+// why: [state] is only the effect's key, so a new list restarts the collector; [toTop] does the typed scroll
 @Composable
 private fun ScrollToTopOnReselect(route: String, state: Any, toTop: suspend (animate: Boolean) -> Unit) {
     val reselected = LocalShell.current.nav.reselected
