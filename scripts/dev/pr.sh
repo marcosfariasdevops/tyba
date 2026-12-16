@@ -1,7 +1,7 @@
 #!/bin/sh
 # Pushes the current branch and opens its pull request, so an agent runs one command (#695). A branch that has an open pull request
-# is only pushed. Otherwise it opens a draft into dev, or into the integration branch of the issue's milestone when it has one
-# (milestone/<m>-<slug> on origin, ADR 0024), titled like the issue in the branch name (<type>/<n>-<slug>) unless --title
+# is only pushed. Otherwise it opens a draft into dev, or into the integration branch of the issue's milestone (milestone/<m>-<slug>
+# on origin, ADR 0024; a milestone without one stops it, #1199), titled like the issue in the branch name (<type>/<n>-<slug>) unless --title
 # names one, with the body from --body-file and "Closes #n" first when the body does not already close or fix #n. The body ends with the line
 # that says which tool generated it (AGENTS.md); the script does not add it. Prints the pull request's url, and on stderr the review
 # tier of the pushed head with the reviewer agent to run (scripts/dev/review-tier.sh, which also labels it review:<tier>, #998).
@@ -45,7 +45,9 @@ milestone=$(printf '%s' "$issue" | jq -r '.milestone.number // empty')
 if [ -n "$milestone" ]; then
     # why: the trailing dash keeps milestone 1 from matching milestone/10-...
     integration=$(git ls-remote --heads origin "refs/heads/milestone/$milestone-*" | sed -n '1s|.*refs/heads/||p')
-    [ -z "$integration" ] || base=$integration
+    # why: a milestone's work reaches dev only through its integration branch (#1199)
+    [ -n "$integration" ] || { echo "pr.sh: milestone $milestone of #$n has no integration branch; run sh scripts/dev/milestone.sh start $milestone" >&2; exit 1; }
+    base=$integration
 fi
 text=$(mktemp)
 trap 'rm -f "$text"' EXIT
