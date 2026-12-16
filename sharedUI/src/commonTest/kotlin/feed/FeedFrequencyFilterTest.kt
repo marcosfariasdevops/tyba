@@ -55,10 +55,11 @@ class FeedFrequencyFilterTest : UiTest() {
             lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             lib.prefs.set(FeedKindPref, FeedKind.MUSIC)
             db.subscriptions().upsert(Subscription("rss", "band", "Band", uploadGapMillis = 30 * day, family = "MUSIC"))
+            db.subscriptions().upsert(Subscription("rss", "slow", "Slow band", uploadGapMillis = 200 * day, family = "MUSIC"))
             db.feed().upsertAll(
                 (0 until 4).map {
                     FeedItem("rss", "m$it", "band", "Band", ContentType.MUSIC, "Song $it", "m$it", publishedAtMillis = now - it * day, fetchedAtMillis = now)
-                },
+                } + FeedItem("rss", "s0", "slow", "Slow band", ContentType.MUSIC, "Slow song", "s0", publishedAtMillis = now - 5 * day, fetchedAtMillis = now),
             )
         }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
