@@ -8,9 +8,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredList
@@ -88,7 +90,7 @@ class FeedViewModelTest {
     private fun made(handle: SavedStateHandle = SavedStateHandle()): FeedViewModel {
         val core = TestCore(graph)
         return FeedViewModel(
-            graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
+            graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, graph.history, graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
             core.status, core.actions, core.gate, core.density, core.sources, { now }, handle,
         ).also { made += it }
     }
@@ -173,6 +175,51 @@ class FeedViewModelTest {
         val fallback = vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.items?.singleOrNull()?.type == ContentType.COMIC }
         assertTrue(fallback.kinds.isEmpty())
         assertEquals(FeedKind.VIDEOS, graph.prefs.pref(FeedKindPref).first())
+    }
+
+    private suspend fun heard(id: String, at: Long, finished: Boolean = false) = db.history().upsert(HistoryEntry("rss", id, ContentType.MUSIC, "Title $id", "u$id", creatorId = "c1", creatorName = "Channel c1", lastWatchedAtMillis = at, finished = finished))
+
+    @Test fun theMusicKindBuildsShelvesFromTheFeedAndTheHistory() = runTest {
+        seed(item("v", "A video", 1), item("new", "New song", now - 1000, ContentType.MUSIC), item("heard", "Heard song", now - 2000, ContentType.MUSIC))
+        heard("heard", now - 500)
+        heard("half", now - 100)
+        graph.prefs.set(FeedKindPref, FeedKind.MUSIC)
+        val vm = viewModel()
+
+        val state = vm.uiState.first { it.kind == FeedKind.MUSIC && it.shelves.size == 3 }
+
+        assertEquals(listOf(MusicShelf.NEW_RELEASES, MusicShelf.CONTINUE_LISTENING, MusicShelf.MORE_FROM_ARTISTS), state.shelves.map { it.shelf })
+        assertEquals(listOf("new", "heard"), state.shelves.first { it.shelf == MusicShelf.NEW_RELEASES }.items.map { it.itemId })
+        assertEquals(listOf("half", "heard"), state.shelves.first { it.shelf == MusicShelf.CONTINUE_LISTENING }.items.map { it.itemId })
+        assertEquals(listOf("new"), state.shelves.first { it.shelf == MusicShelf.MORE_FROM_ARTISTS }.items.map { it.itemId })
+    }
+
+    @Test fun otherKindsHaveNoShelves() = runTest {
+        seed(item("v", "A video", 1), item("m", "A song", 2, ContentType.MUSIC))
+        heard("m", now - 100)
+        val vm = viewModel()
+        vm.uiState.first { it.items?.size == 2 }
+        assertTrue(vm.uiState.value.shelves.isEmpty())
+    }
+
+    @Test fun seeingAllOfAShelfIsKeptInTheSavedStateAndClearsWhenTheKindChanges() = runTest {
+        seed(item("v", "A video", 1), item("m", "A song", 2, ContentType.MUSIC))
+        graph.prefs.set(FeedKindPref, FeedKind.MUSIC)
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.uiState.first { it.kind == FeedKind.MUSIC && it.shelves.isNotEmpty() }
+
+        vm.openShelf(MusicShelf.NEW_RELEASES)
+
+        assertEquals(MusicShelf.NEW_RELEASES, vm.uiState.first { it.shelf != null }.shelf)
+        assertEquals(MusicShelf.NEW_RELEASES, viewModel(handle.restored()).uiState.first { it.shelf != null }.shelf)
+
+        vm.openShelf(null)
+        assertNull(vm.uiState.first { it.shelf == null }.shelf)
+
+        vm.openShelf(MusicShelf.NEW_RELEASES)
+        vm.setKind(FeedKind.AUTOMATIC)
+        assertNull(vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.shelf == null }.shelf)
     }
 
     @Test fun theStripsChannelClearsWhenThePicksChange() = runTest {

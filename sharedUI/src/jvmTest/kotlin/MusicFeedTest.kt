@@ -1,0 +1,94 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** The Feed's Music kind (docs/ui.md): shelves instead of the grid, a shelf with nothing hidden, See all narrowing to one shelf's grid. */
+@OptIn(ExperimentalTestApi::class)
+class MusicFeedTest {
+    private val now = System.currentTimeMillis()
+
+    private fun seeded(kind: FeedKind = FeedKind.MUSIC, heard: Boolean = false): TestGraph {
+        val db = testDatabase()
+        val lib = testGraph(db)
+        runBlocking {
+            db.subscriptions().upsert(Subscription("rss", "band", "Band"))
+            db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
+            db.feed().upsertAll(
+                listOf(
+                    FeedItem("rss", "album", "band", "Band", ContentType.MUSIC, "Fresh album", "u1", publishedAtMillis = now - 2000, fetchedAtMillis = now, releaseKind = ReleaseKind.ALBUM),
+                    FeedItem("rss", "track", "band", "Band", ContentType.MUSIC, "Loose track", "u2", publishedAtMillis = now - 1000, fetchedAtMillis = now, releaseKind = ReleaseKind.TRACK),
+                    FeedItem("rss", "clip", "vid", "Vid", ContentType.VIDEO, "A video clip", "u3", publishedAtMillis = now, fetchedAtMillis = now),
+                ),
+            )
+            if (heard) db.history().upsert(HistoryEntry("rss", "old", ContentType.MUSIC, "Half heard song", "u4", creatorId = "band", creatorName = "Band", lastWatchedAtMillis = now - 1000))
+            lib.prefs.set(FeedKindPref, kind)
+        }
+        return lib
+    }
+
+    @Test fun theMusicKindShowsTheShelvesThatHoldSomethingAndHidesTheEmptyOnes() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_RELEASES"))
+        onNodeWithTag("music-shelf/NEW_RELEASES").assertExists()
+        onNodeWithTag("music-shelf/CONTINUE_LISTENING").assertDoesNotExist()
+        onNodeWithTag("music-shelf/MORE_FROM_ARTISTS").assertDoesNotExist()
+        onAllNodesWithTag("music-card").assertCountEquals(2)
+    }
+
+    @Test fun aShelfAppearsOnceItHasItems() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded(heard = true)
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/CONTINUE_LISTENING"))
+        onNodeWithTag("music-shelf/NEW_RELEASES").assertExists()
+        onNodeWithTag("music-shelf/MORE_FROM_ARTISTS").assertExists()
+    }
+
+    @Test fun otherKindsKeepTheGrid() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded(FeedKind.AUTOMATIC)
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("A video clip", substring = true))
+        onNodeWithTag("music-shelf/NEW_RELEASES").assertDoesNotExist()
+    }
+
+    @Test fun tappingACardPlaysItLikeAnyFeedItem() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded()
+        val played = mutableListOf<PlayItem>()
+        setContent { TestHost(lib) { FeedScreen({ played += it }, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Fresh album", substring = true))
+        onNode(hasContentDescription("Fresh album", substring = true)).performClick()
+        assertEquals(listOf("album"), played.map { it.itemId })
+    }
+
+    @Test fun seeAllNarrowsTheBodyToAGridOfThatShelf() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded(heard = true)
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("music-see-all/CONTINUE_LISTENING"))
+        onNodeWithTag("music-see-all/CONTINUE_LISTENING").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("Half heard song", substring = true))
+        onNodeWithTag("music-shelf/NEW_RELEASES").assertDoesNotExist()
+        onNode(hasContentDescription("Fresh album", substring = true)).assertDoesNotExist()
+    }
+}
