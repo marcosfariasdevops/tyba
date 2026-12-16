@@ -8,9 +8,10 @@ import org.koin.dsl.module
 
 /**
  * The shared use cases (ADR 0002, docs/ui.md): what every destination's ViewModel builds its items' state from and handles their events with.
- * Each is a factory over the repositories, which hold the state.
+ * Each is a factory over the repositories, which hold the state, except the session's title languages.
  */
-internal val coreUiModule: Module = module {
+// why: a getter, so each graph gets its own module: Koin keeps a single's instance (TitleLanguagesUseCase) in the module's definition, and each test builds a graph
+internal val coreUiModule: Module get() = module {
     factoryOf(::ItemStatusUseCase)
     factory { ItemActions(get(), get(), get(), get(), get()) }
     factoryOf(::LinkTrustUseCase)

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AssistChip
@@ -172,7 +173,8 @@ internal fun TitleLanguageChip(ui: TitleLanguageUi, modifier: Modifier = Modifie
                 if (ui.loading) {
                     CircularProgressIndicator(Modifier.size(AssistChipDefaults.IconSize).testTag("title-language-loading"), strokeWidth = 2.dp)
                 } else {
-                    LanguageFlag(current, height = 12.dp)
+                    // why: the flag sizes by aspect ratio, which in the chip's icon slot took the whole row; 18 by 12 is its 3:2 at 12dp
+                    LanguageFlag(current, Modifier.width(18.dp), height = 12.dp)
                 }
             },
             modifier = Modifier.testTag("title-language-chip").semantics { contentDescription = description },
