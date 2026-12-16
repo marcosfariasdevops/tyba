@@ -81,6 +81,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -212,9 +213,10 @@ internal fun ScrollToTopOnReselect(route: String, state: LazyListState) = Scroll
 private fun ScrollToTopOnReselect(route: String, state: Any, toTop: suspend (animate: Boolean) -> Unit) {
     val reselected = LocalShell.current.nav.reselected
     val reduce = reduceMotion()
+    val scroll by rememberUpdatedState(toTop)
     LaunchedEffect(reselected, state, reduce) {
         // why: collectLatest drops a scroll still waiting on a list that is not drawn, so it never blocks the next reselect
-        reselected.collectLatest { if (it == route) toTop(!reduce) }
+        reselected.collectLatest { if (it == route) scroll(!reduce) }
     }
 }
 
