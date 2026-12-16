@@ -8,8 +8,11 @@ import com.sun.jna.ptr.PointerByReference
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.AesGcmVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.security.SecureRandom
 
 /** The `OSStatus` values of Security.framework this vault tells apart. */
@@ -47,15 +50,23 @@ private val USER_DECISIONS = setOf(KeychainStatus.USER_CANCELED, KeychainStatus.
 
 /**
  * The macOS vault (#808): AES-256-GCM under a key the Keychain holds as a generic password item.
- * A denied or cancelled prompt, or any other failure, throws [SecretVaultException], which the Library reads as "no store";
+ * A denied or cancelled prompt, or any other failure, throws [SecretVaultException], which SecretSettings reads as "no store";
  * a deleted item makes a new key on the next use, so what the old one sealed is "key lost".
  */
-internal fun keychainVault(keychain: Keychain = SecurityKeychain, random: (Int) -> ByteArray = ::randomBytes): SecretVault = AesGcmVault(KeychainKey(keychain, random)::key)
+internal fun keychainVault(
+    keychain: Keychain = SecurityKeychain,
+    random: (Int) -> ByteArray = ::randomBytes,
+    io: CoroutineDispatcher = Dispatchers.IO,
+): SecretVault = AesGcmVault(KeychainKey(keychain, random, io)::key)
 
 private fun randomBytes(size: Int): ByteArray = ByteArray(size).also { SecureRandom().nextBytes(it) }
 
-/** The key, kept in memory once the Keychain gave it so one prompt serves the whole run; a failure is not kept, so the next call asks again. */
-internal class KeychainKey(private val keychain: Keychain, private val random: (Int) -> ByteArray) {
+/** The key, kept in memory once the Keychain gave it so one prompt serves the whole run; a denied prompt stays denied for the run, any other failure is asked again. */
+internal class KeychainKey(
+    private val keychain: Keychain,
+    private val random: (Int) -> ByteArray,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) {
     private val lock = Mutex()
     private var cached: ByteArray? = null
     private var denied: SecretVaultException? = null
@@ -64,7 +75,7 @@ internal class KeychainKey(private val keychain: Keychain, private val random: (
         cached?.let { return it.copyOf() }
         // why: a denied or cancelled prompt is the user's answer for this run, so it is asked once, not once per secret setting
         denied?.let { throw it }
-        val key = lookup()
+        val key = withContext(io) { lookup() }
         cached = key
         key.copyOf()
     }
@@ -82,7 +93,11 @@ internal class KeychainKey(private val keychain: Keychain, private val random: (
             KeychainStatus.SUCCESS -> key
 
             // why: another process made the item between our read and add; its key wins, so both sides seal under one key
-            KeychainStatus.DUPLICATE_ITEM -> (keychain.read() as? KeychainRead.Found)?.key ?: throw unavailable("add", status)
+            KeychainStatus.DUPLICATE_ITEM -> when (val read = keychain.read()) {
+                is KeychainRead.Found -> read.key
+                is KeychainRead.Failed -> throw unavailable("read", read.status)
+                KeychainRead.NotFound, KeychainRead.NoData -> throw unavailable("add", status)
+            }
 
             else -> throw unavailable("add", status)
         }
@@ -102,11 +117,11 @@ private const val UTF8 = 0x08000100
 // why: JNA binds a method to the C function of the same name, so the names are the framework's, not camel case
 @Suppress("FunctionName")
 private interface CoreFoundation : Library {
-    fun CFStringCreateWithCString(alloc: Pointer?, value: String, encoding: Int): Pointer
-    fun CFDataCreate(alloc: Pointer?, bytes: ByteArray, length: Long): Pointer
+    fun CFStringCreateWithCString(alloc: Pointer?, value: String, encoding: Int): Pointer?
+    fun CFDataCreate(alloc: Pointer?, bytes: ByteArray, length: Long): Pointer?
     fun CFDataGetLength(data: Pointer): Long
     fun CFDataGetBytePtr(data: Pointer): Pointer
-    fun CFDictionaryCreate(alloc: Pointer?, keys: Array<Pointer>, values: Array<Pointer>, count: Long, keyCallbacks: Pointer?, valueCallbacks: Pointer?): Pointer
+    fun CFDictionaryCreate(alloc: Pointer?, keys: Array<Pointer>, values: Array<Pointer>, count: Long, keyCallbacks: Pointer?, valueCallbacks: Pointer?): Pointer?
     fun CFRelease(ref: Pointer)
 }
 
@@ -145,7 +160,7 @@ private object SecurityKeychain : Keychain {
     }
 
     override fun add(key: ByteArray): Int = withRefs { refs ->
-        val value = cf.CFDataCreate(null, key, key.size.toLong()).also { refs += it }
+        val value = made(refs, cf.CFDataCreate(null, key, key.size.toLong()))
         val attributes = baseAttributes(refs) +
             (secConstant("kSecValueData") to value) +
             (secConstant("kSecAttrAccessible") to secConstant("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly"))
@@ -158,16 +173,26 @@ private object SecurityKeychain : Keychain {
         secConstant("kSecAttrAccount") to string(refs, ACCOUNT),
     )
 
-    private fun string(refs: MutableList<Pointer>, value: String): Pointer = cf.CFStringCreateWithCString(null, value, UTF8).also { refs += it }
+    private fun string(refs: MutableList<Pointer>, value: String): Pointer = made(refs, cf.CFStringCreateWithCString(null, value, UTF8))
 
-    private fun dictionary(refs: MutableList<Pointer>, entries: Map<Pointer, Pointer>): Pointer = cf.CFDictionaryCreate(
-        null,
-        entries.keys.toTypedArray(),
-        entries.values.toTypedArray(),
-        entries.size.toLong(),
-        cfLib.getGlobalVariableAddress("kCFTypeDictionaryKeyCallBacks"),
-        cfLib.getGlobalVariableAddress("kCFTypeDictionaryValueCallBacks"),
-    ).also { refs += it }
+    private fun dictionary(refs: MutableList<Pointer>, entries: Map<Pointer, Pointer>): Pointer = made(
+        refs,
+        cf.CFDictionaryCreate(
+            null,
+            entries.keys.toTypedArray(),
+            entries.values.toTypedArray(),
+            entries.size.toLong(),
+            cfLib.getGlobalVariableAddress("kCFTypeDictionaryKeyCallBacks"),
+            cfLib.getGlobalVariableAddress("kCFTypeDictionaryValueCallBacks"),
+        ),
+    )
+
+    // why: a NULL CoreFoundation object must not be added to refs, since CFRelease(NULL) aborts
+    private fun made(refs: MutableList<Pointer>, ref: Pointer?): Pointer {
+        val created = ref ?: throw SecretVaultException("CoreFoundation returned NULL")
+        refs += created
+        return created
+    }
 
     private fun secConstant(name: String): Pointer = secLib.getGlobalVariableAddress(name).getPointer(0)
 
@@ -181,7 +206,7 @@ private object SecurityKeychain : Keychain {
         } catch (e: UnsatisfiedLinkError) {
             throw SecretVaultException("Security.framework is not available", e)
         } finally {
-            refs.forEach(cf::CFRelease)
+            refs.forEach { cf.CFRelease(it) }
         }
     }
 }
