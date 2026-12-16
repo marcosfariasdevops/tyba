@@ -461,6 +461,14 @@ public class Converters {
     // why: a kind from a newer version reads as a channel, not a crash
     @TypeConverter public fun toKind(v: String): SubscriptionKind = SubscriptionKind.entries.firstOrNull { it.name == v } ?: SubscriptionKind.CHANNEL
 
+    @TypeConverter public fun fromTextVariantKind(v: TextVariantKind): String = when (v) {
+        TextVariantKind.ITEM -> "item"
+        TextVariantKind.SERIES -> "series"
+    }
+
+    // why: a kind from a newer version reads as an item, not a crash
+    @TypeConverter public fun toTextVariantKind(v: String): TextVariantKind = if (v.equals("series", ignoreCase = true)) TextVariantKind.SERIES else TextVariantKind.ITEM
+
     @TypeConverter public fun fromTrackStatus(v: TrackStatus): String = v.name
 
     // why: a status from a newer version reads as In progress, not a crash

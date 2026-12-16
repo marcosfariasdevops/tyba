@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "2.1.0"
+public const val API_VERSION: String = "2.2.0"
 
 @Serializable
 public enum class Capability {
@@ -362,6 +362,16 @@ public data class Series(
     val languages: List<String> = emptyList(),
     val contentRating: ContentRating? = null,
     val tags: List<Tag> = emptyList(),
+    /** The title as the creator wrote it (API 2.2.0), set when [title] is a translation. */
+    val originalTitle: String? = null,
+    /** The BCP 47 tag of the series' own original title and description (API 2.2.0), independent of [languages]. */
+    val originalLanguage: String? = null,
+    /** The BCP 47 tag of [title] as sent by the source (API 2.2.0). */
+    val textLanguage: String? = null,
+    /** The description as the creator wrote it (API 2.2.0), when the source provides it. */
+    val originalDescription: String? = null,
+    /** The language tags the source can translate this series' text into (API 2.2.0), in source order. */
+    val textLanguages: List<String> = emptyList(),
 )
 
 /** A genre or tag of a source (API 1.30.0): [id] is what `tagged(tagId, cursor)` takes, [name] what the host shows. */
@@ -545,7 +555,7 @@ public data class Detail(
     val textLanguages: List<String> = emptyList(),
 )
 
-/** An item's text in the requested language (API 2.1.0), returned by `localizedText(itemId, language)`. */
+/** An item's or series' text in the requested language (API 2.1.0), returned by `localizedText(itemId, language)` or `localizedSeriesText(seriesId, language)` (API 2.2.0). */
 @Serializable
 public data class LocalizedText(
     /** The title in the requested language (API 2.1.0). */
