@@ -93,7 +93,7 @@ internal object Tables {
         Table(
             "subscriptions",
             BackupRole.Mapped(
-                setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind", "uploadGapMillis", "description", "tags"),
+                setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind", "uploadGapMillis", "family", "description", "tags"),
                 mapOf("lastRefreshMillis" to "$REFRESH; a restore keeps the local value (docs/backup.md)", "lastError" to "$REFRESH; a restore keeps the local value (docs/backup.md)"),
             ),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS),

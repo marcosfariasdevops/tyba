@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -58,5 +59,27 @@ class SubscriptionFamiliesTest {
 
         l.db.subscriptions().delete("s", "a")
         assertEquals(mapOf<FeedKind?, Int>(FeedKind.COMICS to 1), withTimeout(WAIT_MILLIS) { l.feed.subscriptionFamilies().first { FeedKind.VIDEOS !in it } })
+    }
+
+    @Test fun consumedFamiliesCountTheLastThirtyDaysAndFollowHistoryAndTheClock() = runBlocking<Unit> {
+        var now = 400 * DAY_MILLIS
+        val l = testGraph(clock = { now })
+        suspend fun watched(id: String, type: ContentType, at: Long) = l.db.history().upsert(HistoryEntry("s", id, type, id, "https://x/$id", lastWatchedAtMillis = at))
+
+        watched("comic-window", ContentType.COMIC, now - AUTOMATIC_WINDOW_MILLIS)
+        watched("comic-old", ContentType.COMIC, now - AUTOMATIC_WINDOW_MILLIS - 1)
+        watched("live", ContentType.LIVE, now - DAY_MILLIS)
+        watched("pod", ContentType.PODCAST, now - DAY_MILLIS)
+        assertEquals(mapOf(FeedKind.COMICS to 1, FeedKind.VIDEOS to 1, null to 1), l.feed.consumedFamilies().first())
+
+        watched("music", ContentType.MUSIC, now - DAY_MILLIS)
+        assertEquals(
+            mapOf(FeedKind.COMICS to 1, FeedKind.VIDEOS to 1, null to 1, FeedKind.MUSIC to 1),
+            withTimeout(WAIT_MILLIS) { l.feed.consumedFamilies().first { FeedKind.MUSIC in it } },
+        )
+
+        now += AUTOMATIC_WINDOW_MILLIS
+        watched("comic-new", ContentType.COMIC, now - 1)
+        assertEquals(mapOf<FeedKind?, Int>(FeedKind.COMICS to 1), withTimeout(WAIT_MILLIS) { l.feed.consumedFamilies().first { it.keys == setOf(FeedKind.COMICS) } })
     }
 }

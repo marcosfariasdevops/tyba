@@ -32,8 +32,14 @@ internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
 /** How many items of [type] one subscription holds in the feed, and the time of the newest, for the Automatic feed type (docs/library.md). */
 public data class SubscriptionTypeCount(val source: String, val creatorId: String, val type: ContentType, val items: Int, val newestMillis: Long)
 
+/** One subscription's newest upload time in the feed, watched or not. */
+public data class SubscriptionNewestUpload(val source: String, val creatorId: String, val newestMillis: Long)
+
 /** One known upload's publish time, for the upload cadence. */
 public data class PublishedAt(val source: String, val creatorId: String, val publishedAtMillis: Long)
+
+/** How many feed items of [type] a subscription holds, and the time of its newest one, for the subscription's family and upload gap. */
+public data class TypeCount(val type: ContentType, val items: Int, val newestMillis: Long)
 
 @Dao
 public interface FeedDao {
@@ -149,6 +155,20 @@ public interface FeedDao {
     @Query("SELECT publishedAtMillis FROM feed_items WHERE source = :source AND creatorId = :creatorId AND publishedAtMillis IS NOT NULL")
     public suspend fun publishedTimesOf(source: String, creatorId: String): List<Long>
 
+    /** The count per content type of one subscription's feed items with the time of each type's newest item. */
+    @Query(
+        "SELECT type, COUNT(*) AS items, MAX(COALESCE(publishedAtMillis, fetchedAtMillis)) AS newestMillis " +
+            "FROM feed_items WHERE source = :source AND creatorId = :creatorId GROUP BY type",
+    )
+    public suspend fun typeCountsOf(source: String, creatorId: String): List<TypeCount>
+
+    /** Each subscription's item count per content type with the time of its newest item, like [observeTypeCounts] as a one-shot read. */
+    @Query(
+        "SELECT source, creatorId, type, COUNT(*) AS items, MAX(COALESCE(publishedAtMillis, fetchedAtMillis)) AS newestMillis " +
+            "FROM feed_items GROUP BY source, creatorId, type",
+    )
+    public suspend fun typeCounts(): List<SubscriptionTypeCount>
+
     @Query("DELETE FROM feed_items WHERE fetchedAtMillis < :before")
     public suspend fun deleteFetchedBefore(before: Long)
 
@@ -181,6 +201,14 @@ public interface FeedDao {
         showLives: Boolean,
         showMembersOnly: Boolean,
     ): Flow<List<FeedItem>>
+
+    /** Each subscription's newest upload time, seen or not, among [members]; subscriptions with no feed items have no row. */
+    @Query(
+        "SELECT source, creatorId, MAX(COALESCE(publishedAtMillis, fetchedAtMillis)) AS newestMillis FROM feed_items " +
+            "WHERE source IN (:sources) AND creatorId IN (:creators) AND (source || char(31) || creatorId) IN (:members) " +
+            "GROUP BY source, creatorId",
+    )
+    public fun observeNewestUploads(members: List<String>, sources: List<String>, creators: List<String>): Flow<List<SubscriptionNewestUpload>>
 
     @Query("SELECT * FROM feed_items")
     public suspend fun list(): List<FeedItem>
