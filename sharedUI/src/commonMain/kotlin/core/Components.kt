@@ -136,6 +136,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_has_rule
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_kept_notice
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -200,21 +201,20 @@ internal class Shell(val nav: Navigator, val suite: NavigationSuiteType, val win
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
 
 @Composable
-internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
-    val reselected = LocalShell.current.nav.reselected
-    val reduce = reduceMotion()
-    LaunchedEffect(reselected, state, reduce) {
-        reselected.collect { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
-    }
-}
+internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) = ScrollToTopOnReselect(route, state) { animate -> if (animate) state.animateScrollToItem(0) else state.scrollToItem(0) }
 
 /** [ScrollToTopOnReselect] for a list that is a column, such as the Music feed's shelves. */
 @Composable
-internal fun ScrollToTopOnReselect(route: String, state: LazyListState) {
+internal fun ScrollToTopOnReselect(route: String, state: LazyListState) = ScrollToTopOnReselect(route, state) { animate -> if (animate) state.animateScrollToItem(0) else state.scrollToItem(0) }
+
+// why: [state] is only the effect's key, so a new list restarts the collector; [toTop] does the typed scroll
+@Composable
+private fun ScrollToTopOnReselect(route: String, state: Any, toTop: suspend (animate: Boolean) -> Unit) {
     val reselected = LocalShell.current.nav.reselected
     val reduce = reduceMotion()
     LaunchedEffect(reselected, state, reduce) {
-        reselected.collect { if (it == route) if (reduce) state.scrollToItem(0) else state.animateScrollToItem(0) }
+        // why: collectLatest drops a scroll still waiting on a list that is not drawn, so it never blocks the next reselect
+        reselected.collectLatest { if (it == route) toTop(!reduce) }
     }
 }
 
