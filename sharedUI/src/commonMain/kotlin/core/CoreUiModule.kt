@@ -1,9 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module
@@ -23,9 +21,5 @@ internal val coreUiModule: Module = module {
     factoryOf(::TitlesChangesUseCase)
     factoryOf(::SearchKeysUseCase)
     // why: one instance keeps the session's title language picks across detail pages (ADR 0025); nothing persists them
-    single<LocalizedTextFetcher> {
-        val calls = get<SourceCalls>()
-        LocalizedTextFetcher { source, itemId, language -> calls.localizedText(source, itemId, language) }
-    }
-    single { TitleLanguagesUseCase(get<LocalizedTextFetcher>(), get<TextVariantDao>(), get<PrefStore>()) }
+    single { TitleLanguagesUseCase(get<SourceCalls>()) }
 }

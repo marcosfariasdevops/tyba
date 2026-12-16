@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AutoloadUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -126,10 +127,13 @@ internal class PlayerViewModel(
     private val itemActions: ItemActions,
     linkTrust: LinkTrustUseCase,
     private val autoload: AutoloadUseCase,
-    val titleLanguages: TitleLanguagesUseCase,
+    titleLanguagesUseCase: TitleLanguagesUseCase,
 ) : ViewModel() {
     /** The stored languages the user reads, raw (comma-separated); screens resolve them against the app language. */
     val keptLanguages: StateFlow<String> = prefs.prefState(KeptLanguagesPref)
+
+    /** The details chip's title language state and events, over the session use case. */
+    val titleLanguages: TitleLanguageActions = TitleLanguageActions(titleLanguagesUseCase, viewModelScope)
 
     /** What the menus of the player's items do. */
     val menu: ItemMenuEvents = itemActions.menuEvents()

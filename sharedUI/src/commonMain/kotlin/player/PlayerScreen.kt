@@ -173,8 +173,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
@@ -1129,7 +1129,7 @@ internal fun VideoDetails(
     onStopChapters: () -> Unit,
     page: ScrollState,
     modifier: Modifier = Modifier,
-    titleLanguages: TitleLanguagesUseCase? = null,
+    titleLanguages: TitleLanguageActions? = null,
     kept: List<String> = emptyList(),
 ) {
     val subs = channel.subscriptions.orEmpty()
