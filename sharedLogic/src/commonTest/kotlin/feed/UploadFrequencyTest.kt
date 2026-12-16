@@ -15,8 +15,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class UploadFrequencyTest {
-    private fun uploads(creator: String, gap: Long, n: Int = 4, type: ContentType = ContentType.VIDEO) =
-        (0 until n).map { FeedItem("a", "$creator-$it", creator, creator, type, "t", "https://x/$creator/$it", publishedAtMillis = 1 + it * gap) }
+    private fun uploads(creator: String, gap: Long, n: Int = 4, type: ContentType = ContentType.VIDEO) = (0 until n).map { FeedItem("a", "$creator-$it", creator, creator, type, "t", "https://x/$creator/$it", publishedAtMillis = 1 + it * gap) }
 
     @Test fun bucketsFollowTheGap() {
         assertEquals(UploadFrequency.DAILY, uploadFrequency(DAY_MILLIS))

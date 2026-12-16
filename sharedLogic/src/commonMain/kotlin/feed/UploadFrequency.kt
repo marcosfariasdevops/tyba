@@ -23,6 +23,7 @@ internal const val MUSIC_RARE_AFTER_MILLIS: Long = 120 * DAY_MILLIS
 // why: null family is a row from before the column was filled (or a subscription without items): it keeps the videos thresholds until the next round
 private fun rareAfterMillis(family: ContentType?, kind: SubscriptionKind): Long = when {
     family?.feedKind() == FeedKind.MUSIC -> MUSIC_RARE_AFTER_MILLIS
+
     family == null || family.feedKind() == FeedKind.VIDEOS ->
         if (kind == SubscriptionKind.SERIES) OTHER_RARE_AFTER_MILLIS else VIDEO_RARE_AFTER_MILLIS
 
@@ -42,11 +43,16 @@ public fun uploadFrequency(gapMillis: Long?, family: ContentType? = null, kind: 
     val videos = family == null || family.feedKind() == FeedKind.VIDEOS
     return when {
         gapMillis <= DAILY_MAX_GAP_MILLIS -> UploadFrequency.DAILY
+
         gapMillis <= FEW_PER_WEEK_MAX_GAP_MILLIS -> UploadFrequency.FEW_PER_WEEK
+
         gapMillis <= WEEKLY_MAX_GAP_MILLIS -> UploadFrequency.WEEKLY
+
         // why: a video channel has no biweekly or monthly bucket, so its Weekly covers the whole gap below the 14-day rare threshold
         videos && kind != SubscriptionKind.SERIES -> UploadFrequency.WEEKLY
+
         gapMillis <= BIWEEKLY_MAX_GAP_MILLIS -> UploadFrequency.BIWEEKLY
+
         else -> UploadFrequency.MONTHLY
     }
 }
@@ -58,11 +64,9 @@ internal const val PAUSED_GAP_MULTIPLE: Long = 3
 /**
  * The content type most of the subscription's feed items have; ties go to the type of its newest item. Null when it has no feed items.
  */
-internal fun dominantType(rows: List<TypeCount>): ContentType? =
-    rows.maxWithOrNull(compareBy<TypeCount> { it.items }.thenBy { it.newestMillis })?.type
+internal fun dominantType(rows: List<TypeCount>): ContentType? = rows.maxWithOrNull(compareBy<TypeCount> { it.items }.thenBy { it.newestMillis })?.type
 
-internal fun dominantSubscriptionType(rows: List<SubscriptionTypeCount>): ContentType? =
-    rows.maxWithOrNull(compareBy<SubscriptionTypeCount> { it.items }.thenBy { it.newestMillis })?.type
+internal fun dominantSubscriptionType(rows: List<SubscriptionTypeCount>): ContentType? = rows.maxWithOrNull(compareBy<SubscriptionTypeCount> { it.items }.thenBy { it.newestMillis })?.type
 
 /**
  * The published times a median upload gap is computed from: for music, one per UTC calendar day (its start), since an album's tracks
@@ -83,8 +87,7 @@ internal fun Subscription.familyType(): ContentType? = contentTypeOf(family)
  * Whether a subscription with median upload [gapMillis] whose newest upload was at [newestMillis] is paused: it has stopped posting for
  * more than three of its usual gaps ([nowMillis]). A missing or non-positive gap or newest time never counts as paused.
  */
-public fun isPaused(gapMillis: Long?, newestMillis: Long?, nowMillis: Long): Boolean =
-    gapMillis != null && gapMillis > 0 && newestMillis != null && nowMillis - newestMillis > PAUSED_GAP_MULTIPLE * gapMillis
+public fun isPaused(gapMillis: Long?, newestMillis: Long?, nowMillis: Long): Boolean = gapMillis != null && gapMillis > 0 && newestMillis != null && nowMillis - newestMillis > PAUSED_GAP_MULTIPLE * gapMillis
 
 /** The content type named [name] in [Subscription.family][io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription.family]; null when absent or unknown. */
 internal fun contentTypeOf(name: String?): ContentType? = name?.let { n -> ContentType.entries.firstOrNull { it.name == n } }
