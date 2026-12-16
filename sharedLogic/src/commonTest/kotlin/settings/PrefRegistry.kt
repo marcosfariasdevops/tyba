@@ -135,6 +135,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelWindscribePortPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
@@ -244,7 +245,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref, DohTrustedUrlPref, DohActivePref, TunnelOnPref, TunnelServersPref, TunnelCurrentPref,
         TunnelSourcePref, TunnelProviderPref, TunnelRelaysPref, TunnelFilterPref, TunnelFreeOnlyPref, TunnelProviderCurrentPref, TunnelRotateVideoPref,
-        TunnelRotateMinutesPref, TunnelRotateStartPref,
+        TunnelRotateMinutesPref, TunnelRotateStartPref, TunnelWindscribePortPref,
         AudioLanguagePref, CaptionsLanguagePref, SpeedPref, VolumeBoostPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SubtitleScalePref, SubtitleBackgroundAlphaPref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, KeptLanguagesPref, OtherLanguagesPref, sourceTitlesLanguagePref(SAMPLE_ID), titlesStaleBeforePref(SAMPLE_ID), titlesSeenLanguagePref(SAMPLE_ID), ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref, SfwModePref, SfwStylePref,
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref,
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),

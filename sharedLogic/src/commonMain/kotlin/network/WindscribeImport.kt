@@ -3,6 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 /** The resolver inside a Windscribe tunnel, used when the generated config names none. */
 public const val WINDSCRIBE_DNS: String = "10.255.255.1"
 
+/** The UDP ports every Windscribe WireGuard server listens on, in the order the tunnel tries them (#1177). */
+public val WINDSCRIBE_PORTS: List<Int> = listOf(443, 80, 53, 123, 1194, 65142)
+
+/** The ports to try for a Windscribe server: [first], then the other [WINDSCRIBE_PORTS] in their order. */
+public fun windscribePorts(first: Int): List<Int> = listOf(first) + (WINDSCRIBE_PORTS - first)
+
+/** The port to try first: [remembered], the one that answered last (0 for none), else the generated config's. */
+public fun WindscribeAccount.firstPort(remembered: Int): Int = remembered.takeIf { it > 0 } ?: port
+
 /** The result of reading a Windscribe generator config. */
 public sealed interface WindscribeImport {
     /** A usable account. */

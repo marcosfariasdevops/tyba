@@ -69,6 +69,7 @@
     <string name="net_tunnel_provider_mullvad">Mullvad · %1$s</string>
     <string name="net_tunnel_provider_windscribe">Windscribe</string>
     <string name="net_tunnel_provider_servers">%1$d 个服务器</string>
+    <string name="net_tunnel_provider_servers_port">%1$d 个服务器 · 端口 %2$d</string>
     <string name="net_tunnel_provider_remove">移除账户</string>
     <string name="net_tunnel_provider_remove_text">应用将忘记该账户、其密钥和其服务器。</string>
     <string name="net_tunnel_provider_remove_mullvad_text">此设备也会从你的 Mullvad 账户中移除。</string>

@@ -24,7 +24,7 @@ class TunnelControlProviderTest {
     private val de1 = ProviderServer("de-1", "de", "Germany", "Berlin", key, "2.2.2.1")
     private val relays = ProviderRelays(Long.MAX_VALUE / 2, listOf(ca1, ca2, de1))
 
-    private suspend fun lib(tunnel: FakeTunnel, files: Boolean = false): TestGraph {
+    private suspend fun lib(tunnel: FakeTunnel, files: Boolean = false, account: ProviderAccount = this.account): TestGraph {
         val http = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) })
         val lib = TestGraph(testDatabase(), http = http, tunnel = tunnel)
         lib.prefs.set(TunnelProviderPref, account)
@@ -121,5 +121,73 @@ class TunnelControlProviderTest {
         lib.prefs.set(TunnelOnPref, true)
         lib.tunnelControl.removeServer("a")
         assertTrue(lib.prefs.prefValue(TunnelOnPref))
+    }
+
+    @Test fun `a Windscribe server with no answer on its port is tried on the other ports and the port that answered is kept`() = runBlocking {
+        val tunnel = FakeTunnel().apply { noAnswerPorts = setOf(443, 80) }
+        val lib = lib(tunnel, account = account.copy(port = 443))
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it == TunnelState.Up("ca-1") }
+        assertEquals(listOf(443, 80, 53), tunnel.configs.map { it.peer.endpointPort })
+        assertEquals(53, lib.prefs.prefValue(TunnelWindscribePortPref))
+        assertEquals(TunnelRoute(1080, "tyba", "pw"), lib.tunnelControl.route.value)
+    }
+
+    @Test fun `the port that answered last is tried first, on the next server too`() = runBlocking {
+        val tunnel = FakeTunnel()
+        val lib = lib(tunnel, account = account.copy(port = 443))
+        lib.prefs.set(TunnelWindscribePortPref, 1194)
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it == TunnelState.Up("ca-1") }
+        lib.tunnelControl.switchAfterBlock()
+        assertEquals(TunnelState.Up("ca-2"), lib.tunnelControl.state.value)
+        assertEquals(listOf(1194, 1194), tunnel.configs.map { it.peer.endpointPort })
+        assertEquals(1194, lib.prefs.prefValue(TunnelWindscribePortPref))
+    }
+
+    @Test fun `a port that answered at once leaves the remembered port alone`() = runBlocking {
+        val tunnel = FakeTunnel()
+        val lib = lib(tunnel, account = account.copy(port = 443))
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it == TunnelState.Up("ca-1") }
+        assertEquals(listOf(443), tunnel.configs.map { it.peer.endpointPort })
+        assertEquals(0, lib.prefs.prefValue(TunnelWindscribePortPref))
+    }
+
+    @Test fun `a Windscribe server with no answer on any port fails after trying each port once`() = runBlocking {
+        val tunnel = FakeTunnel().apply { noAnswerPorts = WINDSCRIBE_PORTS.toSet() }
+        val lib = lib(tunnel, account = account.copy(port = 80))
+        lib.prefs.set(TunnelOnPref, true)
+        val failed = assertIs<TunnelState.Failed>(lib.tunnelControl.reach { it is TunnelState.Failed })
+        assertEquals("ca-1", failed.server)
+        assertEquals(listOf(80, 443, 53, 123, 1194, 65142), tunnel.configs.map { it.peer.endpointPort })
+        assertTrue(WINDSCRIBE_PORTS.all { it.toString() in failed.message }, failed.message)
+        assertEquals(0, lib.prefs.prefValue(TunnelWindscribePortPref))
+        assertEquals(TunnelRoute(null), lib.tunnelControl.route.value)
+    }
+
+    @Test fun `a failure other than no answer does not try the other ports`() = runBlocking {
+        val tunnel = FakeTunnel().apply { failNext = true }
+        val lib = lib(tunnel, account = account.copy(port = 443))
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it is TunnelState.Failed }
+        assertEquals(listOf(443), tunnel.configs.map { it.peer.endpointPort })
+    }
+
+    @Test fun `an imported file keeps its port`() = runBlocking {
+        val tunnel = FakeTunnel().apply { noAnswerPorts = setOf(443) }
+        val lib = lib(tunnel, files = true)
+        lib.tunnelControl.importServer("a.conf", "[Interface]\nPrivateKey = $key\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = $key\nEndpoint = a.example:443\n")
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it is TunnelState.Failed }
+        assertEquals(listOf(443), tunnel.configs.map { it.peer.endpointPort })
+    }
+
+    @Test fun `a Mullvad relay keeps its port`() = runBlocking {
+        val tunnel = FakeTunnel().apply { noAnswerPorts = setOf(MULLVAD_PORT) }
+        val lib = lib(tunnel, account = MullvadAccount("1234567890123456", "id", "happy seal", key, "10.64.0.2/32"))
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it is TunnelState.Failed }
+        assertEquals(listOf(MULLVAD_PORT), tunnel.configs.map { it.peer.endpointPort })
     }
 }

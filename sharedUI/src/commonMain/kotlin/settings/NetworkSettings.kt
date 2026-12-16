@@ -75,8 +75,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelWindscribePortPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.countries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.firstPort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.looksLikeWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.matching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.normalizeMullvadAccount
@@ -161,6 +163,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_rem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove_mullvad_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_servers
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_servers_port
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_windscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_qr_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_remove
@@ -255,6 +258,7 @@ internal fun WireGuardRows(model: SettingsModel) {
     val relays = rememberPref(model.prefs, TunnelRelaysPref).value
     val filter = rememberPref(model.prefs, TunnelFilterPref).value
     val freeOnly = rememberPref(model.prefs, TunnelFreeOnlyPref).value
+    val windscribePort = rememberPref(model.prefs, TunnelWindscribePortPref).value
     val state = model.tunnelState.collectAsStateWithLifecycle().value
     // why: a failed import stays on screen until the next one, so the user can read why the file was refused
     var invalid by remember { mutableStateOf<List<Pair<String, ConfigProblem>>>(emptyList()) }
@@ -354,7 +358,12 @@ internal fun WireGuardRows(model: SettingsModel) {
                 is MullvadAccount -> stringResource(Res.string.net_tunnel_provider_mullvad, account.deviceName)
                 else -> stringResource(Res.string.net_tunnel_provider_windscribe)
             }
-            SettingRow(Setting.netTunnelProvider, stringResource(Res.string.net_tunnel_provider_servers, relays.servers.size), title = title) {
+            // why: the port that answered can differ from the generated config's (#1177), so the row says which one the tunnel uses
+            val subtitle = when (account) {
+                is WindscribeAccount -> stringResource(Res.string.net_tunnel_provider_servers_port, relays.servers.size, account.firstPort(windscribePort))
+                else -> stringResource(Res.string.net_tunnel_provider_servers, relays.servers.size)
+            }
+            SettingRow(Setting.netTunnelProvider, subtitle, title = title) {
                 IconAction(Icons.Default.Delete, stringResource(Res.string.net_tunnel_provider_remove), { confirmRemove = true }, Modifier.testTag("tunnel-provider-remove"))
             }
             if (removeFailed) SettingNote(stringResource(Res.string.net_tunnel_provider_remove_failed), MaterialTheme.colorScheme.error)
