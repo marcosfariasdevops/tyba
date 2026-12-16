@@ -6,6 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
@@ -126,6 +128,40 @@ class FeedViewModelTest {
         vm.select(picks)
         assertEquals(listOf("A podcast"), vm.uiState.first { it.items?.size == 1 }.items.orEmpty().map { it.title })
         assertEquals(picks, viewModel(handle.restored()).uiState.value.selection)
+    }
+
+    @Test fun videosStoresTheKindAndShowsVideoAndLiveWhileKeepingTheSavedTypes() = runTest {
+        seed(item("a", "A video", 1), item("b", "A live", 2, ContentType.LIVE), item("c", "A podcast", 3, ContentType.PODCAST))
+        val handle = SavedStateHandle(mapOf("types" to arrayListOf("PODCAST")))
+        val vm = viewModel(handle)
+        vm.uiState.first { FeedKind.VIDEOS in it.kinds }
+
+        vm.setKind(FeedKind.VIDEOS)
+
+        val videos = vm.uiState.first { it.kind == FeedKind.VIDEOS && it.items?.size == 2 }
+        assertEquals(listOf(ContentType.LIVE, ContentType.VIDEO), videos.items.orEmpty().map { it.type })
+        assertEquals(FeedKind.VIDEOS, graph.prefs.pref(FeedKindPref).first())
+        assertEquals(listOf("PODCAST"), handle.get<List<String>>("types"))
+        assertEquals(setOf(ContentType.PODCAST), videos.selection.types)
+
+        vm.setKind(FeedKind.AUTOMATIC)
+
+        val automatic = vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.items?.singleOrNull()?.type == ContentType.PODCAST }
+        assertEquals(setOf(ContentType.PODCAST), automatic.selection.types)
+        assertEquals(FeedKind.AUTOMATIC, graph.prefs.pref(FeedKindPref).first())
+    }
+
+    @Test fun anUnavailableSavedKindFallsBackWithoutChangingThePref() = runTest {
+        seed(item("a", "A video", 1), item("b", "A comic", 2, ContentType.COMIC))
+        graph.prefs.set(FeedKindPref, FeedKind.VIDEOS)
+        val vm = viewModel()
+        vm.uiState.first { it.kind == FeedKind.VIDEOS && it.items?.singleOrNull()?.type == ContentType.VIDEO }
+
+        db.feed().deleteFetchedBefore(2)
+
+        val fallback = vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.items?.singleOrNull()?.type == ContentType.COMIC }
+        assertTrue(fallback.kinds.isEmpty())
+        assertEquals(FeedKind.VIDEOS, graph.prefs.pref(FeedKindPref).first())
     }
 
     @Test fun theStripsChannelClearsWhenThePicksChange() = runTest {

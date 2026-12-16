@@ -1,13 +1,20 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
@@ -53,6 +60,23 @@ class FeedChipsTest {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         onNodeWithTag("feed-hide-watched").performClick()
+    }
+
+    @Test fun videosReplacesTheTypeChips() = runDesktopComposeUiTest(1300, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        val group = hasContentDescription("Feed type") and SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+        waitUntilAtLeastOneExists(group)
+        waitUntilAtLeastOneExists(hasText("Podcast"))
+        onNodeWithContentDescription("Automatic").assertIsSelected()
+        onNodeWithContentDescription("Dynamic").assertExists()
+        val videos = hasContentDescription("Videos") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        onNode(videos).performClick()
+
+        waitUntilAtLeastOneExists(videos and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        onNodeWithText("Podcast").assertDoesNotExist()
+        onNodeWithTag("feed-source-chip").assertExists()
+        onNodeWithTag("feed-hide-watched").assertExists()
     }
 
     @Test fun refreshAllIsInTheBarsOverflowMenu() = runDesktopComposeUiTest(1300, 900) {
