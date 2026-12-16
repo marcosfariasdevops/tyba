@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.secrets
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import java.util.Base64
 import kotlin.test.Test
@@ -40,7 +40,7 @@ private val AAD = "device.net.proxy.password".encodeToByteArray()
 class LinuxSecretVaultTest {
     @Test fun theFirstSealMakesTheKeyAndStoresItOnce() = runTest {
         val keyring = InMemoryKeyring()
-        val vault = keyringVault(keyring, Dispatchers.Unconfined)
+        val vault = keyringVault(keyring, UnconfinedTestDispatcher(testScheduler))
         val sealed = vault.seal("hunter2".encodeToByteArray(), AAD)
         vault.seal("other".encodeToByteArray(), AAD)
         assertEquals(1, keyring.stores)
@@ -51,17 +51,17 @@ class LinuxSecretVaultTest {
 
     @Test fun anotherRunOpensWithTheStoredKey() = runTest {
         val keyring = InMemoryKeyring()
-        val sealed = keyringVault(keyring, Dispatchers.Unconfined).seal("hunter2".encodeToByteArray(), AAD)
-        val next = keyringVault(keyring, Dispatchers.Unconfined)
+        val sealed = keyringVault(keyring, UnconfinedTestDispatcher(testScheduler)).seal("hunter2".encodeToByteArray(), AAD)
+        val next = keyringVault(keyring, UnconfinedTestDispatcher(testScheduler))
         assertContentEquals("hunter2".encodeToByteArray(), next.open(sealed, AAD))
         assertEquals(1, keyring.stores, "the stored key is reused, not replaced")
     }
 
     @Test fun aLockedKeyIsNeverOverwrittenAndPromptsOnce() = runTest {
         val first = InMemoryKeyring()
-        val sealed = keyringVault(first, Dispatchers.Unconfined).seal("hunter2".encodeToByteArray(), AAD)
+        val sealed = keyringVault(first, UnconfinedTestDispatcher(testScheduler)).seal("hunter2".encodeToByteArray(), AAD)
         val keyring = InMemoryKeyring(first.item).apply { locked = true }
-        val vault = keyringVault(keyring, Dispatchers.Unconfined)
+        val vault = keyringVault(keyring, UnconfinedTestDispatcher(testScheduler))
         assertFailsWith<SecretVaultException> { vault.open(sealed, AAD) }
         assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
         assertEquals(0, keyring.stores)
@@ -71,20 +71,20 @@ class LinuxSecretVaultTest {
 
     @Test fun aStoreThatFailsIsNotAskedAgainThisRun() = runTest {
         val keyring = InMemoryKeyring().apply { failing = true }
-        val vault = keyringVault(keyring, Dispatchers.Unconfined)
+        val vault = keyringVault(keyring, UnconfinedTestDispatcher(testScheduler))
         assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
         keyring.failing = false
         assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
         assertEquals(1, keyring.lookups, "a failed store (a dismissed prompt, a service that does not start) is not asked again this run")
-        val next = keyringVault(keyring, Dispatchers.Unconfined)
+        val next = keyringVault(keyring, UnconfinedTestDispatcher(testScheduler))
         val sealed = next.seal("x".encodeToByteArray(), AAD)
         assertContentEquals("x".encodeToByteArray(), next.open(sealed, AAD))
     }
 
     @Test fun anItemThatIsNotAKeyFails() = runTest {
-        val vault = keyringVault(InMemoryKeyring("not a key"), Dispatchers.Unconfined)
+        val vault = keyringVault(InMemoryKeyring("not a key"), UnconfinedTestDispatcher(testScheduler))
         assertFailsWith<SecretVaultException> { vault.seal("x".encodeToByteArray(), AAD) }
-        val short = keyringVault(InMemoryKeyring(Base64.getEncoder().encodeToString(ByteArray(16))), Dispatchers.Unconfined)
+        val short = keyringVault(InMemoryKeyring(Base64.getEncoder().encodeToString(ByteArray(16))), UnconfinedTestDispatcher(testScheduler))
         assertFailsWith<SecretVaultException> { short.seal("x".encodeToByteArray(), AAD) }
     }
 
