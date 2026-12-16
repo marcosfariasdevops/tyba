@@ -15,11 +15,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelfContent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.comicWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.musicShelves
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredKinds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.resolveAutomatic
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.shown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
@@ -130,6 +134,10 @@ internal data class FeedUiState(
     val kind: FeedKind = FeedKind.AUTOMATIC,
     /** What Automatic resolves to from the subscriptions; [FeedKind.DYNAMIC] while none leads. */
     val resolved: FeedKind = FeedKind.DYNAMIC,
+    /** The shelves of the Music feed (the effective kind is Music), those that hold something; empty under every other kind. */
+    val shelves: List<MusicShelfContent> = emptyList(),
+    /** The shelf See all narrowed the Music feed to, or null for the shelves. */
+    val shelf: MusicShelf? = null,
     /** The Comics feed's cards (docs/ui.md): the followed works with new chapters among [items], newest update first; empty outside the Comics kind. */
     val works: List<ComicWork> = emptyList(),
     /** The Comics feed's own grid or list, apart from [density]. */
@@ -155,6 +163,7 @@ internal class FeedViewModel(
     groups: GroupRepository,
     subscriptions: SubscriptionRepository,
     mediaLinks: MediaLinkRepository,
+    history: HistoryRepository,
     private val prefs: PrefStore,
     private val archive: ArchiveOffer,
     private val refresher: FeedRefresher,
@@ -175,6 +184,7 @@ internal class FeedViewModel(
     private val selection = MutableStateFlow(readSelection())
     private val channel = MutableStateFlow(handle.get<String>(CHANNEL))
     private val inspecting = MutableStateFlow(handle.get<String>(INSPECT))
+    private val shelf = MutableStateFlow(handle.get<String>(SHELF)?.let { n -> MusicShelf.entries.firstOrNull { it.name == n } })
     private val offered = MutableStateFlow<ScopeChoices?>(null)
 
     // why: the pager lives as long as this ViewModel, so a return to the Feed shows its last page in the first frame (#433); after process death the saved limit makes the new one
@@ -210,10 +220,18 @@ internal class FeedViewModel(
 
     private val hidden = prefs.prefState(HideWatchedPref)
 
-    private val listPart = combine(pager.items, pager.end, pager.more, feedKinds) { items, end, more, kinds ->
+    // why: the history is read only while the Music feed shows (picked, or Automatic resolved to it), so the other kinds pay nothing for the shelves
+    private val heard = feedKinds.map { it.effective == FeedKind.MUSIC }.distinctUntilChanged().flatMapLatest { music -> if (music) history.entries() else flowOf(emptyList()) }
+
+    // why: the shelves are picked from the page the Feed's own query reads, so the scope's picks, hide watched, the content gate and the distraction filters apply as they do to the grid
+    private val shelves = combine(pager.items, heard, feedKinds) { items, played, kinds ->
+        if (kinds.effective == FeedKind.MUSIC && items != null) musicShelves(items, played, clock()) else emptyList()
+    }
+
+    private val listPart = combine(pager.items, pager.end, pager.more, feedKinds, shelves) { items, end, more, kinds, shelves ->
         // why: saved with each page so a restored process asks for as many items as were shown
         handle[LIMIT] = pager.limit
-        ListPart(items, end, more, pager.limit, kinds.kinds, kinds.kind, kinds.resolved)
+        ListPart(items, end, more, pager.limit, kinds.kinds, kinds.kind, kinds.resolved, shelves)
     }
 
     private val sourcePart = combine(groups.grouped(), groups.scopeChoices().onEach(::offer), selection) { grouped, choices, picked ->
@@ -231,7 +249,7 @@ internal class FeedViewModel(
 
     private val comicsDensity = layout.density(LayoutScreen.FEED_COMICS)
 
-    private val viewPart = combine(channel, inspecting, categories, comicsDensity) { c, i, cats, comics -> ViewPart(c, i, cats, comics) }
+    private val viewPart = combine(channel, inspecting, categories, shelf, comicsDensity) { c, i, cats, s, comics -> ViewPart(c, i, cats, s, comics) }
 
     private val shownPart = combine(density, gate.sfw(), mediaLinks.matchIndex(), status.statuses(), installedSources.sources()) { d, sfw, matches, statuses, sources ->
         ShownPart(d, sfw, matches, statuses, sources)
@@ -240,7 +258,7 @@ internal class FeedViewModel(
     val uiState: StateFlow<FeedUiState> = combine(listPart, sourcePart, flagsPart, viewPart, shownPart) { l, s, f, v, shown ->
         FeedUiState(
             l.items, l.end, l.more, l.limit, s.subscriptions, s.installed, s.selection, s.choices, f.hideWatched, f.archiveOffer, f.running, f.imports, v.channel,
-            inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources, l.kinds, l.kind, l.resolved,
+            inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources, l.kinds, l.kind, l.resolved, l.shelves, v.shelf,
             worksOf(l, s, shown.statuses), v.comicsDensity,
         )
     }.stateIn(
@@ -310,9 +328,16 @@ internal class FeedViewModel(
 
     /** Takes the kind the switcher picked: it lasts until the app closes, and is stored as the last used kind; the list refilters once it reaches the state. */
     fun setKind(kind: FeedKind) {
+        openShelf(null)
         picked.value = kind
         handle[KIND] = kind.name
         viewModelScope.launch { prefs.set(FeedKindPref, kind) }
+    }
+
+    /** Narrows the Music feed to the grid of [target] (See all), or back to the shelves for null. */
+    fun openShelf(target: MusicShelf?) {
+        shelf.value = target
+        handle[SHELF] = target?.name
     }
 
     /** Turns SFW mode on or off, from the top bar's switch or the gate's empty state. */
@@ -414,7 +439,7 @@ internal class FeedViewModel(
 
     private fun startKind(stored: FeedKind, start: FeedStart, pick: FeedKind?): FeedKind = pick ?: start.kind ?: stored
 
-    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind)
+    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val shelves: List<MusicShelfContent>)
 
     private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind) {
         val effective: FeedKind get() = kind.shown(resolved)
@@ -422,7 +447,7 @@ internal class FeedViewModel(
 
     private class SourcePart(val subscriptions: List<Subscription>, val installed: List<InstalledExtension>, val choices: ScopeChoices, val selection: FeedFilter, val grouped: GroupedSubscriptions)
 
-    private class ViewPart(val channel: String?, val inspecting: String?, val categoriesOf: Map<SubKey, Set<String>>, val comicsDensity: FeedDensity)
+    private class ViewPart(val channel: String?, val inspecting: String?, val categoriesOf: Map<SubKey, Set<String>>, val shelf: MusicShelf?, val comicsDensity: FeedDensity)
 
     private class ShownPart(val density: FeedDensity, val sfw: SfwToggle, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources)
 
@@ -437,6 +462,7 @@ internal class FeedViewModel(
         const val FREQUENCIES = "frequencies"
         const val CHANNEL = "channel"
         const val INSPECT = "inspect"
+        const val SHELF = "shelf"
         const val LIMIT = "limit"
         const val KIND = "kind"
         const val GROUP_KEY = "g:"
