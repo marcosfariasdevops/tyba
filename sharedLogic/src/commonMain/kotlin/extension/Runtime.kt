@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
+import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
@@ -90,6 +91,7 @@ private val PRELUDE = """
   Object.defineProperties(globalThis, {
     http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants }, settings: { value: settings },
     contentLanguage: { value: String(h.contentLanguage()) },
+    keptLanguages: { value: Object.freeze(JSON.parse(h.keptLanguages())) },
     // why: a refresh runs every followed series of a source through one runtime, so the list has to be read per call
     readingLanguages: { get: () => Object.freeze(JSON.parse(h.readingLanguages())) },
     contentRatings: { value: Object.freeze(JSON.parse(h.contentRatings())) },
@@ -276,6 +278,12 @@ public class ExtensionRuntime private constructor(
 
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
+
+    /** Whether the bundle has `localizedText` (API 2.1.0). */
+    public suspend fun hasLocalizedText(): Boolean = implements("localizedText")
+
+    /** The item's text in [language] (API 2.1.0), or null when the bundle offers no such translation or no `localizedText`. */
+    public suspend fun localizedText(itemId: String, language: String): LocalizedText? = if (hasLocalizedText()) call<LocalizedText?>("localizedText", JsonPrimitive(itemId), JsonPrimitive(language)) else null
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
     public suspend fun segments(source: String, itemId: String, url: String): List<Segment> = call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
 
@@ -351,6 +359,7 @@ public class ExtensionRuntime private constructor(
             webViewSession: WebViewSessionStore? = null,
             webViewStorageDir: Path? = null,
             clock: () -> Long = System::currentTimeMillis,
+            keptLanguages: List<String> = emptyList(),
         ): ExtensionRuntime {
             val sources = ext.manifest.sources
             val source = when {
@@ -374,7 +383,7 @@ public class ExtensionRuntime private constructor(
             val languages = CallLanguages(filter.readingLanguages)
             val build: suspend () -> QuickJs = {
                 newContext(
-                    ext, guarded, store, grants, picked, contentLanguage, filter, languages, dispatcher, callTimeoutMillis,
+                    ext, guarded, store, grants, picked, contentLanguage, lenientJson.encodeToString(keptLanguages), filter, languages, dispatcher, callTimeoutMillis,
                     hasWebView, policy, webView, session, storageDir, clock,
                 )
             }
@@ -388,6 +397,7 @@ public class ExtensionRuntime private constructor(
             grants: List<String>,
             picked: Map<String, String>,
             contentLanguage: String,
+            keptLanguagesJson: String,
             filter: ContentFilter,
             languages: CallLanguages,
             dispatcher: CoroutineDispatcher,
@@ -413,6 +423,7 @@ public class ExtensionRuntime private constructor(
                     function("grants") { lenientJson.encodeToString(grants) }
                     function("settings") { lenientJson.encodeToString(picked) }
                     function("contentLanguage") { contentLanguage }
+                    function("keptLanguages") { keptLanguagesJson }
                     function("readingLanguages") { lenientJson.encodeToString(languages.now()) }
                     function("contentRatings") { lenientJson.encodeToString(filter.maxRating.andBelow().map { it.name.lowercase() }) }
                     function("storeGet") { args -> store.get(args[0] as String) }

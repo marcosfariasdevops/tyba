@@ -316,6 +316,7 @@ public class RoomExtensionRepository(
             sourceId = sourceId,
             images = prefs.currentImagePrefs(device.metered.value).let { if (networkPolicy.isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
             contentLanguage = contentLanguageFor(titlesLanguagePick(prefs.prefValue(sourceTitlesLanguagePref(extensionId)), prefs.prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
+            keptLanguages = emptyList(),
             filter = ContentFilter(
                 maxRating = prefs.prefValue(MaxContentRatingPref),
                 audience = verified.manifest.audienceOf(sourceId ?: verified.manifest.defaultSource()),
