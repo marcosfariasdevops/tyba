@@ -31,6 +31,20 @@ class SourceCallsTextTest {
             store.set("n", String(n));
             return { title: itemId + "|" + language + "|" + n, description: "D" + n };
           },
+          async series(id) {
+            if (id === "plain") return { id, title: "Plain series", url: "https://example.org/series/plain" };
+            return {
+              id, title: "Translated series", url: "https://example.org/series/" + id,
+              description: "Translated series description",
+              originalTitle: "Original series", originalLanguage: "pt-BR", textLanguage: "en", originalDescription: "Original series description"
+            };
+          },
+          async localizedSeriesText(seriesId, language) {
+            if (language === "fr") return null;
+            const n = Number(store.get("sn") ?? 0) + 1;
+            store.set("sn", String(n));
+            return { title: "series|" + seriesId + "|" + language + "|" + n, description: "SD" + n };
+          },
           async posts(id, cursor) {
             return { items: [{ id: "p", url: "https://example.org/p", video: { id: "v", type: "video", title: "Translated", url: "https://example.org/v", originalTitle: "Original", originalLanguage: "pt-BR", textLanguage: "en" } }] };
           }
@@ -102,5 +116,38 @@ class SourceCallsTextTest {
         assertEquals("Original", post.video?.title)
         assertEquals("Original", l.db.textVariants().get("a.ext", "v", "pt-BR")?.title)
         assertEquals("Translated", l.db.textVariants().get("a.ext", "v", "en")?.title)
+    }
+
+    @Test fun seriesHeadersAreSeededUnderTheirOwnKeyThenChosen() = runBlocking<Unit> {
+        val l = graph()
+        val series = l.sourceCalls.callSource("a.ext") { it.series("s1") }
+        assertEquals("Original series", series.title)
+        assertEquals("Original series description", series.description)
+        assertEquals("pt-BR", series.textLanguage)
+        assertEquals("Translated series", l.db.textVariants().get("a.ext", "series:s1", "en")?.title)
+        assertEquals("Translated series description", l.db.textVariants().get("a.ext", "series:s1", "en")?.description)
+        assertEquals("Original series", l.db.textVariants().get("a.ext", "series:s1", "pt-BR")?.title)
+        assertEquals("Original series description", l.db.textVariants().get("a.ext", "series:s1", "pt-BR")?.description)
+        assertNull(l.db.textVariants().get("a.ext", "s1", "en"))
+    }
+
+    @Test fun seriesWithoutTheNewFieldsIsUnchangedAndSeedsNothing() = runBlocking<Unit> {
+        val l = graph()
+        val series = l.sourceCalls.callSource("a.ext") { it.series("plain") }
+        assertEquals("Plain series", series.title)
+        assertNull(l.db.textVariants().get("a.ext", "series:plain", "en"))
+        assertEquals(emptyList(), l.sourceCalls.cachedVariants("a.ext", "series:plain"))
+    }
+
+    @Test fun localizedSeriesTextCachesOnlyNonNullAnswersUnderTheSeriesKey() = runBlocking<Unit> {
+        val l = graph()
+        assertEquals(LocalizedText("series|s1|ja|1", "SD1"), l.sourceCalls.localizedSeriesText("a.ext", "s1", "ja"))
+        assertEquals(LocalizedText("series|s1|ja|1", "SD1"), l.sourceCalls.localizedSeriesText("a.ext", "s1", "ja"))
+        assertEquals("series|s1|ja|1", l.db.textVariants().get("a.ext", "series:s1", "ja")?.title)
+        assertEquals("SD1", l.db.textVariants().get("a.ext", "series:s1", "ja")?.description)
+
+        assertNull(l.sourceCalls.localizedSeriesText("a.ext", "s1", "fr"))
+        assertNull(l.db.textVariants().get("a.ext", "series:s1", "fr"))
+        assertNull(l.db.textVariants().get("a.ext", "s1", "ja"))
     }
 }
