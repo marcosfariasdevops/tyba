@@ -220,8 +220,9 @@ class ScreenshotTest {
         listOf(false, true).forEach { dark ->
             // why: the medium shots are 840 dp wide, which is already the expanded width class, so the medium shot here is 700 dp, inside the medium class
             shot(w, dark, "feed-highlights", ::seedDrowned, if (w == Width.MEDIUM) 700 else w.dp) {
-                // why: the row waits for the start-up round to end and for the unseen items to be read; the expanded window shows none
-                if (w != Width.EXPANDED) waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-highlights").fetchSemanticsNodes().isNotEmpty() }
+                // why: the row (below expanded) or the pane (expanded) waits for the start-up round to end and for the unseen items to be read
+                val surface = if (w == Width.EXPANDED) "feed-highlights-pane" else "feed-highlights"
+                waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(surface).fetchSemanticsNodes().isNotEmpty() }
             }
         }
     }

@@ -362,6 +362,44 @@ class FeedViewModelTest {
         assertNull(dynamic.highlight)
     }
 
+    @Test fun dynamicIsTheHighlightsLayoutWhileSubscriptionsAreDrownedWithSomethingNew() = runTest {
+        seedDrowned()
+        val state = viewModel().uiState.first { it.highlights.isNotEmpty() && it.items?.size == 3 }
+        assertEquals(FeedKind.DYNAMIC, state.effective)
+        assertEquals(FeedLayout.HIGHLIGHTS, state.layout)
+    }
+
+    @Test fun dynamicIsTheUnifiedLayoutWhenNothingIsDrowned() = runTest {
+        db.subscriptions().upsert(Subscription("rss", "hourly", "Hourly", uploadGapMillis = HOUR))
+        db.feed().upsertAll(listOf(item("h", "Hourly upload", 3, creator = "hourly")))
+        val state = viewModel().uiState.first { it.items?.size == 1 }
+        assertEquals(FeedKind.DYNAMIC, state.effective)
+        assertTrue(state.highlights.isEmpty())
+        assertEquals(FeedLayout.UNIFIED, state.layout)
+    }
+
+    @Test fun theLayoutFollowsTheGroupsAsTheyComeAndGo() = runTest {
+        db.subscriptions().upsert(Subscription("rss", "hourly", "Hourly", uploadGapMillis = HOUR))
+        db.feed().upsertAll(listOf(item("h", "Hourly upload", 3, creator = "hourly")))
+        val vm = viewModel()
+        assertEquals(FeedLayout.UNIFIED, vm.uiState.first { it.items?.size == 1 }.layout)
+
+        db.subscriptions().upsert(Subscription("rss", "weekly", "Weekly", uploadGapMillis = 7 * DAY))
+        db.feed().upsertAll(listOf(item("w", "Weekly upload", 2, creator = "weekly")))
+
+        assertEquals(FeedLayout.HIGHLIGHTS, vm.uiState.first { it.highlights.isNotEmpty() }.layout)
+    }
+
+    @Test fun aTypeFeedIsTheUnifiedLayoutEvenWithDrownedSubscriptions() = runTest {
+        seedDrowned()
+        val vm = viewModel()
+        vm.uiState.first { it.highlights.isNotEmpty() }
+
+        vm.setKind(FeedKind.VIDEOS)
+
+        assertEquals(FeedLayout.UNIFIED, vm.uiState.first { it.kind == FeedKind.VIDEOS && it.highlights.isEmpty() }.layout)
+    }
+
     private suspend fun heard(id: String, at: Long, finished: Boolean = false) = db.history().upsert(HistoryEntry("rss", id, ContentType.MUSIC, "Title $id", "u$id", creatorId = "c1", creatorName = "Channel c1", lastWatchedAtMillis = at, finished = finished))
 
     @Test fun theMusicKindBuildsShelvesFromTheFeedAndTheHistory() = runTest {
