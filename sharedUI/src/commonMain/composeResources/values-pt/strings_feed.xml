@@ -44,4 +44,7 @@
     <string name="feed_kind_comics">Quadrinhos</string>
     <string name="feed_kind_music">Música</string>
     <string name="feed_kind_label">Tipo de feed</string>
+    <string name="feed_start">Abrir o Feed em</string>
+    <string name="feed_start_hint">O tipo que o Feed mostra quando o app abre. Um tipo escolhido no Feed vale até o app fechar.</string>
+    <string name="feed_start_last_used">Último usado</string>
 </resources>
