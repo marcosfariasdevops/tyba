@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,6 +40,8 @@ internal interface VaultKeys {
  */
 internal class KeystoreVault(
     private val keys: VaultKeys = AndroidKeystoreKeys(),
+    // why: the Keystore is a binder call, kept off the caller's thread; injected as detekt's InjectDispatcher asks
+    private val io: CoroutineDispatcher = Dispatchers.IO,
     // why: a seam for the tests, which stand in a cipher that throws KeyPermanentlyInvalidatedException as the Keystore's does
     private val newCipher: () -> Cipher = { Cipher.getInstance(TRANSFORMATION) },
 ) : SecretVault {
@@ -85,7 +88,7 @@ internal class KeystoreVault(
     private fun newKey(): SecretKey = keys.create().also { key = it }
 
     // why: Keystore calls block on a binder call (StrongBox takes tens of milliseconds), and every failure of the store is a SecretVaultException
-    private suspend fun <T> keystore(block: suspend () -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> keystore(block: suspend () -> T): T = withContext(io) {
         try {
             block()
         } catch (e: GeneralSecurityException) {
