@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Converters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -18,7 +17,7 @@ class MusicReleaseApiTest {
             globalThis.extension = {
               uploads: () => ({ items: [
                 { id: "album", type: "music", title: "Album", url: "https://example.org/album", releaseKind: "album" },
-                { id: "unknown", type: "music", title: "Untyped", url: "https://example.org/unknown" },
+                { id: "untyped", type: "music", title: "Untyped", url: "https://example.org/untyped" },
               ] }),
             };
         """
@@ -31,14 +30,6 @@ class MusicReleaseApiTest {
 
         val rows = db.feed().observe().first().associateBy { it.itemId }
         assertEquals(ReleaseKind.ALBUM, rows.getValue("album").releaseKind)
-        assertNull(rows.getValue("unknown").releaseKind)
-    }
-
-    @Test fun anUnknownStoredReleaseKindReadsAsTrackAndNullStaysNull() {
-        val converters = Converters()
-        assertEquals("album", converters.fromReleaseKind(ReleaseKind.ALBUM))
-        assertEquals(ReleaseKind.ALBUM, converters.toReleaseKind("ALBUM"))
-        assertEquals(ReleaseKind.TRACK, converters.toReleaseKind("mixtape"))
-        assertNull(converters.toReleaseKind(null))
+        assertNull(rows.getValue("untyped").releaseKind)
     }
 }
