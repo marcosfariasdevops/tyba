@@ -9,6 +9,8 @@ default-scenarios = [
     "ui_android_non_abi",
     "logic_abi",
     "logic_non_abi",
+    "logic_android_abi",
+    "logic_android_non_abi",
     "journey_config",
     "clean_ui"
 ]
@@ -57,10 +59,26 @@ logic_non_abi {
     iterations = 3
 }
 
-# Two dry-run builds: the warm-up calculates the configuration cache, the measured iteration reuses it.
+logic_android_abi {
+    tasks = [":sharedLogic:compileAndroidMain"]
+    apply-abi-change-to = "sharedLogic/src/commonMain/kotlin/history/WatchStatsReport.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+logic_android_non_abi {
+    tasks = [":sharedLogic:compileAndroidMain"]
+    apply-non-abi-change-to = "sharedLogic/src/commonMain/kotlin/history/WatchStatsReport.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+# Two dry-run builds with the same -PjourneyOut: the warm-up stores the configuration cache (on by gradle.properties), the
+# measured iteration shows the configuration time when it is reused. journey.sh passes a new -PjourneyOut per run, which
+# changes a configuration input; this scenario measures the floor a fixed value reaches.
 journey_config {
     tasks = [":desktopApp:journey"]
-    gradle-args = ["--dry-run", "--configuration-cache"]
+    gradle-args = ["--dry-run", "-PjourneyOut=build/verify/build-perf"]
     warm-ups = 1
     iterations = 1
 }

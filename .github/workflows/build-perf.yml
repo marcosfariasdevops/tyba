@@ -23,6 +23,8 @@ jobs:
       - uses: ./.github/actions/gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          # why: no push runs this workflow, so it never saves a Gradle home; the tests job's keeps the runs warm
+          fallback-job: tests
       # why: the archive is pinned by version and SHA-256; the benchmark's output and summary are the only artifacts
       - name: gradle-profiler
         env:
