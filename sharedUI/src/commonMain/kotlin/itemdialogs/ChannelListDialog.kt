@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -37,7 +38,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull

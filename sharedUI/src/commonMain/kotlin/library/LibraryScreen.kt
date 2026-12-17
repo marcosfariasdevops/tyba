@@ -66,8 +66,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarksScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
@@ -79,6 +77,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -117,7 +116,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tab
-import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingListItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel
@@ -140,12 +138,6 @@ internal enum class LibrarySection(val label: StringResource, val icon: ImageVec
     PLAYLISTS(Res.string.playlists_title, Icons.AutoMirrored.Filled.PlaylistPlay),
     DOWNLOADS(Res.string.downloads_title, Icons.Default.Download),
 }
-
-// why: `device.` keeps it out of backups, like the layout choices
-private const val START_SECTION_SETTING = "device.library.start"
-
-/** The section Library opens on when the app starts; picking another tab lasts until the app closes. */
-internal val StartSectionPref = enumPref(START_SECTION_SETTING, PrefScope.DEVICE, LibrarySection.HISTORY)
 
 /**
  * The Library destination: its sections as Material's list-detail layout, the chosen one beside the list or after it. An item plays through

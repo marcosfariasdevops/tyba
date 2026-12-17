@@ -3,8 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.bitmapOf
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.bitmapPixels
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

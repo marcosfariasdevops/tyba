@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.parameter.ParametersDefinition

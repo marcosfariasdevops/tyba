@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.core
+package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
