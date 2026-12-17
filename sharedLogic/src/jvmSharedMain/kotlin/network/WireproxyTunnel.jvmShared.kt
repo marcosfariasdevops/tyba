@@ -26,6 +26,7 @@ import java.nio.file.attribute.FileAttribute
 import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.EnumSet
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
@@ -35,6 +36,7 @@ private const val READY_TIMEOUT_MILLIS = 15_000L
 private const val READY_POLL_MILLIS = 250L
 private const val OUTPUT_LINES = 40
 private const val OUTPUT_DRAIN_MILLIS = 500L
+private const val CHILD_EXIT_WAIT_MILLIS = 2_000L
 
 /**
  * A [Tunnel] that runs the `wireproxy` binary (ADR 0009). [binary] finds it, [workDir] holds the config file on Windows while it starts, and [resolve]
@@ -129,15 +131,18 @@ public class WireproxyTunnel(
             started = null
             return TunnelRoute(socksPort, user, password)
         } finally {
-            if (!onStdin) conf.delete()
             // why: a start that failed or was cancelled must not leave a process behind
             started?.let {
                 it.destroyForcibly()
+                // why: Windows cannot delete a file a live process holds open, so the config goes only once the child is gone
+                it.waitFor(CHILD_EXIT_WAIT_MILLIS, TimeUnit.MILLISECONDS)
                 if (process === it) {
                     process = null
                     port = null
                 }
             }
+            // why: a delete that still fails leaves the file to the next start's sweep
+            if (!onStdin) conf.delete()
         }
     }
 
@@ -174,7 +179,8 @@ internal fun configOnStdin(osName: String = System.getProperty("os.name").orEmpt
 
 /** Deletes the `wg-*.conf` files an earlier run left in [dir]. */
 internal fun sweepLeftoverConfigs(dir: File) {
-    // why: starts run one at a time (WireproxyTunnel.lock) and delete their own file before the lock is released, so none of these is live
+    // why: starts in this process run one at a time (WireproxyTunnel.lock) and delete their own file; another app instance's start could
+    // still be reading one, which then fails and is retried, a cost accepted so that no key file outlives a crash
     dir.listFiles { f -> f.name.startsWith("wg-") && f.name.endsWith(".conf") }?.forEach { it.delete() }
 }
 
