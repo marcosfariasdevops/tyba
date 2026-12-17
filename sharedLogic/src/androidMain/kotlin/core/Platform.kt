@@ -8,6 +8,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
 import androidx.room.Room
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
@@ -45,6 +46,7 @@ public fun androidTunnel(context: Context, network: AppNetwork): Tunnel {
         { File(app.applicationInfo.nativeLibraryDir, "libwireproxy.so").takeIf { it.canExecute() } },
         File(app.noBackupFilesDir, "tunnel"),
         { network.okHttpEngine.lookupInet(it) },
+        { CrashReports.errors?.tunnel?.toFile() },
     )
 }
 

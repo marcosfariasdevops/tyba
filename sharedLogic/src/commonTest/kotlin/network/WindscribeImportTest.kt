@@ -37,4 +37,15 @@ class WindscribeImportTest {
         val ok = assertIs<WindscribeImport.Ok>(parseWindscribeConfig(config(dns = false)))
         assertEquals(listOf(WINDSCRIBE_DNS), ok.account.dns)
     }
+
+    @Test fun portsStartWithTheFirstOneThenWindscribesOthersInOrder() {
+        assertEquals(listOf(53, 443, 80, 123, 1194, 65142), windscribePorts(53))
+        assertEquals(listOf(1443, 443, 80, 53, 123, 1194, 65142), windscribePorts(1443))
+    }
+
+    @Test fun thePortThatAnsweredLastComesFirstElseTheConfigsPort() {
+        val account = assertIs<WindscribeImport.Ok>(parseWindscribeConfig(config())).account
+        assertEquals(443, account.firstPort(remembered = 0))
+        assertEquals(53, account.firstPort(remembered = 53))
+    }
 }

@@ -52,6 +52,12 @@ public val TunnelRotateMinutesPref: Pref<Int> =
     Pref("device.net.tunnel.rotate.minutes", PrefScope.DEVICE, 0, Int::toString) { it.toIntOrNull()?.takeIf { m -> m >= 0 } }
 public val TunnelRotateStartPref: Pref<Boolean> = boolPref("device.net.tunnel.rotate.start", PrefScope.DEVICE, false)
 
+/** The Windscribe port that answered last for the stored account, 0 before any other than the config's did (#1177). */
+public val TunnelWindscribePortPref: Pref<Int> =
+    Pref("device.net.tunnel.windscribe.port", PrefScope.DEVICE, 0, Int::toString) { it.toIntOrNull()?.takeIf { p -> p in 0..MAX_PORT } }
+
+private const val MAX_PORT = 65535
+
 private const val KEEPALIVE_SECONDS = 25
 private val ALL_TRAFFIC = listOf("0.0.0.0/0", "::/0")
 
@@ -120,6 +126,8 @@ public class TunnelProviders(
     private val outside: HttpClient,
 ) {
     private suspend fun storeProvider(account: ProviderAccount, servers: List<ProviderServer>) {
+        // why: cleared before the account is stored, so the tunnel never tries the old account's port first on the new one
+        prefs.set(TunnelWindscribePortPref, 0)
         prefs.set(TunnelRelaysPref, ProviderRelays(clock(), servers))
         prefs.set(TunnelProviderPref, account)
         prefs.set(TunnelProviderCurrentPref, "")
@@ -191,6 +199,7 @@ public class TunnelProviders(
         prefs.set(TunnelProviderPref, null)
         prefs.set(TunnelRelaysPref, ProviderRelays())
         prefs.set(TunnelProviderCurrentPref, "")
+        prefs.set(TunnelWindscribePortPref, 0)
         prefs.set(TunnelFilterPref, ServerFilter())
         prefs.set(TunnelFreeOnlyPref, false)
         prefs.set(TunnelSourcePref, TunnelSource.FILES)

@@ -17,7 +17,7 @@
     <string name="tunnel_info_blocked_title">来源屏蔽您时</string>
     <string name="tunnel_info_blocked_body">同一网站连续拒绝三次后，应用会切换到所选位置的下一台服务器，并重试一次。</string>
     <string name="tunnel_info_providers_title">提供商</string>
-    <string name="tunnel_info_providers_body">使用 Mullvad 时，您的账号编号会注册本设备，它会占用账号 5 个设备名额中的一个，直到您将其移除。使用 Windscribe 时，其 WireGuard 配置生成器的一个文件即包含所有服务器。您也可以导入自己的配置文件。</string>
+    <string name="tunnel_info_providers_body">使用 Mullvad 时，您的账号编号会注册本设备，它会占用账号 5 个设备名额中的一个，直到您将其移除。使用 Windscribe 时，其 WireGuard 配置生成器的一个文件即包含所有服务器；如果服务器在该文件的端口上没有响应，应用会尝试 Windscribe 的其他端口，并记住可用的那个。您也可以导入自己的配置文件。</string>
     <string name="tunnel_info_rotation_title">更换服务器</string>
     <string name="tunnel_info_rotation_body">您可以在每个新视频时、按定时器或每次启动时更换服务器。定时更换会等到没有打开的视频时才进行，因此播放不会被中断。</string>
     <string name="tunnel_info_privacy_title">保留在本设备上的内容</string>
