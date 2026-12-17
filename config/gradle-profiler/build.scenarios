@@ -18,28 +18,28 @@ default-scenarios = [
 # A plain, non-composable file in the reader feature: the profiler appends a public function (ABI) or a private one (non-ABI).
 ui_abi {
     tasks = [":sharedUI:compileKotlinJvm"]
-    apply-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageActions.kt"
+    apply-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageRequests.kt"
     warm-ups = 2
     iterations = 3
 }
 
 ui_non_abi {
     tasks = [":sharedUI:compileKotlinJvm"]
-    apply-non-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageActions.kt"
+    apply-non-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageRequests.kt"
     warm-ups = 2
     iterations = 3
 }
 
 ui_android_abi {
     tasks = [":sharedUI:compileAndroidMain"]
-    apply-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageActions.kt"
+    apply-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageRequests.kt"
     warm-ups = 2
     iterations = 3
 }
 
 ui_android_non_abi {
     tasks = [":sharedUI:compileAndroidMain"]
-    apply-non-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageActions.kt"
+    apply-non-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageRequests.kt"
     warm-ups = 2
     iterations = 3
 }
