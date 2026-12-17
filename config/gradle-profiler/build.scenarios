@@ -82,7 +82,6 @@ journey_config {
     iterations = 1
 }
 
-
 # A clean compile with fewer builds; --no-build-cache keeps it from restoring earlier scenarios' outputs.
 clean_ui {
     tasks = [":sharedUI:compileKotlinJvm"]

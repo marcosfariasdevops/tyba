@@ -67,7 +67,7 @@ jobs:
         run: |
           mkdir -p build/verify
           printf 'file=a.journey\nout=build/verify/cc-a\njfr=false\n' > build/verify/journey-request.properties
-          ./gradlew :desktopApp:journey --dry-run --console=plain > "$RUNNER_TEMP/cc-a.log" 2>&1
+          ./gradlew :desktopApp:journey --dry-run --console=plain | tee "$RUNNER_TEMP/cc-a.log"
           printf 'file=b.journey\nout=build/verify/cc-b\njfr=true\n' > build/verify/journey-request.properties
           ./gradlew :desktopApp:journey --dry-run --console=plain | tee "$RUNNER_TEMP/cc-b.log"
           if grep -q "Reusing configuration cache" "$RUNNER_TEMP/cc-b.log"; then state=yes; else state=no; fi

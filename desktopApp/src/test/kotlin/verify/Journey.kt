@@ -139,13 +139,16 @@ private const val P95 = 0.95
 class Journey {
     private val threads = TestThreads()
 
-    // why: journey.sh writes the run's request (file, out, jfr) to the file the task names, so the values never key the configuration cache (#1243)
+    // why: journey.sh writes the run's request (file, out, jfr, absolute paths) to the file the task names, so the values never key the
+    // configuration cache (#1243); the request is consumed, so a bare :desktopApp:journey run fails instead of replaying the last one
     private val request = Properties().apply {
-        val path = checkNotNull(System.getProperty("journey.request")) { "journey.request is not set: run through the :desktopApp:journey task" }
-        File(path).takeIf { it.isFile }?.reader()?.use { load(it) }
+        val path = File(checkNotNull(System.getProperty("journey.request")) { "journey.request is not set: run through the :desktopApp:journey task" })
+        check(path.isFile) { "no journey request at $path: run .agents/skills/verify-tyba/scripts/journey.sh" }
+        path.reader().use { load(it) }
+        path.delete()
     }
-    private val file = File(checkNotNull(request.getProperty("file")) { "no journey file in the request: run .agents/skills/verify-tyba/scripts/journey.sh" })
-    private val out = File(request.getProperty("out") ?: "build/verify/journey").apply { mkdirs() }
+    private val file = File(checkNotNull(request.getProperty("file")) { "no journey file in the request" })
+    private val out = File(checkNotNull(request.getProperty("out")) { "no evidence directory in the request" }).apply { mkdirs() }
     private val fixtures = File(checkNotNull(System.getProperty("fixtures.dir")))
     private val transcript = File(out, "transcript.txt")
     private var shots = 0

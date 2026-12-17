@@ -80,7 +80,7 @@ tasks.register<Test>("journey") {
     testLogging.showStandardStreams = true
     // why: journey.sh writes each run's file, evidence directory and JFR switch into this request file instead of passing -P properties:
     // a new -PjourneyOut per run changed the set of Gradle properties, a configuration cache key, so every journey reconfigured (#1243).
-    // JFR records the journey with its profile settings into journey.jfr beside the evidence, for the hot methods and allocations
+    // The request's jfr switch records the journey with JFR's profile settings into journey.jfr beside the evidence
     systemProperty("journey.request", layout.settingsDirectory.file("build/verify/journey-request.properties").asFile.absolutePath)
 }
 

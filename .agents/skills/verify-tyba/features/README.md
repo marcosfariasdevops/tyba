@@ -5,7 +5,7 @@ This directory is the maintained list of Tyba's user-facing features and how to 
 ## Baseline preconditions
 
 - A journey seeds its own throwaway library, `seed showcase` by default (see SKILL.md, Seed data), and runs at `size desktop`, 1440×900, unless the file says otherwise.
-- Each run owns `build/verify/<run>/`. Two runs never share state, so journeys may run side by side; Gradle queues them on `/tmp/tyba-gradle.lock`.
+- Each run owns `build/verify/<run>/`. Journeys may be started side by side: those of one worktree run one after another on `build/verify/journey.lock` (they hand their request to Gradle through one file, `build/verify/journey-request.properties`), and Gradle queues all of them on `/tmp/tyba-gradle.lock`.
 - A live check runs only on an instance that `live.sh start <name>` started and that `live.sh doctor <name>` reports as up. Never use the user's own Tyba window.
 
 ## Driving conventions
