@@ -1,0 +1,104 @@
+name: build-perf
+
+# Measures incremental build times with Gradle Profiler for the feature-module evaluation (#1015, docs/build-performance.md).
+# Manual only: a long benchmark stays outside the pull request gate (ADR 0016).
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: Scenario names to run, separated by spaces or commas (default all)
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  build-perf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          # why: no push runs this workflow, so it never saves a Gradle home; the tests job's keeps the runs warm
+          fallback-job: tests
+      # why: the archive is pinned by version and SHA-256; the benchmark's output and summary are the only artifacts
+      - name: gradle-profiler
+        env:
+          GRADLE_PROFILER_VERSION: 0.26.0
+          GRADLE_PROFILER_SHA256: c573cdaffac8ecfa60cdd0624274511f46cbdde77fbba39ce35eae0fae7c9877
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gradle-profiler.zip" \
+            "https://github.com/gradle/gradle-profiler/releases/download/v$GRADLE_PROFILER_VERSION/gradle-profiler-$GRADLE_PROFILER_VERSION.zip"
+          echo "$GRADLE_PROFILER_SHA256  $RUNNER_TEMP/gradle-profiler.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle-profiler.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-profiler-$GRADLE_PROFILER_VERSION/bin" >> "$GITHUB_PATH"
+      - name: benchmark
+        shell: bash
+        env:
+          SCENARIOS: ${{ inputs.scenarios }}
+        run: |
+          selected=()
+          if [ -n "$SCENARIOS" ] && [ "$SCENARIOS" != all ]; then
+            read -r -a requested <<< "${SCENARIOS//,/ }"
+            for scenario in "${requested[@]}"; do
+              if [ "$scenario" != all ]; then selected+=("$scenario"); fi
+            done
+          fi
+          # why: --measure-config-time records the configuration time (task start) beside the total execution time;
+          # the Gradle user home from .github/actions/gradle carries the CI JVM settings and Maven mirror
+          gradle-profiler --benchmark \
+            --project-dir . \
+            --scenario-file config/gradle-profiler/build.scenarios \
+            --measure-config-time \
+            --gradle-user-home "${GRADLE_USER_HOME:-$HOME/.gradle}" \
+            --output-dir profile-out \
+            "${selected[@]}"
+      - name: summary
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          if [ ! -f profile-out/benchmark.json ]; then
+            echo "gradle-profiler wrote no profile-out/benchmark.json; see the job log." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          import pathlib
+          import re
+
+          report = json.loads(pathlib.Path("profile-out/benchmark.json").read_text())
+          print("## Gradle Profiler benchmark")
+          print()
+          print("| Scenario | Sample | Mean (ms) | Median (ms) |")
+          print("|---|---|---:|---:|")
+          for scenario in report.get("scenarios", []):
+              name = scenario.get("definition", {}).get("name", "?")
+              for sample in scenario.get("samples", []):
+                  stats = sample.get("stats")
+                  if not stats or sample.get("name") not in ("total execution time", "task start"):
+                      continue
+                  print(f"| `{name}` | {sample['name']} | {stats['mean']:.0f} | {stats['median']:.0f} |")
+          log = pathlib.Path("profile-out/profile.log")
+          if log.exists():
+              sections = re.split(r"^\* Running scenario ", log.read_text(), flags=re.M)
+              for section in sections[1:]:
+                  if not section.startswith("journey_config"):
+                      continue
+                  reused = re.search(r"Reusing configuration cache", section) is not None
+                  calculated = re.search(r"no cached configuration|Calculating task graph", section) is not None
+                  state = "yes" if reused else "no" if calculated else "unknown"
+                  print()
+                  print(f"`journey_config` configuration cache reused: {state}")
+          PY
+      - name: artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-perf
+          path: profile-out/
+          if-no-files-found: warn
+          retention-days: 30
