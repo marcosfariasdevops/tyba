@@ -6,7 +6,7 @@ import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.Structure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.AesGcmVault
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -53,7 +53,7 @@ internal fun dpapiVault(
     random: (Int) -> ByteArray = ::randomBytes,
     now: () -> Long = System::currentTimeMillis,
     io: CoroutineDispatcher = Dispatchers.IO,
-): SecretVault = AesGcmVault(SecretStore.WINDOWS_DATA_PROTECTION, DpapiKey(File(dataDir, DPAPI_KEY_FILE), dpapi, random, now, io)::key)
+): SecretVault = AesGcmVault(SecretBackend.WINDOWS_DATA_PROTECTION, DpapiKey(File(dataDir, DPAPI_KEY_FILE), dpapi, random, now, io)::key)
 
 private fun randomBytes(size: Int): ByteArray = ByteArray(size).also { SecureRandom().nextBytes(it) }
 

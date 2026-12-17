@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -34,7 +35,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore as VaultStore
 
 class SecretSettingsTest {
     private val extensionSecret = extensionSecretPref(SAMPLE_ID, "password")
@@ -60,10 +60,10 @@ class SecretSettingsTest {
     }
 
     @Test fun withAVaultTheDeviceNamesItsStore() = runTest {
-        val lib = testGraph(secretVault = FakeSecretVault(VaultStore.KEYCHAIN))
-        assertEquals(VaultStore.KEYCHAIN, lib.prefs.secretStore)
+        val lib = testGraph(secretVault = FakeSecretVault(SecretBackend.KEYCHAIN))
+        assertEquals(SecretBackend.KEYCHAIN, lib.prefs.secretStore)
         val next = testGraph(secretVault = FakeSecretVault())
-        assertEquals(VaultStore.SYSTEM_KEYRING, next.prefs.secretStore)
+        assertEquals(SecretBackend.SYSTEM_KEYRING, next.prefs.secretStore)
     }
 
     @Test fun withAVaultEverySecretIsSealedAndReadsBack() = runTest {

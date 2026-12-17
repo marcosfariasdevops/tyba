@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.secrets
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.AesGcmVault
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -35,7 +35,7 @@ private const val SECRET_PORTAL = "org.freedesktop.portal.Secret"
 private const val SECRET_SERVICE = "org.freedesktop.secrets"
 
 /** An [AesGcmVault] whose key is the [keyring]'s item: read once per run, made and stored on first use, never overwritten. */
-internal fun keyringVault(keyring: Keyring, io: CoroutineDispatcher = Dispatchers.IO): SecretVault = AesGcmVault(SecretStore.SYSTEM_KEYRING, KeyringKey(keyring, io)::get)
+internal fun keyringVault(keyring: Keyring, io: CoroutineDispatcher = Dispatchers.IO): SecretVault = AesGcmVault(SecretBackend.SYSTEM_KEYRING, KeyringKey(keyring, io)::get)
 
 private class KeyringKey(private val keyring: Keyring, private val io: CoroutineDispatcher) {
     private val lock = Mutex()

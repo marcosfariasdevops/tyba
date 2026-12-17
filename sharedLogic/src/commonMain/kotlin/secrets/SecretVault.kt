@@ -6,7 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.aesGcmSeal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 
 /** The platform store a [SecretVault] seals secret settings through (ADR 0023). */
-public enum class SecretStore {
+public enum class SecretBackend {
     ANDROID_KEYSTORE,
     SYSTEM_KEYRING,
     KEYCHAIN,
@@ -19,7 +19,7 @@ public enum class SecretStore {
  */
 public interface SecretVault {
     /** The store this vault seals through, for a screen to name it. */
-    public val store: SecretStore
+    public val store: SecretBackend
 
     /** [plain] sealed and bound to [aad]; throws [SecretVaultException] when the store cannot be reached. */
     public suspend fun seal(plain: ByteArray, aad: ByteArray): ByteArray
@@ -39,7 +39,7 @@ private const val TAG_BITS = 128
  * AES-256-GCM under a key a platform store keeps as bytes (Secret Service, Keychain, a DPAPI-protected file); [key] returns it, made on
  * first use, or throws [SecretVaultException]. Sealed is a random 96-bit nonce, the cipher text and a 128-bit tag.
  */
-public class AesGcmVault(override val store: SecretStore, private val key: suspend () -> ByteArray) : SecretVault {
+public class AesGcmVault(override val store: SecretBackend, private val key: suspend () -> ByteArray) : SecretVault {
     override suspend fun seal(plain: ByteArray, aad: ByteArray): ByteArray {
         val k = aesKey()
         val nonce = secureRandom().nextBytes(NONCE_BYTES)

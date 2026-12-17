@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.secrets
 
 import android.app.Application
 import android.security.keystore.KeyPermanentlyInvalidatedException
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -35,7 +35,7 @@ class KeystoreVaultTest {
     private val plain = "hunter2".encodeToByteArray()
 
     @Test fun reportsAndroidKeystore() {
-        assertEquals(SecretStore.ANDROID_KEYSTORE, vault.store)
+        assertEquals(SecretBackend.ANDROID_KEYSTORE, vault.store)
     }
 
     @Test fun aSealedValueOpensUnderItsOwnKeyOnly() = runBlocking {

@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,9 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SAMPLE_ID
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
@@ -24,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_group_extensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_group_network
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_group_other
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_group_trackers
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_no_store
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_sign_in_unreadable
@@ -63,14 +59,14 @@ class SecretsSettingsTest : UiTest() {
     }
 
     @Test fun withAVaultTheRowNamesItsStore() = runComposeUiTest {
-        privacy(testGraph(secretVault = FakeSecretVault(SecretStore.KEYCHAIN)))
+        privacy(testGraph(secretVault = FakeSecretVault(SecretBackend.KEYCHAIN)))
         val expected = str(Res.string.secrets_stored_in, str(Res.string.secrets_store_keychain))
         waitUntil { onAllNodesWithText(expected, substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(expected, substring = true).assertExists()
     }
 
     @Test fun aFailedStoreWarnsAndNamesTheStore() = runComposeUiTest {
-        val vault = FakeSecretVault(SecretStore.SYSTEM_KEYRING).apply { available = false }
+        val vault = FakeSecretVault(SecretBackend.SYSTEM_KEYRING).apply { available = false }
         val graph = testGraph(secretVault = vault)
         runBlocking { runCatching { graph.prefs.set(ProxyPasswordPref, "hunter2") } }
         privacy(graph)
@@ -95,8 +91,7 @@ class SecretsSettingsTest : UiTest() {
         runBlocking {
             graph.prefs.set(ProxyPasswordPref, "hunter2")
             graph.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("t", null, 9, "Ann", "id"))
-            graph.prefs.set(extensionSecretPref(SAMPLE_ID, "password"), "s3cret")
-            graph.prefs.set(IdentityPref, "identity")
+            graph.prefs.set(extensionSecretPref("sample.ext", "password"), "s3cret")
             vault.loseKey()
         }
         privacy(graph)
@@ -104,7 +99,6 @@ class SecretsSettingsTest : UiTest() {
             str(Res.string.secrets_group_network),
             str(Res.string.secrets_group_trackers),
             str(Res.string.secrets_group_extensions),
-            str(Res.string.secrets_group_other),
         )
         val expected = str(Res.string.secrets_unreadable, groups.joinToString(", "))
         waitUntil { onAllNodesWithText(expected, substring = true).fetchSemanticsNodes().isNotEmpty() }

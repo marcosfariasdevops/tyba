@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.secrets
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -106,7 +106,7 @@ class LinuxSecretVaultTest {
     }
 
     @Test fun reportsTheSystemKeyring() {
-        assertEquals(SecretStore.SYSTEM_KEYRING, keyringVault(InMemoryKeyring()).store)
+        assertEquals(SecretBackend.SYSTEM_KEYRING, keyringVault(InMemoryKeyring()).store)
     }
 
     @Test fun eachDesktopOsGetsItsOwnStore() {

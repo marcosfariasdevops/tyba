@@ -17,10 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.secretGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -42,14 +44,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_unreadable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_warning
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore as VaultStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretStore as SecretStateStore
 
 /** The secret state of this device, with the stored value on the first frame: the vault is known before the rows load. */
 @Composable
 internal fun rememberSecretState(prefs: PrefStore): SecretState {
     val initial = remember(prefs) {
-        SecretState(if (prefs.secretStore == null) SecretStateStore.PLAIN else SecretStateStore.SEALED)
+        SecretState(if (prefs.secretStore == null) SecretStore.PLAIN else SecretStore.SEALED)
     }
     val flow = remember(prefs) { prefs.secretState }
     return flow.collectAsStateWithLifecycle(initialValue = initial).value
@@ -61,16 +61,16 @@ internal fun SecretsRow(model: SettingsModel) {
     val prefs = model.prefs
     val state = rememberSecretState(prefs)
     val vault = prefs.secretStore
-    val warning = state.store != SecretStateStore.SEALED
+    val warning = state.store != SecretStore.SEALED
     val support = when (state.store) {
-        SecretStateStore.SEALED -> {
+        SecretStore.SEALED -> {
             val name = vault?.let { storeName(it) }.orEmpty()
             stringResource(Res.string.secrets_stored_in, name)
         }
 
-        SecretStateStore.PLAIN -> stringResource(Res.string.secrets_no_store)
+        SecretStore.PLAIN -> stringResource(Res.string.secrets_no_store)
 
-        SecretStateStore.UNAVAILABLE -> if (vault != null) {
+        SecretStore.UNAVAILABLE -> if (vault != null) {
             stringResource(Res.string.secrets_store_unavailable, storeName(vault))
         } else {
             stringResource(Res.string.secrets_store_unavailable_unknown)
@@ -113,12 +113,12 @@ private fun WarningLine(text: String) {
 }
 
 @Composable
-private fun storeName(store: VaultStore): String = stringResource(
+private fun storeName(store: SecretBackend): String = stringResource(
     when (store) {
-        VaultStore.ANDROID_KEYSTORE -> Res.string.secrets_store_android_keystore
-        VaultStore.SYSTEM_KEYRING -> Res.string.secrets_store_system_keyring
-        VaultStore.KEYCHAIN -> Res.string.secrets_store_keychain
-        VaultStore.WINDOWS_DATA_PROTECTION -> Res.string.secrets_store_windows_data_protection
+        SecretBackend.ANDROID_KEYSTORE -> Res.string.secrets_store_android_keystore
+        SecretBackend.SYSTEM_KEYRING -> Res.string.secrets_store_system_keyring
+        SecretBackend.KEYCHAIN -> Res.string.secrets_store_keychain
+        SecretBackend.WINDOWS_DATA_PROTECTION -> Res.string.secrets_store_windows_data_protection
     },
 )
 

@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.secrets
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -44,7 +44,7 @@ class KeychainVaultTest {
     private val plain = "hunter2".encodeToByteArray()
 
     @Test fun reportsTheKeychain() {
-        assertEquals(SecretStore.KEYCHAIN, keychainVault(InMemoryKeychain()).store)
+        assertEquals(SecretBackend.KEYCHAIN, keychainVault(InMemoryKeychain()).store)
     }
 
     @Test fun firstUseAddsA32ByteKeyAndSealsUnderIt() = runTest {
