@@ -71,8 +71,7 @@ class MusicFeedTest : UiTest() {
         onNodeWithTag("music-shelf/CONTINUE_LISTENING").assertDoesNotExist()
         onNodeWithTag("music-shelf/MORE_FROM_ARTISTS").assertDoesNotExist()
         onNodeWithTag("music-see-all/ARTISTS").assertDoesNotExist()
-        onAllNodesWithTag("music-card").assertCountEquals(1)
-        onAllNodesWithTag("music-quick-pick").assertCountEquals(1)
+        onAllNodesWithTag("music-card").assertCountEquals(2)
         onNodeWithTag("music-artist/band").assertExists()
     }
 
@@ -135,7 +134,7 @@ class MusicFeedTest : UiTest() {
         val lib = seeded()
         val played = mutableListOf<PlayItem>()
         setContent { TestHost(lib) { FeedScreen({ played += it }, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("music-quick-pick"))
+        waitUntilAtLeastOneExists(hasContentDescription("Loose track, Band"))
         onNode(hasContentDescription("Loose track, Band")).performClick()
         assertEquals(listOf("track"), played.map { it.itemId })
     }

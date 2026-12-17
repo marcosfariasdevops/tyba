@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -72,14 +73,42 @@ class FeedChipsTest : UiTest() {
         waitUntilAtLeastOneExists(group)
         waitUntilAtLeastOneExists(hasText("Podcast"))
         onNodeWithContentDescription("Automatic").assertIsSelected()
-        onNodeWithContentDescription("Dynamic").assertExists()
+        onNodeWithContentDescription("All").assertExists()
         val videos = hasContentDescription("Videos") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
         onNode(videos).performClick()
 
         waitUntilAtLeastOneExists(videos and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
         onNodeWithText("Podcast").assertDoesNotExist()
-        onNodeWithTag("feed-source-chip").assertExists()
+        onNodeWithTag("feed-source-chip").assertDoesNotExist()
         onNodeWithTag("feed-hide-watched").assertExists()
+    }
+
+    @Test fun theSourceMenuOffersOnlySourcesOfTheEffectiveKind() = runComposeUiTest(1300, 900) {
+        val db = testDatabase()
+        val lib = testGraph(db)
+        val now = System.currentTimeMillis()
+        runBlocking {
+            db.subscriptions().upsert(Subscription("vids1", "a", "Vid A"))
+            db.subscriptions().upsert(Subscription("vids2", "b", "Vid B"))
+            db.subscriptions().upsert(Subscription("comics", "c", "Comic"))
+            db.feed().upsertAll(
+                listOf(
+                    FeedItem("vids1", "v1", "a", "Vid A", ContentType.VIDEO, "Vid one", "v1", publishedAtMillis = now, fetchedAtMillis = now),
+                    FeedItem("vids2", "v2", "b", "Vid B", ContentType.VIDEO, "Vid two", "v2", publishedAtMillis = now, fetchedAtMillis = now),
+                    FeedItem("comics", "c1", "c", "Comic", ContentType.COMIC, "Comic one", "c1", publishedAtMillis = now, fetchedAtMillis = now),
+                ),
+            )
+        }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        val videos = hasContentDescription("Videos") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        waitUntilAtLeastOneExists(videos)
+        onNode(videos).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-source-chip"))
+        onNodeWithTag("feed-source-chip").performClick()
+
+        onNodeWithTag("feed-source-vids1").assertExists()
+        onNodeWithTag("feed-source-vids2").assertExists()
+        onNodeWithTag("feed-source-comics").assertDoesNotExist()
     }
 
     @Test fun refreshAllIsInTheBarsOverflowMenu() = runComposeUiTest(1300, 900) {

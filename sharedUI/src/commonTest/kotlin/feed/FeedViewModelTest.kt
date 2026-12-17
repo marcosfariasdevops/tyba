@@ -184,6 +184,33 @@ class FeedViewModelTest : UiTest() {
         assertFalse(vm.uiState.first { it.kind == FeedKind.VIDEOS }.narrowed)
     }
 
+    @Test fun aSourcePickOutsideTheEffectiveKindsSourcesIsSavedButDoesNotNarrow() = runTest {
+        db.subscriptions().upsert(Subscription("vids", "v1", "Vids"))
+        db.subscriptions().upsert(Subscription("comics", "c1", "Comics"))
+        db.feed().upsertAll(
+            listOf(
+                FeedItem("vids", "v", "v1", "Vids", ContentType.VIDEO, "Video item", "uv", publishedAtMillis = 1, fetchedAtMillis = 1),
+                FeedItem("comics", "c", "c1", "Comics", ContentType.COMIC, "Comic item", "uc", publishedAtMillis = 2, fetchedAtMillis = 2),
+            ),
+        )
+        val vm = viewModel()
+        vm.uiState.first { it.items?.size == 2 }
+        vm.select(FeedFilter(sources = setOf("vids")))
+        assertEquals(listOf("Video item"), vm.uiState.first { it.items?.size == 1 }.items.orEmpty().map { it.title })
+
+        vm.setKind(FeedKind.COMICS)
+
+        val comics = vm.uiState.first { it.kind == FeedKind.COMICS && it.items?.map { item -> item.title } != listOf("Video item", "Comic item") }
+        assertEquals(listOf("Comic item"), comics.items.orEmpty().map { it.title })
+        assertFalse(comics.narrowed)
+        assertEquals(setOf("vids"), comics.selection.sources)
+
+        vm.setKind(FeedKind.VIDEOS)
+
+        val videos = vm.uiState.first { it.kind == FeedKind.VIDEOS && it.items?.singleOrNull()?.title == "Video item" }
+        assertTrue(videos.narrowed)
+    }
+
     @Test fun anUnavailableSavedKindFallsBackWithoutChangingThePref() = runTest {
         seed(item("a", "A video", 1), item("b", "A comic", 2, ContentType.COMIC))
         graph.prefs.set(FeedKindPref, FeedKind.VIDEOS)
