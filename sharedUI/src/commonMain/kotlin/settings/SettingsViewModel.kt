@@ -43,8 +43,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.SourceOverview
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow

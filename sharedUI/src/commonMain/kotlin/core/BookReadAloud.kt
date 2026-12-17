@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.book
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextRange

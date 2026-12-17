@@ -100,9 +100,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchSessionChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchStartOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastLarge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
@@ -133,8 +137,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchSessionChip
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchStartOverflow
 import org.jetbrains.compose.resources.stringResource
 
 private val OnArt = Color.White

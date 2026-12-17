@@ -56,6 +56,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookReadingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchSessionChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchStartOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_jump_back
@@ -75,9 +78,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_enter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_exit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_next_chapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_previous_chapter
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchSessionChip
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchStartOverflow
 import org.jetbrains.compose.resources.stringResource
 
 private const val STATUS_ALPHA = 0.6f

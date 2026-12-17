@@ -47,7 +47,6 @@ import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -159,14 +158,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsMusicPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkNoteDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AudioOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Scrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneAnchors
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -174,12 +173,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.chapterAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
@@ -191,6 +192,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
@@ -210,7 +212,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_crop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_fit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_ratio
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_stretch
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_only
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_brightness
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_comments
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_description_collapsed
@@ -245,7 +246,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -1305,19 +1305,5 @@ private fun AudioOnlyCover(n: NowPlaying, modifier: Modifier) {
     Box(modifier) {
         AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Fit, alpha = 0.6f)
         AudioOnlyBadge(Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
-    }
-}
-
-/** A "headphones · Audio only" chip, shown wherever the player draws the cover instead of the video. */
-@Composable
-internal fun AudioOnlyBadge(modifier: Modifier = Modifier, label: Boolean = true) {
-    Row(
-        modifier.clip(CircleShape).background(Scrim).padding(horizontal = if (label) 12.dp else 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        val text = stringResource(Res.string.player_audio_only)
-        Icon(Icons.Default.Headphones, if (label) null else text, Modifier.size(if (label) 18.dp else 14.dp), tint = OnScrim)
-        if (label) Text(text, color = OnScrim, style = MaterialTheme.typography.labelLarge)
     }
 }

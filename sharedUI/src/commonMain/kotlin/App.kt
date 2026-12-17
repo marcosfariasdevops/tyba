@@ -132,6 +132,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoticesHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
@@ -147,6 +148,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
@@ -184,7 +186,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.QueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueBounce
@@ -218,7 +219,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi

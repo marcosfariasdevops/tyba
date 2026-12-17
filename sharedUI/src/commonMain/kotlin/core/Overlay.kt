@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
-
 /** A surface drawn over the whole app (docs/ui.md): the expanded player, the comic reader and the book reader. */
 internal interface Overlay {
     val isOpen: Boolean

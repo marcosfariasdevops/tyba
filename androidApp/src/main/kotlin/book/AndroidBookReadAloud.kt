@@ -3,11 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.book
 import android.content.Context
 import android.content.Intent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
-import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReadAloud
-import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReadAloudState
-import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookSpeechSpeed
-import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookSpeechStatus
-import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookSpeechTimer
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookReadAloud
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookReadAloudState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookSpeechSpeed
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookSpeechStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookSpeechTimer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID

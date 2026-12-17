@@ -15,6 +15,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Screenshots
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowMode
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads

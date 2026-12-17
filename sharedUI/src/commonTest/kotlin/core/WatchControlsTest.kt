@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.watch
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem

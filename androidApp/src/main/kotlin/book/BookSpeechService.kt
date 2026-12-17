@@ -18,8 +18,8 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
 import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookSpeechStatus
-import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookSpeechTimer
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookSpeechStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookSpeechTimer
 import org.koin.android.ext.android.inject
 import java.util.Locale
 import kotlin.time.Duration.Companion.minutes

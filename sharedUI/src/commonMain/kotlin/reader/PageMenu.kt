@@ -29,6 +29,7 @@ import coil3.size.Size
 import coil3.toBitmap
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PageActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_copy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_save

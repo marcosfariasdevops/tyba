@@ -1,5 +1,8 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.reader
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.PageAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.available
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.pageAtFraction
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
