@@ -30,14 +30,12 @@ import io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewBackend
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DataDirLockedException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDataDir
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.migrateDesktopData
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
@@ -102,32 +100,35 @@ private suspend fun WatchTogether.endWatchForQuit(expected: ActiveWatch? = null)
 }
 
 fun main() {
-    try {
+    val dataDir = try {
         migrateDesktopData()
     } catch (e: DataDirLockedException) {
         // why: opening a library while another start may still move or delete the old one could lose data
         javax.swing.JOptionPane.showMessageDialog(null, e.message, "Tyba", javax.swing.JOptionPane.ERROR_MESSAGE)
         kotlin.system.exitProcess(1)
     }
+    prepareDataDir(dataDir)
     val scope = MainScope()
     val appVersion = AtomicReference("unknown")
     // why: read in the background, so the start never waits on it; crash reports say "unknown" until it is read, and a peer's greeting waits for it
     val version = scope.async { appVersion().also(appVersion::set) }
-    val crashes = CrashReports.open(desktopDataDir().toOkioPath()) {
+    val crashes = CrashReports.open(dataDir.toOkioPath()) {
         CrashEnvironment(appVersion.get(), "${System.getProperty("os.name")} ${System.getProperty("os.version")} (${System.getProperty("os.arch")})", "desktop, JVM ${System.getProperty("java.version")}")
     }
     installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.toString()) }
-    openDiagnostics(desktopDataDir(), appVersion::get, scope)
+    openDiagnostics(dataDir, appVersion::get, scope)
     var windowState: WindowState? = null
     // why: ADR 0002, the graph is built by Koin from the platform module and the shared ones; main only starts what needs starting
     val koin = startKoin { modules(listOf(desktopModule(scope, { version.await() }) { windowState }) + sharedLogicModules + uiModule) }.koin
+    val ioDispatcher = koin.get<CoroutineDispatcher>(IoDispatcher)
+    // why: a move records the old and new roots in the new data dir; rewrite the stored download paths before DownloadManager.start() checks them
+    runBlocking(ioDispatcher) { remapMovedDownloads(koin.get<TybaDatabase>(), dataDir) }
     val device = koin.get<DeviceState>()
     // why: the stored proxy, resolver and tunnel apply before the first request (each request waits for them), and the WebView before an extension asks for one
     startAppNetwork(koin.get(), koin.get(), koin.get())
     device.webView = DesktopWebViewBackend(koin.get<Path>(CacheDir).toFile())
     val prefs = koin.get<PrefStore>()
     val clock = koin.get<() -> Long>(Clock)
-    val ioDispatcher = koin.get<CoroutineDispatcher>(IoDispatcher)
     val watch = koin.get<WatchTogether>()
     val feed = koin.get<FeedRepository>()
     val deviceSync = koin.get<SyncService>()
