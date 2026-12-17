@@ -54,7 +54,7 @@ First composition of the App (cold JVM): 1.2–2.0 s. Memory after scrolling bot
 ## Rules for frame time
 
 - Drawing dominates a scroll: Skia's native drawing takes about half of the UI thread's samples on the warm Feed, so cutting composition work alone buys little.
-- Never put a blur modifier on a list item: it re-runs on every frame for every item on screen (about a third of the scroll's CPU time and 150 MB of resident memory on the Feed's music and podcast cards). Blur an image once, in the image request (`BackdropBlur` in `sharedUI/src/commonMain/kotlin/core/BackdropBlur.kt`), so the memory cache keeps the blurred copy.
+- Never put a blur modifier on a list item: it re-runs on every frame for every item on screen (about a third of the scroll's CPU time and 150 MB of resident memory on the Feed's music and podcast cards). Blur an image once, in the image request (`BackdropBlur` in `ui-core/src/\1/kotlin/\2/BackdropBlur.kt`), so the memory cache keeps the blurred copy.
 - Preload with the request and the size the screen draws with (`PagePreload.kt`): a bare request decodes at the original size (38–41 MB of image cache for nine Fixture Comic pages) and, for slices and cropped or split pages, under a key the drawn request never hits.
 - The reader's crop-border scan reads sampled pixels one at a time (about 1.2 ms per 1000x1500 page, 0.6 ms per 800x12000 strip, on Coil's thread); batching is not worth it.
 - Opening the player cold spends its first frames on class loading and the first composition of the player screen; no app function stands out.

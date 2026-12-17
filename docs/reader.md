@@ -53,7 +53,7 @@ The zones overlay draws each region over a scrim with its action in words (previ
 
 ## Image formats
 
-- Format is read from the first 64 bytes, not the URL (`sharedUI/src/commonMain/kotlin/core/ImageFormats.kt`). A format the platform cannot decode shows "This image format is not supported here" with no Retry.
+- Format is read from the first 64 bytes, not the URL (`ui-core/src/\1/kotlin/\2/ImageFormats.kt`). A format the platform cannot decode shows "This image format is not supported here" with no Retry.
 - Coil 3 loads images through the proxy and DNS-over-HTTPS, with the chapter's headers. Paged modes use `HorizontalPager` with zoomimage; vertical mode is the app's own code.
 - **Animated GIF and WebP** play on both platforms. Desktop decodes every frame through Skiko's `Codec` into an `AnimatedSkiaImage` (delays of 0 or 10 ms show for 100 ms; an off-screen animation stops; three frames held, about 40 MB for 1500x2200); Android uses `coil-gif`'s `AnimatedImageDecoder`. A half of a split wide page and a slice of a tall strip show their first frame.
 - **AVIF and JPEG XL** decode on the desktop in pure Java (javif `org.glavo:avif`, jxlatte pinned to a commit through a JitPack repository limited to it), one decode at a time (a JPEG XL page needs 160-256 MB of heap against the 768 MB cap), about 0.6-0.9 s a page, hidden by preloading. 10 and 12 bit AVIF keep the top 8 bits; animated AVIF shows its first frame; animated JPEG XL does not decode. On Android, AVIF decodes from Android 12 and JPEG XL is unsupported.
