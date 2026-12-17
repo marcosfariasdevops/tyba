@@ -67,11 +67,12 @@ class MusicFeedTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_RELEASES"))
         onNodeWithTag("music-shelf/QUICK_PICKS").assertExists()
         onNodeWithTag("music-shelf/NEW_RELEASES").assertExists()
-        onNodeWithTag("music-shelf/ARTISTS").assertExists()
+        onAllNodesWithTag("music-card").assertCountEquals(2)
+        onNodeWithTag("music-shelves").performScrollToIndex(2)
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/ARTISTS"))
         onNodeWithTag("music-shelf/CONTINUE_LISTENING").assertDoesNotExist()
         onNodeWithTag("music-shelf/MORE_FROM_ARTISTS").assertDoesNotExist()
         onNodeWithTag("music-see-all/ARTISTS").assertDoesNotExist()
-        onAllNodesWithTag("music-card").assertCountEquals(2)
         onNodeWithTag("music-artist/band").assertExists()
     }
 
@@ -143,6 +144,8 @@ class MusicFeedTest : UiTest() {
         val lib = seeded()
         val stack = NavState()
         setContent { TestHost(lib, shell = testShell(stack = stack)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/QUICK_PICKS"))
+        onNodeWithTag("music-shelves").performScrollToIndex(2)
         waitUntilAtLeastOneExists(hasTestTag("music-artist/band"))
         onNodeWithTag("music-artist/band").performClick()
         assertEquals(ChannelRoute("rss", "band", "Band"), stack.channels.lastOrNull())
@@ -164,6 +167,8 @@ class MusicFeedTest : UiTest() {
     @Test fun seeAllNarrowsTheBodyToAGridOfThatShelf() = runComposeUiTest(1300, 900) {
         val lib = seeded(heard = true)
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/QUICK_PICKS"))
+        onNodeWithTag("music-shelves").performScrollToIndex(2)
         waitUntilAtLeastOneExists(hasTestTag("music-see-all/CONTINUE_LISTENING"))
         onNodeWithTag("music-see-all/CONTINUE_LISTENING").performClick()
         waitUntilAtLeastOneExists(hasContentDescription("Half heard song", substring = true))
