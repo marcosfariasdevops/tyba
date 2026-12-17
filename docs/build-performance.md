@@ -2,6 +2,21 @@
 
 What the build does with each recommendation of Gradle's [performance guide](https://docs.gradle.org/current/userguide/performance.html), and why. Memory settings are under [Memory](#memory).
 
+## Incremental build scenarios
+
+`config/gradle-profiler/build.scenarios` holds the Gradle Profiler scenarios of the feature-module evaluation (#1015), run on `ubuntu-24.04`:
+
+| Scenarios | Change | Tasks |
+|---|---|---|
+| `ui_abi`, `ui_non_abi` | ABI or non-ABI edit in `sharedUI/src/commonMain/kotlin/reader/CropBorders.kt` | `:sharedUI:compileKotlinJvm` |
+| `ui_android_abi`, `ui_android_non_abi` | the same edits | `:sharedUI:compileAndroidMain` |
+| `logic_abi`, `logic_non_abi` | ABI or non-ABI edit in `sharedLogic/src/commonMain/kotlin/history/WatchStatsReport.kt` | `:sharedLogic:compileKotlinJvm`, `:desktopApp:compileKotlin` |
+| `logic_android_abi`, `logic_android_non_abi` | the same edits | `:sharedLogic:compileAndroidMain` |
+| `journey_config` | none: configuration time of a dry run that reuses the configuration cache, with a fixed `-PjourneyOut` | `:desktopApp:journey --dry-run` |
+| `clean_ui` | none: clean compile without the build cache | `clean`, then `:sharedUI:compileKotlinJvm` |
+
+Run it with `gh workflow run build-perf.yml --ref <branch>`, optionally `-f scenarios="ui_abi logic_abi"`. The step summary lists each scenario's mean and median, and the `build-perf` artifact holds `profile-out/` (CSV, HTML, JSON and log).
+
 ## Measured
 
 `./gradlew check` with a warm build cache (2026-11-27, 10 cores, 12 GB):
