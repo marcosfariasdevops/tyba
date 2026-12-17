@@ -448,6 +448,9 @@ internal suspend fun remapMovedDownloads(db: TybaDatabase, dataDir: File) {
     if (!marker.isFile) return
     val lines = runCatching { marker.readLines(Charsets.UTF_8) }.getOrNull()
     if (lines != null && lines.size >= 2) {
+        // why: a marker left in the legacy folder (the process died before the rename) names another folder; applying it would point
+        // every download at files that are not there
+        if (File(lines[1]).absoluteFile != dataDir.absoluteFile) return
         remapDownloadPaths(db, lines[0], lines[1])
     } else {
         log.log(System.Logger.Level.WARNING, "Ignoring malformed $marker; stored download paths may need to be fixed by hand")

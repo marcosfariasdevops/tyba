@@ -32,9 +32,13 @@ public data class DesktopDirs(val data: File, val cache: File, val legacyData: F
 public fun desktopOsOf(name: String): DesktopOs {
     val n = name.trim().lowercase()
     return when {
-        "win" in n -> DesktopOs.WINDOWS
+        // why: "darwin" contains "win", so macOS and Linux are matched before Windows
         "mac" in n || "darwin" in n -> DesktopOs.MACOS
+
         "linux" in n -> DesktopOs.LINUX
+
+        "win" in n -> DesktopOs.WINDOWS
+
         else -> DesktopOs.OTHER
     }
 }
