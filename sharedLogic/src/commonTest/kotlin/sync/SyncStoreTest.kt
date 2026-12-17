@@ -4,51 +4,35 @@ import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncRemoval
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookHighlightsOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookHighlight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightColor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightNote
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSeriesGrouping
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -63,7 +47,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private class Device(val id: String) {
-    val library: Library = testLibrary()
+    val library: TestGraph = testGraph()
     val store = SyncStore(library.db)
     val cursors = mutableMapOf<String, Long>()
 }
@@ -228,15 +212,15 @@ class SyncStoreTest {
     @Test fun aWorksGroupingTravels() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
-        a.library.setSeriesGrouping("rss", "s", 15, false)
+        a.library.seriesRepository.setGrouping("rss", "s", 15, false)
         pull(b, a)
         assertEquals(15, b.library.db.seriesGrouping().listAll().single().blockSize)
 
-        b.library.setSeriesGrouping("rss", "s", 20, true)
+        b.library.seriesRepository.setGrouping("rss", "s", 20, true)
         pull(a, b)
         assertEquals(20 to true, a.library.db.seriesGrouping().listAll().single().let { it.blockSize to it.overSource })
 
-        a.library.clearSeriesGrouping("rss", "s")
+        a.library.seriesRepository.clearGrouping("rss", "s")
         pull(b, a)
         assertEquals(emptyList(), b.library.db.seriesGrouping().listAll())
     }
@@ -245,37 +229,37 @@ class SyncStoreTest {
         val a = device("a")
         val b = device("b")
         val item = PlayItem("books", "book", ContentType.BOOK, "Book", "u")
-        val id = a.library.addBookHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
+        val id = a.library.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
         pull(b, a)
-        assertEquals(a.library.bookHighlightsOf(item).first(), b.library.bookHighlightsOf(item).first())
-        assertEquals(id, b.library.bookHighlightsOf(item).first().single().id)
+        assertEquals(a.library.bookmarkRepository.highlightsOf(item).first(), b.library.bookmarkRepository.highlightsOf(item).first())
+        assertEquals(id, b.library.bookmarkRepository.highlightsOf(item).first().single().id)
 
-        b.library.setBookHighlightColor(id, BookHighlightColor.PINK)
+        b.library.bookmarkRepository.setHighlightColor(id, BookHighlightColor.PINK)
         pull(a, b)
-        assertEquals(BookHighlightColor.PINK, a.library.bookHighlightsOf(item).first().single().color)
+        assertEquals(BookHighlightColor.PINK, a.library.bookmarkRepository.highlightsOf(item).first().single().color)
 
-        a.library.deleteBookHighlight(id)
+        a.library.bookmarkRepository.deleteHighlight(id)
         pull(b, a)
-        assertTrue(b.library.bookHighlightsOf(item).first().isEmpty())
+        assertTrue(b.library.bookmarkRepository.highlightsOf(item).first().isEmpty())
     }
 
     @Test fun bookHighlightNoteEditsAndRemovalTravelBetweenPeers() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
         val item = PlayItem("books", "book", ContentType.BOOK, "Book", "u")
-        val id = a.library.addBookHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
-        a.library.setBookHighlightNote(id, "First idea")
+        val id = a.library.bookmarkRepository.addHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
+        a.library.bookmarkRepository.setHighlightNote(id, "First idea")
         pull(b, a)
-        val original = b.library.bookHighlightsOf(item).first().single()
+        val original = b.library.bookmarkRepository.highlightsOf(item).first().single()
         assertEquals("First idea", original.note)
 
-        b.library.setBookHighlightNote(id, "Edited idea")
+        b.library.bookmarkRepository.setHighlightNote(id, "Edited idea")
         pull(a, b)
-        assertEquals(original.copy(note = "Edited idea"), a.library.bookHighlightsOf(item).first().single())
+        assertEquals(original.copy(note = "Edited idea"), a.library.bookmarkRepository.highlightsOf(item).first().single())
 
-        a.library.setBookHighlightNote(id, null)
+        a.library.bookmarkRepository.setHighlightNote(id, null)
         pull(b, a)
-        assertEquals(original.copy(note = null), b.library.bookHighlightsOf(item).first().single())
+        assertEquals(original.copy(note = null), b.library.bookmarkRepository.highlightsOf(item).first().single())
     }
 
     @Test fun deleteTravelsAndCascades() = runBlocking<Unit> {
@@ -297,11 +281,11 @@ class SyncStoreTest {
         val b = device("b")
         val synced = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
         val local = boolPref("device.window.max", PrefScope.DEVICE, false)
-        a.library.set(synced, true)
-        a.library.set(local, true)
+        a.library.prefs.set(synced, true)
+        a.library.prefs.set(local, true)
         pull(b, a)
-        assertTrue(b.library.prefValue(synced))
-        assertEquals(false, b.library.prefValue(local))
+        assertTrue(b.library.prefs.prefValue(synced))
+        assertEquals(false, b.library.prefs.prefValue(local))
     }
 
     @Test fun concurrentEditsConverge() = runBlocking<Unit> {
@@ -344,8 +328,8 @@ class SyncStoreTest {
     @Test fun builtinPlaylistsMerge() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
-        a.library.addToPlaylist(a.library.builtinPlaylist(BuiltinPlaylist.LIKED).id, item("v1"))
-        b.library.addToPlaylist(b.library.builtinPlaylist(BuiltinPlaylist.LIKED).id, item("v2"))
+        a.library.playlistRepository.addToPlaylist(a.library.playlistRepository.builtinPlaylist(BuiltinPlaylist.LIKED).id, item("v1"))
+        b.library.playlistRepository.addToPlaylist(b.library.playlistRepository.builtinPlaylist(BuiltinPlaylist.LIKED).id, item("v2"))
         both(a, b)
         for (d in listOf(a, b)) {
             val liked = d.library.db.playlists().list().filter { it.builtin == BuiltinPlaylist.LIKED }
@@ -357,10 +341,10 @@ class SyncStoreTest {
     @Test fun anEntryAddedToAPlaylistDeletedElsewhereGoes() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
-        val id = a.library.createPlaylist("Mix")
+        val id = a.library.playlistRepository.createPlaylist("Mix")
         pull(b, a)
-        b.library.deletePlaylist(id)
-        a.library.addToPlaylist(id, item("v1"))
+        b.library.playlistRepository.deletePlaylist(id)
+        a.library.playlistRepository.addToPlaylist(id, item("v1"))
         both(a, b)
         both(a, b)
         for (d in listOf(a, b)) {
@@ -453,7 +437,7 @@ class SyncStoreTest {
         val b = device("b")
         a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
         a.library.db.extensions().upsertInstalled(InstalledExtension("test.ext", "https://repo", "T", "1", m.decodeToString(), code.decodeToString(), keys.sign(m, code)))
-        b.library.installUnsigned(parseUnsignedExtension(m, code), approved = setOf("example.org"))
+        b.library.extensions.installUnsigned(parseUnsignedExtension(m, code), approved = setOf("example.org"))
         val r = pull(b, a)
         assertEquals("local:", b.library.db.extensions().installed("test.ext")?.repoUrl)
         assertEquals(1, r.rejected)
@@ -483,7 +467,7 @@ class SyncStoreTest {
             ),
         )
         assertEquals(2, r.rejected)
-        assertEquals(false, b.library.prefValue(local))
+        assertEquals(false, b.library.prefs.prefValue(local))
         assertEquals("pinned", b.library.db.extensions().repo("https://repo")?.publicKey)
     }
 
@@ -527,10 +511,10 @@ class SyncStoreTest {
     @Test fun sameNamedPlaylistsMadeApartKeepTheSurvivorsOrderThenTheRest() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
-        val pa = a.library.createPlaylist("Mix")
-        listOf("v1", "v2").forEach { a.library.addToPlaylist(pa, item(it)) }
-        val pb = b.library.createPlaylist("Mix")
-        listOf("v2", "v3").forEach { b.library.addToPlaylist(pb, item(it)) }
+        val pa = a.library.playlistRepository.createPlaylist("Mix")
+        listOf("v1", "v2").forEach { a.library.playlistRepository.addToPlaylist(pa, item(it)) }
+        val pb = b.library.playlistRepository.createPlaylist("Mix")
+        listOf("v2", "v3").forEach { b.library.playlistRepository.addToPlaylist(pb, item(it)) }
         both(a, b)
         both(a, b)
         val expected = if (pa < pb) listOf("v1", "v2", "v3") else listOf("v2", "v3", "v1")
@@ -544,12 +528,12 @@ class SyncStoreTest {
     @Test fun sameNamedFoldersMadeApartBecomeOne() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
-        val p1 = a.library.createPlaylist("One")
-        val fa = a.library.createFolder("Shows")
-        a.library.setInFolder(fa, p1, true)
-        val p2 = b.library.createPlaylist("Two")
-        val fb = b.library.createFolder("Shows")
-        b.library.setInFolder(fb, p2, true)
+        val p1 = a.library.playlistRepository.createPlaylist("One")
+        val fa = a.library.playlistRepository.createFolder("Shows")
+        a.library.playlistRepository.setInFolder(fa, p1, true)
+        val p2 = b.library.playlistRepository.createPlaylist("Two")
+        val fb = b.library.playlistRepository.createFolder("Shows")
+        b.library.playlistRepository.setInFolder(fb, p2, true)
         both(a, b)
         both(a, b)
         for (d in listOf(a, b)) {
@@ -570,9 +554,9 @@ class SyncStoreTest {
         db.groups().addBans(listOf(GroupBan(g2, "yt", "c2")))
         val p1 = db.playlists().insert(Playlist(id = 40, name = "Mix"))
         val p2 = db.playlists().insert(Playlist(id = 50, name = "MIX"))
-        a.library.addToPlaylist(p2, item("v2"))
-        a.library.addToPlaylist(p2, item("v1"))
-        a.library.addToPlaylist(p1, item("v1"))
+        a.library.playlistRepository.addToPlaylist(p2, item("v2"))
+        a.library.playlistRepository.addToPlaylist(p2, item("v1"))
+        a.library.playlistRepository.addToPlaylist(p1, item("v1"))
         a.store.start("a")
 
         assertEquals(listOf(g1), a.userGroups("music").map { it.id })
@@ -669,7 +653,7 @@ class SyncStoreTest {
         a.library.db.history().upsert(watched("old", 1_000))
         a.library.db.partProgress().upsert(PartProgress("yt", "old", "p1", 5, 10, false, 1))
         pull(b, a)
-        a.library.set(HistoryKeepPref, Retention.DAYS_30)
+        a.library.prefs.set(HistoryKeepPref, Retention.DAYS_30)
         assertEquals(1, a.library.history.prune(nowMillis = 400 * DAY))
         assertNull(a.store.logged("history", """["yt","old"]"""))
         assertNull(a.store.logged("part_progress", """["yt","old","p1"]"""))
@@ -724,15 +708,15 @@ class SyncStoreTest {
     }
 
     private suspend fun Device.mix(vararg ids: String): Long {
-        val id = library.createPlaylist("Mix")
-        for (v in ids) library.addToPlaylist(id, item(v))
+        val id = library.playlistRepository.createPlaylist("Mix")
+        for (v in ids) library.playlistRepository.addToPlaylist(id, item(v))
         return id
     }
 
     @Test fun aParentsTombstoneIsLoggedBeforeItsChildren() = runBlocking<Unit> {
         val a = device("a")
         val id = a.mix("v1", "v2", "v3", "v4")
-        a.library.deletePlaylist(id)
+        a.library.playlistRepository.deletePlaylist(id)
         val log = a.store.after(0, "b", limit = 1_000)
         val parent = log.single { it.table == "playlists" && it.deleted }.seq
         val children = log.filter { it.table == "playlist_items" && it.deleted }
@@ -745,10 +729,10 @@ class SyncStoreTest {
         val b = device("b")
         val id = a.mix("v1", "v2", "v3", "v4")
         pull(b, a)
-        a.library.deletePlaylist(id)
+        a.library.playlistRepository.deletePlaylist(id)
         // why: the triggers stamp with the wall clock; this keeps b's edit later than every tombstone of the cascade
         delay(20)
-        b.library.renamePlaylist(id, "Kept")
+        b.library.playlistRepository.renamePlaylist(id, "Kept")
         pullPaged(b, a)
         pull(a, b)
         both(a, b)
@@ -763,9 +747,9 @@ class SyncStoreTest {
         val b = device("b")
         val id = a.mix("v1", "v2")
         pull(b, a)
-        a.library.removeFromPlaylist(id, "yt", "v1")
+        a.library.playlistRepository.removeFromPlaylist(id, "yt", "v1")
         delay(20)
-        b.library.renamePlaylist(id, "Renamed")
+        b.library.playlistRepository.renamePlaylist(id, "Renamed")
         both(a, b)
         both(a, b)
         for (d in listOf(a, b)) assertEquals(listOf("v2"), d.entries(id))
@@ -786,7 +770,7 @@ class SyncStoreTest {
     @Test fun aRowWithoutAColumnKeepsTheLocalValue() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
-        val id = a.library.createPlaylist("Mix")
+        val id = a.library.playlistRepository.createPlaylist("Mix")
         val image = SizedImage("https://x/v1.jpg", 120, 90)
         a.library.db.playlists().insertEntry(PlaylistEntry(id, "yt", "v1", ContentType.VIDEO, "Old", "https://x/v1", position = 0, addedAtMillis = 1, thumbnails = listOf(image)))
         pull(b, a)

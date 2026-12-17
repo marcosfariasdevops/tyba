@@ -84,11 +84,25 @@ class JmodsTest {
     @Test
     fun anArchiveAlreadyInTheTaskDirectoryIsNotDownloadedAgain() {
         val archive = zip()
-        // why: no .sha256.txt is served, so reading it would fail: the task must take the archive it holds
+        // why: no .sha256.txt is served, so reading it would fail: the task must take the archive it holds, checked against the
+        // checksum it recorded when it downloaded it
         val project = project(dir)
         val task = project.tasks.register("jmods", Jmods::class.java).get()
         archive.copyTo(task.temporaryDir.resolve(archive.name))
+        task.temporaryDir.resolve(archive.name + ".sha256").writeText(sha256(archive))
         task.url.set(dir.resolve("gone/" + archive.name).toUri().toString())
+        task.into.set(dir.resolve("out").toFile())
+        task.fetch()
+        assertEquals(listOf("java.base.jmod", "java.desktop.jmod"), extracted().map { it.first })
+    }
+
+    @Test
+    fun aCachedArchiveThatNoLongerMatchesItsRecordedChecksumIsDownloadedAgain() {
+        val archive = zip().also(::serve)
+        val task = project(dir).tasks.register("jmods", Jmods::class.java).get()
+        task.temporaryDir.resolve(archive.name).writeText("damaged")
+        task.temporaryDir.resolve(archive.name + ".sha256").writeText(sha256(archive))
+        task.url.set(archive.toURI().toString())
         task.into.set(dir.resolve("out").toFile())
         task.fetch()
         assertEquals(listOf("java.base.jmod", "java.desktop.jmod"), extracted().map { it.first })

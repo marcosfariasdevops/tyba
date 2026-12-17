@@ -15,44 +15,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookmarkNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkNoteDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_here
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_item_empty
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** The side panel's Bookmarks tab: the item's bookmarks by position, tap to seek, plus a button that adds one at [positionMillis]. */
 @Composable
 internal fun BookmarksPanel(
-    library: Library,
-    bookmarks: List<Bookmark>,
+    bookmarks: PlayerBookmarks,
     positionMillis: Long,
     canAdd: Boolean,
-    onAdd: () -> Unit,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<Bookmark?>(null) }
     LazyColumn(modifier, contentPadding = PaddingValues(vertical = Spacing.xs)) {
         item(key = "add") {
-            FilledTonalButton(onAdd, Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.xs), enabled = canAdd) {
+            FilledTonalButton(bookmarks.onAdd, Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.xs), enabled = canAdd) {
                 Icon(Icons.Default.Flag, null)
                 Text(stringResource(Res.string.bookmarks_add_here, formatTime(positionMillis)), Modifier.padding(start = Spacing.sm))
             }
         }
-        if (bookmarks.isEmpty()) {
+        if (bookmarks.list.isEmpty()) {
             item(key = "empty") {
                 Text(
                     stringResource(Res.string.bookmarks_item_empty),
@@ -62,11 +54,11 @@ internal fun BookmarksPanel(
                 )
             }
         }
-        items(bookmarks, key = { it.id }) { b ->
-            BookmarkRow(b, { onSeek(b.positionMillis) }, { editing = b }, { scope.launch { library.deleteBookmark(b.id) } })
+        items(bookmarks.list, key = { it.id }) { b ->
+            BookmarkRow(b, { onSeek(b.positionMillis) }, { editing = b }, { bookmarks.onDelete(b.id) })
         }
     }
     editing?.let { b ->
-        BookmarkNoteDialog(stringResource(Res.string.bookmarks_edit), b.note.orEmpty(), { scope.launch { library.setBookmarkNote(b.id, it) } }, { editing = null })
+        BookmarkNoteDialog(stringResource(Res.string.bookmarks_edit), b.note.orEmpty(), { bookmarks.onNote(b.id, it) }, { editing = null })
     }
 }

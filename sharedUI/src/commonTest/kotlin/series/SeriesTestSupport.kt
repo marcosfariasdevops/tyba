@@ -1,0 +1,41 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.series
+
+import androidx.lifecycle.SavedStateHandle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+
+/** The series page's ViewModel of [route] over [graph], as Koin builds it at the destination (docs/ui.md): the route is its Koin parameter, [handle] its entry's saved state; [series] stands in for its series repository. */
+internal fun testSeriesViewModel(graph: TestGraph, route: SeriesRoute, handle: SavedStateHandle = SavedStateHandle(), series: SeriesRepository = graph.seriesRepository): SeriesViewModel = SeriesViewModel(
+    series,
+    graph.subscriptions,
+    graph.tracking,
+    graph.artwork,
+    graph.localBooks,
+    fixtureOf(graph).downloads,
+    graph.groups,
+    graph.prefs,
+    seriesItemStatus(graph),
+    seriesItemActions(graph),
+    LayoutDensityUseCase(graph.prefs),
+    InstalledSourcesUseCase(graph.extensions, graph.prefs),
+    TitlesChangesUseCase(graph.titles),
+    LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
+    TitleLanguagesUseCase(graph.sourceCalls),
+    route,
+    handle,
+)
+
+private fun seriesItemStatus(graph: TestGraph) = ItemStatusUseCase(graph.history, graph.artwork, graph.queueRepository)
+
+// why: the menu's download goes to a manager of its own; no test here downloads from an item's menu
+private fun seriesItemActions(graph: TestGraph) = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, DownloadManager(graph, FakeDownloadHost(manifestsOn = true)))

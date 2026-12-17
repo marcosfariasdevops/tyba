@@ -22,6 +22,10 @@ bl="check coverageRatchet :build-logic:convention:test"
 expect "docs/testing.md" ""
 expect "README.md
 AGENTS.md
+sharedUI/AGENTS.md
+build-logic/AGENTS.md
+.codex/agents/reviewer.toml
+.codex/hooks.json
 docs/adr/0001-stack-and-platforms.md" ""
 expect "scripts/check/docs.sh
 scripts/release/tag.sh
@@ -76,20 +80,20 @@ expect "desktopApp/x.kt
 docs/a.md" ":architecture:check :desktopApp:check coverageRatchet"
 
 # Files one root task reads: the floors only coverageRatchet, the detekt config only the detekt tasks
-out=$(printf 'settings.gradle.kts\nconfig/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+out=$(printf 'settings.gradle.kts\nconfig/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=$bl|lint=lint|" ] || { echo "FAIL detekt config and a global file: $out"; failed=1; }
 expect "config/coverage/floors.properties" "coverageRatchet"
 expect "config/coverage/floors.properties
 desktopApp/x.kt" ":architecture:check :desktopApp:check coverageRatchet"
-out=$(printf 'config/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+out=$(printf 'config/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=|static=detektChecks :build-logic:convention:detektChecks|check=|lint=|" ] || { echo "FAIL detekt config: $out"; failed=1; }
-out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=|static=detektChecks :build-logic:convention:detektChecks|check=coverageRatchet|lint=|" ] || { echo "FAIL detekt config and floors: $out"; failed=1; }
-out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=:architecture:check :desktopApp:check coverageRatchet|lint=|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
 
 # A push to dev or master
-out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
+out=$(sh scripts/ci/affected.sh --all | grep -v '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=check coverageRatchet :build-logic:convention:test|lint=lint|" ] || { echo "FAIL --all: $out"; failed=1; }
 
 # A path with a space is one path
@@ -105,11 +109,11 @@ rm -rf "$tmp"
 [ "$moved" = ":architecture:check :desktopApp:check :harness:check coverageRatchet" ] || { echo "FAIL move: $moved"; failed=1; }
 
 # The spotless and static steps name the same modules
-out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
+out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v -e '^check=' -e '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=:architecture:detektChecks :desktopApp:detektChecks|lint=|" ] || { echo "FAIL static: $out"; failed=1; }
-out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
+out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v -e '^check=' -e '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|lint=lint|" ] || { echo "FAIL static all: $out"; failed=1; }
-out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=|static=|check=|lint=|" ] || { echo "FAIL none: $out"; failed=1; }
 
 # Android lint only for the affected modules that have it (the Android library and app conventions)
@@ -117,6 +121,27 @@ out=$(printf 'sharedLogic/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected
 [ "$out" = ":sharedLogic:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint logic: $out"; failed=1; }
 out=$(printf 'extension-api/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^lint=//p')
 [ "$out" = ":extension-api:lint :sharedLogic:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint api: $out"; failed=1; }
+
+# The light gate's compile tasks (#964): the affected modules' main and test compilations, by each module's convention plugin
+out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^compile=//p')
+[ "$out" = ":architecture:compileKotlin :architecture:compileTestKotlin :desktopApp:compileKotlin :desktopApp:compileTestKotlin" ] ||
+    { echo "FAIL compile jvm: $out"; failed=1; }
+out=$(printf 'sharedUI/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^compile=//p')
+want=":architecture:compileKotlin :architecture:compileTestKotlin :sharedUI:compileKotlinJvm :sharedUI:compileTestKotlinJvm"
+want="$want :sharedUI:compileAndroidMain :sharedUI:compileAndroidHostTest :androidApp:compileDebugKotlin :androidApp:compileDebugUnitTestKotlin"
+want="$want :desktopApp:compileKotlin :desktopApp:compileTestKotlin :baselineprofile:compileNonMinifiedReleaseKotlin"
+[ "$out" = "$want" ] || { echo "FAIL compile ui: $out"; failed=1; }
+out=$(printf 'docs/a.md\nconfig/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | sed -n 's/^compile=//p')
+[ -z "$out" ] || { echo "FAIL compile none: $out"; failed=1; }
+out=$(printf 'extension-api/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^compile=//p')
+case "$out" in ":extension-api:compileKotlinJvm :extension-api:compileTestKotlinJvm :extension-api:compileAndroidMain :sharedLogic:"*) ;;
+    *) echo "FAIL compile without an Android host test: $out"; failed=1 ;; esac
+# why: every module compiles in a global change, so a module of a kind compile_tasks does not know fails here rather than going unchecked
+out=$(sh scripts/ci/affected.sh --all | sed -n 's/^compile=//p')
+for m in $(sed -n 's/^include(\(.*\))/\1/p' settings.gradle.kts | tr -d '": ' | tr ',' ' '); do
+    case " $out " in *" :$m:compile"*) ;; *) echo "FAIL compile --all misses $m"; failed=1 ;; esac
+done
+case " $out " in *" :build-logic:convention:compileTestKotlin "*) ;; *) echo "FAIL compile --all misses build-logic"; failed=1 ;; esac
 
 [ $failed = 0 ] && echo "affected.sh: all cases pass"
 exit $failed

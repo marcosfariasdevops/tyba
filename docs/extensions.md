@@ -4,25 +4,27 @@ Sources live outside the app: it ships no scraping code. An extension is a sandb
 
 ## Sandbox and API
 
-- **Format.** An extension is one bundled `.js` plus `manifest.json` (`id`, `name`, `version`, `minApi`, `domains`, `capabilities`, `audience`, and optional fields such as `sources`, `settings`, `strings`, `idSpace`, `userDomains`). Extensions are written in TypeScript against an SDK generated from `:extension-api` (`extension-api/src/commonMain/kotlin/Api.kt`, `API_VERSION` 2.0.0). The bundle sets `globalThis.extension` to an object of optional async functions returning plain JSON.
+- **Format.** An extension is one bundled `.js` plus `manifest.json` (`id`, `name`, `version`, `minApi`, `domains`, `capabilities`, `audience`, and optional fields such as `sources`, `settings`, `strings`, `idSpace`, `userDomains`). Extensions are written in TypeScript against an SDK generated from `:extension-api` (`extension-api/src/commonMain/kotlin/Api.kt`, `API_VERSION` 2.2.0). The bundle sets `globalThis.extension` to an object of optional async functions returning plain JSON. Since API 2.1.0, music items can include a `releaseKind` of `album`, `ep`, `single` or `track`. The host reads values case-insensitively, treats unknown values as `track`, and stores the result on the feed row. An omitted or null value stays null.
 - **Sandbox.** Bundles run in QuickJS with 64 MB of memory. The host exposes only `http` (Ktor, every redirect hop checked against the allowlist, text or base64 bodies), `html`, `json`, a per-extension `store`, `settings`, `grants` and a few read-only globals. Nothing else is reachable. JS is slower than native, so hot paths such as HTML parsing are host functions. Podcasts over RSS/OPML are native, not an extension.
 - **Versioning.** The extension's `minApi` must have the same major version as the app's API and be at or below it. For an older major the app reports `<id> targets API <minApi>; update the extension (this app speaks <api>)`. For a newer version within the same major the app asks the user to update the app. Within a major version changes are additive only. A function the host can check for (`resolveUrl`, `comments`, `series`, `pages`) needs no capability or minimum beyond the API baseline.
+- **Title languages (API 2.1.0).** The read-only globals `contentLanguage` (the target for languages the user does not read, or `original`) and `keptLanguages` (a frozen array of the tags the user reads, fixed for the runtime) say what the user wants ([ADR 0026](adr/0026-title-languages.md)); the host never sends an empty `keptLanguages` once it resolves the setting (an unset list means the app language), so an empty array means a host that does not say. A source sends what it knows: `Item.originalTitle` (the title as written, when `title` is a translation), `Item.originalLanguage` (the tag of the original title and description), `Item.textLanguage` (the tag of `title` as sent), `Detail.originalDescription` and `Detail.textLanguages` (the tags it can translate the item into, in its own order). `Series` carries the same metadata for its own title and description (API 2.2.0): `Series.originalTitle`, `Series.originalLanguage` (the tag of the series' own title and description, independent of `Series.languages`, the languages its entries come in), `Series.textLanguage`, `Series.originalDescription` and `Series.textLanguages`. The optional `localizedText(itemId, language)` returns `{title, description?}` in that language, or null when it has none; the optional `localizedSeriesText(seriesId, language)` (API 2.2.0) does the same for a series' title and description. The host calls them only when the user asks for another language. The host picks the text to show ([docs/library.md](library.md#languages-and-titles)).
 - **Source audience.** Every manifest declares `audience` as the default for its sources. Each source can override it with its own `audience`. Use `general` for sources with no adult works, `mixed` for general sources that also host adult works and rate works individually, and `adult` for mostly adult sources. Unknown values read as `adult`. When a compatible manifest omits the field, the app reports `<id> declares no audience; update the extension`.
 - **URL claiming.** An extension may implement `resolveUrl(url)` returning `{kind, id, timeSeconds?}` or null. The host calls it lazily on tap, extension by extension, within 3 s in total, cached per session. A throw means "mine, but failed". Ties go to the extension whose `idSpace` (or id) matches the current source, then to installation order. A link cannot be styled as "opens in X" before the tap.
 - **Settings.** Types `region`, `choice`, `toggle`, `text`, `secret` and `server`. `server` is an http(s) URL (IPv4/IPv6 literals and single-label LAN names allowed, matched exactly) that grants its host once the user saves it; only a manifest with `userDomains: true` may declare one, and an extension has one server (several would need a list setting). `secret` values live in the Secrets backup section (encrypted backups only), never in logs, crash reports or plain backups, and the settings screen warns when one would go to a non-private `http` host. Extensions read settings but never write them. The harness records secrets as `{{secret:<key>}}` placeholders.
 - **WebView.** Capability `webview` exposes a frozen `webview` global (`load`, `cookies`, `userAgent`, `clearCookies`) and an interactive sign-in window opened from the extension's settings page. The OS engine is used (Android WebView, WebKitGTK 6.0 or 4.1 on Linux, WebView2 on Windows, WKWebView on macOS), run in a helper process on desktop; outside the Flatpak Linux needs `webkitgtk` installed. Every layer enforces the extension's allowlist: host calls, navigation and sub-resources, and a per-session loopback proxy with a random credential that dials through the app's network (proxy, DNS-over-HTTPS, WireGuard, fail closed, public-only DNS). Cookies and the `User-Agent` are stored per extension in device-only preferences, excluded from sync and unencrypted backups, and wiped on uninstall, repo removal or "Clear browser data".
 
-The call path of one extension request, from `Library` through the QuickJS sandbox to the network and back:
+The call path of one extension request, from `SourceCalls` through the QuickJS sandbox to the network and back:
 
 ```mermaid
 sequenceDiagram
-    participant L as Library
+    participant L as SourceCalls
+    participant X as ExtensionRepository
     participant Q as ExtensionRuntime in QuickJS
     participant A as AllowlistedHttp
     participant R as RateLimitedHttp
     participant K as KtorFetcher
     participant H as Remote host
-    L->>L: openRuntime re-verifies the signature for repo installs
+    L->>X: openRuntime re-verifies the signature for repo installs
     L->>Q: callSource runs search, detail or streams
     Q->>A: http.fetch with a request
     A->>A: isAllowed against domains, grants and server host
@@ -30,7 +32,7 @@ sequenceDiagram
     A->>R: fetchWithoutRedirects
     Note over R: SourceRelay.fetcher may send it through a paired device instead
     R->>K: fetchWithoutRedirects
-    K->>H: appHttpClient with publicOnlyDns
+    K->>H: AppNetwork.httpClient with publicOnlyDns
     H-->>K: response up to 20 MB
     K-->>A: HttpResponse back through RateLimitedHttp
     Note over A: a redirect repeats the check, 5 hops at most
@@ -92,7 +94,7 @@ flowchart TD
     I -->|"no"| J["upsertInstalled: Installed"]
 ```
 
-- Code: `ExtensionRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `ExtensionRepository.kt` in `sharedLogic/src/commonMain/kotlin/extension/` (built by Koin from the database, the HTTP clients, the settings, the platform state and network policy, the source relay and the store write queue) holds the installed extensions, repos and grants (`installed`, `repos`, `grants`), adding, trusting and removing repos (`seedOfficialRepo`, `addOfficialRepo`, `previewRepo`, `trustRepo`, `removeRepo`), installs (`install`, `installUnsigned`, `uninstall`), grants (`addGrant`, `removeGrant`), opening a runtime with its rate limit, settings and image quality (`openRuntime`, `rateLimitOf`, `settings`, `imagePrefs`), chat (`hasChat`, `chat`), the WebView session (`webViewStorageDir`, `observeWebViewSession`, `openInteractiveWebView`, `clearWebViewSession`) and the extension side of a Mihon import (`importExtensions`, `fetchMihonSourceHosts`). Below it, the same file holds the extension side of a backup restore as database extensions the backup tables call (`reinstallExtensions`, `restoreStore`), and `extension/Repos.kt` the queue that writes the extensions' stores in order (`StoreWrites`). The trust rules it applies stay in `extension/Trust.kt`, and `SourceCalls` (`extension/SourceCalls.kt`, in Koin) calls a source through `openRuntime` (`callSource`, `callSourceOrNull`, `forEachOfSource`), keeps the page cache in front of those calls (`read`, `write`, `cachedOrFetch`) and a source's refresh stats (`sourceStats`).
 
 ## Domains
 
@@ -147,12 +149,12 @@ Settings has a **Third-party integrations** page. Every integration is off by de
 - **AniList and MyAnimeList** are write-only trackers. Client ids come from build config (`anilist.clientId.desktop|android`, `mal.clientId.desktop|android`); a blank id hides that service on that platform, so a build without ids has no tracker login. No client secret is used. AniList uses the implicit grant (token in the redirect fragment, `state` echoed and checked) with GraphQL `SaveMediaListEntry` and `scoreRaw` 0-100; MyAnimeList uses authorization code with PKCE `plain` and a refresh token, with `PATCH /anime|manga/{id}/my_list_status`, score 0-10. Redirects are `http://localhost:47615/callback` on desktop and `tyba://anilist-auth` or `tyba://mal-auth` on Android. Status maps CURRENT, PLANNED, COMPLETED, PAUSED, DROPPED and REPEATING to each service's equivalents. Tokens are device-only prefs, never backed up or synced.
 - **Tracker push.** It sends status, score, progress, rewatch count and dates per confirmed link; nothing a tracker holds is read back except the user's display name. Linking is a confirmed search: the user taps Link, edits the prefilled title and picks a result. On first push of a work, the Mihon tracker record fills what tyba lacks and progress never goes below it. Only a 401 or "Invalid token" signs the user out; a refused work is skipped and retried on the next change; 429, 5xx and network errors stop the pass for a backoff retry.
 
-How the two YouTube-keyed integrations are reached. Both are built-in clients on `Library.http` (`appHttpClient` without `publicOnlyDns`), not extensions, with separate switches and servers, and nothing leaves the device while a switch is off. SponsorBlock runs from `Library.fetchSegments`:
+How the two YouTube-keyed integrations are reached. Both are built-in clients on the app's `HttpClient` (`AppNetwork.httpClient` without `publicOnlyDns`), not extensions, with separate switches and servers, and nothing leaves the device while a switch is off. SponsorBlock runs from `StreamRepository.fetchSegments`:
 
 ```mermaid
 sequenceDiagram
     participant P as fetchSegments
-    participant L as Library
+    participant L as StreamRepository
     participant S as SponsorBlock server
     P->>L: sponsorBlockSegments with the PlayItem
     L->>L: IntegrationSwitch.SPONSORBLOCK off returns an empty list with no request
@@ -163,12 +165,12 @@ sequenceDiagram
     L-->>P: Segment list, empty on any failure
 ```
 
-Return YouTube Dislike runs from the `produceState` in `PlayerActions.kt` (sharedUI) for the open item:
+Return YouTube Dislike runs from `PlayerViewModel` (sharedUI) for the open item:
 
 ```mermaid
 sequenceDiagram
-    participant U as PlayerActions
-    participant L as Library
+    participant U as PlayerViewModel
+    participant L as StreamRepository
     participant S as RYD server
     U->>L: dislikeVotes with the PlayItem
     L->>L: IntegrationSwitch.RYD off returns null with no request

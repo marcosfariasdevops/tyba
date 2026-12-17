@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsListener
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.UnadmittedSlots
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.newNonce
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncTls
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +41,8 @@ private const val QUEUED_SESSION_FRAMES = 64
 /** Listener and admitted links for one watch session. Each instance has its own temporary identity. */
 public class WatchHost internal constructor(
     hostName: String,
+    /** The platform's TLS sockets. */
+    private val sockets: SyncSockets,
     private val preferredPort: Int = WATCH_PORT,
     private val maxGuests: Int? = null,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -49,7 +51,7 @@ public class WatchHost internal constructor(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : HostLink {
     /** Creates a session host with an optional admission cap. */
-    public constructor(hostName: String, maxGuests: Int? = null) : this(hostName, preferredPort = WATCH_PORT, maxGuests = maxGuests)
+    public constructor(hostName: String, sockets: SyncSockets, maxGuests: Int? = null) : this(hostName, sockets, preferredPort = WATCH_PORT, maxGuests = maxGuests)
 
     private val identity = DeviceIdentity.generate()
     private val name = hostName.watchName()
@@ -103,7 +105,7 @@ public class WatchHost internal constructor(
         synchronized(lock) {
             check(!ending) { "Watch session has ended" }
             if (server != null) return@withContext
-            val tls = syncTls(identity)
+            val tls = sockets.tls(identity)
             val listener = tls.watchListener(preferredPort)
             server = listener
             boundPort.value = listener.localPort

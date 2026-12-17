@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.ktor.client.HttpClient
 import io.ktor.http.Url
 import io.ktor.http.parseQueryString
-import kotlinx.coroutines.CancellationException
 
 /** A service's OAuth client id and the redirect registered for it in this build. */
 public data class TrackerClient(val clientId: String, val redirect: String)
@@ -30,7 +30,14 @@ public sealed interface TrackerLoginResult {
 private class Pending(val client: TrackerClient, val verifier: String?, val state: String?)
 
 /** Signs in to AniList and MyAnimeList (ADR 0005): [begin] gives the page to open, [complete] takes the redirect back. */
-public class TrackerLogin internal constructor(private val library: Library) {
+public class TrackerLogin internal constructor(
+    private val http: HttpClient,
+    private val prefs: PrefStore,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+    /** The platform's receivers for a loopback client's redirect. */
+    private val redirects: LoopbackRedirects,
+) {
     private val pending = concurrentMap<TrackerService, Pending>()
 
     /** Starts a sign-in to [service] (replacing one that waits) and returns the authorize URL to open. */
@@ -48,6 +55,12 @@ public class TrackerLogin internal constructor(private val library: Library) {
             malAuthorizeUrl(client.clientId, client.redirect, verifier, state)
         }
     }
+
+    /**
+     * Starts the receiver a loopback client's sign-in comes back to ([TrackerConfig.loopback]), on [TrackerRedirects.LOOPBACK_PORT]; start it
+     * before the browser opens, so the redirect cannot arrive first. Throws [okio.IOException] when the port is taken.
+     */
+    public fun openRedirect(): LoopbackRedirect = redirects.open(TrackerRedirects.LOOPBACK_PORT)
 
     /** Drops a waiting sign-in of [service]. */
     public fun cancel(service: TrackerService) {
@@ -70,8 +83,8 @@ public class TrackerLogin internal constructor(private val library: Library) {
                 if (aniListStateFrom(redirectUrl) != anilist.state) return TrackerLoginResult.Failed(TrackerService.ANILIST, "wrong state")
                 val (token, seconds) = aniListTokenFrom(redirectUrl) ?: return TrackerLoginResult.Failed(TrackerService.ANILIST, "no token")
                 guarded(TrackerService.ANILIST) {
-                    val name = AniListClient(library.http).viewerName(token)
-                    TrackerAccount(token, null, library.clock() + seconds * 1000, name, anilist.client.clientId)
+                    val name = AniListClient(http).viewerName(token)
+                    TrackerAccount(token, null, clock() + seconds * 1000, name, anilist.client.clientId)
                 }
             }
 
@@ -84,8 +97,8 @@ public class TrackerLogin internal constructor(private val library: Library) {
             mal != null && query["code"] != null -> {
                 val code = malCodeFrom(redirectUrl, mal.state.orEmpty()) ?: return TrackerLoginResult.Failed(TrackerService.MAL, "wrong state")
                 guarded(TrackerService.MAL) {
-                    val tokens = MalClient(library.http, mal.client.clientId).exchange(code, mal.verifier.orEmpty(), mal.client.redirect, library.clock())
-                    val name = MalClient(library.http, mal.client.clientId).userName(tokens.access)
+                    val tokens = MalClient(http, mal.client.clientId).exchange(code, mal.verifier.orEmpty(), mal.client.redirect, clock())
+                    val name = MalClient(http, mal.client.clientId).userName(tokens.access)
                     TrackerAccount(tokens.access, tokens.refresh, tokens.expiresAtMillis, name, mal.client.clientId)
                 }
             }
@@ -94,14 +107,12 @@ public class TrackerLogin internal constructor(private val library: Library) {
         }
     }
 
-    private suspend fun guarded(service: TrackerService, account: suspend () -> TrackerAccount): TrackerLoginResult = try {
+    private suspend fun guarded(service: TrackerService, account: suspend () -> TrackerAccount): TrackerLoginResult = runCatchingExceptions {
         val a = account()
-        library.set(trackerAccountPref(service), a)
+        prefs.set(trackerAccountPref(service), a)
         pending.remove(service)
         TrackerLoginResult.SignedIn(service, a.userName)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    }.getOrElse { e ->
         // why: the exception text can quote the request, so only its type is reported
         TrackerLoginResult.Failed(service, e::class.simpleName ?: "error")
     }

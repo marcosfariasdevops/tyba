@@ -18,7 +18,7 @@ This directory is the maintained list of Tyba's user-facing features and how to 
 
 - Report the run dir, the transcript's PASS line, and the PNGs that show the action and the result.
 - For a mutation, add a second view in the app and a `sql.py` query on `library.db`.
-- Name the stand-in when a claim touches it: the fake engine for playback, the fake download host for downloads, offline start-up for refresh. Hand those to the live path or to the user's Flatpak test, and never report them as verified by a journey.
+- Name the stand-in when a claim touches it: the fake engine for playback, the fake download host for downloads, offline start-up for refresh. Hand those to the live path or to the user's test of a GitHub release, and never report them as verified by a journey.
 - If an entry point can't be reached, report the command tried and the missing precondition. Do not prove it through another entry point and call it covered.
 
 ## Feature entry contract

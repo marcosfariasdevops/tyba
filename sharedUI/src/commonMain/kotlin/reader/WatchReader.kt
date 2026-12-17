@@ -8,16 +8,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.network.HttpException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
@@ -25,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -91,10 +91,9 @@ internal fun watchLoadFailure(error: Throwable): LoadFailure {
 }
 
 @Composable
-internal fun rememberWatchReader(library: Library, chapter: PlayItem): WatchReader? {
-    val session by library.watchTogether.session.collectAsState()
+internal fun rememberWatchReader(session: SessionControl?, chapter: PlayItem): WatchReader? {
     val control = session ?: return null
-    val state by control.state.collectAsState()
+    val state by control.state.collectAsStateWithLifecycle()
     if (!state.isShowing(chapter)) return null
     return remember(control, chapter.source, chapter.itemId) { WatchReader(control, chapter) }
 }
@@ -271,7 +270,7 @@ internal fun WatchReader?.FollowColumn(list: LazyListState, column: ColumnLayout
 @Composable
 private fun WatchReader.displayedPosition(): ComicPosition? {
     val updates = remember(this) { positions() }
-    return updates.collectAsState(position).value
+    return updates.collectAsStateWithLifecycle(position).value
 }
 
 internal suspend fun WatchReader?.movePaged(pager: PagerState, layout: ReaderLayout, target: Int, animate: Boolean) {

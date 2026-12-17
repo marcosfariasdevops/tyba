@@ -113,6 +113,8 @@ internal fun WireGuardConfig.wireproxyConfig(endpoint: String, socksPort: Int, u
         // why: a config without DNS still has to resolve names inside the tunnel, so it asks a public resolver through it
         appendLine("DNS = ${dns.ifEmpty { listOf("1.1.1.1") }.joinToString(", ")}")
         mtu?.let { appendLine("MTU = $it") }
+        // why: wireproxy's /readyz answers 200 without a handshake unless it pings through the tunnel, so a dead tunnel looked up
+        checkAlive()?.let { appendLine("CheckAlive = $it") }
         appendLine()
         appendLine("[Peer]")
         appendLine("PublicKey = ${peer.publicKey}")
@@ -125,7 +127,24 @@ internal fun WireGuardConfig.wireproxyConfig(endpoint: String, socksPort: Int, u
         appendLine("BindAddress = 127.0.0.1:$socksPort")
         appendLine("Username = $user")
         appendLine("Password = $password")
+        appendLine()
+        // why: with an IPv6 interface address wireproxy dials a name's IPv6 address first, which hangs where the provider carries
+        // no IPv6 inside the tunnel (Windscribe); IPv6 stays the fallback for a name without an IPv4 address
+        appendLine("[Resolve]")
+        appendLine("ResolveStrategy = ipv4")
     }
+}
+
+private const val CHECK_ALIVE_V4 = "1.1.1.1"
+private const val CHECK_ALIVE_V6 = "2606:4700:4700::1111"
+
+private fun isIpv4Address(cidr: String): Boolean = ':' !in cidr.substringBefore('/')
+
+// why: a split tunnel cannot reach a public resolver, so it keeps the old readiness rather than never coming up
+private fun WireGuardConfig.checkAlive(): String? = when {
+    addresses.any(::isIpv4Address) && "0.0.0.0/0" in peer.allowedIps -> CHECK_ALIVE_V4
+    addresses.any { !isIpv4Address(it) } && "::/0" in peer.allowedIps -> CHECK_ALIVE_V6
+    else -> null
 }
 
 /** True when [text] has an [Interface] and a [Peer] section header line, as a wg-quick config does; says nothing about the keys being valid. */

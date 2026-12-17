@@ -13,8 +13,8 @@ cd "$(dirname "$0")/../.."
 state=${NIGHTLY_STATE:-${RUNNER_TEMP:-/tmp}/tyba-nightly}
 
 # why: the threshold is each group's percentage of killed mutants (docs/testing.md). Raise it when a group's score rises, never lower
-# it. It sits 2 points under the measured score, since timed-out mutants vary a little. sync.* and library.* are left out because their
-# mutation runs do not finish within the budget (docs/testing.md).
+# it. It sits 2 points under the measured score, since timed-out mutants vary a little. sync.* is left out because its
+# mutation run does not finish within the budget (docs/testing.md); the packages that held library.* are in no group yet.
 # why: WatchPlaybackTest exercises PlayerController during a watch session. The optional last column adds tests without mutating their packages.
 groups='
 subtitle-lock-crash subtitle.*,lock.*,crash.* 67
@@ -23,7 +23,7 @@ player player.* 65 watch.WatchPlaybackTest
 rest network.*,extension.*,download.*,diagnostics.*,integrations.* 0
 '
 
-# Whether a module in $2... changed since the commit recorded for job $1 (true when nothing is recorded or the commit is gone)
+# Whether job $1 has changed inputs, including modules in $2... (true if nothing is recorded or the commit is gone)
 changed() {
     job=$1
     shift
@@ -31,7 +31,18 @@ changed() {
     [ -f "$state/$job.sha" ] || return 0
     last=$(cat "$state/$job.sha")
     git cat-file -e "$last^{commit}" 2>/dev/null || return 0
-    tasks=$(sh scripts/ci/affected.sh "$last..${NIGHTLY_HEAD:-HEAD}" | sed -n 's/^check=//p')
+    range="$last..${NIGHTLY_HEAD:-HEAD}"
+    if [ "$job" = flatpak-arm64 ]; then
+        paths=$(git diff --no-renames --name-only "$range" -- packaging/flatpak scripts/package scripts/release \
+            .github/actions/flatpak .github/workflows/nightly.yml .github/workflows/release.yml) || exit 1
+        [ -z "$paths" ] || return 0
+        paths=$(git diff --no-renames --name-only "$range") || exit 1
+        paths=$(printf '%s\n' "$paths" | sed -e '/^[^/]*\/src\/[^/]*Test\//d' -e '/^[^/]*\/src\/androidMain\//d' -e '/^desktopApp\/src\/test\//d')
+        outputs=$(printf '%s\n' "$paths" | sh scripts/ci/affected.sh -) || exit 1
+    else
+        outputs=$(sh scripts/ci/affected.sh "$range") || exit 1
+    fi
+    tasks=$(printf '%s\n' "$outputs" | sed -n 's/^check=//p')
     case " $tasks " in *" check "*) return 0 ;; esac
     for m in "$@"; do
         case " $tasks " in *" :$m:check "*) return 0 ;; esac

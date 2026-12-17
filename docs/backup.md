@@ -18,13 +18,13 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 | Secrets | the proxy login, the app lock, the extension store (encrypted backups only) |
 
 - Never backed up: the sync group, peers and identity, the feed and channel caches, item categories and feed matches, download folders, the auto-backup folder, search history and per-device counters.
-- A subscription carries `uploadGapMillis`, `description` and `tags`. Restore keeps the local value of a field the backup lacks; the last refresh and its error never travel.
+- A subscription carries `uploadGapMillis`, `family`, `description` and `tags`. Restore keeps the local value of a field the backup lacks; the last refresh and its error never travel.
 - A tracked work's personal tags are a column on the work. They travel with it in the Titles section and in sync.
 
 ## In code
 - `BackupTable` owns one table's name in the file, section, wire shape, export and restore. `BackupTables.all` lists them in restore order, parents first, and `backupSectionOf` routes every settings key to a section.
 - Adding a table is one entry plus its `Tables.kt` row; the tests require its round trip in merge and replace.
-- Code: `BackupRepository.kt` (an empty slot until #724 moves this domain into it).
+- Code: `BackupRepository.kt` in `sharedLogic/src/commonMain/kotlin/backup/`, built by Koin in `repositoryModule` from its DAOs, `PrefStore`, `SourceCalls`, `ExtensionRepository` and the playlist and subscription repositories (the table registry reaches every domain's rows through `BackupStores`: the database, `PrefStore` and `ExtensionRepository`), writes and reads a backup (`export`, `previewRestore`, `restore`), runs the auto-backup (`autoBackupIfDue`), opens a picked file (`openFile`, `importFile`), imports subscription files (`importOpml`, `importTakeout`, `importNewPipe`, `importFreeTube`) and exports OPML (`exportOpml`), and maps and merges a Mihon library (`previewMihon`, `matchMihonSources`, `importMihon`). The wire shapes sit in `backup/` too: `Backup.kt`, the tables in `BackupTables.kt`, the parsers in `Imports.kt`, `Opml.kt` and `MihonBackup.kt`.
 
 ## Restore
 - A section the user unticks, or the file does not hold, is never touched.
@@ -38,11 +38,11 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - Extensions are installed again, never copied. After the restore, each extension in the backup that is not installed is fetched from its repo if the user trusted that repo in the restore preview. The signature is checked as for any install, and the domains the backup says were approved count as approved. One that needs more domains, or fails, is reported. A restore never removes repos or extensions.
 - A restore on one synced device replaces the restored data on every device of the group.
 
-How a picked file reaches `restoreBackup`: which step asks the user, and which input is trusted.
+How a picked file reaches `BackupRepository.restore`: which step asks the user, and which input is trusted.
 
 ```mermaid
 flowchart TD
-    A["Library.openFile(name, bytes)"] --> B{"isMihonBackup(name)?"}
+    A["BackupRepository.openFile(name, bytes)"] --> B{"isMihonBackup(name)?"}
     B -->|"yes"| M["ImportOutcome.Mihon: see Importing a Mihon backup"]
     B -->|"no"| C{"isEncryptedBackup(bytes)?"}
     C -->|"yes"| L["ImportOutcome.Locked: ask for the password"]
@@ -56,7 +56,7 @@ flowchart TD
     F -->|"yes"| H["Secrets kept"]
     G --> R["RestorePreview: user ticks sections, trusts repos, picks RestoreMode"]
     H --> R
-    R --> T["restoreBackup: tables in order, MergeRule per table, then installs from trusted repos"]
+    R --> T["BackupRepository.restore: tables in order, MergeRule per table, then installs from trusted repos"]
 ```
 
 ## Encryption and Secrets
@@ -64,15 +64,16 @@ flowchart TD
 - The Secrets section is unticked by default and enabled only with a password. A file that is not encrypted never restores Secrets.
 - Restoring Secrets never turns the lock off or drops a login. The proxy login is written only when this device's proxy is the address it was made for. A restored lock starts with no failed tries.
 - Auto-backups never carry Secrets and are never encrypted.
+- Secrets sealed at rest on this device ([Secrets at rest](network.md#secrets-at-rest)) are opened before export, so the file holds them under its own password only, and a restore seals them again with this device's store (plain where it has none). A key this device holds sealed but has no store to seal again is left as it was and named in `RestoreResult.skippedSecrets`; the rest restores.
 - A forgotten password loses the file.
 
-How `exportBackup` builds a file, from the ticked sections to the optional encryption.
+How `BackupRepository.export` builds a file, from the ticked sections to the optional encryption.
 
 ```mermaid
 flowchart TD
-    A["Library.exportBackup(sections, password)"] --> B{"BackupSection.SECRETS ticked?"}
+    A["BackupRepository.export(sections, password)"] --> B{"BackupSection.SECRETS ticked?"}
     B -->|"yes, no password"| X["refused: secrets go only in an encrypted backup"]
-    B -->|"no, or password set"| C["readBackup: each BackupTable in BackupTables.all order, parents first"]
+    B -->|"no, or password set"| C["read: each BackupTable in BackupTables.all order, parents first"]
     C --> D["Backup(version, createdAtMillis, sections, tables) as JSON"]
     D --> E["gzip"]
     E --> F{"password?"}
@@ -152,3 +153,4 @@ flowchart TD
 
 ## Decisions
 - [Backup](adr/0008-backup.md) explains the file design, merge default and encryption.
+- [Secrets at rest](adr/0023-secrets-sealed-at-rest.md) explains why secret settings are sealed with a key from the platform's store.

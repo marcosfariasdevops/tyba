@@ -35,7 +35,7 @@ flowchart TD
     hooks --> commit
     commit --> push["git push<br/>pre-push: scripts/check/fast.sh"]
     push --> pr["sh scripts/dev/pr.sh<br/>draft pull request into dev"]
-    pr --> review["reviewer comment review"]
+    pr --> review["reviewer comment review<br/>at the tier review-tier.sh names, none for skip"]
     pr --> ci["CI: required check"]
     review --> fixes["apply every finding, one push"]
     ci --> fixes
@@ -43,11 +43,11 @@ flowchart TD
     ready --> finish["sh scripts/dev/finish.sh n<br/>auto-merge into dev"]
 ```
 
-- Branch from `dev` as `<type>/<n>-<slug>` (`feat/12-seek-by-chapter`), and open the pull request into `dev`, not `master`.
+- Branch from `dev` as `<type>/<n>-<slug>` (`feat/12-seek-by-chapter`), and open the pull request into `dev`, not `master`. Every milestone has an integration branch (`milestone/<m>-<slug>`): an issue in a milestone branches from it and opens its pull request into it instead, and the branch merges into `dev` only once every issue of the milestone is closed; `start.sh`, `pr.sh` and `finish.sh` hold to that ([ADR 0024](docs/adr/0024-milestone-integration-branches.md)).
 - Commit headers follow [Conventional Commits](https://www.conventionalcommits.org/): `fix(player): keep the queue after a seek`. The release notes are made from them.
 - Keep a pull request to one change that closes its issue, and merge `dev` into the branch rather than rebasing it.
 
-[AGENTS.md](AGENTS.md) has the rules for each step: the hooks, review, CI and merging.
+[AGENTS.md](AGENTS.md) has the rules, and the [tyba-flow skill](.agents/skills/tyba-flow/SKILL.md) the procedure for each step: the hooks, review, CI and merging.
 
 ## Releases
 

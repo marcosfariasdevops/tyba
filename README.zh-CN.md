@@ -7,7 +7,7 @@
     无推荐算法、无需账号、无需服务器——使用 Kotlin 和 Compose Multiplatform 构建，支持 Android、Linux、Windows 与 macOS。
   </p>
   <p>
-    <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?include_prereleases&label=release" alt="Release" /></a>
+    <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?label=release" alt="Release" /></a>
     <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-7B2FF7" alt="支持平台" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0%20%2F%20API%20Apache--2.0-blue" alt="许可证" /></a>
   </p>
@@ -54,9 +54,6 @@
   <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="通过 Obtainium 获取" height="54" />
 </a>
 
-> [!TIP]
-> Obtainium 会跟踪 GitHub Releases 并自动安装更新。在 `tyba` 处于 alpha/beta 阶段期间，请在 Obtainium 中为本应用开启 **包含预发布版本**（Include prereleases），以便获取最新版本。
-
 你也可以直接从 [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) 下载通用版 `tyba-<版本>-android.apk`，或体积更小的设备对应 ABI 版本（`arm64-v8a`、`armeabi-v7a`、`x86_64` 或 `x86`）。
 
 ### 桌面端
@@ -64,8 +61,8 @@
 | 平台 | 安装包与说明 |
 |---|---|
 | Linux | `tyba-<版本>-linux-x64.flatpak` 或 `tyba-<版本>-linux-arm64.flatpak` — 使用 `flatpak install --user tyba-*.flatpak` 安装 |
-| Windows 10+（x64） | `.msi` 安装程序或便携版 `.zip` |
-| macOS 11+ | 包含 `Tyba.app` 的 `.tar.gz`（Apple 芯片选 `macos-arm64`，Intel 选 `macos-x64`）。播放需要 Homebrew 的 mpv：`brew install mpv` |
+| Windows 10+（x64） | `.msi` 安装程序 |
+| macOS 11+ | 包含 `Tyba.app` 的 `.dmg`（Apple 芯片选 `macos-arm64`，Intel 选 `macos-x64`）。播放需要 Homebrew 的 mpv：`brew install mpv` |
 
 > [!NOTE]
 > Windows 和 macOS 安装包目前尚未签名，首次打开时系统会弹出安全警告。
@@ -136,10 +133,10 @@
 ./gradlew :desktopApp:run             # 桌面应用
 ./gradlew :androidApp:assembleDebug   # APK 位于 androidApp/build/outputs/apk/debug
 sh scripts/package/flatpak.sh         # 构建、安装并运行 Flatpak（--bundle 输出 build/tyba.flatpak）
-sh scripts/package/portable.sh        # Windows 和 macOS 安装包，输出到 build/portable
+./gradlew :desktopApp:packageReleaseDistributionForCurrentOS   # 在 Windows 或 macOS 上：生成该系统的 MSI 或 DMG
 ```
 
-构建 Flatpak 需要 `org.flatpak.Builder`；它会从 Flathub 安装 `org.gnome.Platform//51` 运行时和 `org.gnome.Sdk//51`。构建 Windows MSI 需要 `msitools`（`wixl`）和 ImageMagick。
+构建 Flatpak 需要 `org.flatpak.Builder`；它会从 Flathub 安装 `org.gnome.Platform//51` 运行时和 `org.gnome.Sdk//51`。Windows MSI 和 macOS DMG 需在各自系统上构建；MSI 所需的 WiX 工具集由 Gradle 自动下载。
 
 `./gradlew :harness:installDist` 会构建 `tyba-harness`，用于录制和回放扩展的 HTTP 流量，并为存储库的 `index.json` 签名。
 

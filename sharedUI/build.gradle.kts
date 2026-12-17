@@ -1,3 +1,5 @@
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
+
 plugins {
     id("tyba.kmp.library")
     id("tyba.kover")
@@ -7,6 +9,10 @@ plugins {
 }
 
 kotlin {
+    // why: Robolectric reads the merged manifest (ui-test-manifest's ComponentActivity, which runComposeUiTest launches), resources and assets
+    enableAndroidHostTest(includeAndroidResources = true)
+    // why: UiTest, the base class of a screen test, is an expect class whose Android host actual carries Robolectric's runner, and expect/actual classes are still Beta
+    targets.configureEach { compilations.matching { "test" in it.name.lowercase() }.configureEach { compileTaskProvider.configure { compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes") } } }
     android {
         androidResources { enable = true }
     }
@@ -25,7 +31,7 @@ kotlin {
             implementation(libs.compose.components.resources)
             // why: @Preview in commonMain, rendered by the IDE from the jvm target
             implementation(libs.compose.ui.tooling.preview)
-            implementation(libs.navigation.compose)
+            implementation(libs.navigation3.ui)
             implementation(libs.material.icons.core)
             implementation(libs.material.icons.extended)
             implementation(libs.filekit.dialogs.compose)
@@ -39,6 +45,15 @@ kotlin {
             implementation(libs.zxing.core)
             // why: #725, App resolves the graph the entry points start with koinInject (ADR 0002)
             implementation(libs.koin.compose)
+            // why: #952, a ViewModel per destination with its SavedStateHandle, declared with viewModelOf and taken with koinViewModel (docs/ui.md)
+            implementation(libs.lifecycle.viewmodel.compose)
+            // why: #1010, collectAsStateWithLifecycle stops collecting a ViewModel's flow while the screen is in the background
+            implementation(libs.lifecycle.runtime.compose)
+            implementation(libs.lifecycle.viewmodel.savedstate)
+            implementation(libs.savedstate)
+            implementation(libs.koin.compose.viewmodel)
+            // why: #1011, a ViewModel and its SavedStateHandle per back stack entry of NavDisplay (docs/ui.md)
+            implementation(libs.lifecycle.viewmodel.navigation3)
         }
         androidMain.dependencies {
             implementation(libs.coil.gif)
@@ -51,21 +66,53 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.compose.ui.test)
             implementation(libs.coroutines.test)
-        }
-        jvmTest.dependencies {
-            // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
+            // why: the screen tests (TestHost) build the app's graph from the fakes and the in-memory Room library of :testing, on the JVM and on the Android host
             implementation(projects.testing)
-            implementation(libs.roborazzi.compose.desktop)
-            implementation(libs.roborazzi.core)
-            implementation(compose.desktop.currentOs)
             // why: MihonImportScreenTest serves a repo index from a MockEngine
             implementation(libs.ktor.client.mock)
-            // why: #725, KoinModulesTest checks that every module resolves
-            implementation(libs.koin.test)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
         }
+        // why: the Android docs run Compose UI host tests on Robolectric, whose runner is JUnit 4; kotlin.test binds to JUnit 4 through :testing
+        matching { it.name == "androidHostTest" }.configureEach {
+            dependencies {
+                implementation(libs.robolectric)
+                implementation(libs.junit4)
+                implementation(libs.compose.ui.test.manifest)
+            }
+        }
+        jvmTest.dependencies {
+            implementation(libs.roborazzi.compose.desktop)
+            implementation(libs.roborazzi.core)
+            implementation(compose.desktop.currentOs)
+            // why: #725, KoinModulesTest checks that every module resolves
+            implementation(libs.koin.test)
+        }
     }
+}
+
+// why: the Compose plugin wires the resources of the Android target only as assets (the variant and its device test), never onto the host test
+// classpath, while the host run reads them with the JVM resources library from the classpath. The plugin's own asset copy of the Android main
+// variant already holds them under composeResources/<package>/, the layout that reader expects
+kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
+    // why: the plugin registers the copy task (an internal class) once the Android variant exists, so it is matched lazily by name; the device test has a copy of its own
+    resources.srcDir(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
+}
+
+// why: testDatabase() (:testing) opens an in-memory Room without a Context and the bundled SQLite of the host, which only the JVM variants
+// offer; Compose, Material and the rest of the UI run their Android variants on Robolectric
+androidHostTestOnJvmVariants(
+    libraries = setOf(
+        libs.room.runtime.get().module.toString(),
+        "androidx.sqlite:sqlite",
+        libs.sqlite.bundled.get().module.toString(),
+        libs.quickjs.get().module.toString(),
+    ),
+)
+
+extensions.configure<KoverProjectExtension> {
+    // why: the coverage floor uses the JVM run of commonTest; the Android host runs the same suite as a separate verification
+    currentProject { instrumentation { disabledForTestTasks.add("testAndroidHostTest") } }
 }
 
 // why: zoomimage brings coroutines-swing, which makes Swing the Main of every :sharedUI test and breaks the navigation tests' teardown; the desktop App brings its own
@@ -115,24 +162,13 @@ aboutLibraries {
 // why: only a packaging build (-PappVersion) shows the tags' release notes; any other build shows CHANGELOG.md alone, so a new tag changes
 // no input of aboutFiles and of every task that reads sharedUI's resources (#438)
 val changelogCommand = listOfNotNull("sh", layout.settingsDirectory.file("scripts/release/changelog.sh").asFile.path, "--no-tags".takeUnless { providers.gradleProperty("appVersion").isPresent })
-val changelog = providers.exec { commandLine(changelogCommand) }.standardOutput.asText
+val releaseNotes = providers.exec { commandLine(changelogCommand) }.standardOutput.asText
 
-val aboutFiles = tasks.register("aboutFiles") {
-    val version = project.version.toString()
-    val license = layout.settingsDirectory.file("LICENSE").asFile
-    val out = aboutDir.asFile
-    // why: the configuration cache cannot store a reference to the build script, so the task keeps its own copy of the provider
-    val changelog = changelog
-    inputs.property("version", version)
-    inputs.property("changelog", changelog)
-    inputs.file(license)
-    outputs.files(listOf("CHANGELOG.md", "LICENSE", "version.txt").map(out::resolve))
-    doLast {
-        out.mkdirs()
-        out.resolve("CHANGELOG.md").writeText(changelog.get())
-        license.copyTo(out.resolve("LICENSE"), overwrite = true)
-        out.resolve("version.txt").writeText(version)
-    }
+val aboutFiles = tasks.register<AboutFiles>("aboutFiles") {
+    version.set(project.version.toString())
+    changelog.set(releaseNotes)
+    license.set(layout.settingsDirectory.file("LICENSE"))
+    outputDir.set(aboutDir)
 }
 
 // why: every Compose resources task reads the whole composeResources dir, so each must run after the two that write into it

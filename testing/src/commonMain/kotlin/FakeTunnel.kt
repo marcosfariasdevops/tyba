@@ -13,6 +13,9 @@ public class FakeTunnel(override val available: Boolean = true, private val port
     /** When true the next [start] throws [TunnelDownException] and clears this. */
     @Volatile public var failNext: Boolean = false
 
+    /** Endpoint ports that never answer: a [start] on one throws [TunnelNoAnswerException], as a server whose handshake never completes. */
+    @Volatile public var noAnswerPorts: Set<Int> = emptySet()
+
     @Volatile private var running = false
 
     override val localPort: Int? get() = port.takeIf { running }
@@ -24,6 +27,10 @@ public class FakeTunnel(override val available: Boolean = true, private val port
             failNext = false
             running = false
             throw TunnelDownException("No answer from ${server.name}")
+        }
+        if (server.peer.endpointPort in noAnswerPorts) {
+            running = false
+            throw TunnelNoAnswerException("No answer from ${server.name}")
         }
         running = true
         return TunnelRoute(port, "tyba", "pw")

@@ -27,11 +27,12 @@ git switch -q -c fix/22-x
 git commit -q --allow-empty -m "fix: x"
 printf 'Fixes #22\n\nGenerated with a tool\n' > "$tmp/body.md"
 gh_rule 0 'pr list *' "echo '[]'"
+gh_rule 0 'issue view 22 *' "echo '{\"title\":\"fix: the issue title\",\"milestone\":null}'"
 gh_rule 0 'pr create *' "cat \"\$(printf '%s' \"\$*\" | sed 's/.*--body-file //')\" > $FAKE_GH/body; echo https://github.com/o/r/pull/51"
 sh "$pr" --title "fix(x): given" --body-file "$tmp/body.md" > /dev/null 2>&1 && code=0 || code=$?
 expect "a given title exits 0" [ "$code" = 0 ]
 expect "a given title is used" gh_called 'pr create --base dev --draft --title fix(x): given *'
-expect "no issue title is read" ! gh_called 'issue view*'
+expect "the issue's title is not used" ! gh_called 'pr create * --title fix: the issue title *'
 expect "a body that names the issue is kept" [ "$(sed -n 1p "$FAKE_GH/body" 2> /dev/null)" = "Fixes #22" ]
 
 # A branch that has a pull request: only pushed
@@ -44,6 +45,31 @@ expect "an existing pull request exits 0" [ "$code" = 0 ]
 expect "an existing pull request is pushed to" [ "$(git rev-parse origin/feat/23-y 2> /dev/null)" = "$(git rev-parse HEAD)" ]
 expect "no second pull request" ! gh_called 'pr create*'
 expect "it prints the existing url" [ "$out" = https://github.com/o/r/pull/52 ]
+
+# An issue whose milestone has an integration branch: the draft goes into that branch (ADR 0024)
+new_repo
+git push -q origin dev:milestone/3-kmp-conventions dev:milestone/30-other
+git switch -q -c feat/25-m
+git commit -q --allow-empty -m "feat: m"
+gh_rule 0 'pr list *' "echo '[]'"
+gh_rule 0 'issue view 25 *' "echo '{\"title\":\"feat: m\",\"milestone\":{\"number\":3}}'"
+gh_rule 0 'pr create *' "echo https://github.com/o/r/pull/53"
+sh "$pr" --body-file "$tmp/body.md" > /dev/null 2>&1 && code=0 || code=$?
+expect "a milestone's issue exits 0" [ "$code" = 0 ]
+expect "a milestone's issue opens into its integration branch" gh_called 'pr create --base milestone/3-kmp-conventions --draft *'
+
+# A milestone without an integration branch: no pull request, since a milestone's work never goes straight into dev (#1199)
+new_repo
+git switch -q -c feat/26-n
+git commit -q --allow-empty -m "feat: n"
+gh_rule 0 'pr list *' "echo '[]'"
+gh_rule 0 'issue view 26 *' "echo '{\"title\":\"feat: n\",\"milestone\":{\"number\":4}}'"
+gh_rule 0 'pr create *' "echo https://github.com/o/r/pull/54"
+err=$(sh "$pr" --body-file "$tmp/body.md" 2>&1 > /dev/null) && code=0 || code=$?
+expect "a milestone without a branch exits 1" [ "$code" = 1 ]
+expect "a milestone without a branch opens no pull request" ! gh_called 'pr create*'
+expect "a milestone without a branch pushes nothing" ! git ls-remote --exit-code --heads origin refs/heads/feat/26-n
+expect "a milestone without a branch names the command that makes it" has "$err" "scripts/dev/milestone.sh start 4"
 
 # No body for a new pull request, or a branch with no issue number: nothing is pushed
 new_repo

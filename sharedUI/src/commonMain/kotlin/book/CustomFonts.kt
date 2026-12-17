@@ -15,11 +15,9 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.InvalidFont
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_FONT_BYTES
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.customFontFile
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.importCustomFont
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import kotlinx.coroutines.CancellationException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import kotlinx.coroutines.launch
 import okio.Path
 
@@ -52,17 +50,29 @@ internal fun notifyFontsChanged() {
     fontsVersion.intValue++
 }
 
+/** What the imported-font setting [ref] resolves to among the fonts [books] holds. */
 @Composable
-internal fun rememberCustomFont(library: Library, ref: String): CustomFont = remember(library, ref, fontsVersion.intValue) {
+internal fun rememberCustomFont(books: LocalBookRepository, ref: String): CustomFont = rememberCustomFont(ref, books::fontFile)
+
+/** What the imported-font setting [ref] resolves to, with [fontFile] (a ViewModel's `LocalBookRepository.fontFile`) finding a stored font's file. */
+@Composable
+internal fun rememberCustomFont(ref: String, fontFile: (String) -> Path?): CustomFont = remember(fontFile, ref, fontsVersion.intValue) {
     when {
         ref.isEmpty() -> CustomFont.None
-        else -> library.customFontFile(ref)?.let { CustomFont.Ready(customFontFamily(it)) } ?: CustomFont.Missing
+        else -> fontFile(ref)?.let { CustomFont.Ready(customFontFamily(it)) } ?: CustomFont.Missing
     }
 }
 
-/** Opens the system picker for a .ttf or .otf file and imports it; [onDone] gets the new ref, or null when the file is not a usable font. */
+/** Opens the system picker for a .ttf or .otf file and imports it into [books]; [onDone] gets the new ref, or null when the file is not a usable font. */
 @Composable
-internal fun rememberFontImporter(library: Library, onDone: (String?) -> Unit): () -> Unit {
+internal fun rememberFontImporter(books: LocalBookRepository, onDone: (String?) -> Unit): () -> Unit = rememberFontImporter(books::importFont, onDone)
+
+/**
+ * Opens the system picker for a .ttf or .otf file and hands it to [importFont] (a ViewModel's `LocalBookRepository.importFont`); [onDone] gets
+ * the new ref, or null when the file is not a usable font.
+ */
+@Composable
+internal fun rememberFontImporter(importFont: suspend (bytes: ByteArray, loads: (Path) -> Boolean) -> String, onDone: (String?) -> Unit): () -> Unit {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val picker = rememberFilePickerLauncher(type = FileKitType.File(setOf("ttf", "otf")), mode = FileKitMode.Single) { file ->
@@ -72,12 +82,11 @@ internal fun rememberFontImporter(library: Library, onDone: (String?) -> Unit): 
             scope.launch {
                 // why: a platform font loader can throw anything on a file with valid magic bytes; any failure is "not a usable font", and busy always resets
                 val ref = try {
-                    if (file.size() > MAX_FONT_BYTES) throw InvalidFont()
-                    library.importCustomFont(file.readBytes(), ::customFontLoads)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (ignored: Exception) {
-                    null
+                    // why: user-triggered (a picked file)
+                    runCatchingExceptions {
+                        if (file.size() > MAX_FONT_BYTES) throw InvalidFont()
+                        importFont(file.readBytes(), ::customFontLoads)
+                    }.getOrNull()
                 } finally {
                     busy = false
                 }

@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * What the platform tells device sync about itself, given once when the [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library] is made (ADR 0007): how it finds other devices, what
+ * What the platform tells device sync about itself, given once by the platform's Koin module (ADR 0007): how it finds other devices, what
  * they call it, what they show of it, and the two switches the platform flips while the app runs.
  */
 public class SyncHost(
@@ -13,8 +13,8 @@ public class SyncHost(
     public val deviceName: String = "tyba",
     /** This device's system as its peers show it, "Android 16 · Google Pixel 8". */
     public val description: String? = null,
-    /** This build's version as its peers show it. */
-    public val appVersion: String? = null,
+    /** This build's version as its peers show it, read when a peer connects. */
+    public val appVersion: suspend () -> String? = { null },
 ) {
     // why: the platform sets it (Android: only on an unmetered network, ADR 0007); while false the device offers no relay and refuses tunnels
     public val relayAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)

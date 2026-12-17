@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
+import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
@@ -90,6 +91,7 @@ private val PRELUDE = """
   Object.defineProperties(globalThis, {
     http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants }, settings: { value: settings },
     contentLanguage: { value: String(h.contentLanguage()) },
+    keptLanguages: { value: Object.freeze(JSON.parse(h.keptLanguages())) },
     // why: a refresh runs every followed series of a source through one runtime, so the list has to be read per call
     readingLanguages: { get: () => Object.freeze(JSON.parse(h.readingLanguages())) },
     contentRatings: { value: Object.freeze(JSON.parse(h.contentRatings())) },
@@ -169,10 +171,46 @@ public class ExtensionRuntime private constructor(
 ) : AutoCloseable {
     @Volatile private var js: QuickJs = initial
 
-    public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
+    /**
+     * Host text picking for [SourceCalls] (ADR 0026): the raw items before choosing, seeded first by the host.
+     * Every runtime method that returns [Item], directly or inside a [Page] or [Post], must pass through [pickPage].
+     */
+    internal var onItems: (suspend (List<Item>) -> List<Item>)? = null
+
+    /**
+     * Host text picking for [SourceCalls] (ADR 0026): the raw detail before choosing, seeded first by the host.
+     * Every runtime method that returns [Detail] must pass through [pickDetail].
+     */
+    internal var onDetail: (suspend (Detail) -> Detail)? = null
+
+    /**
+     * Host text picking for [SourceCalls] (ADR 0026): the raw series header before choosing, seeded first by the host.
+     * Every runtime method that returns [Series] must pass through [pickSeries].
+     */
+    internal var onSeries: (suspend (Series) -> Series)? = null
+
+    private suspend fun pickPage(page: Page<Item>): Page<Item> {
+        val pick = onItems ?: return page
+        if (page.items.isEmpty()) return page
+        return page.copy(items = pick(page.items))
+    }
+
+    private suspend fun pickPosts(page: Page<Post>): Page<Post> {
+        val pick = onItems ?: return page
+        val items = page.items.mapNotNull { it.video }
+        if (items.isEmpty()) return page
+        val chosen = pick(items).iterator()
+        return page.copy(items = page.items.map { post -> post.video?.let { post.copy(video = chosen.next()) } ?: post })
+    }
+
+    private suspend fun pickDetail(detail: Detail): Detail = onDetail?.invoke(detail) ?: detail
+
+    private suspend fun pickSeries(series: Series): Series = onSeries?.invoke(series) ?: series
+
+    public suspend fun search(query: String, cursor: String? = null): Page<Item> = pickPage(call("search", JsonPrimitive(query), cursor.js()))
 
     /** [section]: a [FeedSection.id] from [feeds]; null for an extension without sections (1.0-1.4), which ignores it. */
-    public suspend fun feed(cursor: String? = null, section: String? = null): Page<Item> = call("feed", cursor.js(), section.js())
+    public suspend fun feed(cursor: String? = null, section: String? = null): Page<Item> = pickPage(call("feed", cursor.js(), section.js()))
 
     /** The extension's feed sections; empty when it predates API 1.5.0 and has only the one unnamed feed. */
     public suspend fun feeds(): List<FeedSection> = if (implements("feeds")) call("feeds") else emptyList()
@@ -185,13 +223,13 @@ public class ExtensionRuntime private constructor(
         }
     }
     public suspend fun creator(id: String): Creator = call<Creator>("creator", JsonPrimitive(id)).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
-    public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = call("uploads", JsonPrimitive(creatorId), cursor.js())
+    public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = pickPage(call("uploads", JsonPrimitive(creatorId), cursor.js()))
     public suspend fun tabItems(creatorId: String, tab: CreatorTab, cursor: String? = null): Page<Item> {
         require(tab == CreatorTab.SHORTS || tab == CreatorTab.LIVE) { "tabItems: $tab is not a paged item tab" }
-        return call("tabItems", JsonPrimitive(creatorId), lenientJson.encodeToJsonElement(CreatorTab.serializer(), tab), cursor.js())
+        return pickPage(call("tabItems", JsonPrimitive(creatorId), lenientJson.encodeToJsonElement(CreatorTab.serializer(), tab), cursor.js()))
     }
     public suspend fun playlists(creatorId: String, cursor: String? = null): Page<PlaylistRef> = call("playlists", JsonPrimitive(creatorId), cursor.js())
-    public suspend fun playlist(playlistId: String, cursor: String? = null): Page<Item> = call("playlist", JsonPrimitive(playlistId), cursor.js())
+    public suspend fun playlist(playlistId: String, cursor: String? = null): Page<Item> = pickPage(call("playlist", JsonPrimitive(playlistId), cursor.js()))
 
     // why: extensions before API 1.10.0 lack resolvePlaylist; calling it would be a JS error, not "not mine"
     public suspend fun resolvePlaylist(url: String): PlaylistRef? = if (implements("resolvePlaylist")) call("resolvePlaylist", JsonPrimitive(url)) else null
@@ -224,7 +262,7 @@ public class ExtensionRuntime private constructor(
     public suspend fun hasSeries(): Boolean = implements("series")
 
     /** [languages]: the reading languages for this work (docs/library.md); null keeps the runtime's. */
-    public suspend fun series(id: String, languages: List<String>? = null): Series = call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
+    public suspend fun series(id: String, languages: List<String>? = null): Series = pickSeries(call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) })
 
     /** [seriesRating] supplies the rating for unrated entries in the section. */
     public suspend fun section(
@@ -233,20 +271,22 @@ public class ExtensionRuntime private constructor(
         cursor: String? = null,
         languages: List<String>? = null,
         seriesRating: ContentRating? = null,
-    ): Page<Item> = call(
-        if (implements("section")) "section" else "season",
-        JsonPrimitive(seriesId),
-        JsonPrimitive(sectionId),
-        cursor.js(),
-        languages = languages,
-        seriesRating = seriesRating,
+    ): Page<Item> = pickPage(
+        call(
+            if (implements("section")) "section" else "season",
+            JsonPrimitive(seriesId),
+            JsonPrimitive(sectionId),
+            cursor.js(),
+            languages = languages,
+            seriesRating = seriesRating,
+        ),
     )
 
     // why: extensions before API 1.30.0 lack tagged; their tags open nothing
     public suspend fun hasTagged(): Boolean = implements("tagged")
 
     /** The works the source lists under tag [tagId] (API 1.30.0), a page at a time. */
-    public suspend fun tagged(tagId: String, cursor: String? = null): Page<Item> = call("tagged", JsonPrimitive(tagId), cursor.js())
+    public suspend fun tagged(tagId: String, cursor: String? = null): Page<Item> = pickPage(call("tagged", JsonPrimitive(tagId), cursor.js()))
 
     // why: extensions before API 1.26.0 lack pages; their items have no page images
     public suspend fun hasPages(): Boolean = implements("pages")
@@ -274,10 +314,23 @@ public class ExtensionRuntime private constructor(
         call<JsonElement>("setProgress", JsonPrimitive(itemId), JsonPrimitive(partId), JsonPrimitive(positionSeconds), JsonPrimitive(finished))
     }
 
-    public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
-    public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
+    public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = pickPosts(call("posts", JsonPrimitive(creatorId), cursor.js()))
+    public suspend fun detail(id: String): Detail = pickDetail(call("detail", JsonPrimitive(id)))
+
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
     public suspend fun segments(source: String, itemId: String, url: String): List<Segment> = call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
+
+    /** Whether the bundle has `localizedText` (API 2.1.0). */
+    public suspend fun hasLocalizedText(): Boolean = implements("localizedText")
+
+    /** The item's text in [language] (API 2.1.0), or null when the bundle offers no such translation or no `localizedText`. */
+    public suspend fun localizedText(itemId: String, language: String): LocalizedText? = if (hasLocalizedText()) call<LocalizedText?>("localizedText", JsonPrimitive(itemId), JsonPrimitive(language)) else null
+
+    /** Whether the bundle has `localizedSeriesText` (API 2.2.0). */
+    public suspend fun hasLocalizedSeriesText(): Boolean = implements("localizedSeriesText")
+
+    /** The series' text in [language] (API 2.2.0), or null when the bundle offers no such translation or no `localizedSeriesText`. */
+    public suspend fun localizedSeriesText(seriesId: String, language: String): LocalizedText? = if (hasLocalizedSeriesText()) call<LocalizedText?>("localizedSeriesText", JsonPrimitive(seriesId), JsonPrimitive(language)) else null
 
     public suspend fun chat(id: String): ChatEndpoint {
         val ep = call<ChatEndpoint>("chat", JsonPrimitive(id))
@@ -351,6 +404,8 @@ public class ExtensionRuntime private constructor(
             webViewSession: WebViewSessionStore? = null,
             webViewStorageDir: Path? = null,
             clock: () -> Long = System::currentTimeMillis,
+            keptLanguages: List<String> = emptyList(),
+            webViewProxies: WebViewProxies? = null,
         ): ExtensionRuntime {
             val sources = ext.manifest.sources
             val source = when {
@@ -374,8 +429,8 @@ public class ExtensionRuntime private constructor(
             val languages = CallLanguages(filter.readingLanguages)
             val build: suspend () -> QuickJs = {
                 newContext(
-                    ext, guarded, store, grants, picked, contentLanguage, filter, languages, dispatcher, callTimeoutMillis,
-                    hasWebView, policy, webView, session, storageDir, clock,
+                    ext, guarded, store, grants, picked, contentLanguage, lenientJson.encodeToString(keptLanguages), filter, languages, dispatcher, callTimeoutMillis,
+                    hasWebView, policy, webView, webViewProxies, session, storageDir, clock,
                 )
             }
             return ExtensionRuntime(ext.manifest, build(), build, dispatcher, callTimeoutMillis, allowed, source, images, filter, languages)
@@ -388,6 +443,7 @@ public class ExtensionRuntime private constructor(
             grants: List<String>,
             picked: Map<String, String>,
             contentLanguage: String,
+            keptLanguagesJson: String,
             filter: ContentFilter,
             languages: CallLanguages,
             dispatcher: CoroutineDispatcher,
@@ -395,12 +451,14 @@ public class ExtensionRuntime private constructor(
             hasWebView: Boolean,
             policy: WebViewPolicy,
             webView: WebViewBackend?,
+            webViewProxies: WebViewProxies?,
             session: WebViewSessionStore,
             storageDir: Path,
             clock: () -> Long,
         ): QuickJs {
             val js = QuickJs.create(dispatcher)
             val responses = PendingResponses()
+            var loaded = false
             try {
                 js.memoryLimit = MEMORY_LIMIT
                 js.evaluationTimeoutMillis = callTimeoutMillis
@@ -413,6 +471,7 @@ public class ExtensionRuntime private constructor(
                     function("grants") { lenientJson.encodeToString(grants) }
                     function("settings") { lenientJson.encodeToString(picked) }
                     function("contentLanguage") { contentLanguage }
+                    function("keptLanguages") { keptLanguagesJson }
                     function("readingLanguages") { lenientJson.encodeToString(languages.now()) }
                     function("contentRatings") { lenientJson.encodeToString(filter.maxRating.andBelow().map { it.name.lowercase() }) }
                     function("storeGet") { args -> store.get(args[0] as String) }
@@ -421,11 +480,13 @@ public class ExtensionRuntime private constructor(
                     asyncFunction("webViewLoad") { args ->
                         if (!hasWebView) throw ExtensionRejected("${ext.manifest.id} does not declare webview capability")
                         val backend = webView?.takeIf { it.available } ?: throw ExtensionRejected("No WebView engine is available on this device")
+                        // why: a backend without proxies is a wiring bug of the caller, not a device without a WebView engine
+                        val proxies = checkNotNull(webViewProxies) { "The extension runtime was loaded with a WebView backend but no WebView proxies" }
                         val rawReq = lenientJson.decodeFromString<WebViewRequest>(args[0] as String)
                         val canonicalUrl = policy.canonicalAllowedUrl(rawReq.url)
                         val cappedTimeout = (rawReq.timeoutMillis ?: callTimeoutMillis).coerceIn(1L, callTimeoutMillis)
                         val normalizedReq = rawReq.copy(url = canonicalUrl, timeoutMillis = cappedTimeout)
-                        val outcome = WebViewProxy(policy).use { proxy ->
+                        val outcome = proxies.open(policy).use { proxy ->
                             backend.loadHeadless(policy, proxy, normalizedReq, session.snapshot().cookies, storageDir)
                         }
                         val filteredCookies = outcome.cookies.filter(policy::isCookieAllowed)
@@ -459,11 +520,11 @@ public class ExtensionRuntime private constructor(
                 } catch (e: QuickJsInterruptedException) {
                     throw ExtensionRejected("${ext.manifest.id}: load timed out")
                 }
+                loaded = true
                 return js
-            } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
-                // why: cleans up, then rethrows the same exception
-                js.close()
-                throw e
+            } finally {
+                // why: a script that fails to load, or a load that is cancelled, leaves no engine open
+                if (!loaded) js.close()
             }
         }
     }

@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "2.0.0"
+public const val API_VERSION: String = "2.2.0"
 
 @Serializable
 public enum class Capability {
@@ -212,6 +212,17 @@ public object ContentTypeSerializer : KSerializer<ContentType> {
     override fun deserialize(decoder: Decoder): ContentType = decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentType.VIDEO }
 }
 
+/** What kind of music release an [Item] is (API 2.1.0): a full album, an EP, a single or one track. Serialized lowercase (`album`, `ep`, `single`, `track`). */
+// why: a newer extension's release kind must not fail a whole page on an older host, so an unknown one reads as TRACK
+@Serializable(with = ReleaseKindSerializer::class)
+public enum class ReleaseKind { ALBUM, EP, SINGLE, TRACK }
+
+public object ReleaseKindSerializer : KSerializer<ReleaseKind> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ReleaseKind", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: ReleaseKind): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): ReleaseKind = decoder.decodeString().let { s -> ReleaseKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ReleaseKind.TRACK }
+}
+
 // why: an unknown kind from a newer extension must not fail the detail on an older host
 @Serializable(with = PartsKindSerializer::class)
 public enum class PartsKind { PARTS, EPISODES }
@@ -351,6 +362,16 @@ public data class Series(
     val languages: List<String> = emptyList(),
     val contentRating: ContentRating? = null,
     val tags: List<Tag> = emptyList(),
+    /** The title as the creator wrote it (API 2.2.0), set when [title] is a translation. */
+    val originalTitle: String? = null,
+    /** The BCP 47 tag of the series' own original title and description (API 2.2.0), independent of [languages]. */
+    val originalLanguage: String? = null,
+    /** The BCP 47 tag of [title] as sent by the source (API 2.2.0). */
+    val textLanguage: String? = null,
+    /** The description as the creator wrote it (API 2.2.0), when the source provides it. */
+    val originalDescription: String? = null,
+    /** The language tags the source can translate this series' text into (API 2.2.0), in source order. */
+    val textLanguages: List<String> = emptyList(),
 )
 
 /** A genre or tag of a source (API 1.30.0): [id] is what `tagged(tagId, cursor)` takes, [name] what the host shows. */
@@ -439,6 +460,14 @@ public data class Item(
     val narrators: List<String> = emptyList(),
     /** Every distinct thumbnail variant the source offers (API 1.38.0); empty means [thumbnail] and [thumbnails] are all there is. */
     val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
+    /** The title as the creator wrote it (API 2.1.0), set when [title] is a translation. */
+    val originalTitle: String? = null,
+    /** The BCP 47 tag of the original title and description (API 2.1.0). */
+    val originalLanguage: String? = null,
+    /** The BCP 47 tag of [title] as sent by the source (API 2.1.0). */
+    val textLanguage: String? = null,
+    /** The optional release kind for [ContentType.MUSIC] items, since API 2.1.0. */
+    val releaseKind: ReleaseKind? = null,
 )
 
 @Serializable
@@ -520,6 +549,19 @@ public data class Detail(
     val partsKind: PartsKind = PartsKind.PARTS,
     /** Who reads an audiobook aloud (API 1.35.0); empty: the host shows [Item.narrators]. */
     val narrators: List<String> = emptyList(),
+    /** The description as the creator wrote it (API 2.1.0), when the source provides it. */
+    val originalDescription: String? = null,
+    /** The language tags the source can translate this item's text into (API 2.1.0), in source order. */
+    val textLanguages: List<String> = emptyList(),
+)
+
+/** An item's or series' text in the requested language (API 2.1.0), returned by `localizedText(itemId, language)` or `localizedSeriesText(seriesId, language)` (API 2.2.0). */
+@Serializable
+public data class LocalizedText(
+    /** The title in the requested language (API 2.1.0). */
+    val title: String,
+    /** The description in the requested language (API 2.1.0), if available. */
+    val description: String? = null,
 )
 
 /**

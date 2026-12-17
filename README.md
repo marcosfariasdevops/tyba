@@ -7,7 +7,7 @@
     No recommendation algorithm, no account, no required server — built in Kotlin with Compose Multiplatform for Android, Linux, Windows, and macOS.
   </p>
   <p>
-    <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?include_prereleases&label=release" alt="Release" /></a>
+    <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?label=release" alt="Release" /></a>
     <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-7B2FF7" alt="Platforms" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0%20%2F%20API%20Apache--2.0-blue" alt="License" /></a>
   </p>
@@ -52,9 +52,6 @@ Builds, signing and how the interface differs between platforms: [Platforms](doc
   <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54" />
 </a>
 
-> [!TIP]
-> Obtainium tracks GitHub Releases and installs updates automatically. While `tyba` is in alpha/beta, enable **Include prereleases** in Obtainium for this app so it picks up the latest release.
-
 You can also install directly from [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases): download the universal `tyba-<version>-android.apk` or the smaller ABI-specific APK for your device (`arm64-v8a`, `armeabi-v7a`, `x86_64`, or `x86`).
 
 ### Desktop
@@ -62,8 +59,8 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 | Platform | Package & Setup |
 |---|---|
 | Linux | `tyba-<version>-linux-x64.flatpak` or `tyba-<version>-linux-arm64.flatpak` — install with `flatpak install --user tyba-*.flatpak` |
-| Windows 10+ (x64) | `.msi` installer or portable `.zip` |
-| macOS 11+ | `.tar.gz` containing `Tyba.app` (`macos-arm64` for Apple Silicon or `macos-x64` for Intel). Playback requires Homebrew's mpv: `brew install mpv` |
+| Windows 10+ (x64) | `.msi` installer |
+| macOS 11+ | `.dmg` containing `Tyba.app` (`macos-arm64` for Apple Silicon or `macos-x64` for Intel). Playback requires Homebrew's mpv: `brew install mpv` |
 
 > [!NOTE]
 > The Windows and macOS packages are currently unsigned, so the operating system shows a security warning the first time you open them.
@@ -128,10 +125,10 @@ Requires JDK 25 and the Android SDK (`local.properties` with `sdk.dir`).
 ./gradlew :desktopApp:run             # desktop app
 ./gradlew :androidApp:assembleDebug   # APK in androidApp/build/outputs/apk/debug
 sh scripts/package/flatpak.sh         # build, install and run the Flatpak (--bundle writes build/tyba.flatpak)
-sh scripts/package/portable.sh        # Windows and macOS packages in build/portable
+./gradlew :desktopApp:packageReleaseDistributionForCurrentOS   # on Windows or macOS: the MSI or DMG of that OS
 ```
 
-The Flatpak build requires `org.flatpak.Builder`; it installs the `org.gnome.Platform//51` runtime and `org.gnome.Sdk//51` from Flathub. The Windows MSI requires `msitools` (`wixl`) and ImageMagick.
+The Flatpak build requires `org.flatpak.Builder`; it installs the `org.gnome.Platform//51` runtime and `org.gnome.Sdk//51` from Flathub. The Windows MSI and the macOS DMG are built on their own OS; Gradle downloads the WiX toolset the MSI needs.
 
 `./gradlew :harness:installDist` builds `tyba-harness`, which records and replays an extension's HTTP traffic and signs a repository's `index.json`.
 

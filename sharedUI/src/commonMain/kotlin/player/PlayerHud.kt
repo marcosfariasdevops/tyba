@@ -114,9 +114,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
@@ -128,16 +126,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalAccessibility
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
-import io.gitlab.marcosfariasdev.tyba.sharedui.TybaDark
-import io.gitlab.marcosfariasdev.tyba.sharedui.TybaHighContrast
-import io.gitlab.marcosfariasdev.tyba.sharedui.WatchSessionChip
-import io.gitlab.marcosfariasdev.tyba.sharedui.corrected
-import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaHighContrast
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.corrected
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_off
@@ -176,6 +173,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_unmute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume_boost_value
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchSessionChip
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -265,7 +263,7 @@ internal fun HudTopChrome(
             if (fullscreen && !narrow) PlayerActions(n, compact = true)
             if (narrow && !failed) pickers()
         }
-        WatchSessionChip(Modifier.align(Alignment.CenterHorizontally))
+        WatchSessionChip(LocalPlayerActions.current.together(), Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
@@ -890,7 +888,7 @@ internal fun BoxScope.HudOverlayPanel(
     optionRows: List<OptRow>,
     subtitleAppearance: SubtitleAppearance,
     subtitleDelayRange: LongRange,
-    library: Library,
+    queue: PlayerQueue,
     onSelectTab: (PlayerDrawerTab) -> Unit,
     onClose: () -> Unit,
     onOpenTranslate: () -> Unit,
@@ -899,7 +897,6 @@ internal fun BoxScope.HudOverlayPanel(
     onSubtitleBgAlpha: (Float) -> Unit,
     onSubtitleDelay: (Long) -> Unit,
     onSeek: (Long) -> Unit,
-    onPlayQueue: (QueueEntry) -> Unit,
 ) {
     val reduce = reduceMotion()
     val tabs = remember(c.subtitlesMenu, chapters) { availableDrawerTabs(c.subtitlesMenu, chapters.isNotEmpty()) }
@@ -925,7 +922,7 @@ internal fun BoxScope.HudOverlayPanel(
                     optionRows = optionRows,
                     subtitleAppearance = subtitleAppearance,
                     subtitleDelayRange = subtitleDelayRange,
-                    library = library,
+                    queue = queue,
                     onSelectTab = onSelectTab,
                     onClose = onClose,
                     onOpenTranslate = onOpenTranslate,
@@ -934,7 +931,6 @@ internal fun BoxScope.HudOverlayPanel(
                     onSubtitleBgAlpha = onSubtitleBgAlpha,
                     onSubtitleDelay = onSubtitleDelay,
                     onSeek = onSeek,
-                    onPlayQueue = onPlayQueue,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = (maxHeight * 0.78f).coerceAtLeast(240.dp))
@@ -984,7 +980,7 @@ internal fun BoxScope.HudOverlayPanel(
                     optionRows = optionRows,
                     subtitleAppearance = subtitleAppearance,
                     subtitleDelayRange = subtitleDelayRange,
-                    library = library,
+                    queue = queue,
                     onSelectTab = onSelectTab,
                     onClose = onClose,
                     onOpenTranslate = onOpenTranslate,
@@ -993,7 +989,6 @@ internal fun BoxScope.HudOverlayPanel(
                     onSubtitleBgAlpha = onSubtitleBgAlpha,
                     onSubtitleDelay = onSubtitleDelay,
                     onSeek = onSeek,
-                    onPlayQueue = onPlayQueue,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -1013,7 +1008,7 @@ private fun HudOverlayPanelContent(
     optionRows: List<OptRow>,
     subtitleAppearance: SubtitleAppearance,
     subtitleDelayRange: LongRange,
-    library: Library,
+    queue: PlayerQueue,
     onSelectTab: (PlayerDrawerTab) -> Unit,
     onClose: () -> Unit,
     onOpenTranslate: () -> Unit,
@@ -1022,7 +1017,6 @@ private fun HudOverlayPanelContent(
     onSubtitleBgAlpha: (Float) -> Unit,
     onSubtitleDelay: (Long) -> Unit,
     onSeek: (Long) -> Unit,
-    onPlayQueue: (QueueEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var optionsSub by remember(current) { mutableStateOf<OptRow.Drillable?>(null) }
@@ -1107,12 +1101,7 @@ private fun HudOverlayPanelContent(
                     Modifier.fillMaxSize(),
                 )
 
-                PlayerDrawerTab.QUEUE -> QueuePanel(
-                    library,
-                    onPlay = onPlayQueue,
-                    modifier = Modifier.fillMaxSize(),
-                    playing = n.item,
-                )
+                PlayerDrawerTab.QUEUE -> QueuePanel(queue, LocalPlayerActions.current.menu, modifier = Modifier.fillMaxSize(), playing = n.item)
             }
         }
     }
