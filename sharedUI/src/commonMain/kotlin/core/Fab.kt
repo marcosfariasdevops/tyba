@@ -30,12 +30,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import org.jetbrains.compose.resources.stringResource
 
-/** How far the app's snackbar and a screen's FAB rise to clear the floating mini-player; [App] provides the player's, 0 while it is docked. */
+/** How far the app's snackbar and a screen's FAB rise to clear the floating mini-player; `App` provides the player's, 0 while it is docked. */
 internal val LocalFloatingLift = compositionLocalOf { 0.dp }
 
 /** The space a list leaves at its end so its last row can scroll clear of a screen's FAB. */

@@ -1,0 +1,19 @@
+<resources>
+    <string name="dlset_archive">Arquivar automaticamente</string>
+    <string name="dlset_archive_hint">Guarda uma cópia de tudo que você assiste por 30 segundos, na qualidade assistida.</string>
+    <string name="dlset_cap">Espaço do arquivo</string>
+    <string name="dlset_cap_hint">Os itens arquivados assistidos há mais tempo são removidos primeiro. Itens fixados e downloads manuais nunca são removidos.</string>
+    <string name="dlset_wifi">Arquivar só no Wi-Fi</string>
+    <string name="dlset_quality">Qualidade do download</string>
+    <string name="dlset_quality_hint">Para downloads que você inicia.</string>
+    <string name="dlset_location">Local</string>
+    <string name="dlset_removed_title">Removidos do arquivo</string>
+    <string name="dlset_removed_hint">O arquivo ignora estes itens até você restaurá-los. Baixar um manualmente também o restaura.</string>
+    <string name="dlset_rules">Regras de arquivo</string>
+    <string name="dlset_rules_hint">Verificadas em ordem; a primeira que corresponder decide. Downloads manuais as ignoram.</string>
+    <string name="dlset_chapters">Capítulos de quadrinhos</string>
+    <string name="dlset_ahead">Baixar à frente</string>
+    <string name="dlset_ahead_hint">Enquanto você lê, mantém baixados esses próximos capítulos. Eles entram no arquivo: esperam o Wi-Fi quando o arquivo espera e contam no espaço do arquivo.</string>
+    <string name="dlset_delete_read">Apagar capítulos depois de lidos</string>
+    <string name="dlset_delete_read_hint">O download de um capítulo lido é apagado quando você abre outro capítulo da mesma obra. Capítulos fixados ficam.</string>
+</resources>

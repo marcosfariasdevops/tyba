@@ -1,0 +1,12 @@
+<resources>
+    <string name="a11y_title">Acessibilidade</string>
+    <string name="a11y_high_contrast">Alto contraste</string>
+    <string name="a11y_high_contrast_hint">Amarelo sobre preto, com contornos visíveis; substitui o tema</string>
+    <string name="a11y_animations">Animações</string>
+    <string name="a11y_animations_hint">“Seguir o sistema” desliga as animações quando o sistema as desliga</string>
+    <string name="a11y_cc_cc">Correção de cores</string>
+    <string name="a11y_cc_cc_hint">Escolha a placa em que você consegue ler o número.</string>
+    <string name="a11y_cc_intensity">Intensidade</string>
+    <string name="a11y_cc_scope">Aplica-se a</string>
+    <string name="a11y_cc_scope_hint">“Cores do app” corrige o tema e os rótulos. “App inteiro” também corrige imagens e vídeo.</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="lang_title">Idioma</string>
+    <string name="lang_hint">Idioma do app</string>
+</resources>

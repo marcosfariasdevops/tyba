@@ -1,5 +1,4 @@
 <resources>
-    <string name="ext_repos_title">Repositórios</string>
     <string name="ext_repo_url_label">URL do repositório</string>
     <string name="ext_add_repo">Adicionar repositório</string>
     <string name="ext_already_added">Já adicionado</string>
@@ -16,28 +15,23 @@
     <string name="ext_approve_title">Aprovar domínios</string>
     <string name="ext_approve_text">Esta extensão poderá acessar:</string>
     <string name="ext_approve">Aprovar</string>
-    <string name="ext_installed_title">Instaladas</string>
     <string name="ext_uninstall">Desinstalar</string>
     <string name="ext_uninstall_title">Desinstalar extensão?</string>
     <string name="ext_instances_title">Instâncias</string>
     <string name="ext_instance_label">Host da instância</string>
     <string name="ext_add_instance">Adicionar instância</string>
     <string name="ext_remove_instance">Remover instância</string>
-    <string name="ext_available_title">Disponíveis</string>
     <string name="ext_meta">%1$s · %2$s</string>
     <string name="ext_audience_mixed">Conteúdo misto</string>
     <string name="ext_audience_adult">Adulto</string>
     <string name="ext_rejected">Recusada: %1$s</string>
-    <string name="ext_no_repos">Nenhum repositório ainda. Adicione a URL de um repositório em que você confia para instalar suas extensões.</string>
     <string name="ext_none_installed">Nenhuma extensão instalada ainda</string>
     <string name="ext_none_available">Todas as extensões dos seus repositórios já estão instaladas</string>
     <string name="ext_none_offered">Os repositórios confiáveis não oferecem extensões</string>
     <string name="ext_instances_hint">Servidores que esta extensão pode usar, tentados na ordem de adição</string>
     <string name="ext_page_domains_title">Pode acessar</string>
     <string name="ext_page_no_domains">Apenas os servidores que você adicionar abaixo</string>
-    <string name="ext_manual_section">Instalar manualmente</string>
     <string name="ext_manual_hint">Para uma extensão que você tem em arquivos, fora de um repositório. Ela não é assinada e não atualiza sozinha: instale de novo para atualizar.</string>
-    <string name="ext_manual_title">Instalar de arquivos</string>
     <string name="ext_manual_formats">.zip, .jar, .tar ou .tar.gz com manifest.json e o bundle .js, ou cole os dois</string>
     <string name="ext_manual_file">Escolher arquivos</string>
     <string name="ext_manual_paste">Colar</string>
@@ -46,7 +40,6 @@
     <string name="ext_manual_warning">Esta extensão não é assinada por um repositório. Só instale código de alguém em quem você confia.</string>
     <string name="ext_manual_paste_title">Colar extensão</string>
     <string name="ext_manual_code">Bundle (.js)</string>
-    <string name="ext_manual_origin">Instalada manualmente</string>
     <string name="ext_manual_review">Revisar</string>
     <string name="ext_settings_title">Configurações</string>
     <string name="ext_rate_limit">Limite de requisições</string>
@@ -67,8 +60,6 @@
     <string name="ext_relay_off">Nunca</string>
     <string name="ext_relay_through">Sempre por %1$s</string>
     <string name="ext_relay_now">Por %1$s agora</string>
-    <string name="ext_add_title">Adicionar extensão</string>
-    <string name="ext_add_hint">De um repositório ou de arquivos</string>
     <plurals name="ext_installed_count">
         <item quantity="one">%1$d instalada</item>
         <item quantity="other">%1$d instaladas</item>
@@ -83,14 +74,9 @@
     </plurals>
     <string name="ext_repos_none">Nenhum adicionado</string>
     <string name="ext_source_order_entry">De qual fonte um vídeo toca primeiro</string>
-    <string name="ext_search_key">Tecla de busca</string>
     <string name="ext_search_key_reset">Usar a padrão</string>
     <string name="ext_from_origin">De %1$s</string>
     <string name="ext_repo_unreachable">Não foi possível acessar o repositório</string>
-    <string name="error_try_again">Tentar de novo</string>
-    <string name="error_details">Detalhes</string>
-    <string name="error_details_title">Detalhes do erro</string>
-    <string name="error_copy">Copiar</string>
     <string name="ext_webview_open">Abrir sessão do navegador</string>
     <string name="ext_webview_open_button">Abrir</string>
     <string name="ext_webview_hint">Entre ou verifique o acesso em um navegador isolado</string>

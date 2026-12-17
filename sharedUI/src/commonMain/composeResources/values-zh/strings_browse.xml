@@ -5,7 +5,6 @@
     <string name="browse_channels">频道</string>
     <string name="browse_no_results">无结果</string>
     <string name="browse_failed">搜索失败：%1$s</string>
-    <string name="browse_load_more">加载更多</string>
     <string name="browse_subscribe">订阅 %1$s</string>
     <string name="browse_subscribed">已订阅 %1$s</string>
     <string name="browse_open_extensions">打开扩展</string>

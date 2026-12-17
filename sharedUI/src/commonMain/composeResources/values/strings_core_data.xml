@@ -1,0 +1,33 @@
+<resources>
+    <string name="data_add_feed">Add podcast or RSS feed</string>
+    <string name="data_add_feed_hint">Podcast or any RSS or Atom feed URL</string>
+    <string name="data_import">Import subscriptions</string>
+    <string name="data_import_hint">OPML, Takeout CSV, FreeTube, NewPipe or Mihon backup</string>
+    <string name="data_export">Export subscriptions</string>
+    <string name="data_backup">Create backup</string>
+    <string name="data_restore">Restore backup</string>
+    <string name="data_restore_hint">Pick a backup file, then what to restore from it</string>
+    <string name="data_auto">Automatic backup</string>
+    <string name="data_section_subscriptions">Subscriptions</string>
+    <string name="data_section_backup">Backup</string>
+    <string name="data_export_hint">As an OPML file other apps can read</string>
+    <string name="data_backup_hint">Pick what goes in the file: titles, history, playlists, extensions and settings</string>
+    <string name="data_auto_hint">Off. Choose a folder to keep recent backups in it.</string>
+    <string name="data_category_mode">Categorize automatically</string>
+    <string name="data_category_off_hint">Sorts the feed and your subscriptions by the source's category, like Gaming or Music.</string>
+    <string name="failed_title">Failed subscriptions</string>
+    <string name="data_clear_categories">Clear categories</string>
+    <string name="data_clear_categories_hint">Deletes the categories. Your own groups stay.</string>
+    <string name="data_section_titles">Titles</string>
+    <string name="data_section_history">History and progress</string>
+    <string name="data_section_playlists">Playlists and bookmarks</string>
+    <string name="data_section_extensions">Extensions</string>
+    <string name="data_section_settings">App settings</string>
+    <string name="data_section_personalization">Personalization</string>
+    <string name="data_section_network">Network</string>
+    <string name="data_section_secrets">Secrets</string>
+    <string name="data_auto_interval">Back up every</string>
+    <string name="data_auto_keep">Copies to keep</string>
+    <string name="data_auto_sections">Sections of automatic backups</string>
+    <string name="data_auto_sections_hint">What each automatic backup holds</string>
+</resources>

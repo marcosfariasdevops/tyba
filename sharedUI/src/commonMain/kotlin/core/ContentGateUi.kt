@@ -24,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age_open
@@ -34,7 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_turn_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_turn_on
 import org.jetbrains.compose.resources.stringResource
 
-/** The age limit and SFW mode as every drawn item applies them (docs/library.md); [App] provides the live one, the default shows everything. */
+/** The age limit and SFW mode as every drawn item applies them (docs/library.md); `App` provides the live one, the default shows everything. */
 internal val LocalContentGate = staticCompositionLocalOf { ContentGate() }
 
 /** What the gate does with [item]: show, blur or hide it. */

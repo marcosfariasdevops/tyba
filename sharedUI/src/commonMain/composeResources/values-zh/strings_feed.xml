@@ -1,20 +1,12 @@
 <resources>
     <string name="feed_stop">停止</string>
     <string name="feed_refresh">刷新</string>
-    <string name="feed_failed">%1$d 个订阅源失败</string>
-    <string name="feed_no_extension">%1$d 个订阅需要扩展</string>
     <string name="feed_empty_no_subs">还没有订阅。请在“订阅”中添加，或在 设置 › 数据与备份 中导入。</string>
     <string name="feed_empty_no_items">这里还没有内容。</string>
-    <string name="feed_play_next">下一个播放</string>
-    <string name="feed_add_to_queue">添加到队列</string>
-    <string name="feed_open_in_browser">在浏览器中打开</string>
-    <string name="feed_added_to_queue">已添加到队列</string>
-    <string name="feed_playing_next">将接着播放</string>
     <string name="feed_empty_filtered">没有符合筛选条件的内容。</string>
     <string name="feed_empty_open_subscriptions">前往订阅</string>
     <string name="feed_clear_filters">清除筛选</string>
     <string name="feed_progress">正在更新 %1$d / %2$d</string>
-    <string name="feed_failed_show">查看</string>
     <string name="feed_frequency">更新频率</string>
     <string name="feed_frequency_daily">每天</string>
     <string name="feed_frequency_few_per_week">每周几次</string>
@@ -29,15 +21,7 @@
     <string name="feed_search">搜索动态</string>
     <string name="feed_search_empty">动态中没有与“%1$s”匹配的内容。</string>
     <string name="feed_search_sources">在你的来源中搜索</string>
-    <string name="item_menu_play_next">下一个</string>
-    <string name="item_menu_queue">队列</string>
-    <string name="item_menu_queued">已加入</string>
-    <string name="item_menu_later">稍后</string>
-    <string name="item_menu_audio_only">仅音频</string>
-    <string name="item_menu_more_downloads">更多下载选项</string>
-    <string name="item_menu_save">保存</string>
     <string name="feed_frequency_help">按媒体类别和近期上传的常见间隔分组；比该类别第一个档位更短的间隔计入该档位。视频：每天（最多一天半）、每周几次（最多 4 天）、每周（最多 2 周）、很少（更久，或上传太少无法判断）。漫画、播客、书籍、有声书和视频剧集：每周（最多 10 天，包括更短间隔）、每两周（最多 20 天）、每月（最多 45 天）、很少（更久，或上传太少无法判断）。音乐（按发行，不按单曲）：每月（最多 4 个月，包括更短间隔）、很少（更久，或上传太少无法判断）。\n\n选择多个时，显示属于任一所选频率的订阅。每个动态只提供它显示的订阅所落入的频率（每天、每周几次、每周、每两周、每月、很少）：自动和全部统计所有订阅，类型动态统计其类别下的订阅（包括剧集）。某个动态不提供的频率会保留已保存的选择，但在有动态提供它之前不会生效。</string>
-    <string name="feed_view">视图</string>
     <string name="feed_filter_sources_count">%1$d 个来源</string>
     <string name="feed_kind_automatic">自动</string>
     <string name="feed_kind_automatic_as">自动 · %1$s</string>
@@ -85,7 +69,5 @@
     </plurals>
     <string name="comics_work_open">打开 %1$s</string>
     <string name="feed_empty_comics">没有新章节。</string>
-    <string name="feed_start">动态打开时显示</string>
-    <string name="feed_start_hint">应用启动时动态显示的类型。在动态中选择的类型会保留到应用关闭。</string>
     <string name="feed_start_last_used">上次使用</string>
 </resources>

@@ -1,0 +1,6 @@
+<resources>
+    <string name="aniskip_title">AniSkip</string>
+    <string name="aniskip_enable">Use AniSkip</string>
+    <string name="aniskip_enable_hint">Crowd-sourced opening, ending and recap times for anime episodes</string>
+    <string name="segment_recap">Recap</string>
+</resources>

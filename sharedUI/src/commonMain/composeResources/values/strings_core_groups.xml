@@ -1,0 +1,10 @@
+<resources>
+    <string name="groups_all_channels">All channels</string>
+    <string name="groups_no_channels">No channels</string>
+    <string name="groups_edit">Edit group</string>
+    <string name="groups_channels">Channels</string>
+    <string name="groups_kept_notice">Groups you had edited were kept as your own groups</string>
+    <string name="groups_reason_matched">matched</string>
+    <string name="groups_reason_added">added</string>
+    <string name="groups_has_rule">Has a rule</string>
+</resources>

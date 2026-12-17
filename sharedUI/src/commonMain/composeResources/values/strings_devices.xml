@@ -1,14 +1,4 @@
 <resources>
-    <string name="settings_devices_hint">Sync with your other devices</string>
-    <string name="devices_section_this">This device</string>
-    <string name="devices_section_paired">Your devices</string>
-    <string name="devices_sync">Sync with my devices</string>
-    <string name="devices_sync_hint">Settings, library, history, queue and feeds stay the same on every device. Over your own network or a VPN, never through a server.</string>
-    <string name="devices_name">Name</string>
-    <string name="devices_addresses">Addresses</string>
-    <string name="devices_addresses_hint">Type one of these on a device that cannot find this one, for example over a VPN</string>
-    <string name="devices_pair">Pair a device</string>
-    <string name="devices_pair_hint">Phone, tablet or computer with tyba</string>
     <string name="devices_none">No devices paired yet.</string>
     <string name="devices_connected">Connected · %1$s</string>
     <string name="devices_unreachable">Not reachable now</string>
@@ -48,25 +38,6 @@
     <string name="pair_close">Close</string>
     <string name="handoff_playing_on">Playing on %1$s</string>
     <string name="handoff_from">From %1$s</string>
-    <string name="devices_section_data">What this device syncs</string>
-    <string name="sync_pause">Pause sync</string>
-    <string name="sync_pause_hint">Send and take nothing for now. Your devices stay connected and changes wait.</string>
-    <string name="sync_type_settings">Settings</string>
-    <string name="sync_type_settings_hint">Your preferences, not this device’s own</string>
-    <string name="sync_type_subscriptions">Subscriptions and groups</string>
-    <string name="sync_type_subscriptions_hint">With media links</string>
-    <string name="sync_type_playlists">Playlists and bookmarks</string>
-    <string name="sync_type_playlists_hint">With folders and exclusions</string>
-    <string name="sync_type_history">History and progress</string>
-    <string name="sync_type_history_hint">With watch time</string>
-    <string name="sync_type_queue">Queue</string>
-    <string name="sync_type_queue_hint">What plays next</string>
-    <string name="sync_type_extensions">Extensions</string>
-    <string name="sync_type_extensions_hint">Repos, extensions and their permissions</string>
-    <string name="sync_type_feed">Feed cache</string>
-    <string name="sync_type_feed_hint">A refresh on one device shows on the others</string>
-    <string name="sync_type_handoff">Handoff</string>
-    <string name="sync_type_handoff_hint">Take up what another device plays, and pause it when this one plays</string>
     <string name="sync_online">Online</string>
     <string name="sync_last_seen">Last seen %1$s</string>
     <string name="sync_never_seen">Not seen yet</string>
@@ -75,14 +46,10 @@
     <string name="sync_to_send">%1$d to send</string>
     <string name="sync_to_receive">%1$d to receive</string>
     <string name="sync_up_to_date">Up to date</string>
-    <string name="sync_now">Sync now</string>
-    <string name="sync_now_hint">Reconnect to every device and exchange what changed</string>
     <plurals name="sync_rows">
         <item quantity="one">%1$d row</item>
         <item quantity="other">%1$d rows</item>
     </plurals>
-    <string name="devices_check">Check the connection</string>
-    <string name="devices_check_hint">What works on this network and why another device cannot be reached</string>
     <string name="pair_qr">Scan this with the other device's camera, or paste the link below into its address field.</string>
     <string name="pair_qr_description">Pairing QR code for this device</string>
     <string name="pair_address_or_link">Or its address or pairing link</string>
@@ -127,7 +94,6 @@
     <string name="check_unknown_host">Name not found</string>
     <string name="check_not_tyba">Something other than tyba answers on that port</string>
     <string name="check_invalid">Not an address</string>
-    <string name="devices_section_connection">Connection</string>
     <string name="devices_rename">Rename this device</string>
     <string name="sync_pause_short">Pause</string>
     <string name="sync_resume">Resume</string>
@@ -135,9 +101,7 @@
     <string name="sync_card_on">On · other devices reach this one at %1$s</string>
     <string name="sync_card_on_no_lan">On · not on a local network, so other devices need a VPN address</string>
     <string name="sync_card_paused">Paused · changes wait until you resume</string>
-    <string name="firewall_title">Devices can't find each other?</string>
     <string name="firewall_hint">Often a firewall. Each computer must let in TCP %1$s and UDP %2$s.</string>
-    <string name="firewall_search_hint">The ports to open in a firewall, and the commands for it</string>
     <string name="firewall_intro">Other devices reach this one on:</string>
     <string name="firewall_port_tcp">the sync connection: encrypted, paired devices only</string>
     <string name="firewall_port_udp">finding devices nearby (mDNS); without it, pair by address</string>
@@ -157,8 +121,6 @@
     <string name="firewall_after_android">Android needs no firewall rule. If devices still miss each other, the Wi-Fi may keep them apart, as guest networks and some routers do.</string>
     <string name="firewall_after_other">Let in TCP %1$s and UDP 5353 from your local network in your firewall's settings, for example System Settings › Firewall on KDE or the Firewall app on GNOME.</string>
     <string name="firewall_every">Do the same on each computer that has a firewall.</string>
-    <string name="devices_relay">Let my devices stream through this one</string>
-    <string name="devices_relay_hint">A source that blocks another of your devices loads through this one's connection. Only to the public internet; uses this device's data.</string>
     <string name="devices_relay_metered">Paused on a metered network</string>
     <string name="devices_relay_proxy">Off while this device uses a proxy: relaying would look up the sources' names outside it.</string>
     <string name="devices_relays">relays for you</string>
@@ -166,15 +128,9 @@
         <item quantity="one">%1$d stream through this device</item>
         <item quantity="other">%1$d streams through this device</item>
     </plurals>
-    <string name="devices_reachable">Keep this device reachable</string>
-    <string name="devices_reachable_hint">Stay in sync, and relay for your other devices, with the app closed. Uses more battery; a notification shows while it runs.</string>
-    <string name="devices_battery">Battery optimisation</string>
-    <string name="devices_battery_hint">Without the exemption Android cuts the network while the screen is off</string>
     <string name="devices_battery_ok">tyba is exempt from battery optimisation</string>
     <string name="devices_battery_off">tyba is not exempt: the network may be cut while the screen is off</string>
     <string name="devices_battery_ask">Allow</string>
-    <string name="devices_battery_help">Still stops in the background?</string>
-    <string name="devices_battery_help_hint">Some makers stop background apps regardless. dontkillmyapp.com explains how to stop that on each.</string>
     <string name="devices_addresses_copy">Addresses · tap to copy</string>
     <string name="devices_this_addresses">Other devices reach this one at · tap to copy</string>
     <string name="devices_address_lan">LAN</string>
@@ -202,17 +158,10 @@
     <string name="devices_checking">Checking…</string>
     <string name="devices_check_none">No address to try: pair again, or set a VPN address</string>
     <string name="devices_remove_this">Remove this device</string>
-    <string name="sync_help">Each kind of data syncs on its own, both ways, with every paired device: this device sends its changes and takes theirs.\n\nOff: this device neither sends nor takes it. Its copy stays as it is, and your other devices keep syncing it among themselves.\n\nTurning one back on fetches it again in full from your devices and sends what changed here meanwhile.</string>
-    <string name="devices_network">Sync on</string>
-    <string name="devices_network_hint">Which networks this device syncs over. Automatic skips metered networks; a VPN still lets devices you added by address sync.</string>
     <string name="devices_network_automatic">Automatic</string>
     <string name="devices_network_wifi_list">Only these Wi-Fi networks</string>
     <string name="devices_network_always">Always</string>
-    <string name="devices_network_wifi">Wi-Fi networks</string>
-    <string name="devices_network_add">Add current network</string>
     <string name="devices_network_no_wifi">Not on Wi-Fi, or the network name is not available</string>
-    <string name="devices_network_vpn">Also over VPN</string>
-    <string name="devices_network_vpn_hint">Sync with devices you added by address while a VPN is on, even on other networks.</string>
     <string name="devices_network_paused">Sync is paused: this network is not allowed.</string>
     <string name="devices_network_paused_saver">Sync is paused while battery saver is on. Open the app to sync.</string>
     <string name="devices_network_vpn_only">Only devices added by address sync over this VPN.</string>

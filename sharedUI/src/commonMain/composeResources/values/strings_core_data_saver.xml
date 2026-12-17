@@ -1,0 +1,9 @@
+<resources>
+    <string name="datasaver_metered">On mobile data</string>
+    <string name="datasaver_video">Video quality</string>
+    <string name="datasaver_audio">Audio quality</string>
+    <string name="datasaver_images_off">Don't load images</string>
+    <string name="datasaver_images_off_hint">Thumbnails, channel icons and banners stay blank. Images already on the device still show.</string>
+    <string name="playback_audio_quality">Default audio quality</string>
+    <string name="playback_audio_quality_hint">Used when the source offers more than one. Low: up to 64 kb/s. Medium: up to 128 kb/s. High: the best.</string>
+</resources>

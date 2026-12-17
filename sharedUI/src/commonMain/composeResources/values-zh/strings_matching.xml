@@ -9,14 +9,11 @@
     <string name="match_link">关联</string>
     <string name="match_dismiss">忽略</string>
     <string name="match_suggested_none">没有更多建议。</string>
-    <string name="match_also_on">也在 %1$s</string>
     <string name="match_play_on">在 %1$s 播放</string>
     <string name="match_plays_from">从 %1$s 播放</string>
     <string name="match_plays_from_order">按来源顺序播放</string>
     <string name="match_prefer">优先 %1$s</string>
     <string name="match_follow_order">遵循全局顺序</string>
-    <string name="source_order_title">来源顺序</string>
-    <string name="source_order_hint">媒体关联的频道在多个来源发布的同一视频只显示一次，并从此列表中排在最前的来源播放。</string>
     <string name="source_order_up">上移 %1$s</string>
     <string name="source_order_down">下移 %1$s</string>
     <string name="match_similar_titles">标题相似</string>
