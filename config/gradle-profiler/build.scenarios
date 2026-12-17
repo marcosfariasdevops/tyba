@@ -73,12 +73,11 @@ logic_android_non_abi {
     iterations = 3
 }
 
-# Two dry-run builds with the same -PjourneyOut: the warm-up stores the configuration cache (on by gradle.properties), the
-# measured iteration shows the configuration time when it is reused. journey.sh passes a new -PjourneyOut per run, which
-# changes a configuration input; this scenario measures the floor a fixed value reaches.
+# Two dry-run builds: the warm-up stores the configuration cache (on by gradle.properties), the measured iteration shows the
+# configuration time when it is reused. The journey reads its file and evidence directory from a request file, so no -P value keys the cache.
 journey_config {
     tasks = [":desktopApp:journey"]
-    gradle-args = ["--dry-run", "-PjourneyOut=build/verify/build-perf"]
+    gradle-args = ["--dry-run"]
     warm-ups = 1
     iterations = 1
 }

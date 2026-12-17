@@ -92,6 +92,7 @@ import java.awt.image.BufferedImage
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.util.Locale
+import java.util.Properties
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
@@ -137,8 +138,14 @@ private const val P95 = 0.95
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 class Journey {
     private val threads = TestThreads()
-    private val file = File(checkNotNull(System.getProperty("journey.file")) { "journey.file is not set: run through the :desktopApp:journey task" })
-    private val out = File(checkNotNull(System.getProperty("journey.out"))).apply { mkdirs() }
+
+    // why: journey.sh writes the run's request (file, out, jfr) to the file the task names, so the values never key the configuration cache (#1243)
+    private val request = Properties().apply {
+        val path = checkNotNull(System.getProperty("journey.request")) { "journey.request is not set: run through the :desktopApp:journey task" }
+        File(path).takeIf { it.isFile }?.reader()?.use { load(it) }
+    }
+    private val file = File(checkNotNull(request.getProperty("file")) { "no journey file in the request: run .agents/skills/verify-tyba/scripts/journey.sh" })
+    private val out = File(request.getProperty("out") ?: "build/verify/journey").apply { mkdirs() }
     private val fixtures = File(checkNotNull(System.getProperty("fixtures.dir")))
     private val transcript = File(out, "transcript.txt")
     private var shots = 0
@@ -246,7 +253,7 @@ class Journey {
         val ui = PlayerUi(fixture.graph.watchTogether, fixture.controller, platform, fixture.downloads)
         var failure: Throwable? = null
         // why: JOURNEY_JFR=1 (journey.sh) profiles the steps alone, without the seeding, into journey.jfr beside the evidence
-        val recording = if (System.getProperty("journey.jfr").toBoolean()) Recording(Configuration.getConfiguration("profile")).apply { start() } else null
+        val recording = if (request.getProperty("jfr").toBoolean()) Recording(Configuration.getConfiguration("profile")).apply { start() } else null
         try {
             onEventThread {
                 runDesktopComposeUiTest((size.w * size.density).toInt(), (size.h * size.density).toInt(), effectContext = composition) {

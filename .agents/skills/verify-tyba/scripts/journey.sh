@@ -16,9 +16,13 @@ cd "$root"
 rc=0
 # why: CI shares the machine; tyba-gradle waits for a running CI job and queues behind other agents' builds on the lock
 # why: JOURNEY_JFR=1 records the run with JFR into $out/journey.jfr (jfr view hot-methods, allocation-by-class)
-jfr=""
-[ -z "${JOURNEY_JFR:-}" ] || jfr="-PjourneyJfr=true"
-sh scripts/dev/tyba-gradle :desktopApp:journey -Pjourney="$journey" -PjourneyOut="$out" $jfr --console=plain > "$out/gradle.log" 2>&1 || rc=$?
+jfr=false
+[ -z "${JOURNEY_JFR:-}" ] || jfr=true
+# why: the run's values go in a request file, not -P properties, which key the configuration cache and made every journey reconfigure
+# (#1243); two journeys started together would share it, which tyba-gradle's queue makes rare
+mkdir -p build/verify
+printf 'file=%s\nout=%s\njfr=%s\n' "$journey" "$out" "$jfr" > build/verify/journey-request.properties
+sh scripts/dev/tyba-gradle :desktopApp:journey --console=plain > "$out/gradle.log" 2>&1 || rc=$?
 cat "$out/transcript.txt" 2>/dev/null || { echo "no transcript: the journey never started, see $out/gradle.log"; tail -30 "$out/gradle.log"; }
 echo "evidence: $out"
 exit $rc

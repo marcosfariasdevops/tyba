@@ -69,7 +69,7 @@ tasks.register<Test>("shots") {
     testLogging.showStandardStreams = true
 }
 
-// why: one scripted user journey over the real App for the verify-tyba skill; -Pjourney=<file> -PjourneyOut=<dir>
+// why: one scripted user journey over the real App for the verify-tyba skill; journey.sh writes build/verify/journey-request.properties
 tasks.register<Test>("journey") {
     group = "verification"
     classpath = sourceSets.test.get().runtimeClasspath
@@ -78,22 +78,10 @@ tasks.register<Test>("journey") {
     systemProperty("fixtures.dir", layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
-    // why: journey.sh passes a new -PjourneyOut per run; read at configuration time, each value was a configuration cache input and every
-    // journey reconfigured (#1243), so the provider reads the properties when the test JVM starts. -PjourneyJfr records the journey with JFR's
-    // profile settings into journey.jfr beside its evidence, for the hot methods and allocations
-    val root = layout.settingsDirectory.asFile
-    val journey = providers.gradleProperty("journey")
-    val journeyOut = providers.gradleProperty("journeyOut").orElse("build/verify/journey")
-    val journeyJfr = providers.gradleProperty("journeyJfr")
-    jvmArgumentProviders.add(
-        CommandLineArgumentProvider {
-            listOfNotNull(
-                journey.orNull?.let { "-Djourney.file=${root.resolve(it).absolutePath}" },
-                "-Djourney.out=${root.resolve(journeyOut.get()).absolutePath}",
-                "-Djourney.jfr=${journeyJfr.isPresent}",
-            )
-        },
-    )
+    // why: journey.sh writes each run's file, evidence directory and JFR switch into this request file instead of passing -P properties:
+    // a new -PjourneyOut per run changed the set of Gradle properties, a configuration cache key, so every journey reconfigured (#1243).
+    // JFR records the journey with its profile settings into journey.jfr beside the evidence, for the hot methods and allocations
+    systemProperty("journey.request", layout.settingsDirectory.file("build/verify/journey-request.properties").asFile.absolutePath)
 }
 
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);

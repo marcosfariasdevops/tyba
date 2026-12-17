@@ -12,9 +12,10 @@ What the build does with each recommendation of Gradle's [performance guide](htt
 | `ui_android_abi`, `ui_android_non_abi` | the same edits | `:sharedUI:compileAndroidMain` |
 | `logic_abi`, `logic_non_abi` | ABI or non-ABI edit in `sharedLogic/src/commonMain/kotlin/history/WatchStatsReport.kt` | `:sharedLogic:compileKotlinJvm`, `:desktopApp:compileKotlin` |
 | `logic_android_abi`, `logic_android_non_abi` | the same edits | `:sharedLogic:compileAndroidMain` |
-| `journey_config` | none: configuration time of a dry run that reuses the configuration cache, with a fixed `-PjourneyOut` | `:desktopApp:journey --dry-run` || `clean_ui` | none: clean compile without the build cache | `clean`, then `:sharedUI:compileKotlinJvm` |
+| `journey_config` | none: configuration time of a dry run that reuses the configuration cache, with a fixed request | `:desktopApp:journey --dry-run` |
+| `clean_ui` | none: clean compile without the build cache | `clean`, then `:sharedUI:compileKotlinJvm` |
 
-Run it with `gh workflow run build-perf.yml --ref <branch>`, optionally `-f scenarios="ui_abi logic_abi"`. A run that includes a journey scenario also runs the journey's dry run twice with two `-PjourneyOut` values, as `journey.sh` does per run, and says in the summary whether the second reused the configuration cache (the journey properties reach the test JVM through a `CommandLineArgumentProvider`, so they are no configuration input). The step summary lists each scenario's mean and median, and the `build-perf` artifact holds `profile-out/` (CSV, HTML, JSON and log) and the Kotlin build reports (`build/reports/kotlin-build/`), which say per compilation whether it ran incrementally and why not.
+Run it with `gh workflow run build-perf.yml --ref <branch>`, optionally `-f scenarios="ui_abi logic_abi"`. A run that includes a journey scenario also runs the journey's dry run twice with two different requests, as `journey.sh` writes per run (`build/verify/journey-request.properties`; `-P` values would key the configuration cache), and says in the summary whether the second reused the configuration cache. The step summary lists each scenario's mean and median, and the `build-perf` artifact holds `profile-out/` (CSV, HTML, JSON and log) and the Kotlin build reports (`build/reports/kotlin-build/`), which say per compilation whether it ran incrementally and why not.
 
 ## Incremental compilation in the shared modules
 
