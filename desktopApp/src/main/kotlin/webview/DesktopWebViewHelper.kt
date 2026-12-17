@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.webview
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import kotlin.system.exitProcess
 

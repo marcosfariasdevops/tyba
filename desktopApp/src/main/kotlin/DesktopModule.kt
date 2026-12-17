@@ -49,8 +49,9 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     includes(desktopDatabaseModule)
     single<CoroutineScope>(AppScope) { scope }
     vault()?.let { v -> single<SecretVault> { v } }
-    // why: the core module's files: the database and books under XDG_DATA_HOME/tyba, the cache under XDG_CACHE_HOME/tyba; resolving the
-    // database file creates the data dir, since Room does not make a missing parent directory
+    // why: the core module's files: the database, books and downloads under the platform data dir (XDG on Linux, LOCALAPPDATA\Tyba on
+    // Windows, Application Support/Tyba on macOS), the cache under the platform cache dir; resolving the database file creates the data
+    // dir, since Room does not make a missing parent directory
     single<Path>(DatabaseFile) { File(desktopDataDir().apply { mkdirs() }, "tyba.db").toOkioPath() }
     single<Path>(CacheDir) { desktopCacheDir().toOkioPath() }
     single<Path>(BooksDir) { File(desktopDataDir(), "books").toOkioPath() }
