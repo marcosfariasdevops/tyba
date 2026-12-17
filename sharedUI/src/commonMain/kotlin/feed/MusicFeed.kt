@@ -5,18 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -71,20 +66,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_see_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_see_all_named
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.foundation.lazy.grid.items as gridItems
 
 // why: a square cover wide enough to read a title under it, the size of a shelf card in Metrolist's Home (a layout reference only)
 private val COVER = 180.dp
-private val QUICK_PICK_COVER = 48.dp
-private val QUICK_PICK_WIDTH = 300.dp
-private val QUICK_PICK_HEIGHT = 64.dp
-private const val QUICK_PICK_ROWS = 4
-
-/** The rows the Quick picks grid takes for [picks]: one per pick, at least one and at most four. */
-internal fun quickPickRows(picks: Int): Int = picks.coerceIn(1, QUICK_PICK_ROWS)
-
-// why: a grid holding fewer picks than four rows takes only the rows it fills, so no empty band sits above the next shelf
-private fun quickPickGridHeight(rows: Int) = QUICK_PICK_HEIGHT * rows + Spacing.xs * (rows - 1)
 
 private val ARTIST_AVATAR = 96.dp
 private val ARTIST_WIDTH = 112.dp
@@ -175,7 +159,6 @@ private fun MusicShelfRow(
     Column(Modifier.testTag("music-shelf/${content.shelf.name}")) {
         SectionHeader(title, inset = margin, trailing = trailing)
         when (content.shelf) {
-            MusicShelf.QUICK_PICKS -> QuickPicksRow(content.items, statuses, margin, onPlay)
             MusicShelf.ARTISTS -> ArtistsRow(content.artists, margin, onOpenArtist)
             else -> CardsRow(content.items, statuses, margin, onPlay)
         }
@@ -197,28 +180,6 @@ private fun CardsRow(items: List<ItemRow>, statuses: ItemStatuses, margin: Dp, o
 }
 
 @Composable
-private fun QuickPicksRow(items: List<ItemRow>, statuses: ItemStatuses, margin: Dp, onPlay: (PlayItem) -> Unit) {
-    val state = rememberLazyGridState()
-    val rows = quickPickRows(items.size)
-    HorizontalScrollFrame(state) {
-        LazyHorizontalGrid(
-            rows = GridCells.Fixed(rows),
-            state = state,
-            modifier = Modifier.height(quickPickGridHeight(rows)),
-            contentPadding = PaddingValues(horizontal = (margin - Spacing.sm).coerceAtLeast(0.dp)),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            gridItems(items.take(MUSIC_SHELF_ROW), key = { "${it.source}/${it.itemId}" }, contentType = { "quick-pick" }) { item ->
-                val play = remember(item) { item.toPlayItem() }
-                val ui = remember(play, statuses) { statuses.of(play) }
-                MusicQuickPick(item, ui) { onPlay(play) }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ArtistsRow(artists: List<MusicArtist>, margin: Dp, onOpenArtist: (MusicArtist) -> Unit) {
     val rowState = rememberLazyListState()
     HorizontalScrollFrame(rowState) {
@@ -229,34 +190,6 @@ private fun ArtistsRow(artists: List<MusicArtist>, margin: Dp, onOpenArtist: (Mu
         ) {
             items(artists.take(MUSIC_SHELF_ROW), key = { "${it.source}/${it.creatorId}" }, contentType = { "artist" }) { artist ->
                 MusicArtistCard(artist) { onOpenArtist(artist) }
-            }
-        }
-    }
-}
-
-/** A quick pick: a compact list row with the cover, title and artist, the whole row one button named by title and artist (docs/ui.md). */
-@Composable
-private fun MusicQuickPick(item: ItemRow, ui: MediaItemUi, onClick: () -> Unit) {
-    val visibility = rememberVisibility(ui.item)
-    if (visibility == ContentVisibility.HIDE) return
-    val blurred = visibility == ContentVisibility.BLUR
-    val candidates = rememberThumbnailCandidates(ui.item)
-    val shown = rememberCardTitle(ui.item, item.title)
-    val title = if (blurred) shown.masked() else shown
-    val artist = item.creatorName?.let { if (blurred) it.masked() else it }
-    val label = listOfNotNull(title, artist).joinToString(", ")
-    Row(
-        Modifier.width(QUICK_PICK_WIDTH).height(QUICK_PICK_HEIGHT).clip(MaterialTheme.shapes.medium)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = Spacing.sm)
-            .semantics(mergeDescendants = true) { contentDescription = label }.testTag("music-quick-pick"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        Thumbnail(candidates, ContentType.MUSIC, Modifier.size(QUICK_PICK_COVER), durationSeconds = item.durationSeconds, watched = ui.status.watched, shape = MaterialTheme.shapes.small, aspect = 1f, itemSource = item.source, decorative = true, pinned = ui.pinnedThumbnail, blurred = blurred, typeBadge = false)
-        Column(Modifier.weight(1f)) {
-            Text(title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (artist != null) {
-                Text(artist, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -101,6 +101,9 @@ public interface FeedRepository {
     /** The subscriptions per family, for Automatic (docs/library.md): each counts once by its most common content type; null is the family of podcasts, books and audiobooks. Again whenever the feed changes. */
     public fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>>
 
+    /** Each subscription's dominant content type, the one [subscriptionFamilies] counts by; null when it has no feed items. Again whenever the feed changes. */
+    public fun subscriptionTypes(): Flow<Map<SubKey, ContentType?>>
+
     /**
      * The history entries per family last opened within [AUTOMATIC_WINDOW_MILLIS] before the repository's clock, for Automatic (docs/library.md):
      * each counts once by its content type's [feedKind]; null is the family of podcasts, books and audiobooks. Again whenever history changes.
@@ -209,6 +212,10 @@ internal class RoomFeedRepository(
     override fun followedTypes(): Flow<Set<ContentType>> = db.feed().observeTypes().map { it.toSet() }.distinctUntilChanged()
 
     override fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>> = db.feed().observeTypeCounts().map(::familyCounts).distinctUntilChanged()
+
+    override fun subscriptionTypes(): Flow<Map<SubKey, ContentType?>> = db.feed().observeTypeCounts()
+        .map { rows -> rows.groupBy { SubKey(it.source, it.creatorId) }.mapValues { (_, types) -> dominantSubscriptionType(types) } }
+        .distinctUntilChanged()
 
     override fun consumedFamilies(): Flow<Map<FeedKind?, Int>> = consumedFamilies(clock)
 

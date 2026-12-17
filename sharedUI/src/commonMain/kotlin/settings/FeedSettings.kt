@@ -3,9 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_automatic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_comics
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_dynamic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_videos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_start_last_used
@@ -22,7 +22,7 @@ private val FeedStart.label: StringResource
     get() = when (this) {
         FeedStart.LAST_USED -> Res.string.feed_start_last_used
         FeedStart.AUTOMATIC -> Res.string.feed_kind_automatic
-        FeedStart.DYNAMIC -> Res.string.feed_kind_dynamic
+        FeedStart.DYNAMIC -> Res.string.feed_kind_all
         FeedStart.VIDEOS -> Res.string.feed_kind_videos
         FeedStart.COMICS -> Res.string.feed_kind_comics
         FeedStart.MUSIC -> Res.string.feed_kind_music

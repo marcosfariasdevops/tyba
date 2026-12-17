@@ -1,10 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionTypeCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TypeCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 
 /**
  * How often a subscription uploads, from the median gap between its known uploads; the feed filters by it.
@@ -106,6 +108,20 @@ public fun offeredFrequencies(kind: FeedKind?, subscriptions: List<Subscription>
     }
     val present = shown.mapTo(HashSet()) { it.frequency() }
     return UploadFrequency.entries.filter { it in present }
+}
+
+/**
+ * The sources the Feed's source filter chip offers in a feed of [kind] (docs/ui.md): the sources of the subscriptions the feed shows, in subscription
+ * order. Automatic and All count every subscription; a type feed counts the subscriptions whose media family belongs to that kind, using each
+ * subscription's dominant item type in [types] (the same one Automatic counts) and falling back to its stored family.
+ */
+public fun offeredSources(kind: FeedKind, subscriptions: List<Subscription> = emptyList(), types: Map<SubKey, ContentType?> = emptyMap()): List<String> {
+    val shown = if (kind.types.isEmpty()) {
+        subscriptions
+    } else {
+        subscriptions.filter { sub -> (types[sub.key] ?: sub.familyType())?.let { it.feedKind() == kind } == true }
+    }
+    return shown.map { it.source }.distinct()
 }
 
 // why: the same buckets as [uploadFrequency], in SQL, so the feed filter runs in the query with the others

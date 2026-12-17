@@ -280,8 +280,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     }
     fun refresh() = refresh(RefreshMode.SMART)
 
-    val sources = subs.orEmpty().map { it.source }.distinct()
-
     val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
 
     // why: a Music shelf's See all grid draws its items like this
@@ -327,7 +325,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         } else if (!subs.isNullOrEmpty()) {
                             FilterBar(
                                 filter,
-                                FeedNarrowing(sources, installed, filter.selection.sources, { viewModel.select(filter.toggleSource(it)) }, state.hideWatched, viewModel::hideWatched),
+                                FeedNarrowing(state.offeredSources, installed, filter.selection.sources, { viewModel.select(filter.toggleSource(it)) }, state.hideWatched, viewModel::hideWatched),
                                 state.effective,
                                 state.frequencies,
                                 onInspect = viewModel::inspect,
