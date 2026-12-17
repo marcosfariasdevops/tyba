@@ -298,6 +298,13 @@ class BackupTest {
         assertTrue(e.message!!.startsWith("Unreadable backup"), e.message)
     }
 
+    @Test fun decodeRefusesAHeaderCrcOverAnEmptyExtraField() {
+        // ID1 ID2 CM, FLG = FHCRC | FEXTRA, MTIME, XFL, OS, then XLEN 0 and nothing else: the nightly fuzz finding of #1222
+        val header = byteArrayOf(0x1f, 0x8b.toByte(), 0x08, 0x06, 0, 0, 0, 0, 0, 0xff.toByte(), 0, 0)
+        val e = assertFailsWith<BackupRejected> { decode(header) }
+        assertEquals("Not a gzip backup file", e.message)
+    }
+
     @Test fun decodeRefusesDeepNesting() {
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write(ByteArray(100_000) { '['.code.toByte() }) }
