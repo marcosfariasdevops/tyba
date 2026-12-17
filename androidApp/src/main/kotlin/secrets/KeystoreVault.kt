@@ -4,6 +4,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -45,6 +46,8 @@ internal class KeystoreVault(
     // why: a seam for the tests, which stand in a cipher that throws KeyPermanentlyInvalidatedException as the Keystore's does
     private val newCipher: () -> Cipher = { Cipher.getInstance(TRANSFORMATION) },
 ) : SecretVault {
+    override val store: SecretStore = SecretStore.ANDROID_KEYSTORE
+
     // why: two seals racing on a first start would each make a key, and the second would orphan what the first sealed
     private val lock = Mutex()
     private var key: SecretKey? = null

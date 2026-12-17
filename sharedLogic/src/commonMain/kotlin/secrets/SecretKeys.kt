@@ -15,3 +15,19 @@ private val TRACKER_ACCOUNT = Regex("device\\.trackers\\.[a-z0-9-]+\\.account")
 
 /** Whether the setting [key] holds a secret: the tunnel's configs and provider account, the proxy login, tracker accounts, extension secrets and WebView cookies, and the sync identity. */
 public fun isSecretKey(key: String): Boolean = key in SECRET_KEYS || TRACKER_ACCOUNT.matches(key) || isExtensionSecretKey(key) || WEBVIEW_COOKIES.matches(key)
+
+/** Where a saved sign-in is entered again when its sealed value no longer opens. */
+public enum class SecretGroup {
+    NETWORK,
+    TRACKERS,
+    EXTENSIONS,
+    OTHER,
+}
+
+/** The [SecretGroup] of the secret setting [key], by its prefix; an unknown prefix is [SecretGroup.OTHER]. */
+public fun secretGroup(key: String): SecretGroup = when {
+    key.startsWith("device.net.") -> SecretGroup.NETWORK
+    key.startsWith("device.trackers.") -> SecretGroup.TRACKERS
+    key.startsWith("device.ext.") -> SecretGroup.EXTENSIONS
+    else -> SecretGroup.OTHER
+}

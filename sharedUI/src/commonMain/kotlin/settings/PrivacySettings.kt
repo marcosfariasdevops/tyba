@@ -135,6 +135,7 @@ private fun LockRows(model: SettingsModel, ui: LockUi?) {
             if (why == SetupFor.TURN_ON) scope.launch { model.prefs.set(AppLockPref, true) }
         }
     }
+    SecretsRow(model)
 }
 
 // why: once the code shows, the secret is already replaced, so only Done may close the dialog

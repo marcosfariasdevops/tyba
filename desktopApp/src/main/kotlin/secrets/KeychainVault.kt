@@ -6,6 +6,7 @@ import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.PointerByReference
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.AesGcmVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -57,7 +58,7 @@ internal fun keychainVault(
     keychain: Keychain = SecurityKeychain,
     random: (Int) -> ByteArray = ::randomBytes,
     io: CoroutineDispatcher = Dispatchers.IO,
-): SecretVault = AesGcmVault(KeychainKey(keychain, random, io)::key)
+): SecretVault = AesGcmVault(SecretStore.KEYCHAIN, KeychainKey(keychain, random, io)::key)
 
 private fun randomBytes(size: Int): ByteArray = ByteArray(size).also { SecureRandom().nextBytes(it) }
 

@@ -429,6 +429,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_enable_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_summary
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_trigger
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_per_group
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_per_group_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_per_group
@@ -719,6 +720,7 @@ internal class Setting private constructor(
         val lockTimeout = add(SettingsSection.APP_LOCK, Res.string.lock_timeout, Res.string.lock_timeout_hint, pref = LockTimeoutPref)
         val lockChange = add(SettingsSection.APP_LOCK, Res.string.lock_change)
         val lockNow = add(SettingsSection.APP_LOCK, Res.string.lock_now, Res.string.lock_now_hint)
+        val secrets = add(SettingsSection.APP_LOCK, Res.string.secrets_title)
         val privacySearchHistory = add(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_history, Res.string.privacy_search_history_hint, pref = SearchHistoryPref)
         val privacySearchSuggestions = add(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_suggestions, Res.string.privacy_search_suggestions_hint, pref = SourceSuggestionsPref)
         val privacySearchClear = add(SettingsSection.SEARCH_PRIVACY, Res.string.privacy_search_clear)

@@ -619,8 +619,9 @@ internal fun SettingRow(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    supporting: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
-) = RowTile(title, hint, null, modifier, onClick, enabled, leading, trailing)
+) = RowTile(title, hint, null, modifier, onClick, enabled, leading, trailing, supportingContent = supporting)
 
 /** The row of [setting], titled and hinted from it; [hint] replaces its hint, and [title] its title, where the row shows a value instead. */
 // why: the hint follows the setting positionally at many calls, which a modifier before it would break
@@ -634,8 +635,9 @@ internal fun SettingRow(
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     title: String = stringResource(setting.title),
+    supporting: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
-) = RowTile(title, hint, setting, modifier, onClick, enabled, leading, trailing)
+) = RowTile(title, hint, setting, modifier, onClick, enabled, leading, trailing, supportingContent = supporting)
 
 private class Toggle(val checked: Boolean, val onChange: (Boolean) -> Unit)
 
@@ -654,6 +656,7 @@ private fun RowTile(
     leading: (@Composable () -> Unit)?,
     trailing: @Composable RowScope.() -> Unit,
     toggle: Toggle? = null,
+    supportingContent: (@Composable () -> Unit)? = null,
 ) {
     val focus = LocalSettingFocus.current
     val target = focus.target
@@ -687,7 +690,27 @@ private fun RowTile(
             }
         }
     }
-    val supporting: (@Composable () -> Unit)? = hint?.let { { Text(it) } }
+    val supporting: (@Composable () -> Unit)? = when {
+        hint != null && supportingContent != null -> {
+            val hintText = hint
+            val extra = supportingContent
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(hintText)
+                    extra()
+                }
+            }
+        }
+
+        supportingContent != null -> supportingContent
+
+        hint != null -> {
+            val hintText = hint
+            { Text(hintText) }
+        }
+
+        else -> null
+    }
     val trail: (@Composable () -> Unit)? = { Row(verticalAlignment = Alignment.CenterVertically, content = trailing) }
     val lead = leading
     val row = modifier.bringIntoViewRequester(requester).then(place).fillMaxWidth().then(dim)
@@ -722,16 +745,16 @@ internal fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.
 
 /** A switch that is not a setting of its own (a field of a dialog or an editor). */
 @Composable
-internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit) = RowTile(title, hint, null, Modifier, null, enabled, leading, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
+internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, supporting: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit) = RowTile(title, hint, null, Modifier, null, enabled, leading, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange), supportingContent = supporting)
 
 @Composable
-internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = true, hint: String? = settingHint(setting), onChange: (Boolean) -> Unit) = RowTile(stringResource(setting.title), hint, setting, Modifier, null, enabled, null, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
+internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = true, hint: String? = settingHint(setting), supporting: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit) = RowTile(stringResource(setting.title), hint, setting, Modifier, null, enabled, null, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange), supportingContent = supporting)
 
 /** The switch of a [setting] that carries a boolean [Setting.pref]: it shows the stored value from the first frame and writes it on a toggle. */
 @Composable
-internal fun SwitchRow(setting: Setting, prefs: PrefStore, enabled: Boolean = true, hint: String? = settingHint(setting)) {
+internal fun SwitchRow(setting: Setting, prefs: PrefStore, enabled: Boolean = true, hint: String? = settingHint(setting), supporting: (@Composable () -> Unit)? = null) {
     val pref = rememberPref(prefs, setting.prefOf<Boolean>())
-    SwitchRow(setting, pref.value, enabled, hint, pref::set)
+    SwitchRow(setting, pref.value, enabled, hint, supporting, onChange = pref::set)
 }
 
 /** The choice of a [setting] that carries a [Setting.pref] of type [T], among [options]. */

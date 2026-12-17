@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlin.io.encoding.Base64
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore as VaultSecretStore
 
 /** A stored value sealed by the [SecretVault]: this, then the sealed bytes in Base64. The number is the format's version (ADR 0023). */
 internal const val SEALED_PREFIX: String = "sealed:1:"
@@ -43,11 +44,16 @@ public data class SecretState(val store: SecretStore, val unreadable: Set<String
 /** Where this device keeps its secret settings, for a screen to show. */
 public val PrefStore.secretState: Flow<SecretState> get() = secrets.state()
 
+/** The vault's store, for a screen to name it; null when this device has no vault. */
+public val PrefStore.secretStore: VaultSecretStore? get() = secrets.store
+
 /**
  * The settings table with secret keys ([isSecretKey]) sealed by [vault], below [Pref]: reads open, writes seal (ADR 0023).
  * A value that does not open reads as unset. Without a vault secrets stay plain, but a sealed value is never rewritten in plain text.
  */
 internal class SecretSettings(private val dao: SettingsDao, private val vault: SecretVault?) {
+    val store: VaultSecretStore? get() = vault?.store
+
     private val failed = MutableStateFlow(false)
 
     // why: prefRows opens every sealed row on each settings change and a store call can be slow, so an opened value is kept by its key and sealed text
