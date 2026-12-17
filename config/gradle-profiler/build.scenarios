@@ -12,6 +12,7 @@ default-scenarios = [
     "logic_android_abi",
     "logic_android_non_abi",
     "journey_config",
+    "journey_config_new_out",
     "clean_ui"
 ]
 
@@ -79,6 +80,15 @@ logic_android_non_abi {
 journey_config {
     tasks = [":desktopApp:journey"]
     gradle-args = ["--dry-run", "-PjourneyOut=build/verify/build-perf"]
+    warm-ups = 1
+    iterations = 1
+}
+
+# Runs after journey_config with another -PjourneyOut, as journey.sh does per run: its first build shows whether journey_config's
+# configuration cache entry is reused (#1243).
+journey_config_new_out {
+    tasks = [":desktopApp:journey"]
+    gradle-args = ["--dry-run", "-PjourneyOut=build/verify/build-perf-2"]
     warm-ups = 1
     iterations = 1
 }

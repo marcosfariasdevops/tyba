@@ -75,13 +75,25 @@ tasks.register<Test>("journey") {
     classpath = sourceSets.test.get().runtimeClasspath
     testClassesDirs = sourceSets.test.get().output.classesDirs
     filter.includeTestsMatching("*.verify.Journey")
-    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", layout.settingsDirectory.asFile.resolve(it).absolutePath) }
-    systemProperty("journey.out", layout.settingsDirectory.asFile.resolve(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
     systemProperty("fixtures.dir", layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
-    // why: -PjourneyJfr records the journey with JFR's profile settings into journey.jfr beside its evidence, for the hot methods and allocations
-    systemProperty("journey.jfr", providers.gradleProperty("journeyJfr").isPresent)
+    // why: journey.sh passes a new -PjourneyOut per run; read at configuration time, each value was a configuration cache input and every
+    // journey reconfigured (#1243), so the provider reads the properties when the test JVM starts. -PjourneyJfr records the journey with JFR's
+    // profile settings into journey.jfr beside its evidence, for the hot methods and allocations
+    val root = layout.settingsDirectory.asFile
+    val journey = providers.gradleProperty("journey")
+    val journeyOut = providers.gradleProperty("journeyOut").orElse("build/verify/journey")
+    val journeyJfr = providers.gradleProperty("journeyJfr")
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOfNotNull(
+                journey.orNull?.let { "-Djourney.file=${root.resolve(it).absolutePath}" },
+                "-Djourney.out=${root.resolve(journeyOut.get()).absolutePath}",
+                "-Djourney.jfr=${journeyJfr.isPresent}",
+            )
+        },
+    )
 }
 
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
