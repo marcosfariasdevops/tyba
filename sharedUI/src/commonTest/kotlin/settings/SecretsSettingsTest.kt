@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -66,14 +68,20 @@ class SecretsSettingsTest : UiTest() {
     }
 
     @Test fun aFailedStoreWarnsAndNamesTheStore() = runComposeUiTest {
-        val vault = FakeSecretVault(SecretBackend.SYSTEM_KEYRING).apply { available = false }
+        val vault = FakeSecretVault(SecretBackend.SYSTEM_KEYRING)
         val graph = testGraph(secretVault = vault)
-        runBlocking { runCatching { graph.prefs.set(ProxyPasswordPref, "hunter2") } }
+        runBlocking {
+            // why: the screen loads the sync identity, whose seal would otherwise fail outside the test's control
+            graph.deviceSync.identity()
+            vault.available = false
+            runCatching { graph.prefs.set(ProxyPasswordPref, "hunter2") }
+        }
         privacy(graph)
         val expected = str(Res.string.secrets_store_unavailable, str(Res.string.secrets_store_system_keyring))
         waitUntil { onAllNodesWithText(expected, substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(expected, substring = true).assertExists()
-        onNodeWithContentDescription(str(Res.string.secrets_warning), useUnmergedTree = true).assertExists()
+        // why: the locked store also leaves the sealed identity unreadable, whose note carries its own warning icon
+        onAllNodesWithContentDescription(str(Res.string.secrets_warning), useUnmergedTree = true).onFirst().assertExists()
     }
 
     @Test fun sealedRowsWithoutAVaultWarnThatTheStoreIsNotAvailable() = runComposeUiTest {
@@ -82,7 +90,8 @@ class SecretsSettingsTest : UiTest() {
         privacy(testGraph(db = db))
         waitUntil { onAllNodesWithText(str(Res.string.secrets_store_unavailable_unknown), substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(str(Res.string.secrets_store_unavailable_unknown), substring = true).assertExists()
-        onNodeWithContentDescription(str(Res.string.secrets_warning), useUnmergedTree = true).assertExists()
+        // why: the unreadable note below the row carries its own warning icon
+        onAllNodesWithContentDescription(str(Res.string.secrets_warning), useUnmergedTree = true).onFirst().assertExists()
     }
 
     @Test fun unreadableSignInsAreListedByWhereTheyAreEntered() = runComposeUiTest {
