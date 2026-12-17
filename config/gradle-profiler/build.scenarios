@@ -1,0 +1,75 @@
+# Gradle Profiler scenarios for the feature-module evaluation (issue #1015, docs/build-performance.md).
+# Ordered alphabetically by Gradle Profiler, each file path is relative to the project directory. Kept to a few warm-ups
+# and iterations so the whole set stays under about 60 minutes on ubuntu-24.04.
+
+default-scenarios = [
+    "ui_abi",
+    "ui_non_abi",
+    "ui_android_abi",
+    "ui_android_non_abi",
+    "logic_abi",
+    "logic_non_abi",
+    "journey_config",
+    "clean_ui"
+]
+
+# A plain, non-composable file in the reader feature: the profiler appends a public function (ABI) or a private one (non-ABI).
+ui_abi {
+    tasks = [":sharedUI:compileKotlinJvm"]
+    apply-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageActions.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+ui_non_abi {
+    tasks = [":sharedUI:compileKotlinJvm"]
+    apply-non-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageActions.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+ui_android_abi {
+    tasks = [":sharedUI:compileAndroidMain"]
+    apply-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageActions.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+ui_android_non_abi {
+    tasks = [":sharedUI:compileAndroidMain"]
+    apply-non-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/PageActions.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+# WatchStatsReport.kt is a plain file with public functions; the desktop compile shows downstream recompilation.
+logic_abi {
+    tasks = [":sharedLogic:compileKotlinJvm", ":desktopApp:compileKotlin"]
+    apply-abi-change-to = "sharedLogic/src/commonMain/kotlin/history/WatchStatsReport.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+logic_non_abi {
+    tasks = [":sharedLogic:compileKotlinJvm", ":desktopApp:compileKotlin"]
+    apply-non-abi-change-to = "sharedLogic/src/commonMain/kotlin/history/WatchStatsReport.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+# Two dry-run builds: the warm-up calculates the configuration cache, the measured iteration reuses it.
+journey_config {
+    tasks = [":desktopApp:journey"]
+    gradle-args = ["--dry-run", "--configuration-cache"]
+    warm-ups = 1
+    iterations = 1
+}
+
+# A clean compile with fewer builds; --no-build-cache keeps it from restoring earlier scenarios' outputs.
+clean_ui {
+    tasks = [":sharedUI:compileKotlinJvm"]
+    cleanup-tasks = ["clean"]
+    gradle-args = ["--no-build-cache"]
+    warm-ups = 1
+    iterations = 2
+}

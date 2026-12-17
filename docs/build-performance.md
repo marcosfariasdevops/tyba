@@ -2,6 +2,35 @@
 
 What the build does with each recommendation of Gradle's [performance guide](https://docs.gradle.org/current/userguide/performance.html), and why. Memory settings are under [Memory](#memory).
 
+## Incremental build scenarios
+
+`config/gradle-profiler/build.scenarios` holds the Gradle Profiler scenarios for the feature-module evaluation (#1015). On `ubuntu-24.04` each scenario edits one source file, then compiles the affected targets:
+
+| Scenarios | Change | Tasks |
+|---|---|---|
+| `ui_abi`, `ui_non_abi` | ABI or non-ABI edit in `sharedUI/src/commonMain/kotlin/reader/PageActions.kt` | `:sharedUI:compileKotlinJvm` |
+| `ui_android_abi`, `ui_android_non_abi` | Same edits for the Android target | `:sharedUI:compileAndroidMain` |
+| `logic_abi`, `logic_non_abi` | ABI or non-ABI edit in `sharedLogic/src/commonMain/kotlin/history/WatchStatsReport.kt` | `:sharedLogic:compileKotlinJvm`, `:desktopApp:compileKotlin` |
+| `journey_config` | Configuration time and cache reuse of two dry runs | `:desktopApp:journey --dry-run` with `--configuration-cache` |
+| `clean_ui` | Clean compile | `clean`, then `:sharedUI:compileKotlinJvm` |
+
+Run by hand with `gh workflow run build-perf.yml`, optionally `-f scenarios="ui_abi logic_abi"`. The workflow writes each scenario's mean and median to the step summary and uploads `profile-out/` (CSV, HTML, JSON and log) as the `build-perf` Actions artifact. Download the artifact from the run to read the reports.
+
+## Baseline
+
+The `ubuntu-24.04` baseline of the scenarios above, in milliseconds, from the `build-perf` artifact.
+
+| Scenario | Mean | Median |
+|---|---:|---:|
+| `ui_abi` | pending | pending |
+| `ui_non_abi` | pending | pending |
+| `ui_android_abi` | pending | pending |
+| `ui_android_non_abi` | pending | pending |
+| `logic_abi` | pending | pending |
+| `logic_non_abi` | pending | pending |
+| `journey_config` | pending | pending |
+| `clean_ui` | pending | pending |
+
 ## Measured
 
 `./gradlew check` with a warm build cache (2026-11-27, 10 cores, 12 GB):
