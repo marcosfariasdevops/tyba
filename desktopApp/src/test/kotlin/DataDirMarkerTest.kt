@@ -86,4 +86,47 @@ class DataDirMarkerTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun aMarkerForAnotherFolderIsNotApplied() = runBlocking {
+        val root = Files.createTempDirectory("tyba-marker").toFile()
+        // why: a marker left in the legacy folder (the process died before the rename) names the target, not the folder in use
+        val legacy = File(root, "legacy").also { it.mkdirs() }
+        val target = File(root, "target")
+        val koin = koinApplication {
+            modules(
+                coreModule,
+                desktopDatabaseModule,
+                module { single(DatabaseFile) { File(legacy, "tyba.db").toOkioPath() } },
+            )
+        }.koin
+        val db = koin.get<TybaDatabase>()
+        try {
+            val dao = db.downloads()
+            val stored = legacy.resolve("downloads/a.mp4").path
+            dao.upsert(
+                DownloadEntry(
+                    source = "ext",
+                    itemId = "a",
+                    type = ContentType.VIDEO,
+                    title = "A",
+                    url = "https://e/a",
+                    kind = DownloadKind.MANUAL,
+                    status = DownloadStatus.DONE,
+                    path = stored,
+                    createdAtMillis = 1,
+                ),
+            )
+            File(legacy, DATA_MOVE_MARKER).writeText("${legacy.absolutePath}\n${target.absolutePath}\n", Charsets.UTF_8)
+
+            remapMovedDownloads(db, legacy)
+
+            assertEquals(stored, dao.get("ext", "a")!!.path)
+        } finally {
+            koin.get<CoroutineScope>(BackgroundScope).cancel()
+            db.close()
+            koin.close()
+            root.deleteRecursively()
+        }
+    }
 }

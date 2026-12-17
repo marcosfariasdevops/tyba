@@ -39,7 +39,10 @@ internal fun ownerOnlyAclEntry(owner: UserPrincipal): AclEntry = AclEntry.newBui
 
 // why: the current user still keeps control when the file was created under another effective owner (an elevated installer or a parent folder's ACL)
 private fun aclOwner(path: Path): UserPrincipal {
-    val userName = System.getProperty("user.name")?.takeIf { it.isNotBlank() }
+    // why: an unqualified name is looked up among local accounts first, so a domain user with a same-named local account would lose access
+    val userName = System.getProperty("user.name")?.takeIf { it.isNotBlank() }?.let { name ->
+        System.getenv("USERDOMAIN")?.takeIf { it.isNotBlank() }?.let { domain -> "$domain\\$name" } ?: name
+    }
     if (userName != null) {
         try {
             return path.fileSystem.userPrincipalLookupService.lookupPrincipalByName(userName)

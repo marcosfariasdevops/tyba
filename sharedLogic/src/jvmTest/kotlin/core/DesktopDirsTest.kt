@@ -47,6 +47,7 @@ class DesktopDirsTest {
     @Test fun osIsReadFromTheSystemName() {
         assertEquals(DesktopOs.WINDOWS, desktopOsOf("Windows 11"))
         assertEquals(DesktopOs.MACOS, desktopOsOf("Mac OS X"))
+        assertEquals(DesktopOs.MACOS, desktopOsOf("Darwin"))
         assertEquals(DesktopOs.LINUX, desktopOsOf("Linux"))
         assertEquals(DesktopOs.OTHER, desktopOsOf("FreeBSD"))
     }
