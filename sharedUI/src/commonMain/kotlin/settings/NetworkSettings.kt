@@ -192,6 +192,13 @@ internal fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
     val proxyUser = rememberPref(model.prefs, ProxyUserPref).value
     val proxyPassword = rememberPref(model.prefs, ProxyPasswordPref).value
     val proxy = proxyAddress?.copy(user = proxyUser, password = proxyPassword)
+    val unreadable = rememberSecretState(model.prefs).unreadable
+    val proxySignInLost = ProxyUserPref.key in unreadable || ProxyPasswordPref.key in unreadable
+    val proxyWarning: (@Composable () -> Unit)? = if (proxySignInLost) {
+        { SavedSignInWarning() }
+    } else {
+        null
+    }
     val doh = rememberPref(model.prefs, DohPref).value
     val networkPrefs = model.networkPreferences
     val dohUrl = rememberPref(model.prefs, DohUrlPref).value
@@ -203,6 +210,7 @@ internal fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
         proxy?.let(::proxyLabel) ?: stringResource(Res.string.net_off),
         Modifier.testTag("proxy-row"),
         onClick = { editProxy = true },
+        supporting = proxyWarning,
     )
     val services = DohService.entries.map { it to (it.brand ?: stringResource(if (it == DohService.OFF) Res.string.net_doh_off else Res.string.net_doh_custom)) }
     ChoiceRow(Setting.netDoh, services, doh.service) { pick ->
@@ -250,6 +258,13 @@ internal fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
 internal fun WireGuardRows(model: SettingsModel) {
     val scope = rememberCoroutineScope()
     val proxySet = rememberPref(model.prefs, ProxyPref).value != null
+    val unreadable = rememberSecretState(model.prefs).unreadable
+    val tunnelSignInLost = TunnelServersPref.key in unreadable || TunnelProviderPref.key in unreadable
+    val tunnelWarning: (@Composable () -> Unit)? = if (tunnelSignInLost) {
+        { SavedSignInWarning() }
+    } else {
+        null
+    }
     val servers = rememberPref(model.prefs, TunnelServersPref).value
     val current = rememberPref(model.prefs, TunnelCurrentPref).value
     val on = rememberPref(model.prefs, TunnelOnPref).value
@@ -310,7 +325,7 @@ internal fun WireGuardRows(model: SettingsModel) {
 
     SectionHeader(stringResource(Res.string.net_wireguard_tunnel), WireGuardHeaderInset, help = stringResource(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
     SettingsGroup {
-        Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, model.prefs, enabled = !unavailable && usable) }
+        Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, model.prefs, enabled = !unavailable && usable, supporting = tunnelWarning) }
         if (unavailable) SettingNote(stringResource(Res.string.net_tunnel_unavailable))
         val status = when (state) {
             is TunnelState.Connecting -> stringResource(Res.string.net_tunnel_connecting, state.server) to false

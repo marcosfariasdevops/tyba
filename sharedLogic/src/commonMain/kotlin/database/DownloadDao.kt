@@ -100,6 +100,14 @@ public interface DownloadDao {
     @Query("UPDATE downloads SET pinned = :pinned WHERE source = :source AND itemId = :itemId")
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean)
 
+    /** Rewrites a finished row's stored path after the data dir moved. */
+    @Query("UPDATE downloads SET path = :path WHERE source = :source AND itemId = :itemId")
+    public suspend fun setPath(source: String, itemId: String, path: String)
+
+    /** Rewrites a finished row's sidecar subtitle paths after the data dir moved. */
+    @Query("UPDATE downloads SET subtitlesJson = :subtitlesJson WHERE source = :source AND itemId = :itemId")
+    public suspend fun setSubtitlesJson(source: String, itemId: String, subtitlesJson: String?)
+
     @Query("DELETE FROM downloads WHERE source = :source AND itemId = :itemId")
     public suspend fun delete(source: String, itemId: String)
 

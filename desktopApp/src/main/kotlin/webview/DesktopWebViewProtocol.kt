@@ -2,33 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.desktop.webview
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopOsOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-internal enum class DesktopOs {
-    LINUX,
-    WINDOWS,
-    MACOS,
-    OTHER,
-    ;
-
-    companion object {
-        fun current(): DesktopOs = detectDesktopOs(System.getProperty("os.name").orEmpty())
-    }
-}
-
-internal fun detectDesktopOs(osName: String): DesktopOs {
-    val n = osName.trim().lowercase()
-    return when {
-        "linux" in n -> DesktopOs.LINUX
-        "mac" in n || "darwin" in n -> DesktopOs.MACOS
-        "win" in n -> DesktopOs.WINDOWS
-        else -> DesktopOs.OTHER
-    }
-}
+internal fun detectDesktopOs(osName: String): DesktopOs = desktopOsOf(osName)
 
 @Serializable
 internal data class HelperCommand(

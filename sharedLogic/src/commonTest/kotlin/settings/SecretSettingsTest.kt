@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -51,10 +52,18 @@ class SecretSettingsTest {
 
     @Test fun withoutAVaultSecretsStayPlainAndTheStateSaysSo() = runTest {
         val lib = testGraph()
+        assertNull(lib.prefs.secretStore)
         lib.prefs.set(ProxyPasswordPref, "hunter2")
         assertEquals("hunter2", lib.raw(ProxyPasswordPref.key))
         assertEquals("hunter2", lib.prefs.prefValue(ProxyPasswordPref))
         assertEquals(SecretState(SecretStore.PLAIN), lib.prefs.secretState.first())
+    }
+
+    @Test fun withAVaultTheDeviceNamesItsStore() = runTest {
+        val lib = testGraph(secretVault = FakeSecretVault(SecretBackend.KEYCHAIN))
+        assertEquals(SecretBackend.KEYCHAIN, lib.prefs.secretStore)
+        val next = testGraph(secretVault = FakeSecretVault())
+        assertEquals(SecretBackend.SYSTEM_KEYRING, next.prefs.secretStore)
     }
 
     @Test fun withAVaultEverySecretIsSealedAndReadsBack() = runTest {
