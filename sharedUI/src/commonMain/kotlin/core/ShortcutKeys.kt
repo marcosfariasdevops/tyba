@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_browse
@@ -54,7 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_volume_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_volume_up
 import org.jetbrains.compose.resources.StringResource
 
-/** The keys in effect; [App] provides the user's. */
+/** The keys in effect; `App` provides the user's. */
 internal val LocalKeymap = staticCompositionLocalOf { Keymap.Default }
 
 /**

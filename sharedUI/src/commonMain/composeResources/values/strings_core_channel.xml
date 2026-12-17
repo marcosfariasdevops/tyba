@@ -1,0 +1,8 @@
+<resources>
+    <string name="channel_subscribe">Subscribe</string>
+    <string name="channel_unsubscribe">Unsubscribe</string>
+    <string name="channel_open">Go to channel</string>
+    <string name="channel_show_more">Show more</string>
+    <string name="channel_show_less">Show less</string>
+    <string name="channel_tab_empty">Nothing here yet</string>
+</resources>

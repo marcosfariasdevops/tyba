@@ -1,0 +1,11 @@
+<resources>
+    <string name="lock_section">应用锁</string>
+    <string name="lock_switch">锁定应用</string>
+    <string name="lock_hint">在解锁前隐藏应用。它不会加密此设备上的数据。锁定时播放和下载会继续。</string>
+    <string name="lock_timeout">锁定时间</string>
+    <string name="lock_timeout_hint">应用每次启动时也会锁定。</string>
+    <string name="lock_change">更改 PIN 或密码</string>
+    <string name="lock_now">立即锁定</string>
+    <string name="lock_now_hint">Ctrl+L</string>
+    <string name="secrets_title">机密</string>
+</resources>

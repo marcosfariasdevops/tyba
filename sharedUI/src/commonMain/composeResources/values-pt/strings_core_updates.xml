@@ -1,0 +1,25 @@
+<resources>
+    <string name="updates_section_smart">Atualizações inteligentes</string>
+    <string name="updates_refresh_now">Atualizar agora</string>
+    <string name="updates_refresh_now_hint">Verifica os canais que estão na vez. Parar mantém o que já foi buscado.</string>
+    <string name="updates_smart">Atualizações inteligentes</string>
+    <string name="updates_smart_hint">Verifica primeiro os canais que você mais assiste e espera nos canais que postam pouco até um novo envio ser provável. Desligado: todos os canais a cada atualização.</string>
+    <string name="updates_channels">Canais</string>
+    <string name="updates_channels_hint">Com que frequência cada canal posta e quando é verificado de novo</string>
+    <string name="updates_rate_limit">Limite de requisições</string>
+    <string name="updates_rate_limit_hint">Definido na página da extensão</string>
+    <string name="updates_days">%1$d dias</string>
+    <string name="updates_hours">%1$d h</string>
+    <string name="autoload_title">Carregar mais ao rolar</string>
+    <string name="autoload_feed">Feed</string>
+    <string name="autoload_comments">Comentários</string>
+    <string name="autoload_search">Resultados da busca</string>
+    <string name="autoload_channel">Páginas de canal</string>
+    <string name="autoload_explore">Explorar</string>
+    <string name="autoload_hint">Ligado: a próxima página carrega quando você chega perto do fim da lista. Desligado: um botão Carregar mais pede a próxima. Enquanto uma fonte está sobrecarregada (recusando ou atrasando chamadas), as listas dela mostram o botão mesmo assim.</string>
+    <string name="autoload_busy">Pausado enquanto esta fonte está sobrecarregada. Carregar mais</string>
+    <string name="cache_reuse_pages">Reaproveitar páginas por</string>
+    <string name="cache_reuse_pages_hint">Abas de canal e páginas do Explorar abertas dentro desse tempo, aqui ou num dispositivo sincronizado, aparecem sem pedir de novo à fonte. Atualizar a página ainda pede.</string>
+    <string name="cache_reuse_headers">Reaproveitar cabeçalhos por</string>
+    <string name="cache_reuse_headers_hint">Cabeçalhos de canal e seções do Explorar, que mudam pouco.</string>
+</resources>

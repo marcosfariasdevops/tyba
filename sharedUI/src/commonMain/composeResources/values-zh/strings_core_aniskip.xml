@@ -1,0 +1,6 @@
+<resources>
+    <string name="aniskip_title">AniSkip</string>
+    <string name="aniskip_enable">使用 AniSkip</string>
+    <string name="aniskip_enable_hint">由社区提供的动漫剧集片头、片尾和前情回顾时间</string>
+    <string name="segment_recap">前情回顾</string>
+</resources>

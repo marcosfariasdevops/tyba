@@ -1,0 +1,6 @@
+<resources>
+    <string name="subs_unsubscribe">取消订阅</string>
+    <string name="subs_unsub_title">取消订阅？</string>
+    <string name="subs_unsub_body">取消订阅 %1$s？其订阅内容和分组关系将被移除。</string>
+    <string name="subs_manage_groups">管理分组</string>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <string name="player_play">Reproduzir</string>
+    <string name="player_subtitles">Legendas</string>
+    <string name="player_audio_only">Só áudio</string>
+    <string name="player_undo">Desfazer</string>
+    <string name="queue_remove">Remover da fila</string>
+    <string name="queue_title">Fila</string>
+    <string name="queue_already">Já está na fila</string>
+    <string name="queue_moved_next">Movido para reproduzir a seguir</string>
+    <string name="queue_already_next">Já será reproduzido a seguir</string>
+    <string name="player_audio_language">Idioma do áudio</string>
+</resources>

@@ -16,7 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 
 /**
  * The player's shell state, one per app (Koin's single): what plays ([controller]) on which [platform], the downloads it offers, and what covers the
- * app (the expanded player, the readers). [App] hands it, or the parts a screen needs, down as parameters; [watch] decides whether a reader opens
+ * app (the expanded player, the readers). `App` hands it, or the parts a screen needs, down as parameters; [watch] decides whether a reader opens
  * on its own or follows a Watch together session.
  */
 class PlayerUi(private val watch: WatchTogether, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {

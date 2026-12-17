@@ -1,0 +1,5 @@
+<resources>
+    <string name="a11y_media_live">直播</string>
+    <string name="a11y_media_more">更多选项</string>
+    <string name="a11y_media_thumbnail_retry">重新加载缩略图</string>
+</resources>

@@ -9,14 +9,11 @@
     <string name="match_link">Link</string>
     <string name="match_dismiss">Dismiss</string>
     <string name="match_suggested_none">No suggestions left.</string>
-    <string name="match_also_on">Also on %1$s</string>
     <string name="match_play_on">Play on %1$s</string>
     <string name="match_plays_from">Plays from %1$s</string>
     <string name="match_plays_from_order">Plays from the source order</string>
     <string name="match_prefer">Prefer %1$s</string>
     <string name="match_follow_order">Follow the global order</string>
-    <string name="source_order_title">Source order</string>
-    <string name="source_order_hint">A video that the channels of a media link post on several sources shows once and plays from the first of them in this list.</string>
     <string name="source_order_up">Move %1$s up</string>
     <string name="source_order_down">Move %1$s down</string>
     <string name="match_similar_titles">Similar titles</string>

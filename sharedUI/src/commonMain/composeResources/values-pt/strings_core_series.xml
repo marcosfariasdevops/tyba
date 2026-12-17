@@ -1,0 +1,18 @@
+<resources>
+    <string name="series_badge">Série</string>
+    <string name="series_follow_title">Seguir %1$s</string>
+    <string name="series_open">Ir para a série</string>
+    <string name="series_views">%1$s visualizações</string>
+    <string name="series_likes">%1$s curtidas</string>
+    <string name="series_comments">%1$s comentários</string>
+    <string name="series_unavailable">Indisponível</string>
+    <string name="series_unavailable_reason">Indisponível: %1$s</string>
+    <string name="series_volume_per_group">Capítulos por grupo</string>
+    <string name="series_season_per_group">Episódios por grupo</string>
+    <string name="series_group_custom">Personalizado</string>
+    <string name="series_group_custom_value">Personalizado: %1$d</string>
+    <string name="series_group_custom_label">Quantidade por grupo</string>
+    <string name="series_group_custom_hint">De 5 a 100</string>
+    <string name="series_volume_per_group_hint">Quantos capítulos cada grupo tem quando a fonte não tem volumes</string>
+    <string name="series_season_per_group_hint">Quantos episódios cada grupo tem quando a fonte não tem temporadas</string>
+</resources>

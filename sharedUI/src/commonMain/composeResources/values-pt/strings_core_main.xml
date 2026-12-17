@@ -1,0 +1,44 @@
+<resources>
+    <string name="nav_feed">Feed</string>
+    <string name="nav_back">Voltar</string>
+    <string name="common_all">Tudo</string>
+    <string name="common_done">Concluído</string>
+    <string name="common_cancel">Cancelar</string>
+    <string name="common_more">Mais</string>
+    <string name="media_watched">Assistido</string>
+    <string name="media_live">AO VIVO</string>
+    <string name="time_now">Agora há pouco</string>
+    <string name="time_minutes">há %1$d min</string>
+    <string name="time_hours">há %1$d h</string>
+    <string name="time_days">há %1$d d</string>
+    <string name="time_weeks">há %1$d sem</string>
+    <string name="common_failed">Falhou: %1$s</string>
+    <string name="type_video">Vídeo</string>
+    <string name="type_live">Ao vivo</string>
+    <string name="type_podcast">Podcast</string>
+    <string name="type_music">Música</string>
+    <string name="type_comic">Quadrinhos</string>
+    <string name="type_book">Livro</string>
+    <string name="source_rss">Podcast / RSS</string>
+    <string name="layout_auto">Auto</string>
+    <string name="layout_one">1 coluna</string>
+    <string name="layout_columns">%1$d colunas</string>
+    <string name="layout_grid">Grade</string>
+    <string name="layout_columns_title">Colunas</string>
+    <string name="layout_fit">Ajusta à largura da janela</string>
+    <string name="layout_list">Lista</string>
+    <string name="common_move_up">Mover para cima</string>
+    <string name="common_move_down">Mover para baixo</string>
+    <string name="common_save">Salvar</string>
+    <string name="chips_more_filter_one">Mais 1 filtro</string>
+    <string name="chips_more_filters">Mais %1$d filtros</string>
+    <string name="help_for">Ajuda: %1$s</string>
+    <string name="help_learn_more">Saiba mais</string>
+    <string name="common_more_options">Mais opções</string>
+    <string name="common_close">Fechar</string>
+    <string name="type_audiobook">Audiolivro</string>
+
+    <string name="watch_together">Assistir junto</string>
+    <string name="watch_guest_count">Assistindo com %1$d</string>
+    <string name="watch_waiting_for_participant">Aguardando %1$s…</string>
+</resources>

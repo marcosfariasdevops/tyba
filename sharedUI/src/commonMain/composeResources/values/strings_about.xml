@@ -1,14 +1,5 @@
 <resources>
-    <string name="about_title">About</string>
-    <string name="settings_about_hint">Version, what's new, licenses</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_changelog">What's new</string>
-    <string name="about_changelog_hint">Every change, release by release</string>
-    <string name="about_license">License</string>
-    <string name="about_license_hint">GPL-3.0: free to use, study, change and share</string>
-    <string name="about_libraries">Open source projects</string>
-    <string name="about_libraries_hint">The libraries and projects tyba is built on, with their licenses</string>
-    <string name="about_source">Source code</string>
     <string name="about_native">Player and runtime</string>
     <string name="about_gradle">Libraries</string>
     <string name="about_assets">Bundled artwork</string>
@@ -27,8 +18,6 @@
     <string name="crash_prompt_share">Share report</string>
     <string name="crash_prompt_save">Save report</string>
     <string name="crash_prompt_dismiss">Dismiss</string>
-    <string name="diagnostics">Diagnostics</string>
-    <string name="diagnostics_hint">Crash reports and memory history, kept on this device</string>
     <string name="crash_reports_count">%1$d saved</string>
     <string name="memory_title">Memory</string>
     <string name="memory_now_hint">%1$s MB in use now</string>

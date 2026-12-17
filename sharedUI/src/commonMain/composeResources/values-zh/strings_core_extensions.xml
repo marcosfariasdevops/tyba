@@ -1,0 +1,16 @@
+<resources>
+    <string name="ext_repos_title">仓库</string>
+    <string name="ext_installed_title">已安装</string>
+    <string name="ext_available_title">可用</string>
+    <string name="ext_no_repos">还没有仓库。添加你信任的仓库地址，即可安装其中的扩展。</string>
+    <string name="ext_manual_section">手动安装</string>
+    <string name="ext_manual_title">从文件安装</string>
+    <string name="ext_manual_origin">手动安装</string>
+    <string name="ext_add_title">添加扩展</string>
+    <string name="ext_add_hint">来自仓库或文件</string>
+    <string name="ext_search_key">搜索快捷键</string>
+    <string name="error_try_again">重试</string>
+    <string name="error_details">详细信息</string>
+    <string name="error_details_title">错误详情</string>
+    <string name="error_copy">复制</string>
+</resources>

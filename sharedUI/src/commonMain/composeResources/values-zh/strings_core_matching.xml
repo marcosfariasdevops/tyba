@@ -1,0 +1,5 @@
+<resources>
+    <string name="match_also_on">也在 %1$s</string>
+    <string name="source_order_title">来源顺序</string>
+    <string name="source_order_hint">媒体关联的频道在多个来源发布的同一视频只显示一次，并从此列表中排在最前的来源播放。</string>
+</resources>

@@ -12,12 +12,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageLadder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Branding
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.DeArrowConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.AppViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
 /**
- * What the cards' DeArrow titles and thumbnails go through, built by [AppViewModel.branding]: [config] is null while DeArrow is off, [lookup]
+ * What the cards' DeArrow titles and thumbnails go through, built by `AppViewModel.branding`: [config] is null while DeArrow is off, [lookup]
  * asks DeArrow about an item, and [quality] and [qualityNow] are the thumbnail quality that applies to a source on the current network.
  */
 internal class BrandingContext(

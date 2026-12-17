@@ -1,20 +1,12 @@
 <resources>
     <string name="feed_stop">Stop</string>
     <string name="feed_refresh">Refresh</string>
-    <string name="feed_failed">%1$d feeds failed</string>
-    <string name="feed_no_extension">%1$d subscriptions need an extension</string>
     <string name="feed_empty_no_subs">No subscriptions yet. Add some in Subscriptions, or import them in Settings › Data &amp; backup.</string>
     <string name="feed_empty_no_items">Nothing here yet.</string>
-    <string name="feed_play_next">Play next</string>
-    <string name="feed_add_to_queue">Add to queue</string>
-    <string name="feed_open_in_browser">Open in browser</string>
-    <string name="feed_added_to_queue">Added to queue</string>
-    <string name="feed_playing_next">Playing next</string>
     <string name="feed_empty_filtered">Nothing matches these filters.</string>
     <string name="feed_empty_open_subscriptions">Go to Subscriptions</string>
     <string name="feed_clear_filters">Clear filters</string>
     <string name="feed_progress">Updating %1$d / %2$d</string>
-    <string name="feed_failed_show">Show</string>
     <string name="feed_frequency">Upload frequency</string>
     <string name="feed_frequency_daily">Daily</string>
     <string name="feed_frequency_few_per_week">Few a week</string>
@@ -29,15 +21,7 @@
     <string name="feed_search">Search the feed</string>
     <string name="feed_search_empty">Nothing in the feed matches “%1$s”.</string>
     <string name="feed_search_sources">Search your sources</string>
-    <string name="item_menu_play_next">Play next</string>
-    <string name="item_menu_queue">Queue</string>
-    <string name="item_menu_queued">Queued</string>
-    <string name="item_menu_later">Later</string>
-    <string name="item_menu_audio_only">Audio only</string>
-    <string name="item_menu_more_downloads">More download options</string>
-    <string name="item_menu_save">Save</string>
     <string name="feed_frequency_help">Subscriptions by the usual gap between their recent uploads, by media family; a gap shorter than a family's first bucket counts as that bucket. Videos: Daily (up to a day and a half), Few a week (up to 4 days), Weekly (up to 2 weeks), Rarely (longer, or too few uploads to tell). Comics, podcasts, books, audiobooks and series of videos: Weekly (up to 10 days, shorter gaps included), Biweekly (up to 20 days), Monthly (up to 45 days), Rarely (longer, or too few uploads to tell). Music (releases, not tracks): Monthly (up to 4 months, shorter gaps included), Rarely (longer, or too few uploads to tell).\n\nPicking more than one shows subscriptions of any picked frequency. Every feed offers only the frequencies its shown subscriptions fall in (Daily, Few a week, Weekly, Biweekly, Monthly, Rarely): Automatic and All count every subscription, and a type feed counts the subscriptions of its family, series included. A frequency a feed does not offer stays saved but does not apply until a feed offers it again.</string>
-    <string name="feed_view">View</string>
     <string name="feed_filter_sources_count">%1$d sources</string>
     <string name="feed_kind_automatic">Automatic</string>
     <string name="feed_kind_automatic_as">Automatic · %1$s</string>
@@ -86,7 +70,5 @@
     </plurals>
     <string name="comics_work_open">Open %1$s</string>
     <string name="feed_empty_comics">No new chapters.</string>
-    <string name="feed_start">Open the Feed on</string>
-    <string name="feed_start_hint">The type the Feed shows when the app starts. A type picked in the Feed lasts until the app closes.</string>
     <string name="feed_start_last_used">Last used</string>
 </resources>
