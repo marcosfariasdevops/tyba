@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
+package io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi

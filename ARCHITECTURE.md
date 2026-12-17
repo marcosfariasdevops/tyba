@@ -78,7 +78,7 @@ flowchart LR
     uiModule --> playerUi["PlayerUi"]
     uiModule --> appModule["appModule<br/>AppViewModel, HandoffParts, ShellImages"]
     uiModule --> coreUiModule["coreUiModule<br/>ItemStatusUseCase, ItemActions and the other shared use cases"]
-    uiModule --> itemDialogsModule["itemDialogsModule<br/>ThumbnailVariantsViewModel, ChannelListViewModel"]
+    uiModule --> itemDialogsModule["itemDialogsModule<br/>ThumbnailVariantsViewModel, ChannelListViewModel, SaveToPlaylistViewModel"]
     uiModule --> featureModules["one module per feature<br/>historyModule, feedModule, browseModule, subscriptionsModule,<br/>settingsModule, playerModule and the rest, each with its ViewModels"]
     repositoryModule --> featureModules
     featureModules --> screen["HistoryScreen takes HistoryViewModel with koinViewModel"]

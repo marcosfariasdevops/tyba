@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EpisodeBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
@@ -52,7 +53,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.columnCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_auto

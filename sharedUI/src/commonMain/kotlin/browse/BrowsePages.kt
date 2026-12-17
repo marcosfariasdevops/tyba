@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowsePlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSectionRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSourceRoute
@@ -50,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
@@ -67,7 +69,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getString

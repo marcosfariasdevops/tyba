@@ -90,6 +90,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupTickRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow

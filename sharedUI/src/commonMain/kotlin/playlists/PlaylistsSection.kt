@@ -126,6 +126,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
@@ -142,9 +143,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_all
@@ -165,12 +166,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_create
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_disliked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_liked
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_new_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
@@ -181,7 +179,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_sync_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_sync_now
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_synced
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_new
@@ -192,33 +189,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.random.Random
-
-@Composable
-internal fun playlistLabel(p: Playlist): String = when (p.builtin) {
-    BuiltinPlaylist.LIKED -> stringResource(Res.string.playlists_liked)
-    BuiltinPlaylist.DISLIKED -> stringResource(Res.string.playlists_disliked)
-    BuiltinPlaylist.WATCH_LATER -> stringResource(Res.string.playlists_watch_later)
-    null -> p.name
-}
-
-@Composable
-internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: String, icon: ImageVector, onConfirm: (String) -> Unit, onDismiss: () -> Unit, label: String = stringResource(Res.string.playlists_name)) {
-    var name by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true)
-        },
-        confirmButton = {
-            ConfirmButton(confirmLabel, icon, {
-                onDismiss()
-                onConfirm(name.trim())
-            }, enabled = name.isNotBlank())
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
-    )
-}
 
 /**
  * Library › Playlists (docs/ui.md): the playlists grid with its folders, an open playlist, the dialogs over them and the smart playlist editor. Its state is [viewModel]'s;

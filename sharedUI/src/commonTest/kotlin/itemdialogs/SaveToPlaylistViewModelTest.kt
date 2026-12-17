@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
+package io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs
 
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType

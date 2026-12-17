@@ -134,6 +134,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MemberIcons
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ReasonIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -209,8 +210,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_no_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_no_selection_any
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_one_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_open_channel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_added
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_matched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_exclude
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_field_categories
@@ -1011,14 +1010,6 @@ private fun MediaLinkTickRow(sources: InstalledSources, link: MediaLinkView, che
         trailingContent = { Checkbox(checked, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
-}
-
-/** Sparkle for matched by the rule, pin for added by hand; each says so to a screen reader. */
-@Composable
-internal fun ReasonIcons(matched: Boolean, added: Boolean) {
-    val tint = MaterialTheme.colorScheme.primary
-    if (matched) Icon(Icons.Default.AutoAwesome, stringResource(Res.string.groups_reason_matched), Modifier.size(18.dp), tint = tint)
-    if (added) Icon(Icons.Default.PushPin, stringResource(Res.string.groups_reason_added), Modifier.size(18.dp), tint = tint)
 }
 
 @Composable
