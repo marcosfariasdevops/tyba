@@ -83,7 +83,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_add_member_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_add_other
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_already_in
@@ -101,7 +100,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_none_match
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_picker_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_subscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -233,7 +234,7 @@ internal fun AddMemberPicker(state: LinkPickerState, newSearch: (CoroutineScope)
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-                TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
+                TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) }
             }
         }
     }
@@ -275,7 +276,7 @@ private fun PickerSteps(state: LinkPickerState, newSearch: (CoroutineScope) -> S
             LinkStep(state, member, other, error, onNew = { if (other == null) creating = true else create(member, other) }, onAdd = add)
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-            TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
+            TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) }
         }
     }
 }
@@ -357,7 +358,7 @@ private fun ColumnScope.NewLinkStep(
         onDispose {}
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack)
+        if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.nav_back), onBack)
         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     Text(stringResource(Res.string.media_link_new_body), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

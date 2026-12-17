@@ -20,11 +20,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chips_more_filters
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.chips_more_filters
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -81,7 +81,7 @@ class OverflowChipRowTest : UiTest() {
         onAllNodesWithText("Category 12").onFirst().assertExists()
         val hiddenNow = onNodeWithTag("chips-more").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
         val count = Regex("\\d+").find(hiddenNow)!!.value.toInt()
-        assertEquals(runBlocking { getString(Res.string.chips_more_filters, count) }, hiddenNow)
+        assertEquals(runBlocking { getString(CoreRes.string.chips_more_filters, count) }, hiddenNow)
         onNodeWithTag("chips-more").assertIsSelected()
     }
 

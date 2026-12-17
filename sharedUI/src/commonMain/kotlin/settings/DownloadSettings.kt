@@ -65,12 +65,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_all_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_restore
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_search
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_removed_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_removed_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -184,10 +185,10 @@ internal fun RemovedPage(model: SettingsModel, onBack: () -> Unit) {
     var limit by rememberSaveable(query) { mutableIntStateOf(REMOVED_PAGE) }
     var confirmAll by remember { mutableStateOf(false) }
     val all = removed.value
-    SubPage(stringResource(Res.string.dlset_removed_title), onBack) {
+    SubPage(stringResource(CoreRes.string.dlset_removed_title), onBack) {
         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
             if (all.size > 1) ActionRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_clear), hint = stringResource(Res.string.dlset_removed_count, all.size)) { confirmAll = true }
-            SettingNote(stringResource(Res.string.dlset_removed_hint))
+            SettingNote(stringResource(CoreRes.string.dlset_removed_hint))
         }
         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
             if (all.isEmpty()) {
@@ -214,7 +215,7 @@ internal fun RemovedPage(model: SettingsModel, onBack: () -> Unit) {
     if (confirmAll) {
         ConfirmDialog(
             title = stringResource(Res.string.dlset_removed_all_title, all.size),
-            text = stringResource(Res.string.dlset_removed_hint),
+            text = stringResource(CoreRes.string.dlset_removed_hint),
             confirmLabel = stringResource(Res.string.dlset_removed_clear),
             onConfirm = { removed.set(emptyList()) },
             onDismiss = { confirmAll = false },

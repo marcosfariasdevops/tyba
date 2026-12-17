@@ -26,15 +26,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_images_thumbnails
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_low
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_original
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_video
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_images_thumbnails
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.datasaver_video
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_audio_quality
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -64,7 +65,7 @@ class DataSaverSettingsTest : UiTest() {
         val graph = testGraph()
         show(graph, SettingsSection.IMAGES)
         ImageKind.entries.forEach { onNodeWithTag("image-quality-${it.name}").assertExists() }
-        pick("image-quality-THUMBNAIL", str(Res.string.appearance_images_thumbnails), str(Res.string.appearance_quality_original))
+        pick("image-quality-THUMBNAIL", str(CoreRes.string.appearance_images_thumbnails), str(Res.string.appearance_quality_original))
         waitUntil { runBlocking { graph.extensions.imagePrefs().first() }[ImageKind.THUMBNAIL] == ImageQuality.ORIGINAL }
     }
 
@@ -72,7 +73,7 @@ class DataSaverSettingsTest : UiTest() {
     fun meteredVideoAndImagesOffWriteTheSettings() = runComposeUiTest {
         val graph = testGraph()
         show(graph, SettingsSection.METERED)
-        pick("metered-video", str(Res.string.datasaver_video), "360p")
+        pick("metered-video", str(CoreRes.string.datasaver_video), "360p")
         waitUntil { runBlocking { graph.prefs.pref(MeteredQualityPref).first() } == Quality.Max(360) }
         onNodeWithTag("metered-images-off").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("metered-images-off")) and isToggleable(), useUnmergedTree = true).performClick()
@@ -83,7 +84,7 @@ class DataSaverSettingsTest : UiTest() {
     fun defaultAudioQualityRowWritesTheSetting() = runComposeUiTest {
         val graph = testGraph()
         show(graph, SettingsSection.QUALITY)
-        pick("audio-quality", str(Res.string.playback_audio_quality), str(Res.string.appearance_quality_low))
+        pick("audio-quality", str(CoreRes.string.playback_audio_quality), str(Res.string.appearance_quality_low))
         waitUntil { runBlocking { graph.prefs.pref(AudioQualityPref).first() } == AudioQuality.LOW }
     }
 }

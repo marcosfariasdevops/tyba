@@ -19,15 +19,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.channels
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_more
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_badge
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_media_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_badge
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_watched
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -44,12 +44,12 @@ class MediaSemanticsTest : UiTest() {
         card.assertExists()
         assertEquals(Role.Button, card.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
         val actions = card.fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        val channel = actions.single { it.label == s(Res.string.channel_open) }
+        val channel = actions.single { it.label == s(CoreRes.string.channel_open) }
         runOnUiThread { channel.action() }
         assertEquals(1, stack.channels.size)
-        assertTrue(actions.any { it.label == s(Res.string.a11y_media_more) })
+        assertTrue(actions.any { it.label == s(CoreRes.string.a11y_media_more) })
         onAllNodesWithText("Title").assertCountEquals(0)
-        onNodeWithContentDescription(s(Res.string.common_more)).assertExists()
+        onNodeWithContentDescription(s(CoreRes.string.common_more)).assertExists()
         card.performClick()
         assertTrue(played())
     }
@@ -73,7 +73,7 @@ class MediaSemanticsTest : UiTest() {
     @Test
     fun descriptionHasWatchedAndDownloaded() = runComposeUiTest {
         setContent { TestHost(testGraph()) { MediaCard(MediaItemUi(item, ItemStatus(watched = true, downloaded = true)), NoMenu, {}) } }
-        onNode(hasContentDescription("Title, Channel, 12:34, ${s(Res.string.media_watched)}, ${s(Res.string.dlmenu_badge)}")).assertExists()
+        onNode(hasContentDescription("Title, Channel, 12:34, ${s(CoreRes.string.media_watched)}, ${s(CoreRes.string.dlmenu_badge)}")).assertExists()
     }
 
     @Test

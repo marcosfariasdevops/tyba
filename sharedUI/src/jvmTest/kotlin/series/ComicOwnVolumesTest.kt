@@ -24,12 +24,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtensi
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.sectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_empty_chapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_empty_chapter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -115,7 +115,7 @@ globalThis.extension = {
 
     @Test fun aWorkWithNoChaptersKeepsTheEmptyState() = runComposeUiTest(420, 2000) {
         open(seededGraph(count = 0))
-        waitFor(hasText(runBlocking { getString(Res.string.series_empty_chapter) }))
+        waitFor(hasText(runBlocking { getString(CoreRes.string.series_empty_chapter) }))
         assertTrue(hasNo(hasTestTag("volume-shelf")))
     }
 

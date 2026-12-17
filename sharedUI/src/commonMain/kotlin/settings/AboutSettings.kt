@@ -45,12 +45,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_assets
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_gradle
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_libraries
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_license
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_native
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_version
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_libraries
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_license
 import org.jetbrains.compose.resources.stringResource
 
 internal const val SOURCE_URL = "https://github.com/marcosfariasdevops/tyba"
@@ -80,7 +81,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
 
     // why: docs/ui.md, What's new opens in place like the other pages inside a category; the license and the library list stay full-window text
     if (page == AboutPage.CHANGELOG) {
-        SubPage(stringResource(Res.string.about_changelog), { page = null }) { ChangelogView(aboutFile("CHANGELOG.md").orEmpty()) }
+        SubPage(stringResource(CoreRes.string.about_changelog), { page = null }) { ChangelogView(aboutFile("CHANGELOG.md").orEmpty()) }
         return
     }
     Section(SettingsSection.ABOUT, shown) {
@@ -98,11 +99,11 @@ internal fun AboutSettings(shown: SettingsSection?) {
     }
 
     when (page) {
-        AboutPage.LICENSE -> FullWindowPage(stringResource(Res.string.about_license), { page = null }) {
+        AboutPage.LICENSE -> FullWindowPage(stringResource(CoreRes.string.about_license), { page = null }) {
             ScrollingText { Text(aboutFile("LICENSE").orEmpty(), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
         }
 
-        AboutPage.LIBRARIES -> FullWindowPage(stringResource(Res.string.about_libraries), { page = null }) {
+        AboutPage.LIBRARIES -> FullWindowPage(stringResource(CoreRes.string.about_libraries), { page = null }) {
             val libraries by produceLibraries { Res.readBytes("files/about/libraries.json").decodeToString() }
             LibrariesContainer(libraries, Modifier.fillMaxSize(), header = {
                 item { SectionHeader(stringResource(Res.string.about_native)) }

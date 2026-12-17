@@ -95,19 +95,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.reader.WorkToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_alignment
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_alignment_justified
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_alignment_left
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_column_narrow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_column_normal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_column_wide
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_column_width
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_flow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_flow_paged
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_flow_scroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_atkinson
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_import
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_import_failed
@@ -118,26 +113,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_sans
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_serif
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_source_serif
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_hyphenation
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_hyphenation_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_line_spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_margins
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_margins_narrow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_margins_normal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_margins_wide
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_paragraph_spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_settings
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_size
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_size_decrease
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_size_increase
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_size_sp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_spacing_loose
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_spacing_normal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_spacing_tight
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_bar
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_bar_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_tab_text
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_theme
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_theme_app
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_theme_black
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_theme_cream
@@ -145,21 +130,37 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_theme_dark
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_theme_light
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_theme_sepia
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_theme_slate
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_saved_as_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_saved_for_work
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_settings_close
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_layout
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_use_defaults
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_alignment
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_column_width
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_flow
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_font
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_font_custom
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_hyphenation
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_hyphenation_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_line_spacing
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_margins
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_paragraph_spacing
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_size
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_size_sp
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_status_bar
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_status_bar_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_theme
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_fullscreen
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_fullscreen_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_orientation
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_orientation_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_per_screen
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_tab_layout
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_tab_reading
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_tap_zones
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_tap_zones_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_volume_keys
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_volume_keys_hint
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -224,8 +225,8 @@ internal val BookTheme.label: StringResource get() = when (this) {
 
 private enum class BookSettingsTab(val title: StringResource) {
     TEXT(Res.string.book_tab_text),
-    LAYOUT(Res.string.reader_tab_layout),
-    READING(Res.string.reader_tab_reading),
+    LAYOUT(CoreRes.string.reader_tab_layout),
+    READING(CoreRes.string.reader_tab_reading),
 }
 
 /**
@@ -267,33 +268,33 @@ internal fun BookSettingsSheet(
                 BookSettingsTab.TEXT -> {
                     FontPicker(prefs, books, item)
                     TextSize(prefs, item)
-                    WorkChoice(prefs, item, BookAlignmentPref, Res.string.book_alignment, null, BookAlignment.entries) { it.label }
-                    if (hyphenationSupported) WorkToggle(prefs, item, BookHyphenationPref, Res.string.book_hyphenation, Res.string.book_hyphenation_hint)
-                    WorkChoice(prefs, item, BookLineSpacingPref, Res.string.book_line_spacing, null, BookLineSpacing.entries) { it.label }
-                    WorkChoice(prefs, item, BookParagraphSpacingPref, Res.string.book_paragraph_spacing, null, BookParagraphSpacing.entries) { it.label }
+                    WorkChoice(prefs, item, BookAlignmentPref, CoreRes.string.book_alignment, null, BookAlignment.entries) { it.label }
+                    if (hyphenationSupported) WorkToggle(prefs, item, BookHyphenationPref, CoreRes.string.book_hyphenation, CoreRes.string.book_hyphenation_hint)
+                    WorkChoice(prefs, item, BookLineSpacingPref, CoreRes.string.book_line_spacing, null, BookLineSpacing.entries) { it.label }
+                    WorkChoice(prefs, item, BookParagraphSpacingPref, CoreRes.string.book_paragraph_spacing, null, BookParagraphSpacing.entries) { it.label }
                 }
 
                 BookSettingsTab.LAYOUT -> {
-                    if (!sessionPaged) WorkChoice(prefs, item, BookFlowPref, Res.string.book_flow, null, BookFlow.entries) { it.label }
+                    if (!sessionPaged) WorkChoice(prefs, item, BookFlowPref, CoreRes.string.book_flow, null, BookFlow.entries) { it.label }
                     if (sessionPaged || flow == BookFlow.PAGED) {
-                        WorkChoice(prefs, item, BookPagesPerScreenPref, Res.string.reader_per_screen, null, PagesPerScreen.entries) { it.label }
+                        WorkChoice(prefs, item, BookPagesPerScreenPref, CoreRes.string.reader_per_screen, null, PagesPerScreen.entries) { it.label }
                     }
-                    WorkChoice(prefs, item, BookMarginsPref, Res.string.book_margins, null, BookMargins.entries) { it.label }
-                    WorkChoice(prefs, item, BookColumnWidthPref, Res.string.book_column_width, null, BookColumnWidth.entries) { it.label }
+                    WorkChoice(prefs, item, BookMarginsPref, CoreRes.string.book_margins, null, BookMargins.entries) { it.label }
+                    WorkChoice(prefs, item, BookColumnWidthPref, CoreRes.string.book_column_width, null, BookColumnWidth.entries) { it.label }
                 }
 
                 BookSettingsTab.READING -> {
                     ThemePicker(prefs, item)
-                    WorkToggle(prefs, item, BookStatusBarPref, Res.string.book_status_bar, Res.string.book_status_bar_hint)
-                    WorkToggle(prefs, item, ReaderFullscreenPref, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint)
-                    WorkChoice(prefs, item, TapZonesPref, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, TapZones.entries) { it.label }
+                    WorkToggle(prefs, item, BookStatusBarPref, CoreRes.string.book_status_bar, CoreRes.string.book_status_bar_hint)
+                    WorkToggle(prefs, item, ReaderFullscreenPref, CoreRes.string.reader_fullscreen, CoreRes.string.reader_fullscreen_hint)
+                    WorkChoice(prefs, item, TapZonesPref, CoreRes.string.reader_tap_zones, CoreRes.string.reader_tap_zones_hint, TapZones.entries) { it.label }
                     ShowTapZonesButton {
                         onShowZones()
                         close()
                     }
                     if (!LocalDesktop.current) {
-                        WorkChoice(prefs, item, VolumeKeysPref, Res.string.reader_volume_keys, Res.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
-                        WorkChoice(prefs, item, ReaderOrientationPref, Res.string.reader_orientation, Res.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
+                        WorkChoice(prefs, item, VolumeKeysPref, CoreRes.string.reader_volume_keys, CoreRes.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
+                        WorkChoice(prefs, item, ReaderOrientationPref, CoreRes.string.reader_orientation, CoreRes.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
                     }
                 }
             }
@@ -324,7 +325,7 @@ private fun FontPicker(prefs: PrefStore, books: LocalBookRepository, item: PlayI
         if (ref != null) customPref.set(ref)
     }
     Column(Modifier.fillMaxWidth().padding(top = Spacing.lg)) {
-        Text(stringResource(Res.string.book_font), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(CoreRes.string.book_font), style = MaterialTheme.typography.titleSmall)
         FlowRow(
             Modifier.fillMaxWidth().padding(top = Spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -346,7 +347,7 @@ private fun FontPicker(prefs: PrefStore, books: LocalBookRepository, item: PlayI
                 InputChip(
                     selected = true,
                     onClick = { customPref.set("") },
-                    label = { Text(stringResource(Res.string.book_font_custom), fontFamily = custom.family) },
+                    label = { Text(stringResource(CoreRes.string.book_font_custom), fontFamily = custom.family) },
                     modifier = Modifier.testTag("book-font-custom"),
                     trailingIcon = { Icon(Icons.Default.Close, stringResource(Res.string.book_font_remove), Modifier.size(InputChipDefaults.IconSize)) },
                 )
@@ -375,7 +376,7 @@ private fun ThemePicker(prefs: PrefStore, item: PlayItem) {
     val state = rememberReaderPref(prefs, BookThemePref, item)
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(top = Spacing.lg)) {
-        Text(stringResource(Res.string.book_theme), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(CoreRes.string.book_theme), style = MaterialTheme.typography.titleSmall)
         FlowRow(
             Modifier.fillMaxWidth().padding(top = Spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -410,10 +411,10 @@ private fun ThemePicker(prefs: PrefStore, item: PlayItem) {
 @Composable
 private fun TextSize(prefs: PrefStore, item: PlayItem) {
     val state = rememberReaderPref(prefs, BookTextSizePref, item)
-    val label = stringResource(Res.string.book_size_sp, state.value)
+    val label = stringResource(CoreRes.string.book_size_sp, state.value)
     Column(Modifier.fillMaxWidth().padding(top = Spacing.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(Res.string.book_size), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(CoreRes.string.book_size), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

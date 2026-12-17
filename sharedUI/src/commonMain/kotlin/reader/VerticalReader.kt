@@ -45,8 +45,8 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageGap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_n
 import org.jetbrains.compose.resources.stringResource
 
 /** The widest the vertical column grows on a wide window: a readable strip, centred (docs/reader.md). */
@@ -177,7 +177,7 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
     Box(Modifier.fillMaxWidth().aspectRatio(ratio), contentAlignment = Alignment.Center) {
         AsyncImage(
             model = model,
-            contentDescription = if (item.slice == 0) stringResource(Res.string.reader_page_n, item.page + 1) else null,
+            contentDescription = if (item.slice == 0) stringResource(CoreRes.string.reader_page_n, item.page + 1) else null,
             imageLoader = loader,
             contentScale = ContentScale.FillWidth,
             colorFilter = drawing.colorFilter,

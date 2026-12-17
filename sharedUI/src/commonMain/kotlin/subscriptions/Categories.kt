@@ -21,8 +21,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.chipInspectable
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import org.jetbrains.compose.resources.stringResource
 
 // why: feed sections are named by each extension ("Trending", "Most viewed", "Live now"); the ones that are content categories ("Music", "Gaming") reuse the category icons
@@ -59,7 +59,7 @@ internal fun categorySegment(
 ) = ChipSegment(
     categories.map { c ->
         RowChip("cat/$c", c in picked) {
-            val inspectLabel = stringResource(Res.string.groups_channels)
+            val inspectLabel = stringResource(CoreRes.string.groups_channels)
             val mod = if (onInspect == null) Modifier else Modifier.chipInspectable("cat/$c", inspectLabel) { onInspect(c) }
             CategoryChip(c, c in picked, mod) { onToggle(c) }
         }

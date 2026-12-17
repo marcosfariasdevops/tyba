@@ -68,7 +68,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sections
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getString
@@ -103,7 +104,7 @@ internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: an
 @Composable
 private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack)
+        IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.nav_back), onBack)
         ExtensionIcon(name, icon, 40.dp)
         Spacer(Modifier.width(Spacing.md))
         Column(Modifier.weight(1f)) {

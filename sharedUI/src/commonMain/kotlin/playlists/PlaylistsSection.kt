@@ -147,7 +147,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete_body
@@ -161,15 +160,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_pick_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_clone
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_clone_name
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_count
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_create
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_new_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_remove
@@ -185,6 +180,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_remove
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_count
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_create
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_new
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -256,7 +257,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
             CreateFabMenu(
                 stringResource(Res.string.playlists_new_menu),
                 listOf(
-                    FabItem(stringResource(Res.string.playlists_new), Icons.AutoMirrored.Filled.PlaylistPlay) { viewModel.showDialog(PlaylistDialog.Create) },
+                    FabItem(stringResource(CoreRes.string.playlists_new), Icons.AutoMirrored.Filled.PlaylistPlay) { viewModel.showDialog(PlaylistDialog.Create) },
                     FabItem(stringResource(Res.string.smart_new), Icons.Default.AutoAwesome) { viewModel.editSmart(SmartTarget.New) },
                     FabItem(stringResource(Res.string.folders_new), Icons.Default.Folder) { viewModel.showDialog(PlaylistDialog.CreateFolder) },
                     FabItem(stringResource(Res.string.playlists_import), Icons.Default.Link) { viewModel.showDialog(PlaylistDialog.Import) },
@@ -294,7 +295,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
                     if (summary != null) {
                         item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                             val p = summary.playlist
-                            val lines = listOf(stringResource(Res.string.playlists_count, summary.count))
+                            val lines = listOf(stringResource(CoreRes.string.playlists_count, summary.count))
                             val origin = PlaylistOrigin(
                                 if (p.synced) OriginKind.SYNCED else OriginKind.LOCAL,
                                 p.remoteSource,
@@ -375,7 +376,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         is PlaylistDialog.Clone -> PlaylistNameDialog(
             stringResource(Res.string.playlists_clone),
             stringResource(Res.string.playlists_clone_name, playlistLabel(dialog.playlist)),
-            stringResource(Res.string.playlists_create),
+            stringResource(CoreRes.string.playlists_create),
             Icons.Default.Add,
             { name -> viewModel.clone(dialog.playlist, name) },
             close,
@@ -384,9 +385,9 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         PlaylistDialog.Import -> ImportPlaylistDialog(viewModel::importLink, onAdded = viewModel::open, onDismiss = close)
 
         PlaylistDialog.Create -> PlaylistNameDialog(
-            stringResource(Res.string.playlists_new),
+            stringResource(CoreRes.string.playlists_new),
             "",
-            stringResource(Res.string.playlists_create),
+            stringResource(CoreRes.string.playlists_create),
             Icons.Default.Add,
             viewModel::create,
             close,
@@ -412,7 +413,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         PlaylistDialog.CreateFolder -> PlaylistNameDialog(
             stringResource(Res.string.folders_new),
             "",
-            stringResource(Res.string.playlists_create),
+            stringResource(CoreRes.string.playlists_create),
             Icons.Default.Add,
             viewModel::createFolder,
             close,
@@ -552,12 +553,12 @@ private fun Modifier.collectionSemantics(description: String): Modifier = semant
 }
 
 @Composable
-private fun playlistDescription(s: PlaylistSummary): String = "${playlistLabel(s.playlist)}, ${stringResource(Res.string.playlists_count, s.count)}"
+private fun playlistDescription(s: PlaylistSummary): String = "${playlistLabel(s.playlist)}, ${stringResource(CoreRes.string.playlists_count, s.count)}"
 
 @Composable
 private fun playlistLine(s: PlaylistSummary): String {
     val creators = s.previews.mapNotNull { it.creatorName }.distinct()
-    val line = if (creators.isEmpty()) stringResource(Res.string.playlists_count, s.count) else creators.joinToString(" · ")
+    val line = if (creators.isEmpty()) stringResource(CoreRes.string.playlists_count, s.count) else creators.joinToString(" · ")
     return when {
         s.playlist.synced -> stringResource(Res.string.playlists_synced) + " · " + line
         s.playlist.smart -> stringResource(Res.string.smart_badge) + " · " + line
@@ -570,7 +571,7 @@ private class PlaylistMenuActions(val folders: () -> Unit, val rename: () -> Uni
 @Composable
 private fun PlaylistMenu(p: Playlist, actions: PlaylistMenuActions, modifier: Modifier = Modifier) {
     var menu by remember { mutableStateOf(false) }
-    IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, modifier, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more), { menu = true }, modifier, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     DropdownMenu(menu, { menu = false }) { PlaylistMenuItems(p, actions) { menu = false } }
 }
 
@@ -646,14 +647,14 @@ private fun FoldersDialog(p: Playlist, folders: List<FolderSummary>, onToggle: (
                 }
                 Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(name, { name = it }, Modifier.weight(1f), label = { Text(stringResource(Res.string.folders_new)) }, singleLine = true)
-                    IconAction(Icons.Default.Add, stringResource(Res.string.playlists_create), {
+                    IconAction(Icons.Default.Add, stringResource(CoreRes.string.playlists_create), {
                         onCreate(name.trim())
                         name = ""
                     }, enabled = name.isNotBlank())
                 }
             }
         },
-        confirmButton = { ConfirmButton(stringResource(Res.string.playlists_done), Icons.Default.Check, onDismiss) },
+        confirmButton = { ConfirmButton(stringResource(CoreRes.string.playlists_done), Icons.Default.Check, onDismiss) },
     )
 }
 

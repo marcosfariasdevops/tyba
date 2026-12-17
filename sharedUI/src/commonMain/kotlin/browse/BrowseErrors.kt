@@ -53,8 +53,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_setup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_need_setup
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_details
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_try_again
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_details
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -260,11 +261,11 @@ private fun ErrorNoticesCard(
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton({ onDetails(issue) }, Modifier.testTag("browse-error-details-${issue.sourceKey}")) {
-                        Text(stringResource(Res.string.error_details), color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text(stringResource(CoreRes.string.error_details), color = MaterialTheme.colorScheme.onErrorContainer)
                     }
                     if (onRetry != null) {
                         TextButton({ onRetry(issue.sourceKey) }, Modifier.testTag("browse-error-retry-${issue.sourceKey}")) {
-                            Text(stringResource(Res.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(stringResource(CoreRes.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
                         }
                     }
                 }
@@ -300,7 +301,7 @@ private fun ErrorNoticesCard(
                     }
                     if (onRetry != null) {
                         TextButton({ errors.forEach { onRetry(it.sourceKey) } }, Modifier.testTag("browse-error-retry-all")) {
-                            Text(stringResource(Res.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(stringResource(CoreRes.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
                         }
                     }
                     Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onErrorContainer)
@@ -334,11 +335,11 @@ private fun ErrorNoticesCard(
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 TextButton({ onDetails(issue) }, Modifier.testTag("browse-error-details-${issue.sourceKey}")) {
-                                    Text(stringResource(Res.string.error_details), color = MaterialTheme.colorScheme.onErrorContainer)
+                                    Text(stringResource(CoreRes.string.error_details), color = MaterialTheme.colorScheme.onErrorContainer)
                                 }
                                 if (onRetry != null) {
                                     TextButton({ onRetry(issue.sourceKey) }, Modifier.testTag("browse-error-retry-${issue.sourceKey}")) {
-                                        Text(stringResource(Res.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
+                                        Text(stringResource(CoreRes.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
                                     }
                                 }
                             }
@@ -419,11 +420,11 @@ internal fun BrowseInlineError(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton({ details = true }, Modifier.testTag("$tag-details")) {
-                            Text(stringResource(Res.string.error_details), color = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(stringResource(CoreRes.string.error_details), color = MaterialTheme.colorScheme.onErrorContainer)
                         }
                         if (onRetry != null) {
                             TextButton(onRetry, Modifier.testTag("$tag-retry")) {
-                                Text(stringResource(Res.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
+                                Text(stringResource(CoreRes.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
                             }
                         }
                     }

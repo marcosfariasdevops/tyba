@@ -62,7 +62,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchStartOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_jump_back
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_speech_title
@@ -78,6 +77,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_enter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_exit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_next_chapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_previous_chapter
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
 import org.jetbrains.compose.resources.stringResource
 
 private const val STATUS_ALPHA = 0.6f
@@ -186,7 +187,7 @@ internal fun BookBottomBar(
             )
             var dragging by remember { mutableStateOf<Float?>(null) }
             val shown = dragging?.toInt() ?: offset
-            val label = stringResource(Res.string.book_row_percent, bookPercent(shown, length))
+            val label = stringResource(CoreRes.string.book_row_percent, bookPercent(shown, length))
             CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 Slider(
                     value = dragging ?: offset.toFloat(),
@@ -231,7 +232,7 @@ internal fun BookStatusBar(
         pageRange != null && totalPages > 0 ->
             stringResource(Res.string.book_status_spread, pageRange.first, pageRange.second, totalPages, percent)
 
-        else -> stringResource(Res.string.book_row_percent, percent)
+        else -> stringResource(CoreRes.string.book_row_percent, percent)
     }
     Column(
         modifier

@@ -79,11 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SourceOrderSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_repo
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_already_added
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
@@ -94,10 +90,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_fingerprint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_from_origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_install
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_count
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_key_mismatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_meta
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_available
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_installed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_offered
@@ -109,14 +103,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_url_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_none
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_source_order_entry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_update
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_updates_count
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_add_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_add_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_installed_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_no_repos
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_repos_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_order_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -213,7 +214,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     val updates = installed.count { updateFor(it, offered) != null }
     val status: @Composable () -> Unit = {
         if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
-        r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+        r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
         // why: the whole text of a failed fetch runs to many lines, so the row names the failure and keeps the text for Details
         if (r.error == null) loadError?.let { ErrorNote(it, stringResource(Res.string.ext_repo_unreachable), { reload++ }, "ext-repo-error") }
         mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", MaterialTheme.colorScheme.error) }
@@ -247,27 +248,27 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     val count = pluralStringResource(Res.plurals.ext_installed_count, installed.size, installed.size)
                     NavRow(
-                        stringResource(Res.string.ext_installed_title),
+                        stringResource(CoreRes.string.ext_installed_title),
                         if (updates > 0) count + " · " + pluralStringResource(Res.plurals.ext_updates_count, updates, updates) else count,
                         Icons.Default.Extension,
                         { viewModel.openPage(ExtPage.INSTALLED) },
                     )
-                    NavRow(stringResource(Res.string.source_order_title), stringResource(Res.string.ext_source_order_entry), Icons.Default.SwapVert, { viewModel.openPage(ExtPage.SOURCE_ORDER) })
+                    NavRow(stringResource(CoreRes.string.source_order_title), stringResource(Res.string.ext_source_order_entry), Icons.Default.SwapVert, { viewModel.openPage(ExtPage.SOURCE_ORDER) })
                     NavRow(
-                        stringResource(Res.string.ext_repos_title),
+                        stringResource(CoreRes.string.ext_repos_title),
                         if (repos.isEmpty()) stringResource(Res.string.ext_repos_none) else pluralStringResource(Res.plurals.ext_repos_count, repos.size, repos.size),
                         Icons.Default.Storage,
                         { viewModel.openPage(ExtPage.REPOS) },
                     )
-                    NavRow(stringResource(Res.string.ext_add_title), stringResource(Res.string.ext_add_hint), Icons.Default.Add, { viewModel.openPage(ExtPage.ADD) })
+                    NavRow(stringResource(CoreRes.string.ext_add_title), stringResource(CoreRes.string.ext_add_hint), Icons.Default.Add, { viewModel.openPage(ExtPage.ADD) })
                 }
                 SearchKeysSection(null, state.sources.browseSources, state.keys, viewModel::setSearchTrigger)
             }
 
-            ExtPage.INSTALLED -> SubPage(stringResource(Res.string.ext_installed_title), { viewModel.openPage(null) }) {
+            ExtPage.INSTALLED -> SubPage(stringResource(CoreRes.string.ext_installed_title), { viewModel.openPage(null) }) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
-                    r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+                    r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
                     installed.forEach { ext ->
                         val update = if (ext.isLocal) null else updateFor(ext, offered)
                         val rejected = remember(ext.manifest) { ext.loadRejection() }
@@ -289,9 +290,9 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 }
             }
 
-            ExtPage.SOURCE_ORDER -> SubPage(stringResource(Res.string.source_order_title), { viewModel.openPage(null) }) { SourceOrderSection(SettingsSection.SOURCE_ORDER, state.sourceOrder, state.sources, viewModel::setSourceOrder) }
+            ExtPage.SOURCE_ORDER -> SubPage(stringResource(CoreRes.string.source_order_title), { viewModel.openPage(null) }) { SourceOrderSection(SettingsSection.SOURCE_ORDER, state.sourceOrder, state.sources, viewModel::setSourceOrder) }
 
-            ExtPage.REPOS -> SubPage(stringResource(Res.string.ext_repos_title), { viewModel.openPage(null) }) {
+            ExtPage.REPOS -> SubPage(stringResource(CoreRes.string.ext_repos_title), { viewModel.openPage(null) }) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
                         message = null
@@ -307,7 +308,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                     message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
                     status()
                     if (repos.none { it.url == OFFICIAL_REPO_URL }) OfficialRepoOffer(r.busy) { r.run { viewModel.addOfficialRepo() } }
-                    if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
+                    if (repos.isEmpty()) SettingNote(stringResource(CoreRes.string.ext_no_repos))
                     repos.forEach { repo ->
                         SettingRow(repoTitle(repo.url), stringResource(Res.string.ext_fingerprint, repo.fingerprint())) {
                             IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove), { removeRepoUrl = repo.url }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -316,7 +317,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 }
             }
 
-            ExtPage.ADD -> SubPage(stringResource(Res.string.ext_add_title), { viewModel.openPage(null) }) {
+            ExtPage.ADD -> SubPage(stringResource(CoreRes.string.ext_add_title), { viewModel.openPage(null) }) {
                 Section(SettingsSection.AVAILABLE, null) {
                     val gate = LocalContentGate.current
                     val available = remember(offered, installed, gate) {
@@ -329,7 +330,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                         SettingNote(
                             stringResource(
                                 when {
-                                    repos.isEmpty() -> Res.string.ext_no_repos
+                                    repos.isEmpty() -> CoreRes.string.ext_no_repos
                                     installed.isEmpty() -> Res.string.ext_none_offered
                                     else -> Res.string.ext_none_available
                                 },
@@ -358,7 +359,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                     doInstall(url, entry, domains)
                 })
             },
-            dismissButton = { TextButton({ approval = null }) { Text(stringResource(Res.string.common_cancel)) } },
+            dismissButton = { TextButton({ approval = null }) { Text(stringResource(CoreRes.string.common_cancel)) } },
         )
     }
 
@@ -380,7 +381,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                     r.run { viewModel.trustRepo(p) }
                 })
             },
-            dismissButton = { TextButton({ firstUse = null }) { Text(stringResource(Res.string.common_cancel)) } },
+            dismissButton = { TextButton({ firstUse = null }) { Text(stringResource(CoreRes.string.common_cancel)) } },
         )
     }
     removeRepoUrl?.let { url ->

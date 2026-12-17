@@ -45,13 +45,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.reorderShift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.slots
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_played
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_now_playing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_removed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_remove
 import org.jetbrains.compose.resources.stringResource
 
 /** Removes [entry] (shown at [index]) from [queue] and offers to put it back where it was. */
@@ -71,7 +72,7 @@ internal fun QueuePanel(
     val entries = queue.entries
     val notices = LocalNotices.current
     val removed = stringResource(Res.string.queue_removed)
-    val undo = stringResource(Res.string.player_undo)
+    val undo = stringResource(CoreRes.string.player_undo)
     val pointer = entries.pointerIndex()
     val listState = rememberLazyListState()
     LaunchedEffect(entries.isNotEmpty()) { if (entries.isNotEmpty()) listState.scrollToItem(pointer.coerceAtLeast(0)) }
@@ -110,7 +111,7 @@ internal fun QueuePanel(
                                     null
                                 },
                                 statusColor = MaterialTheme.colorScheme.primary,
-                                actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { queue.onRemove(e.id) }),
+                                actions = listOf(ItemAction(stringResource(CoreRes.string.queue_remove), Icons.Default.Close) { queue.onRemove(e.id) }),
                                 queueActions = false,
                                 thumbnail = thumbnail,
                                 trailing = { DragGrip(reorder.dragged == e.id, Modifier.reorderHandle(reorder, e.id, lockX = true)) },

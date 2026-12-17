@@ -129,14 +129,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_loop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_mute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_pause
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_previous
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_speed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_unmute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
 import org.jetbrains.compose.resources.stringResource
 
 private val OnArt = Color.White
@@ -257,11 +258,11 @@ private fun Transport(es: EngineState, c: ControlState, controller: PlayerContro
             }
         }
         Tip(stringResource(Res.string.player_previous)) { IconButton({ controller.perform(PlayerAction.Previous) }, Modifier.size(skip)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(skipIcon)) } }
-        Tip(stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play)) {
+        Tip(stringResource(if (es.playing) Res.string.player_pause else CoreRes.string.player_play)) {
             FilledIconButton({ controller.togglePlay() }, Modifier.size(if (large) 72.dp else 52.dp)) {
                 Icon(
                     if (es.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play),
+                    stringResource(if (es.playing) Res.string.player_pause else CoreRes.string.player_play),
                     Modifier.size(if (large) 40.dp else 28.dp),
                 )
             }
@@ -486,7 +487,7 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
             }
             Card(Modifier.width(Sizes.sidePanel).fillMaxHeight().padding(bottom = Spacing.md)) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-                    Text(stringResource(Res.string.queue_title), Modifier.padding(Spacing.md), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(CoreRes.string.queue_title), Modifier.padding(Spacing.md), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     QueueList(queue, Modifier.weight(1f))
                 }
             }

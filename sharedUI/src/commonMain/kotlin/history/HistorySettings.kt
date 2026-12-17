@@ -46,7 +46,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_forever
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_year
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_no_sources
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_per_source
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_clear_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_on
@@ -54,6 +53,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_changed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_search
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_per_source
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -103,7 +104,7 @@ internal fun HistorySourcesPage(model: SettingsModel, openId: String?, onOpen: (
         return
     }
     var query by rememberSaveable { mutableStateOf("") }
-    SubPage(stringResource(Res.string.history_per_source), onBack) {
+    SubPage(stringResource(CoreRes.string.history_per_source), onBack) {
         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
             // why: a filter only earns its place once the list is longer than a screen
             if (installed.size > FILTER_FROM) ListFilterField(query, { query = it }, stringResource(Res.string.history_sources_search))

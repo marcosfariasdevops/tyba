@@ -30,13 +30,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_none
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.shortcuts_title
 import org.jetbrains.compose.resources.stringResource
 
 /** Every app and player shortcut, grouped, with the keys in effect under [keymap]. */
 @Composable
 internal fun ShortcutsDialog(keymap: Keymap = Keymap.Default, onDismiss: () -> Unit) = AdaptiveDialog(
-    stringResource(Res.string.shortcuts_title),
+    stringResource(CoreRes.string.shortcuts_title),
     onDismiss,
     confirmButton = { ConfirmButton(stringResource(Res.string.shortcuts_close), Icons.Default.Close, onDismiss) },
     tag = "shortcuts-dialog",

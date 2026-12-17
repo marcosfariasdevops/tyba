@@ -76,48 +76,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PrefState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_background
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bg_black
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bg_gray
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bg_theme
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bg_white
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_chip_setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_chip_setting_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_crop_borders
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_crop_borders_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_dim
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_dim_high
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_dim_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_dim_low
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_dim_medium
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_dim_off
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_first_alone
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_first_alone_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit_height
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit_screen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit_width
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_gap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_gap_large
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_gap_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_gap_small
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_grayscale
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_grayscale_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_invert
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_invert_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode_ltr
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode_rtl
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode_vertical
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation_landscape
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation_portrait
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation_system
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen_one
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen_two
@@ -125,24 +104,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_saved_as_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_saved_for_work
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_settings_close
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_skip_read
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_skip_read_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_split_wide
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_split_wide_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_display
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_layout
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_edges
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_inverted
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_kindle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_l_shaped
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_left_right
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_off
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_use_defaults
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_inverted
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_on
@@ -150,8 +118,41 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_center
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_left
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_right
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_start
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_start_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_background
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_chip_setting
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_chip_setting_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_crop_borders
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_crop_borders_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_dim
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_dim_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_first_alone
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_first_alone_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_fit
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_fullscreen
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_fullscreen_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_gap
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_grayscale
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_grayscale_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_invert
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_invert_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_mode
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_orientation
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_orientation_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_per_screen
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_skip_read
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_skip_read_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_split_wide
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_split_wide_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_tab_display
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_tab_layout
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_tab_reading
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_tap_zones
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_tap_zones_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_volume_keys
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_volume_keys_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_zoom_start
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_zoom_start_hint
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -225,9 +226,9 @@ internal val VolumeKeys.label: StringResource get() = when (this) {
 
 // why: the same groups show in the reader sheet and in Settings > Reader (docs/reader.md).
 internal enum class ReaderTab(val title: StringResource) {
-    READING(Res.string.reader_tab_reading),
-    LAYOUT(Res.string.reader_tab_layout),
-    DISPLAY(Res.string.reader_tab_display),
+    READING(CoreRes.string.reader_tab_reading),
+    LAYOUT(CoreRes.string.reader_tab_layout),
+    DISPLAY(CoreRes.string.reader_tab_display),
 }
 
 // why: a change is saved for the work; a chapter outside a series has no work, so it changes the default (docs/reader.md).
@@ -276,40 +277,40 @@ internal fun ReaderSettings(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) {
             when (tab) {
                 ReaderTab.READING -> {
-                    Choice(stringResource(Res.string.reader_mode), null, ReadingMode.entries, mode, { it.label }) { m -> if (workMode != null) workMode.set(m) else defaultMode.set(m) }
-                    WorkChoice(prefs, chapter, TapZonesPref, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, TapZones.entries) { it.label }
+                    Choice(stringResource(CoreRes.string.reader_mode), null, ReadingMode.entries, mode, { it.label }) { m -> if (workMode != null) workMode.set(m) else defaultMode.set(m) }
+                    WorkChoice(prefs, chapter, TapZonesPref, CoreRes.string.reader_tap_zones, CoreRes.string.reader_tap_zones_hint, TapZones.entries) { it.label }
                     ShowTapZonesButton {
                         onShowZones()
                         close()
                     }
-                    WorkToggle(prefs, chapter, SkipReadPref, Res.string.reader_skip_read, Res.string.reader_skip_read_hint)
+                    WorkToggle(prefs, chapter, SkipReadPref, CoreRes.string.reader_skip_read, CoreRes.string.reader_skip_read_hint)
                     // why: Android only; a desktop window has no volume keys to turn pages with and no orientation to hold
                     if (!LocalDesktop.current) {
-                        WorkChoice(prefs, chapter, VolumeKeysPref, Res.string.reader_volume_keys, Res.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
-                        WorkChoice(prefs, chapter, ReaderOrientationPref, Res.string.reader_orientation, Res.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
+                        WorkChoice(prefs, chapter, VolumeKeysPref, CoreRes.string.reader_volume_keys, CoreRes.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
+                        WorkChoice(prefs, chapter, ReaderOrientationPref, CoreRes.string.reader_orientation, CoreRes.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
                     }
                 }
 
                 ReaderTab.LAYOUT -> if (mode == ReadingMode.VERTICAL) {
-                    WorkChoice(prefs, chapter, PageGapPref, Res.string.reader_gap, null, PageGap.entries) { it.label }
-                    WorkToggle(prefs, chapter, CropBordersPref, Res.string.reader_crop_borders, Res.string.reader_crop_borders_hint)
+                    WorkChoice(prefs, chapter, PageGapPref, CoreRes.string.reader_gap, null, PageGap.entries) { it.label }
+                    WorkToggle(prefs, chapter, CropBordersPref, CoreRes.string.reader_crop_borders, CoreRes.string.reader_crop_borders_hint)
                 } else {
-                    WorkChoice(prefs, chapter, PagesPerScreenPref, Res.string.reader_per_screen, null, PagesPerScreen.entries) { it.label }
-                    WorkChoice(prefs, chapter, PageFitPref, Res.string.reader_fit, null, PageFit.entries) { it.label }
-                    WorkChoice(prefs, chapter, ZoomStartPref, Res.string.reader_zoom_start, Res.string.reader_zoom_start_hint, ZoomStart.entries) { it.label }
-                    WorkToggle(prefs, chapter, FirstPageAlonePref, Res.string.reader_first_alone, Res.string.reader_first_alone_hint)
-                    WorkToggle(prefs, chapter, SplitWidePagesPref, Res.string.reader_split_wide, Res.string.reader_split_wide_hint)
-                    WorkToggle(prefs, chapter, CropBordersPref, Res.string.reader_crop_borders, Res.string.reader_crop_borders_hint)
+                    WorkChoice(prefs, chapter, PagesPerScreenPref, CoreRes.string.reader_per_screen, null, PagesPerScreen.entries) { it.label }
+                    WorkChoice(prefs, chapter, PageFitPref, CoreRes.string.reader_fit, null, PageFit.entries) { it.label }
+                    WorkChoice(prefs, chapter, ZoomStartPref, CoreRes.string.reader_zoom_start, CoreRes.string.reader_zoom_start_hint, ZoomStart.entries) { it.label }
+                    WorkToggle(prefs, chapter, FirstPageAlonePref, CoreRes.string.reader_first_alone, CoreRes.string.reader_first_alone_hint)
+                    WorkToggle(prefs, chapter, SplitWidePagesPref, CoreRes.string.reader_split_wide, CoreRes.string.reader_split_wide_hint)
+                    WorkToggle(prefs, chapter, CropBordersPref, CoreRes.string.reader_crop_borders, CoreRes.string.reader_crop_borders_hint)
                 }
 
                 ReaderTab.DISPLAY -> {
-                    WorkChoice(prefs, chapter, ReaderBackgroundPref, Res.string.reader_background, null, ReaderBackground.entries) { it.label }
-                    WorkToggle(prefs, chapter, PageChipPref, Res.string.reader_chip_setting, Res.string.reader_chip_setting_hint)
-                    WorkToggle(prefs, chapter, GrayscalePref, Res.string.reader_grayscale, Res.string.reader_grayscale_hint)
-                    WorkToggle(prefs, chapter, InvertColorsPref, Res.string.reader_invert, Res.string.reader_invert_hint)
+                    WorkChoice(prefs, chapter, ReaderBackgroundPref, CoreRes.string.reader_background, null, ReaderBackground.entries) { it.label }
+                    WorkToggle(prefs, chapter, PageChipPref, CoreRes.string.reader_chip_setting, CoreRes.string.reader_chip_setting_hint)
+                    WorkToggle(prefs, chapter, GrayscalePref, CoreRes.string.reader_grayscale, CoreRes.string.reader_grayscale_hint)
+                    WorkToggle(prefs, chapter, InvertColorsPref, CoreRes.string.reader_invert, CoreRes.string.reader_invert_hint)
                     BrightnessRow(levels, systemBrightness)
-                    WorkChoice(prefs, chapter, PageDimPref, Res.string.reader_dim, Res.string.reader_dim_hint, PageDim.entries) { it.label }
-                    WorkToggle(prefs, chapter, ReaderFullscreenPref, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint)
+                    WorkChoice(prefs, chapter, PageDimPref, CoreRes.string.reader_dim, CoreRes.string.reader_dim_hint, PageDim.entries) { it.label }
+                    WorkToggle(prefs, chapter, ReaderFullscreenPref, CoreRes.string.reader_fullscreen, CoreRes.string.reader_fullscreen_hint)
                 }
             }
             Text(

@@ -16,11 +16,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_close
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -55,7 +55,7 @@ class SettingsSearchFocusTest : UiTest() {
 
     private fun ComposeUiTest.searchFocused() = onAllNodesWithTag("settings-search").fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.Focused) == true }
 
-    private fun ComposeUiTest.closeShowing() = onAllNodesWithContentDescription(runBlocking { getString(Res.string.search_close) }).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.closeShowing() = onAllNodesWithContentDescription(runBlocking { getString(CoreRes.string.search_close) }).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun openingSettingsDoesNotFocusTheSearchField() = runComposeUiTest {
         open(wide = false)
@@ -82,7 +82,7 @@ class SettingsSearchFocusTest : UiTest() {
         onNodeWithTag("settings-search").performClick()
         waitForIdle()
         onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput("SHORTS")
-        onAllNodesWithContentDescription(runBlocking { getString(Res.string.search_close) }).onLast().performClick()
+        onAllNodesWithContentDescription(runBlocking { getString(CoreRes.string.search_close) }).onLast().performClick()
         waitForIdle()
         platformFirstFocus()
         assertEquals(false, searchFocused())

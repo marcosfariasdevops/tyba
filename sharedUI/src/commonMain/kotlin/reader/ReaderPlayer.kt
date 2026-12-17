@@ -61,14 +61,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_loading
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_next
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_pause
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_player_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_player_toolbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_player_tuck
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_open_player
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_loading
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_next
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_pause
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_play
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.shell_open_player
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -101,7 +102,7 @@ private fun Toolbar(player: PlayerUi, cover: String?, label: String, onTuck: (Re
     var dx by remember { mutableFloatStateOf(0f) }
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val tuckLabel = stringResource(Res.string.reader_player_tuck)
-    val open = stringResource(Res.string.shell_open_player)
+    val open = stringResource(CoreRes.string.shell_open_player)
     Surface(
         modifier
             .offset { IntOffset(dx.roundToInt(), 0) }
@@ -137,7 +138,7 @@ private fun Toolbar(player: PlayerUi, cover: String?, label: String, onTuck: (Re
                 CoverRing(player, cover, COVER_RING, Modifier.clip(CircleShape).clickable(onClickLabel = open) { player.expanded = true }.semantics { contentDescription = label })
             }
             PlayToggle(player)
-            IconAction(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next), { player.controller.perform(PlayerAction.Next) })
+            IconAction(Icons.Default.SkipNext, stringResource(CoreRes.string.miniplayer_next), { player.controller.perform(PlayerAction.Next) })
         }
     }
 }
@@ -179,8 +180,8 @@ private fun PlayToggle(player: PlayerUi) {
     val st by player.platform.engine.state.collectAsStateWithLifecycle()
     // why: the position ticks every frame; derivedStateOf recomposes the button only when buffering or playing changes
     val state by remember { derivedStateOf { st.buffering to st.playing } }
-    val label = stringResource(if (state.second) Res.string.miniplayer_pause else Res.string.miniplayer_play)
-    val loading = stringResource(Res.string.a11y_sr_loading)
+    val label = stringResource(if (state.second) CoreRes.string.miniplayer_pause else CoreRes.string.miniplayer_play)
+    val loading = stringResource(CoreRes.string.a11y_sr_loading)
     Tip(label) {
         FilledIconButton({ player.controller.togglePlay() }) {
             when {

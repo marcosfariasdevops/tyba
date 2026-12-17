@@ -199,9 +199,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_at
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_saved
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribe
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_load
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ab_loop
@@ -237,15 +234,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitle_style
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles_translated
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_theater
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_through
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_views
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume_boost
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume_boost_value
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_subscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_together
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -684,7 +685,7 @@ private fun seekAndScrollTop(seek: (Long) -> Unit, page: ScrollState, scope: Cor
 private suspend fun SnackbarHostState.show(s: PlayerSnack) {
     when (s) {
         is PlayerSnack.Skipped ->
-            if (showSnackbar(getString(Res.string.player_skipped, getString(segmentLabel(s.segment.category))), getString(Res.string.player_undo), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) s.undo()
+            if (showSnackbar(getString(Res.string.player_skipped, getString(segmentLabel(s.segment.category))), getString(CoreRes.string.player_undo), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) s.undo()
 
         is PlayerSnack.AskSkip -> {
             val r = showSnackbar(
@@ -816,7 +817,7 @@ private fun Controls(
             val insertBeforeId = if (insertAfterQuality) null else options.firstOrNull { it.id == OptionId.SPEED || it.id == OptionId.AUDIO_ONLY }?.id
             val insertedInLoop = insertAfterQuality || insertBeforeId != null
             val watchStart = LocalPlayerActions.current.together().start(n.item, position = { controller.engine.state.value.positionMillis })
-            val watchLabel = stringResource(Res.string.watch_together)
+            val watchLabel = stringResource(CoreRes.string.watch_together)
             val optionRows = buildList {
                 options.forEach { row ->
                     if (row.id == insertBeforeId) addAll(displayExtras)
@@ -1189,19 +1190,19 @@ internal fun VideoDetails(
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (targets.size > 1) {
-                            FilledTonalButton({ channelsDialog = targets }) { Text(stringResource(Res.string.channel_subscribe)) }
+                            FilledTonalButton({ channelsDialog = targets }) { Text(stringResource(CoreRes.string.channel_subscribe)) }
                         } else if (primary != null && isSubscribed != null) {
                             if (isSubscribed == true) {
-                                OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
+                                OutlinedButton({ confirmUnsub = true }) { Text(stringResource(CoreRes.string.channel_unsubscribe)) }
                             } else {
-                                FilledTonalButton({ channel.onSubscribing(primary) }) { Text(stringResource(Res.string.channel_subscribe)) }
+                                FilledTonalButton({ channel.onSubscribing(primary) }) { Text(stringResource(CoreRes.string.channel_subscribe)) }
                             }
                         }
                         toggle()
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.testTag("details-channel").clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button, onClick = openChannel) },
+                modifier = Modifier.testTag("details-channel").clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(CoreRes.string.channel_open), role = Role.Button, onClick = openChannel) },
             )
         } else {
             Row(Modifier.fillMaxWidth().testTag("details-channel"), verticalAlignment = Alignment.CenterVertically) {
@@ -1215,9 +1216,9 @@ internal fun VideoDetails(
         if (confirmUnsub) {
             primary?.let { one ->
                 ConfirmDialog(
-                    title = stringResource(Res.string.subs_unsub_title),
-                    text = stringResource(Res.string.subs_unsub_body, one.creator.name),
-                    confirmLabel = stringResource(Res.string.subs_unsubscribe),
+                    title = stringResource(CoreRes.string.subs_unsub_title),
+                    text = stringResource(CoreRes.string.subs_unsub_body, one.creator.name),
+                    confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
                     destructive = true,
                     onConfirm = { channel.onUnsubscribe(one) },
                     onDismiss = { confirmUnsub = false },

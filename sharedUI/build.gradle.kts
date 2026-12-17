@@ -19,6 +19,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.sharedLogic)
+            // why: #1016, the shared UI the features and the apps build on (PlayerUi, PlayerPlatform, BookReadAloud reach the apps through it)
+            api(projects.uiCore)
             implementation(libs.compose.runtime)
             // why: :androidApp and :desktopApp draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
             api(libs.compose.foundation)

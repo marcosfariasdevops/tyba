@@ -28,15 +28,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_phone
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_brightness_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_interface
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_brightness_help
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -83,7 +84,7 @@ class InterfaceSettingsTest : UiTest() {
         val graph = testGraph()
         show(graph, SettingsSection.LAYOUT)
         onNodeWithTag("ui-layout").performScrollTo()
-        onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_interface))) and hasAnyAncestor(hasTestTag("ui-layout")), useUnmergedTree = true).performClick()
+        onNode(hasClickAction() and hasAnyDescendant(hasText(str(CoreRes.string.appearance_interface))) and hasAnyAncestor(hasTestTag("ui-layout")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_interface_phone)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(UiLayoutPref).first() } == UiLayout.PHONE }
     }
@@ -109,7 +110,7 @@ class InterfaceSettingsTest : UiTest() {
         onNodeWithTag("gestures-volume-scope").assertDoesNotExist()
         onNodeWithTag("gestures-brightness-scope").assertDoesNotExist()
         onNode(hasTestTag("help") and hasAnyAncestor(hasTestTag("gesture-DRAG_BRIGHTNESS")), useUnmergedTree = true).performScrollTo().performClick()
-        onNodeWithText(str(Res.string.gestures_brightness_help)).assertExists()
+        onNodeWithText(str(CoreRes.string.gestures_brightness_help)).assertExists()
     }
 
     @Test

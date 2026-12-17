@@ -165,11 +165,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_action_fail
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_chip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_copied
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_failed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_progress
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_previous_chapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_settings
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_progress
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -692,7 +693,7 @@ private fun Pages(
                 slider,
                 sliderMax,
                 rtl,
-                pageLabel = stringResource(Res.string.reader_page_progress, page + 1, count),
+                pageLabel = stringResource(CoreRes.string.reader_page_progress, page + 1, count),
                 onSlide = { s -> moves.go(if (mode == ReadingMode.VERTICAL) s else layout.pageOf(s)) },
                 previous = around.previous?.let { p -> { onOpen(p, LAST_PAGE) } },
                 next = around.next?.let { n -> { onOpen(n, null) } },

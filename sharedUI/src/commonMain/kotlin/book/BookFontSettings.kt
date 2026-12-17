@@ -14,11 +14,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom_active
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_import
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_import_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_remove
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_font_custom_hint
 import org.jetbrains.compose.resources.stringResource
 
 /** Settings > Reading > Books: import a .ttf or .otf font, or remove the imported one (the default for every book). */
@@ -36,7 +37,7 @@ internal fun CustomFontSetting(model: SettingsModel) {
             failed -> Res.string.book_font_import_failed
             custom == CustomFont.Missing -> Res.string.book_font_custom_missing
             custom is CustomFont.Ready -> Res.string.book_font_custom_active
-            else -> Res.string.book_font_custom_hint
+            else -> CoreRes.string.book_font_custom_hint
         },
     )
     ActionRow(

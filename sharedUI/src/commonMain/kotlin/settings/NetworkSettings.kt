@@ -108,8 +108,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.decodeQrImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_custom
@@ -124,22 +122,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_phishing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_phishing_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_strict
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_unfiltered
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_url
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_url_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_with_proxy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_on
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_login_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_password
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_port
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_user
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add_mullvad
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add_mullvad_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_adding
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_any_city
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_anywhere
@@ -153,7 +145,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_fail_no_serv
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_fail_too_many_devices
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_help
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_import
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_import_qr_image
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_invalid
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_mullvad_number
@@ -190,8 +181,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_windscribe_expired
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_tunnel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_url
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_url_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_proxy
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_proxy_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_add_mullvad
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_add_mullvad_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_import
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_wireguard_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -248,7 +249,7 @@ internal fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
     }
     if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(Res.string.net_doh_with_proxy))
     val tunnelOn = rememberPref(model.prefs, TunnelOnPref).value
-    NavRow(stringResource(Res.string.net_wireguard_title), stringResource(if (tunnelOn) Res.string.net_on else Res.string.net_off), Icons.Default.VpnKey, onOpenWireGuard)
+    NavRow(stringResource(CoreRes.string.net_wireguard_title), stringResource(if (tunnelOn) Res.string.net_on else Res.string.net_off), Icons.Default.VpnKey, onOpenWireGuard)
     if (editProxy) {
         ProxyDialog(proxy, { editProxy = false }) { next ->
             editProxy = false
@@ -373,7 +374,7 @@ internal fun WireGuardRows(model: SettingsModel) {
             Box(Modifier.testTag("tunnel-add-windscribe")) {
                 ActionRow(
                     Setting.netTunnelAddWindscribe,
-                    stringResource(if (adding) Res.string.net_tunnel_adding else Res.string.net_tunnel_import),
+                    stringResource(if (adding) Res.string.net_tunnel_adding else CoreRes.string.net_tunnel_import),
                     enabled = !adding,
                 ) { windscribePicker.launch() }
             }
@@ -393,7 +394,7 @@ internal fun WireGuardRows(model: SettingsModel) {
             }
             if (removeFailed) SettingNote(stringResource(Res.string.net_tunnel_provider_remove_failed), MaterialTheme.colorScheme.error)
         }
-        ActionRow(Setting.netTunnelImport, stringResource(Res.string.net_tunnel_import), enabled = !unavailable) { picker.launch() }
+        ActionRow(Setting.netTunnelImport, stringResource(CoreRes.string.net_tunnel_import), enabled = !unavailable) { picker.launch() }
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (scanner != null) {
                 OutlinedButton({ scanner.scanWireGuard(importText) }, Modifier.testTag("tunnel-scan-qr"), enabled = !unavailable) {
@@ -511,10 +512,10 @@ private fun MullvadDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
     val number = normalizeMullvadAccount(text)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.net_tunnel_add_mullvad), Modifier.semantics { heading() }) },
+        title = { Text(stringResource(CoreRes.string.net_tunnel_add_mullvad), Modifier.semantics { heading() }) },
         text = {
             Column {
-                Text(stringResource(Res.string.net_tunnel_add_mullvad_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(CoreRes.string.net_tunnel_add_mullvad_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(
                     text,
                     { text = it },
@@ -529,7 +530,7 @@ private fun MullvadDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
             }
         },
         confirmButton = { ConfirmButton(stringResource(Res.string.net_tunnel_add), Icons.Default.Check, { number?.let(onAdd) }, enabled = number != null) },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }
 
@@ -596,10 +597,10 @@ private fun ProxyDialog(current: ProxySetting?, onDismiss: () -> Unit, onSave: (
     val valid = type == null || parsed != null
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.net_proxy), Modifier.semantics { heading() }) },
+        title = { Text(stringResource(CoreRes.string.net_proxy), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(Res.string.net_proxy_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(CoreRes.string.net_proxy_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
                 Column(Modifier.selectableGroup()) {
                     (listOf(null to stringResource(Res.string.net_off)) + ProxyType.entries.map { it to typeName(it) }).forEach { (value, label) ->
                         Row(
@@ -645,8 +646,8 @@ private fun ProxyDialog(current: ProxySetting?, onDismiss: () -> Unit, onSave: (
                 }
             }
         },
-        confirmButton = { ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { onSave(parsed) }, enabled = valid) },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        confirmButton = { ConfirmButton(stringResource(CoreRes.string.common_save), Icons.Default.Check, { onSave(parsed) }, enabled = valid) },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }
 
@@ -656,7 +657,7 @@ private fun UrlDialog(current: String, onDismiss: () -> Unit, onSave: (String) -
     val url = parseDohUrl(text)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.net_doh_url), Modifier.semantics { heading() }) },
+        title = { Text(stringResource(CoreRes.string.net_doh_url), Modifier.semantics { heading() }) },
         text = {
             OutlinedTextField(
                 text,
@@ -665,11 +666,11 @@ private fun UrlDialog(current: String, onDismiss: () -> Unit, onSave: (String) -
                 singleLine = true,
                 placeholder = { Text("https://dns.example/dns-query") },
                 isError = text.isNotBlank() && url == null,
-                supportingText = { Text(stringResource(Res.string.net_doh_url_hint)) },
+                supportingText = { Text(stringResource(CoreRes.string.net_doh_url_hint)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
         },
-        confirmButton = { ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { url?.let(onSave) }, enabled = url != null) },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        confirmButton = { ConfirmButton(stringResource(CoreRes.string.common_save), Icons.Default.Check, { url?.let(onSave) }, enabled = url != null) },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }

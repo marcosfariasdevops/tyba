@@ -54,7 +54,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_share
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_chart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_clear_body
@@ -74,6 +73,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_now_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_peak
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_threads
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.diagnostics
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -108,7 +109,7 @@ internal fun DiagnosticsPage(onClose: () -> Unit) {
     val changes = Diagnostics.memory?.changes?.collectAsStateWithLifecycle()?.value
     val now = remember(changes) { Diagnostics.memory?.entries()?.lastOrNull { it is HistoryEntry.Sample } as HistoryEntry.Sample? }
     val chevron: @Composable () -> Unit = { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-    FullWindowPage(stringResource(Res.string.diagnostics), onClose) {
+    FullWindowPage(stringResource(CoreRes.string.diagnostics), onClose) {
         ScrollingText {
             SettingRow(
                 stringResource(Res.string.crash_reports),

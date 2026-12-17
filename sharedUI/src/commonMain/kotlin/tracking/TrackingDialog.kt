@@ -105,10 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_following
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add_note
@@ -140,6 +137,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_6
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_7
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_8
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_9
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -223,11 +224,11 @@ internal fun LibraryDialog(
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
             if (onRemove != null) TextButton(onRemove) { Text(stringResource(Res.string.tracking_remove), color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.weight(1f))
-            TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
+            TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) }
             TextButton({
                 onSave(row, follow)
                 onDismiss()
-            }) { Text(stringResource(Res.string.common_save)) }
+            }) { Text(stringResource(CoreRes.string.common_save)) }
         }
     }
     // why: the editor has a full-bleed banner and its own pinned actions, so it takes the custom-content dialog
@@ -496,8 +497,8 @@ private fun DatePick(initial: String, onDismiss: () -> Unit, onPick: (String) ->
             TextButton({
                 state.selectedDateMillis?.let { onPick(localDateOf(it, TimeZone.UTC).toString()) }
                 onDismiss()
-            }) { Text(stringResource(Res.string.common_done)) }
+            }) { Text(stringResource(CoreRes.string.common_done)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     ) { DatePicker(state) }
 }

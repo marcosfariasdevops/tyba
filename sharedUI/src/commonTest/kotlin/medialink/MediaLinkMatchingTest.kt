@@ -26,7 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.EXTENSIONS_WAIT
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_also_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_dismiss
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_matches
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_none
@@ -37,6 +36,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.match_also_on
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -109,6 +110,6 @@ class MediaLinkMatchingTest : UiTest() {
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntil(timeoutMillis = WAIT) { onAllNodes(hasContentDescription("Talk number 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(3, onAllNodes(hasContentDescription("alk number", substring = true) and hasClickAction()).fetchSemanticsNodes().size)
-        assertEquals(3, onAllNodes(hasContentDescription(s(Res.string.match_also_on, "peertube")), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(3, onAllNodes(hasContentDescription(s(CoreRes.string.match_also_on, "peertube")), useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 }

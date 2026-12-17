@@ -89,11 +89,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_days
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_never
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_weeks
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_progress
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_refresh
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
@@ -118,7 +116,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_fixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_full
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_gap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_off
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_refresh_now_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_friday
@@ -134,6 +131,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_stat_refused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_frequent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_occasional
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_rare
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.autoload_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_refresh_now_hint
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -207,7 +208,7 @@ private val AutoloadList.setting: Setting
 
 @Composable
 private fun AutoloadRows(model: SettingsModel) {
-    SettingNote(stringResource(Res.string.autoload_hint))
+    SettingNote(stringResource(CoreRes.string.autoload_hint))
     AutoloadList.entries.forEach { list ->
         Box(Modifier.testTag("autoload-${list.name}")) { SwitchRow(list.setting, model.prefs) }
     }
@@ -221,7 +222,7 @@ private fun SmartRows(model: SettingsModel) {
             Setting.updatesRefreshNow,
             stringResource(if (updates.running) Res.string.feed_stop else Res.string.feed_refresh),
             hint = updates.progress?.takeIf { updates.running && it.total > 0 }?.let { stringResource(Res.string.feed_progress, it.done, it.total) }
-                ?: stringResource(Res.string.updates_refresh_now_hint),
+                ?: stringResource(CoreRes.string.updates_refresh_now_hint),
         ) { if (updates.running) model.stopRefresh() else model.refreshLater() }
     }
     Box(Modifier.testTag("smart-updates")) {
@@ -393,5 +394,5 @@ private fun ChannelsList(model: SettingsModel, source: String, name: String, onD
             }
         }
     }
-    AdaptiveDialog(name, onDismiss, confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) }, tag = "channel-cadences-dialog") { body() }
+    AdaptiveDialog(name, onDismiss, confirmButton = { ConfirmButton(stringResource(CoreRes.string.common_done), Icons.Default.Check, onDismiss) }, tag = "channel-cadences-dialog") { body() }
 }

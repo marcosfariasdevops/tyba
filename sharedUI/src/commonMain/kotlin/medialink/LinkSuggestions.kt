@@ -68,7 +68,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_dismiss
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_follow_order
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_link
@@ -90,8 +89,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_down
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_order_hint
 import org.jetbrains.compose.resources.stringResource
 
 /** What a list shows for an item's other copies: its source badge with theirs beside it, a Play on action per copy, and the copies themselves. */
@@ -150,7 +151,7 @@ private fun SuggestedLinks(
     AdaptiveDialog(
         stringResource(Res.string.match_suggested_title),
         onDismiss,
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_done)) } },
         tag = "suggested-links-dialog",
         header = { Text(stringResource(Res.string.match_suggested_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
     ) {
@@ -243,7 +244,7 @@ internal fun SourceOrderSection(shown: SettingsSection?, order: List<String>?, s
     val icons = sources.extensionIcons
     val list = order ?: return
     Section(SettingsSection.SOURCE_ORDER, shown) {
-        SettingNote(stringResource(Res.string.source_order_hint))
+        SettingNote(stringResource(CoreRes.string.source_order_hint))
         ReorderableItems(list, onCommit = onReorder) { s, reorder ->
             val name = sourceLabel(s, installed)
             val up = stringResource(Res.string.source_order_up, name)

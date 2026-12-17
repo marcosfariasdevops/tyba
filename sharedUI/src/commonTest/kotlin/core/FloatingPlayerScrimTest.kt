@@ -12,10 +12,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_close
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
@@ -34,6 +34,6 @@ class FloatingPlayerScrimTest : UiTest() {
         }
         waitForIdle()
         onNodeWithTag("floating-player-scrim", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithContentDescription(kotlinx.coroutines.runBlocking { getString(Res.string.miniplayer_close) }, useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithContentDescription(kotlinx.coroutines.runBlocking { getString(CoreRes.string.miniplayer_close) }, useUnmergedTree = true).assertIsDisplayed()
     }
 }

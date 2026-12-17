@@ -37,8 +37,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_pages_n
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_n
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 
@@ -127,7 +128,7 @@ private fun SinglePage(pages: Pages, page: Int, region: PageRegion, size: PageSi
     Box(Modifier.fillMaxSize().testTag("reader-screen-$page")) {
         CoilZoomAsyncImage(
             model = remember(image, attempt, region) { pagedRequest(context, image, pages.headers, region, attempt) { drawing.scanned(page, it) } },
-            contentDescription = stringResource(Res.string.reader_page_n, page + 1),
+            contentDescription = stringResource(CoreRes.string.reader_page_n, page + 1),
             imageLoader = loader,
             modifier = Modifier.fillMaxSize(),
             onLoading = { loading = true },

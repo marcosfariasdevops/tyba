@@ -123,10 +123,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SuggestedLinksDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SuggestedLinksEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.members
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_media_links
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
@@ -134,7 +130,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_always_archive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_always_archive_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_empty
@@ -143,13 +138,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_group_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_manage_groups
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_source_missing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_upload_gap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_retry
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_badge
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_manage_groups
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -253,7 +254,7 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
                 },
             ) {
                 ViewAction(LayoutScreen.SUBSCRIPTIONS, d, width, events.onSetDensity)
-                BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups)
+                BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(CoreRes.string.subs_manage_groups), onManageGroups)
             }
             RefreshBox(state.refreshing, events.onRefresh) {
                 when {
@@ -261,7 +262,7 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
 
                     subs.isEmpty() && rows.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.nav_settings), onAction = { shell.nav.openSettings(SettingsCategory.DATA) })
 
-                    visible.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
+                    visible.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(CoreRes.string.subs_manage_groups), onAction = onManageGroups)
 
                     else -> {
                         // why: a row pads itself by the window margin; a cell insets by 8dp, so its grid pads by the rest
@@ -282,7 +283,7 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
                                             val status = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
                                                 ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
                                                 sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
-                                            val label = if (sub.kind == SubscriptionKind.SERIES) stringResource(Res.string.series_badge) + " · " + status else status
+                                            val label = if (sub.kind == SubscriptionKind.SERIES) stringResource(CoreRes.string.series_badge) + " · " + status else status
                                             val open = { shell.nav.openSubscription(sub) }
                                             val gestures = Modifier.menuGestures({ menu = true }, open)
                                             Box {
@@ -352,16 +353,16 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
                     }
                 }
             },
-            confirmButton = { ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { events.onSaveGroups(keys, selected, link) }) },
-            dismissButton = { TextButton(events.onCloseGroups) { Text(stringResource(Res.string.common_cancel)) } },
+            confirmButton = { ConfirmButton(stringResource(CoreRes.string.common_save), Icons.Default.Check, { events.onSaveGroups(keys, selected, link) }) },
+            dismissButton = { TextButton(events.onCloseGroups) { Text(stringResource(CoreRes.string.common_cancel)) } },
         )
     }
 
     state.unsubFor?.let { sub ->
         ConfirmDialog(
-            title = stringResource(Res.string.subs_unsub_title),
-            text = stringResource(Res.string.subs_unsub_body, sub.name),
-            confirmLabel = stringResource(Res.string.subs_unsubscribe),
+            title = stringResource(CoreRes.string.subs_unsub_title),
+            text = stringResource(CoreRes.string.subs_unsub_body, sub.name),
+            confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
             destructive = true,
             onConfirm = { events.onUnsubscribe(sub) },
             onDismiss = { events.onAskUnsubscribe(null) },
@@ -394,7 +395,7 @@ private fun CategoryIcons(categories: Set<String>) {
 @Composable
 internal fun Modifier.menuGestures(onMenu: () -> Unit, onOpen: () -> Unit): Modifier = this
     .onSecondaryClick { onMenu() }
-    .combinedClickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button, onLongClickLabel = stringResource(Res.string.common_more), onLongClick = onMenu, onClick = onOpen)
+    .combinedClickable(onClickLabel = stringResource(CoreRes.string.channel_open), role = Role.Button, onLongClickLabel = stringResource(CoreRes.string.common_more), onLongClick = onMenu, onClick = onOpen)
 
 @Composable
 private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onLink: () -> Unit, onUnsub: () -> Unit, onArchive: () -> Unit, newUploads: Boolean, onNotify: (NotifyMode) -> Unit) {
@@ -426,7 +427,7 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
         )
         if (newUploads) NotifyMenuItems(sub.notify, onNotify, dismiss)
         DropdownMenuItem(
-            { Text(stringResource(Res.string.subs_unsubscribe)) },
+            { Text(stringResource(CoreRes.string.subs_unsubscribe)) },
             {
                 dismiss()
                 onUnsub()

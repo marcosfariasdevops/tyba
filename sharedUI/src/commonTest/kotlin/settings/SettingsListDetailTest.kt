@@ -15,12 +15,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_content
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_content
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -37,12 +37,12 @@ class SettingsListDetailTest : UiTest() {
         waitForIdle()
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertDoesNotExist()
-        onNodeWithText(s(Res.string.settings_cat_content)).performClick()
+        onNodeWithText(s(CoreRes.string.settings_cat_content)).performClick()
         waitForIdle()
         assertEquals(SettingsSection.RATING, section)
         onNodeWithTag("settings-detail-pane").assertExists()
         onNodeWithTag("settings-list-pane").assertDoesNotExist()
-        onNodeWithContentDescription(s(Res.string.nav_back)).performClick()
+        onNodeWithContentDescription(s(CoreRes.string.nav_back)).performClick()
         waitForIdle()
         assertEquals(null, section)
         onNodeWithTag("settings-list-pane").assertExists()
@@ -65,7 +65,7 @@ class SettingsListDetailTest : UiTest() {
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertExists()
         onNodeWithTag("settings-pane-handle", useUnmergedTree = true).assertExists()
-        onNodeWithText(s(Res.string.settings_cat_content)).performClick()
+        onNodeWithText(s(CoreRes.string.settings_cat_content)).performClick()
         waitForIdle()
         assertEquals(SettingsSection.RATING, section)
         onNodeWithTag("settings-list-pane").assertExists()

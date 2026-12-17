@@ -41,7 +41,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.SecretSetup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_hint_android
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_no_screen_lock
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_reason
@@ -50,10 +49,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_timeout_1
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_timeout_15
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_timeout_5
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_timeout_now
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_search_clear_action
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_search_clear_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_search_cleared
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.lock_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_wireguard_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -66,7 +67,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun PrivacySettings(model: SettingsModel, lock: LockUi?, shown: SettingsSection?, section: SettingsSection? = null) {
     var wireGuard by rememberSaveable(section) { mutableStateOf(section == SettingsSection.WIREGUARD) }
     if (wireGuard) {
-        SubPage(stringResource(Res.string.net_wireguard_title), { wireGuard = false }) { WireGuardRows(model) }
+        SubPage(stringResource(CoreRes.string.net_wireguard_title), { wireGuard = false }) { WireGuardRows(model) }
         return
     }
     Section(SettingsSection.APP_LOCK, shown) { LockRows(model, lock) }
@@ -116,7 +117,7 @@ private fun LockRows(model: SettingsModel, ui: LockUi?) {
     var setup by remember { mutableStateOf<SetupFor?>(null) }
     val available = ui != null && (os?.available() ?: true)
     val reason = stringResource(Res.string.lock_reason)
-    SettingNote(stringResource(Res.string.lock_hint))
+    SettingNote(stringResource(CoreRes.string.lock_hint))
     val hint = when {
         os == null -> null
         !available -> stringResource(Res.string.lock_no_screen_lock)

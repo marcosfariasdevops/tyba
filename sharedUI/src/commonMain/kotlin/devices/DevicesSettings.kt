@@ -89,7 +89,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_address_lan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_address_vpn
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_battery_ask
@@ -106,14 +105,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_vpn_onl
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_wifi_list
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_not_paired_there
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relay_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relay_metered
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relay_proxy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relays
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_save
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_sync_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_this_addresses
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_update_peer
@@ -164,6 +161,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_to_send
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_tunnels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_up_to_date
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchJoinRow
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.devices_relay_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.devices_sync_hint
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -396,7 +397,7 @@ private fun RelaySwitch(state: DevicesUiState, events: DevicesEvents) {
         when {
             state.proxied -> Res.string.devices_relay_proxy
             state.relayOn && !state.relayAllowed -> Res.string.devices_relay_metered
-            else -> Res.string.devices_relay_hint
+            else -> CoreRes.string.devices_relay_hint
         },
     )
     SwitchRow(Setting.devicesRelay, state.relayOn, enabled = state.syncOn, hint = hint, onChange = events.onRelay)
@@ -406,7 +407,7 @@ private fun RelaySwitch(state: DevicesUiState, events: DevicesEvents) {
 private fun reachLine(on: Boolean, port: Int?, paused: Boolean): String {
     val address = remember(port) { port?.let { p -> localAddresses().firstOrNull()?.let { if (p == SYNC_PORT) it else "$it:$p" } } }
     return when {
-        !on -> stringResource(Res.string.devices_sync_hint)
+        !on -> stringResource(CoreRes.string.devices_sync_hint)
         port == null -> stringResource(Res.string.sync_starting)
         paused -> stringResource(Res.string.sync_card_paused)
         address == null -> stringResource(Res.string.sync_card_on_no_lan)
@@ -547,7 +548,7 @@ internal fun PairDialog(pairing: PairingUiState, events: PairingEvents, request:
             title = { Text(stringResource(Res.string.pair_title), Modifier.semantics { heading() }) },
             text = { Text(stringResource(Res.string.pair_link_confirm, asked.name, asked.addresses.firstOrNull().orEmpty())) },
             confirmButton = { FilledTonalButton({ confirmed = true }, Modifier.testTag("pair-confirm")) { Text(stringResource(Res.string.pair_link_confirm_action)) } },
-            dismissButton = { TextButton(onDismiss, Modifier.testTag("pair-cancel")) { Text(stringResource(Res.string.common_cancel)) } },
+            dismissButton = { TextButton(onDismiss, Modifier.testTag("pair-cancel")) { Text(stringResource(CoreRes.string.common_cancel)) } },
         )
         return
     }
@@ -630,7 +631,7 @@ internal fun PairDialog(pairing: PairingUiState, events: PairingEvents, request:
                 is PairingState.Compare -> TextButton({ events.onAnswer(s.peerId, false) }) { Text(stringResource(Res.string.pair_no_match)) }
                 is PairingState.Failed -> TextButton({ checking = true }, Modifier.testTag("pair-check")) { Text(stringResource(Res.string.pair_check)) }
                 is PairingState.Paired, null, PairingState.Open -> {}
-                else -> TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
+                else -> TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) }
             }
         },
     )

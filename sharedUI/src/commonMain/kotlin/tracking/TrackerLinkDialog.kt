@@ -49,7 +49,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_current
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_failed
@@ -60,6 +59,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_query
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_unlink
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -143,7 +144,7 @@ private fun LinkBody(work: TrackedWork, service: TrackerService, current: String
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.End) {
-            TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
+            TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) }
             Button(
                 {
                     val m = selected ?: return@Button

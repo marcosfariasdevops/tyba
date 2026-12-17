@@ -82,8 +82,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_unknown_host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_vpn
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_vpn_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_warn
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_this
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.devices_section_this
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -134,7 +135,7 @@ internal fun NetworkCheckDialog(state: NetworkCheckUiState, events: PairingEvent
         title = { Text(stringResource(Res.string.check_title), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("network-check"), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                CheckHeading(stringResource(Res.string.devices_section_this))
+                CheckHeading(stringResource(CoreRes.string.devices_section_this))
                 val p = port
                 if (p != null) {
                     CheckLine(Mark.OK, stringResource(Res.string.check_listening, p.toString()))

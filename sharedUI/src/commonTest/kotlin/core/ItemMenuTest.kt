@@ -15,17 +15,17 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_mark_read
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_later
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_play_next
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_queue
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_dislike
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_like
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_unlike
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_mark_read
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_later
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_play_next
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_queue
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_dislike
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_like
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_unlike
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -39,9 +39,9 @@ class ItemMenuTest : UiTest() {
         val item = PlayItem("test", "c", ContentType.COMIC, "Ch 1", "https://x/c", creatorName = "Manga")
         val graph = testGraph()
         setContent { TestHost(graph) { ItemMenu(true, {}, item, remember { testItemActions(graph).menuEvents() }) } }
-        listOf(Res.string.playlists_like, Res.string.playlists_dislike).forEach { onAllNodesWithContentDescription(s(it)).assertCountEquals(0) }
-        listOf(Res.string.item_menu_queue, Res.string.item_menu_play_next, Res.string.item_menu_later).forEach { onAllNodesWithText(s(it)).assertCountEquals(0) }
-        onNodeWithText(s(Res.string.item_mark_read)).assertExists()
+        listOf(CoreRes.string.playlists_like, CoreRes.string.playlists_dislike).forEach { onAllNodesWithContentDescription(s(it)).assertCountEquals(0) }
+        listOf(CoreRes.string.item_menu_queue, CoreRes.string.item_menu_play_next, CoreRes.string.item_menu_later).forEach { onAllNodesWithText(s(it)).assertCountEquals(0) }
+        onNodeWithText(s(CoreRes.string.item_mark_read)).assertExists()
     }
 
     @Test
@@ -49,9 +49,9 @@ class ItemMenuTest : UiTest() {
         val item = PlayItem("test", "v", ContentType.VIDEO, "Title", "https://x/v", creatorName = "Chan")
         val graph = testGraph()
         setContent { TestHost(graph) { ItemMenu(true, {}, item, remember { testItemActions(graph).menuEvents() }) } }
-        onNodeWithContentDescription(s(Res.string.playlists_like)).assertIsEnabled()
-        onNodeWithContentDescription(s(Res.string.playlists_dislike)).assertIsEnabled()
-        onNodeWithContentDescription(s(Res.string.playlists_like)).assertIsOff().performClick()
-        onNodeWithContentDescription(s(Res.string.playlists_unlike)).assertIsOn()
+        onNodeWithContentDescription(s(CoreRes.string.playlists_like)).assertIsEnabled()
+        onNodeWithContentDescription(s(CoreRes.string.playlists_dislike)).assertIsEnabled()
+        onNodeWithContentDescription(s(CoreRes.string.playlists_like)).assertIsOff().performClick()
+        onNodeWithContentDescription(s(CoreRes.string.playlists_unlike)).assertIsOn()
     }
 }

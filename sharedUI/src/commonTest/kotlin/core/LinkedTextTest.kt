@@ -17,21 +17,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_add_to_queue
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_open_in_browser
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_play_next
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_dont_ask
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_add_to_queue
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_play_next
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_dont_ask
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_open_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.link_play
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -138,11 +138,11 @@ class LinkedTextTest : UiTest() {
         val uris = Uris()
         show(seededGraph(), "https://claims.test/v/abc", uris)
         onNodeWithText("https://claims.test/v/abc").performClick()
-        val play = s(Res.string.link_play, "Video abc")
+        val play = s(CoreRes.string.link_play, "Video abc")
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(play).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithContentDescription(s(Res.string.feed_add_to_queue)).assertExists()
-        onNodeWithContentDescription(s(Res.string.feed_play_next)).assertExists()
-        onNodeWithText(s(Res.string.feed_open_in_browser)).assertExists()
+        onNodeWithContentDescription(s(CoreRes.string.feed_add_to_queue)).assertExists()
+        onNodeWithContentDescription(s(CoreRes.string.feed_play_next)).assertExists()
+        onNodeWithText(s(CoreRes.string.feed_open_in_browser)).assertExists()
         onNodeWithText(play).performClick()
         onNodeWithText(play).assertDoesNotExist()
         assertEquals(emptyList(), uris.opened)
@@ -153,13 +153,13 @@ class LinkedTextTest : UiTest() {
         val uris = Uris()
         show(lib, "https://www.elsewhere.test/page", uris)
         onNodeWithText("https://www.elsewhere.test/page").performClick()
-        awaitText(s(Res.string.link_dont_ask, "elsewhere.test"))
-        onNodeWithText(s(Res.string.link_dont_ask, "elsewhere.test")).performClick()
-        onNodeWithText(s(Res.string.link_open)).performClick()
+        awaitText(s(CoreRes.string.link_dont_ask, "elsewhere.test"))
+        onNodeWithText(s(CoreRes.string.link_dont_ask, "elsewhere.test")).performClick()
+        onNodeWithText(s(CoreRes.string.link_open)).performClick()
         assertEquals(listOf("https://www.elsewhere.test/page"), uris.opened)
         onNodeWithText("https://www.elsewhere.test/page").performClick()
         waitUntil(timeoutMillis = 15_000) { uris.opened.size == 2 }
-        onNodeWithText(s(Res.string.link_open_title)).assertDoesNotExist()
+        onNodeWithText(s(CoreRes.string.link_open_title)).assertDoesNotExist()
     }
 
     @Test fun cancelOpensNothing() = runComposeUiTest {
@@ -168,9 +168,9 @@ class LinkedTextTest : UiTest() {
         val uris = Uris()
         show(lib, "https://elsewhere.test/page", uris)
         onNodeWithText("https://elsewhere.test/page").performClick()
-        awaitText(s(Res.string.common_cancel))
-        onNodeWithText(s(Res.string.common_cancel)).performClick()
-        onNodeWithText(s(Res.string.link_open_title)).assertDoesNotExist()
+        awaitText(s(CoreRes.string.common_cancel))
+        onNodeWithText(s(CoreRes.string.common_cancel)).performClick()
+        onNodeWithText(s(CoreRes.string.link_open_title)).assertDoesNotExist()
         assertEquals(emptyList(), uris.opened)
     }
 

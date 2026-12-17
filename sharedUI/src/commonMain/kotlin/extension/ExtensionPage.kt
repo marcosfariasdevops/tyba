@@ -67,7 +67,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.regionNames
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_instance
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_comments
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_comments_all_off
@@ -105,6 +104,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.extension_sources
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -181,7 +182,7 @@ internal fun ExtensionPage(
             }
         }
         if (m?.userDomains != true) {
-            r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+            r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
         }
         if (m?.userDomains == true) {
             SectionHeader(stringResource(Res.string.ext_instances_title), inset)
@@ -198,7 +199,7 @@ internal fun ExtensionPage(
                         host = ""
                     }
                 }
-                r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+                r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
             }
         }
         SectionHeader(stringResource(Res.string.ext_page_domains_title), inset)

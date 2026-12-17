@@ -65,7 +65,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentColor
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_color_option
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dearrow_thumbnail_server
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_bad_url
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_privacy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_reset
@@ -78,6 +77,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_privacy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_color
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_color_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segments_categories_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dearrow_thumbnail_server
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -130,7 +131,7 @@ internal fun DeArrowSection(model: SettingsModel, shown: SettingsSection?) {
         ServerField(stringResource(Res.string.integrations_server), server(model, IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
             model.setIntegrationServer(IntegrationServer.DEARROW, it)
         }
-        ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(model, IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value) {
+        ServerField(stringResource(CoreRes.string.dearrow_thumbnail_server), server(model, IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value) {
             model.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
         }
     }

@@ -30,21 +30,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.DevicesRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_code_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_forgot
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_no_screen_lock
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_now
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_recovery_use
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_unlock
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_devices
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.lock_now
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_devices
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -111,10 +112,10 @@ class AppLockScreenTest : UiTest() {
         onNodeWithText(str(Res.string.lock_next)).performClick()
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("lock-code").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("lock-code").assert(hasText(code).not())
-        onNodeWithText(str(Res.string.common_done)).assertIsNotEnabled()
+        onNodeWithText(str(CoreRes.string.common_done)).assertIsNotEnabled()
         assertEquals(LockState.LOCKED, lock.state.value)
         onNodeWithText(str(Res.string.lock_code_saved)).performClick()
-        onNodeWithText(str(Res.string.common_done)).performClick()
+        onNodeWithText(str(CoreRes.string.common_done)).performClick()
         waitUntil(timeoutMillis = 15_000) { lock.state.value == LockState.OPEN }
         assertIs<Attempt.Wrong>(runBlocking { graph.lockSecrets.check("2468") })
         assertEquals(Attempt.Ok, runBlocking { graph.lockSecrets.check("1357") })
@@ -150,15 +151,15 @@ class AppLockScreenTest : UiTest() {
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("lock-code").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(false, runBlocking { graph.prefs.pref(AppLockPref).first() })
         onNodeWithText(str(Res.string.lock_code_saved)).performClick()
-        onNodeWithText(str(Res.string.common_done)).performClick()
+        onNodeWithText(str(CoreRes.string.common_done)).performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { graph.prefs.pref(AppLockPref).first() } }
-        onNodeWithText(str(Res.string.lock_now)).assertExists()
+        onNodeWithText(str(CoreRes.string.lock_now)).assertExists()
         onNode(hasAnyAncestor(hasTestTag("lock-switch")) and isToggleable(), useUnmergedTree = true).performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { !graph.prefs.pref(AppLockPref).first() } }
         assertNull(runBlocking { graph.lockSecrets.kind() })
     }
 
-    private fun ComposeUiTest.devicesShown() = onAllNodesWithText(str(Res.string.settings_cat_devices)).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.devicesShown() = onAllNodesWithText(str(CoreRes.string.settings_cat_devices)).fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun theNavigatorSurvivesALockAndUnlock() = runComposeUiTest {
