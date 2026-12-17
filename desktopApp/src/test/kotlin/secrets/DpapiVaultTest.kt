@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.secrets
 
 import com.sun.jna.Memory
 import com.sun.jna.Pointer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -97,6 +98,10 @@ class DpapiVaultTest {
     private val aad = "device.sync.identity".encodeToByteArray()
     private val plain = "secret".encodeToByteArray()
     private fun dir(): File = Files.createTempDirectory("tyba-dpapi").toFile().also { it.deleteOnExit() }
+
+    @Test fun reportsWindowsDataProtection() {
+        assertEquals(SecretBackend.WINDOWS_DATA_PROTECTION, dpapiVault(dir(), InMemoryDpapi()).store)
+    }
 
     @Test fun firstUseWritesAProtectedBlobNextToTheDatabaseAndNeverTheKey() = runTest {
         val dir = dir()

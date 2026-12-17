@@ -45,16 +45,24 @@ import org.jetbrains.compose.resources.stringResource
 // why: one row per tracker, signing in via the browser (ADR 0005).
 @Composable
 internal fun TrackerRows(model: SettingsModel) {
+    val unreadable = rememberSecretState(model.prefs).unreadable
     SettingNote(stringResource(Res.string.trackers_privacy))
-    TrackerRow(model, TrackerService.ANILIST, Setting.trackersAnilist)
-    TrackerRow(model, TrackerService.MAL, Setting.trackersMal)
+    TrackerRow(model, TrackerService.ANILIST, Setting.trackersAnilist, unreadable)
+    TrackerRow(model, TrackerService.MAL, Setting.trackersMal, unreadable)
 }
 
 @Composable
-private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: Setting) {
+private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: Setting, unreadable: Set<String>) {
     val config = model.trackers
     val client = config.of(service)
-    val account = rememberPref(model.prefs, trackerAccountPref(service)).value
+    val accountPref = trackerAccountPref(service)
+    val account = rememberPref(model.prefs, accountPref).value
+    val signInLost = accountPref.key in unreadable
+    val warning: (@Composable () -> Unit)? = if (signInLost) {
+        { SavedSignInWarning() }
+    } else {
+        null
+    }
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var waiting by remember { mutableStateOf<Job?>(null) }
@@ -70,7 +78,7 @@ private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: S
         failed -> stringResource(Res.string.trackers_failed)
         else -> stringResource(Res.string.trackers_not_connected)
     }
-    SettingRow(setting, state, enabled = client != null || account != null) {
+    SettingRow(setting, state, enabled = client != null || account != null, supporting = warning) {
         when {
             account != null && !account.needsLogin -> TextButton({ confirm = true }, Modifier.testTag("tracker-disconnect-${service.scheme}")) { Text(stringResource(Res.string.trackers_disconnect)) }
 
