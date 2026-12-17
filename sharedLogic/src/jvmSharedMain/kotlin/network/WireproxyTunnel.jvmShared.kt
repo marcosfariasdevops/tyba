@@ -20,19 +20,22 @@ import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
-private const val READY_TIMEOUT_NANOS = 15_000_000_000L
+private const val READY_TIMEOUT_MILLIS = 15_000L
 private const val READY_POLL_MILLIS = 250L
 private const val OUTPUT_LINES = 40
 
 /**
  * A [Tunnel] that runs the `wireproxy` binary (ADR 0009). [binary] finds it, [workDir] holds the config while it starts, and [resolve]
- * looks up the server's endpoint name, because the binary has no resolver configuration on Android.
+ * looks up the server's endpoint name, because the binary has no resolver configuration on Android. [logFile] is where each run's
+ * output goes ([WireproxyOutputLog]); null keeps none. [readyTimeoutMillis] is how long a start waits for the health check.
  */
 public class WireproxyTunnel(
     private val binary: () -> File?,
     private val workDir: File,
     private val resolve: (String) -> List<InetAddress>,
+    private val logFile: () -> File? = { null },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val readyTimeoutMillis: Long = READY_TIMEOUT_MILLIS,
 ) : Tunnel {
     private val lock = Mutex()
 
@@ -81,17 +84,20 @@ public class WireproxyTunnel(
             hook
             val tail = ArrayDeque<String>()
             thread(isDaemon = true, name = "wireproxy-output") {
-                proc.inputStream.bufferedReader().forEachLine { line ->
-                    synchronized(tail) {
-                        if (tail.size == OUTPUT_LINES) tail.removeFirst()
-                        tail.addLast(line)
+                WireproxyOutputLog(logFile()).use { log ->
+                    proc.inputStream.bufferedReader().forEachLine { line ->
+                        synchronized(tail) {
+                            if (tail.size == OUTPUT_LINES) tail.removeFirst()
+                            tail.addLast(line)
+                        }
+                        log.line(line)
                     }
                 }
             }
-            val deadline = System.nanoTime() + READY_TIMEOUT_NANOS
+            val deadline = System.nanoTime() + readyTimeoutMillis * 1_000_000L
             while (!ready(infoPort)) {
                 if (!proc.isAlive) throw TunnelDownException(synchronized(tail) { tail.lastOrNull() } ?: "wireproxy stopped")
-                if (System.nanoTime() > deadline) throw TunnelDownException("No answer from ${server.name}")
+                if (System.nanoTime() > deadline) throw TunnelNoAnswerException("No answer from ${server.name} on port ${server.peer.endpointPort}")
                 delay(READY_POLL_MILLIS)
             }
             port = socksPort

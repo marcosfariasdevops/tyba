@@ -48,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelWindscribePortPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -72,6 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_free_plan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_servers_port
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_windscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_minutes
@@ -167,11 +169,20 @@ class NetworkSettingsTest : UiTest() {
         val graph = windscribe()
         network(graph)
         onNodeWithText(str(Res.string.net_tunnel_provider_windscribe)).performScrollTo().assertExists()
-        onNodeWithText("3 servers").assertExists()
+        onNodeWithText("3 servers · port 443").assertExists()
         onNodeWithTag("tunnel-city").assertDoesNotExist()
         onNodeWithTag("tunnel-country").performScrollTo().performClick()
         onNodeWithText("Canada").performClick()
         onNodeWithTag("tunnel-city").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun aWindscribeAccountShowsThePortThatAnsweredLast() = runComposeUiTest {
+        val graph = windscribe()
+        network(graph)
+        onNodeWithText(str(Res.string.net_tunnel_provider_servers_port, 3, 443)).performScrollTo().assertExists()
+        runBlocking { graph.prefs.set(TunnelWindscribePortPref, 53) }
+        onNodeWithText(str(Res.string.net_tunnel_provider_servers_port, 3, 53)).performScrollTo().assertExists()
     }
 
     @Test
