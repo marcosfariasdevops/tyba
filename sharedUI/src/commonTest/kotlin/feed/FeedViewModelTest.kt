@@ -200,7 +200,7 @@ class FeedViewModelTest : UiTest() {
 
         vm.setKind(FeedKind.COMICS)
 
-        val comics = vm.uiState.first { it.kind == FeedKind.COMICS && it.items?.map { item -> item.title } != listOf("Video item", "Comic item") }
+        val comics = vm.uiState.first { it.kind == FeedKind.COMICS && it.items?.map { item -> item.title } == listOf("Comic item") }
         assertEquals(listOf("Comic item"), comics.items.orEmpty().map { it.title })
         assertFalse(comics.narrowed)
         assertEquals(setOf("vids"), comics.selection.sources)
