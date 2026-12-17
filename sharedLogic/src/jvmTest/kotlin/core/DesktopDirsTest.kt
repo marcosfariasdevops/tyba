@@ -2,12 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import java.io.File
 import java.nio.file.Files
-import java.nio.file.attribute.PosixFilePermissions
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class DesktopDirsTest {
     private val home = File("/home/u")
@@ -51,60 +48,18 @@ class DesktopDirsTest {
         assertEquals(DesktopOs.WINDOWS, desktopOsOf("Windows 11"))
         assertEquals(DesktopOs.MACOS, desktopOsOf("Mac OS X"))
         assertEquals(DesktopOs.LINUX, desktopOsOf("Linux"))
+        assertEquals(DesktopOs.OTHER, desktopOsOf("FreeBSD"))
     }
 
-    private fun tmp(): File = Files.createTempDirectory("tyba-dirs").toFile().also { it.deleteOnExit() }
-
-    private fun legacyWithLibrary(root: File): File = File(root, "legacy").also {
-        File(it, "books").mkdirs()
-        File(it, "tyba.db").writeText("db")
-        File(it, "tyba.db-wal").writeText("wal-bytes")
-        File(it, "tyba.db-shm").writeText("shm")
-        File(it, "books/a.epub").writeText("book")
-    }
-
-    @Test fun migrationMovesEverythingIncludingWalAndShm() {
-        val root = tmp()
-        val legacy = legacyWithLibrary(root)
-        val target = File(root, "new/Tyba")
-        assertTrue(migrateLegacyData(legacy, target))
-        assertEquals("db", File(target, "tyba.db").readText())
-        assertEquals("wal-bytes", File(target, "tyba.db-wal").readText())
-        assertEquals("shm", File(target, "tyba.db-shm").readText())
-        assertEquals("book", File(target, "books/a.epub").readText())
-        assertFalse(legacy.exists())
-    }
-
-    @Test fun migrationRunsOnceAndNeverOverwritesExistingData() {
-        val root = tmp()
-        val legacy = legacyWithLibrary(root)
-        val target = File(root, "Tyba").also { it.mkdirs() }
-        File(target, "tyba.db").writeText("newer")
-        assertFalse(migrateLegacyData(legacy, target))
-        assertEquals("newer", File(target, "tyba.db").readText())
-        assertTrue(File(legacy, "tyba.db").exists())
-    }
-
-    @Test fun migrationWithoutLegacyOrOnSamePathDoesNothing() {
-        val root = tmp()
-        assertFalse(migrateLegacyData(null, File(root, "Tyba")))
-        assertFalse(migrateLegacyData(File(root, "missing"), File(root, "Tyba")))
-        val same = legacyWithLibrary(root)
-        assertFalse(migrateLegacyData(same, same))
-        assertEquals("db", File(same, "tyba.db").readText())
-    }
-
-    @Test fun preparedDirectoryAndDatabaseFilesAreOwnerOnly() {
-        val root = tmp()
-        val data = File(root, "Tyba")
-        File(data, "x").mkdirs()
-        File(data, "tyba.db-wal").writeText("w")
-        prepareDataDir(data)
-        assertTrue(File(data, "tyba.db").exists())
-        if (!data.toPath().fileSystem.supportedFileAttributeViews().contains("posix")) return
-        fun mode(f: File) = PosixFilePermissions.toString(Files.getPosixFilePermissions(f.toPath()))
-        assertEquals("rwx------", mode(data))
-        assertEquals("rw-------", mode(File(data, "tyba.db")))
-        assertEquals("rw-------", mode(File(data, "tyba.db-wal")))
+    @Test fun linuxNeverMigratesEvenWhenTheXdgFolderExists() {
+        val root = Files.createTempDirectory("tyba-dirs").toFile().also { it.deleteOnExit() }
+        val xdg = File(root, "xdg")
+        val existing = File(xdg, "tyba").also {
+            it.mkdirs()
+            File(it, "tyba.db").writeText("database")
+        }
+        val dirs = desktopDirs(DesktopOs.LINUX, mapOf("XDG_DATA_HOME" to xdg.path), File(root, "home"))
+        assertEquals(existing, dirs.data)
+        assertNull(dirs.legacyData)
     }
 }

@@ -1,8 +1,15 @@
-package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
+package io.gitlab.marcosfariasdev.tyba.desktop
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopDirs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopOsOf
 import java.io.File
 import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.AclEntryFlag
 import java.nio.file.attribute.AclEntryPermission
 import java.nio.file.attribute.AclEntryType
@@ -14,7 +21,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class DesktopMigrationTest {
+class DataDirMigrationTest {
     private fun tmp(): File = Files.createTempDirectory("tyba-mig").toFile().also { it.deleteOnExit() }
 
     private fun legacyWithLibrary(root: File): File = File(root, "legacy").also {
@@ -25,6 +32,10 @@ class DesktopMigrationTest {
 
     private val defaultCopy: (File, File) -> Unit = { s, d -> s.copyRecursively(d, overwrite = true) }
 
+    private val unsupportedAtomicMove: (Path, Path) -> Unit = { from, to ->
+        throw AtomicMoveNotSupportedException(from.toString(), to.toString(), "test")
+    }
+
     @Test fun failedCopyKeepsLegacyInUseAndALaterStartRetries() {
         val root = tmp()
         val legacy = legacyWithLibrary(root)
@@ -33,12 +44,12 @@ class DesktopMigrationTest {
             File(d, "tyba.db").also { it.parentFile.mkdirs() }.writeText("dat")
             throw IOException("disk full")
         }
-        assertFalse(migrateLegacyData(legacy, target, failing))
-        assertEquals(legacy, dataDirToUse(legacy, target, failing))
+        assertFalse(migrateLegacyData(legacy, target, failing, unsupportedAtomicMove))
+        assertEquals(legacy, dataDirToUse(legacy, target, failing, unsupportedAtomicMove))
         assertFalse(File(root, "Tyba.migrating").exists())
         assertFalse(target.exists())
         assertEquals("database", File(legacy, "tyba.db").readText())
-        assertEquals(target, dataDirToUse(legacy, target, defaultCopy))
+        assertEquals(target, dataDirToUse(legacy, target, defaultCopy, unsupportedAtomicMove))
         assertEquals("database", File(target, "tyba.db").readText())
         assertEquals("wal-bytes", File(target, "tyba.db-wal").readText())
         assertFalse(legacy.exists())
@@ -49,10 +60,10 @@ class DesktopMigrationTest {
         val legacy = legacyWithLibrary(root)
         val target = File(root, "Tyba")
         assertFalse(
-            migrateLegacyData(legacy, target) { s, d ->
+            migrateLegacyData(legacy, target, copy = { s, d ->
                 s.copyRecursively(d)
                 File(d, "tyba.db").writeText("DATABASE")
-            },
+            }, atomicMove = unsupportedAtomicMove),
         )
         assertTrue(File(legacy, "tyba.db").exists())
         assertFalse(target.exists())
@@ -63,10 +74,10 @@ class DesktopMigrationTest {
         val legacy = legacyWithLibrary(root)
         val target = File(root, "Tyba")
         assertFalse(
-            migrateLegacyData(legacy, target) { s, d ->
+            migrateLegacyData(legacy, target, copy = { s, d ->
                 s.copyRecursively(d)
                 File(d, "extra").writeText("x")
-            },
+            }, atomicMove = unsupportedAtomicMove),
         )
         assertTrue(File(legacy, "tyba.db").exists())
     }
@@ -76,10 +87,10 @@ class DesktopMigrationTest {
         val legacy = legacyWithLibrary(root)
         val target = File(root, "Tyba")
         assertFalse(
-            migrateLegacyData(legacy, target) { s, d ->
+            migrateLegacyData(legacy, target, copy = { s, d ->
                 s.copyRecursively(d)
                 File(s, "tyba.db-wal").appendText("more")
-            },
+            }, atomicMove = unsupportedAtomicMove),
         )
         assertFalse(target.exists())
         assertTrue(File(legacy, "tyba.db").exists())
@@ -89,10 +100,10 @@ class DesktopMigrationTest {
         val root = tmp()
         val legacy = legacyWithLibrary(root)
         var mode: String? = null
-        migrateLegacyData(legacy, File(root, "Tyba")) { s, d ->
+        migrateLegacyData(legacy, File(root, "Tyba"), copy = { s, d ->
             if (d.toPath().fileSystem.supportedFileAttributeViews().contains("posix")) mode = PosixFilePermissions.toString(Files.getPosixFilePermissions(d.toPath()))
             s.copyRecursively(d)
-        }
+        }, atomicMove = unsupportedAtomicMove)
         if (root.toPath().fileSystem.supportedFileAttributeViews().contains("posix")) assertEquals("rwx------", mode)
     }
 
@@ -101,11 +112,11 @@ class DesktopMigrationTest {
         val legacy = legacyWithLibrary(root)
         val target = File(root, "Tyba")
         val stamps = legacy.listFiles()!!.associate { it.name to it.lastModified() }
-        assertTrue(migrateLegacyData(legacy, target))
+        assertTrue(migrateLegacyData(legacy, target, atomicMove = unsupportedAtomicMove))
         // why: simulates a crash after the rename: the target is complete and marked pending, the identical legacy folder is still there
         legacyWithLibrary(root).listFiles()!!.forEach { it.setLastModified(stamps.getValue(it.name)) }
         File(target, MIGRATION_MARKER).writeText(MARKER_PENDING + legacyFingerprint(legacy))
-        assertFalse(migrateLegacyData(legacy, target))
+        assertFalse(migrateLegacyData(legacy, target, atomicMove = unsupportedAtomicMove))
         assertFalse(legacy.exists())
         assertEquals("database", File(target, "tyba.db").readText())
     }
@@ -126,7 +137,8 @@ class DesktopMigrationTest {
         val root = tmp()
         val legacy = legacyWithLibrary(root)
         val target = File(root, "Tyba")
-        val held = java.nio.channels.FileChannel.open(File(root, "Tyba.migrate.lock").toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE)
+        val lockFile = migrationLockFile(target)
+        val held = java.nio.channels.FileChannel.open(lockFile.toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE)
         val lock = held.lock()
         Thread {
             Thread.sleep(400)
@@ -136,16 +148,22 @@ class DesktopMigrationTest {
         assertEquals(target, dataDirToUse(legacy, target, defaultCopy))
         assertEquals("database", File(target, "tyba.db").readText())
         assertFalse(legacy.exists())
+        assertFalse(lockFile.exists())
     }
 
     @Test fun aLockThatStaysHeldStopsTheStartInsteadOfOpeningTheLegacyLibrary() {
         val root = tmp()
         val legacy = legacyWithLibrary(root)
         val target = File(root, "Tyba")
-        val held = java.nio.channels.FileChannel.open(File(root, "Tyba.migrate.lock").toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE)
-        held.use {
-            it.lock()
-            assertFailsWith<DataDirLockedException> { dataDirToUse(legacy, target, defaultCopy, lockWaitMillis = 200) }
+        val lockFile = migrationLockFile(target)
+        val held = java.nio.channels.FileChannel.open(lockFile.toPath(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE)
+        try {
+            held.use {
+                it.lock()
+                assertFailsWith<DataDirLockedException> { dataDirToUse(legacy, target, defaultCopy, lockWaitMillis = 200) }
+            }
+        } finally {
+            Files.deleteIfExists(lockFile.toPath())
         }
         assertTrue(File(legacy, "tyba.db").exists())
         assertFalse(target.exists())
@@ -156,7 +174,7 @@ class DesktopMigrationTest {
         val legacy = File(root, "legacy").also { File(it, "books").mkdirs() }
         File(legacy, "books/a.epub").writeText("book")
         val target = File(root, "Tyba")
-        assertEquals(legacy, dataDirToUse(legacy, target, { _, _ -> throw IOException("disk full") }))
+        assertEquals(legacy, dataDirToUse(legacy, target, { _, _ -> throw IOException("disk full") }, unsupportedAtomicMove))
         assertEquals(target, dataDirToUse(legacy, target, defaultCopy))
         assertEquals("book", File(target, "books/a.epub").readText())
     }
@@ -179,6 +197,102 @@ class DesktopMigrationTest {
         assertEquals(legacy, dataDirToUse(legacy, target, defaultCopy))
     }
 
+    @Test fun atomicMoveMovesTheWholeFolderWithoutCopying() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba")
+        var copies = 0
+        var moves = 0
+        assertTrue(
+            migrateLegacyData(
+                legacy,
+                target,
+                copy = { _, _ ->
+                    copies++
+                    error("copy must not run when the atomic move works")
+                },
+                atomicMove = { from, to ->
+                    moves++
+                    Files.move(from, to, StandardCopyOption.ATOMIC_MOVE)
+                },
+            ),
+        )
+        assertEquals(0, copies)
+        assertEquals(1, moves)
+        assertFalse(legacy.exists())
+        assertEquals("database", File(target, "tyba.db").readText())
+        assertEquals(listOf(legacy.absolutePath, target.absolutePath), File(target, DATA_MOVE_MARKER).readLines(Charsets.UTF_8))
+        assertFalse(migrationLockFile(target).exists())
+    }
+
+    @Test fun copyFallbackRunsWhenAtomicMoveIsUnsupported() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val target = File(root, "Tyba")
+        var moves = 0
+        var copies = 0
+        assertTrue(
+            migrateLegacyData(
+                legacy,
+                target,
+                copy = { from, to ->
+                    copies++
+                    copyTreeNoFollow(from, to)
+                },
+                atomicMove = { from, to ->
+                    moves++
+                    throw AtomicMoveNotSupportedException(from.toString(), to.toString(), "test")
+                },
+            ),
+        )
+        assertEquals(1, moves)
+        assertEquals(1, copies)
+        assertFalse(legacy.exists())
+        assertEquals("database", File(target, "tyba.db").readText())
+        assertEquals(listOf(legacy.absolutePath, target.absolutePath), File(target, DATA_MOVE_MARKER).readLines(Charsets.UTF_8))
+    }
+
+    @Test fun symlinksAreCopiedAsLinksAndBrokenLinksDoNotFail() {
+        val root = tmp()
+        val legacy = legacyWithLibrary(root)
+        val outside = File(root, "outside.txt").also { it.writeText("outside") }
+        val link = File(legacy, "link.txt").toPath()
+        val broken = File(legacy, "broken.txt").toPath()
+        try {
+            Files.createSymbolicLink(link, outside.toPath())
+            Files.createSymbolicLink(broken, File(root, "missing.txt").toPath())
+        } catch (_: IOException) {
+            return
+        } catch (_: UnsupportedOperationException) {
+            return
+        }
+        val target = File(root, "Tyba")
+        assertTrue(migrateLegacyData(legacy, target, atomicMove = unsupportedAtomicMove))
+        val movedLink = File(target, "link.txt").toPath()
+        val movedBroken = File(target, "broken.txt").toPath()
+        assertTrue(Files.isSymbolicLink(movedLink))
+        assertEquals(outside.toPath(), Files.readSymbolicLink(movedLink))
+        assertTrue(Files.isSymbolicLink(movedBroken))
+        assertEquals(File(root, "missing.txt").toPath(), Files.readSymbolicLink(movedBroken))
+        assertTrue(Files.exists(outside.toPath(), LinkOption.NOFOLLOW_LINKS))
+        assertEquals("outside", outside.readText())
+        assertFalse(legacy.exists())
+    }
+
+    @Test fun preparedDirectoryAndDatabaseFilesAreOwnerOnly() {
+        val root = tmp()
+        val data = File(root, "Tyba")
+        File(data, "x").mkdirs()
+        File(data, "tyba.db-wal").writeText("w")
+        prepareDataDir(data)
+        assertTrue(File(data, "tyba.db").exists())
+        if (!data.toPath().fileSystem.supportedFileAttributeViews().contains("posix")) return
+        fun mode(f: File) = PosixFilePermissions.toString(Files.getPosixFilePermissions(f.toPath()))
+        assertEquals("rwx------", mode(data))
+        assertEquals("rw-------", mode(File(data, "tyba.db")))
+        assertEquals("rw-------", mode(File(data, "tyba.db-wal")))
+    }
+
     @Test fun aclEntryIsOwnerOnlyAndInheritedByFilesAndFolders() {
         val owner = object : UserPrincipal {
             override fun getName() = "owner"
@@ -188,5 +302,15 @@ class DesktopMigrationTest {
         assertEquals(AclEntryType.ALLOW, entry.type())
         assertEquals(setOf(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT), entry.flags())
         assertEquals(AclEntryPermission.entries.toSet(), entry.permissions())
+    }
+
+    @Test fun linuxNeverMigrates() {
+        val root = tmp()
+        val data = legacyWithLibrary(root)
+        // why: Linux has no legacy path (the XDG data dir is unchanged), so there is nothing to move and the existing folder stays put
+        val dirs = DesktopDirs(data, File(root, "cache"), null)
+        assertEquals(data, migrateDesktopData(dirs, atomicMove = unsupportedAtomicMove))
+        assertEquals("database", File(data, "tyba.db").readText())
+        assertEquals(DesktopOs.LINUX, desktopOsOf("Linux"))
     }
 }
