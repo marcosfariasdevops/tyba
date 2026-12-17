@@ -91,7 +91,7 @@ class ArchitectureTest {
         val imports = project.files.filter { "/ui-core/" in it.path }.flatMap { f ->
             f.imports.filter { i ->
                 i.name.startsWith("$base.sharedui.") && allowed.none { p -> i.name == p || i.name.startsWith("$p.") }
-            }.map { "${f.name}: ${i.name}" }
+            }.map { "${f.name}: ${it.name}" }
         }
         assertNone("files of sharedui.core and sharedui.itemdialogs live only in ui-core, and ui-core imports no feature or shell", misplaced + imports)
     }
