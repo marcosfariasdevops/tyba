@@ -18,9 +18,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.SaveThumbnailVariantsP
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ManualDownloadsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell

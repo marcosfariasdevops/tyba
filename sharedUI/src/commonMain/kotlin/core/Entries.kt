@@ -50,7 +50,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_likes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable_reason
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_views
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

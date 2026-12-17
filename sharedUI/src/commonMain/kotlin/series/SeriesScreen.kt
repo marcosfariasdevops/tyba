@@ -161,6 +161,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguageChipSta
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberBookFilePicker
@@ -200,15 +202,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagChips
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch

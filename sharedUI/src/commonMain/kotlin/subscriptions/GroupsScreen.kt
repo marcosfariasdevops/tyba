@@ -140,7 +140,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
@@ -152,6 +155,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.reorderHandle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reorderShift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.slots
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle
@@ -231,9 +236,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_unban_a11y
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours_none
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString

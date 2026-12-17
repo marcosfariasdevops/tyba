@@ -3,21 +3,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -30,12 +27,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -64,15 +58,26 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SourceOrderSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
@@ -91,7 +96,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_install
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_key_mismatch
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_meta
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_available
@@ -113,17 +117,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_update
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_updates_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.NavRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SubPage
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrailingIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -414,11 +407,6 @@ internal fun InputRow(value: String, onValue: (String) -> Unit, label: String, a
         FilledTonalButton(onAction, Modifier.padding(top = Spacing.sm), enabled = enabled && value.isNotBlank()) { Text(action) }
     }
 }
-
-internal fun host(url: String) = url.substringAfter("://").substringBefore('/')
-
-@Composable
-internal fun origin(ext: InstalledExtension): String = if (ext.isLocal) stringResource(Res.string.ext_manual_origin) else host(ext.repoUrl)
 
 @Composable
 internal fun installedExtensionMeta(ext: InstalledExtension): String {

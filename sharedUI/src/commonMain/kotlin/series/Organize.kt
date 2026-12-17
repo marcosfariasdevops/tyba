@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CustomGroupSizeField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeOption
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSizeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSizeOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -32,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize_over_source_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 

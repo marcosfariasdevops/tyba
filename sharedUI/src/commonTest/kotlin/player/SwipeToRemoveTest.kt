@@ -12,6 +12,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwipeToRemove
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertTrue

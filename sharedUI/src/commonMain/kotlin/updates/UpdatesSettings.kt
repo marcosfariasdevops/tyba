@@ -52,7 +52,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedInteger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
@@ -61,14 +60,33 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.SourceOverview
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_hint
@@ -89,9 +107,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_often_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_cadence
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_no_cadence
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_slot
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_days
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_heavy
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_hours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_last_full
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_last_round
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_never
@@ -118,33 +134,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_stat_refused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_frequent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_occasional
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_rare
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ActionRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChoiceRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.GroupInset
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberInstalledExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberInstalledIcons
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
-
-private const val HOUR = 60L * 60 * 1000
-private const val DAY = 24 * HOUR
 
 internal val WatchTier.title: StringResource
     get() = when (this) {
@@ -152,10 +148,6 @@ internal val WatchTier.title: StringResource
         WatchTier.OCCASIONAL -> Res.string.updates_tier_occasional
         WatchTier.RARE -> Res.string.updates_tier_rare
     }
-
-internal fun count(n: Int): String = localizedInteger(n)
-
-internal fun clockTime(millis: Long): String = localizedTime(Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault()).time, TextLength.SHORT)
 
 private fun dateTime(millis: Long): String = localizedDateTime(Instant.fromEpochMilliseconds(millis), TimeZone.currentSystemDefault(), TextLength.SHORT, TextLength.SHORT)
 
@@ -360,13 +352,6 @@ private fun pace(o: SourceOverview): String = when (val l = o.limit) {
     } else {
         stringResource(Res.string.updates_pace_gap, "%.1f".format(Locale.current.platformLocale, o.autoGapMillis / 1000.0))
     }
-}
-
-@Composable
-internal fun span(millis: Long): String = if (millis >= DAY) {
-    stringResource(Res.string.updates_days, ((millis + DAY / 2) / DAY).toInt())
-} else {
-    stringResource(Res.string.updates_hours, ((millis + HOUR / 2) / HOUR).toInt().coerceAtLeast(1))
 }
 
 @Composable

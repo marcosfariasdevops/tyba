@@ -39,9 +39,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ReaderDefaultsSettings
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel

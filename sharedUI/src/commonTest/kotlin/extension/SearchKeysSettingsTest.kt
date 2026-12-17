@@ -19,13 +19,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionSearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_duplicate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_trigger
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.flow.first

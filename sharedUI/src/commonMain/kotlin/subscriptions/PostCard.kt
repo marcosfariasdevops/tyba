@@ -55,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MembersOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.membersOnlyOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb

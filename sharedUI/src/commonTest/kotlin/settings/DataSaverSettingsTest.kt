@@ -23,6 +23,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_images_thumbnails
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_low

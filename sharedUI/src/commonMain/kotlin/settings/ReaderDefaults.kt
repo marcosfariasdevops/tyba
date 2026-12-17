@@ -23,8 +23,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ChapterBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.CustomFontSetting
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.HyphenationSetting
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_size_sp

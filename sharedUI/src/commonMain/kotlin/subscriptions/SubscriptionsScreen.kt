@@ -42,14 +42,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -69,7 +66,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -78,8 +74,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.includes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.sourceLimitRetryAt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.LinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SubscriptionRow
@@ -106,14 +100,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyMenuItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowChipRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.onSecondaryClick
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
@@ -129,13 +129,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_media_links
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_source_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_badge
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_rss
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_always_archive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_always_archive_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_empty
@@ -151,14 +149,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_upload_gap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_retry
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.clockTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -510,6 +503,3 @@ private fun MediaLinkEntry(sources: InstalledSources, c: MediaLinkView, list: Bo
         }
     }
 }
-
-@Composable
-internal fun sourceLabel(source: String, extensions: List<InstalledExtension>, missing: String = source): String = sourceName(source, extensions, stringResource(Res.string.source_rss), missing, stringResource(Res.string.local_source_name))

@@ -77,7 +77,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -89,7 +88,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
@@ -98,7 +96,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.FolderSummary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SYNC_ON_OPEN_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
@@ -122,10 +119,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
@@ -142,10 +139,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
@@ -722,30 +718,6 @@ private fun PlaylistArt(s: PlaylistSummary, sources: InstalledSources, modifier:
     }
 }
 
-/** One image fills the art; from three on, the first takes two thirds and the next two stack beside it. Empty: [emptyIcon] on a plain surface. */
-@Composable
-internal fun Mosaic(thumbnails: List<String?>, emptyIcon: ImageVector, modifier: Modifier = Modifier) {
-    val p = thumbnails
-    val gap = 2.dp
-    Box(modifier) {
-        when {
-            p.isEmpty() -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-                Icon(emptyIcon, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
-            }
-
-            p.size < PREVIEW_COUNT -> MosaicTile(p[0], Modifier.fillMaxSize())
-
-            else -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                MosaicTile(p[0], Modifier.weight(2f).fillMaxHeight())
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                    MosaicTile(p[1], Modifier.weight(1f).fillMaxWidth())
-                    MosaicTile(p[2], Modifier.weight(1f).fillMaxWidth())
-                }
-            }
-        }
-    }
-}
-
 private fun playlistIcon(b: BuiltinPlaylist?): ImageVector = when (b) {
     BuiltinPlaylist.LIKED -> Icons.Default.ThumbUp
     BuiltinPlaylist.DISLIKED -> Icons.Default.ThumbDown
@@ -759,12 +731,3 @@ private fun PlaylistMosaic(s: PlaylistSummary) = Mosaic(
     playlistIcon(s.playlist.builtin),
     Modifier.fillMaxSize(),
 )
-
-@Composable
-private fun MosaicTile(thumbnail: String?, modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-    if (thumbnail != null) {
-        AsyncImage(thumbnail, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
-    } else {
-        Icon(Icons.Default.PlayArrow, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
-    }
-}

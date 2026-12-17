@@ -126,6 +126,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tab
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barInsets
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.emptyRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
@@ -144,6 +145,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle
@@ -223,9 +225,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_restore_b
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_restore_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volumes
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource

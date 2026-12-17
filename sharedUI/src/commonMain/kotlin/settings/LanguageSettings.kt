@@ -32,9 +32,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.CONTENT_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguageRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagesRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reopenLanguageSettings
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_system

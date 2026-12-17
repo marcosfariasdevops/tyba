@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.corrected
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.simulationMatrix
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res

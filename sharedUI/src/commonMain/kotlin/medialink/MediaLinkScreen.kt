@@ -127,6 +127,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.watchTime
@@ -164,13 +166,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.series.SectionsFactory
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.rememberSeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesBody
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PlaylistArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.rememberChannelBody
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable

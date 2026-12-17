@@ -44,9 +44,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_order_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_order_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_search_none
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingHint
 import org.jetbrains.compose.resources.stringResource
 
 // why: a list this short is read at a glance; a longer one gets the search field

@@ -67,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.heatCurve
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_seek_state
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.seekbar_description
@@ -163,18 +164,6 @@ private fun MomentCard(moment: CommentMoment, fraction: Float, widthPx: Int, mod
                 }
             }
         }
-    }
-}
-
-internal fun formatTime(ms: Long): String {
-    val s = (ms.coerceAtLeast(0) / 1000)
-    val h = s / 3600
-    val m = (s / 60) % 60
-    val sec = s % 60
-    return if (h > 0) {
-        "$h:${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}"
-    } else {
-        "$m:${sec.toString().padStart(2, '0')}"
     }
 }
 
