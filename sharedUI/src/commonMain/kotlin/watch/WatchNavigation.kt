@@ -20,7 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.positionAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_missing_book

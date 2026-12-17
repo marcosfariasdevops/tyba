@@ -16,9 +16,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExpandedPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

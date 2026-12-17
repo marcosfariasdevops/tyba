@@ -64,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
@@ -75,11 +76,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerSheet
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.coreUiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.devicesModule
@@ -94,12 +100,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.mediaLinkModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.mihonModule
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.playerModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueModule

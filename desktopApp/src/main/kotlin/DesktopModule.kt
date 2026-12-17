@@ -32,7 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
 import okio.Path.Companion.toOkioPath

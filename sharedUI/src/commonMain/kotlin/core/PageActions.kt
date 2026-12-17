@@ -1,7 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.reader
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 /**
- * What an app module lets the reader do with a page image (docs/reader.md), the way [io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform]
+ * What an app module lets the reader do with a page image (docs/reader.md), the way [io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform]
  * gives the player its window and screenshots. Every action is optional: a platform that cannot do one says so and the menu leaves it out.
  */
 interface PageActions {

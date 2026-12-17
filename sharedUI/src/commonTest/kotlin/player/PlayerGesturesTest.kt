@@ -2,6 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GestureSettings
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.dimAlpha
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.dragLevel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.levelToSteps
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.stepsToLevel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -65,9 +65,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.heatCurve
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_seek_state
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.seekbar_description

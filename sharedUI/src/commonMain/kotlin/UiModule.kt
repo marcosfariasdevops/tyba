@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
@@ -21,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.itemDialogsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.libraryModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.mediaLinkModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.mihonModule
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.playerModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.SmartEditorStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistsModule

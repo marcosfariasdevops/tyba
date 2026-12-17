@@ -61,8 +61,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentColor
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentColor
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_color_option
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dearrow_thumbnail_server

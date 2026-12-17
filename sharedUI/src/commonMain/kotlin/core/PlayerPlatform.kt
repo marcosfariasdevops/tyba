@@ -1,12 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
-import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReadAloud
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.PageActions
 
 /** What each app module provides to the shared player UI. One instance per process. */
 interface PlayerPlatform {

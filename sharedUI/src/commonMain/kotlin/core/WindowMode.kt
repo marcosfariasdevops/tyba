@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderOrientation
 import kotlinx.coroutines.flow.StateFlow

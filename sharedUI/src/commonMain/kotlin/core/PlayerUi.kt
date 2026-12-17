@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

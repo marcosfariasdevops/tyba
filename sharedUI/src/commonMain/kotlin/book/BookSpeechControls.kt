@@ -20,6 +20,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookReadAloudState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookSpeechSpeed
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookSpeechStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookSpeechTimer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_speech_audio_unavailable
