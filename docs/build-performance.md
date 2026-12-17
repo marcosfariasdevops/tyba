@@ -15,7 +15,7 @@ What the build does with each recommendation of Gradle's [performance guide](htt
 | `journey_config` | none: configuration time of a dry run that reuses the configuration cache, with a fixed `-PjourneyOut` | `:desktopApp:journey --dry-run` |
 | `clean_ui` | none: clean compile without the build cache | `clean`, then `:sharedUI:compileKotlinJvm` |
 
-Run it with `gh workflow run build-perf.yml --ref <branch>`, optionally `-f scenarios="ui_abi logic_abi"`. The step summary lists each scenario's mean and median, and the `build-perf` artifact holds `profile-out/` (CSV, HTML, JSON and log).
+Run it with `gh workflow run build-perf.yml --ref <branch>`, optionally `-f scenarios="ui_abi logic_abi"`. The step summary lists each scenario's mean and median, and the `build-perf` artifact holds `profile-out/` (CSV, HTML, JSON and log) and the Kotlin build reports (`build/reports/kotlin-build/`), which say per compilation whether it ran incrementally and why not.
 
 ## Measured
 
