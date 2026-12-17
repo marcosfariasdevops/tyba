@@ -176,15 +176,13 @@ class ComposePlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
             pluginManager.apply("org.jetbrains.compose")
-            // why: the UI modules (:sharedUI and the feature modules split from it, #1016) share one stability file at the root, so a class
-            // one module marks stable stays stable where another module reads it; the app modules have no shared UI types to mark
+            // why: the multiplatform UI modules share one stability file at the root, so a class one module marks stable stays stable where
+            // another module reads it; the app modules have no shared UI types to mark
+            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
             pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
                 extensions.configure<ComposeCompilerGradlePluginExtension> {
                     stabilityConfigurationFiles.add(isolated.rootProject.projectDirectory.file("config/compose/stability.conf"))
                 }
-            }
-            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
-            pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
                 extensions.configure<KotlinMultiplatformExtension> {
                     sourceSets.configureEach {
                         languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
