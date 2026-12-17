@@ -142,6 +142,8 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
     val kind: String? = null,
     // why: null = a backup from before #168 (or not known when it was made); restore keeps the local value then
     val uploadGapMillis: Long? = null,
+    /** The dominant content type of the subscription's feed items; null for a backup from before it was stored or one not walked. */
+    val family: String? = null,
     val description: String? = null,
     val tags: String? = null,
 )
@@ -454,13 +456,13 @@ internal class DecodedBackup(val backup: Backup, val tables: List<Present<*>>) {
     val repos: List<BRepo> get() = tables.firstNotNullOfOrNull { (it.value as? BTrust)?.repos }.orEmpty()
 }
 
-internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name, uploadGapMillis = uploadGapMillis, description = description, tags = tags)
+internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name, uploadGapMillis = uploadGapMillis, family = family, description = description, tags = tags)
 
 /** [local] is the same subscription on this device: what the backup lacks, or never carries (the last refresh), is kept from it. */
 internal fun BSub.toEntity(local: Subscription? = null) = Subscription(
     source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER, kind = SubscriptionKind.entries.firstOrNull { it.name == kind } ?: SubscriptionKind.CHANNEL,
     lastRefreshMillis = local?.lastRefreshMillis, lastError = local?.lastError,
-    uploadGapMillis = uploadGapMillis ?: local?.uploadGapMillis, description = description ?: local?.description, tags = tags ?: local?.tags.orEmpty(),
+    uploadGapMillis = uploadGapMillis ?: local?.uploadGapMillis, family = family ?: local?.family, description = description ?: local?.description, tags = tags ?: local?.tags.orEmpty(),
 )
 
 internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList(), excludes: List<String> = emptyList(), mediaLinks: List<Int> = emptyList()) = BGroup(
@@ -620,12 +622,26 @@ private class CappedSource(delegate: Source, private val maxBytes: Int) : Forwar
     }
 }
 
+private const val GZIP_FLAGS = 3
+private const val GZIP_FHCRC = 0x02
+private const val GZIP_FEXTRA = 0x04
+private const val GZIP_XLEN = 10
+
+// why: okio's GzipSource throws a NullPointerException, not an IOException, when it checksums an empty extra field; tyba never writes a header CRC
+private fun hasHeaderCrcOverEmptyExtra(gzip: ByteArray): Boolean {
+    if (gzip.size < GZIP_XLEN + 2) return false
+    val flags = gzip[GZIP_FLAGS].toInt()
+    val crcOverExtra = (flags and GZIP_FHCRC) != 0 && (flags and GZIP_FEXTRA) != 0
+    return crcOverExtra && gzip[GZIP_XLEN].toInt() == 0 && gzip[GZIP_XLEN + 1].toInt() == 0
+}
+
 /** Reads a backup file; an encrypted one needs its [password]. Secrets are dropped from a file that is not encrypted (ADR 0008). */
 @OptIn(ExperimentalSerializationApi::class)
 internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = backupDecodeCap): DecodedBackup {
     val encrypted = isEncryptedBackup(bytes)
     if (encrypted && password == null) throw BackupRejected("This backup is encrypted; enter its password")
     val gzip = if (encrypted) decryptBackup(bytes, checkNotNull(password)) else bytes
+    if (hasHeaderCrcOverEmptyExtra(gzip)) throw BackupRejected("Not a gzip backup file")
     val root = try {
         CappedSource(GzipSource(Buffer().write(gzip)), maxBytes).buffer().use { input ->
             json.decodeFromBufferedSource<JsonElement>(input).jsonObject

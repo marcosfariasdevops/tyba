@@ -25,6 +25,9 @@ public class ErrorLog(
 ) {
     public val current: Path get() = dir / "errors.log"
     public val previous: Path get() = dir / "errors.1.log"
+
+    /** The WireGuard tunnel's output of its current run, written by the tunnel itself; exported and deleted with the error log. */
+    public val tunnel: Path get() = dir / "wireproxy.log"
     private var lastKey: String? = null
     private var lastAt = 0L
 
@@ -50,11 +53,12 @@ public class ErrorLog(
         }
     }
 
-    public fun files(): List<Path> = listOf(current, previous).filter { fs.isFile(it) }
+    public fun files(): List<Path> = listOf(current, previous, tunnel).filter { fs.isFile(it) }
 
     public fun deleteAll() {
         fs.deleteQuietly(current)
         fs.deleteQuietly(previous)
+        fs.deleteQuietly(tunnel)
     }
 }
 

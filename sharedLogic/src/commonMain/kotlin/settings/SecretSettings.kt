@@ -7,6 +7,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SettingsDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.isSecretKey
@@ -43,11 +44,16 @@ public data class SecretState(val store: SecretStore, val unreadable: Set<String
 /** Where this device keeps its secret settings, for a screen to show. */
 public val PrefStore.secretState: Flow<SecretState> get() = secrets.state()
 
+/** The vault's store, for a screen to name it; null when this device has no vault. */
+public val PrefStore.secretStore: SecretBackend? get() = secrets.store
+
 /**
  * The settings table with secret keys ([isSecretKey]) sealed by [vault], below [Pref]: reads open, writes seal (ADR 0023).
  * A value that does not open reads as unset. Without a vault secrets stay plain, but a sealed value is never rewritten in plain text.
  */
 internal class SecretSettings(private val dao: SettingsDao, private val vault: SecretVault?) {
+    val store: SecretBackend? get() = vault?.store
+
     private val failed = MutableStateFlow(false)
 
     // why: prefRows opens every sealed row on each settings change and a store call can be slow, so an opened value is kept by its key and sealed text

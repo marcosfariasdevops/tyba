@@ -17,7 +17,7 @@
     <string name="tunnel_info_blocked_title">When a source blocks you</string>
     <string name="tunnel_info_blocked_body">After three refusals in a row from the same site, the app moves to the next server in the chosen location and tries again once.</string>
     <string name="tunnel_info_providers_title">Providers</string>
-    <string name="tunnel_info_providers_body">With Mullvad, your account number registers this device, which uses one of the account’s 5 devices until you remove it. With Windscribe, one file from its WireGuard config generator gives every server. Or import your own config files.</string>
+    <string name="tunnel_info_providers_body">With Mullvad, your account number registers this device, which uses one of the account’s 5 devices until you remove it. With Windscribe, one file from its WireGuard config generator gives every server; when a server doesn’t answer on the file’s port, the app tries Windscribe’s other ports and keeps the one that works. Or import your own config files.</string>
     <string name="tunnel_info_rotation_title">Changing servers</string>
     <string name="tunnel_info_rotation_body">You can move to another server for each new video, on a timer, or at each start. A timed change waits until no video is open, so playback is never cut.</string>
     <string name="tunnel_info_privacy_title">What stays on this device</string>

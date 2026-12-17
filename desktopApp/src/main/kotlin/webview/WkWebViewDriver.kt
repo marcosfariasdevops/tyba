@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.webview
 
 import com.sun.jna.NativeLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID

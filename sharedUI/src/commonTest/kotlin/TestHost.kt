@@ -48,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
@@ -147,11 +148,12 @@ private val fixtures = Collections.synchronizedMap(WeakHashMap<TestGraph, AppFix
 /** Shared by every ui test: the app's graph over an in-memory database, a fake player and the locals the screens read. */
 internal fun testFixture(
     db: TybaDatabase = testDatabase(),
-    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock) },
+    secretVault: SecretVault? = null,
+    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, secretVault = secretVault) },
 ): AppFixture = AppFixture(db, newGraph = newGraph).also { fixtures[it.graph] = it }
 
 /** The graph of a new [testFixture] over [db], which [fixtureOf] finds again. */
-internal fun testGraph(db: TybaDatabase = testDatabase()): TestGraph = testFixture(db).graph
+internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVault? = null): TestGraph = testFixture(db, secretVault).graph
 
 /** History's ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testHistoryViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = sectionHistoryViewModel(graph, handle)

@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
@@ -146,5 +147,12 @@ class SeriesViewModelTest : UiTest() {
         vm.uiState.first { it.subscription != null }
         vm.setNotify(NotifyMode.ALWAYS)
         assertEquals(NotifyMode.ALWAYS, vm.uiState.first { it.subscription?.notify == NotifyMode.ALWAYS }.subscription?.notify)
+    }
+
+    @Test fun readingLanguagesComeFromThePref() = runTest {
+        val graph = testGraph()
+        graph.prefs.set(KeptLanguagesPref, "en,ja")
+        val vm = viewModel(graph = graph)
+        assertEquals("en,ja", vm.keptLanguages.first { it == "en,ja" })
     }
 }

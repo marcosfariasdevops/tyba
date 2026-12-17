@@ -162,6 +162,22 @@ class TunnelProvidersTest {
         assertEquals(ProviderFailure.NO_PRESHARED_KEY, assertIs<ProviderAdd.Failed>(no).reason)
     }
 
+    @Test fun aNewWindscribeAccountForgetsThePortThatAnsweredTheOldOne() = runBlocking {
+        val lib = graph()
+        TunnelProviders(lib).addWindscribe(windscribeConfig(), client(Seen()))
+        lib.prefs.set(TunnelWindscribePortPref, 53)
+        TunnelProviders(lib).addWindscribe(windscribeConfig(), client(Seen()))
+        assertEquals(0, lib.prefs.prefValue(TunnelWindscribePortPref))
+    }
+
+    @Test fun removingTheAccountForgetsThePortThatAnswered() = runBlocking {
+        val lib = graph()
+        TunnelProviders(lib).addWindscribe(windscribeConfig(), client(Seen()))
+        lib.prefs.set(TunnelWindscribePortPref, 53)
+        TunnelProviders(lib).remove(client(Seen()))
+        assertEquals(0, lib.prefs.prefValue(TunnelWindscribePortPref))
+    }
+
     @Test fun removeWithoutFilesTurnsTunnelOff() = runBlocking {
         val lib = graph()
         val seen = Seen()
@@ -250,7 +266,7 @@ class TunnelProvidersTest {
     @Test fun deviceOnly() {
         listOf(
             TunnelSourcePref, TunnelProviderPref, TunnelRelaysPref, TunnelFilterPref, TunnelFreeOnlyPref,
-            TunnelProviderCurrentPref, TunnelRotateVideoPref, TunnelRotateMinutesPref, TunnelRotateStartPref,
+            TunnelProviderCurrentPref, TunnelRotateVideoPref, TunnelRotateMinutesPref, TunnelRotateStartPref, TunnelWindscribePortPref,
         ).forEach { assertNull(backupSectionOf(it.key), it.key) }
     }
 }

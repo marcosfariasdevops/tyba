@@ -75,8 +75,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelWindscribePortPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.countries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.firstPort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.looksLikeWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.matching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.normalizeMullvadAccount
@@ -161,6 +163,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_rem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove_mullvad_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_servers
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_servers_port
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_windscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_qr_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_remove
@@ -189,6 +192,13 @@ internal fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
     val proxyUser = rememberPref(model.prefs, ProxyUserPref).value
     val proxyPassword = rememberPref(model.prefs, ProxyPasswordPref).value
     val proxy = proxyAddress?.copy(user = proxyUser, password = proxyPassword)
+    val unreadable = rememberSecretState(model.prefs).unreadable
+    val proxySignInLost = ProxyUserPref.key in unreadable || ProxyPasswordPref.key in unreadable
+    val proxyWarning: (@Composable () -> Unit)? = if (proxySignInLost) {
+        { SavedSignInWarning() }
+    } else {
+        null
+    }
     val doh = rememberPref(model.prefs, DohPref).value
     val networkPrefs = model.networkPreferences
     val dohUrl = rememberPref(model.prefs, DohUrlPref).value
@@ -200,6 +210,7 @@ internal fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
         proxy?.let(::proxyLabel) ?: stringResource(Res.string.net_off),
         Modifier.testTag("proxy-row"),
         onClick = { editProxy = true },
+        supporting = proxyWarning,
     )
     val services = DohService.entries.map { it to (it.brand ?: stringResource(if (it == DohService.OFF) Res.string.net_doh_off else Res.string.net_doh_custom)) }
     ChoiceRow(Setting.netDoh, services, doh.service) { pick ->
@@ -247,6 +258,13 @@ internal fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
 internal fun WireGuardRows(model: SettingsModel) {
     val scope = rememberCoroutineScope()
     val proxySet = rememberPref(model.prefs, ProxyPref).value != null
+    val unreadable = rememberSecretState(model.prefs).unreadable
+    val tunnelSignInLost = TunnelServersPref.key in unreadable || TunnelProviderPref.key in unreadable
+    val tunnelWarning: (@Composable () -> Unit)? = if (tunnelSignInLost) {
+        { SavedSignInWarning() }
+    } else {
+        null
+    }
     val servers = rememberPref(model.prefs, TunnelServersPref).value
     val current = rememberPref(model.prefs, TunnelCurrentPref).value
     val on = rememberPref(model.prefs, TunnelOnPref).value
@@ -255,6 +273,7 @@ internal fun WireGuardRows(model: SettingsModel) {
     val relays = rememberPref(model.prefs, TunnelRelaysPref).value
     val filter = rememberPref(model.prefs, TunnelFilterPref).value
     val freeOnly = rememberPref(model.prefs, TunnelFreeOnlyPref).value
+    val windscribePort = rememberPref(model.prefs, TunnelWindscribePortPref).value
     val state = model.tunnelState.collectAsStateWithLifecycle().value
     // why: a failed import stays on screen until the next one, so the user can read why the file was refused
     var invalid by remember { mutableStateOf<List<Pair<String, ConfigProblem>>>(emptyList()) }
@@ -306,7 +325,7 @@ internal fun WireGuardRows(model: SettingsModel) {
 
     SectionHeader(stringResource(Res.string.net_wireguard_tunnel), WireGuardHeaderInset, help = stringResource(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
     SettingsGroup {
-        Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, model.prefs, enabled = !unavailable && usable) }
+        Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, model.prefs, enabled = !unavailable && usable, supporting = tunnelWarning) }
         if (unavailable) SettingNote(stringResource(Res.string.net_tunnel_unavailable))
         val status = when (state) {
             is TunnelState.Connecting -> stringResource(Res.string.net_tunnel_connecting, state.server) to false
@@ -354,7 +373,12 @@ internal fun WireGuardRows(model: SettingsModel) {
                 is MullvadAccount -> stringResource(Res.string.net_tunnel_provider_mullvad, account.deviceName)
                 else -> stringResource(Res.string.net_tunnel_provider_windscribe)
             }
-            SettingRow(Setting.netTunnelProvider, stringResource(Res.string.net_tunnel_provider_servers, relays.servers.size), title = title) {
+            // why: the port that answered can differ from the generated config's (#1177), so the row says which one the tunnel uses
+            val subtitle = when (account) {
+                is WindscribeAccount -> stringResource(Res.string.net_tunnel_provider_servers_port, relays.servers.size, account.firstPort(windscribePort))
+                else -> stringResource(Res.string.net_tunnel_provider_servers, relays.servers.size)
+            }
+            SettingRow(Setting.netTunnelProvider, subtitle, title = title) {
                 IconAction(Icons.Default.Delete, stringResource(Res.string.net_tunnel_provider_remove), { confirmRemove = true }, Modifier.testTag("tunnel-provider-remove"))
             }
             if (removeFailed) SettingNote(stringResource(Res.string.net_tunnel_provider_remove_failed), MaterialTheme.colorScheme.error)
