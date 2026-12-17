@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ButtonDefaults
@@ -32,16 +32,19 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_all_description
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_automatic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_automatic_as
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_automatic_description
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_comics
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_dynamic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_videos
@@ -52,7 +55,7 @@ import org.jetbrains.compose.resources.stringResource
  * The Feed's most prominent control (docs/ui.md): one connected button group above the chips, its buttons a radio group. On a compact width only
  * the selected button keeps its label, each icon still carrying its kind's name as its description; from medium every button shows icon and label.
  * The Automatic button names what it resolved to ("Automatic · Comics", [resolved]) in its label, description and tooltip, and plain "Automatic"
- * while that is Dynamic. The caller hides it while [kinds] is empty.
+ * while that is All. The caller hides it while [kinds] is empty.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -66,6 +69,11 @@ internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, resolved: F
         kinds.forEachIndexed { i, k ->
             val on = k == kind
             val label = if (k == FeedKind.AUTOMATIC && resolved.types.isNotEmpty()) stringResource(Res.string.feed_kind_automatic_as, stringResource(resolved.label)) else stringResource(k.label)
+            val description = when (k) {
+                FeedKind.AUTOMATIC -> stringResource(Res.string.feed_kind_automatic_description)
+                FeedKind.DYNAMIC -> stringResource(Res.string.feed_kind_all_description)
+                else -> null
+            }
             // why: on a compact width the labelled button takes the width its label needs and the icon-only ones share the rest, so the label
             // is never cut; from medium every button shares the width alike
             val width = if (compact && on) Modifier else Modifier.weight(1f)
@@ -82,6 +90,7 @@ internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, resolved: F
                             role = Role.RadioButton
                             selected = on
                             contentDescription = label
+                            if (description != null) stateDescription = description
                             onClick {
                                 onPick(k)
                                 true
@@ -108,8 +117,8 @@ internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, resolved: F
 
 private val FeedKind.icon: ImageVector
     get() = when (this) {
-        FeedKind.AUTOMATIC -> Icons.Outlined.AutoAwesome
-        FeedKind.DYNAMIC -> Icons.Outlined.Dashboard
+        FeedKind.AUTOMATIC -> Icons.Outlined.Autorenew
+        FeedKind.DYNAMIC -> Icons.Outlined.GridView
         FeedKind.VIDEOS -> Icons.Outlined.VideoLibrary
         FeedKind.COMICS -> Icons.AutoMirrored.Outlined.MenuBook
         FeedKind.MUSIC -> Icons.Outlined.LibraryMusic
@@ -118,7 +127,7 @@ private val FeedKind.icon: ImageVector
 private val FeedKind.label: StringResource
     get() = when (this) {
         FeedKind.AUTOMATIC -> Res.string.feed_kind_automatic
-        FeedKind.DYNAMIC -> Res.string.feed_kind_dynamic
+        FeedKind.DYNAMIC -> Res.string.feed_kind_all
         FeedKind.VIDEOS -> Res.string.feed_kind_videos
         FeedKind.COMICS -> Res.string.feed_kind_comics
         FeedKind.MUSIC -> Res.string.feed_kind_music
