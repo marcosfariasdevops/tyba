@@ -1,0 +1,7 @@
+# ui-core
+
+Rules for work on the shared UI core; the root `AGENTS.md` still applies.
+
+- Holds the sharedUI packages `core` and `itemdialogs` (shared components, theme, use cases, navigation state and routes, item dialogs), the `strings_core_*.xml` Compose resources and the flag drawables, with resource class `CoreRes` in `io.gitlab.marcosfariasdev.tyba.uicore.resources`.
+- Depends only on `sharedLogic`; never on a feature module or the app shell. `ArchitectureTest` holds that files of `sharedui.core` and `sharedui.itemdialogs` live only here, and that files here import no `sharedui` package other than `core` and `itemdialogs`.
+- Builds for the JVM and Android: no platform APIs outside `androidMain` and `jvmMain`. Packages stay `io.gitlab.marcosfariasdev.tyba.sharedui.core` and `io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs`, laid out under `src/<sourceSet>/kotlin/core/` and `.../itemdialogs/`; declarations are public because `sharedUI` and feature modules use them.

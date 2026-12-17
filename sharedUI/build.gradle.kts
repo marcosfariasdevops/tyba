@@ -1,4 +1,5 @@
 import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
+import org.gradle.api.attributes.Usage
 
 plugins {
     id("tyba.kmp.library")
@@ -7,6 +8,16 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.aboutlibraries)
 }
+
+// why: sharedUI's Android host test also reads ui-core's strings; its consumable configuration exposes ui-core's asset copy without reaching into that module's tasks
+val uiCoreComposeResourcesForHostTests = configurations.create("uiCoreComposeResourcesForHostTests") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, "tyba-compose-resources"))
+    }
+}
+dependencies { add(uiCoreComposeResourcesForHostTests.name, projects.uiCore) }
 
 kotlin {
     // why: Robolectric reads the merged manifest (ui-test-manifest's ComponentActivity, which runComposeUiTest launches), resources and assets
@@ -99,6 +110,8 @@ kotlin {
 kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
     // why: the plugin registers the copy task (an internal class) once the Android variant exists, so it is matched lazily by name; the device test has a copy of its own
     resources.srcDir(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
+    // why: ui-core's strings live in the same layout; its resolvable configuration carries the asset copy and its build dependency across projects
+    resources.srcDir(uiCoreComposeResourcesForHostTests.incoming.files)
 }
 
 // why: testDatabase() (:testing) opens an in-memory Room without a Context and the bundled SQLite of the host, which only the JVM variants
