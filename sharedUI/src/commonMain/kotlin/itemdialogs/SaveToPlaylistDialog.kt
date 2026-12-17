@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
+package io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -53,8 +53,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dialogFits
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_count

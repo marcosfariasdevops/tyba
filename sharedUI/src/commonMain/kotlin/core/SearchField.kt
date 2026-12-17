@@ -13,8 +13,6 @@ import androidx.compose.ui.input.key.type
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.parseSearchKey
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowsePlace
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.searchedKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 

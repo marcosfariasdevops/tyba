@@ -1,6 +1,5 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,10 +34,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ChannelFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_all_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_added
