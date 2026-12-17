@@ -18,8 +18,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref

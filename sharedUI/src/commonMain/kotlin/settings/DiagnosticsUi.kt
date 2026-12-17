@@ -43,7 +43,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.currentSession
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports

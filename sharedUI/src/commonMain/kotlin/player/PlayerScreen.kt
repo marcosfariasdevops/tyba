@@ -178,7 +178,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.nowPlayingEntryLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
@@ -240,9 +245,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryLabelOrSourceName
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow

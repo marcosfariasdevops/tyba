@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SourceOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.EXTENSIONS_WAIT
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -32,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph

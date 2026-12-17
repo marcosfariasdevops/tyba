@@ -1,14 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
@@ -54,15 +53,6 @@ internal fun rememberSettingTexts(): List<SettingText> {
         }
     }.value
 }
-
-/** The row a picked search result brings into view and flashes (the one written from [target]), or the [section] whose header a link lands on. */
-@Stable
-internal class SettingFocus {
-    var target by mutableStateOf<Setting?>(null)
-    var section by mutableStateOf<SettingsSection?>(null)
-}
-
-internal val LocalSettingFocus = staticCompositionLocalOf { SettingFocus() }
 
 /** The results of [query] as rows; [onPick] gets the one tapped. */
 @Composable

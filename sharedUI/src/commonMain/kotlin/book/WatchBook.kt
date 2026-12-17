@@ -36,7 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

@@ -26,7 +26,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPre
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_title

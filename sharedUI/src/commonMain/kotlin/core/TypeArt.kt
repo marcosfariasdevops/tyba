@@ -48,7 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_kind_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_reference
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import org.jetbrains.compose.resources.stringResource
 
 private val WaveHeights = listOf(0.35f, 0.7f, 0.5f, 0.95f, 0.6f, 0.8f, 0.4f, 0.65f, 1f, 0.55f, 0.75f, 0.45f, 0.6f, 0.3f)

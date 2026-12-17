@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.gestures
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim

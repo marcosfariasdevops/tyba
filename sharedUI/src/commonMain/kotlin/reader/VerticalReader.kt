@@ -45,18 +45,13 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageGap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
 import org.jetbrains.compose.resources.stringResource
 
 /** The widest the vertical column grows on a wide window: a readable strip, centred (docs/reader.md). */
 internal val ReadableColumn = 720.dp
-
-internal val PageGap.dp: Dp get() = when (this) {
-    PageGap.NONE -> 0.dp
-    PageGap.SMALL -> 8.dp
-    PageGap.LARGE -> 24.dp
-}
 
 /** The vertical mode's own zoom: the column is scaled from its top centre and panned sideways; the list keeps scrolling (see the spike). */
 @Stable

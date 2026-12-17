@@ -32,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_sfw
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_sfw_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_turn_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_turn_on
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import org.jetbrains.compose.resources.stringResource
 
 /** The age limit and SFW mode as every drawn item applies them (docs/library.md); [App] provides the live one, the default shows everything. */

@@ -41,8 +41,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_no_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_manage_groups
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categoryLabelOrSourceName
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import org.jetbrains.compose.resources.stringResource
 
 /** Which filter chip the user inspected (long-press, right-click, or custom a11y action). */

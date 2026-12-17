@@ -32,14 +32,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
@@ -57,11 +60,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_review
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_no_domains
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ActionRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

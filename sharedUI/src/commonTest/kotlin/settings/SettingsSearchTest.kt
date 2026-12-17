@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_kept
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_other

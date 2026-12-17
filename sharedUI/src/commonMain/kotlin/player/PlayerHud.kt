@@ -132,6 +132,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaHighContrast
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.corrected
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates

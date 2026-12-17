@@ -15,7 +15,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GesturesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryKeepRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesRow

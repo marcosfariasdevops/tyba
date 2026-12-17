@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorDetailsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
@@ -43,7 +44,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_notices_collapse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_notices_expand
@@ -55,7 +55,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_need_setup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_details
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.error_try_again
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 

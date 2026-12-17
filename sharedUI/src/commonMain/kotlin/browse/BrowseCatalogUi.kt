@@ -109,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
@@ -118,7 +119,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenSourced
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_collapse
@@ -151,8 +151,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_sfw
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource

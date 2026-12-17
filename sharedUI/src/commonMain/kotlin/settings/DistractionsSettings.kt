@@ -8,12 +8,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_erotica
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_pornographic
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_safe
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_suggestive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_style_blur
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_style_hide
 import org.jetbrains.compose.resources.stringResource
@@ -42,13 +45,6 @@ internal fun RatingSection(model: SettingsModel, shown: SettingsSection?) = Sect
             ChoiceRow(Setting.sfwStyle, model.prefs, listOf(SfwStyle.BLUR to stringResource(Res.string.sfw_style_blur), SfwStyle.HIDE to stringResource(Res.string.sfw_style_hide)))
         }
     }
-}
-
-internal val ContentRating.label get() = when (this) {
-    ContentRating.SAFE -> Res.string.rating_safe
-    ContentRating.SUGGESTIVE -> Res.string.rating_suggestive
-    ContentRating.EROTICA -> Res.string.rating_erotica
-    ContentRating.PORNOGRAPHIC -> Res.string.rating_pornographic
 }
 
 @Composable

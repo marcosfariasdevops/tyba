@@ -60,11 +60,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.waitingFor
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.QrCode
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
@@ -124,9 +127,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_participant
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_wrong_host
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.clockTime
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource

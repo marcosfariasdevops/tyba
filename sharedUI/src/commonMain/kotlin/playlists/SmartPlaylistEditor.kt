@@ -56,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -83,7 +84,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_title_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_title_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_types
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_types_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource

@@ -131,7 +131,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoticesHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscriptionsRoute
@@ -143,6 +145,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.isRail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
@@ -167,7 +170,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockScreen
@@ -200,9 +202,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TunnelInfoScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavMotion

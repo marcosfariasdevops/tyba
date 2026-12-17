@@ -7,6 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookCustomFontPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom_active
@@ -15,10 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_custom_missin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_import
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_import_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font_remove
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ActionRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import org.jetbrains.compose.resources.stringResource
 
 /** Settings > Reading > Books: import a .ttf or .otf font, or remove the imported one (the default for every book). */

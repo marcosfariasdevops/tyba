@@ -36,8 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom_value
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
 import org.jetbrains.compose.resources.stringResource
 
 // why: ADR 0019, presets cover the usual season and volume lengths; Custom keeps any size from 5 to 100

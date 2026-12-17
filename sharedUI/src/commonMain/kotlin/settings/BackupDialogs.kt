@@ -26,9 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoRestore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
@@ -82,38 +81,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_repo_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_repo_same
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_repos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_extensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_extensions_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_history
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_history_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_network
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_network_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_personalization
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_personalization_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_playlists
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_playlists_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_secrets
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_secrets_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_settings_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_titles
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_titles_hint
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
-
-internal val BackupSection.label: StringResource get() = when (this) {
-    BackupSection.TITLES -> Res.string.data_section_titles
-    BackupSection.HISTORY -> Res.string.data_section_history
-    BackupSection.PLAYLISTS -> Res.string.data_section_playlists
-    BackupSection.EXTENSIONS -> Res.string.data_section_extensions
-    BackupSection.SETTINGS -> Res.string.data_section_settings
-    BackupSection.PERSONALIZATION -> Res.string.data_section_personalization
-    BackupSection.NETWORK -> Res.string.data_section_network
-    BackupSection.SECRETS -> Res.string.data_section_secrets
-}
 
 private val BackupSection.hint: StringResource get() = when (this) {
     BackupSection.TITLES -> Res.string.data_section_titles_hint

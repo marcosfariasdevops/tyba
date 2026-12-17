@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_body
@@ -53,7 +54,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_row_device
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_this_device
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_unknown_device
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 

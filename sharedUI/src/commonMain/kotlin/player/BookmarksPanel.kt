@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkNoteDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarkRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_here
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit

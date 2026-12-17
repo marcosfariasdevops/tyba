@@ -12,8 +12,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import kotlinx.coroutines.flow.MutableSharedFlow
