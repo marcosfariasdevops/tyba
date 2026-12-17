@@ -59,6 +59,19 @@ jobs:
             --gradle-user-home "${GRADLE_USER_HOME:-$HOME/.gradle}" \
             --output-dir profile-out \
             "${selected[@]}"
+      # why: gradle-profiler swaps its init script per scenario, which itself invalidates the configuration cache, so the journey's reuse
+      # across two journey requests (what journey.sh writes per run, #1243) is checked with plain Gradle runs
+      - name: journey configuration cache
+        if: ${{ inputs.scenarios == 'all' || contains(inputs.scenarios, 'journey') }}
+        shell: bash
+        run: |
+          mkdir -p build/verify
+          printf 'file=a.journey\nout=build/verify/cc-a\njfr=false\n' > build/verify/journey-request.properties
+          ./gradlew :desktopApp:journey --dry-run --console=plain | tee "$RUNNER_TEMP/cc-a.log"
+          printf 'file=b.journey\nout=build/verify/cc-b\njfr=true\n' > build/verify/journey-request.properties
+          ./gradlew :desktopApp:journey --dry-run --console=plain | tee "$RUNNER_TEMP/cc-b.log"
+          if grep -q "Reusing configuration cache" "$RUNNER_TEMP/cc-b.log"; then state=yes; else state=no; fi
+          echo "Journey configuration cache reused across two journey requests: $state" >> "$GITHUB_STEP_SUMMARY"
       - name: summary
         if: ${{ always() }}
         shell: bash
