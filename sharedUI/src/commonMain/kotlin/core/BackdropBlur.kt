@@ -3,10 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import coil3.Bitmap
 import coil3.size.Size
 import coil3.transform.Transformation
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.bitmapHeight
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.bitmapOf
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.bitmapPixels
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.bitmapWidth
 
 /** Box blur passes per axis; three approach a Gaussian. */
 private const val PASSES = 3

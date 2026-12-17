@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -28,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents

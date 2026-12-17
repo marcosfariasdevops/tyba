@@ -14,9 +14,6 @@ import org.jetbrains.compose.resources.stringResource
 /** One paired device in the tray menu: [line] reads "name · state"; [id] opens that device's page. */
 class TrayDevice(val id: String, val line: String)
 
-/** What the tray asks the window to show: Settings › Devices, on [deviceId]'s page when set, with the pair dialog open for [pair]. */
-data class DevicesRequest(val deviceId: String? = null, val pair: Boolean = false)
-
 /** The tray's Devices section: the paired [devices] and whether sync is [paused] on this device. */
 class TrayDevices(val devices: List<TrayDevice>, val paused: Boolean)
 

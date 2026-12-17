@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf

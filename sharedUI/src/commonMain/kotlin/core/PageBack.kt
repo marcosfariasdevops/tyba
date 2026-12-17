@@ -18,7 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The back arrow of a page inside the Extensions category, with [title] beside it for a list page. [barTitle] is what the app bar says instead on one pane, where it also takes the arrow ([InnerPage]).
+ * The back arrow of a sub-page, with [title] beside it for a list page. [barTitle] is what the app bar says instead on one pane, where it also takes the arrow ([InnerPage]).
  */
 @Composable
 internal fun PageBack(onBack: () -> Unit, title: String? = null, barTitle: String? = title) {

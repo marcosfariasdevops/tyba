@@ -23,6 +23,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StillFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.UnsupportedImageFormat
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.bitmapHeight
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.bitmapPixels
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.bitmapWidth
 
 /** The request for one page: the chapter's [headers] go with it (docs/reader.md), and the data saver lets it through like a video. [attempt] makes a retry a new request. */
 internal fun pageRequest(context: PlatformContext, page: PageImage, headers: Map<String, String>, attempt: Int = 0): ImageRequest = ImageRequest.Builder(context)
@@ -125,16 +128,6 @@ private class RegionOf(private val region: PageRegion, private val onScan: (Page
 
 /** A copy of the part of [bitmap] from [left] and [top] (inclusive) to [right] and [bottom] (exclusive), so the full image can be freed. */
 internal expect fun cropRect(bitmap: Bitmap, left: Int, top: Int, right: Int, bottom: Int): Bitmap
-
-internal expect fun bitmapWidth(bitmap: Bitmap): Int
-
-internal expect fun bitmapHeight(bitmap: Bitmap): Int
-
-/** A new [width] x [height] bitmap of the ARGB pixels [argb], row by row. */
-internal expect fun bitmapOf(width: Int, height: Int, argb: IntArray): Bitmap
-
-/** Reads the ARGB pixel at x, y of [bitmap]; slow per pixel, so the border scan samples. */
-internal expect fun bitmapPixels(bitmap: Bitmap): (x: Int, y: Int) -> Int
 
 /** [bitmap] as PNG bytes, for saving, sharing and copying a page. */
 internal expect fun encodePng(bitmap: Bitmap): ByteArray

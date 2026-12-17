@@ -114,7 +114,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.nearest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.snackbarLift
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.spot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SeekBar

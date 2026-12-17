@@ -6,21 +6,13 @@ import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import kotlinx.serialization.PolymorphicSerializer
 import kotlin.reflect.KClass
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PushedRoutesTest : UiTest() {
-    // why: the marker is not sealed (each route lives in its feature package), so the registry test below compares the registry with this list
+    // why: the marker is not sealed (the routes live in PushedRoutes.kt), so the registry test below compares the registry with this list
     private fun samples(): List<PushedRoute> = listOf(
         ChannelRoute("s", "c"),
         SeriesRoute("s", "id"),

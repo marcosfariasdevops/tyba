@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderBeside
@@ -61,8 +62,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistHeader
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
@@ -85,24 +86,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_synced
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-
-@Serializable
-internal data class RemotePlaylistRoute(
-    val source: String,
-    val playlistId: String,
-    val title: String,
-    val thumbnail: String? = null,
-    val itemCount: Long = -1L,
-    val creatorId: String? = null,
-    val creatorName: String? = null,
-    val creatorAvatar: String? = null,
-) : PushedRoute
 
 /** What a source playlist's page asks of its ViewModel; each is one of [RemotePlaylistViewModel]'s functions, and [menu] is its items' menu. */
 private class RemotePlaylistEvents(

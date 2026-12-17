@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.parameter.ParametersDefinition

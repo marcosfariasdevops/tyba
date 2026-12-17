@@ -104,10 +104,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MemberIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ReorderableItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -172,13 +172,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.rememberChannelBody
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-
-/** A media link's page (ADR 0006). */
-@Serializable
-internal data class MediaLinkRoute(val id: Long, val name: String? = null) : PushedRoute
 
 /** What the media link page asks of its ViewModel; each is one of [MediaLinkViewModel]'s functions or values. */
 internal class MediaLinkEvents(

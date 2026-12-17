@@ -45,7 +45,6 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PageGap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
 import org.jetbrains.compose.resources.stringResource
