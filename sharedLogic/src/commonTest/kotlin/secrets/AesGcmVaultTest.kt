@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 
 class AesGcmVaultTest {
     private val key = ByteArray(32) { it.toByte() }
-    private val vault = AesGcmVault { key }
+    private val vault = AesGcmVault(SecretStore.SYSTEM_KEYRING) { key }
     private val aad = "device.net.proxy.password".encodeToByteArray()
     private val plain = "hunter2".encodeToByteArray()
 
@@ -30,7 +30,11 @@ class AesGcmVaultTest {
 
     @Test fun anotherKeyDoesNotOpen() = runTest {
         val sealed = vault.seal(plain, aad)
-        assertFailsWith<SecretVaultException> { AesGcmVault { ByteArray(32) }.open(sealed, aad) }
+        assertFailsWith<SecretVaultException> { AesGcmVault(SecretStore.SYSTEM_KEYRING) { ByteArray(32) }.open(sealed, aad) }
+    }
+
+    @Test fun reportsItsStore() {
+        assertEquals(SecretStore.SYSTEM_KEYRING, vault.store)
     }
 
     @Test fun aChangedOrShortValueDoesNotOpen() = runTest {
@@ -40,6 +44,6 @@ class AesGcmVaultTest {
     }
 
     @Test fun aKeyThatIsNotAes256IsRefused() = runTest {
-        assertFailsWith<SecretVaultException> { AesGcmVault { ByteArray(16) }.seal(plain, aad) }
+        assertFailsWith<SecretVaultException> { AesGcmVault(SecretStore.SYSTEM_KEYRING) { ByteArray(16) }.seal(plain, aad) }
     }
 }

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.secrets
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -41,6 +42,10 @@ private fun counting(): (Int) -> ByteArray {
 class KeychainVaultTest {
     private val aad = "device.net.proxy.password".encodeToByteArray()
     private val plain = "hunter2".encodeToByteArray()
+
+    @Test fun reportsTheKeychain() {
+        assertEquals(SecretStore.KEYCHAIN, keychainVault(InMemoryKeychain()).store)
+    }
 
     @Test fun firstUseAddsA32ByteKeyAndSealsUnderIt() = runTest {
         val keychain = InMemoryKeychain()

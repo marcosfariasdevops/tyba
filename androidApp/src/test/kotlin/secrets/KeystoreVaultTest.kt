@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.secrets
 
 import android.app.Application
 import android.security.keystore.KeyPermanentlyInvalidatedException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -32,6 +33,10 @@ class KeystoreVaultTest {
     private val vault = KeystoreVault(keys) { if (keys.invalidated) invalidatedCipher() else Cipher.getInstance("AES/GCM/NoPadding") }
     private val aad = "device.net.proxy.password".encodeToByteArray()
     private val plain = "hunter2".encodeToByteArray()
+
+    @Test fun reportsAndroidKeystore() {
+        assertEquals(SecretStore.ANDROID_KEYSTORE, vault.store)
+    }
 
     @Test fun aSealedValueOpensUnderItsOwnKeyOnly() = runBlocking {
         val sealed = vault.seal(plain, aad)

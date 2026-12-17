@@ -7,7 +7,7 @@ import kotlinx.coroutines.sync.withLock
  * A [SecretVault] that keeps what it seals in memory and does no cryptography: the sealed bytes are only a handle.
  * [loseKey] stands for a reset keyring or data restored on another device, [available] for a store that cannot be reached.
  */
-public class FakeSecretVault : SecretVault {
+public class FakeSecretVault(override val store: SecretStore = SecretStore.SYSTEM_KEYRING) : SecretVault {
     private val lock = Mutex()
     private val values = mutableMapOf<Int, Pair<ByteArray, ByteArray>>()
     private var generation = 0

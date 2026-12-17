@@ -34,6 +34,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore as VaultStore
 
 class SecretSettingsTest {
     private val extensionSecret = extensionSecretPref(SAMPLE_ID, "password")
@@ -51,10 +52,18 @@ class SecretSettingsTest {
 
     @Test fun withoutAVaultSecretsStayPlainAndTheStateSaysSo() = runTest {
         val lib = testGraph()
+        assertNull(lib.prefs.secretStore)
         lib.prefs.set(ProxyPasswordPref, "hunter2")
         assertEquals("hunter2", lib.raw(ProxyPasswordPref.key))
         assertEquals("hunter2", lib.prefs.prefValue(ProxyPasswordPref))
         assertEquals(SecretState(SecretStore.PLAIN), lib.prefs.secretState.first())
+    }
+
+    @Test fun withAVaultTheDeviceNamesItsStore() = runTest {
+        val lib = testGraph(secretVault = FakeSecretVault(VaultStore.KEYCHAIN))
+        assertEquals(VaultStore.KEYCHAIN, lib.prefs.secretStore)
+        val next = testGraph(secretVault = FakeSecretVault())
+        assertEquals(VaultStore.SYSTEM_KEYRING, next.prefs.secretStore)
     }
 
     @Test fun withAVaultEverySecretIsSealedAndReadsBack() = runTest {

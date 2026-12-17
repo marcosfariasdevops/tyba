@@ -1,0 +1,148 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
+
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SAMPLE_ID
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_group_extensions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_group_network
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_group_other
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_group_trackers
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_no_store
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_sign_in_unreadable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_store_keychain
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_store_system_keyring
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_store_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_store_unavailable_unknown
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_stored_in
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_unreadable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_warning
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+
+@OptIn(ExperimentalTestApi::class)
+class SecretsSettingsTest : UiTest() {
+    private fun str(r: StringResource) = runBlocking { getString(r) }
+
+    private fun str(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.privacy(graph: io.gitlab.marcosfariasdev.tyba.testing.TestGraph) = setContent {
+        TestHost(graph, shell = testShell(expanded = true)) {
+            SettingsScreen(SettingsSection.APP_LOCK, {}, null, lock = null, onJoinWatch = {}, settingsViewModel = remember { testSettingsViewModel(graph) })
+        }
+    }
+
+    @Test fun withoutAVaultTheRowWarnsThatSecretsArePlainText() = runComposeUiTest {
+        privacy(testGraph())
+        onNodeWithText(str(Res.string.secrets_no_store), substring = true).performScrollTo().assertExists()
+        onNodeWithContentDescription(str(Res.string.secrets_warning), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun withAVaultTheRowNamesItsStore() = runComposeUiTest {
+        privacy(testGraph(secretVault = FakeSecretVault(SecretStore.KEYCHAIN)))
+        val expected = str(Res.string.secrets_stored_in, str(Res.string.secrets_store_keychain))
+        waitUntil { onAllNodesWithText(expected, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(expected, substring = true).assertExists()
+    }
+
+    @Test fun aFailedStoreWarnsAndNamesTheStore() = runComposeUiTest {
+        val vault = FakeSecretVault(SecretStore.SYSTEM_KEYRING).apply { available = false }
+        val graph = testGraph(secretVault = vault)
+        runBlocking { runCatching { graph.prefs.set(ProxyPasswordPref, "hunter2") } }
+        privacy(graph)
+        val expected = str(Res.string.secrets_store_unavailable, str(Res.string.secrets_store_system_keyring))
+        waitUntil { onAllNodesWithText(expected, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(expected, substring = true).assertExists()
+        onNodeWithContentDescription(str(Res.string.secrets_warning), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun sealedRowsWithoutAVaultWarnThatTheStoreIsNotAvailable() = runComposeUiTest {
+        val db = testDatabase()
+        runBlocking { testGraph(db = db, secretVault = FakeSecretVault()).prefs.set(ProxyPasswordPref, "hunter2") }
+        privacy(testGraph(db = db))
+        waitUntil { onAllNodesWithText(str(Res.string.secrets_store_unavailable_unknown), substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(str(Res.string.secrets_store_unavailable_unknown), substring = true).assertExists()
+        onNodeWithContentDescription(str(Res.string.secrets_warning), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun unreadableSignInsAreListedByWhereTheyAreEntered() = runComposeUiTest {
+        val vault = FakeSecretVault()
+        val graph = testGraph(secretVault = vault)
+        runBlocking {
+            graph.prefs.set(ProxyPasswordPref, "hunter2")
+            graph.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("t", null, 9, "Ann", "id"))
+            graph.prefs.set(extensionSecretPref(SAMPLE_ID, "password"), "s3cret")
+            graph.prefs.set(IdentityPref, "identity")
+            vault.loseKey()
+        }
+        privacy(graph)
+        val groups = listOf(
+            str(Res.string.secrets_group_network),
+            str(Res.string.secrets_group_trackers),
+            str(Res.string.secrets_group_extensions),
+            str(Res.string.secrets_group_other),
+        )
+        val expected = str(Res.string.secrets_unreadable, groups.joinToString(", "))
+        waitUntil { onAllNodesWithText(expected, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(expected, substring = true).performScrollTo().assertExists()
+    }
+
+    @Test fun aLostProxySignInIsMarkedOnTheProxyRow() = runComposeUiTest {
+        val vault = FakeSecretVault()
+        val graph = testGraph(secretVault = vault)
+        runBlocking {
+            graph.prefs.set(ProxyPasswordPref, "hunter2")
+            vault.loseKey()
+        }
+        setContent {
+            TestHost(graph, shell = testShell(expanded = true)) {
+                SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}, settingsViewModel = remember { testSettingsViewModel(graph) })
+            }
+        }
+        val warning = str(Res.string.secrets_sign_in_unreadable)
+        waitUntil { onAllNodesWithText(warning, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("proxy-row").assertTextContains(warning, substring = true)
+        onNodeWithContentDescription(str(Res.string.secrets_warning), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun aLostTrackerSignInIsMarkedOnTheTrackerRow() = runComposeUiTest {
+        val vault = FakeSecretVault()
+        val graph = testGraph(secretVault = vault)
+        runBlocking {
+            graph.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("t", null, 9, "Ann", "id"))
+            vault.loseKey()
+        }
+        setContent {
+            TestHost(graph, shell = testShell(expanded = true)) {
+                SettingsScreen(SettingsSection.TRACKERS, {}, null, lock = null, onJoinWatch = {}, settingsViewModel = remember { testSettingsViewModel(graph) })
+            }
+        }
+        val warning = str(Res.string.secrets_sign_in_unreadable)
+        waitUntil { onAllNodesWithText(warning, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(warning, substring = true).performScrollTo().assertExists()
+    }
+}
