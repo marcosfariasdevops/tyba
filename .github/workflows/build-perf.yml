@@ -48,6 +48,8 @@ jobs:
               if [ "$scenario" != all ]; then selected+=("$scenario"); fi
             done
           fi
+          # why: Kotlin build reports say per compilation whether it ran incrementally, why it rebuilt and where the time went (#1241)
+          printf '\nkotlin.build.report.output=file\n' >> gradle.properties
           # why: --measure-config-time records the configuration time (task start) beside the total execution time;
           # the Gradle user home from .github/actions/gradle carries the CI JVM settings and Maven mirror
           gradle-profiler --benchmark \
@@ -99,6 +101,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-perf
-          path: profile-out/
+          path: |
+            profile-out/
+            build/reports/kotlin-build/
           if-no-files-found: warn
           retention-days: 30
