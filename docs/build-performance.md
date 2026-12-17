@@ -17,6 +17,10 @@ What the build does with each recommendation of Gradle's [performance guide](htt
 
 Run it with `gh workflow run build-perf.yml --ref <branch>`, optionally `-f scenarios="ui_abi logic_abi"`. The step summary lists each scenario's mean and median, and the `build-perf` artifact holds `profile-out/` (CSV, HTML, JSON and log) and the Kotlin build reports (`build/reports/kotlin-build/`), which say per compilation whether it ran incrementally and why not.
 
+## Incremental compilation in the shared modules
+
+The Kotlin build reports of `build-perf` (#1241) show why a non-ABI edit in `sharedUI` or `sharedLogic` costs as much as an ABI one: every such compilation ends in "Non-incremental compilation will be performed: Incremental compilation might be incorrect (KT-62686)". Kotlin 2.4's incremental runner (`IncrementalCompilerRunner`) throws `RequireRebuildForCorrectnessInKMPException` and rebuilds the whole compilation when the dirty set touches a non-leaf fragment, which in a multiplatform compilation is any `commonMain` (or `jvmSharedMain`) file; the safe path for a common edit is a full rebuild, and the only switch off it is the internal unsafe multiplatform optimisation, which brings back the stale-resolution bug KT-62686 fixed. So the cost of an edit in shared code is the size of its module's compilation (`:sharedUI:compileKotlinJvm` about 33 s of compiler time on CI, `:sharedLogic:compileKotlinJvm` about 20 s), which is what Gradle feature modules reduce.
+
 ## Measured
 
 `./gradlew check` with a warm build cache (2026-11-27, 10 cores, 12 GB):
