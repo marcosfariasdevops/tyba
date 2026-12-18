@@ -134,7 +134,8 @@ internal class WatchPlayback(
                 if (target != null && (es.started || es.prepared)) correctPosition(es, target.positionMillis, 1.0, playing)
             } else {
                 liveReach = null
-                if (es.started || es.prepared) {
+                // why: an engine-live item waits for the host's SetLive snapshot instead of seeking to the old absolute position
+                if (!(es.live && edge != null) && (es.started || es.prepared)) {
                     correctPosition(es, state.positionAt(now), state.speed, playing)
                 }
             }

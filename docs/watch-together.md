@@ -30,7 +30,8 @@ sequenceDiagram
     participant S as Guest (SessionGuest)
     participant C as Creator (SessionHost)
     participant A as Every device
-    S->>C: Command Play, Pause, Seek, SeekLive, SetLive or Speed in an s-command frame (SessionMessage.Propose)
+    S->>C: Command Play, Pause, Seek, SeekLive or Speed in an s-command frame (SessionMessage.Propose)
+    Note over C: The host applies its own live SetLive locally; a guest cannot send it
     C->>C: SessionState.apply checks the sender GuestPermissions and orders the command
     alt rejected
         C-->>S: s-reject with RejectReason and revision
@@ -42,7 +43,7 @@ sequenceDiagram
 
 ## Live streams
 
-A live item (`ContentType.LIVE`, or a video or music stream the source marks live) syncs by distance behind the live edge, not by an absolute media timestamp. The host announces live mode once its engine can play the item, with its distance behind the local live edge and its seekable window (`Command.SetLive`). While playback advances, that distance stays constant because position and live edge move together. While paused, stalled or counting down, the edge keeps moving and the distance grows with real time. The session snapshot carries the distance at its anchor; guests project it with the shared clock.
+A live item (`ContentType.LIVE`, or a video or music stream the source marks live) syncs by distance behind the live edge, not by an absolute media timestamp. The host announces live mode once its engine reports a live edge and can play the item, with its distance behind the local live edge and its seekable window (`Command.SetLive`). While playback advances, that distance stays constant because position and live edge move together. While paused, stalled or counting down, the edge keeps moving and the distance grows with real time. The session snapshot carries the distance at its anchor; guests project it with the shared clock.
 
 Seeking a live item sends `Command.SeekLive(distanceMillis)` instead of an absolute position; `distanceMillis = 0` goes to the live edge on every device. The host clamps the distance to its seekable window and rejects negative distances, absolute seeks and speed changes for live items. A guest with playback permission can seek or go live; the host applies the same command and broadcasts the new distance. A live item whose engine reports no live edge stays on the absolute position path without announcing live mode.
 
