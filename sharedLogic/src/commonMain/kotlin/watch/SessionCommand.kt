@@ -77,6 +77,16 @@ public sealed interface Command {
     @Serializable
     @SerialName("s-set-pause-not-ready")
     public data class SetPauseMakesGuestNotReady(val on: Boolean) : Command
+
+    /** The host's engine resolved the current item as live, with its distance behind the edge and seekable window. */
+    @Serializable
+    @SerialName("s-set-live")
+    public data class SetLive(val edgeDistanceMillis: Long, val windowMillis: Long? = null) : Command
+
+    /** Seeks a live session to [distanceMillis] behind each device's live edge; 0 goes to the live edge on everyone. */
+    @Serializable
+    @SerialName("s-seek-live")
+    public data class SeekLive(val distanceMillis: Long) : Command
 }
 
 /** The host's response to a guest's request for control. */
@@ -111,9 +121,12 @@ public fun SessionState.apply(sender: String, command: Command, now: Long): Outc
                 playing = false,
                 stalled = false,
                 reader = command.reader,
-                participants = participants.map { it.copy(readiness = Readiness.Loading) },
+                participants = participants.map { it.copy(readiness = Readiness.Loading, liveLimited = false) },
                 countdownEndsAtMillis = null,
                 bypassed = emptySet(),
+                live = false,
+                liveEdgeDistanceMillis = 0,
+                liveWindowMillis = null,
             )
         }
 
@@ -131,6 +144,22 @@ public fun SessionState.apply(sender: String, command: Command, now: Long): Outc
             } else {
                 armPlayback(now, bypass)
             }
+        }
+
+        is Command.SetLive -> {
+            if (item == null) return Outcome.Rejected(RejectReason.NO_ITEM)
+            if (command.edgeDistanceMillis < 0 || command.windowMillis?.let { it < 0 } == true) return Outcome.Rejected(RejectReason.INVALID)
+            val countdownEnd = countdownEndsAtMillis?.takeIf { playing && !stalled && now < it }
+            val anchor = countdownEnd ?: now
+            val distance = command.edgeDistanceMillis + (anchor - now).coerceAtLeast(0)
+            copy(
+                live = true,
+                liveEdgeDistanceMillis = distance,
+                liveWindowMillis = command.windowMillis,
+                atMillis = anchor,
+                positionMillis = positionAt(now),
+                participants = if (live) participants else participants.map { it.copy(liveLimited = false) },
+            )
         }
 
         is Command.SetGuestPermissions -> {
@@ -184,11 +213,14 @@ private fun SessionState.rejectionFor(participant: Participant, command: Command
         is Command.RemoveGuest,
         Command.StartNow,
         is Command.SetPauseMakesGuestNotReady,
+        is Command.SetLive,
         -> return RejectReason.NOT_HOST
 
         Command.RequestControl -> return null
 
         is Command.Open -> permissions.changeItem
+
+        is Command.SeekLive -> permissions.playback
 
         is Command.Page -> {
             val target = command.item
@@ -229,14 +261,16 @@ private fun ReaderPosition.isValid(): Boolean = section >= 0 && offset >= 0
 
 private fun SessionState.applyControl(sender: String, command: Command, now: Long): SessionState? {
     if (command is Command.Play) return applyPlay(sender, now)
+    if (command is Command.SeekLive) return applySeekLive(command, now)
     val end = countdownEndsAtMillis
+    val liveDistance = if (live) liveDistanceAt(now) else liveEdgeDistanceMillis
     val rebased = if (playing && !stalled && end != null && now < end) {
         this
     } else {
-        copy(positionMillis = positionAt(now), atMillis = now, countdownEndsAtMillis = null)
+        copy(positionMillis = positionAt(now), atMillis = now, countdownEndsAtMillis = null, liveEdgeDistanceMillis = liveDistance)
     }
     return when (command) {
-        Command.Play -> null
+        Command.Play, is Command.SeekLive -> null
 
         Command.Pause -> {
             if (sender != hostId && pauseMakesGuestNotReady) {
@@ -246,7 +280,18 @@ private fun SessionState.applyControl(sender: String, command: Command, now: Lon
                     participants = participants.map { if (it.id == sender) it.copy(readiness = Readiness.Paused) else it },
                     bypassed = bypassed - sender,
                 )
-                if (playing) marked.held(now) else marked.copy(playing = false, stalled = false, countdownEndsAtMillis = null, positionMillis = positionAt(now), atMillis = now)
+                if (playing) {
+                    marked.held(now)
+                } else {
+                    marked.copy(
+                        playing = false,
+                        stalled = false,
+                        countdownEndsAtMillis = null,
+                        positionMillis = positionAt(now),
+                        atMillis = now,
+                        liveEdgeDistanceMillis = marked.liveDistanceAt(now),
+                    )
+                }
             } else {
                 copy(
                     playing = false,
@@ -255,18 +300,19 @@ private fun SessionState.applyControl(sender: String, command: Command, now: Lon
                     atMillis = now,
                     countdownEndsAtMillis = null,
                     bypassed = emptySet(),
+                    liveEdgeDistanceMillis = liveDistanceAt(now),
                 )
             }
         }
 
         is Command.Seek -> {
-            if (command.positionMillis < 0) return null
+            if (live || command.positionMillis < 0) return null
             val durationMillis = item?.durationSeconds?.seconds?.inWholeMilliseconds?.coerceAtLeast(0)
             rebased.copy(positionMillis = command.positionMillis.coerceAtMost(durationMillis ?: Long.MAX_VALUE))
         }
 
         is Command.Speed -> {
-            if (command.rate !in 0.25..4.0) return null
+            if (live || command.rate !in 0.25..4.0) return null
             rebased.copy(speed = command.rate)
         }
 
@@ -281,9 +327,12 @@ private fun SessionState.applyControl(sender: String, command: Command, now: Lon
                     reader = command.position,
                     positionMillis = positionAt(now),
                     atMillis = now,
-                    participants = participants.map { it.copy(readiness = Readiness.Loading) },
+                    participants = participants.map { it.copy(readiness = Readiness.Loading, liveLimited = false) },
                     countdownEndsAtMillis = null,
                     bypassed = emptySet(),
+                    live = false,
+                    liveEdgeDistanceMillis = 0,
+                    liveWindowMillis = null,
                 )
 
                 else -> null
@@ -299,7 +348,29 @@ private fun SessionState.applyControl(sender: String, command: Command, now: Lon
         is Command.RemoveGuest,
         Command.StartNow,
         is Command.SetPauseMakesGuestNotReady,
+        is Command.SetLive,
         -> null
+    }
+}
+
+private fun SessionState.applySeekLive(command: Command.SeekLive, now: Long): SessionState? {
+    if (!live || command.distanceMillis < 0) return null
+    val wanted = liveWindowMillis?.let { command.distanceMillis.coerceAtMost(it) } ?: command.distanceMillis
+    val end = countdownEndsAtMillis
+    val countdown = playing && !stalled && end != null && now < end
+    val position = positionAt(now)
+    return if (countdown) {
+        copy(
+            liveEdgeDistanceMillis = wanted + (end - now).coerceAtLeast(0),
+            atMillis = end,
+            positionMillis = position,
+        )
+    } else {
+        copy(
+            liveEdgeDistanceMillis = wanted,
+            atMillis = now,
+            positionMillis = position,
+        )
     }
 }
 
@@ -316,6 +387,7 @@ private fun SessionState.applyPlay(sender: String, now: Long): SessionState {
             this
         }
         val position = base.positionAt(now)
+        val liveDistance = if (base.live) base.liveDistanceAt(now) else base.liveEdgeDistanceMillis
         return if (base.waitingFor.isNotEmpty()) {
             base.copy(
                 playing = true,
@@ -324,9 +396,10 @@ private fun SessionState.applyPlay(sender: String, now: Long): SessionState {
                 atMillis = now,
                 countdownEndsAtMillis = null,
                 bypassed = emptySet(),
+                liveEdgeDistanceMillis = liveDistance,
             )
         } else {
-            base.copy(bypassed = emptySet()).armPlayback(now)
+            base.copy(bypassed = emptySet(), liveEdgeDistanceMillis = liveDistance, atMillis = now).armPlayback(now)
         }
     }
     if (selfPaused) {
@@ -339,7 +412,12 @@ private fun SessionState.applyPlay(sender: String, now: Long): SessionState {
     return if (end != null && now < end) {
         copy()
     } else {
-        copy(positionMillis = positionAt(now), atMillis = now, countdownEndsAtMillis = null)
+        copy(
+            positionMillis = positionAt(now),
+            atMillis = now,
+            countdownEndsAtMillis = null,
+            liveEdgeDistanceMillis = if (live) liveDistanceAt(now) else liveEdgeDistanceMillis,
+        )
     }
 }
 

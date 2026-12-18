@@ -40,6 +40,14 @@ sequenceDiagram
     end
 ```
 
+## Live streams
+
+A live item (`ContentType.LIVE`, or a video or music stream the source marks live) syncs by distance behind the live edge, not by an absolute media timestamp. The host announces live mode once its engine can play the item, with its distance behind the local live edge and its seekable window (`Command.SetLive`). While playback advances, that distance stays constant because position and live edge move together. While paused, stalled or counting down, the edge keeps moving and the distance grows with real time. The session snapshot carries the distance at its anchor; guests project it with the shared clock.
+
+Seeking a live item sends `Command.SeekLive(distanceMillis)` instead of an absolute position; `distanceMillis = 0` goes to the live edge on every device. The host clamps the distance to its seekable window and rejects negative distances, absolute seeks and speed changes for live items. A guest with playback permission can seek or go live; a guest with seek permission sends the same command through the host.
+
+Each device computes its target from its own live edge: `target = durationMillis - distance`, clamped to its own `seekableStartMillis`. Drift correction uses the same thresholds as on-demand playback. A host or guest whose live window cannot reach the host's distance within a 250 ms tolerance reports `SessionMessage.LiveStatus(reachable = false)`; the host stores `liveLimited` on that participant, and the chip and participant list say that its live position cannot be reached. Best effort still plays at the oldest reachable point in its window. Live chat and reactions stay local and never travel in session frames.
+
 ## Session authority
 
 The creating device validates commands against the sender's authenticated session identity and orders local and remote commands together. The session snapshot records the creator, the current host and any per-guest permissions. Opening a video, track, comic chapter or book in the session requires item-change permission, including when turning a page into another chapter. In-place page turns use playback permission.

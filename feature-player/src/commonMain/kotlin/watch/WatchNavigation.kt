@@ -47,7 +47,7 @@ fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices: Notices
     val currentHasBookCopy by rememberUpdatedState(hasBookCopy)
     LaunchedEffect(session, item.source, item.itemId, item.type) {
         when (item.type) {
-            ContentType.VIDEO, ContentType.MUSIC -> {
+            ContentType.VIDEO, ContentType.MUSIC, ContentType.LIVE -> {
                 val current = player.controller.nowPlaying.value?.item
                 // why: the fallback opens only a different item. The playback coordinator owns the load once present.
                 if (shouldNavigateToWatchItem(item, current)) {
@@ -72,7 +72,7 @@ fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices: Notices
                 }
             }
 
-            ContentType.LIVE, ContentType.PODCAST, ContentType.AUDIOBOOK -> {
+            ContentType.PODCAST, ContentType.AUDIOBOOK -> {
                 notices.show(getString(PlayerRes.string.watch_unsupported_item))
                 session.ready(Readiness.Failed(LoadFailure.OTHER))
             }

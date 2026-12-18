@@ -76,4 +76,5 @@
     <string name="watch_paused">Paused</string>
     <string name="watch_guest_pause_not_ready">Guest pause only marks them not ready</string>
     <string name="watch_start_now">Start now</string>
+    <string name="watch_live_unreachable">Can’t reach the live position</string>
 </resources>

@@ -519,7 +519,17 @@ public class PlayerController internal constructor(
     public fun seekTo(ms: Long) {
         val target = ms.coerceAtLeast(0)
         val control = watchControl
-        if (control == null) engine.seekTo(target) else sendWatch(control, Command.Seek(target))
+        if (control == null) {
+            engine.seekTo(target)
+            return
+        }
+        val state = control.state.value
+        val edge = engine.state.value.durationMillis
+        if (state?.live == true && edge != null) {
+            sendWatch(control, Command.SeekLive((edge - target).coerceAtLeast(0)))
+        } else {
+            sendWatch(control, Command.Seek(target))
+        }
     }
     public fun seekBy(deltaMs: Long): Unit = seekTo(engine.state.value.positionMillis + deltaMs)
     public fun seekToFraction(f: Float) {
@@ -582,7 +592,12 @@ public class PlayerController internal constructor(
     }
 
     public fun goLive() {
-        if (watchControl == null) engine.seekToLiveEdge()
+        val control = watchControl
+        if (control == null) {
+            engine.seekToLiveEdge()
+        } else if (control.state.value?.live == true) {
+            sendWatch(control, Command.SeekLive(0))
+        }
     }
 
     public fun setSpeed(speed: Float) {
