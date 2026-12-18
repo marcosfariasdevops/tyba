@@ -8,6 +8,4 @@
     <string name="segment_color">Cor de %1$s</string>
     <string name="segment_color_default">Cor padrão</string>
     <string name="ryd_privacy">Diferente dos outros, este envia ao servidor o id de cada vídeo do YouTube que você abre no player.</string>
-    <string name="player_likes">%1$s curtidas</string>
-    <string name="ryd_dislikes">%1$s não curtidas</string>
 </resources>

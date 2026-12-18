@@ -14,7 +14,7 @@ read = ["extension-api", "testing", "build-logic", "gradle", "docs"]
 check = "tyba-gradle :sharedLogic:compileKotlinJvm --offline -q"
 
 [scope.ui]
-write = ["sharedUI", "ui-core", "feature-reader"]
+write = ["sharedUI", "ui-core", "feature-reader", "feature-player"]
 read = ["sharedLogic", "extension-api", "testing", "build-logic", "gradle", "docs"]
 check = "tyba-gradle :sharedUI:compileKotlinJvm --offline -q"
 

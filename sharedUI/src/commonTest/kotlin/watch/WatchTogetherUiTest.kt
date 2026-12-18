@@ -1,17 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.watch
 
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_compare
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_connecting
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_declined
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_invite_refused
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_too_old_here
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_too_old_there
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_waiting_for_host
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.JoinState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_compare
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_connecting
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_declined
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_invite_refused
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_too_old_here
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_too_old_there
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_host
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -32,16 +32,16 @@ class WatchTogetherUiTest {
 
     @Test
     fun joiningMessagesUseTheHostAndAddressFromTheRightStep() {
-        assertEquals(WatchMessage(Res.string.watch_connecting), watchJoinMessage(JoinState.Connecting("host"), "Alice"))
-        assertEquals(WatchMessage(Res.string.watch_compare, listOf("Verified Alice")), watchJoinMessage(JoinState.Compare("123456", "Verified Alice"), "Alice"))
-        assertEquals(WatchMessage(Res.string.watch_waiting_for_host, listOf("Alice")), watchJoinMessage(JoinState.Waiting, "Alice"))
+        assertEquals(WatchMessage(PlayerRes.string.watch_connecting), watchJoinMessage(JoinState.Connecting("host"), "Alice"))
+        assertEquals(WatchMessage(PlayerRes.string.watch_compare, listOf("Verified Alice")), watchJoinMessage(JoinState.Compare("123456", "Verified Alice"), "Alice"))
+        assertEquals(WatchMessage(PlayerRes.string.watch_waiting_for_host, listOf("Alice")), watchJoinMessage(JoinState.Waiting, "Alice"))
     }
 
     @Test
     fun aFailedJoinExplainsTheRefusalOrWhoNeedsToUpdate() {
-        assertEquals(WatchMessage(Res.string.watch_declined), watchJoinMessage(JoinState.Ended(WatchEnd.DECLINED), "Alice"))
-        assertEquals(WatchMessage(Res.string.watch_invite_refused), watchJoinMessage(JoinState.Ended(WatchEnd.INVITE_REFUSED), "Alice"))
-        assertEquals(WatchMessage(Res.string.watch_too_old_here), watchJoinMessage(JoinState.Ended(WatchEnd.TOO_OLD_HERE), "Alice"))
-        assertEquals(WatchMessage(Res.string.watch_too_old_there, listOf("Alice")), watchJoinMessage(JoinState.Ended(WatchEnd.TOO_OLD_THERE), "Alice"))
+        assertEquals(WatchMessage(PlayerRes.string.watch_declined), watchJoinMessage(JoinState.Ended(WatchEnd.DECLINED), "Alice"))
+        assertEquals(WatchMessage(PlayerRes.string.watch_invite_refused), watchJoinMessage(JoinState.Ended(WatchEnd.INVITE_REFUSED), "Alice"))
+        assertEquals(WatchMessage(PlayerRes.string.watch_too_old_here), watchJoinMessage(JoinState.Ended(WatchEnd.TOO_OLD_HERE), "Alice"))
+        assertEquals(WatchMessage(PlayerRes.string.watch_too_old_there, listOf("Alice")), watchJoinMessage(JoinState.Ended(WatchEnd.TOO_OLD_THERE), "Alice"))
     }
 }

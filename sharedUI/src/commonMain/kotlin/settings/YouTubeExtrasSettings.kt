@@ -72,13 +72,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_server
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_ask
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_ignore
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_skip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_privacy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_color
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_color_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segments_categories_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dearrow_thumbnail_server
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_skip
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -93,7 +93,7 @@ private val SWATCHES = SegmentCategory.entries.map { segmentColor(it) } + listOf
 )
 
 private fun actionLabel(a: SegmentAction): StringResource = when (a) {
-    SegmentAction.SKIP -> Res.string.player_skip
+    SegmentAction.SKIP -> CoreRes.string.player_skip
     SegmentAction.ASK -> Res.string.playback_ask
     SegmentAction.IGNORE -> Res.string.playback_ignore
 }

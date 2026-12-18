@@ -105,7 +105,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_following
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add_note
@@ -139,6 +138,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_8
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_9
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import kotlinx.datetime.LocalDate
@@ -199,7 +199,7 @@ internal fun LibraryDialog(
                 Spacer(Modifier.height(Spacing.sm))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.tracking_score), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (row.score != null) TextButton({ row = row.copy(score = null) }) { Text(stringResource(Res.string.common_clear)) }
+                    if (row.score != null) TextButton({ row = row.copy(score = null) }) { Text(stringResource(CoreRes.string.common_clear)) }
                 }
                 ScoreReadout(row.score, scale)
                 ScoreSlider(row.score, scale) { row = row.copy(score = it) }
@@ -429,7 +429,7 @@ private fun ScoreSlider(score: Int?, scale: ScoreScale, onChange: (Int?) -> Unit
 @Composable
 private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit, onChange: (TrackedWork) -> Unit) {
     val none = stringResource(Res.string.tracking_date_none)
-    val clear = stringResource(Res.string.common_clear)
+    val clear = stringResource(CoreRes.string.common_clear)
     val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
 
     @Composable

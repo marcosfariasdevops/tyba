@@ -105,7 +105,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.slots
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_added
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_already
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_open_file
@@ -114,20 +113,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_refused_drm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_refused_fixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_played
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_now_playing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_removed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.bookmarks_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.downloads_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_clear_played
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_empty
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_now_playing
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_remove
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_removed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_up_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_tab
 import kotlinx.coroutines.flow.map
@@ -150,7 +150,7 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    val removed = stringResource(Res.string.queue_removed)
+    val removed = stringResource(CoreRes.string.queue_removed)
     val undo = stringResource(CoreRes.string.player_undo)
     val layout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
     val gridState = rememberLazyGridState()
@@ -159,7 +159,7 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
     Column(Modifier.fillMaxSize()) {
         AppBar(bar.title, bar.onBack) {
             OverflowAction { close ->
-                OverflowItem(stringResource(Res.string.queue_clear_played), Icons.Default.DeleteSweep, enabled = (loaded?.pointerIndex() ?: -1) > 0) {
+                OverflowItem(stringResource(CoreRes.string.queue_clear_played), Icons.Default.DeleteSweep, enabled = (loaded?.pointerIndex() ?: -1) > 0) {
                     close()
                     viewModel.clearPlayed()
                 }
@@ -174,7 +174,7 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
         when {
             entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
 
-            entries.isEmpty() && current == null -> GateOrEmpty(state.hiddenBy, viewModel::turnSfwOff) { EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(Res.string.queue_empty)) }
+            entries.isEmpty() && current == null -> GateOrEmpty(state.hiddenBy, viewModel::turnSfwOff) { EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(CoreRes.string.queue_empty)) }
 
             else -> {
                 val pointer = entries.pointerIndex()
@@ -217,8 +217,8 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
                 }
                 val played: LazyGridScope.(GridLayout) -> Unit = { l -> queueRows(l, playedRows, dim = true) }
                 val upNext: LazyGridScope.(GridLayout) -> Unit = { l ->
-                    sectionHeader("next", l) { stringResource(Res.string.queue_up_next) }
-                    if (upNextRows.isEmpty()) sectionNote("none", l) { stringResource(Res.string.queue_empty) }
+                    sectionHeader("next", l) { stringResource(CoreRes.string.queue_up_next) }
+                    if (upNextRows.isEmpty()) sectionNote("none", l) { stringResource(CoreRes.string.queue_empty) }
                     queueRows(l, upNextRows, dim = false)
                 }
                 // why: the Queue sits inside Library's detail pane, and Material's directive reads the window, so the pane's own width decides whether now playing is a supporting pane beside the queue or a row in it
@@ -235,7 +235,7 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
                                         MediaItemUi(current),
                                         viewModel.menu,
                                         onShowPlayer,
-                                        status = stringResource(Res.string.queue_now_playing),
+                                        status = stringResource(CoreRes.string.queue_now_playing),
                                         statusColor = MaterialTheme.colorScheme.primary,
                                         queueActions = false,
                                         thumbnail = layout.thumbnail,
@@ -254,7 +254,7 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
                         },
                         side = {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
-                                SectionHeader(stringResource(Res.string.queue_now_playing))
+                                SectionHeader(stringResource(CoreRes.string.queue_now_playing))
                                 MediaCard(MediaItemUi(current), viewModel.menu, onShowPlayer, large = true, queueActions = false)
                             }
                         },
@@ -272,7 +272,7 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
     if (state.confirmClear) {
         ConfirmDialog(
             title = stringResource(Res.string.queue_clear_title),
-            confirmLabel = stringResource(Res.string.common_clear),
+            confirmLabel = stringResource(CoreRes.string.common_clear),
             destructive = true,
             onConfirm = viewModel::clear,
             onDismiss = { viewModel.askClear(false) },

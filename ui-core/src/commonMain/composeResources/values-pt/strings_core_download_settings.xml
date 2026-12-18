@@ -16,4 +16,5 @@
     <string name="dlset_ahead_hint">Enquanto você lê, mantém baixados esses próximos capítulos. Eles entram no arquivo: esperam o Wi-Fi quando o arquivo espera e contam no espaço do arquivo.</string>
     <string name="dlset_delete_read">Apagar capítulos depois de lidos</string>
     <string name="dlset_delete_read_hint">O download de um capítulo lido é apagado quando você abre outro capítulo da mesma obra. Capítulos fixados ficam.</string>
+    <string name="pickers_auto">Auto</string>
 </resources>

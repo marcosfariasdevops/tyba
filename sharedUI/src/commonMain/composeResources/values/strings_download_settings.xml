@@ -6,7 +6,6 @@
     <string name="dlset_move_confirm">Move</string>
     <string name="dlset_moving">Moving…</string>
     <string name="dlset_move_failed">Move failed: %1$s</string>
-    <string name="pickers_auto">Auto</string>
     <string name="dlset_cap_value">%1$d GB</string>
     <string name="dlset_removed_restore">Restore</string>
     <string name="dlset_removed_count">%1$d removed</string>

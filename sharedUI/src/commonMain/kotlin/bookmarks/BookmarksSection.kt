@@ -31,6 +31,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookmarkNoteDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookmarkRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -51,8 +53,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_by_channel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_empty
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.bookmarks_edit
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -131,7 +134,7 @@ private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, even
         }
     }
     state.editing?.let { b ->
-        BookmarkNoteDialog(stringResource(Res.string.bookmarks_edit), b.note.orEmpty(), { events.onSaveNote(b, it) }, { events.onEdit(null) })
+        BookmarkNoteDialog(stringResource(CoreRes.string.bookmarks_edit), b.note.orEmpty(), { events.onSaveNote(b, it) }, { events.onEdit(null) })
     }
 }
 

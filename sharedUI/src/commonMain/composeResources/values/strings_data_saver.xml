@@ -2,5 +2,4 @@
     <string name="datasaver_metered_hint">Used on mobile data and other metered connections, like a hotspot. Same as Wi-Fi keeps your usual choice.</string>
     <string name="datasaver_metered_now">You are on a metered connection now, so these choices apply. Same as Wi-Fi keeps your usual choice.</string>
     <string name="datasaver_same">Same as Wi-Fi</string>
-    <string name="comments_load_more">Load more comments</string>
 </resources>

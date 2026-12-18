@@ -178,7 +178,7 @@ class ComposePlugin : Plugin<Project> {
             pluginManager.apply("org.jetbrains.compose")
             // why: the multiplatform UI modules share one stability file at the root, so a class one module marks stable stays stable where
             // another module reads it; the app modules have no shared UI types to mark
-            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:ui-core, :feature-reader, :sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
+            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:ui-core, the feature modules, :sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
             pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
                 extensions.configure<ComposeCompilerGradlePluginExtension> {
                     stabilityConfigurationFiles.add(isolated.rootProject.projectDirectory.file("config/compose/stability.conf"))

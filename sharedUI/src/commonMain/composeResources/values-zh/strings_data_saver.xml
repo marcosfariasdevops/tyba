@@ -2,5 +2,4 @@
     <string name="datasaver_metered_hint">用于移动数据和其他按流量计费的网络（如热点）。“与 Wi-Fi 相同”沿用你平时的选择。</string>
     <string name="datasaver_metered_now">当前为按流量计费的网络，以下选择正在生效。“与 Wi-Fi 相同”沿用你平时的选择。</string>
     <string name="datasaver_same">与 Wi-Fi 相同</string>
-    <string name="comments_load_more">加载更多评论</string>
 </resources>
