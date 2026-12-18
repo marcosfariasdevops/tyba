@@ -37,31 +37,40 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EpisodeBlockPresets
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.columnCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_desktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_phone
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_tablet
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_layout_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_dark
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_light
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_system
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_dynamic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_tyba
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.close_minimizes_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.close_minimizes_tray_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_auto
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_grid
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_list
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_layout_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.close_minimizes_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_auto
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_grid
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -94,7 +103,7 @@ internal fun LayoutSection(model: SettingsModel, shown: SettingsSection?) = Sect
     LibraryStartRow(model)
     if (LocalDesktop.current) CloseRow(model)
     GroupSizeRow(Setting.seriesEpisodesPerGroup, model.prefs, EpisodeBlockPresets)
-    SettingNote(stringResource(Res.string.appearance_layout_hint))
+    SettingNote(stringResource(CoreRes.string.appearance_layout_hint))
     LayoutScreen.entries.forEach { LayoutRow(model, it) }
 }
 
@@ -124,7 +133,7 @@ private fun ThemeRows(model: SettingsModel) {
 
 @Composable
 private fun CloseRow(model: SettingsModel) {
-    val hint = if (LocalTray.current) Res.string.close_minimizes_tray_hint else Res.string.close_minimizes_hint
+    val hint = if (LocalTray.current) Res.string.close_minimizes_tray_hint else CoreRes.string.close_minimizes_hint
     Box(Modifier.testTag("close-minimizes")) { SwitchRow(Setting.closeMinimizes, model.prefs, hint = stringResource(hint)) }
 }
 
@@ -166,13 +175,13 @@ private fun LayoutRow(model: SettingsModel, screen: LayoutScreen) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             InlinePicker(
                 "layout-mode-${screen.name}",
-                listOf(false to stringResource(Res.string.layout_grid), true to stringResource(Res.string.layout_list)),
+                listOf(false to stringResource(CoreRes.string.layout_grid), true to stringResource(CoreRes.string.layout_list)),
                 d.list,
                 { if (it) "list" else "grid" },
             ) { if (it != d.list) set(FeedDensity(list = it, columns = null)) }
             InlinePicker(
                 "layout-columns-${screen.name}",
-                counts.map { it to (if (it == null) stringResource(Res.string.layout_auto) else columnCount(it)) },
+                counts.map { it to (if (it == null) stringResource(CoreRes.string.layout_auto) else columnCount(it)) },
                 d.columns,
                 { it?.toString() ?: "auto" },
             ) { set(d.copy(columns = it)) }

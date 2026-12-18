@@ -134,13 +134,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MemberIcons
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ReasonIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
@@ -152,6 +156,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.reorderHandle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reorderShift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.slots
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle
@@ -161,10 +167,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.members
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_all_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_all_channels_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_also_in
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
@@ -179,7 +181,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_remove_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channel_search
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_content_types
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_delete
@@ -187,7 +188,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_delete_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_delete_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_filter_added
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_filter_banned
@@ -200,12 +200,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_mode_chosen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_n_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_new
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_no_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_no_selection_any
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_one_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_open_channel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_added
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_matched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_exclude
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_field_categories
@@ -231,9 +228,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_unban_a11y
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours_none
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_all_channels
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_edit
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_no_channels
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -411,7 +413,7 @@ private fun GroupsList(
                         Box(Modifier.reorderShift(reorder, groupKey(g))) {
                             GroupEntry(
                                 d.list, g.name, channelsLabel(g.allChannels, count), summary, all.membersOf(g.id), count,
-                                stringResource(Res.string.groups_edit), edit, menu = { GroupMenuItems(edit, channels, delete, it) }, trailing = trailing,
+                                stringResource(CoreRes.string.groups_edit), edit, menu = { GroupMenuItems(edit, channels, delete, it) }, trailing = trailing,
                                 modifier = Modifier.moveKeys(i > 0, i < groups.lastIndex, move),
                                 moveActions = moveActions(i > 0, i < groups.lastIndex, move),
                             )
@@ -466,8 +468,8 @@ private fun GroupsList(
 
 @Composable
 private fun channelsLabel(allChannels: Boolean, count: Int): String = when {
-    allChannels -> stringResource(Res.string.groups_all_channels)
-    count == 0 -> stringResource(Res.string.groups_no_channels)
+    allChannels -> stringResource(CoreRes.string.groups_all_channels)
+    count == 0 -> stringResource(CoreRes.string.groups_no_channels)
     count == 1 -> stringResource(Res.string.groups_one_channel)
     else -> stringResource(Res.string.groups_n_channels, count)
 }
@@ -583,7 +585,7 @@ private fun AvatarStack(avatars: List<Subscription>, total: Int, size: Dp, ring:
 private fun GroupMenu(onEdit: () -> Unit, onChannels: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
-        IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more), { menu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         DropdownMenu(menu, { menu = false }) { GroupMenuItems(onEdit, onChannels, onDelete) { menu = false } }
     }
 }
@@ -591,7 +593,7 @@ private fun GroupMenu(onEdit: () -> Unit, onChannels: () -> Unit, onDelete: () -
 /** The group's actions, in the overflow menu and in the right-click menu. */
 @Composable
 private fun GroupMenuItems(onEdit: () -> Unit, onChannels: () -> Unit, onDelete: () -> Unit, close: () -> Unit) {
-    DropdownMenuItem({ Text(stringResource(Res.string.groups_edit)) }, {
+    DropdownMenuItem({ Text(stringResource(CoreRes.string.groups_edit)) }, {
         close()
         onEdit()
     }, leadingIcon = { Icon(Icons.Default.Edit, null) })
@@ -609,7 +611,7 @@ private fun GroupMenuItems(onEdit: () -> Unit, onChannels: () -> Unit, onDelete:
 private fun CategoryMenu(hidden: Boolean, onHide: () -> Unit, onCopy: () -> Unit, onChannels: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
-        IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more), { menu = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         DropdownMenu(menu, { menu = false }) {
             CategoryMenuItems(hidden, onHide, onCopy, onChannels) { menu = false }
         }
@@ -664,7 +666,7 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
                 }
             }
         },
-        confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) },
+        confirmButton = { ConfirmButton(stringResource(CoreRes.string.common_done), Icons.Default.Check, onDismiss) },
     )
 }
 
@@ -683,7 +685,7 @@ internal fun GroupEditor(
     modifier: Modifier = Modifier,
     onLeave: (() -> Unit)? = onDone,
 ) {
-    val title = stringResource(if (draft.groupId == null) Res.string.groups_new else Res.string.groups_edit)
+    val title = stringResource(if (draft.groupId == null) Res.string.groups_new else CoreRes.string.groups_edit)
     DisposableEffect(model, categories) {
         if (model != null) draft.load(model.copy(channelCategories = categories))
         onDispose {}
@@ -708,7 +710,7 @@ internal fun GroupEditor(
     val open = { sub: Subscription -> shell.nav.openSubscription(sub) }
     Column(modifier.fillMaxSize()) {
         AppBar(title, onLeave) {
-            ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
+            ConfirmButton(stringResource(CoreRes.string.common_save), Icons.Default.Check, {
                 scope.launch { if (onSave()) onDone() }
             })
         }
@@ -765,7 +767,7 @@ internal fun GroupEditor(
                 if (!draft.allChannels) {
                     item {
                         Row(Modifier.fillMaxWidth().padding(end = Spacing.gutter), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { SectionHeader(stringResource(Res.string.groups_channels)) }
+                            Box(Modifier.weight(1f)) { SectionHeader(stringResource(CoreRes.string.groups_channels)) }
                             Text(
                                 stringResource(Res.string.groups_selected_count, members.size),
                                 Modifier.testTag("selected-count"),
@@ -871,7 +873,7 @@ private fun Hint(text: String) = Text(
 
 @Composable
 private fun ModeRow(all: Boolean, onAll: (Boolean) -> Unit) {
-    SectionHeader(stringResource(Res.string.groups_channels))
+    SectionHeader(stringResource(CoreRes.string.groups_channels))
     val labels = listOf(Res.string.groups_mode_all, Res.string.groups_mode_chosen)
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.xs)) {
         labels.forEachIndexed { i, l ->
@@ -1009,14 +1011,6 @@ private fun MediaLinkTickRow(sources: InstalledSources, link: MediaLinkView, che
         trailingContent = { Checkbox(checked, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
-}
-
-/** Sparkle for matched by the rule, pin for added by hand; each says so to a screen reader. */
-@Composable
-internal fun ReasonIcons(matched: Boolean, added: Boolean) {
-    val tint = MaterialTheme.colorScheme.primary
-    if (matched) Icon(Icons.Default.AutoAwesome, stringResource(Res.string.groups_reason_matched), Modifier.size(18.dp), tint = tint)
-    if (added) Icon(Icons.Default.PushPin, stringResource(Res.string.groups_reason_added), Modifier.size(18.dp), tint = tint)
 }
 
 @Composable

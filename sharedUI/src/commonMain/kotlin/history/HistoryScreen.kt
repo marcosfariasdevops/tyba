@@ -84,10 +84,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_chapter_percent
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chapters_position
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.entry_chapter_short
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.episodes_position
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_body
@@ -105,6 +103,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_run_expand
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_tab_stats
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.parts_position
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_chapter_short
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.pluralStringResource
@@ -320,7 +321,7 @@ private fun bookFacts(e: HistoryEntry): List<CardFact> {
     val text = when {
         percent == null -> null
         number != null -> stringResource(Res.string.book_row_chapter_percent, number, percent)
-        else -> stringResource(Res.string.book_row_percent, percent)
+        else -> stringResource(CoreRes.string.book_row_percent, percent)
     }
     return listOfNotNull(
         (e.entry?.let { entryLabel(Terms.of(e.type), it.section, it.number) } ?: e.title).let { CardFact(Icons.Outlined.Bookmark, it) },
@@ -361,7 +362,7 @@ private fun runFacts(r: HistoryRow.Run): List<CardFact> {
     val numbers = r.entries.map { it.entry?.number }
     val text = chapterRangesText(numbers)
     val contiguous = !text.contains(", ")
-    val label = stringResource(Res.string.entry_chapter_short, text) +
+    val label = stringResource(CoreRes.string.entry_chapter_short, text) +
         if (contiguous) "" else " · " + pluralStringResource(Res.plurals.history_run_count, r.entries.size, r.entries.size)
     return listOfNotNull(
         CardFact(Icons.Outlined.Bookmark, label),

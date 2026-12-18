@@ -19,15 +19,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionSearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_duplicate
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_trigger
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_keys_trigger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -55,7 +56,7 @@ class SearchKeysSettingsTest : UiTest() {
                 }
             }
         }
-        onNodeWithText(runBlocking { getString(Res.string.search_keys_trigger) }).performClick()
+        onNodeWithText(runBlocking { getString(CoreRes.string.search_keys_trigger) }).performClick()
         onAllNodesWithText(":").onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(SearchTriggerPref).first() } == ":" }
     }
@@ -75,7 +76,7 @@ class SearchKeysSettingsTest : UiTest() {
         onNodeWithTag("search-key-b.ext").assertDoesNotExist()
         onNodeWithTag("search-key-a.ext").performClick()
         onNode(hasSetTextAction(), useUnmergedTree = true).performTextInput("zz")
-        onNodeWithText(runBlocking { getString(Res.string.common_save) }).performClick()
+        onNodeWithText(runBlocking { getString(CoreRes.string.common_save) }).performClick()
         waitUntil { runBlocking { graph.browse.searchKeyOverrides().first() } == mapOf("a.ext" to "zz") }
     }
 

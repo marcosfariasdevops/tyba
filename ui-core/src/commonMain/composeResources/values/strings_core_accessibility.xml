@@ -1,0 +1,12 @@
+<resources>
+    <string name="a11y_title">Accessibility</string>
+    <string name="a11y_high_contrast">High contrast</string>
+    <string name="a11y_high_contrast_hint">Yellow on black, with visible outlines; overrides the theme</string>
+    <string name="a11y_animations">Animations</string>
+    <string name="a11y_animations_hint">Follow system turns them off when your system's animations are off</string>
+    <string name="a11y_cc_cc">Color correction</string>
+    <string name="a11y_cc_cc_hint">Pick the plate where you can read the number.</string>
+    <string name="a11y_cc_intensity">Intensity</string>
+    <string name="a11y_cc_scope">Applies to</string>
+    <string name="a11y_cc_scope_hint">App colors corrects the theme and labels. Whole app also corrects images and video.</string>
+</resources>

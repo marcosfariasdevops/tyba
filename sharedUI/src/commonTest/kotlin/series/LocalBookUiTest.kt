@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest

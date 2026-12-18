@@ -42,10 +42,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents

@@ -20,11 +20,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.positionAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_missing_book
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_unsupported_item
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -82,7 +83,7 @@ internal fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices
         AlertDialog(
             onDismissRequest = close,
             title = { Text(stringResource(Res.string.watch_missing_book)) },
-            confirmButton = { TextButton(close) { Text(stringResource(Res.string.common_close)) } },
+            confirmButton = { TextButton(close) { Text(stringResource(CoreRes.string.common_close)) } },
         )
     }
 }

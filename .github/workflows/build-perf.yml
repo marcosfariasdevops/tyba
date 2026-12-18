@@ -48,6 +48,8 @@ jobs:
               if [ "$scenario" != all ]; then selected+=("$scenario"); fi
             done
           fi
+          # why: Kotlin build reports say per compilation whether it ran incrementally, why it rebuilt and where the time went (#1241)
+          printf '\nkotlin.build.report.output=file\n' >> gradle.properties
           # why: --measure-config-time records the configuration time (task start) beside the total execution time;
           # the Gradle user home from .github/actions/gradle carries the CI JVM settings and Maven mirror
           gradle-profiler --benchmark \
@@ -57,6 +59,19 @@ jobs:
             --gradle-user-home "${GRADLE_USER_HOME:-$HOME/.gradle}" \
             --output-dir profile-out \
             "${selected[@]}"
+      # why: gradle-profiler swaps its init script per scenario, which itself invalidates the configuration cache, so the journey's reuse
+      # across two journey requests (what journey.sh writes per run, #1243) is checked with plain Gradle runs
+      - name: journey configuration cache
+        if: ${{ inputs.scenarios == 'all' || contains(inputs.scenarios, 'journey') }}
+        shell: bash
+        run: |
+          mkdir -p build/verify
+          printf 'file=a.journey\nout=build/verify/cc-a\njfr=false\n' > build/verify/journey-request.properties
+          ./gradlew :desktopApp:journey --dry-run --console=plain | tee "$RUNNER_TEMP/cc-a.log"
+          printf 'file=b.journey\nout=build/verify/cc-b\njfr=true\n' > build/verify/journey-request.properties
+          ./gradlew :desktopApp:journey --dry-run --console=plain | tee "$RUNNER_TEMP/cc-b.log"
+          if grep -q "Reusing configuration cache" "$RUNNER_TEMP/cc-b.log"; then state=yes; else state=no; fi
+          echo "Journey configuration cache reused across two journey requests: $state" >> "$GITHUB_STEP_SUMMARY"
       - name: summary
         if: ${{ always() }}
         shell: bash
@@ -99,6 +114,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-perf
-          path: profile-out/
+          path: |
+            profile-out/
+            build/reports/kotlin-build/
           if-no-files-found: warn
           retention-days: 30

@@ -49,7 +49,10 @@ expect() {
 
 expect no docs/testing.md desktopApp/AGENTS.md sharedLogic/AGENTS.md build-logic/AGENTS.md \
     desktopApp/src/test/kotlin/WindowTest.kt sharedUI/src/jvmTest/kotlin/ScreenTest.kt \
+    ui-core/src/androidMain/kotlin/Theme.android.kt ui-core/src/jvmTest/kotlin/ThemeTest.kt \
+    feature-reader/src/androidMain/kotlin/PageSlices.android.kt feature-reader/src/jvmTest/kotlin/ReaderTest.kt \
     sharedLogic/src/jvmSharedTest/kotlin/PlayerTest.kt sharedLogic/src/androidMain/kotlin/Engine.kt
 expect yes desktopApp/src/main/kotlin/Window.kt sharedUI/src/jvmSharedMain/kotlin/Screen.kt \
+    ui-core/src/commonMain/kotlin/core/Theme.kt feature-reader/src/commonMain/kotlin/reader/ReaderScreen.kt \
     sharedLogic/src/commonMain/kotlin/Player.kt extension-api/src/commonMain/kotlin/Extension.kt \
     packaging/macos/tyba.icns gradle/wrapper/gradle-wrapper.properties CHANGELOG.md LICENSE

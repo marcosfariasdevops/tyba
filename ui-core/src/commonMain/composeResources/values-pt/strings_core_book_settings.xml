@@ -1,0 +1,20 @@
+<resources>
+    <string name="book_flow">Virar páginas</string>
+    <string name="book_font">Fonte</string>
+    <string name="book_size">Tamanho do texto</string>
+    <string name="book_size_sp">%1$d sp</string>
+    <string name="book_alignment">Alinhamento</string>
+    <string name="book_line_spacing">Espaçamento entre linhas</string>
+    <string name="book_paragraph_spacing">Espaçamento entre parágrafos</string>
+    <string name="book_margins">Margens</string>
+    <string name="book_column_width">Largura do texto</string>
+    <string name="book_theme">Tema</string>
+    <string name="book_status_bar">Rodapé de status</string>
+    <string name="book_status_bar_hint">Mostra o capítulo e o progresso com as barras ocultas</string>
+    <string name="reader_section_books">Livros</string>
+    <string name="book_defaults_hint">Todo livro abre com estas opções até você mudar uma configuração no leitor dele.</string>
+    <string name="book_font_custom">Fonte personalizada</string>
+    <string name="book_font_custom_hint">Importe um arquivo .ttf ou .otf para ler com ele</string>
+    <string name="book_hyphenation">Hifenização</string>
+    <string name="book_hyphenation_hint">Divide palavras longas no fim da linha, no idioma do livro; só com texto justificado</string>
+</resources>

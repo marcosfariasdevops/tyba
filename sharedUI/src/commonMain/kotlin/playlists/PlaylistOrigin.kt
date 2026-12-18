@@ -30,20 +30,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_local
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_open_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_remote
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_synced
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_now
 import org.jetbrains.compose.resources.stringResource
 
 internal enum class OriginKind { LOCAL, SYNCED, REMOTE }
@@ -78,7 +79,7 @@ internal fun OriginChips(origin: PlaylistOrigin, sources: InstalledSources) {
                 ext,
                 icons[ext],
                 extName,
-                stringResource(Res.string.origin_synced, extName, origin.syncedAtMillis?.let { relativeTime(it) } ?: stringResource(Res.string.time_now)),
+                stringResource(Res.string.origin_synced, extName, origin.syncedAtMillis?.let { relativeTime(it) } ?: stringResource(CoreRes.string.time_now)),
             )
 
             OriginKind.REMOTE -> StatusChip(scheme.secondaryContainer, null, null, ext, icons[ext], extName, stringResource(Res.string.origin_remote, extName))

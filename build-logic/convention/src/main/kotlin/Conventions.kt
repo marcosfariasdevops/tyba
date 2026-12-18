@@ -169,20 +169,20 @@ fun Project.androidHostTestOnJUnitPlatform() {
 
 /**
  * Compose Multiplatform for a module that draws UI: the Compose compiler plugin and the JetBrains Compose plugin, the stability configuration
- * (`compose-stability.conf` in the module, when it has one) and, in a Kotlin Multiplatform module, the Material 3 opt-ins every source set shares. Apply it next to a Kotlin plugin.
+ * (`config/compose/stability.conf`, for the Kotlin Multiplatform UI modules) and, in a Kotlin Multiplatform module, the Material 3 opt-ins every source set shares. Apply it next to a Kotlin plugin.
  */
 class ComposePlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
             pluginManager.apply("org.jetbrains.compose")
-            // why: only :sharedUI has a compose-stability.conf; the file is looked up when the plugin applies, because the compiler extension takes the file list at configuration and a missing file would fail the build
-            val stability = layout.projectDirectory.file("compose-stability.conf")
-            extensions.configure<ComposeCompilerGradlePluginExtension> {
-                if (stability.asFile.exists()) stabilityConfigurationFiles.add(stability)
-            }
-            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
+            // why: the multiplatform UI modules share one stability file at the root, so a class one module marks stable stays stable where
+            // another module reads it; the app modules have no shared UI types to mark
+            // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:ui-core, :feature-reader, :sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
             pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+                extensions.configure<ComposeCompilerGradlePluginExtension> {
+                    stabilityConfigurationFiles.add(isolated.rootProject.projectDirectory.file("config/compose/stability.conf"))
+                }
                 extensions.configure<KotlinMultiplatformExtension> {
                     sourceSets.configureEach {
                         languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")

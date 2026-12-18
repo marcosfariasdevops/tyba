@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
@@ -53,8 +54,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenSourced
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_results_head
@@ -63,7 +64,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_see_all_n
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_hide_subscribed
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 

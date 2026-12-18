@@ -61,7 +61,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
@@ -76,18 +75,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.view
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
@@ -95,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
@@ -110,17 +104,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyBellAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
@@ -135,13 +135,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.Mosaic
-import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_playlist_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_empty
@@ -149,44 +148,29 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_load_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_local_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_playlist_count
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribers
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_community
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_live
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_playlists
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_shorts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_videos
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_uploads
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_hide
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_unhide
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_part_of
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_subscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_tab_empty
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-
-internal fun compactCount(n: Long): String {
-    val (div, unit) = when {
-        n >= 1_000_000_000 -> 1_000_000_000L to "B"
-        n >= 1_000_000 -> 1_000_000L to "M"
-        n >= 1_000 -> 1_000L to "K"
-        else -> return n.toString()
-    }
-    val tenths = n / (div / 10)
-    return if (tenths % 10 == 0L) "${tenths / 10}$unit" else "${tenths / 10}.${tenths % 10}$unit"
-}
 
 internal class ChannelItem(val play: PlayItem, val publishedAtMillis: Long?)
 
@@ -281,15 +265,15 @@ internal fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBa
                 val subButton: @Composable () -> Unit = {
                     if (sub == null) {
                         FilledTonalButton({ viewModel.showSubscribe(true) }) {
-                            Text(stringResource(Res.string.channel_subscribe))
+                            Text(stringResource(CoreRes.string.channel_subscribe))
                         }
                     } else {
-                        OutlinedButton({ viewModel.askUnsubscribe(true) }) { Text(stringResource(Res.string.channel_unsubscribe)) }
+                        OutlinedButton({ viewModel.askUnsubscribe(true) }) { Text(stringResource(CoreRes.string.channel_unsubscribe)) }
                     }
                 }
                 val hideButton: @Composable () -> Unit = {
                     if (state.canHide) {
-                        TextButton({ viewModel.hide(c.name) }) { Text(stringResource(Res.string.hidden_channels_hide)) }
+                        TextButton({ viewModel.hide(c.name) }) { Text(stringResource(CoreRes.string.hidden_channels_hide)) }
                     } else if (state.hidden) {
                         TextButton({ viewModel.unhide() }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
                     }
@@ -360,9 +344,9 @@ internal fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBa
     if (state.confirmUnsub) {
         val name = info?.name ?: route.name.orEmpty()
         ConfirmDialog(
-            title = stringResource(Res.string.subs_unsub_title),
-            text = stringResource(Res.string.subs_unsub_body, name),
-            confirmLabel = stringResource(Res.string.subs_unsubscribe),
+            title = stringResource(CoreRes.string.subs_unsub_title),
+            text = stringResource(CoreRes.string.subs_unsub_body, name),
+            confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
             destructive = true,
             onConfirm = viewModel::unsubscribe,
             onDismiss = { viewModel.askUnsubscribe(false) },
@@ -540,7 +524,7 @@ internal fun LazyGridScope.channelBody(
             TabView.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(
                     Icons.Outlined.VideoLibrary,
-                    stringResource(if (tab == CreatorTab.VIDEOS) Res.string.channel_empty else Res.string.channel_tab_empty),
+                    stringResource(if (tab == CreatorTab.VIDEOS) Res.string.channel_empty else CoreRes.string.channel_tab_empty),
                     Modifier.heightIn(max = 320.dp),
                 )
             }

@@ -69,10 +69,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
@@ -80,20 +87,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonImportScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonNotImportedDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_add_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_add_feed_action
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_add_feed_error
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_add_feed_url
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval_12h
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval_24h
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval_2d
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval_6h
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval_week
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_keep
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_keep_value
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_sections_action
@@ -103,7 +104,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_categories_cleared
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_channel_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_off
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_off_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_video
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_video_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_change_folder
@@ -127,6 +127,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result_repos
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_add_feed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_interval
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_keep
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_category_off_hint
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
@@ -155,7 +163,7 @@ internal fun BackupSection(model: SettingsModel, shown: SettingsSection?) = Data
 private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: SettingsSection?) {
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    val ops = rememberActionRunner(describe = { getString(Res.string.common_failed, it.errorText()) }, report = { notices.show(it) })
+    val ops = rememberActionRunner(describe = { getString(CoreRes.string.common_failed, it.errorText()) }, report = { notices.show(it) })
     var pendingRestore by remember { mutableStateOf<RestorePreview?>(null) }
     var pickingBackup by remember { mutableStateOf(false) }
     var backupSections by remember { mutableStateOf(DEFAULT_BACKUP_SECTIONS) }
@@ -184,7 +192,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
 
         ImportOutcome.Unknown -> getString(Res.string.data_unknown_type)
 
-        is ImportOutcome.Rejected -> getString(Res.string.common_failed, o.reason)
+        is ImportOutcome.Rejected -> getString(CoreRes.string.common_failed, o.reason)
 
         is ImportOutcome.Mihon -> {
             mihon = o.preview
@@ -287,7 +295,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
         Section(SettingsSection.SUBSCRIPTIONS, shown) {
             val mode by remember { model.categoryMode() }.collectAsStateWithLifecycle(CategoryMode.OFF)
             val modeHint = when (mode) {
-                CategoryMode.OFF -> Res.string.data_category_off_hint
+                CategoryMode.OFF -> CoreRes.string.data_category_off_hint
                 CategoryMode.CHANNEL -> Res.string.data_category_channel_hint
                 CategoryMode.VIDEO -> Res.string.data_category_video_hint
             }
@@ -350,7 +358,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                 Setting.dataAuto,
                 stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder),
                 !ops.busy,
-                hint = listOfNotNull(folderName ?: stringResource(Res.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
+                hint = listOfNotNull(folderName ?: stringResource(CoreRes.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
                 secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
                 onSecondary = {
                     launchOp {
@@ -363,7 +371,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                 var intervalDrag by remember(interval) { mutableFloatStateOf(interval.ordinal.toFloat()) }
                 val shownInterval = AutoBackupInterval.entries[intervalDrag.roundToInt().coerceIn(AutoBackupInterval.entries.indices)]
                 SliderSetting(
-                    stringResource(Res.string.data_auto_interval),
+                    stringResource(CoreRes.string.data_auto_interval),
                     stringResource(shownInterval.label),
                     intervalDrag,
                     0f..AutoBackupInterval.entries.lastIndex.toFloat(),
@@ -375,7 +383,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                 var keepDrag by remember(keep) { mutableFloatStateOf(keep.toFloat()) }
                 val shownKeep = keepDrag.roundToInt().coerceIn(1, AUTO_BACKUP_KEEP_MAX)
                 SliderSetting(
-                    stringResource(Res.string.data_auto_keep),
+                    stringResource(CoreRes.string.data_auto_keep),
                     pluralStringResource(Res.plurals.data_auto_keep_value, shownKeep, shownKeep),
                     keepDrag,
                     1f..AUTO_BACKUP_KEEP_MAX.toFloat(),
@@ -411,7 +419,7 @@ private fun AddFeedDialog(model: SettingsModel, onDismiss: () -> Unit) {
     val add = rememberActionRunner()
     AlertDialog(
         onDismissRequest = { if (!add.busy) onDismiss() },
-        title = { Text(stringResource(Res.string.data_add_feed)) },
+        title = { Text(stringResource(CoreRes.string.data_add_feed)) },
         text = {
             Column {
                 OutlinedTextField(
@@ -441,7 +449,7 @@ private fun AddFeedDialog(model: SettingsModel, onDismiss: () -> Unit) {
                 enabled = url.isNotBlank() && !add.busy,
             )
         },
-        dismissButton = { TextButton(onDismiss, enabled = !add.busy) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onDismiss, enabled = !add.busy) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }
 

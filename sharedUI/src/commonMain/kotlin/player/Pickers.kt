@@ -15,21 +15,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SLEEP_MINUTES
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepTimer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.COMMON_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_unknown_language
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles_translate
 import org.jetbrains.compose.resources.stringResource
-
-internal fun displayLanguage(tag: String): String = java.util.Locale.forLanguageTag(tag).getDisplayLanguage().ifEmpty { tag }.replaceFirstChar { it.uppercase() }
 
 @Composable
 internal fun languageLabel(tag: String?): String = if (tag.isNullOrBlank()) stringResource(Res.string.pickers_unknown_language) else displayLanguage(tag)

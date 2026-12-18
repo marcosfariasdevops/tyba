@@ -23,11 +23,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ChapterBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.CustomFontSetting
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.HyphenationSetting
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_size_sp
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_size_sp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,7 +74,7 @@ internal fun ReaderDefaultsSettings(model: SettingsModel, shown: SettingsSection
         ChoiceRow(Setting.bookPagesPerScreen, model.prefs, labelled(PagesPerScreen.entries) { it.label })
         ChoiceRow(Setting.bookFont, model.prefs, labelled(BookFont.entries) { it.label })
         CustomFontSetting(model)
-        ChoiceRow(Setting.bookSize, model.prefs, BOOK_SIZE_PRESETS.map { it to stringResource(Res.string.book_size_sp, it) })
+        ChoiceRow(Setting.bookSize, model.prefs, BOOK_SIZE_PRESETS.map { it to stringResource(CoreRes.string.book_size_sp, it) })
         ChoiceRow(Setting.bookAlignment, model.prefs, labelled(BookAlignment.entries) { it.label })
         HyphenationSetting(model.prefs)
         ChoiceRow(Setting.bookLineSpacing, model.prefs, labelled(BookLineSpacing.entries) { it.label })

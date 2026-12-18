@@ -12,15 +12,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_data
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.help_for
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.devices_section_data
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.help_for
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_help
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -39,27 +39,27 @@ class HelpButtonTest : UiTest() {
 
     @Test fun theSyncSectionsHelpOpensARichTooltipOnTheDesktop() = runComposeUiTest {
         devices(desktop = true)
-        val label = str(Res.string.help_for, str(Res.string.devices_section_data))
+        val label = str(CoreRes.string.help_for, str(CoreRes.string.devices_section_data))
         onNodeWithTag("help-text").assertDoesNotExist()
         onNodeWithContentDescription(label).performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isNotEmpty() }
-        onAllNodesWithText(str(Res.string.devices_section_data)).assertCountEquals(2)
-        val help = str(Res.string.sync_help)
+        onAllNodesWithText(str(CoreRes.string.devices_section_data)).assertCountEquals(2)
+        val help = str(CoreRes.string.sync_help)
         assertTrue("\n\n" in help)
         onNodeWithText(help).assertExists()
     }
 
     @Test fun theSyncSectionsHelpOpensASheetWithItsTitleElsewhere() = runComposeUiTest {
         devices(desktop = false)
-        onNodeWithContentDescription(str(Res.string.help_for, str(Res.string.devices_section_data))).performScrollTo().performClick()
+        onNodeWithContentDescription(str(CoreRes.string.help_for, str(CoreRes.string.devices_section_data))).performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText(str(Res.string.sync_help)).assertExists()
-        onAllNodesWithText(str(Res.string.devices_section_data)).assertCountEquals(2)
+        onNodeWithText(str(CoreRes.string.sync_help)).assertExists()
+        onAllNodesWithText(str(CoreRes.string.devices_section_data)).assertCountEquals(2)
     }
 
     @Test fun theSyncNoteIsNoLongerUnderTheChips() = runComposeUiTest {
         devices(desktop = true)
-        onAllNodesWithText(str(Res.string.sync_help)).assertCountEquals(0)
+        onAllNodesWithText(str(CoreRes.string.sync_help)).assertCountEquals(0)
     }
 
     private fun ComposeUiTest.bare(desktop: Boolean, learn: Boolean, opened: IntArray) {
@@ -68,7 +68,7 @@ class HelpButtonTest : UiTest() {
                 HelpButton("Title", "Body", learnMore = if (learn) ({ opened[0]++ }) else null)
             }
         }
-        onNodeWithContentDescription(str(Res.string.help_for, "Title")).performClick()
+        onNodeWithContentDescription(str(CoreRes.string.help_for, "Title")).performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isNotEmpty() }
     }
 

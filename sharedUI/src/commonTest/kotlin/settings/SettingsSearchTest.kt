@@ -1,10 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_kept
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_other
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_kept
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_other
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_help
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -39,7 +41,7 @@ class SettingsSearchTest : UiTest() {
     }
 
     @Test fun aHeaderEntryCarriesItsSectionsHelp() {
-        assertEquals(Res.string.sync_help, Setting.header(SettingsSection.SYNC_DATA)?.help)
+        assertEquals(CoreRes.string.sync_help, Setting.header(SettingsSection.SYNC_DATA)?.help)
         assertEquals(null, Setting.header(SettingsSection.THIS_DEVICE))
     }
 
@@ -91,7 +93,7 @@ class SettingsSearchTest : UiTest() {
             SettingText(s, getString(s.title), s.searchHint?.let { getString(it) }, getString(s.section.category.title), getString(s.section.title))
         }
         assertEquals(2, titles.size)
-        assertEquals(getString(Res.string.lang_kept), searchSettings(getString(Res.string.lang_kept), titles).first().title)
-        assertEquals(getString(Res.string.lang_other), searchSettings(getString(Res.string.lang_other), titles).first().title)
+        assertEquals(getString(CoreRes.string.lang_kept), searchSettings(getString(CoreRes.string.lang_kept), titles).first().title)
+        assertEquals(getString(CoreRes.string.lang_other), searchSettings(getString(CoreRes.string.lang_other), titles).first().title)
     }
 }

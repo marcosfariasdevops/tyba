@@ -63,11 +63,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_and_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_categories
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_close
@@ -101,8 +98,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_summary
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_target_tag
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_works
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackStatusLabel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -136,7 +137,7 @@ internal fun MihonImportScreen(
     val body: @Composable () -> Unit = {
         Column {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onDismiss, enabled = !state.importing) { Icon(Icons.Default.Close, stringResource(Res.string.common_close)) }
+                IconButton(onDismiss, enabled = !state.importing) { Icon(Icons.Default.Close, stringResource(CoreRes.string.common_close)) }
                 Text(stringResource(Res.string.mihon_title), Modifier.weight(1f).padding(horizontal = Spacing.sm), style = MaterialTheme.typography.titleLarge)
                 Button(
                     { viewModel.import(onDone) },
@@ -373,9 +374,9 @@ private fun NewTagDialog(initial: String, onDismiss: () -> Unit, onConfirm: (Str
             TextButton({
                 onDismiss()
                 onConfirm(name.trim())
-            }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.common_save)) }
+            }, enabled = name.isNotBlank()) { Text(stringResource(CoreRes.string.common_save)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }
 

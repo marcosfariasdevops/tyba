@@ -136,9 +136,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyBellAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
@@ -161,19 +163,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguageChipSta
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberBookFilePicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_not_here
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_open_file
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue_plain
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_change
@@ -188,11 +189,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_play_first
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read_first
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.title_language_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_anilist
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_anilist
@@ -200,32 +196,31 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagChips
-import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
-import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
-
-/** A series page (ADR 0019); [title] and [poster] fill the header while the series loads. */
-@Serializable
-internal data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null) : PushedRoute
 
 /** A series page (ADR 0019): everything it shows and does is [viewModel]'s; an entry's tap goes to [onPlay]. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -314,7 +309,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                     bellAction?.let { s -> NotifyBellAction(s.notify, viewModel::setNotify) }
                     OverflowAction { close ->
                         if (titleLanguage.visible && titleLanguage.moreLanguages.isNotEmpty() && !chipMoreInline) {
-                            OverflowItem(stringResource(Res.string.title_language_more), Icons.Default.Translate) {
+                            OverflowItem(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate) {
                                 close()
                                 chipState.pickerOpen = true
                             }
@@ -397,7 +392,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                                 if (comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow,
                                 when {
                                     label == null && resume -> stringResource(Res.string.series_continue_plain)
-                                    label == null -> stringResource(if (comic) Res.string.series_read else Res.string.player_play)
+                                    label == null -> stringResource(if (comic) Res.string.series_read else CoreRes.string.player_play)
                                     resume -> stringResource(Res.string.series_continue, label)
                                     else -> stringResource(if (comic) Res.string.series_read_first else Res.string.series_play_first, label)
                                 },
@@ -507,9 +502,9 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
     }
     if (state.shows(SeriesDialog.UNFOLLOW)) {
         ConfirmDialog(
-            title = stringResource(Res.string.subs_unsub_title),
-            text = stringResource(Res.string.subs_unsub_body, series?.title ?: route.title.orEmpty()),
-            confirmLabel = stringResource(Res.string.subs_unsubscribe),
+            title = stringResource(CoreRes.string.subs_unsub_title),
+            text = stringResource(CoreRes.string.subs_unsub_body, series?.title ?: route.title.orEmpty()),
+            confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
             destructive = true,
             onConfirm = { viewModel.unfollow() },
             onDismiss = { viewModel.hide(SeriesDialog.UNFOLLOW) },
@@ -690,7 +685,7 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
                     statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     progress = seen?.let { it.progress.fraction },
                     creatorLink = false,
-                    badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
+                    badge = if (play.unavailable != null) stringResource(CoreRes.string.series_unavailable) else null,
                 )
             }
             val more = page.next
@@ -735,7 +730,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
         Column(Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl).testTag("series-download-sheet")) {
             Text(stringResource(words.pickTitle), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             label(stringResource(words.pickWhich))
-            val sets = listOf(ChapterSet.UNREAD to words.pickUnfinished, ChapterSet.READ to words.pickFinished, ChapterSet.ALL to Res.string.common_all)
+            val sets = listOf(ChapterSet.UNREAD to words.pickUnfinished, ChapterSet.READ to words.pickFinished, ChapterSet.ALL to CoreRes.string.common_all)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 sets.forEachIndexed { i, (v, name) ->
                     SegmentedButton(set == v, { set = v }, SegmentedButtonDefaults.itemShape(i, sets.size)) { Text(stringResource(name), maxLines = 1) }
@@ -746,7 +741,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 limits.forEachIndexed { i, v ->
                     SegmentedButton(limit == v, { limit = v }, SegmentedButtonDefaults.itemShape(i, limits.size)) {
-                        Text(v.takeIf { it > 0 }?.toString() ?: pool?.let { stringResource(Res.string.series_download_all_count, it.size) } ?: stringResource(Res.string.common_all), maxLines = 1)
+                        Text(v.takeIf { it > 0 }?.toString() ?: pool?.let { stringResource(Res.string.series_download_all_count, it.size) } ?: stringResource(CoreRes.string.common_all), maxLines = 1)
                     }
                 }
             }
@@ -773,7 +768,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
-                TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
+                TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) }
                 Button({
                     onDownload(picked)
                     onDismiss()

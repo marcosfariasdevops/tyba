@@ -13,7 +13,6 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tunnel_info_blocked_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tunnel_info_down_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tunnel_info_outside_title
@@ -25,6 +24,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tunnel_info_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -69,7 +70,7 @@ class TunnelInfoScreenTest : UiTest() {
     fun backArrowCallsOnBack() = runComposeUiTest {
         var back = 0
         setContent { TestHost(testGraph(), shell = testShell()) { TunnelInfoScreen { back++ } } }
-        onNodeWithContentDescription(runBlocking { getString(Res.string.nav_back) }).performClick()
+        onNodeWithContentDescription(runBlocking { getString(CoreRes.string.nav_back) }).performClick()
         assertTrue(back == 1)
     }
 }

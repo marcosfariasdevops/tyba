@@ -13,14 +13,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_bad_url
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_save
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_recap
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_recap
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -53,6 +55,6 @@ class AniSkipSettingsTest : UiTest() {
 
     @Test fun theRecapRowIsThere() = runComposeUiTest {
         show(testGraph())
-        onNodeWithText(str(Res.string.segment_recap)).assertExists()
+        onNodeWithText(str(CoreRes.string.segment_recap)).assertExists()
     }
 }

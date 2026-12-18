@@ -65,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButtonStyle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
@@ -73,14 +74,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_items
@@ -88,10 +88,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_pick
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_play_from
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_unknown_channel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -207,7 +208,7 @@ private fun BookmarkItemsList(
                 PlaylistHeader(name, c.items.take(3).map { it.item.thumbnail }, listOf(channelLine(c)), layout.inset, width, Icons.Default.Flag) {
                     HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY)
                     HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL)
-                    if (link != null) HeaderButton(Icons.Default.AccountCircle, stringResource(Res.string.channel_open), link)
+                    if (link != null) HeaderButton(Icons.Default.AccountCircle, stringResource(CoreRes.string.channel_open), link)
                 }
             }
             items(c.items, key = { "${it.item.source}/${it.item.itemId}" }, contentType = { "item" }) { g ->
@@ -290,7 +291,7 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onPlay: (
                         rememberThumbnailCandidates(g.item),
                         g.item.type,
                         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
-                            .clickable(onClickLabel = stringResource(Res.string.player_play), role = Role.Button) { onPlay(g.item) },
+                            .clickable(onClickLabel = stringResource(CoreRes.string.player_play), role = Role.Button) { onPlay(g.item) },
                         g.item.durationSeconds,
                         itemSource = g.item.source,
                     )
@@ -301,8 +302,8 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onPlay: (
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.player_play), { onPlay(g.item) }, HeaderButtonStyle.PRIMARY)
-                        if (link != null) HeaderButton(Icons.Default.AccountCircle, stringResource(Res.string.channel_open), link)
+                        HeaderButton(Icons.Default.PlayArrow, stringResource(CoreRes.string.player_play), { onPlay(g.item) }, HeaderButtonStyle.PRIMARY)
+                        if (link != null) HeaderButton(Icons.Default.AccountCircle, stringResource(CoreRes.string.channel_open), link)
                     }
                     BookmarkTimeline(g, go, Modifier.fillMaxWidth().padding(top = Spacing.lg), large = true)
                     // why: a comic's marks are pages, with no length to label the ends with

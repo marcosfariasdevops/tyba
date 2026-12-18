@@ -52,25 +52,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelWindscribePortPr
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingFocus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.QrScanner
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.help_for
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_custom
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_filter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_pending
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_free_plan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_servers_port
@@ -82,7 +81,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_source_files
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
@@ -90,6 +88,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.help_for
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_filter
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_free_plan
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_wireguard_title
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -199,8 +205,8 @@ class NetworkSettingsTest : UiTest() {
         network(graph)
         onNodeWithTag("tunnel-country").performScrollTo().performClick()
         onNodeWithText("Germany").assertExists()
-        onNodeWithText(str(Res.string.common_cancel)).performClick()
-        onNode(isToggleable() and hasText(str(Res.string.net_tunnel_free_plan))).performScrollTo().performClick()
+        onNodeWithText(str(CoreRes.string.common_cancel)).performClick()
+        onNode(isToggleable() and hasText(str(CoreRes.string.net_tunnel_free_plan))).performScrollTo().performClick()
         onNodeWithTag("tunnel-country").performScrollTo().performClick()
         onNodeWithText("Canada").assertExists()
         onNodeWithText("Germany").assertDoesNotExist()
@@ -263,7 +269,7 @@ class NetworkSettingsTest : UiTest() {
                 }
             }
         }
-        onNodeWithContentDescription(str(Res.string.help_for, title)).also { if (desktop) it.performScrollTo() }.performClick()
+        onNodeWithContentDescription(str(CoreRes.string.help_for, title)).also { if (desktop) it.performScrollTo() }.performClick()
         onNodeWithTag("help-learn-more").performClick()
         assertEquals(TunnelInfoRoute, stack.top)
     }
@@ -375,10 +381,10 @@ class NetworkSettingsTest : UiTest() {
         setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("proxy-row").performClick()
         onNodeWithText("SOCKS5").performClick()
-        onNodeWithText(str(Res.string.common_save)).assertIsNotEnabled()
+        onNodeWithText(str(CoreRes.string.common_save)).assertIsNotEnabled()
         onNodeWithTag("proxy-host").performTextInput("127.0.0.1")
         onNodeWithTag("proxy-port").performTextInput("9050")
-        onNodeWithText(str(Res.string.common_save)).performClick()
+        onNodeWithText(str(CoreRes.string.common_save)).performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { graph.prefs.prefValue(ProxyPref) } != null }
         assertEquals(ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050), runBlocking { graph.prefs.prefValue(ProxyPref) })
     }
@@ -393,7 +399,7 @@ class NetworkSettingsTest : UiTest() {
         onNodeWithTag("proxy-port").performTextInput("3128")
         onNodeWithTag("proxy-user").performTextInput("ana")
         onNodeWithTag("proxy-password").performTextInput("s3cret")
-        onNodeWithText(str(Res.string.common_save)).performClick()
+        onNodeWithText(str(CoreRes.string.common_save)).performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { graph.prefs.prefValue(ProxyPasswordPref) } == "s3cret" }
         assertEquals(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128), runBlocking { graph.prefs.prefValue(ProxyPref) })
         assertEquals("ana", runBlocking { graph.prefs.prefValue(ProxyUserPref) })
@@ -403,13 +409,13 @@ class NetworkSettingsTest : UiTest() {
     fun aCustomResolverIsPickedOnlyOnceItsUrlIsSaved() = runComposeUiTest {
         val graph = testGraph()
         setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
-        onNodeWithText(str(Res.string.net_doh)).performScrollTo().performClick()
+        onNodeWithText(str(CoreRes.string.net_doh)).performScrollTo().performClick()
         // why: the choice dialog stops at its height cap, so the last option can sit below the fold of its list
         onNodeWithTag("choice-list").performScrollToNode(hasText(str(Res.string.net_doh_custom)))
         onNodeWithText(str(Res.string.net_doh_custom)).performClick()
         assertEquals(DohProvider.OFF, runBlocking { graph.prefs.prefValue(DohPref) })
         onNodeWithTag("doh-url").performTextInput("https://dns.example/dns-query")
-        onNodeWithText(str(Res.string.common_save)).performClick()
+        onNodeWithText(str(CoreRes.string.common_save)).performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { graph.prefs.prefValue(DohPref) } == DohProvider.CUSTOM }
         assertEquals("https://dns.example/dns-query", runBlocking { graph.prefs.prefValue(DohUrlPref) })
     }
@@ -418,10 +424,10 @@ class NetworkSettingsTest : UiTest() {
     fun pickingAServiceSelectsItsFirstFilterAndTheFilterRowNarrowsIt() = runComposeUiTest {
         val graph = testGraph()
         setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
-        onNodeWithText(str(Res.string.net_doh_filter)).assertDoesNotExist()
-        onNodeWithText(str(Res.string.net_doh)).performScrollTo().performClick()
+        onNodeWithText(str(CoreRes.string.net_doh_filter)).assertDoesNotExist()
+        onNodeWithText(str(CoreRes.string.net_doh)).performScrollTo().performClick()
         onNodeWithText("AdGuard").performClick()
-        onNodeWithText(str(Res.string.net_doh_filter)).performScrollTo().performClick()
+        onNodeWithText(str(CoreRes.string.net_doh_filter)).performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_doh_ads_adult)).performClick()
     }
 
@@ -467,7 +473,7 @@ class NetworkSettingsTest : UiTest() {
         setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
         onNodeWithTag("proxy-row").performScrollTo().assertExists()
         onNodeWithTag("tunnel-switch").assertDoesNotExist()
-        onNode(hasText(str(Res.string.net_wireguard_title)) and hasText(str(Res.string.net_off))).performScrollTo().performClick()
+        onNode(hasText(str(CoreRes.string.net_wireguard_title)) and hasText(str(Res.string.net_off))).performScrollTo().performClick()
         listOf(Res.string.net_wireguard_tunnel, Res.string.net_wireguard_server, Res.string.net_tunnel_rotation).forEach { onNodeWithText(str(it)).performScrollTo().assertExists() }
         onNodeWithTag("tunnel-switch").assertExists()
         onNodeWithText(str(Res.string.net_wireguard_server_empty)).assertExists()

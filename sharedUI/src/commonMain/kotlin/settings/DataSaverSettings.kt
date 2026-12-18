@@ -10,9 +10,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_images_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_high
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_low
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_medium
@@ -20,6 +26,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_orig
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_metered_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_metered_now
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_same
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_images_hint
 import org.jetbrains.compose.resources.stringResource
 
 private fun ImageKind.setting(metered: Boolean): Setting = when (this) {
@@ -56,7 +64,7 @@ internal fun MeteredSection(model: SettingsModel, shown: SettingsSection?) = Sec
 
 @Composable
 private fun ImageRows(model: SettingsModel) {
-    SettingNote(stringResource(Res.string.appearance_images_hint))
+    SettingNote(stringResource(CoreRes.string.appearance_images_hint))
     ImageKind.entries.forEach { kind ->
         Box(Modifier.testTag("image-quality-${kind.name}")) {
             ChoiceRow(kind.setting(metered = false), model.prefs, imageQualityOptions())

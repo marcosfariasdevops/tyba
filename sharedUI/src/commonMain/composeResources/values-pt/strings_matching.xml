@@ -9,14 +9,11 @@
     <string name="match_link">Vincular</string>
     <string name="match_dismiss">Dispensar</string>
     <string name="match_suggested_none">Nenhuma sugestão restante.</string>
-    <string name="match_also_on">Também em %1$s</string>
     <string name="match_play_on">Reproduzir em %1$s</string>
     <string name="match_plays_from">Reproduz de %1$s</string>
     <string name="match_plays_from_order">Reproduz pela ordem das fontes</string>
     <string name="match_prefer">Preferir %1$s</string>
     <string name="match_follow_order">Seguir a ordem global</string>
-    <string name="source_order_title">Ordem das fontes</string>
-    <string name="source_order_hint">Um vídeo que os canais de um vínculo de mídia publicam em várias fontes aparece uma vez e é reproduzido da primeira delas nesta lista.</string>
     <string name="source_order_up">Mover %1$s para cima</string>
     <string name="source_order_down">Mover %1$s para baixo</string>
     <string name="match_similar_titles">Títulos parecidos</string>

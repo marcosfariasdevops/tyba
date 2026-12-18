@@ -33,8 +33,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.restoreRemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListFilterField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_ahead_off
@@ -51,12 +65,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_all_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_restore
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_search
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_removed_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlset_removed_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -170,10 +185,10 @@ internal fun RemovedPage(model: SettingsModel, onBack: () -> Unit) {
     var limit by rememberSaveable(query) { mutableIntStateOf(REMOVED_PAGE) }
     var confirmAll by remember { mutableStateOf(false) }
     val all = removed.value
-    SubPage(stringResource(Res.string.dlset_removed_title), onBack) {
+    SubPage(stringResource(CoreRes.string.dlset_removed_title), onBack) {
         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
             if (all.size > 1) ActionRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_clear), hint = stringResource(Res.string.dlset_removed_count, all.size)) { confirmAll = true }
-            SettingNote(stringResource(Res.string.dlset_removed_hint))
+            SettingNote(stringResource(CoreRes.string.dlset_removed_hint))
         }
         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
             if (all.isEmpty()) {
@@ -200,7 +215,7 @@ internal fun RemovedPage(model: SettingsModel, onBack: () -> Unit) {
     if (confirmAll) {
         ConfirmDialog(
             title = stringResource(Res.string.dlset_removed_all_title, all.size),
-            text = stringResource(Res.string.dlset_removed_hint),
+            text = stringResource(CoreRes.string.dlset_removed_hint),
             confirmLabel = stringResource(Res.string.dlset_removed_clear),
             onConfirm = { removed.set(emptyList()) },
             onDismiss = { confirmAll = false },

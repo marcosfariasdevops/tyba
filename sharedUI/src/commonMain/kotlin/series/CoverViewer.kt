@@ -32,11 +32,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.CoverRejected
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_change
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_not_image
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_reset
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_too_large
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -57,7 +58,7 @@ internal fun CoverViewer(model: Any?, title: String, onChange: (() -> Unit)?, on
                 Modifier.fillMaxWidth().align(Alignment.TopStart).background(Color.Black.copy(alpha = 0.55f)).safeDrawingPadding().padding(horizontal = Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onDismiss) { Icon(Icons.Default.Close, stringResource(Res.string.common_close), tint = Color.White) }
+                IconButton(onDismiss) { Icon(Icons.Default.Close, stringResource(CoreRes.string.common_close), tint = Color.White) }
                 Text(title, Modifier.weight(1f).padding(horizontal = Spacing.sm), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (onReset != null) TextButton(onReset) { Text(stringResource(Res.string.series_cover_reset), color = Color.White) }
                 if (onChange != null) TextButton(onChange) { Text(stringResource(Res.string.series_cover_change), color = Color.White) }

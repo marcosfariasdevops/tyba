@@ -1,0 +1,4 @@
+<resources>
+    <string name="a11y_sr_loading">加载中</string>
+    <string name="a11y_sr_seek_state">%1$s / %2$s</string>
+</resources>

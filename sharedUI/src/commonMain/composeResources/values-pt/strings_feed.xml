@@ -1,20 +1,12 @@
 <resources>
     <string name="feed_stop">Parar</string>
     <string name="feed_refresh">Atualizar</string>
-    <string name="feed_failed">%1$d feeds falharam</string>
-    <string name="feed_no_extension">%1$d inscrições precisam de uma extensão</string>
     <string name="feed_empty_no_subs">Nenhuma inscrição ainda. Adicione em Inscrições ou importe em Configurações › Dados e backup.</string>
     <string name="feed_empty_no_items">Nada por aqui ainda.</string>
-    <string name="feed_play_next">Reproduzir a seguir</string>
-    <string name="feed_add_to_queue">Adicionar à fila</string>
-    <string name="feed_open_in_browser">Abrir no navegador</string>
-    <string name="feed_added_to_queue">Adicionado à fila</string>
-    <string name="feed_playing_next">Será reproduzido a seguir</string>
     <string name="feed_empty_filtered">Nada corresponde a estes filtros.</string>
     <string name="feed_empty_open_subscriptions">Ir para Inscrições</string>
     <string name="feed_clear_filters">Limpar filtros</string>
     <string name="feed_progress">Atualizando %1$d / %2$d</string>
-    <string name="feed_failed_show">Mostrar</string>
     <string name="feed_frequency">Frequência de upload</string>
     <string name="feed_frequency_daily">Diário</string>
     <string name="feed_frequency_few_per_week">Alguns por semana</string>
@@ -29,15 +21,7 @@
     <string name="feed_search">Pesquisar no feed</string>
     <string name="feed_search_empty">Nada no feed corresponde a “%1$s”.</string>
     <string name="feed_search_sources">Buscar nas suas fontes</string>
-    <string name="item_menu_play_next">A seguir</string>
-    <string name="item_menu_queue">Fila</string>
-    <string name="item_menu_queued">Na fila</string>
-    <string name="item_menu_later">Depois</string>
-    <string name="item_menu_audio_only">Só o áudio</string>
-    <string name="item_menu_more_downloads">Mais opções de download</string>
-    <string name="item_menu_save">Salvar</string>
     <string name="feed_frequency_help">Inscrições pelo intervalo habitual entre os envios recentes, por família de mídia; um intervalo menor que o primeiro nível da família conta como esse nível. Vídeos: Diário (até um dia e meio), Alguns por semana (até 4 dias), Semanal (até 2 semanas), Raro (mais que isso, ou poucos envios para saber). Quadrinhos, podcasts, livros, audiolivros e séries de vídeos: Semanal (até 10 dias, incluindo intervalos menores), Quinzenal (até 20 dias), Mensal (até 45 dias), Raro (mais que isso, ou poucos envios para saber). Música (lançamentos, não faixas): Mensal (até 4 meses, incluindo intervalos menores), Raro (mais que isso, ou poucos envios para saber).\n\nEscolher mais de uma mostra inscrições de qualquer frequência escolhida. Todo feed oferece só as frequências em que as inscrições que ele mostra caem (Diário, Alguns por semana, Semanal, Quinzenal, Mensal, Raro): Automático e Todos contam todas as inscrições, e um feed de tipo conta as inscrições da família dele, séries incluídas. Uma frequência que um feed não oferece fica salva mas não se aplica até que um feed a ofereça de novo.</string>
-    <string name="feed_view">Ver</string>
     <string name="feed_filter_sources_count">%1$d fontes</string>
     <string name="feed_kind_automatic">Automático</string>
     <string name="feed_kind_automatic_as">Automático · %1$s</string>
@@ -86,7 +70,5 @@
     </plurals>
     <string name="comics_work_open">Abrir %1$s</string>
     <string name="feed_empty_comics">Nenhum capítulo novo.</string>
-    <string name="feed_start">Abrir o Feed em</string>
-    <string name="feed_start_hint">O tipo que o Feed mostra quando o app abre. Um tipo escolhido no Feed vale até o app fechar.</string>
     <string name="feed_start_last_used">Último usado</string>
 </resources>

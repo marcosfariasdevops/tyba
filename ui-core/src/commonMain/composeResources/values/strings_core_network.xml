@@ -1,0 +1,32 @@
+<resources>
+    <string name="net_section">Network</string>
+    <string name="net_wireguard_title">WireGuard</string>
+    <string name="net_proxy">Proxy</string>
+    <string name="net_proxy_hint">Send every request through an HTTP or SOCKS5 proxy. For Tor or Orbot, use SOCKS5 with 127.0.0.1 and port 9050. Stays on this device: backups leave it out.</string>
+    <string name="net_doh">DNS-over-HTTPS</string>
+    <string name="net_doh_hint">Look up site names over an encrypted connection to the resolver you pick, not through your network's DNS. Names on your local network still use the system resolver.</string>
+    <string name="net_doh_filter">Filtering</string>
+    <string name="net_doh_url">Resolver URL</string>
+    <string name="net_doh_url_hint">An https address that answers DNS-over-HTTPS queries.</string>
+    <string name="net_tunnel">WireGuard tunnel</string>
+    <string name="net_tunnel_hint">Send the app's own traffic through a WireGuard server. If a source refuses three times in a row, the next server is used. If the tunnel is down, requests fail instead of going around it. Stays on this device: backups leave it out.</string>
+    <string name="net_tunnel_servers">Servers</string>
+    <string name="net_tunnel_import">Import config file</string>
+    <string name="net_tunnel_import_hint">A .conf file or a QR code from your WireGuard provider.</string>
+    <string name="net_tunnel_source">Servers from</string>
+    <string name="net_tunnel_provider">Provider account</string>
+    <string name="net_tunnel_add_mullvad">Add Mullvad account</string>
+    <string name="net_tunnel_add_mullvad_hint">Uses your account number. This device becomes one of the account’s 5 devices until you remove it.</string>
+    <string name="net_tunnel_add_windscribe">Import Windscribe config</string>
+    <string name="net_tunnel_add_windscribe_hint">One file from Windscribe’s WireGuard config generator gives every server.</string>
+    <string name="net_tunnel_country">Country</string>
+    <string name="net_tunnel_city">City</string>
+    <string name="net_tunnel_free_plan">Free plan</string>
+    <string name="net_tunnel_free_plan_hint">Only show the locations a free Windscribe account can use.</string>
+    <string name="net_tunnel_rotate_video">New server for each video</string>
+    <string name="net_tunnel_rotate_video_hint">Before a new video starts, move to another server in the chosen location.</string>
+    <string name="net_tunnel_rotate_every">Change server on a timer</string>
+    <string name="net_tunnel_rotate_every_hint">Waits until no video is open, so playback is never cut.</string>
+    <string name="net_tunnel_rotate_start">Random server at start</string>
+    <string name="net_tunnel_rotate_start_hint">Each time the app starts, pick a random server in the chosen location.</string>
+</resources>

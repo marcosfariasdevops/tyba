@@ -83,17 +83,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePane
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwipeToRemove
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moveActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moveKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberLazyReorder
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.removeWithUndo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reorderHandle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reorderShift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
@@ -101,14 +104,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.slots
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PLAYED_ALPHA
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.SwipeToRemove
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.removeWithUndo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_added
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_already
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_open_file
@@ -116,19 +113,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_refused_broken
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_refused_drm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_refused_fixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_played
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_now_playing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_removed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tab
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.bookmarks_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.downloads_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_remove
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_tab
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okio.Buffer
@@ -150,7 +151,7 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val removed = stringResource(Res.string.queue_removed)
-    val undo = stringResource(Res.string.player_undo)
+    val undo = stringResource(CoreRes.string.player_undo)
     val layout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(LibraryRoute, gridState)
@@ -203,7 +204,7 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
                                         }
                                     },
                                     Modifier.itemMotion(this@items).moveKeys(i > 0, i < entries.lastIndex, move).then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
-                                    actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { viewModel.remove(e.id) }),
+                                    actions = listOf(ItemAction(stringResource(CoreRes.string.queue_remove), Icons.Default.Close) { viewModel.remove(e.id) }),
                                     queueActions = false,
                                     thumbnail = l.thumbnail,
                                     large = l.cardRows,

@@ -64,16 +64,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.caps
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.keyName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.keyName
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_edit_help
@@ -85,6 +91,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_replace
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_reset
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_taken
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_taken_fixed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -286,7 +294,7 @@ private fun RefusalBar(refusal: Refusal, keymap: Keymap, editor: Editor, save: (
     ) {
         Icon(Icons.Default.Warning, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
         Text(text, Modifier.weight(1f).padding(horizontal = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-        TextButton({ editor.refusal = null }) { Text(stringResource(Res.string.common_cancel)) }
+        TextButton({ editor.refusal = null }) { Text(stringResource(CoreRes.string.common_cancel)) }
         if (owner is KeyOwner.Action) {
             FilledTonalButton({
                 editor.refusal = null

@@ -33,6 +33,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
@@ -40,8 +42,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_pause
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_pip_exit
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_previous
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
@@ -89,12 +92,12 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?, modifier: Modifier = M
                                 Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), tint = Color.White)
                             }
                         }
-                        Tip(stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play)) {
+                        Tip(stringResource(if (es.playing) Res.string.player_pause else CoreRes.string.player_play)) {
                             IconButton({ controller.togglePlay() }) {
                                 if (es.playing) {
                                     Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), tint = Color.White)
                                 } else {
-                                    Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), tint = Color.White)
+                                    Icon(Icons.Default.PlayArrow, stringResource(CoreRes.string.player_play), tint = Color.White)
                                 }
                             }
                         }

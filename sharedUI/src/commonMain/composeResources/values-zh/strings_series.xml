@@ -1,19 +1,11 @@
 <resources>
-    <string name="series_badge">剧集</string>
     <string name="series_following">已关注</string>
-    <string name="series_follow_title">关注 %1$s</string>
     <string name="series_continue">继续 %1$s</string>
     <string name="series_continue_plain">继续观看</string>
     <string name="series_play_first">播放 %1$s</string>
     <string name="series_failed">无法加载剧集：%1$s</string>
-    <string name="series_open">前往剧集</string>
     <string name="series_read_first">阅读 %1$s</string>
     <string name="series_read">阅读</string>
-    <string name="series_views">%1$s 次浏览</string>
-    <string name="series_likes">%1$s 个赞</string>
-    <string name="series_comments">%1$s 条评论</string>
-    <string name="series_unavailable">不可用</string>
-    <string name="series_unavailable_reason">不可用：%1$s</string>
     <string name="series_download_nothing">没有新内容可下载</string>
     <string name="series_download_failed">无法加入下载队列：%1$s</string>
     <plurals name="series_download_queued">
@@ -67,7 +59,6 @@
     <string name="series_volume_restore_confirm">恢复</string>
     <string name="series_volume_restore_body">将删除你为此系列创建的卷，并重新显示来源提供的卷。</string>
     <string name="series_volume_move">移到卷</string>
-    <string name="series_volume_per_group">每组章节数</string>
     <string name="series_selected">已选择 %1$d 项</string>
     <string name="series_selection_clear">取消选择</string>
     <string name="series_languages">语言</string>
@@ -97,7 +88,6 @@
     <string name="series_season_restore">恢复来源的季</string>
     <string name="series_season_restore_body">将删除你为此系列创建的季，并重新显示来源提供的季。</string>
     <string name="series_season_move">移到季</string>
-    <string name="series_season_per_group">每组集数</string>
     <plurals name="series_season_download_queued">
         <item quantity="other">已将 %1$d 集加入队列</item>
     </plurals>
@@ -107,12 +97,6 @@
     <plurals name="series_season_episodes">
         <item quantity="other">%1$d 集</item>
     </plurals>
-    <string name="series_group_custom">自定义</string>
-    <string name="series_group_custom_value">自定义：%1$d</string>
-    <string name="series_group_custom_label">每组数量</string>
-    <string name="series_group_custom_hint">5 到 100</string>
-    <string name="series_volume_per_group_hint">来源没有分卷时每组包含的章节数</string>
-    <string name="series_season_per_group_hint">来源没有分季时每组包含的集数</string>
     <string name="series_organize">分组方式…</string>
     <string name="series_organize_default">默认（%1$s）</string>
     <string name="series_volume_organize_over_source">也替换来源的分卷</string>

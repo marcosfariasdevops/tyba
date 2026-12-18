@@ -1,8 +1,4 @@
 <resources>
-    <string name="trackers_anilist">AniList</string>
-    <string name="trackers_mal">MyAnimeList</string>
-    <string name="trackers_anilist_hint">Send your list changes to AniList</string>
-    <string name="trackers_mal_hint">Send your list changes to MyAnimeList</string>
     <string name="trackers_connect">Connect</string>
     <string name="trackers_disconnect">Disconnect</string>
     <string name="trackers_signed_in">Signed in as %1$s</string>

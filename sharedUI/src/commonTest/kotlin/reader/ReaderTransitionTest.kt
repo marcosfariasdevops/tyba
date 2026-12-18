@@ -8,10 +8,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.ReaderRes
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_read_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_read_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.runBlocking
@@ -50,7 +50,7 @@ class ReaderTransitionTest : UiTest() {
     @Test fun theEndPageWaitsForReadNext() = runComposeUiTest {
         var goes = 0
         setContent { TestHost(testGraph()) { TransitionPage(true, "Ch. 1", Edge("Ch. 2"), onGo = { goes++ }, onClose = {}) } }
-        val label = runBlocking { getString(Res.string.reader_read_next) }
+        val label = runBlocking { getString(ReaderRes.string.reader_read_next) }
         waitForIdle()
         onNodeWithText(label).assertExists()
         assertEquals(0, goes)

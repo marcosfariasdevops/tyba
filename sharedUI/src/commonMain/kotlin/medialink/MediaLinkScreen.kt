@@ -104,10 +104,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MemberIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ReorderableItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -127,13 +127,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_play_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_add_member
@@ -150,7 +149,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_not_followed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_recent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_recent_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_reference
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_reference_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_unfollow
@@ -164,22 +162,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.series.SectionsFactory
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.rememberSeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.seriesBody
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PlaylistArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.rememberChannelBody
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_reference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-
-/** A media link's page (ADR 0006). */
-@Serializable
-internal data class MediaLinkRoute(val id: Long, val name: String? = null) : PushedRoute
 
 /** What the media link page asks of its ViewModel; each is one of [MediaLinkViewModel]'s functions or values. */
 internal class MediaLinkEvents(
@@ -356,12 +351,12 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
             title = { Text(stringResource(Res.string.media_link_rename)) },
             text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.media_link_name)) }, singleLine = true) },
             confirmButton = {
-                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
+                ConfirmButton(stringResource(CoreRes.string.common_save), Icons.Default.Check, {
                     events.onRename(name)
                     events.onRenaming(false)
                 }, enabled = name.isNotBlank())
             },
-            dismissButton = { TextButton({ events.onRenaming(false) }) { Text(stringResource(Res.string.common_cancel)) } },
+            dismissButton = { TextButton({ events.onRenaming(false) }) { Text(stringResource(CoreRes.string.common_cancel)) } },
         )
     }
     if (state.editing && l != null) EditMembersDialog(sources, l, page.members, state.error, events, onAddMember = { events.onAddingMember(true) }) { events.onEditing(false) }
@@ -451,7 +446,7 @@ private fun memberDescription(m: MemberState, extensions: List<InstalledExtensio
     val v = m.view
     val type = memberTypeLabel(v.key.kind, v.member.type)
     val base = if (v.key.isReference) {
-        listOf(v.name, type, stringResource(Res.string.media_link_reference)).joinToString(", ")
+        listOf(v.name, type, stringResource(CoreRes.string.media_link_reference)).joinToString(", ")
     } else {
         stringResource(Res.string.media_link_member_label, v.name, type, sourceLabel(v.key.source, extensions))
     }
@@ -605,7 +600,7 @@ private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, st
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                                 MemberIcons(listOf(m.key to m.member.type), sources, 14.dp)
                                 val status = when {
-                                    m.key.isReference -> stringResource(Res.string.media_link_reference)
+                                    m.key.isReference -> stringResource(CoreRes.string.media_link_reference)
                                     !m.followed -> stringResource(Res.string.media_link_not_followed)
                                     else -> null
                                 }
@@ -624,7 +619,7 @@ private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, st
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_done)) } },
         dismissButton = { TextButton(onAddMember, Modifier.testTag("link-add-member")) { Text(stringResource(Res.string.media_link_add_member)) } },
     )
     removing?.let { m ->

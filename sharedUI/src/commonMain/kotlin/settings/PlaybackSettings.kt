@@ -15,7 +15,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GesturesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryKeepRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesRow
@@ -23,9 +33,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_app
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_remove
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_trusted
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_trusted_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_auto
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.links_trusted
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -110,7 +121,7 @@ internal fun LinksSection(model: SettingsModel, shown: SettingsSection?) = Secti
     if (trusted.isEmpty()) {
         SettingNote(stringResource(Res.string.links_trusted_empty))
     } else {
-        SettingNote(stringResource(Res.string.links_trusted))
+        SettingNote(stringResource(CoreRes.string.links_trusted))
         trusted.sorted().forEach { domain ->
             SettingRow(domain) {
                 IconAction(Icons.Default.Close, stringResource(Res.string.links_remove, domain), { scope.launch { model.setLinkDomainTrusted(domain, false) } }, TrailingIcon)

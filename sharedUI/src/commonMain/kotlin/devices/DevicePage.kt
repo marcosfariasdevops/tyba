@@ -60,10 +60,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextCopier
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening_hint
@@ -76,7 +78,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_app
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_app_other_protocol
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_app_protocol
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_app_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_check
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_check_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_checking
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_connected_now
@@ -95,15 +96,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove_this
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_save
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_paired
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_syncs_nothing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_syncs_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_unknown_yet
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_vpn_address
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_vpn_address_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_never_synced
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.devices_check
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.devices_section_paired
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
@@ -130,7 +131,7 @@ internal fun DevicePage(peer: PeerOverview, state: DevicesUiState, events: Devic
         // why: a trail, not a second back arrow under the phone's app bar
         Row(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(Res.string.devices_section_paired),
+                stringResource(CoreRes.string.devices_section_paired),
                 Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onBack).padding(Spacing.xs).testTag("device-trail"),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
@@ -281,7 +282,7 @@ internal fun CheckButton(running: Boolean, modifier: Modifier = Modifier, onCont
         Icon(Icons.Default.NetworkCheck, null, Modifier.size(ButtonDefaults.IconSize))
     }
     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-    Text(stringResource(if (running) Res.string.devices_checking else Res.string.devices_check))
+    Text(stringResource(if (running) Res.string.devices_checking else CoreRes.string.devices_check))
 }
 
 @Composable

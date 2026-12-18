@@ -22,13 +22,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_link
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_unknown
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -73,6 +74,6 @@ internal fun ImportPlaylistDialog(addLink: suspend (String) -> Long?, onAdded: (
             }
         },
         confirmButton = { ConfirmButton(stringResource(Res.string.playlists_import_add), Icons.Default.FileDownload, add, enabled = !adding.busy && link.isNotBlank()) },
-        dismissButton = { TextButton(onDismiss, enabled = !adding.busy) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onDismiss, enabled = !adding.busy) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }

@@ -1,7 +1,4 @@
 <resources>
-    <string name="downloads_title">Downloads</string>
-    <string name="downloads_section_manual">Downloads manuais</string>
-    <string name="downloads_section_archive">Arquivo</string>
     <string name="downloads_empty">Nada baixado ainda.</string>
     <string name="downloads_section_empty">Nenhum</string>
     <string name="downloads_queued">Na fila</string>

@@ -127,18 +127,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaHighContrast
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchSessionChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.chapterAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.corrected
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatEndsAt
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatRemainingTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_off
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ab_loop_pending
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ab_loop_range
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_ratio
@@ -154,14 +158,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_open_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_pause
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_pip
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_previous
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_queue_hide
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_queue_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_skip_back_10
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_skip_forward_10
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles_translate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_time_duration
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_time_ends_at
@@ -172,8 +174,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_unlock
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_unmute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume_boost_value
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchSessionChip
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_subtitles
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -237,12 +243,12 @@ internal fun HudTopChrome(
             Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Tip(stringResource(if (fullscreen) Res.string.player_collapse else Res.string.nav_back)) {
+            Tip(stringResource(if (fullscreen) Res.string.player_collapse else CoreRes.string.nav_back)) {
                 IconButton(onCollapse) {
                     if (fullscreen) {
                         Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse))
                     } else {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.nav_back))
                     }
                 }
             }
@@ -305,7 +311,7 @@ internal fun HudCenterTransport(
                 }
             }
         }
-        Tip(stringResource(if (playing) Res.string.player_pause else Res.string.player_play)) {
+        Tip(stringResource(if (playing) Res.string.player_pause else CoreRes.string.player_play)) {
             FilledIconButton(
                 onClick = controller::togglePlay,
                 modifier = Modifier.size(68.dp).testTag("hud-play-pause"),
@@ -318,7 +324,7 @@ internal fun HudCenterTransport(
                 if (playing) {
                     Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), Modifier.size(36.dp))
                 } else {
-                    Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), Modifier.size(36.dp))
+                    Icon(Icons.Default.PlayArrow, stringResource(CoreRes.string.player_play), Modifier.size(36.dp))
                 }
             }
         }
@@ -473,7 +479,7 @@ internal fun HudBottomBar(
                                 }
                             }
                         }
-                        Tip(stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play)) {
+                        Tip(stringResource(if (es.playing) Res.string.player_pause else CoreRes.string.player_play)) {
                             FilledIconButton(
                                 onClick = controller::togglePlay,
                                 modifier = Modifier.size(44.dp).testTag("hud-play-pause"),
@@ -486,7 +492,7 @@ internal fun HudBottomBar(
                                 if (es.playing) {
                                     Icon(Icons.Default.Pause, stringResource(Res.string.player_pause))
                                 } else {
-                                    Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play))
+                                    Icon(Icons.Default.PlayArrow, stringResource(CoreRes.string.player_play))
                                 }
                             }
                         }
@@ -776,11 +782,11 @@ internal fun HudPickers(
 ) {
     if (c.subtitlesMenu) {
         Box {
-            Tip(stringResource(Res.string.player_subtitles)) {
+            Tip(stringResource(CoreRes.string.player_subtitles)) {
                 IconButton({
                     if (overlayDrawerAvailable) onToggleDrawer(PlayerDrawerTab.SUBTITLES) else setMenu(Menu.Subtitles)
                 }) {
-                    Icon(if (es.selectedSubtitle != null) Icons.Default.ClosedCaption else Icons.Default.ClosedCaptionOff, stringResource(Res.string.player_subtitles))
+                    Icon(if (es.selectedSubtitle != null) Icons.Default.ClosedCaption else Icons.Default.ClosedCaptionOff, stringResource(CoreRes.string.player_subtitles))
                 }
             }
             if (!overlayDrawerAvailable) {
@@ -1039,8 +1045,8 @@ private fun HudOverlayPanelContent(
                 modifier = Modifier.weight(1f),
             )
             if (showClose) {
-                Tip(stringResource(Res.string.common_close)) {
-                    IconButton(onClose) { Icon(Icons.Default.Close, stringResource(Res.string.common_close)) }
+                Tip(stringResource(CoreRes.string.common_close)) {
+                    IconButton(onClose) { Icon(Icons.Default.Close, stringResource(CoreRes.string.common_close)) }
                 }
             }
         }
@@ -1109,9 +1115,9 @@ private fun HudOverlayPanelContent(
 
 private fun drawerTabLabel(tab: PlayerDrawerTab) = when (tab) {
     PlayerDrawerTab.OPTIONS -> Res.string.player_settings
-    PlayerDrawerTab.SUBTITLES -> Res.string.player_subtitles
+    PlayerDrawerTab.SUBTITLES -> CoreRes.string.player_subtitles
     PlayerDrawerTab.CHAPTERS -> Res.string.player_chapters
-    PlayerDrawerTab.QUEUE -> Res.string.queue_title
+    PlayerDrawerTab.QUEUE -> CoreRes.string.queue_title
 }
 
 private fun drawerTabIcon(tab: PlayerDrawerTab): ImageVector = when (tab) {

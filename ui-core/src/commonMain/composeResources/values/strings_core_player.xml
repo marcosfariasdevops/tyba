@@ -1,0 +1,12 @@
+<resources>
+    <string name="player_play">Play</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_audio_only">Audio only</string>
+    <string name="player_undo">Undo</string>
+    <string name="queue_remove">Remove from queue</string>
+    <string name="queue_title">Queue</string>
+    <string name="queue_already">Already in queue</string>
+    <string name="queue_moved_next">Moved to play next</string>
+    <string name="queue_already_next">Already playing next</string>
+    <string name="player_audio_language">Audio language</string>
+</resources>

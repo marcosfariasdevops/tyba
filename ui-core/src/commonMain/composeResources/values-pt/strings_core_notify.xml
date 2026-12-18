@@ -1,0 +1,14 @@
+<resources>
+    <string name="notify_section">Notificações</string>
+    <string name="notify_uploads">Novos envios</string>
+        <string name="notify_uploads_hint">Verifica suas inscrições em segundo plano e avisa sobre novos vídeos, lives e episódios. Ajuste o sino de um canal pelo menu dele em Inscrições ou na página dele.</string>
+    <string name="notify_every">Verificar a cada</string>
+    <string name="notify_channel">Avisar sobre envios</string>
+    <string name="notify_for">Avisar sobre</string>
+    <string name="notify_for_hint">Quais canais avisam, a menos que o sino do canal diga outra coisa. O sino fica no menu do canal em Inscrições e na página dele.</string>
+    <string name="notify_mode_default">Padrão</string>
+    <string name="notify_mode_always">Sempre</string>
+    <string name="notify_mode_never">Nunca</string>
+    <string name="notify_channel_mode">Avisar: %1$s</string>
+    <string name="updates_tab">Novidades</string>
+</resources>

@@ -5,15 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -39,35 +36,30 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.JoinRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.JoinState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isHostOnlyPreset
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.waitingFor
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.QrCode
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_scan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_accept
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_ask
@@ -88,7 +80,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_everyone_leaves
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_expiry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_extension_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_full
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_guest_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_host_ended
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_host_only
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_host_role
@@ -117,16 +108,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_removed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_request_control
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_single_use
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_timed_out
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_too_old_here
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_too_old_there
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_host
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_participant
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_wrong_host
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.clockTime
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -272,7 +261,7 @@ private fun WatchLinkEntry(onLink: (String) -> Unit, onClose: () -> Unit) {
                 }
             }, enabled = text.isNotBlank()) { Text(stringResource(Res.string.watch_continue)) }
         },
-        dismissButton = { TextButton(close) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(close) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }
 
@@ -296,12 +285,12 @@ private fun WatchLinkConfirmation(link: String, active: ActiveWatch?, working: B
         },
         confirmButton = {
             if (invite == null) {
-                TextButton(close) { Text(stringResource(Res.string.common_close)) }
+                TextButton(close) { Text(stringResource(CoreRes.string.common_close)) }
             } else {
                 FilledTonalButton({ onJoin(invite) }, enabled = !working) { Text(stringResource(Res.string.watch_join)) }
             }
         },
-        dismissButton = if (invite == null) null else ({ TextButton(close, enabled = !working) { Text(stringResource(Res.string.common_cancel)) } }),
+        dismissButton = if (invite == null) null else ({ TextButton(close, enabled = !working) { Text(stringResource(CoreRes.string.common_cancel)) } }),
     )
 }
 
@@ -342,7 +331,7 @@ private fun WatchJoinDialog(join: WatchJoin, onLeave: () -> Unit, onDismiss: () 
                     join.guest.confirm(true)
                 }, enabled = !sent) { Text(stringResource(Res.string.watch_codes_match)) }
             } else {
-                TextButton(close) { Text(stringResource(if (state is JoinState.Ended) Res.string.common_close else Res.string.common_cancel)) }
+                TextButton(close) { Text(stringResource(if (state is JoinState.Ended) CoreRes.string.common_close else CoreRes.string.common_cancel)) }
             }
         },
         dismissButton = if (compare == null) {
@@ -386,52 +375,6 @@ private fun WatchCode(code: String) {
     Text(code.chunked(3).joinToString(" "), style = MaterialTheme.typography.displayMedium)
 }
 
-/** The running session's chip: who is watching or who it waits for; a tap opens its participants. Nothing shows without a session. */
-@Composable
-internal fun WatchSessionChip(watch: WatchControls, modifier: Modifier = Modifier) {
-    val current = watch.session ?: return
-    val state by current.state.collectAsStateWithLifecycle()
-    val snapshot = state ?: return
-    val waiting = snapshot.waitingFor.firstOrNull()?.takeIf { snapshot.stalled }
-    val label = if (waiting != null) {
-        stringResource(Res.string.watch_waiting_for_participant, waiting.name)
-    } else {
-        // why: host and guests count the same way, everyone but themselves
-        stringResource(Res.string.watch_guest_count, snapshot.participants.count { it.id != current.selfId })
-    }
-    AssistChip(
-        onClick = { watch.onParticipants(current) },
-        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        modifier = modifier.widthIn(max = 260.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        leadingIcon = { Icon(Icons.Default.Group, null, Modifier.size(AssistChipDefaults.IconSize)) },
-        colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    )
-}
-
-private val watchableTypes = setOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.COMIC, ContentType.BOOK)
-
-/**
- * What the player and the readers show of Watch together, from App's [WatchTogetherViewModel]: the running [session] behind
- * [WatchSessionChip], [onParticipants] to open its participants, and a start for the item shown while no session runs.
- */
-internal class WatchControls(
-    val session: SessionControl?,
-    val onParticipants: (SessionControl) -> Unit,
-    private val begin: ((PlayItem, Long, ReaderPosition?) -> Unit)?,
-) {
-    /** Starts a session on [item] at [position] (or the reader's [reader] place); null while one runs or for a type that cannot be watched together. */
-    fun start(item: PlayItem, position: () -> Long = { 0L }, reader: () -> ReaderPosition? = { null }): (() -> Unit)? {
-        val run = begin ?: return null
-        if (item.type !in watchableTypes) return null
-        return { run(item, position(), reader()) }
-    }
-
-    companion object {
-        /** No session and no way to start one: previews and tests that draw the player or a reader alone. */
-        val None = WatchControls(null, {}, null)
-    }
-}
-
 /** [WatchControls] over [ui]: its running session, and a start only while none is active. */
 @Composable
 internal fun rememberWatchControls(ui: WatchTogetherViewModel): WatchControls {
@@ -439,16 +382,6 @@ internal fun rememberWatchControls(ui: WatchTogetherViewModel): WatchControls {
     val session by ui.watch.session.collectAsStateWithLifecycle()
     return remember(ui, active, session) {
         WatchControls(session, { ui.participants = it }, if (active == null) ui::start else null)
-    }
-}
-
-@Composable
-internal fun WatchStartOverflow(onStart: () -> Unit) {
-    OverflowAction { close ->
-        OverflowItem(stringResource(Res.string.watch_together), Icons.Default.Group) {
-            close()
-            onStart()
-        }
     }
 }
 
@@ -555,7 +488,7 @@ private fun WatchEndConfirmation(request: WatchEndRequest, working: Boolean, onC
         confirmButton = {
             TextButton(onConfirm, enabled = !working) { Text(stringResource(title)) }
         },
-        dismissButton = { TextButton(onCancel) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onCancel) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }
 

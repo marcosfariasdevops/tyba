@@ -25,6 +25,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_group_extensions

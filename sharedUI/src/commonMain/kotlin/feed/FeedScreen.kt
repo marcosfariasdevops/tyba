@@ -88,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipBarSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipChannelsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
@@ -109,6 +110,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneMainOnly
@@ -119,6 +122,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dayLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
@@ -131,6 +135,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
@@ -166,21 +171,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_content_types
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_back
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_audiobook
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_book
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_comic
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_live
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_music
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_podcast
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_video
-import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_audiobook
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_book
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_comic
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_live
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_music
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_podcast
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_video
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -313,7 +314,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             val toSources = stringResource(Res.string.feed_search_sources)
             AppBar(
-                stringResource(Res.string.nav_feed),
+                stringResource(CoreRes.string.nav_feed),
                 scroll = scroll,
                 filters = {
                     Column {

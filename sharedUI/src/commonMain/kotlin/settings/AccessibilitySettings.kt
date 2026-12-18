@@ -40,9 +40,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.correctionMatrix
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.isMacOs
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberOpenSystemColorCorrection
@@ -53,8 +61,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_animations_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_animations_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_animations_system
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_cc
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_cc_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_double
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_hc_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_intensity_light
@@ -67,7 +73,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_on_any
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_scope_app
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_scope_whole
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_cc_cc
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_cc_cc_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -151,10 +160,10 @@ internal fun ColorCorrectionRows(model: SettingsModel, os: OsCorrection, mac: Bo
 private fun CorrectionDialog(selected: CorrectionType, intensity: CorrectionIntensity, onDismiss: () -> Unit, onPick: (CorrectionType) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.a11y_cc_cc), Modifier.semantics { heading() }) },
+        title = { Text(stringResource(CoreRes.string.a11y_cc_cc), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(Res.string.a11y_cc_cc_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(CoreRes.string.a11y_cc_cc_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
                 Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     CorrectionType.entries.forEach { t ->
                         Row(
@@ -173,6 +182,6 @@ private fun CorrectionDialog(selected: CorrectionType, intensity: CorrectionInte
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }

@@ -1,19 +1,11 @@
 <resources>
-    <string name="series_badge">Série</string>
     <string name="series_following">Seguindo</string>
-    <string name="series_follow_title">Seguir %1$s</string>
     <string name="series_continue">Continuar %1$s</string>
     <string name="series_continue_plain">Continuar</string>
     <string name="series_play_first">Reproduzir %1$s</string>
     <string name="series_failed">Não foi possível carregar a série: %1$s</string>
-    <string name="series_open">Ir para a série</string>
     <string name="series_read_first">Ler %1$s</string>
     <string name="series_read">Ler</string>
-    <string name="series_views">%1$s visualizações</string>
-    <string name="series_likes">%1$s curtidas</string>
-    <string name="series_comments">%1$s comentários</string>
-    <string name="series_unavailable">Indisponível</string>
-    <string name="series_unavailable_reason">Indisponível: %1$s</string>
     <string name="series_download_nothing">Nada novo para baixar</string>
     <string name="series_download_failed">Não foi possível enfileirar os capítulos: %1$s</string>
     <plurals name="series_download_queued">
@@ -71,7 +63,6 @@
     <string name="series_volume_restore_confirm">Restaurar</string>
     <string name="series_volume_restore_body">Seus volumes desta série são excluídos e os volumes da fonte voltam a aparecer.</string>
     <string name="series_volume_move">Mover para o volume</string>
-    <string name="series_volume_per_group">Capítulos por grupo</string>
     <string name="series_selected">%1$d selecionados</string>
     <string name="series_selection_clear">Limpar seleção</string>
     <string name="series_languages">Idiomas</string>
@@ -101,7 +92,6 @@
     <string name="series_season_restore">Restaurar temporadas da fonte</string>
     <string name="series_season_restore_body">Suas temporadas desta série são excluídas e as temporadas da fonte voltam a aparecer.</string>
     <string name="series_season_move">Mover para a temporada</string>
-    <string name="series_season_per_group">Episódios por grupo</string>
     <plurals name="series_season_download_queued">
         <item quantity="one">%1$d episódio na fila</item>
         <item quantity="other">%1$d episódios na fila</item>
@@ -114,12 +104,6 @@
         <item quantity="one">%1$d episódio</item>
         <item quantity="other">%1$d episódios</item>
     </plurals>
-    <string name="series_group_custom">Personalizado</string>
-    <string name="series_group_custom_value">Personalizado: %1$d</string>
-    <string name="series_group_custom_label">Quantidade por grupo</string>
-    <string name="series_group_custom_hint">De 5 a 100</string>
-    <string name="series_volume_per_group_hint">Quantos capítulos cada grupo tem quando a fonte não tem volumes</string>
-    <string name="series_season_per_group_hint">Quantos episódios cada grupo tem quando a fonte não tem temporadas</string>
     <string name="series_organize">Organizar em…</string>
     <string name="series_organize_default">Padrão (%1$s)</string>
     <string name="series_volume_organize_over_source">Também sobre os volumes da fonte</string>

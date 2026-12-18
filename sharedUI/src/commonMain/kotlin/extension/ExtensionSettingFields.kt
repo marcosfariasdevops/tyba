@@ -27,16 +27,17 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeServerUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendsSecretInClear
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_cleartext
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_unset
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_server_invalid
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -67,7 +68,7 @@ internal fun SettingFieldRow(
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
             if (onClear != null) TextButton(onClear, Modifier.testTag("$tag-clear")) { Text(stringResource(Res.string.common_clear)) }
-            FilledTonalButton(onSave, Modifier.testTag("$tag-save"), enabled = canSave) { Text(stringResource(Res.string.common_save)) }
+            FilledTonalButton(onSave, Modifier.testTag("$tag-save"), enabled = canSave) { Text(stringResource(CoreRes.string.common_save)) }
         }
         note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (noteIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
     }

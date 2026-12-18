@@ -11,6 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerNotice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.shownVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.dragLevel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

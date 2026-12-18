@@ -31,9 +31,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_delete_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_delete_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_body
@@ -48,6 +48,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_save_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_share
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_share_all
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.getString
@@ -69,7 +71,7 @@ internal fun rememberExporter(): (Export) -> Unit {
             scope.launch {
                 // why: user-triggered (a save); whatever the picked place throws is shown as the failure; a cancellation is not caught
                 val failed = runCatchingContained { file.write(export.bytes) }.exceptionOrNull()
-                notices.show(if (failed == null) getString(Res.string.crash_saved) else getString(Res.string.common_failed, failed.message.orEmpty()))
+                notices.show(if (failed == null) getString(Res.string.crash_saved) else getString(CoreRes.string.common_failed, failed.message.orEmpty()))
             }
         }
     }

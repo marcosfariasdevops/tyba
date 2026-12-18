@@ -1,0 +1,4 @@
+<resources>
+    <string name="a11y_sr_loading">Loading</string>
+    <string name="a11y_sr_seek_state">%1$s of %2$s</string>
+</resources>

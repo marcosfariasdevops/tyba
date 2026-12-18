@@ -1,0 +1,4 @@
+<resources>
+    <string name="bookmarks_title">Bookmarks</string>
+    <string name="bookmarks_go">Go to bookmark</string>
+</resources>

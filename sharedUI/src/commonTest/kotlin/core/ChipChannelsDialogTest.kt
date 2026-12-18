@@ -25,14 +25,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.channels
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_edit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -135,7 +135,7 @@ class ChipChannelsDialogTest : UiTest() {
         }
         waitUntil { onAllNodesWithText("Lofi beats").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Alpha").assertDoesNotExist()
-        onNodeWithText(s(Res.string.groups_edit)).performClick()
+        onNodeWithText(s(CoreRes.string.groups_edit)).performClick()
         assertEquals(GroupsFocus.UserGroup(group.id), managed)
     }
 

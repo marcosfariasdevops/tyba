@@ -1,0 +1,4 @@
+<resources>
+    <string name="media_link_kind_channel">Channel</string>
+    <string name="media_link_reference">Not on your sources</string>
+</resources>

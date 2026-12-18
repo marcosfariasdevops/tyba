@@ -40,14 +40,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.archivable
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_action_archive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_action_audio
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_action_max
@@ -68,7 +73,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_source
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_then
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_type
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_up
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import org.jetbrains.compose.resources.stringResource
 
 private val RULE_TYPES = ContentType.entries.filter { it.archivable }
@@ -168,8 +175,8 @@ private fun RuleDialog(initial: ArchiveRule, extensions: List<InstalledExtension
                 }
             }
         },
-        confirmButton = { ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { onSave(r.copy(maxHeight = r.maxHeight.takeIf { r.action == ArchiveAction.MAX_QUALITY })) }) },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        confirmButton = { ConfirmButton(stringResource(CoreRes.string.common_save), Icons.Default.Check, { onSave(r.copy(maxHeight = r.maxHeight.takeIf { r.action == ArchiveAction.MAX_QUALITY })) }) },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }
 

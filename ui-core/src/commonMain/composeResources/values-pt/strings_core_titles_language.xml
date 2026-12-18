@@ -1,0 +1,7 @@
+<resources>
+    <string name="title_language_more">Mais idiomas</string>
+    <string name="title_language_change">Idioma do título: %1$s, alterar</string>
+    <string name="title_language_unavailable">Indisponível em %1$s</string>
+    <string name="title_language_show_original">Mostrar original</string>
+    <string name="title_language_show_translation">Mostrar tradução</string>
+</resources>

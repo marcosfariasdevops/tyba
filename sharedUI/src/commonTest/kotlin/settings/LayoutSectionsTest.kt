@@ -19,8 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
@@ -28,6 +26,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testGroupsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -63,7 +63,7 @@ class LayoutSectionsTest : UiTest() {
 
     @Test fun openPlaylistHasViewButton() = runComposeUiTest {
         val lib = seeded(LayoutScreen.PLAYLISTS, FeedDensity.AUTO)
-        val title = runBlocking { getString(Res.string.feed_view) }
+        val title = runBlocking { getString(CoreRes.string.feed_view) }
         setContent { TestHost(lib) { PlaylistsScreen({}, 800.dp, SectionBar("Library", null)) } }
         waitUntilAtLeastOneExists(hasContentDescription("Road trip", substring = true), 10_000)
         onNode(hasContentDescription("Road trip", substring = true)).performClick()

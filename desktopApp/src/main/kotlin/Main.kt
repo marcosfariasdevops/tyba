@@ -57,9 +57,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesRequest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DevicesRequest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.trayDevices
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.inTrayNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.outOfMemoryNotice

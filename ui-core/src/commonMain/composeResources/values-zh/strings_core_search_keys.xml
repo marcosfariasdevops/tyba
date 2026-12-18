@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_keys_title">搜索快捷键</string>
+    <string name="search_keys_summary">以触发符和来源快捷键开头即可只搜索该来源</string>
+    <string name="search_keys_trigger">触发符</string>
+</resources>

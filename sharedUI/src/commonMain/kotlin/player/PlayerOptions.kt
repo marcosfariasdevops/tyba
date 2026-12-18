@@ -68,8 +68,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_normal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ab_loop_clear
@@ -78,8 +78,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ab_loop_set_b
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_crop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_fit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_stretch
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_language
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_only
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_loop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_normalize_volume
@@ -100,6 +98,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitle_delay
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitle_delay_reset
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitle_size
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume_boost_value
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_audio_language
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_audio_only
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -222,7 +224,7 @@ private fun DrillRow(icon: ImageVector, label: String, value: String, onClick: (
 @Composable
 private fun DrillHeader(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back)) }
+        IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.nav_back)) }
         Text(title, style = MaterialTheme.typography.titleMedium)
     }
 }
@@ -469,9 +471,9 @@ internal fun optionTitle(id: OptionId): String = stringResource(
     when (id) {
         OptionId.QUALITY -> Res.string.player_quality
         OptionId.SPEED -> Res.string.player_speed
-        OptionId.AUDIO_LANGUAGE -> Res.string.player_audio_language
+        OptionId.AUDIO_LANGUAGE -> CoreRes.string.player_audio_language
         OptionId.SLEEP_TIMER -> Res.string.player_sleep_timer
-        OptionId.AUDIO_ONLY -> Res.string.player_audio_only
+        OptionId.AUDIO_ONLY -> CoreRes.string.player_audio_only
         OptionId.SKIP_SILENCE -> Res.string.player_skip_silence
         OptionId.NORMALIZE_VOLUME -> Res.string.player_normalize_volume
         OptionId.LOOP -> Res.string.player_loop

@@ -26,21 +26,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPre
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_unhide
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_field
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_invalid
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_kind_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_kind_regex
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_regex
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_remove
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_words_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_words_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -53,7 +59,7 @@ internal fun HiddenWordsSettings(model: SettingsModel) {
     var regex by remember { mutableStateOf(false) }
     var inChannel by remember { mutableStateOf(false) }
     var invalid by remember { mutableStateOf(false) }
-    SettingNote(stringResource(Res.string.hidden_words_title) + ": " + stringResource(Res.string.hidden_words_hint))
+    SettingNote(stringResource(CoreRes.string.hidden_words_title) + ": " + stringResource(CoreRes.string.hidden_words_hint))
     Column(Modifier.groupTile().fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md).testTag("hidden-words-form"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         OutlinedTextField(
             value = text,
@@ -103,7 +109,7 @@ internal fun HiddenWordsSettings(model: SettingsModel) {
         }
     }
     if (channels.isNotEmpty()) {
-        SettingNote(stringResource(Res.string.hidden_channels_title) + ": " + stringResource(Res.string.hidden_channels_hint))
+        SettingNote(stringResource(CoreRes.string.hidden_channels_title) + ": " + stringResource(CoreRes.string.hidden_channels_hint))
         channels.forEach { c: HiddenChannel ->
             SettingRow(c.name.ifEmpty { c.creatorId }, c.source) {
                 TextButton({ scope.launch { model.unhide(c.key) } }) { Text(stringResource(Res.string.hidden_channels_unhide)) }

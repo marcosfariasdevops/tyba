@@ -36,14 +36,16 @@ plugins {
 // unit tests (Robolectric included) add no coverage and the Android app stays outside the ratchet (docs/testing.md).
 // Each of these modules applies tyba.kover; :architecture has no main code to measure
 val measured = listOf(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":desktopApp", ":harness")
-dependencies { measured.forEach { kover(project(it)) } }
+// why: ui-core and feature-reader keep the sharedui package names, so their classes count under the sharedUI floor; the report measures both without giving them a floor yet
+val reported = listOf(":extension-api", ":sharedLogic", ":testing", ":ui-core", ":feature-reader", ":sharedUI", ":desktopApp", ":harness")
+dependencies { reported.forEach { kover(project(it)) } }
 
 kover {
     reports {
         filters {
             excludes {
                 // why: generated code (Compose resources, Room's DAO, migration and database implementations) has no test to write (ADR 0015)
-                packages("io.gitlab.marcosfariasdev.tyba.sharedui.resources", "tyba.desktopapp.generated.resources")
+                packages("io.gitlab.marcosfariasdev.tyba.sharedui.resources", "io.gitlab.marcosfariasdev.tyba.uicore.resources", "io.gitlab.marcosfariasdev.tyba.featurereader.resources", "tyba.desktopapp.generated.resources")
                 classes("*_Impl", "*_Impl$*", "*DatabaseConstructor", "*DatabaseConstructor$*")
             }
         }

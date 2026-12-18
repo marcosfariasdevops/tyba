@@ -1,7 +1,7 @@
 #!/bin/sh
 # Bundles the flag of every country (ISO 3166-1 alpha-2) as an Android vector drawable, from country-flag-icons (MIT,
 # credited in About): downloads its npm tarball at a pinned version into a fresh temp directory, verifies the pinned
-# checksum, and converts each 3x2 SVG to sharedUI/src/commonMain/composeResources/drawable/flag_<cc>.xml.
+# checksum, and converts each 3x2 SVG to ui-core/src/commonMain/composeResources/drawable/flag_<cc>.xml.
 # The package is untrusted data: it is only unpacked and read, never run. Needs curl, tar, sha256sum and python3.
 #   sh scripts/dev/flags.sh
 set -eu
@@ -20,7 +20,7 @@ curl -sSfL -o "$tmp/dl/pkg.tgz" "https://registry.npmjs.org/country-flag-icons/-
 (cd "$tmp/dl" && echo "$SHA256  pkg.tgz" | sha256sum -c -)
 tar -xzf "$tmp/dl/pkg.tgz" -C "$tmp/src" package/3x2
 
-out=$repo/sharedUI/src/commonMain/composeResources/drawable
+out=$repo/ui-core/src/commonMain/composeResources/drawable
 python3 -I - "$tmp/src/package/3x2" "$out" "$SKIP" <<'PY'
 import re
 import sys

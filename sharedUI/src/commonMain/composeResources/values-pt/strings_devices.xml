@@ -1,14 +1,4 @@
 <resources>
-    <string name="settings_devices_hint">Sincronizar com seus outros dispositivos</string>
-    <string name="devices_section_this">Este dispositivo</string>
-    <string name="devices_section_paired">Seus dispositivos</string>
-    <string name="devices_sync">Sincronizar com meus dispositivos</string>
-    <string name="devices_sync_hint">Configurações, biblioteca, histórico, fila e feeds ficam iguais em todos os dispositivos. Pela sua própria rede ou VPN, nunca por um servidor.</string>
-    <string name="devices_name">Nome</string>
-    <string name="devices_addresses">Endereços</string>
-    <string name="devices_addresses_hint">Digite um destes num dispositivo que não encontra este, por exemplo por VPN</string>
-    <string name="devices_pair">Parear um dispositivo</string>
-    <string name="devices_pair_hint">Celular, tablet ou computador com o tyba</string>
     <string name="devices_none">Nenhum dispositivo pareado ainda.</string>
     <string name="devices_connected">Conectado · %1$s</string>
     <string name="devices_unreachable">Fora de alcance agora</string>
@@ -48,25 +38,6 @@
     <string name="pair_close">Fechar</string>
     <string name="handoff_playing_on">Tocando em %1$s</string>
     <string name="handoff_from">De %1$s</string>
-    <string name="devices_section_data">O que este dispositivo sincroniza</string>
-    <string name="sync_pause">Pausar sincronização</string>
-    <string name="sync_pause_hint">Não enviar nem receber nada por enquanto. Os dispositivos continuam conectados e as mudanças esperam.</string>
-    <string name="sync_type_settings">Configurações</string>
-    <string name="sync_type_settings_hint">Suas preferências, não as próprias deste dispositivo</string>
-    <string name="sync_type_subscriptions">Inscrições e grupos</string>
-    <string name="sync_type_subscriptions_hint">Com vínculos de mídia</string>
-    <string name="sync_type_playlists">Playlists e marcadores</string>
-    <string name="sync_type_playlists_hint">Com pastas e exclusões</string>
-    <string name="sync_type_history">Histórico e progresso</string>
-    <string name="sync_type_history_hint">Com tempo assistido</string>
-    <string name="sync_type_queue">Fila</string>
-    <string name="sync_type_queue_hint">O que toca a seguir</string>
-    <string name="sync_type_extensions">Extensões</string>
-    <string name="sync_type_extensions_hint">Repositórios, extensões e suas permissões</string>
-    <string name="sync_type_feed">Cache do feed</string>
-    <string name="sync_type_feed_hint">Uma atualização em um dispositivo aparece nos outros</string>
-    <string name="sync_type_handoff">Continuidade</string>
-    <string name="sync_type_handoff_hint">Retomar o que outro dispositivo toca e pausá-lo quando este tocar</string>
     <string name="sync_online">Online</string>
     <string name="sync_last_seen">Visto %1$s</string>
     <string name="sync_never_seen">Ainda não visto</string>
@@ -75,14 +46,10 @@
     <string name="sync_to_send">%1$d a enviar</string>
     <string name="sync_to_receive">%1$d a receber</string>
     <string name="sync_up_to_date">Em dia</string>
-    <string name="sync_now">Sincronizar agora</string>
-    <string name="sync_now_hint">Reconectar a todos os dispositivos e trocar o que mudou</string>
     <plurals name="sync_rows">
         <item quantity="one">%1$d linha</item>
         <item quantity="other">%1$d linhas</item>
     </plurals>
-    <string name="devices_check">Verificar a conexão</string>
-    <string name="devices_check_hint">O que funciona nesta rede e por que outro dispositivo não é alcançado</string>
     <string name="pair_qr">Escaneie com a câmera do outro dispositivo ou cole o link abaixo no campo de endereço dele.</string>
     <string name="pair_qr_description">QR code de pareamento deste dispositivo</string>
     <string name="pair_address_or_link">Ou o endereço ou link de pareamento</string>
@@ -127,7 +94,6 @@
     <string name="check_unknown_host">Nome não encontrado</string>
     <string name="check_not_tyba">Outra coisa que não o tyba responde nessa porta</string>
     <string name="check_invalid">Não é um endereço</string>
-    <string name="devices_section_connection">Conexão</string>
     <string name="devices_rename">Renomear este dispositivo</string>
     <string name="sync_pause_short">Pausar</string>
     <string name="sync_resume">Retomar</string>
@@ -135,9 +101,7 @@
     <string name="sync_card_on">Ligada · outros dispositivos alcançam este em %1$s</string>
     <string name="sync_card_on_no_lan">Ligada · fora de uma rede local, então outros dispositivos precisam de um endereço de VPN</string>
     <string name="sync_card_paused">Pausada · as mudanças esperam até você retomar</string>
-    <string name="firewall_title">Os dispositivos não se encontram?</string>
     <string name="firewall_hint">Muitas vezes é o firewall. Cada computador precisa liberar TCP %1$s e UDP %2$s.</string>
-    <string name="firewall_search_hint">As portas a abrir no firewall, e os comandos para isso</string>
     <string name="firewall_intro">Outros dispositivos alcançam este em:</string>
     <string name="firewall_port_tcp">a conexão de sincronização: criptografada, só dispositivos pareados</string>
     <string name="firewall_port_udp">encontrar dispositivos por perto (mDNS); sem ela, pareie pelo endereço</string>
@@ -157,8 +121,6 @@
     <string name="firewall_after_android">O Android não precisa de regra de firewall. Se os dispositivos ainda não se veem, o Wi-Fi pode isolá-los, como fazem redes de convidados e alguns roteadores.</string>
     <string name="firewall_after_other">Libere TCP %1$s e UDP 5353 da sua rede local nas configurações do firewall, por exemplo Configurações do Sistema › Firewall no KDE ou o app Firewall no GNOME.</string>
     <string name="firewall_every">Faça o mesmo em cada computador que tenha firewall.</string>
-    <string name="devices_relay">Deixar meus dispositivos transmitirem por este</string>
-    <string name="devices_relay_hint">Uma fonte que bloqueia outro dispositivo seu carrega pela conexão deste. Só para a internet pública; usa os dados deste dispositivo.</string>
     <string name="devices_relay_metered">Pausado em rede limitada</string>
     <string name="devices_relay_proxy">Desligado enquanto este dispositivo usa um proxy: retransmitir consultaria os nomes das fontes por fora dele.</string>
     <string name="devices_relays">retransmite para você</string>
@@ -166,15 +128,9 @@
         <item quantity="one">%1$d transmissão por este dispositivo</item>
         <item quantity="other">%1$d transmissões por este dispositivo</item>
     </plurals>
-    <string name="devices_reachable">Manter este dispositivo disponível</string>
-    <string name="devices_reachable_hint">Continua sincronizando, e repassando para seus outros dispositivos, com o app fechado. Gasta mais bateria; uma notificação aparece enquanto roda.</string>
-    <string name="devices_battery">Otimização de bateria</string>
-    <string name="devices_battery_hint">Sem a isenção, o Android corta a rede com a tela apagada</string>
     <string name="devices_battery_ok">O tyba está isento da otimização de bateria</string>
     <string name="devices_battery_off">O tyba não está isento: a rede pode ser cortada com a tela apagada</string>
     <string name="devices_battery_ask">Permitir</string>
-    <string name="devices_battery_help">Ainda para em segundo plano?</string>
-    <string name="devices_battery_help_hint">Alguns fabricantes param apps em segundo plano de qualquer jeito. O dontkillmyapp.com explica como evitar isso em cada um.</string>
     <string name="devices_addresses_copy">Endereços · toque para copiar</string>
     <string name="devices_this_addresses">Outros dispositivos chegam a este em · toque para copiar</string>
     <string name="devices_address_lan">LAN</string>
@@ -202,17 +158,10 @@
     <string name="devices_checking">Verificando…</string>
     <string name="devices_check_none">Nenhum endereço para tentar: pareie de novo ou defina um endereço de VPN</string>
     <string name="devices_remove_this">Remover este dispositivo</string>
-    <string name="sync_help">Cada tipo de dado sincroniza por conta própria, nos dois sentidos, com cada dispositivo pareado: este dispositivo envia as alterações dele e recebe as dos outros.\n\nDesligado: este dispositivo não envia nem recebe. A cópia dele fica como está, e seus outros dispositivos continuam sincronizando entre si.\n\nAo religar, ele é buscado de novo por inteiro nos seus dispositivos, e o que mudou aqui nesse meio-tempo é enviado.</string>
-    <string name="devices_network">Sincronizar em</string>
-    <string name="devices_network_hint">Em quais redes este dispositivo sincroniza. Automático evita redes com limite de dados; uma VPN ainda permite sincronizar com dispositivos adicionados por endereço.</string>
     <string name="devices_network_automatic">Automático</string>
     <string name="devices_network_wifi_list">Somente estas redes Wi-Fi</string>
     <string name="devices_network_always">Sempre</string>
-    <string name="devices_network_wifi">Redes Wi-Fi</string>
-    <string name="devices_network_add">Adicionar a rede atual</string>
     <string name="devices_network_no_wifi">Sem Wi-Fi, ou o nome da rede não está disponível</string>
-    <string name="devices_network_vpn">Também por VPN</string>
-    <string name="devices_network_vpn_hint">Sincroniza com dispositivos adicionados por endereço enquanto uma VPN está ligada, mesmo em outras redes.</string>
     <string name="devices_network_paused">A sincronização está pausada: esta rede não é permitida.</string>
     <string name="devices_network_paused_saver">A sincronização está pausada com a economia de bateria ligada. Abra o app para sincronizar.</string>
     <string name="devices_network_vpn_only">Somente dispositivos adicionados por endereço sincronizam por esta VPN.</string>
