@@ -332,6 +332,19 @@ gh_rule 0 'pr merge *' "true"
 sh "$finish" 9 --wait > /dev/null 2>&1 && code=0 || code=$?
 expect "--wait exits 1 on a failed check" [ "$code" = 1 ]
 
+# --wait does not abort on a stale review or review-gate failure while review.yml refreshes the status after an approval
+new_repo
+merged_branch feat/9-x "$tmp/wt"
+git push -q origin --delete feat/9-x
+echo OPEN > "$FAKE_GH/state"
+stale_review='[{"context":"review","state":"FAILURE"},{"name":"review-gate","status":"COMPLETED","conclusion":"FAILURE"}]'
+open_stale=$(pr_json OPEN false feat/9-x head "$approve" head | sed "s|\"statusCheckRollup\":\[\]|\"statusCheckRollup\":$stale_review|")
+gh_rule 0 'pr view 9 *' "if [ \"\$(cat $FAKE_GH/state)\" = OPEN ]; then $(answer "$open_stale"); else $(answer "$(pr_json MERGED false feat/9-x head "$approve" head)"); fi"
+gh_rule 0 'pr merge *' "echo MERGED > $FAKE_GH/state"
+gh_rule 0 'issue view 9 *' "echo '{\"state\":\"CLOSED\"}'"
+sh "$finish" 9 --wait > /dev/null 2>&1 && code=0 || code=$?
+expect "--wait ignores stale review failure while waiting for merge" [ "$code" = 0 ]
+
 # A pull request in conflict never merges: --wait stops on it at once, and auto-merge is not queued for it
 new_repo
 gh_rule 0 'pr view 9 *' "$(answer "$(pr_json OPEN false feat/9-x head "$approve" head me '' DIRTY)")"
