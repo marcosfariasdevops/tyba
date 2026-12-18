@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
 
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
@@ -12,6 +11,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.match_dismiss
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.match_suggested_matches
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.match_suggested_none
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.source_order_up
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
@@ -26,10 +30,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.EXTENSIONS_WAIT
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.match_dismiss
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.match_suggested_matches
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.match_suggested_none
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.source_order_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen

@@ -45,8 +45,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -59,6 +57,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.getString

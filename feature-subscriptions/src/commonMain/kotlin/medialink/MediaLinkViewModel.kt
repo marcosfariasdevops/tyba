@@ -41,8 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionsFactory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PlaylistArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelItems

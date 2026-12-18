@@ -33,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_unhide
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_field
@@ -45,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_unhide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_words_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_words_title
 import kotlinx.coroutines.launch

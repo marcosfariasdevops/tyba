@@ -146,7 +146,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete_body
@@ -181,6 +180,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_count
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_create

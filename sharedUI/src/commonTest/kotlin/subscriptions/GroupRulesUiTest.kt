@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
@@ -31,6 +30,16 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_channels_none
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_left_out_in
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_open_channel
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_rule_invalid
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_rule_matching
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_rule_regex
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_selected_count
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_unban_a11y
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_groups_menu
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -43,16 +52,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_channels_none
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_left_out_in
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_open_channel
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_rule_invalid
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_rule_matching
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_rule_regex
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_selected_count
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_unban_a11y
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_groups_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_short
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -62,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_reason_added
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_reason_matched
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_manage_groups
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subscribe_confirm
 import kotlinx.coroutines.flow.first

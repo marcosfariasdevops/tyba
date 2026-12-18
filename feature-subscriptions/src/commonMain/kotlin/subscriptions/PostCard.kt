@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +39,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_poll_votes
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_post_comments
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_post_image
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_post_show_more
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -65,10 +69,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_poll_votes
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_post_comments
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_post_image
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_post_show_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_post_likes
 import org.jetbrains.compose.resources.stringResource

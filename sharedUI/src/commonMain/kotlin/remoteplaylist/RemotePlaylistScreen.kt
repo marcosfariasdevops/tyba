@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -79,14 +78,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.OriginChips
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.OriginKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_failed
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_load_more
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_playlist_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlist_remote_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_synced
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_load_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_playlist_count
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource

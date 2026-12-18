@@ -101,7 +101,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_current
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_dropped
@@ -146,6 +145,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watching
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_title

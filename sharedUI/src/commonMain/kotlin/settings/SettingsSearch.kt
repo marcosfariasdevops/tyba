@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
@@ -10,8 +9,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 

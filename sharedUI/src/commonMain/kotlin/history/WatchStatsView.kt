@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,8 +67,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_average_line
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_busiest_day
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_channel_line
@@ -92,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_watched
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_today
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_open
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource

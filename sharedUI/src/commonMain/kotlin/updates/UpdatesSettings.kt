@@ -116,7 +116,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_fixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_full
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_gap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_off
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_friday
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_monday
@@ -135,6 +134,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.autoload_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_refresh_now_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_retry
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone

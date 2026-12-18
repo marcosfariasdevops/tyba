@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import androidx.compose.runtime.Composable
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.stats_hm
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.stats_min
 import org.jetbrains.compose.resources.stringResource

@@ -150,6 +150,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_badge
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_download_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_download_load_failed
@@ -195,6 +200,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_season_to
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_seasons
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_selected
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_selection_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_change_chapters
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_change_cover
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_chapters
@@ -220,12 +226,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_restore_bod
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_restore_confirm
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_to
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volumes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_badge
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource

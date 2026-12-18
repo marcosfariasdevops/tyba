@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
@@ -23,6 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_empty
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_retry
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_retry_failed
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_retry_ok
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_source_missing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
@@ -41,11 +46,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_empty
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_retry
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_retry_failed
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_retry_ok
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_source_missing
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
