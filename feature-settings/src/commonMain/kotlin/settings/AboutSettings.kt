@@ -70,7 +70,7 @@ private val NativeProjects = listOf(
 private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, DIAGNOSTICS }
 
 @Composable
-private fun aboutFile(name: String, readAbout: suspend (String) -> String): String? = produceState<String?>(null) { value = runCatchingContained { readAbout(name) }.getOrDefault("") }.value
+private fun aboutFile(name: String, readAbout: suspend (String) -> String): String? = produceState<String?>(null, name, readAbout) { value = runCatchingContained { readAbout(name) }.getOrDefault("") }.value
 
 @Composable
 fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String) {
