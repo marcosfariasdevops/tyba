@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.updates
 
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -25,6 +26,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 /** UpdatesViewModel over the repositories of an in-memory library (docs/ui.md): the rounds, their read state and the refresh round. */
@@ -45,7 +47,12 @@ class UpdatesViewModelTest {
 
     private fun item(id: String) = FeedItem("rss", id, "c1", "Alpha", ContentType.VIDEO, "Title $id", "u$id", publishedAtMillis = 1, fetchedAtMillis = 1)
 
-    private fun updatesViewModel() = UpdatesViewModel(graph.updates, graph.feed, graph.prefs, sectionItemStatus(graph), sectionDensity(graph), sectionContentGate(graph), sectionItemActions(graph)).also { made += it }
+    private fun entry(id: String, work: String, number: Double, published: Long = 1) = FeedItem(
+        "rss", id, work, "Work $work", ContentType.COMIC, "Entry $id", "u$id", publishedAtMillis = published, fetchedAtMillis = published,
+        entry = EntryRef(work, "Work $work", null, 1, number),
+    )
+
+    private fun updatesViewModel() = UpdatesViewModel(graph.updates, graph.feed, graph.subscriptions, graph.artwork, graph.prefs, sectionItemStatus(graph), sectionDensity(graph), sectionContentGate(graph), sectionItemActions(graph)).also { made += it }
 
     private fun TestScope.viewModel(): UpdatesViewModel = updatesViewModel().also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
@@ -68,5 +75,32 @@ class UpdatesViewModelTest {
         val state = viewModel().uiState.first { it.rounds?.isNotEmpty() == true }
         assertEquals("a", state.rounds.orEmpty().single().rows.single().ui.item.itemId)
         assertEquals(LayoutScreen.HISTORY.default, state.density)
+    }
+
+    @Test fun unreadEntriesOfOneWorkAreOneGroupAtTheirNewestRound() = runTest {
+        graph.updates.record(listOf(entry("a1", "x", 1.0), entry("a2", "x", 2.0), item("c")), 10)
+        graph.updates.record(listOf(entry("a3", "x", 3.0)), 20)
+        val state = viewModel().uiState.first { it.rounds?.size == 2 }
+        val rounds = state.rounds.orEmpty()
+        assertEquals(20, rounds[0].atMillis)
+        val group = assertIs<UpdateCardUi.Group>(rounds[0].cards.single())
+        assertEquals(listOf("a3", "a2", "a1"), group.rows.map { it.entry.itemId })
+        assertEquals("a1", group.firstUnseen.entry.itemId)
+        assertEquals(10, rounds[1].atMillis)
+        assertEquals("c", assertIs<UpdateCardUi.Single>(rounds[1].cards.single()).row.entry.itemId)
+    }
+
+    @Test fun readEntriesStaySingleAndOpeningAGroupReadsEveryRow() = runTest {
+        graph.updates.record(listOf(entry("a1", "x", 1.0), entry("a2", "x", 2.0), item("c")), 10)
+        graph.updates.record(listOf(entry("a3", "x", 3.0)), 20)
+        val vm = viewModel()
+        vm.markRead("rss", "a2")
+        val state = vm.uiState.first { it.rounds?.size == 2 && it.unread == 3 }
+        val older = state.rounds.orEmpty().first { it.atMillis == 10 }
+        assertEquals(setOf("c", "a2"), older.cards.filterIsInstance<UpdateCardUi.Single>().map { it.row.entry.itemId }.toSet())
+        val group = assertIs<UpdateCardUi.Group>(state.rounds.orEmpty().first { it.atMillis == 20 }.cards.single())
+        assertEquals(listOf("a3", "a1"), group.rows.map { it.entry.itemId })
+        vm.markRead(group.rows)
+        assertEquals(1, vm.uiState.first { it.unread == 1 }.unread)
     }
 }
