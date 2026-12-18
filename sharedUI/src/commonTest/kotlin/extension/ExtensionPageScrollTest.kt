@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_uninstall
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
@@ -50,7 +51,7 @@ class ExtensionPageScrollTest : UiTest() {
             db.extensions().upsertInstalled(InstalledExtension("e", "https://r/index.json", "Long Ext", "1", manifest, "", "sig", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(graph, shell = shell) { SettingsScreen(SettingsSection.INSTALLED, { }, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = shell) { SettingsScreen(SettingsSection.INSTALLED, { }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         openInstalledExtension("Long Ext")
     }
 

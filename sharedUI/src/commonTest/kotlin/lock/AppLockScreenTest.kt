@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_recovery_use
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_unlock
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -77,7 +78,7 @@ class AppLockScreenTest : UiTest() {
 
     private fun ComposeUiTest.settings(graph: TestGraph, lock: AppLock, auth: OsAuth? = null) = setContent {
         TestHost(graph, shell = testShell(expanded = true)) {
-            SettingsScreen(SettingsSection.APP_LOCK, {}, null, lock = LockUi(lock, auth), onJoinWatch = {})
+            SettingsScreen(SettingsSection.APP_LOCK, {}, null, slots = rememberSettingsSlots(LockUi(lock, auth), onJoinWatch = {}))
         }
     }
 

@@ -1,0 +1,7 @@
+<resources>
+    <string name="mihon_result">%1$d obras importadas, %2$d já na biblioteca; %3$d não importadas</string>
+    <plurals name="mihon_result_repos">
+        <item quantity="one">%1$d repositório adicionado</item>
+        <item quantity="other">%1$d repositórios adicionados</item>
+    </plurals>
+</resources>

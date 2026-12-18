@@ -84,9 +84,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_chapter_percent
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chapters_position
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.episodes_position
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_title
@@ -102,10 +99,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_run_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_run_expand
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_tab_stats
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.parts_position
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.chapters_position
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_chapter_short
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.episodes_position
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.parts_position
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.pluralStringResource
@@ -270,7 +270,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
         ConfirmDialog(
             title = stringResource(Res.string.history_clear_title),
             text = stringResource(Res.string.history_clear_body),
-            confirmLabel = stringResource(Res.string.common_clear),
+            confirmLabel = stringResource(CoreRes.string.common_clear),
             destructive = true,
             onConfirm = events.onClear,
             onDismiss = { confirmClear = false },
@@ -377,9 +377,9 @@ private fun historyMeta(e: HistoryEntry, copies: List<FeedItem> = emptyList()): 
     val who = listOfNotNull(e.entry?.let { entryMeta(it, Terms.of(e.type)) } ?: creator, pageProgress(e)).joinToString(" · ").ifEmpty { null }
     val count = e.partCount?.takeIf { it >= 2 } ?: return who
     val res = when {
-        e.type == ContentType.AUDIOBOOK -> Res.string.chapters_position
-        e.partsKind == "episodes" -> Res.string.episodes_position
-        else -> Res.string.parts_position
+        e.type == ContentType.AUDIOBOOK -> CoreRes.string.chapters_position
+        e.partsKind == "episodes" -> CoreRes.string.episodes_position
+        else -> CoreRes.string.parts_position
     }
     val label = stringResource(res, e.partIndex ?: 1, count)
     return listOfNotNull(label, who).joinToString(" · ")

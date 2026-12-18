@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -39,8 +40,8 @@ class DistractionsSettingsTest : UiTest() {
         setContent {
             TestHost(graph, shell = testShell(expanded = true)) {
                 SettingsPage {
-                    SectionContent(testSettingsModel(graph), SettingsSection.QUALITY, null)
-                    SectionContent(testSettingsModel(graph), SettingsSection.DISTRACTIONS, null)
+                    SectionContent(testSettingsModel(graph), SettingsSection.QUALITY, null, rememberSettingsSlots(lock = null, onJoinWatch = {}))
+                    SectionContent(testSettingsModel(graph), SettingsSection.DISTRACTIONS, null, rememberSettingsSlots(lock = null, onJoinWatch = {}))
                 }
             }
         }

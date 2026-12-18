@@ -81,6 +81,10 @@ gradlePlugin {
             id = "tyba.compose"
             implementationClass = "ComposePlugin"
         }
+        register("uiLibrary") {
+            id = "tyba.ui.library"
+            implementationClass = "UiLibraryPlugin"
+        }
         register("jvm") {
             id = "tyba.jvm"
             implementationClass = "JvmPlugin"

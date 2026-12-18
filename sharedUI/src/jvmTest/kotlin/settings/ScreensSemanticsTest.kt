@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -69,7 +70,7 @@ class ScreensSemanticsTest {
     @Test
     fun settingsPageHasHeading() = runComposeUiTest {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.QUALITY, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.QUALITY, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(2 + SettingsCategory.WATCHING.sections.count { it.page == null }) // the page heading, one per section and one over the tiles of the sections that are pages; the search bar holds no title
     }
 

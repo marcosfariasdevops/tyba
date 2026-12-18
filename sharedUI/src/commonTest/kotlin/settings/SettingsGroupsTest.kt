@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.runBlocking
@@ -80,7 +81,7 @@ class SettingsGroupsTest : UiTest() {
     private fun everySectionOpensOnItsPage(desktop: Boolean) = runComposeUiTest(1300, 2400) {
         val graph = testGraph()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(graph, shell = testShell(rail = true, large = true), desktop = desktop) { SettingsScreen(section, { section = it }, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true), desktop = desktop) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         SettingsSection.entries.filter { desktop || !it.desktopOnly }.forEach { s ->
             section = s
             waitForIdle()

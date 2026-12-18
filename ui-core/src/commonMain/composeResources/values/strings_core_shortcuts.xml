@@ -44,4 +44,5 @@
     <string name="shortcuts_reset_all">Reset all shortcuts</string>
     <string name="shortcuts_reset_all_hint">Every action goes back to its own keys</string>
     <string name="shortcuts_sfw">Toggle SFW mode</string>
+    <string name="shortcuts_none">None</string>
 </resources>

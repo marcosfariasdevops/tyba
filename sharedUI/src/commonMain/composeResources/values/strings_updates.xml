@@ -27,7 +27,6 @@
     <string name="updates_slot_sunday">Sundays</string>
     <string name="updates_next_in">in %1$s</string>
     <string name="updates_next_now">on the next refresh</string>
-    <string name="updates_retry">Source limit, retrying at %1$s</string>
     <string name="feed_refresh_all">Refresh all</string>
     <string name="feed_heavy_strip">Updating slowly so %1$s isn't overloaded: %2$s of %3$s channels, most watched first</string>
     <string name="feed_heavy_strip_open">Show update stats</string>

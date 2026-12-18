@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="failed_empty">All subscriptions updated fine.</string>
+    <string name="failed_retry">Retry</string>
+    <string name="failed_retry_ok">Updated</string>
+    <string name="failed_retry_failed">Still failing: %1$s</string>
+</resources>

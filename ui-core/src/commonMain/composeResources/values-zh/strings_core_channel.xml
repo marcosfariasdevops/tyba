@@ -5,4 +5,8 @@
     <string name="channel_show_more">展开</string>
     <string name="channel_show_less">收起</string>
     <string name="channel_tab_empty">暂无内容</string>
+    <string name="channel_post_likes">%1$s 个赞</string>
+    <string name="channel_failed">无法加载频道：%1$s</string>
+    <string name="channel_load_more">加载更多</string>
+    <string name="channel_playlist_count">%1$d 个视频</string>
 </resources>

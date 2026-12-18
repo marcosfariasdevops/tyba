@@ -20,6 +20,24 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_doh_ads_adult
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_doh_custom
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_doh_pending
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_off
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_add
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_help
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_provider_remove
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_provider_servers_port
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_provider_windscribe
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_remove
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_rotate_minutes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_rotation
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_source_files
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_tunnel_unavailable
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_wireguard_server
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_wireguard_server_empty
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_wireguard_tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConfigProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
@@ -52,9 +70,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelWindscribePortPr
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingFocus
@@ -62,27 +82,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalQrScanner
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.QrScanner
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads_adult
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_custom
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_pending
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_off
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_help
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_servers_port
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_windscribe
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_remove
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_minutes
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotation
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_source_files
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_unavailable
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
@@ -150,7 +151,7 @@ class NetworkSettingsTest : UiTest() {
         }
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.network(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun androidx.compose.ui.test.ComposeUiTest.network(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
 
     @Test
     fun withoutAnAccountTheAddRowsShowAndTheSourceRowDoesNot() = runComposeUiTest {
@@ -163,18 +164,18 @@ class NetworkSettingsTest : UiTest() {
     @Test
     fun theMullvadDialogAcceptsOnlyASixteenDigitNumber() = runComposeUiTest {
         network(tunnelGraph())
-        onNode(hasText(str(Res.string.net_tunnel_add)) and hasAnyAncestor(hasTestTag("tunnel-add-mullvad"))).performScrollTo().performClick()
+        onNode(hasText(str(SettingsRes.string.net_tunnel_add)) and hasAnyAncestor(hasTestTag("tunnel-add-mullvad"))).performScrollTo().performClick()
         onNodeWithTag("mullvad-number").performTextInput("123")
-        onNode(hasText(str(Res.string.net_tunnel_add)) and !hasAnyAncestor(hasTestTag("tunnel-add-mullvad")) and hasClickAction()).assertIsNotEnabled()
+        onNode(hasText(str(SettingsRes.string.net_tunnel_add)) and !hasAnyAncestor(hasTestTag("tunnel-add-mullvad")) and hasClickAction()).assertIsNotEnabled()
         onNodeWithTag("mullvad-number").performTextInput("4567890123456")
-        onNode(hasText(str(Res.string.net_tunnel_add)) and !hasAnyAncestor(hasTestTag("tunnel-add-mullvad")) and hasClickAction()).assertIsEnabled()
+        onNode(hasText(str(SettingsRes.string.net_tunnel_add)) and !hasAnyAncestor(hasTestTag("tunnel-add-mullvad")) and hasClickAction()).assertIsEnabled()
     }
 
     @Test
     fun aWindscribeAccountShowsItsNameCountAndCountryPicksWriteTheFilter() = runComposeUiTest {
         val graph = windscribe()
         network(graph)
-        onNodeWithText(str(Res.string.net_tunnel_provider_windscribe)).performScrollTo().assertExists()
+        onNodeWithText(str(SettingsRes.string.net_tunnel_provider_windscribe)).performScrollTo().assertExists()
         onNodeWithText("3 servers · port 443").assertExists()
         onNodeWithTag("tunnel-city").assertDoesNotExist()
         onNodeWithTag("tunnel-country").performScrollTo().performClick()
@@ -186,9 +187,9 @@ class NetworkSettingsTest : UiTest() {
     fun aWindscribeAccountShowsThePortThatAnsweredLast() = runComposeUiTest {
         val graph = windscribe()
         network(graph)
-        onNodeWithText(str(Res.string.net_tunnel_provider_servers_port, 3, 443)).performScrollTo().assertExists()
+        onNodeWithText(str(SettingsRes.string.net_tunnel_provider_servers_port, 3, 443)).performScrollTo().assertExists()
         runBlocking { graph.prefs.set(TunnelWindscribePortPref, 53) }
-        onNodeWithText(str(Res.string.net_tunnel_provider_servers_port, 3, 53)).performScrollTo().assertExists()
+        onNodeWithText(str(SettingsRes.string.net_tunnel_provider_servers_port, 3, 53)).performScrollTo().assertExists()
     }
 
     @Test
@@ -218,7 +219,7 @@ class NetworkSettingsTest : UiTest() {
         runBlocking { graph.prefs.set(TunnelSourcePref, TunnelSource.PROVIDER) }
         network(graph)
         onNodeWithTag("tunnel-source").performScrollTo().performClick()
-        onNodeWithText(str(Res.string.net_tunnel_source_files)).performClick()
+        onNodeWithText(str(SettingsRes.string.net_tunnel_source_files)).performClick()
     }
 
     @Test
@@ -245,7 +246,7 @@ class NetworkSettingsTest : UiTest() {
         val graph = tunnelGraph()
         network(graph)
         onNodeWithTag("tunnel-rotate-every").performScrollTo().performClick()
-        onNodeWithText(str(Res.string.net_tunnel_rotate_minutes, 30)).performClick()
+        onNodeWithText(str(SettingsRes.string.net_tunnel_rotate_minutes, 30)).performClick()
     }
 
     @Test
@@ -258,14 +259,14 @@ class NetworkSettingsTest : UiTest() {
     private fun ComposeUiTest.tunnelHelpLearnMore(desktop: Boolean) {
         val graph = tunnelGraph()
         val stack = NavState()
-        val title = str(Res.string.net_wireguard_tunnel)
+        val title = str(SettingsRes.string.net_wireguard_tunnel)
         setContent {
             TestHost(graph, shell = testShell(stack = stack, expanded = desktop), desktop = desktop) {
                 if (desktop) {
-                    SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {})
+                    SettingsScreen(SettingsSection.WIREGUARD, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}))
                 } else {
                     // why: SettingsScreen on a compact shell never goes idle under test, so the sheet is driven through the same header it uses.
-                    SectionHeader(title, help = str(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
+                    SectionHeader(title, help = str(SettingsRes.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
                 }
             }
         }
@@ -285,7 +286,7 @@ class NetworkSettingsTest : UiTest() {
         val graph = windscribe()
         network(graph)
         onNodeWithTag("tunnel-provider-remove").performScrollTo().performClick()
-        onNode(hasText(str(Res.string.net_tunnel_provider_remove)) and hasClickAction()).performClick()
+        onNode(hasText(str(SettingsRes.string.net_tunnel_provider_remove)) and hasClickAction()).performClick()
     }
 
     @Test
@@ -299,15 +300,15 @@ class NetworkSettingsTest : UiTest() {
     @Test
     fun withoutATunnelTheSwitchIsOffAndTheNoteSaysSo() = runComposeUiTest {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-switch"))).performScrollTo().assertIsNotEnabled()
-        onNodeWithText(str(Res.string.net_tunnel_unavailable)).assertExists()
+        onNodeWithText(str(SettingsRes.string.net_tunnel_unavailable)).assertExists()
     }
 
     @Test
     fun theServersAreListedAndPickingOneStoresItsIndex() = runComposeUiTest {
         val graph = seeded()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithText("one", useUnmergedTree = true).performScrollTo().assertExists()
         onNodeWithText("two", useUnmergedTree = true).assertExists()
         onNodeWithTag("tunnel-server-1").performScrollTo().performClick()
@@ -316,8 +317,8 @@ class NetworkSettingsTest : UiTest() {
     @Test
     fun removingAServerDeletesIt() = runComposeUiTest {
         val graph = seeded()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) } }
-        onAllNodesWithContentDescription(str(Res.string.net_tunnel_remove))[0].performScrollTo().performClick()
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        onAllNodesWithContentDescription(str(SettingsRes.string.net_tunnel_remove))[0].performScrollTo().performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { graph.prefs.prefValue(TunnelServersPref) }.size == 1 }
         assertEquals("two", runBlocking { graph.prefs.prefValue(TunnelServersPref) }.single().name)
     }
@@ -325,7 +326,7 @@ class NetworkSettingsTest : UiTest() {
     @Test
     fun theSwitchTurnsTheTunnelOn() = runComposeUiTest {
         val graph = seeded()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-switch"))).performScrollTo().performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { graph.prefs.prefValue(TunnelOnPref) } }
         assertEquals(true, runBlocking { graph.prefs.prefValue(TunnelOnPref) })
@@ -333,7 +334,7 @@ class NetworkSettingsTest : UiTest() {
 
     private fun ComposeUiTest.networkWithScanner(graph: TestGraph, scanner: QrScanner?) = setContent {
         TestHost(graph, shell = testShell(expanded = true)) {
-            CompositionLocalProvider(LocalQrScanner provides scanner) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, lock = null, onJoinWatch = {}) }
+            CompositionLocalProvider(LocalQrScanner provides scanner) { SettingsScreen(SettingsSection.WIREGUARD, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) }
         }
     }
 
@@ -378,7 +379,7 @@ class NetworkSettingsTest : UiTest() {
     @Test
     fun aSocksProxySavesOnlyWithAHostAndPort() = runComposeUiTest {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithTag("proxy-row").performClick()
         onNodeWithText("SOCKS5").performClick()
         onNodeWithText(str(CoreRes.string.common_save)).assertIsNotEnabled()
@@ -392,7 +393,7 @@ class NetworkSettingsTest : UiTest() {
     @Test
     fun theProxyLoginIsStoredApartFromTheAddress() = runComposeUiTest {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithTag("proxy-row").performClick()
         onNodeWithText("HTTP").performClick()
         onNodeWithTag("proxy-host").performTextInput("10.0.0.1")
@@ -408,11 +409,11 @@ class NetworkSettingsTest : UiTest() {
     @Test
     fun aCustomResolverIsPickedOnlyOnceItsUrlIsSaved() = runComposeUiTest {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithText(str(CoreRes.string.net_doh)).performScrollTo().performClick()
         // why: the choice dialog stops at its height cap, so the last option can sit below the fold of its list
-        onNodeWithTag("choice-list").performScrollToNode(hasText(str(Res.string.net_doh_custom)))
-        onNodeWithText(str(Res.string.net_doh_custom)).performClick()
+        onNodeWithTag("choice-list").performScrollToNode(hasText(str(SettingsRes.string.net_doh_custom)))
+        onNodeWithText(str(SettingsRes.string.net_doh_custom)).performClick()
         assertEquals(DohProvider.OFF, runBlocking { graph.prefs.prefValue(DohPref) })
         onNodeWithTag("doh-url").performTextInput("https://dns.example/dns-query")
         onNodeWithText(str(CoreRes.string.common_save)).performClick()
@@ -423,12 +424,12 @@ class NetworkSettingsTest : UiTest() {
     @Test
     fun pickingAServiceSelectsItsFirstFilterAndTheFilterRowNarrowsIt() = runComposeUiTest {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithText(str(CoreRes.string.net_doh_filter)).assertDoesNotExist()
         onNodeWithText(str(CoreRes.string.net_doh)).performScrollTo().performClick()
         onNodeWithText("AdGuard").performClick()
         onNodeWithText(str(CoreRes.string.net_doh_filter)).performScrollTo().performClick()
-        onNodeWithText(str(Res.string.net_doh_ads_adult)).performClick()
+        onNodeWithText(str(SettingsRes.string.net_doh_ads_adult)).performClick()
     }
 
     private val evil = "https://evil.example/dns-query"
@@ -445,10 +446,10 @@ class NetworkSettingsTest : UiTest() {
     fun aPendingResolverShowsItsUrlAndUseAcceptsIt() = runComposeUiTest {
         val graph = testGraph()
         runBlocking { graph.cloudflareThenEvilArrives() }
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitForIdle()
         onNodeWithTag("doh-pending").performScrollTo().assertExists()
-        onNodeWithText(str(Res.string.net_doh_pending, evil)).assertExists()
+        onNodeWithText(str(SettingsRes.string.net_doh_pending, evil)).assertExists()
         onNodeWithTag("doh-pending-use").performScrollTo().performClick()
         waitForIdle()
         assertEquals(evil, runBlocking { graph.prefs.prefValue(DohTrustedUrlPref) })
@@ -459,7 +460,7 @@ class NetworkSettingsTest : UiTest() {
     fun keepCurrentPutsTheActiveResolverBack() = runComposeUiTest {
         val graph = testGraph()
         runBlocking { graph.cloudflareThenEvilArrives() }
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitForIdle()
         onNodeWithTag("doh-pending-keep").performScrollTo().performClick()
         waitForIdle()
@@ -470,13 +471,13 @@ class NetworkSettingsTest : UiTest() {
     @Test
     fun networkKeepsItsOwnRowsAndOpensTheWireGuardPage() = runComposeUiTest {
         val graph = tunnelGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithTag("proxy-row").performScrollTo().assertExists()
         onNodeWithTag("tunnel-switch").assertDoesNotExist()
-        onNode(hasText(str(CoreRes.string.net_wireguard_title)) and hasText(str(Res.string.net_off))).performScrollTo().performClick()
-        listOf(Res.string.net_wireguard_tunnel, Res.string.net_wireguard_server, Res.string.net_tunnel_rotation).forEach { onNodeWithText(str(it)).performScrollTo().assertExists() }
+        onNode(hasText(str(CoreRes.string.net_wireguard_title)) and hasText(str(SettingsRes.string.net_off))).performScrollTo().performClick()
+        listOf(SettingsRes.string.net_wireguard_tunnel, SettingsRes.string.net_wireguard_server, SettingsRes.string.net_tunnel_rotation).forEach { onNodeWithText(str(it)).performScrollTo().assertExists() }
         onNodeWithTag("tunnel-switch").assertExists()
-        onNodeWithText(str(Res.string.net_wireguard_server_empty)).assertExists()
+        onNodeWithText(str(SettingsRes.string.net_wireguard_server_empty)).assertExists()
         onNodeWithTag("proxy-row").assertDoesNotExist()
     }
 

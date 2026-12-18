@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_this_device
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.runBlocking
@@ -32,7 +33,7 @@ class DevicesCheckTest : UiTest() {
     @Test
     fun theCheckSitsOnThisDevicesCardOnlyWhileSyncIsOn() = runComposeUiTest {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithTag("check-connection").assertDoesNotExist()
         runBlocking { graph.prefs.set(SyncOnPref, true) }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("check-connection").fetchSemanticsNodes().isNotEmpty() }
@@ -43,7 +44,7 @@ class DevicesCheckTest : UiTest() {
         val graph = testGraph()
         try {
             runBlocking { graph.prefs.set(SyncOnPref, true) }
-            setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } }
+            setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
             onNodeWithTag("pair-device").performClick()
             waitUntil(timeoutMillis = 10_000) { graph.deviceSync.boundPort.value != null }
             val port = graph.deviceSync.boundPort.value!!

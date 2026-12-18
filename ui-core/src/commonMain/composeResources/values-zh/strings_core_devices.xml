@@ -50,4 +50,5 @@
     <string name="devices_network_add">添加当前网络</string>
     <string name="devices_network_vpn">同时通过 VPN</string>
     <string name="devices_network_vpn_hint">开启 VPN 时，即使在其他网络上，也与按地址添加的设备同步。</string>
+    <string name="pair_scan">扫描二维码</string>
 </resources>

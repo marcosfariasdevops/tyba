@@ -18,6 +18,11 @@ import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_category_channels
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_category_copy
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_delete
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
@@ -32,10 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_pick
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_channels
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_copy
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_delete
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -140,9 +141,9 @@ class ContextMenusTest : UiTest() {
         clicked = { onAllNodes(hasTestTag("group-editor-list") or isDialog()).fetchSemanticsNodes().isNotEmpty() },
     )
 
-    @Test fun aGroupEntryOpensItsMenuOnARightClick() = groups(listOf(s(CoreRes.string.groups_edit), s(Res.string.groups_view_channels), s(Res.string.groups_delete)), last = false)
+    @Test fun aGroupEntryOpensItsMenuOnARightClick() = groups(listOf(s(CoreRes.string.groups_edit), s(SubscriptionsRes.string.groups_view_channels), s(SubscriptionsRes.string.groups_delete)), last = false)
 
-    @Test fun aCategoryEntryOpensItsMenuOnARightClick() = groups(listOf(s(Res.string.groups_category_copy), s(Res.string.groups_category_channels)), last = true)
+    @Test fun aCategoryEntryOpensItsMenuOnARightClick() = groups(listOf(s(SubscriptionsRes.string.groups_category_copy), s(SubscriptionsRes.string.groups_category_channels)), last = true)
 
     @Test fun aTrackedWorkCardOpensItsStatusMenuOnARightClick() = check(
         TrackStatus.entries.map { s(it.label(ContentType.VIDEO)) },

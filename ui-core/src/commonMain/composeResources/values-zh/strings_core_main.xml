@@ -41,4 +41,9 @@
     <string name="watch_together">一起观看</string>
     <string name="watch_guest_count">正在与 %1$d 人一起观看</string>
     <string name="watch_waiting_for_participant">正在等待 %1$s…</string>
+    <string name="common_off">关闭</string>
+    <string name="common_clear">清除</string>
+    <string name="nav_settings">设置</string>
+    <string name="common_delete">删除</string>
+    <string name="nav_subscriptions">订阅</string>
 </resources>

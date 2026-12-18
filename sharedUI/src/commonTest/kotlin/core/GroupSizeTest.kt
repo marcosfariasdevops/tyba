@@ -20,9 +20,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderDefaultsSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ReaderDefaultsSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -35,7 +36,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class GroupSizeTest : UiTest() {
     private fun ComposeUiTest.chapters(lib: TestGraph) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(testSettingsModel(lib), SettingsSection.READER_READING) } } }
-    private fun ComposeUiTest.episodes(lib: TestGraph) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { SectionContent(testSettingsModel(lib), SettingsSection.LAYOUT, SettingsSection.LAYOUT) } } }
+    private fun ComposeUiTest.episodes(lib: TestGraph) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { SectionContent(testSettingsModel(lib), SettingsSection.LAYOUT, SettingsSection.LAYOUT, rememberSettingsSlots(lock = null, onJoinWatch = {})) } } }
     private fun stored(lib: TestGraph) = runBlocking { lib.prefs.pref(VolumeBlockPref).first() }
 
     @Test fun theChaptersRowShowsThePresetAndPickingAnotherStoresIt() = runComposeUiTest {

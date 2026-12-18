@@ -17,6 +17,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.sfw_style_hide
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -30,10 +32,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sfw_style_hide
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -78,7 +79,7 @@ class SfwModeTest : UiTest() {
     @Test
     fun theSettingsRowsAreHiddenWhileTheLimitIsSuggestive() = runComposeUiTest {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsPage { SectionContent(testSettingsModel(graph), SettingsSection.RATING, null) } } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsPage { SectionContent(testSettingsModel(graph), SettingsSection.RATING, null, rememberSettingsSlots(lock = null, onJoinWatch = {})) } } }
         onNodeWithTag("age-rating").assertExists()
         onAllNodesWithTag("sfw-mode").assertCountEquals(0)
         onAllNodesWithTag("sfw-style").assertCountEquals(0)
@@ -88,11 +89,11 @@ class SfwModeTest : UiTest() {
     fun theStyleChoiceWritesSfwStyle() = runComposeUiTest {
         val graph = testGraph()
         runBlocking { graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA) }
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsPage { SectionContent(testSettingsModel(graph), SettingsSection.RATING, null) } } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsPage { SectionContent(testSettingsModel(graph), SettingsSection.RATING, null, rememberSettingsSlots(lock = null, onJoinWatch = {})) } } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("sfw-style").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(SfwStyle.BLUR, runBlocking { graph.prefs.prefValue(SfwStylePref) })
         onNodeWithTag("sfw-style").performScrollTo().performClick()
-        onNodeWithText(runBlocking { getString(Res.string.sfw_style_hide) }).performClick()
+        onNodeWithText(runBlocking { getString(SettingsRes.string.sfw_style_hide) }).performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { graph.prefs.prefValue(SfwStylePref) } == SfwStyle.HIDE }
     }
 
@@ -100,7 +101,7 @@ class SfwModeTest : UiTest() {
     fun theSwitchRowWritesSfwMode() = runComposeUiTest {
         val graph = testGraph()
         runBlocking { graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA) }
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsPage { SectionContent(testSettingsModel(graph), SettingsSection.RATING, null) } } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsPage { SectionContent(testSettingsModel(graph), SettingsSection.RATING, null, rememberSettingsSlots(lock = null, onJoinWatch = {})) } } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("sfw-mode").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("sfw-mode").performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { graph.prefs.prefValue(SfwModePref) } }

@@ -50,12 +50,6 @@
     <string name="tracking_stats_scores">评分分布</string>
     <string name="tracking_stats_years">每年完成</string>
     <string name="tracking_stats_none">还没有评分</string>
-    <string name="tracking_scale">评分尺度</string>
-    <string name="tracking_scale_10">10 分制</string>
-    <string name="tracking_scale_10d">10 分制（含小数）</string>
-    <string name="tracking_scale_100">100 分制</string>
-    <string name="tracking_scale_5">5 星</string>
-    <string name="tracking_scale_3">3 个表情</string>
     <string name="tracking_word_1">极差</string>
     <string name="tracking_word_2">很糟</string>
     <string name="tracking_word_3">很差</string>

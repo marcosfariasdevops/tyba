@@ -122,6 +122,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalFloatingLift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalRetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -133,7 +134,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoticesHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
@@ -160,6 +163,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navExit
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberNavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberShownEntries
@@ -173,11 +177,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.wholeAppActive
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
@@ -188,7 +189,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderAudio
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistScreen
@@ -198,7 +198,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_from
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_playing_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
@@ -210,6 +209,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.shell.ShortcutsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.SystemBars
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.mouseNavigation
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.systemTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsScreen
@@ -223,6 +223,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchControls
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable_reason
 import kotlinx.coroutines.CoroutineDispatcher
@@ -541,7 +542,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<BrowseResultsRoute> { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
                         entry<FailedSubscriptionsRoute> { FailedSubscriptionsScreen(onBack = back) }
                         entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
-                        entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, lock = lockUi, onJoinWatch = { watchUi.enteringLink = true }) } }
+                        entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.enteringLink = true }) } }
                     }
                     // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
                     val shownEntries = rememberShownEntries(navState, pages)
@@ -584,7 +585,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                     selected = inSettings,
                                     onClick = navigator::selectSettings,
                                     icon = { SettingsNavIcon(inSettings) },
-                                    label = { label(stringResource(Res.string.nav_settings)) },
+                                    label = { label(stringResource(CoreRes.string.nav_settings)) },
                                     navigationSuiteType = suite,
                                 )
                             },

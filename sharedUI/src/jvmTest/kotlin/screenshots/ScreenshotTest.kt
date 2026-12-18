@@ -41,12 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_comics
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -57,8 +53,12 @@ import io.gitlab.marcosfariasdev.tyba.testing.plus
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_comics
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.getString
@@ -182,10 +182,10 @@ class ScreenshotTest {
 
     @Test fun feed() = every("feed")
 
-    @Test fun feedComics() = every("feed-comics", seedMore = ::seedComics) { open(s(Res.string.feed_kind_comics), description = true) }
+    @Test fun feedComics() = every("feed-comics", seedMore = ::seedComics) { open(s(CoreRes.string.feed_kind_comics), description = true) }
 
     @Test fun feedComicsList() = every("feed-comics-list", seedMore = ::seedComics) {
-        open(s(Res.string.feed_kind_comics), description = true)
+        open(s(CoreRes.string.feed_kind_comics), description = true)
         open(s(CoreRes.string.feed_view), description = true)
         open(s(CoreRes.string.layout_list))
         // why: the View options stay open over the list until dismissed; a click on the corner outside the sheet and the menu closes either
@@ -193,7 +193,7 @@ class ScreenshotTest {
         waitForIdle()
     }
 
-    @Test fun feedMusic() = every("feed-music", seedMore = ::seedMusic) { open(s(Res.string.feed_kind_music), description = true) }
+    @Test fun feedMusic() = every("feed-music", seedMore = ::seedMusic) { open(s(CoreRes.string.feed_kind_music), description = true) }
 
     // why: the Feed's highlights row (docs/ui.md) needs drowned subscriptions, and the start-up round rewrites every upload gap from the items, so each channel
     // here has items at the cadence its gap says: two hourly channels bury a weekly one, and a comic series is drowned by its volume alone
@@ -232,12 +232,12 @@ class ScreenshotTest {
 
     @Test fun browse() = every("browse") { open(s(Res.string.nav_browse)) }
 
-    @Test fun subscriptions() = every("subscriptions") { open(s(Res.string.nav_subscriptions), description = true) }
+    @Test fun subscriptions() = every("subscriptions") { open(s(CoreRes.string.nav_subscriptions), description = true) }
 
-    @Test fun settings() = every("settings") { open(s(Res.string.nav_settings)) }
+    @Test fun settings() = every("settings") { open(s(CoreRes.string.nav_settings)) }
 
     @Test fun changelog() = every("settings-changelog") {
-        open(s(Res.string.nav_settings))
+        open(s(CoreRes.string.nav_settings))
         // why: About is the last category, below the fold of the overview and the side list
         onAllNodes(hasText(s(CoreRes.string.about_title)) and hasClickAction()).onFirst().performScrollTo().performClick()
         waitForIdle()

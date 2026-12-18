@@ -9,4 +9,9 @@
     <string name="queue_moved_next">Movido para reproduzir a seguir</string>
     <string name="queue_already_next">Já será reproduzido a seguir</string>
     <string name="player_audio_language">Idioma do áudio</string>
+    <string name="queue_up_next">A seguir</string>
+    <string name="queue_empty">A fila está vazia. Use “Adicionar à fila” em qualquer item.</string>
+    <string name="queue_removed">Removido da fila</string>
+    <string name="queue_now_playing">Reproduzindo agora</string>
+    <string name="queue_clear_played">Limpar reproduzidos</string>
 </resources>

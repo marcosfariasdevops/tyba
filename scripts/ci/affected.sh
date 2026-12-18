@@ -61,7 +61,8 @@ deps() {
 # compile_tasks <module>: its main and test Kotlin compilations for the JVM and Android, named after its convention plugin (#964)
 compile_tasks() {
     f=$1/build.gradle.kts
-    if grep -qE 'id\("tyba\.kmp\.library"\)' "$f"; then
+    # why: tyba.ui.library applies tyba.kmp.library (build-logic), so a UI module compiles the same tasks
+    if grep -qE 'id\("tyba\.(kmp|ui)\.library"\)' "$f"; then
         # why: only a module that calls enableAndroidHostTest(...) (build-logic) compiles commonTest for Android
         if grep -q 'enableAndroidHostTest(' "$f"; then
             echo ":$1:compileKotlinJvm :$1:compileTestKotlinJvm :$1:compileAndroidMain :$1:compileAndroidHostTest"
@@ -158,7 +159,7 @@ for m in $modules; do
     check="$check :$m:check"
     compile="$compile $(compile_tasks "$m")"
     # why: only the Android library and app conventions add Android lint, so only those modules have a lint task
-    grep -qE 'id\("tyba\.(kmp\.library|android\.application)"\)' "$m/build.gradle.kts" && lint="$lint :$m:lint"
+    grep -qE 'id\("tyba\.(kmp\.library|ui\.library|android\.application)"\)' "$m/build.gradle.kts" && lint="$lint :$m:lint"
 done
 echo "spotless=${spotless# }"
 if [ $detekt = 1 ]; then echo "static=detektChecks :build-logic:convention:detektChecks"; else echo "static=${static# }"; fi

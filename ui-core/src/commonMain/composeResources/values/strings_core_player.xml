@@ -9,4 +9,9 @@
     <string name="queue_moved_next">Moved to play next</string>
     <string name="queue_already_next">Already playing next</string>
     <string name="player_audio_language">Audio language</string>
+    <string name="queue_up_next">Up next</string>
+    <string name="queue_empty">The queue is empty. Use “Add to queue” on any item.</string>
+    <string name="queue_removed">Removed from queue</string>
+    <string name="queue_now_playing">Now playing</string>
+    <string name="queue_clear_played">Clear played</string>
 </resources>

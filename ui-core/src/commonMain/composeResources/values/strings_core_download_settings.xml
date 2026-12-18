@@ -16,4 +16,5 @@
     <string name="dlset_ahead_hint">While you read, keep this many of the next chapters downloaded. They are archived: they wait for Wi-Fi when the archive does and count toward the archive space.</string>
     <string name="dlset_delete_read">Delete chapters once read</string>
     <string name="dlset_delete_read_hint">A read chapter's download is deleted when you open another chapter of the same work. Pinned chapters stay.</string>
+    <string name="pickers_auto">Auto</string>
 </resources>

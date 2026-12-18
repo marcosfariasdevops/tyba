@@ -5,4 +5,8 @@
     <string name="channel_show_more">Show more</string>
     <string name="channel_show_less">Show less</string>
     <string name="channel_tab_empty">Nothing here yet</string>
+    <string name="channel_post_likes">%1$s likes</string>
+    <string name="channel_failed">Could not load the channel: %1$s</string>
+    <string name="channel_load_more">Load more</string>
+    <string name="channel_playlist_count">%1$d videos</string>
 </resources>

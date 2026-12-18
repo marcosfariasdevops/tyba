@@ -1,18 +1,11 @@
-import org.gradle.api.attributes.Usage
-
 plugins {
-    id("tyba.kmp.library")
-    id("tyba.kover")
-    id("tyba.compose")
+    id("tyba.ui.library")
     alias(libs.plugins.kotlin.serialization)
 }
 
 // why: #1016, what every UI feature shares (the core and itemdialogs packages, their strings and the flags), split from :sharedUI so an
 // edit in one feature module recompiles that module alone (docs/build-performance.md)
 kotlin {
-    android {
-        androidResources { enable = true }
-    }
     sourceSets {
         commonMain.dependencies {
             api(projects.sharedLogic)
@@ -31,9 +24,13 @@ kotlin {
             implementation(libs.material.icons.core)
             implementation(libs.material.icons.extended)
             implementation(libs.coil.compose)
+            // why: CoverViewer picks an own cover image for a series or a volume
+            implementation(libs.filekit.dialogs.compose)
             implementation(libs.coil.network.ktor3)
             implementation(libs.navigationevent.compose)
             implementation(libs.koin.compose)
+            // why: QrCode draws the pairing and watch together QR codes; only its encoder is used
+            implementation(libs.zxing.core)
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.lifecycle.runtime.compose)
             implementation(libs.lifecycle.viewmodel.savedstate)
@@ -55,16 +52,4 @@ compose.resources {
     publicResClass = true
     packageOfResClass = "io.gitlab.marcosfariasdev.tyba.uicore.resources"
     nameOfResClass = "CoreRes"
-}
-
-// why: sharedUI's Android host test reads Compose resources from the classpath, and Isolated Projects keeps it from naming this module's copy task.
-// A consumable configuration hands out a copy of this module's Android main asset copy, which holds the strings under composeResources/<package>/;
-// the plugin registers its copy task (an internal class) once the Android variant exists, so it is matched lazily by name
-val hostTestComposeResources = tasks.register<Sync>("hostTestComposeResources") {
-    from(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
-    into(layout.buildDirectory.dir("hostTestComposeResources"))
-}
-configurations.consumable("composeResourcesForHostTests") {
-    attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, "tyba-compose-resources")) }
-    outgoing.artifact(hostTestComposeResources)
 }

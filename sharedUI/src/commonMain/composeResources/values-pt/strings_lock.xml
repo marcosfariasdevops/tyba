@@ -29,19 +29,4 @@
     <string name="lock_code_title">Guarde seu código de recuperação</string>
     <string name="lock_code_hint">Se você esquecer o PIN ou a senha, este código permite definir um novo. Ele só aparece agora.</string>
     <string name="lock_code_saved">Guardei este código</string>
-    <string name="secrets_stored_in">Armazenado em %1$s</string>
-    <string name="secrets_no_store">Nenhum armazenamento seguro neste aparelho. Os logins são salvos como texto simples, protegidos apenas pelas permissões de arquivo deste aparelho.</string>
-    <string name="secrets_store_unavailable">%1$s não está disponível. Não é possível salvar logins até que esteja.</string>
-    <string name="secrets_store_unavailable_unknown">O armazenamento seguro não está disponível. Não é possível salvar logins até que esteja.</string>
-    <string name="secrets_store_android_keystore">Android Keystore</string>
-    <string name="secrets_store_system_keyring">Chaveiro do sistema</string>
-    <string name="secrets_store_keychain">Keychain</string>
-    <string name="secrets_store_windows_data_protection">Proteção de dados do Windows</string>
-    <string name="secrets_warning">Aviso</string>
-    <string name="secrets_sign_in_unreadable">O login salvo não pode ser aberto neste aparelho; entre de novo.</string>
-    <string name="secrets_unreadable">Logins salvos não podem ser abertos neste aparelho. Entre de novo em: %1$s</string>
-    <string name="secrets_group_network">Rede (proxy, túnel)</string>
-    <string name="secrets_group_trackers">Rastreadores</string>
-    <string name="secrets_group_extensions">Extensões (configurações da extensão)</string>
-    <string name="secrets_group_other">Outros</string>
 </resources>

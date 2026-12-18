@@ -44,4 +44,5 @@
     <string name="shortcuts_reset_all">Restaurar todos os atalhos</string>
     <string name="shortcuts_reset_all_hint">Cada ação volta às suas teclas originais</string>
     <string name="shortcuts_sfw">Alternar o modo SFW</string>
+    <string name="shortcuts_none">Nenhuma</string>
 </resources>

@@ -14,6 +14,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_quality_low
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_quality_original
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
@@ -25,10 +28,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_low
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -50,7 +51,7 @@ class DataSaverSettingsTest : UiTest() {
 
     private fun str(r: StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(graph: TestGraph, section: SettingsSection) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(section, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph, section: SettingsSection) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(section, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
 
     private fun ComposeUiTest.pick(tag: String, title: String, option: String) {
         onNodeWithTag(tag).performScrollTo()
@@ -65,7 +66,7 @@ class DataSaverSettingsTest : UiTest() {
         val graph = testGraph()
         show(graph, SettingsSection.IMAGES)
         ImageKind.entries.forEach { onNodeWithTag("image-quality-${it.name}").assertExists() }
-        pick("image-quality-THUMBNAIL", str(CoreRes.string.appearance_images_thumbnails), str(Res.string.appearance_quality_original))
+        pick("image-quality-THUMBNAIL", str(CoreRes.string.appearance_images_thumbnails), str(SettingsRes.string.appearance_quality_original))
         waitUntil { runBlocking { graph.extensions.imagePrefs().first() }[ImageKind.THUMBNAIL] == ImageQuality.ORIGINAL }
     }
 
@@ -84,7 +85,7 @@ class DataSaverSettingsTest : UiTest() {
     fun defaultAudioQualityRowWritesTheSetting() = runComposeUiTest {
         val graph = testGraph()
         show(graph, SettingsSection.QUALITY)
-        pick("audio-quality", str(CoreRes.string.playback_audio_quality), str(Res.string.appearance_quality_low))
+        pick("audio-quality", str(CoreRes.string.playback_audio_quality), str(SettingsRes.string.appearance_quality_low))
         waitUntil { runBlocking { graph.prefs.pref(AudioQualityPref).first() } == AudioQuality.LOW }
     }
 }

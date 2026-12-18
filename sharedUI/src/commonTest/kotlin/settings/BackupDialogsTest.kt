@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import kotlinx.coroutines.runBlocking
@@ -36,7 +37,7 @@ class BackupDialogsTest : UiTest() {
 
     @Test fun autoBackupSectionsCanBePickedBeforeAFolderIsChosen() = runComposeUiTest(900, 1200) {
         val graph = testGraph()
-        setContent { TestHost(graph) { BackupSection(testSettingsModel(graph), null) } }
+        setContent { TestHost(graph) { BackupSection(testSettingsModel(graph), null, rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithTag("autobackup-sections").assertExists()
     }
 

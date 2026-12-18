@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parts_position">第 %1$d P，共 %2$d P</string>
+    <string name="episodes_position">第 %1$d 集，共 %2$d 集</string>
+    <string name="chapters_position">第 %1$d 章，共 %2$d 章</string>
+</resources>

@@ -14,7 +14,6 @@
     <string name="feed_frequency_biweekly">Biweekly</string>
     <string name="feed_frequency_monthly">Monthly</string>
     <string name="feed_frequency_rarely">Rarely</string>
-    <string name="subs_upload_gap">every ~%1$s</string>
     <string name="feed_hide_watched">Hide watched</string>
     <string name="feed_show_watched">Show watched</string>
     <string name="feed_empty_all_watched">You've watched everything here</string>
@@ -23,14 +22,9 @@
     <string name="feed_search_sources">Search your sources</string>
     <string name="feed_frequency_help">Subscriptions by the usual gap between their recent uploads, by media family; a gap shorter than a family's first bucket counts as that bucket. Videos: Daily (up to a day and a half), Few a week (up to 4 days), Weekly (up to 2 weeks), Rarely (longer, or too few uploads to tell). Comics, podcasts, books, audiobooks and series of videos: Weekly (up to 10 days, shorter gaps included), Biweekly (up to 20 days), Monthly (up to 45 days), Rarely (longer, or too few uploads to tell). Music (releases, not tracks): Monthly (up to 4 months, shorter gaps included), Rarely (longer, or too few uploads to tell).\n\nPicking more than one shows subscriptions of any picked frequency. Every feed offers only the frequencies its shown subscriptions fall in (Daily, Few a week, Weekly, Biweekly, Monthly, Rarely): Automatic and All count every subscription, and a type feed counts the subscriptions of its family, series included. A frequency a feed does not offer stays saved but does not apply until a feed offers it again.</string>
     <string name="feed_filter_sources_count">%1$d sources</string>
-    <string name="feed_kind_automatic">Automatic</string>
     <string name="feed_kind_automatic_as">Automatic · %1$s</string>
     <string name="feed_kind_automatic_description">Picks the family you use most and shows the others under Also new</string>
-    <string name="feed_kind_all">All</string>
     <string name="feed_kind_all_description">Shows every type with highlights</string>
-    <string name="feed_kind_videos">Videos</string>
-    <string name="feed_kind_comics">Comics</string>
-    <string name="feed_kind_music">Music</string>
     <string name="feed_kind_label">Feed type</string>
     <string name="feed_highlights_label">Highlights</string>
     <string name="feed_also_new_label">Also new</string>
@@ -70,5 +64,4 @@
     </plurals>
     <string name="comics_work_open">Open %1$s</string>
     <string name="feed_empty_comics">No new chapters.</string>
-    <string name="feed_start_last_used">Last used</string>
 </resources>

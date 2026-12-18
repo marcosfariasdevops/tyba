@@ -1,14 +1,3 @@
 <resources>
     <string name="shortcuts_close">关闭</string>
-    <string name="shortcuts_edit_help">点击按键可更改,点 + 可添加。Esc 取消,Backspace 删除该键。</string>
-    <string name="shortcuts_reset">重置为 %1$s</string>
-    <string name="shortcuts_default">默认:%1$s</string>
-    <string name="shortcuts_add">添加按键</string>
-    <string name="shortcuts_press">请按键…</string>
-    <string name="shortcuts_none">无</string>
-    <string name="shortcuts_replace">替换</string>
-    <string name="shortcuts_taken">%1$s 已用于“%2$s”。</string>
-    <string name="shortcuts_taken_fixed">%1$s 属于“%2$s”,无法更改。</string>
-    <string name="shortcuts_needs_modifier">应用快捷键需要 Ctrl 或 Alt,或功能键。</string>
-    <string name="shortcuts_fixed">固定</string>
 </resources>

@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.rightClick
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_empty
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -18,10 +20,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FailedSubscriptionsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -54,7 +55,7 @@ class FailedSubscriptionsTest : UiTest() {
         onNodeWithText(runBlocking { getString(CoreRes.string.subs_unsubscribe) }).performClick()
         onAllNodesWithText(runBlocking { getString(CoreRes.string.subs_unsubscribe) }).onLast().performClick()
         waitUntil { runBlocking { db.subscriptions().list().none { it.name == "Alpha" } } }
-        onNodeWithText(runBlocking { getString(Res.string.failed_empty) }).assertExists()
+        onNodeWithText(runBlocking { getString(SubscriptionsRes.string.failed_empty) }).assertExists()
     }
 
     @Test
@@ -80,7 +81,7 @@ class FailedSubscriptionsTest : UiTest() {
     fun settingsEntryOpensPage() = runComposeUiTest {
         val graph = seeded(testDatabase())
         val stack = NavState()
-        setContent { TestHost(graph, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithTag("failed-entry").performClick()
         assertEquals(FailedSubscriptionsRoute, stack.top)
     }

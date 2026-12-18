@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_parts">分P</string>
+    <string name="player_episodes">剧集</string>
+    <string name="a11y_part_play">播放此分P</string>
+    <string name="audiobook_left">本书剩余 %1$s</string>
+    <string name="audiobook_mark_heard">标记为已听</string>
+    <string name="audiobook_mark_unheard">标记为未听</string>
+    <string name="a11y_chapter_play">播放此章节</string>
+</resources>

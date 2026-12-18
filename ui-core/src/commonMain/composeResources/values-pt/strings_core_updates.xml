@@ -22,4 +22,5 @@
     <string name="cache_reuse_pages_hint">Abas de canal e páginas do Explorar abertas dentro desse tempo, aqui ou num dispositivo sincronizado, aparecem sem pedir de novo à fonte. Atualizar a página ainda pede.</string>
     <string name="cache_reuse_headers">Reaproveitar cabeçalhos por</string>
     <string name="cache_reuse_headers_hint">Cabeçalhos de canal e seções do Explorar, que mudam pouco.</string>
+    <string name="updates_retry">Limite da fonte, tentando de novo às %1$s</string>
 </resources>
