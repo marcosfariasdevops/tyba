@@ -10,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedFlow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -18,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdateRound
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.feedFlow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.groupWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
