@@ -8,8 +8,6 @@
     <string name="layout_title">Layout</string>
     <string name="common_expanded">Expanded</string>
     <string name="common_collapsed">Collapsed</string>
-    <string name="settings_search">Search settings</string>
-    <string name="settings_search_none">No settings match “%1$s”</string>
     <string name="feed_channel_all">All</string>
     <string name="feed_channel_filter">Show only this channel</string>
     <string name="feed_channel_open">Open channel</string>

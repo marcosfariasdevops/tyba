@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -75,7 +76,7 @@ class ExtensionOriginBadgeTest : UiTest() {
             db.extensions().upsertInstalled(InstalledExtension("e", "https://r/index.json", "Ext", "1", manifest(origin), "", "sig", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, { }, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, { }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         openInstalledExtension("Ext")
         block()
     }

@@ -36,8 +36,8 @@ plugins {
 // unit tests (Robolectric included) add no coverage and the Android app stays outside the ratchet (docs/testing.md).
 // Each of these modules applies tyba.kover; :architecture has no main code to measure
 val measured = listOf(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":desktopApp", ":harness")
-// why: ui-core, feature-reader, feature-player and feature-subscriptions keep the sharedui package names, so their classes count under the sharedUI floor; the report measures them without giving them a floor yet
-val reported = listOf(":extension-api", ":sharedLogic", ":testing", ":ui-core", ":feature-reader", ":feature-player", ":feature-subscriptions", ":sharedUI", ":desktopApp", ":harness")
+// why: ui-core, feature-reader, feature-player, feature-subscriptions and feature-settings keep the sharedui package names, so their classes count under the sharedUI floor; the report measures them without giving them a floor yet
+val reported = listOf(":extension-api", ":sharedLogic", ":testing", ":ui-core", ":feature-reader", ":feature-player", ":feature-subscriptions", ":feature-settings", ":sharedUI", ":desktopApp", ":harness")
 dependencies { reported.forEach { kover(project(it)) } }
 
 kover {
@@ -45,7 +45,7 @@ kover {
         filters {
             excludes {
                 // why: generated code (Compose resources, Room's DAO, migration and database implementations) has no test to write (ADR 0015)
-                packages("io.gitlab.marcosfariasdev.tyba.sharedui.resources", "io.gitlab.marcosfariasdev.tyba.uicore.resources", "io.gitlab.marcosfariasdev.tyba.featurereader.resources", "io.gitlab.marcosfariasdev.tyba.featureplayer.resources", "io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources", "tyba.desktopapp.generated.resources")
+                packages("io.gitlab.marcosfariasdev.tyba.sharedui.resources", "io.gitlab.marcosfariasdev.tyba.uicore.resources", "io.gitlab.marcosfariasdev.tyba.featurereader.resources", "io.gitlab.marcosfariasdev.tyba.featureplayer.resources", "io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources", "io.gitlab.marcosfariasdev.tyba.featuresettings.resources", "tyba.desktopapp.generated.resources")
                 classes("*_Impl", "*_Impl$*", "*DatabaseConstructor", "*DatabaseConstructor$*")
             }
         }

@@ -1,14 +1,3 @@
 <resources>
     <string name="shortcuts_close">Close</string>
-    <string name="shortcuts_edit_help">Click a key to change it, + to add one. Esc cancels, Backspace removes the key.</string>
-    <string name="shortcuts_reset">Reset to %1$s</string>
-    <string name="shortcuts_default">Default: %1$s</string>
-    <string name="shortcuts_add">Add a key</string>
-    <string name="shortcuts_press">Press keys…</string>
-    <string name="shortcuts_none">None</string>
-    <string name="shortcuts_replace">Replace</string>
-    <string name="shortcuts_taken">%1$s already does “%2$s”.</string>
-    <string name="shortcuts_taken_fixed">%1$s belongs to “%2$s” and cannot be changed.</string>
-    <string name="shortcuts_needs_modifier">App shortcuts need Ctrl or Alt, or a function key.</string>
-    <string name="shortcuts_fixed">Fixed</string>
 </resources>

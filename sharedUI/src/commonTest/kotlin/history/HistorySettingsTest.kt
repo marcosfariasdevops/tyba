@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -50,7 +51,7 @@ class HistorySettingsTest : UiTest() {
             db.history().upsert(HistoryEntry("rss", "v", ContentType.VIDEO, "V", "u", lastWatchedAtMillis = 1))
             db.history().upsert(HistoryEntry("other", "w", ContentType.VIDEO, "W", "u", lastWatchedAtMillis = 1))
         }
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithText("Per source").performScrollTo().performClick()
         onNodeWithTag("history-source-rss").performClick()
     }
@@ -99,7 +100,7 @@ class HistorySettingsTest : UiTest() {
             db.extensions().upsertInstalled(InstalledExtension("rss", "https://r/index.json", "RSS", "1", "{}", "", "sig", 0))
             graph.prefs.set(historyKeepPref("rss"), Retention.DAYS_7)
         }
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.HISTORY, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitUntilAtLeastOneExists(hasText("1 of 1 changed", substring = true), 5_000)
         onNodeWithText("1 of 1 changed").performScrollTo().assertExists()
         onAllNodesWithTag("history-record-rss").assertCountEquals(0)

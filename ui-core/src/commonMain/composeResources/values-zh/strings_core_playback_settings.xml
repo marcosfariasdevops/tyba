@@ -53,4 +53,6 @@
     <string name="lang_reading">你阅读的语言</string>
     <string name="lang_reading_hint">以多种语言发布的来源（例如翻译漫画）会显示这些语言的章节。对之后加载的内容生效。</string>
     <string name="player_skip">跳过</string>
+    <string name="playback_captions_app">应用语言（%1$s）</string>
+    <string name="lang_titles_original">保留原文</string>
 </resources>

@@ -50,12 +50,6 @@
     <string name="tracking_stats_scores">Score distribution</string>
     <string name="tracking_stats_years">Completed per year</string>
     <string name="tracking_stats_none">Nothing scored yet</string>
-    <string name="tracking_scale">Score scale</string>
-    <string name="tracking_scale_10">10 points</string>
-    <string name="tracking_scale_10d">10 points with decimals</string>
-    <string name="tracking_scale_100">100 points</string>
-    <string name="tracking_scale_5">5 stars</string>
-    <string name="tracking_scale_3">3 faces</string>
     <string name="tracking_word_1">Appalling</string>
     <string name="tracking_word_2">Horrible</string>
     <string name="tracking_word_3">Very bad</string>

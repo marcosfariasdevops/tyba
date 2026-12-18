@@ -1,0 +1,17 @@
+<resources>
+    <string name="secrets_stored_in">存储在 %1$s 中</string>
+    <string name="secrets_no_store">此设备没有安全存储。登录信息将以纯文本保存，仅受此设备文件权限保护。</string>
+    <string name="secrets_store_unavailable">%1$s 不可用。恢复前无法保存登录信息。</string>
+    <string name="secrets_store_unavailable_unknown">安全存储不可用。恢复前无法保存登录信息。</string>
+    <string name="secrets_store_android_keystore">Android Keystore</string>
+    <string name="secrets_store_system_keyring">系统密钥环</string>
+    <string name="secrets_store_keychain">钥匙串</string>
+    <string name="secrets_store_windows_data_protection">Windows 数据保护</string>
+    <string name="secrets_warning">警告</string>
+    <string name="secrets_sign_in_unreadable">此设备无法打开已保存的登录信息；请重新输入。</string>
+    <string name="secrets_unreadable">此设备无法打开部分已保存的登录信息。请在以下位置重新输入：%1$s</string>
+    <string name="secrets_group_network">网络（代理、隧道）</string>
+    <string name="secrets_group_trackers">追踪服务</string>
+    <string name="secrets_group_extensions">扩展（扩展设置）</string>
+    <string name="secrets_group_other">其他</string>
+</resources>

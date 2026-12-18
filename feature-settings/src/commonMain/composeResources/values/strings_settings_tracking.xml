@@ -1,0 +1,8 @@
+<resources>
+    <string name="tracking_scale">Score scale</string>
+    <string name="tracking_scale_10">10 points</string>
+    <string name="tracking_scale_10d">10 points with decimals</string>
+    <string name="tracking_scale_100">100 points</string>
+    <string name="tracking_scale_5">5 stars</string>
+    <string name="tracking_scale_3">3 faces</string>
+</resources>

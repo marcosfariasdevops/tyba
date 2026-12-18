@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -44,7 +45,7 @@ class TrackerSettingsTest : UiTest() {
     private fun ComposeUiTest.screen(config: TrackerConfig?, opened: Opened, graph: TestGraph) = setContent {
         TestHost(graph, shell = testShell(expanded = true)) {
             CompositionLocalProvider(LocalUriHandler provides opened) {
-                SettingsScreen(SettingsSection.TRACKERS, {}, null, lock = null, onJoinWatch = {}, settingsViewModel = remember { testSettingsViewModel(graph, trackers = config ?: TrackerConfig(null, null, loopback = false)) })
+                SettingsScreen(SettingsSection.TRACKERS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}), settingsViewModel = remember { testSettingsViewModel(graph, trackers = config ?: TrackerConfig(null, null, loopback = false)) })
             }
         }
     }

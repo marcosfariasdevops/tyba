@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -80,7 +81,7 @@ class FailedSubscriptionsTest : UiTest() {
     fun settingsEntryOpensPage() = runComposeUiTest {
         val graph = seeded(testDatabase())
         val stack = NavState()
-        setContent { TestHost(graph, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(stack = stack)) { SettingsScreen(SettingsSection.SUBSCRIPTIONS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithTag("failed-entry").performClick()
         assertEquals(FailedSubscriptionsRoute, stack.top)
     }

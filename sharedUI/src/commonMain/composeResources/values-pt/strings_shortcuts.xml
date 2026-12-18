@@ -1,14 +1,3 @@
 <resources>
     <string name="shortcuts_close">Fechar</string>
-    <string name="shortcuts_edit_help">Clique numa tecla para mudá-la, + para adicionar outra. Esc cancela, Backspace remove a tecla.</string>
-    <string name="shortcuts_reset">Restaurar para %1$s</string>
-    <string name="shortcuts_default">Padrão: %1$s</string>
-    <string name="shortcuts_add">Adicionar uma tecla</string>
-    <string name="shortcuts_press">Pressione as teclas…</string>
-    <string name="shortcuts_none">Nenhuma</string>
-    <string name="shortcuts_replace">Substituir</string>
-    <string name="shortcuts_taken">%1$s já faz “%2$s”.</string>
-    <string name="shortcuts_taken_fixed">%1$s pertence a “%2$s” e não pode ser mudada.</string>
-    <string name="shortcuts_needs_modifier">Atalhos do app precisam de Ctrl ou Alt, ou de uma tecla de função.</string>
-    <string name="shortcuts_fixed">Fixo</string>
 </resources>

@@ -53,10 +53,12 @@ expect no docs/testing.md desktopApp/AGENTS.md sharedLogic/AGENTS.md build-logic
     feature-reader/src/androidMain/kotlin/PageSlices.android.kt feature-reader/src/jvmTest/kotlin/ReaderTest.kt \
     feature-player/src/androidMain/kotlin/player/PlayerScreen.android.kt feature-player/src/jvmTest/kotlin/player/PlayerTest.kt \
     feature-subscriptions/src/androidMain/kotlin/subscriptions/SubscriptionsScreen.android.kt feature-subscriptions/src/jvmTest/kotlin/subscriptions/SubscriptionsTest.kt \
+    feature-settings/src/androidMain/kotlin/settings/SettingsScreen.android.kt feature-settings/src/jvmTest/kotlin/settings/SettingsTest.kt \
     sharedLogic/src/jvmSharedTest/kotlin/PlayerTest.kt sharedLogic/src/androidMain/kotlin/Engine.kt
 expect yes desktopApp/src/main/kotlin/Window.kt sharedUI/src/jvmSharedMain/kotlin/Screen.kt \
     ui-core/src/commonMain/kotlin/core/Theme.kt feature-reader/src/commonMain/kotlin/reader/ReaderScreen.kt \
     feature-player/src/commonMain/kotlin/player/PlayerScreen.kt \
     feature-subscriptions/src/commonMain/kotlin/subscriptions/SubscriptionsScreen.kt \
+    feature-settings/src/commonMain/kotlin/settings/SettingsScreen.kt \
     sharedLogic/src/commonMain/kotlin/Player.kt extension-api/src/commonMain/kotlin/Extension.kt \
     packaging/macos/tyba.icns gradle/wrapper/gradle-wrapper.properties CHANGELOG.md LICENSE

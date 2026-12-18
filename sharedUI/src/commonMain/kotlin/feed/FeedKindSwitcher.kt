@@ -39,15 +39,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_all_description
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_automatic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_automatic_as
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_automatic_description
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_label
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_music
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_videos
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_automatic
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_comics
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_music
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_videos
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -126,9 +127,9 @@ private val FeedKind.icon: ImageVector
 
 private val FeedKind.label: StringResource
     get() = when (this) {
-        FeedKind.AUTOMATIC -> Res.string.feed_kind_automatic
-        FeedKind.DYNAMIC -> Res.string.feed_kind_all
-        FeedKind.VIDEOS -> Res.string.feed_kind_videos
-        FeedKind.COMICS -> Res.string.feed_kind_comics
-        FeedKind.MUSIC -> Res.string.feed_kind_music
+        FeedKind.AUTOMATIC -> CoreRes.string.feed_kind_automatic
+        FeedKind.DYNAMIC -> CoreRes.string.feed_kind_all
+        FeedKind.VIDEOS -> CoreRes.string.feed_kind_videos
+        FeedKind.COMICS -> CoreRes.string.feed_kind_comics
+        FeedKind.MUSIC -> CoreRes.string.feed_kind_music
     }
