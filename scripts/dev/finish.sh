@@ -201,8 +201,9 @@ if [ "$state" = OPEN ]; then
     [ -n "$wait" ] || { echo "finish.sh: run sh scripts/dev/finish.sh $pr again once it merged, to clean up"; exit 0; }
     waited=0
     while [ "$state" = OPEN ]; do
-        # why: auto-merge never fires on a failed check, so waiting on would never end
-        if printf '%s' "$json" | jq -e '[.statusCheckRollup[] | .conclusion // .state] | any(. == "FAILURE" or . == "CANCELLED" or . == "ERROR")' > /dev/null; then
+        # why: auto-merge never fires on a failed check, so waiting on would never end; review and review-gate are ignored here
+        # because finish.sh already verified the head's verdict and review.yml may still be refreshing the status
+        if printf '%s' "$json" | jq -e '[.statusCheckRollup[] | select((.name // .context // "") != "review" and (.name // .context // "") != "review-gate") | .conclusion // .state] | any(. == "FAILURE" or . == "CANCELLED" or . == "ERROR")' > /dev/null; then
             echo "finish.sh: a check of #$pr failed, so it will not merge; see sh scripts/dev/ci.sh $pr" >&2
             exit 1
         fi

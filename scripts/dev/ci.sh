@@ -22,8 +22,10 @@ pr=${1:-}
 
 said=
 while :; do
-    # why: gh exits non-zero while a check is pending or failed, and with no JSON before the first check is reported
-    checks=$(gh pr checks "$pr" --json name,bucket,link 2> /dev/null || true)
+    # why: gh exits non-zero while a check is pending or failed, and with no JSON before the first check is reported;
+    # review and review-gate run in parallel with CI and stay failing until a reviewer posts a verdict, so exclude them here
+    raw=$(gh pr checks "$pr" --json name,bucket,link 2> /dev/null || true)
+    checks=$(printf '%s' "$raw" | jq -c '[.[] | select(.name != "review" and .name != "review-gate")]' 2> /dev/null || true)
     if printf '%s' "$checks" | jq -e 'length > 0 and all(.[]; .bucket != "pending")' > /dev/null 2>&1; then
         break
     fi
