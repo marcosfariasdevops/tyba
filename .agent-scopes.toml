@@ -14,18 +14,18 @@ read = ["extension-api", "testing", "build-logic", "gradle", "docs"]
 check = "tyba-gradle :sharedLogic:compileKotlinJvm --offline -q"
 
 [scope.ui]
-write = ["sharedUI"]
+write = ["sharedUI", "ui-core", "feature-reader"]
 read = ["sharedLogic", "extension-api", "testing", "build-logic", "gradle", "docs"]
 check = "tyba-gradle :sharedUI:compileKotlinJvm --offline -q"
 
 [scope.desktop]
 write = ["desktopApp"]
-read = ["sharedUI", "sharedLogic", "extension-api", "build-logic", "gradle", "packaging", "docs"]
+read = ["sharedUI", "ui-core", "sharedLogic", "extension-api", "build-logic", "gradle", "packaging", "docs"]
 check = "tyba-gradle :desktopApp:compileKotlin --offline -q"
 
 [scope.android]
 write = ["androidApp"]
-read = ["sharedUI", "sharedLogic", "extension-api", "build-logic", "gradle", "docs"]
+read = ["sharedUI", "ui-core", "sharedLogic", "extension-api", "build-logic", "gradle", "docs"]
 check = "tyba-gradle :androidApp:compileDebugKotlin --offline -q"
 
 [scope.scripts]
