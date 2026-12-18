@@ -119,10 +119,12 @@ internal class WatchPlayback(
             clockKnown = true
             if (np.loading || !es.loaded || error != null) return
 
-            if ((np.live || es.live) && !state.live && !liveConfigured && state.hostId == session.selfId && (es.started || es.prepared)) {
+            val edge = es.durationMillis
+            // why: only an engine that reports a live edge can supply a live distance and window; live items without one follow the absolute position
+            if (es.live && edge != null && !state.live && !liveConfigured && state.hostId == session.selfId && (es.started || es.prepared)) {
                 liveConfigured = true
-                val window = es.durationMillis?.let { (it - es.seekableStartMillis).coerceAtLeast(0) }
-                val distance = if (es.atLiveEdge) 0L else es.durationMillis?.let { (it - es.positionMillis).coerceAtLeast(0) } ?: 0L
+                val window = (edge - es.seekableStartMillis).coerceAtLeast(0)
+                val distance = (edge - es.positionMillis).coerceAtLeast(0)
                 session.command(Command.SetLive(distance, window))
             }
             val playing = state.isPlayingAt(now)
@@ -132,7 +134,7 @@ internal class WatchPlayback(
                 if (target != null && (es.started || es.prepared)) correctPosition(es, target.positionMillis, 1.0, playing)
             } else {
                 liveReach = null
-                if (!np.live && (es.started || es.prepared)) {
+                if (es.started || es.prepared) {
                     correctPosition(es, state.positionAt(now), state.speed, playing)
                 }
             }
@@ -177,7 +179,6 @@ internal class WatchPlayback(
         }
 
         private fun liveTarget(es: EngineState, state: SessionState, now: Long): LiveTarget? {
-            if (!es.live) return null
             val edge = es.durationMillis ?: return null
             val window = (edge - es.seekableStartMillis).coerceAtLeast(0)
             val wanted = state.liveDistanceAt(now)

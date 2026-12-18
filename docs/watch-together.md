@@ -4,7 +4,7 @@ A watch session connects people following the same media. The creating device li
 
 ## Using a session
 
-1. Open a video, music track, comic chapter or book. Choose **Watch together** from its overflow menu. The invite sheet shows a QR code, a copyable link and the expiry time. Choose **New invite** for each additional guest.
+1. Open a video or live stream, music track, comic chapter or book. Choose **Watch together** from its overflow menu. The invite sheet shows a QR code, a copyable link and the expiry time. Choose **New invite** for each additional guest.
 2. On another device, open **Settings > Devices > Join a watch session**. Paste or type the invite link, or scan the QR code on Android. Android can also open an invite from another app. Confirm the named host before connecting.
 3. Compare the six-digit code on both devices. The guest confirms that the codes match and the device that created the session accepts the request. The app then opens the session item. Everyone needs access to it on their own device. For an imported book, each reader needs to import the same file.
 4. Open the participants sheet from the session chip in the player or reader. It shows each person's readiness (`Loading`, `Ready`, `Buffering`, `Paused` or `Failed` with a reason) and marks the current host. When playback is held, the chip names a participant who is loading, buffering or paused.
@@ -30,7 +30,7 @@ sequenceDiagram
     participant S as Guest (SessionGuest)
     participant C as Creator (SessionHost)
     participant A as Every device
-    S->>C: Command Play, Pause, Seek or Speed in an s-command frame (SessionMessage.Propose)
+    S->>C: Command Play, Pause, Seek, SeekLive, SetLive or Speed in an s-command frame (SessionMessage.Propose)
     C->>C: SessionState.apply checks the sender GuestPermissions and orders the command
     alt rejected
         C-->>S: s-reject with RejectReason and revision
@@ -44,7 +44,7 @@ sequenceDiagram
 
 A live item (`ContentType.LIVE`, or a video or music stream the source marks live) syncs by distance behind the live edge, not by an absolute media timestamp. The host announces live mode once its engine can play the item, with its distance behind the local live edge and its seekable window (`Command.SetLive`). While playback advances, that distance stays constant because position and live edge move together. While paused, stalled or counting down, the edge keeps moving and the distance grows with real time. The session snapshot carries the distance at its anchor; guests project it with the shared clock.
 
-Seeking a live item sends `Command.SeekLive(distanceMillis)` instead of an absolute position; `distanceMillis = 0` goes to the live edge on every device. The host clamps the distance to its seekable window and rejects negative distances, absolute seeks and speed changes for live items. A guest with playback permission can seek or go live; a guest with seek permission sends the same command through the host.
+Seeking a live item sends `Command.SeekLive(distanceMillis)` instead of an absolute position; `distanceMillis = 0` goes to the live edge on every device. The host clamps the distance to its seekable window and rejects negative distances, absolute seeks and speed changes for live items. A guest with playback permission can seek or go live; the host applies the same command and broadcasts the new distance. A live item whose engine reports no live edge stays on the absolute position path without announcing live mode.
 
 Each device computes its target from its own live edge: `target = durationMillis - distance`, clamped to its own `seekableStartMillis`. Drift correction uses the same thresholds as on-demand playback. A host or guest whose live window cannot reach the host's distance within a 250 ms tolerance reports `SessionMessage.LiveStatus(reachable = false)`; the host stores `liveLimited` on that participant, and the chip and participant list say that its live position cannot be reached. Best effort still plays at the oldest reachable point in its window. Live chat and reactions stay local and never travel in session frames.
 
