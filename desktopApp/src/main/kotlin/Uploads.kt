@@ -11,7 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NEW_UPLOADS_SHOWN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UploadWork
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsText
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.openActionLabel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +40,7 @@ fun watchUploads(
     open: (List<FeedItem>) -> Unit,
 ) {
     val targets = NotificationTargets(open)
-    device.onNewUploads = { items -> if (!quiet()) notify(items, tray, targets, ioDispatcher) }
+    device.onNewUploads = { works -> if (!quiet()) notify(works, tray, targets, ioDispatcher) }
     scope.launch {
         combine(prefs.pref(NewUploadsPref), prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.collectLatest { (on, every) ->
             while (on) {
@@ -48,18 +51,36 @@ fun watchUploads(
     }
 }
 
-private suspend fun notify(items: List<FeedItem>, tray: TrayState, targets: NotificationTargets, ioDispatcher: CoroutineDispatcher) {
-    val (title, body) = if (items.size == 1) {
-        items[0].creatorName to items[0].title
-    } else {
-        newUploadsSummary(items.size) to items.take(NEW_UPLOADS_SHOWN).joinToString("\n") { "${it.creatorName}: ${it.title}" }
-    }
+private suspend fun notify(works: List<UploadWork>, tray: TrayState, targets: NotificationTargets, ioDispatcher: CoroutineDispatcher) {
     val label = openActionLabel()
-    val id = withContext(ioDispatcher) {
+    val shown = works.take(NEW_UPLOADS_SHOWN)
+    val prepared = shown.map { work -> work to (newUploadsTitle(work) to newUploadsText(work)) }
+    val ids = withContext(ioDispatcher) {
         targets.listen()
-        freedesktopNotify(title, body, label)
+        prepared.map { (_, text) -> freedesktopNotify(text.first, text.second, label) }
     }
-    if (id == null) tray.sendNotification(Notification(title, body)) else targets.remember(id, items)
+    prepared.forEachIndexed { i, (work, text) ->
+        val id = ids[i]
+        if (id == null) {
+            tray.sendNotification(Notification(text.first, text.second))
+        } else {
+            targets.remember(id, listOf(work.firstUnseen))
+        }
+    }
+    if (works.size > NEW_UPLOADS_SHOWN) {
+        val rest = works.drop(NEW_UPLOADS_SHOWN)
+        val title = newUploadsSummary(works.size)
+        val body = rest.take(NEW_UPLOADS_SHOWN).joinToString("\n") { work -> "${newUploadsTitle(work)}: ${newUploadsText(work)}" }
+        val id = withContext(ioDispatcher) {
+            targets.listen()
+            freedesktopNotify(title, body, label)
+        }
+        if (id == null) {
+            tray.sendNotification(Notification(title, body))
+        } else {
+            targets.remember(id, works.map { it.firstUnseen })
+        }
+    }
 }
 
 /** What each posted notification opens when its default or Open action is invoked; the listener is one `gdbus monitor` for the app's life. */

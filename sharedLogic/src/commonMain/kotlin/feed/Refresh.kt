@@ -50,6 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.notifies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.uploadWorks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -145,8 +146,9 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
         val gate = refresh.gatekeeper.contentGateNow()
         val items = all.filter { gate.visibility(it).let { v -> v == ContentVisibility.SHOW || (!gate.sfwMode && v != ContentVisibility.HIDE) } }
         if (items.isEmpty()) return
+        val works = uploadWorks(items)
         runCatchingContained {
-            refresh.device.onNewUploads?.invoke(items)
+            refresh.device.onNewUploads?.invoke(works)
         }.onFailure { e ->
             CrashReports.error("new-uploads", e)
             // why: a notification that cannot be posted is lost, the items are still in the feed

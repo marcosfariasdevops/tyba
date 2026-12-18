@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UploadWork
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -23,5 +23,5 @@ public class DeviceState {
     @Volatile public var webView: WebViewBackend? = null
 
     /** The platform posts these; set once at start. See [NewUploadsPref]. */
-    @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
+    @Volatile public var onNewUploads: (suspend (List<UploadWork>) -> Unit)? = null
 }
