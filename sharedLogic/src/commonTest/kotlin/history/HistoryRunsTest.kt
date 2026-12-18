@@ -49,10 +49,10 @@ class HistoryRunsTest {
     @Test fun entryRowsOfAnyTypeGroupAsOneWork() {
         val v1 = ch("a", 1, type = ContentType.VIDEO)
         val v2 = ch("a", 2, type = ContentType.VIDEO)
-        val run = assertIs<HistoryRow.Run>(collapseRuns(listOf(v1, v2)).single())
+        val run = assertIs<HistoryRow.Run>(collapseRuns(listOf(v2, v1)).single())
         assertEquals(listOf("a-2", "a-1"), run.entries.map { it.itemId })
         // why: another work between them still splits the run
-        val rows = collapseRuns(listOf(ch("a", 3), ch("a", 2, type = ContentType.VIDEO), ch("a", 1)))
+        val rows = collapseRuns(listOf(ch("a", 3), ch("b", 2, type = ContentType.VIDEO), ch("a", 1)))
         assertEquals(3, rows.size)
         assertEquals(true, rows.all { it is HistoryRow.Single })
     }

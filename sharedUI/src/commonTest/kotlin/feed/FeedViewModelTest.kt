@@ -1004,7 +1004,8 @@ class FeedViewModelTest : UiTest() {
     )
 
     @Test fun entriesOfOneWorkInLowFlowAreOneGroup() = runTest {
-        seed(entry("a1", "x", 1.0), entry("a2", "x", 2.0), item("v", "Video", 3))
+        graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
+        seed(entry("a1", "x", 1.0), entry("a2", "x", 2.0), item("v", "Video", 0))
         val buckets = viewModel().uiState.first { it.items != null }.workGroups
         assertEquals(2, buckets.size)
         val group = assertIs<WorkBucket.Group<FeedItem>>(buckets[0])

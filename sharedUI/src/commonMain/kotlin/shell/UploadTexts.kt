@@ -18,7 +18,7 @@ import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 
 /** Notification title of [work]: the channel on a single entry, else the work's own title (docs/library.md). */
-suspend fun newUploadsTitle(work: UploadWork): String = if (work.grouped) work.title else work.entries.single().creatorName
+fun newUploadsTitle(work: UploadWork): String = if (work.grouped) work.title else work.entries.single().creatorName
 
 /** Notification body of [work]: the entry's title alone, or "3 new chapters, Ch. 101–103" for a work's grouped entries. */
 suspend fun newUploadsText(work: UploadWork): String {
