@@ -25,6 +25,7 @@ flowchart LR
 - **Feed on a compact window** has a strip above the grid with the channels of the current feed, ordered by newest item, each a 40 dp avatar with a one-line name and an "all" entry that opens Subscriptions. A tap filters the feed inline to that channel (a second tap clears it); a long press opens the channel. The strip follows the active filter. Single-column cards use the 40 dp `CardAvatar`; multi-column cards and rows keep 28 dp.
 
 - Code: `UpdatesRepository.kt` in `sharedLogic/src/commonMain/kotlin/updates/` (built by Koin from the updates and feed DAOs, `ContentGatekeeper`, the HTTP client and the clock) holds the Updates tab (`rounds`, `unread`, `markRead`, `markAllRead`), records what a refresh round found (`record`) and fetches an RSS or Atom feed (`fetchFeed`).
+- **Updates**: unread uploads of one work in the flow's window (`groupUpdates` in `UpdatesViewModel`) show as one `WorkGroupCard` in the round of their newest entry; an already read entry stays a single row and an emptied round is left out. Opening a group marks every grouped entry read and plays the first unseen entry; its expand button lists the grouped entries.
 
 ## Bars, search and the View button
 
