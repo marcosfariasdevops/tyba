@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.watch
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.ExperimentalTestApi
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
@@ -16,9 +18,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertNull
@@ -43,8 +42,9 @@ class WatchNavigationClearTest : UiTest() {
             item = video.toWire(),
             participants = listOf(Participant("host", "Host", Readiness.Ready)),
         )
-        val notices = Notices(SnackbarHostState(), CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
         setContent {
+            val scope = rememberCoroutineScope()
+            val notices = remember(scope) { Notices(SnackbarHostState(), scope) }
             MaterialTheme {
                 WatchNavigation(player, session, notices) { true }
             }

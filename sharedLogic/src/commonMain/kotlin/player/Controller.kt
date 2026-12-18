@@ -859,7 +859,7 @@ public class PlayerController internal constructor(
         }
     }
 
-    private suspend fun advanceWatchAfterEnd(control: SessionControl) {
+    private fun advanceWatchAfterEnd(control: SessionControl) {
         if (control !== watchControl || !control.isHost) return
         val state = control.state.value ?: return
         if (state.repeat == SessionRepeat.ITEM) {
