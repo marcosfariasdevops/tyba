@@ -28,6 +28,8 @@ class SessionMessageTest {
             Command.RemoveGuest("host"),
             Command.StartNow,
             Command.SetPauseMakesGuestNotReady(true),
+            Command.SetLive(1_500, 30_000),
+            Command.SeekLive(0),
         )
         val state = SessionState(
             revision = 2,
@@ -44,9 +46,12 @@ class SessionMessageTest {
             pauseMakesGuestNotReady = true,
             countdownEndsAtMillis = 8_000,
             bypassed = setOf("guest"),
+            live = true,
+            liveEdgeDistanceMillis = 1_500,
+            liveWindowMillis = 30_000,
             participants = listOf(
                 Participant("host", "Host", Readiness.Ready, GuestPermissions(changeItem = true)),
-                Participant("guest", "Guest", Readiness.Ready),
+                Participant("guest", "Guest", Readiness.Ready, liveLimited = true),
             ),
         )
         val messages = listOf(
@@ -55,6 +60,7 @@ class SessionMessageTest {
             "s-reject" to SessionMessage.Reject(RejectReason.PERMISSION_DENIED, 2),
             "s-clock-ping" to SessionMessage.ClockPing(10),
             "s-clock-pong" to SessionMessage.ClockPong(10, 20, 21),
+            "s-live-status" to SessionMessage.LiveStatus(false),
         ) + commands.map { "s-command" to SessionMessage.Propose(it) } +
             readiness.map { "s-ready" to SessionMessage.Ready(it) }
         messages.forEach { (type, message) ->

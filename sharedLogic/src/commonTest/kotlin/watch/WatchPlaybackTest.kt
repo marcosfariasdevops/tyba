@@ -375,6 +375,58 @@ class WatchPlaybackTest {
         assertEquals(reports, f.session.reports)
     }
 
+    @Test fun hostAnnouncesItsLiveDistanceAndWindow() = runTest {
+        val f = fixture(host = true)
+        follow(f)
+        f.engine.state.update { it.copy(live = true, durationMillis = 20_000, seekableStartMillis = 0, positionMillis = 18_500, atLiveEdge = false) }
+        runCurrent()
+        assertTrue(f.session.commands.contains(Command.SetLive(1_500, 20_000)))
+    }
+
+    @Test fun aGuestCorrectsTowardTheHostLiveEdgeDistance() = runTest {
+        val f = fixture()
+        follow(f, playing = true)
+        f.engine.state.update { it.copy(live = true, durationMillis = 20_000, seekableStartMillis = 0, positionMillis = 10_000) }
+        f.session.state.update {
+            it?.copy(playing = true, live = true, atMillis = 0, liveEdgeDistanceMillis = 1_000, liveWindowMillis = 20_000)
+        }
+        runCurrent()
+
+        assertEquals(listOf(true), f.session.liveReports)
+        assertEquals(listOf(19_000L), f.engine.seeks)
+        assertEquals(19_000L, f.engine.state.value.positionMillis)
+    }
+
+    @Test fun aGuestWhoseStreamCannotReachTheLiveDistanceReportsItAndClampsBestEffort() = runTest {
+        val f = fixture()
+        follow(f, playing = true)
+        f.engine.state.update { it.copy(live = true, durationMillis = 20_000, seekableStartMillis = 15_000, positionMillis = 10_000) }
+        f.session.state.update {
+            it?.copy(playing = true, live = true, atMillis = 0, liveEdgeDistanceMillis = 8_000, liveWindowMillis = 30_000)
+        }
+        runCurrent()
+
+        assertEquals(listOf(false), f.session.liveReports)
+        assertEquals(15_000L, f.engine.state.value.positionMillis)
+        assertEquals(listOf(15_000L), f.engine.seeks)
+    }
+
+    @Test fun liveSeekAndGoLiveSendDistanceCommands() = runTest {
+        val f = fixture()
+        follow(f, playing = true)
+        f.engine.state.update { it.copy(live = true, durationMillis = 20_000, seekableStartMillis = 0, positionMillis = 19_000) }
+        f.session.state.update {
+            it?.copy(playing = true, live = true, atMillis = 0, liveEdgeDistanceMillis = 1_000, liveWindowMillis = 20_000)
+        }
+        runCurrent()
+
+        f.controller.goLive()
+        f.controller.seekTo(17_500)
+        runCurrent()
+        assertEquals(listOf<Command>(Command.SeekLive(0), Command.SeekLive(2_500)), f.session.commands)
+        assertTrue(f.engine.seeks.isEmpty())
+    }
+
     @Test fun missingExtensionReportsFailureForTheRequestedItem() = runTest {
         val f = fixture()
         follow(f)

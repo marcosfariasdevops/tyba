@@ -456,5 +456,82 @@ class SessionStateTest {
         }
     }
 
+    @Test
+    fun liveDistanceStaysPutWhilePlayingAndGrowsWhilePausedOrCountingDown() {
+        val liveItem = watchItem.copy(type = ContentType.LIVE)
+        val ready = opened.copy(playing = true, item = liveItem, atMillis = 100, positionMillis = 0, participants = listOf(host, guest.copy(readiness = Readiness.Ready)))
+        val live = assertIs<Outcome.Applied>(ready.apply(host.id, Command.SetLive(1_500, 30_000), 300)).state
+        assertTrue(live.live)
+        assertEquals(1_500L, live.liveEdgeDistanceMillis)
+        assertEquals(30_000L, live.liveWindowMillis)
+        assertEquals(1_500L, live.liveDistanceAt(300))
+        assertEquals(1_500L, live.liveDistanceAt(1_300))
+
+        val paused = assertIs<Outcome.Applied>(live.apply(host.id, Command.Pause, 1_300)).state
+        assertFalse(paused.playing)
+        assertEquals(1_500L, paused.liveDistanceAt(1_300))
+        assertEquals(2_500L, paused.liveDistanceAt(2_300))
+
+        val resumed = assertIs<Outcome.Applied>(paused.apply(host.id, Command.Play, 2_300)).state
+        assertTrue(resumed.playing)
+        assertFalse(resumed.stalled)
+        assertEquals(1_500L + 1_000 + WATCH_COUNTDOWN_MILLIS, resumed.liveEdgeDistanceMillis)
+        assertEquals(1_500L + 1_000, resumed.liveDistanceAt(2_300))
+        assertEquals(1_500L + 2_000, resumed.liveDistanceAt(3_300))
+        assertEquals(1_500L + 1_000 + WATCH_COUNTDOWN_MILLIS, resumed.liveDistanceAt(5_300))
+        assertEquals(1_500L + 1_000 + WATCH_COUNTDOWN_MILLIS, resumed.liveDistanceAt(6_300))
+    }
+
+    @Test
+    fun seekLiveMovesEveryoneByEdgeDistanceAndClampsToTheHostWindow() {
+        val liveItem = watchItem.copy(type = ContentType.LIVE)
+        val playing = opened.copy(playing = true, item = liveItem, atMillis = 100, positionMillis = 0, participants = listOf(host, guest.copy(readiness = Readiness.Ready)))
+        val live = assertIs<Outcome.Applied>(playing.apply(host.id, Command.SetLive(1_500, 30_000), 300)).state
+        val permitted = live.copy(participants = listOf(host, guest.copy(readiness = Readiness.Ready, guestPermissions = GuestPermissions(playback = true))))
+        val atLive = assertIs<Outcome.Applied>(permitted.apply(guest.id, Command.SeekLive(0), 1_300)).state
+        assertEquals(0L, atLive.liveEdgeDistanceMillis)
+        assertEquals(0L, atLive.liveDistanceAt(1_300))
+        assertEquals(0L, atLive.liveDistanceAt(2_300))
+
+        val clamped = assertIs<Outcome.Applied>(atLive.apply(host.id, Command.SeekLive(40_000), 1_300)).state
+        assertEquals(30_000L, clamped.liveEdgeDistanceMillis)
+        assertEquals(30_000L, clamped.liveDistanceAt(1_300))
+
+        val paused = assertIs<Outcome.Applied>(atLive.apply(host.id, Command.Pause, 1_300)).state
+        val seekPaused = assertIs<Outcome.Applied>(paused.apply(host.id, Command.SeekLive(4_000), 1_300)).state
+        assertEquals(4_000L, seekPaused.liveDistanceAt(1_300))
+        assertEquals(5_000L, seekPaused.liveDistanceAt(2_300))
+
+        val countdown = assertIs<Outcome.Applied>(paused.apply(host.id, Command.Play, 1_300)).state
+        val seekCounting = assertIs<Outcome.Applied>(countdown.apply(host.id, Command.SeekLive(2_000), 1_400)).state
+        assertEquals(2_000L, seekCounting.liveDistanceAt(1_400))
+        val end = seekCounting.countdownEndsAtMillis ?: error("countdown end")
+        assertEquals(2_000L + (end - 1_400), seekCounting.liveDistanceAt(end))
+    }
+
+    @Test
+    fun liveCommandsCheckRolePermissionsAndValues() {
+        val liveItem = watchItem.copy(type = ContentType.LIVE)
+        val live = opened.copy(item = liveItem, live = true, playing = true, liveWindowMillis = 30_000)
+        val locked = live.copy(hostOnly = true)
+        assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), live.apply(guest.id, Command.SetLive(0, 10_000), 300))
+        assertEquals(Outcome.Rejected(RejectReason.NO_ITEM), empty.apply(host.id, Command.SetLive(0, 10_000), 300))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), live.apply(host.id, Command.SetLive(-1, 10_000), 300))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), live.apply(host.id, Command.SetLive(0, -1), 300))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), live.apply(host.id, Command.SeekLive(-1), 300))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), opened.apply(host.id, Command.SeekLive(0), 300))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), live.apply(host.id, Command.Seek(500), 300))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), live.apply(host.id, Command.Speed(1.5), 300))
+        assertEquals(Outcome.Rejected(RejectReason.HOST_ONLY), locked.apply(guest.id, Command.SeekLive(0), 300))
+        val noPlayback = live.copy(participants = listOf(host, guest.copy(guestPermissions = GuestPermissions(playback = false))))
+        assertEquals(Outcome.Rejected(RejectReason.PERMISSION_DENIED), noPlayback.apply(guest.id, Command.SeekLive(0), 300))
+
+        val limited = live.withLiveReach(guest.id, false)
+        assertTrue(limited.participants.first { it.id == guest.id }.liveLimited)
+        assertEquals(live.revision + 1, limited.revision)
+        assertEquals(limited, limited.withLiveReach(guest.id, false))
+        assertFalse(limited.withLiveReach(guest.id, true).participants.first { it.id == guest.id }.liveLimited)
+    }
+
     private fun applied(state: SessionState, command: Command): SessionState = assertIs<Outcome.Applied>(state.apply(host.id, command, 300)).state
 }

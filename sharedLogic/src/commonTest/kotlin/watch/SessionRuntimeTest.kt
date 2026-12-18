@@ -323,6 +323,27 @@ class SessionRuntimeTest {
     }
 
     @Test
+    fun guestLiveReachUpdatesTheParticipantForEveryone() = runTest {
+        val network = InMemoryWatchNetwork(backgroundScope)
+        val host = host(network)
+        host.command(Command.Open(watchItem))
+        val guest = guest(network.join("guest"))
+        runCurrent()
+
+        guest.liveReachable(false)
+        runCurrent()
+        val limited = host.state.value
+        assertTrue(limited.participants.first { it.id == "guest" }.liveLimited)
+        assertEquals(limited, guest.state.value)
+
+        guest.liveReachable(true)
+        runCurrent()
+        val reachable = host.state.value
+        assertFalse(reachable.participants.first { it.id == "guest" }.liveLimited)
+        assertEquals(reachable, guest.state.value)
+    }
+
+    @Test
     fun endedHostDoesNotApplyLocalCommands() = runTest {
         val network = InMemoryWatchNetwork(backgroundScope)
         val host = host(network)
