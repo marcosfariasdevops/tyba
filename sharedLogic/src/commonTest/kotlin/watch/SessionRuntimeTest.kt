@@ -344,6 +344,44 @@ class SessionRuntimeTest {
     }
 
     @Test
+    fun queueCommandsAndProbesReachEveryParticipant() = runTest {
+        val network = InMemoryWatchNetwork(backgroundScope)
+        val host = host(network)
+        host.command(Command.Open(watchItem))
+        val guest = guest(network.join("guest"))
+        runCurrent()
+        val next = watchItem.copy(itemId = "next")
+        host.command(Command.AddToQueue(next))
+        runCurrent()
+        assertEquals(listOf("movie", "next"), host.state.value.queue.map { it.item.itemId })
+        assertEquals(host.state.value, guest.state.value)
+
+        guest.probe(1L, LoadFailure.NOT_FOUND)
+        host.probe(1L, null)
+        runCurrent()
+        val probed = host.state.value.queue.first { it.id == 1L }
+        assertEquals(LoadFailure.NOT_FOUND, probed.availability["guest"])
+        assertTrue(probed.availability.containsKey("host"))
+        assertEquals(host.state.value, guest.state.value)
+
+        guest.command(Command.SuggestToQueue(watchItem.copy(itemId = "suggested")))
+        runCurrent()
+        val suggestion = host.state.value.suggestions.single()
+        assertEquals("guest", suggestion.suggestedBy)
+        val queueBefore = host.state.value.queue
+        host.command(Command.ResolveSuggestion(suggestion.id, accept = true))
+        host.command(Command.SetRepeat(SessionRepeat.QUEUE))
+        host.command(Command.SetAutoplay(false))
+        runCurrent()
+        val updated = host.state.value
+        assertTrue(updated.queue.any { it.id == suggestion.id && it.item.itemId == "suggested" && it.addedBy == "guest" })
+        assertEquals(queueBefore.size + 1, updated.queue.size)
+        assertEquals(SessionRepeat.QUEUE, updated.repeat)
+        assertFalse(updated.autoplay)
+        assertEquals(updated, guest.state.value)
+    }
+
+    @Test
     fun endedHostDoesNotApplyLocalCommands() = runTest {
         val network = InMemoryWatchNetwork(backgroundScope)
         val host = host(network)

@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -262,31 +263,47 @@ class WatchPlaybackTest {
         assertEquals(1, f.engine.loaded.size)
     }
 
-    @Test fun hostPreviousProposesThePreviousQueuedItem() = runTest {
+    @Test fun hostPreviousProposesThePreviousSharedQueueEntry() = runTest {
         val f = fixture(host = true)
         val previous = track.copy(itemId = "previous")
-        f.library.queueRepository.enqueue(previous)
-        f.library.queueRepository.enqueue(track)
-        f.library.queueRepository.advanceQueue()
-        f.library.queueRepository.advanceQueue()
         follow(f)
+        f.session.state.update {
+            it?.copy(
+                queue = listOf(SessionQueueEntry(1, previous.toWire(), "host"), SessionQueueEntry(2, track.toWire(), "host")),
+                currentQueueId = 2,
+                nextQueueId = 3,
+            )
+        }
+        runCurrent()
 
         f.controller.previous()
+        runCurrent()
 
-        assertEquals(listOf<Command>(Command.Open(previous.toWire(), 0)), f.session.commands)
+        assertEquals(listOf<Command>(Command.PlayEntry(1, autoplay = true)), f.session.commands)
         assertEquals(1, f.engine.loaded.size)
         assertTrue(f.engine.seeks.isEmpty())
     }
 
-    @Test fun hostEndOfItemProposesTheNextQueuedVideo() = runTest {
+    @Test fun hostEndOfItemProposesTheNextSharedQueueEntryWithoutTouchingThePersonalQueue() = runTest {
         val f = fixture(host = true)
         val next = track.copy(itemId = "video", type = ContentType.VIDEO)
         f.library.queueRepository.enqueue(next)
         follow(f, playing = true)
+        f.session.state.update {
+            it?.copy(
+                queue = listOf(SessionQueueEntry(1, track.toWire(), "host"), SessionQueueEntry(2, next.toWire(), "host")),
+                currentQueueId = 1,
+                nextQueueId = 3,
+                autoplay = true,
+            )
+        }
+        val personalBefore = f.library.queueRepository.queue().first()
+        runCurrent()
         f.engine.finish()
         runCurrent()
 
-        assertEquals(listOf<Command>(Command.Open(next.toWire(), 0)), f.session.commands)
+        assertEquals(listOf<Command>(Command.PlayEntry(2, autoplay = true)), f.session.commands)
+        assertEquals(personalBefore, f.library.queueRepository.queue().first())
         assertEquals(1, f.engine.loaded.size)
     }
 
@@ -296,7 +313,6 @@ class WatchPlaybackTest {
         f.controller.setLoop(true)
         assertTrue(f.controller.loop.value)
         val next = track.copy(itemId = "next")
-        f.library.queueRepository.enqueue(next)
         f.active.value = f.session
         follow(f)
         assertFalse(f.controller.loop.value)
@@ -312,9 +328,18 @@ class WatchPlaybackTest {
         assertTrue(f.engine.seeks.isEmpty())
 
         follow(f, playing = true)
+        f.session.state.update {
+            it?.copy(
+                queue = listOf(SessionQueueEntry(1, track.toWire(), "host"), SessionQueueEntry(2, next.toWire(), "host")),
+                currentQueueId = 1,
+                nextQueueId = 3,
+                autoplay = true,
+            )
+        }
+        runCurrent()
         f.engine.finish()
         runCurrent()
-        assertEquals(listOf<Command>(Command.Open(next.toWire(), 0)), f.session.commands)
+        assertEquals(listOf<Command>(Command.PlayEntry(2, autoplay = true)), f.session.commands)
         assertEquals(1, f.engine.loaded.size)
         assertTrue(f.engine.seeks.isEmpty())
     }

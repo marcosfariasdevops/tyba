@@ -205,6 +205,9 @@ class SessionStateTest {
                 atMillis = 300,
                 reader = page,
                 participants = previous.participants.map { it.copy(readiness = Readiness.Loading) },
+                queue = previous.queue + SessionQueueEntry(id = 1, item = item, addedBy = host.id),
+                currentQueueId = 1,
+                nextQueueId = 2,
             ),
             next,
         )
@@ -531,6 +534,112 @@ class SessionStateTest {
         assertEquals(live.revision + 1, limited.revision)
         assertEquals(limited, limited.withLiveReach(guest.id, false))
         assertFalse(limited.withLiveReach(guest.id, true).participants.first { it.id == guest.id }.liveLimited)
+    }
+
+    @Test
+    fun sharedQueueAddsDirectlyWithPermissionAndResolvesSuggestions() {
+        val ready = opened.copy(participants = listOf(host, guest.copy(readiness = Readiness.Ready)))
+        val next = watchItem.copy(itemId = "next")
+        val suggestedItem = watchItem.copy(itemId = "suggested")
+        assertEquals(Outcome.Rejected(RejectReason.PERMISSION_DENIED), ready.apply(guest.id, Command.AddToQueue(next), 300))
+        val hostAdded = applied(ready, Command.AddToQueue(next))
+        assertEquals(listOf(next), hostAdded.queue.map { it.item })
+        assertEquals(listOf(host.id), hostAdded.queue.map { it.addedBy })
+        assertEquals(2L, hostAdded.nextQueueId)
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), hostAdded.apply(host.id, Command.AddToQueue(next), 300))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), hostAdded.apply(host.id, Command.AddToQueue(watchItem.copy(type = ContentType.PODCAST)), 300))
+
+        val suggested = assertIs<Outcome.Applied>(ready.apply(guest.id, Command.SuggestToQueue(suggestedItem), 300)).state
+        assertEquals(listOf(suggestedItem), suggested.suggestions.map { it.item })
+        assertEquals(listOf(guest.id), suggested.suggestions.map { it.suggestedBy })
+        assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), suggested.apply(guest.id, Command.ResolveSuggestion(1, accept = true), 300))
+        val accepted = applied(suggested, Command.ResolveSuggestion(1, accept = true))
+        assertEquals(emptyList(), accepted.suggestions)
+        assertEquals(listOf(SessionQueueEntry(1, suggestedItem, guest.id)), accepted.queue)
+        val rejected = applied(suggested, Command.ResolveSuggestion(1, accept = false))
+        assertEquals(emptyList(), rejected.suggestions)
+        assertEquals(emptyList(), rejected.queue)
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), accepted.apply(host.id, Command.ResolveSuggestion(1, accept = true), 300))
+
+        val granted = applied(ready, Command.SetGuestPermissions(guest.id, GuestPermissions(addToQueue = true)))
+        val guestAdded = assertIs<Outcome.Applied>(granted.apply(guest.id, Command.AddToQueue(next), 300)).state
+        assertEquals(listOf(guest.id), guestAdded.queue.map { it.addedBy })
+    }
+
+    @Test
+    fun hostReordersRemovesAndSetsRepeatAndAutoplay() {
+        val item = watchItem
+        val queue = listOf(
+            SessionQueueEntry(1, item.copy(itemId = "one"), host.id),
+            SessionQueueEntry(2, item.copy(itemId = "two"), host.id),
+            SessionQueueEntry(3, item.copy(itemId = "three"), host.id),
+        )
+        val base = opened.copy(queue = queue, currentQueueId = 2, nextQueueId = 4, participants = listOf(host, guest))
+        val reordered = applied(base, Command.SetQueueOrder(listOf(3, 1, 2)))
+        assertEquals(listOf(3L, 1L, 2L), reordered.queue.map { it.id })
+        assertEquals(2L, reordered.currentQueueId)
+        assertEquals(listOf(1L, 3L, 2L), queue.movedQueueOrder(3, -1))
+        assertEquals(listOf(2L, 1L, 3L), queue.movedQueueOrder(1, 1))
+        assertNull(queue.movedQueueOrder(3, 1))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), base.apply(host.id, Command.SetQueueOrder(listOf(1, 2)), 300))
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), base.apply(host.id, Command.SetQueueOrder(listOf(1, 2, 2)), 300))
+        assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), base.apply(guest.id, Command.SetQueueOrder(listOf(2, 1, 3)), 300))
+
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), base.apply(host.id, Command.RemoveQueueEntry(2), 300))
+        val removed = applied(base, Command.RemoveQueueEntry(1))
+        assertEquals(listOf(2L, 3L), removed.queue.map { it.id })
+        assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), base.apply(guest.id, Command.RemoveQueueEntry(1), 300))
+
+        val repeated = applied(base, Command.SetRepeat(SessionRepeat.QUEUE))
+        assertEquals(SessionRepeat.QUEUE, repeated.repeat)
+        assertFalse(applied(base, Command.SetAutoplay(false)).autoplay)
+        assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), base.apply(guest.id, Command.SetRepeat(SessionRepeat.ITEM), 300))
+        assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), base.apply(guest.id, Command.SetAutoplay(false), 300))
+    }
+
+    @Test
+    fun playingAQueueEntryOpensMixedMediaAndAutoplayWaitsForReadiness() {
+        val comic = watchItem.copy(itemId = "comic", type = ContentType.COMIC)
+        val book = watchItem.copy(itemId = "book", type = ContentType.BOOK)
+        val queue = listOf(SessionQueueEntry(1, comic, host.id), SessionQueueEntry(2, book, host.id))
+        val base = opened.copy(queue = queue, currentQueueId = 1, nextQueueId = 3, participants = listOf(host, guest.copy(readiness = Readiness.Ready)))
+        val played = applied(base, Command.PlayEntry(2, autoplay = true))
+        assertEquals(book, played.item)
+        assertEquals(2L, played.currentQueueId)
+        assertTrue(played.playing)
+        assertTrue(played.stalled)
+        assertNull(played.reader)
+        assertEquals(0L, played.positionMillis)
+        assertEquals(Readiness.Loading, played.participants.first { it.id == guest.id }.readiness)
+        assertFalse(applied(base, Command.PlayEntry(2, autoplay = false)).playing)
+        assertEquals(Outcome.Rejected(RejectReason.INVALID), base.apply(host.id, Command.PlayEntry(9), 300))
+        assertEquals(Outcome.Rejected(RejectReason.PERMISSION_DENIED), base.apply(guest.id, Command.PlayEntry(2), 300))
+        val canChange = applied(base, Command.SetGuestPermissions(guest.id, GuestPermissions(changeItem = true)))
+        assertEquals(book, assertIs<Outcome.Applied>(canChange.apply(guest.id, Command.PlayEntry(2), 300)).state.item)
+        val auto = assertIs<Outcome.Applied>(base.apply(host.id, Command.Open(book, autoplay = true), 300)).state
+        assertEquals(listOf(1L, 2L), auto.queue.map { it.id })
+        assertEquals(2L, auto.currentQueueId)
+        assertTrue(auto.playing)
+        assertTrue(auto.stalled)
+    }
+
+    @Test
+    fun probeAvailabilityBelongsToQueueEntriesAndSuggestions() {
+        val state = opened.copy(
+            queue = listOf(SessionQueueEntry(1, watchItem, host.id)),
+            suggestions = listOf(QueueSuggestion(2, watchItem.copy(itemId = "next"), guest.id)),
+        )
+        val failed = state.withAvailability(guest.id, 1, LoadFailure.NOT_FOUND)
+        assertEquals(LoadFailure.NOT_FOUND, failed.queue.single().availability[guest.id])
+        assertEquals(state.revision + 1, failed.revision)
+        assertEquals(failed, failed.withAvailability(guest.id, 1, LoadFailure.NOT_FOUND))
+        val loadable = failed.withAvailability(guest.id, 1, null)
+        assertTrue(loadable.queue.single().availability.containsKey(guest.id))
+        assertNull(loadable.queue.single().availability[guest.id])
+        val suggested = loadable.withAvailability(host.id, 2, null)
+        assertEquals(mapOf(host.id to null), suggested.suggestions.single().availability)
+        assertEquals(suggested, suggested.withAvailability("unknown", 1, LoadFailure.OTHER))
+        assertEquals(suggested, suggested.withAvailability(host.id, 99, LoadFailure.OTHER))
     }
 
     private fun applied(state: SessionState, command: Command): SessionState = assertIs<Outcome.Applied>(state.apply(host.id, command, 300)).state
