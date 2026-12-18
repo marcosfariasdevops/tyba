@@ -21,6 +21,14 @@ public data class FeedFilter(
     val frequencies: Set<UploadFrequency> = emptySet(),
     /** Only these subscriptions' items, with every other pick (and the group's members) still applying; empty keeps every subscription. */
     val subscriptions: Set<SubKey> = emptySet(),
+    /** Groups whose channels' items are left out; an exclusion wins over an included group. */
+    val excludedGroups: Set<Long> = emptySet(),
+    /** Content types to leave out; an exclusion wins over an included type. */
+    val excludedTypes: Set<ContentType> = emptySet(),
+    /** Source categories (API 1.6.0) to leave out, matched like the included categories by the CategoryMode. */
+    val excludedCategories: Set<String> = emptySet(),
+    /** Upload frequencies to leave out, by the channel's stored gap ([uploadFrequency]); an exclusion wins over an included frequency. */
+    val excludedFrequencies: Set<UploadFrequency> = emptySet(),
 )
 
 public fun Group.includes(source: String, member: Boolean): Boolean = (allChannels || member) && (sources.isEmpty() || source in sources)
