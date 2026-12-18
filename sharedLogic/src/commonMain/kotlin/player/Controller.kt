@@ -315,10 +315,10 @@ public class PlayerController internal constructor(
         if (control === watchControl) guarded { control.command(command) }
     }
 
-    private fun proposeOpen(control: SessionControl, item: PlayItem, startMillis: Long = 0, reader: ReaderPosition? = null): Job? {
+    private fun proposeOpen(control: SessionControl, item: PlayItem, startMillis: Long = 0, reader: ReaderPosition? = null, autoplay: Boolean = true): Job? {
         val state = control.state.value ?: return null
         if (!state.canChangeItem(control.selfId) || sameItem(item, state.item)) return null
-        return sendWatch(control, Command.Open(item.toWire(), startMillis.coerceAtLeast(0), reader))
+        return sendWatch(control, Command.Open(item.toWire(), startMillis.coerceAtLeast(0), reader, autoplay = autoplay))
     }
 
     /** Saves the place; [force] is false only for a save while playing, so an audiobook's source hears of it at [ProgressPush]'s pace. */
@@ -366,12 +366,12 @@ public class PlayerController internal constructor(
         if (control != null) {
             val start = (startMillis ?: 0).coerceAtLeast(0)
             when (Opening.of(item)) {
-                Opening.Read -> return proposeOpen(control, item, reader = ReaderPosition(start.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), 0))
+                Opening.Read -> return proposeOpen(control, item, reader = ReaderPosition(start.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), 0), autoplay = autoplay)
 
                 // why: library bookmarks hold an absolute text offset, while ReaderPosition is relative to a document chapter
-                Opening.ReadBook -> return proposeOpen(control, item, start)
+                Opening.ReadBook -> return proposeOpen(control, item, start, autoplay = autoplay)
 
-                Opening.Play -> return if (item.type.isWatchPlayback) proposeOpen(control, item, start) else null
+                Opening.Play -> return if (item.type.isWatchPlayback) proposeOpen(control, item, start, autoplay = autoplay) else null
 
                 is Opening.SeriesPage, Opening.Unavailable -> Unit
             }

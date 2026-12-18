@@ -405,7 +405,7 @@ private fun SessionState.applyControl(sender: String, command: Command, now: Lon
         Command.Pause -> {
             if (sender != hostId && pauseMakesGuestNotReady) {
                 val participant = participants.firstOrNull { it.id == sender } ?: return null
-                if (participant.readiness == Readiness.Paused && !playing) return this
+                if (participant.readiness == Readiness.Paused) return this
                 val marked = copy(
                     participants = participants.map { if (it.id == sender) it.copy(readiness = Readiness.Paused) else it },
                     bypassed = bypassed - sender,

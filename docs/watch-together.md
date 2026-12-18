@@ -30,7 +30,7 @@ sequenceDiagram
     participant S as Guest (SessionGuest)
     participant C as Creator (SessionHost)
     participant A as Every device
-    S->>C: Command Play, Pause, Seek, SeekLive or Speed in an s-command frame (SessionMessage.Propose)
+    S->>C: Command Play, Pause, Seek, SeekLive, Speed, Open, Page, AddToQueue, SuggestToQueue or PlayEntry in an s-command frame (SessionMessage.Propose)
     Note over C: The host applies its own live SetLive locally; a guest cannot send it
     C->>C: SessionState.apply checks the sender GuestPermissions and orders the command
     alt rejected

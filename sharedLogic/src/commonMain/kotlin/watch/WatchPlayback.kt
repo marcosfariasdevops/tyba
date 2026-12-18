@@ -133,8 +133,12 @@ internal class WatchPlayback(
             val playing = state.isPlayingAt(now)
             if (state.live) {
                 val target = liveTarget(es, state, now)
-                reportLiveReach(target?.reachable ?: false)
-                if (target != null && (es.started || es.prepared)) correctPosition(es, target.positionMillis, 1.0, playing)
+                if (target == null) {
+                    liveReach = null
+                } else {
+                    reportLiveReach(target.reachable)
+                    if (es.started || es.prepared) correctPosition(es, target.positionMillis, 1.0, playing)
+                }
             } else {
                 liveReach = null
                 if (es.started || es.prepared) {
