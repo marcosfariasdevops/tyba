@@ -19,9 +19,12 @@ internal fun SubKey.feedKey(): String = "$source${Char(31)}$creatorId"
 internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
     "(:noGroup OR ((:allChannels OR (f.source IN (:memberSources) AND f.creatorId IN (:memberCreators) AND (f.source || char(31) || f.creatorId) IN (:members))) " +
     "AND (:anyGroupSource OR f.source IN (:groupSources)) AND (:anyGroupType OR f.type IN (:groupTypes)))) " +
-    "AND (:anyType OR f.type IN (:types)) AND (:anySource OR f.source IN (:sources)) " +
+    "AND (:anyExcludedGroup OR (f.source || char(31) || f.creatorId) NOT IN (:excludedGroupMembers)) " +
+    "AND (:anyType OR f.type IN (:types)) AND (:anyExcludedType OR f.type NOT IN (:excludedTypes)) " +
+    "AND (:anySource OR f.source IN (:sources)) " +
     "AND (:showShorts OR f.short = 0) AND (:showLives OR f.type != 'LIVE') AND (:showMembersOnly OR f.membersOnly = 0) " +
     "AND (:anyFrequency OR (SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId) IN (:frequencies)) " +
+    "AND (:anyExcludedFrequency OR COALESCE((SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId), '') NOT IN (:excludedFrequencies)) " +
     "AND (:showWatched OR NOT EXISTS (SELECT 1 FROM history h WHERE h.source = f.source AND h.itemId = f.itemId AND h.finished = 1)) " +
     "AND (:anyText OR f.title LIKE :text ESCAPE '\\' OR f.creatorName LIKE :text ESCAPE '\\') " +
     // why: one copy per matched video or entry (ADR 0006 and docs/library.md): a copy steps aside when any media link's shown copy exists and is on a source the filters keep
@@ -58,8 +61,12 @@ public interface FeedDao {
         groupSources: List<String>,
         anyGroupType: Boolean,
         groupTypes: List<String>,
+        anyExcludedGroup: Boolean,
+        excludedGroupMembers: List<String>,
         anyType: Boolean,
         types: List<String>,
+        anyExcludedType: Boolean,
+        excludedTypes: List<String>,
         anySource: Boolean,
         sources: List<String>,
         showShorts: Boolean,
@@ -68,13 +75,18 @@ public interface FeedDao {
         showWatched: Boolean,
         anyFrequency: Boolean,
         frequencies: List<String>,
+        anyExcludedFrequency: Boolean,
+        excludedFrequencies: List<String>,
         anyText: Boolean,
         text: String,
         limit: Int,
     ): Flow<List<FeedItem>>
 
-    /** Like [observeFiltered], keeping only items whose subscription's category is one of [categories]. */
-    @Query(FEED_WHERE + " AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:categories))" + NEWEST_FIRST)
+    /** Like [observeFiltered], keeping items whose subscription's category is one of [categories] and dropping ones in [excludedCategories]. */
+    @Query(
+        FEED_WHERE + " AND (:anyCategory OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:categories)))" +
+            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:excludedCategories)))" + NEWEST_FIRST,
+    )
     public fun observeFilteredByChannelCategory(
         noGroup: Boolean,
         allChannels: Boolean,
@@ -85,8 +97,12 @@ public interface FeedDao {
         groupSources: List<String>,
         anyGroupType: Boolean,
         groupTypes: List<String>,
+        anyExcludedGroup: Boolean,
+        excludedGroupMembers: List<String>,
         anyType: Boolean,
         types: List<String>,
+        anyExcludedType: Boolean,
+        excludedTypes: List<String>,
         anySource: Boolean,
         sources: List<String>,
         showShorts: Boolean,
@@ -95,14 +111,22 @@ public interface FeedDao {
         showWatched: Boolean,
         anyFrequency: Boolean,
         frequencies: List<String>,
+        anyExcludedFrequency: Boolean,
+        excludedFrequencies: List<String>,
         anyText: Boolean,
         text: String,
+        anyCategory: Boolean,
         categories: List<String>,
+        anyExcludedCategory: Boolean,
+        excludedCategories: List<String>,
         limit: Int,
     ): Flow<List<FeedItem>>
 
-    /** Like [observeFiltered], keeping only items whose own category is one of [categories]. */
-    @Query(FEED_WHERE + " AND EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:categories))" + NEWEST_FIRST)
+    /** Like [observeFiltered], keeping items whose own category is one of [categories] and dropping ones in [excludedCategories]. */
+    @Query(
+        FEED_WHERE + " AND (:anyCategory OR EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:categories)))" +
+            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:excludedCategories)))" + NEWEST_FIRST,
+    )
     public fun observeFilteredByItemCategory(
         noGroup: Boolean,
         allChannels: Boolean,
@@ -113,8 +137,12 @@ public interface FeedDao {
         groupSources: List<String>,
         anyGroupType: Boolean,
         groupTypes: List<String>,
+        anyExcludedGroup: Boolean,
+        excludedGroupMembers: List<String>,
         anyType: Boolean,
         types: List<String>,
+        anyExcludedType: Boolean,
+        excludedTypes: List<String>,
         anySource: Boolean,
         sources: List<String>,
         showShorts: Boolean,
@@ -123,9 +151,14 @@ public interface FeedDao {
         showWatched: Boolean,
         anyFrequency: Boolean,
         frequencies: List<String>,
+        anyExcludedFrequency: Boolean,
+        excludedFrequencies: List<String>,
         anyText: Boolean,
         text: String,
+        anyCategory: Boolean,
         categories: List<String>,
+        anyExcludedCategory: Boolean,
+        excludedCategories: List<String>,
         limit: Int,
     ): Flow<List<FeedItem>>
 

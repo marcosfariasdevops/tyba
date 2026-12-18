@@ -152,6 +152,43 @@ class FeedViewModelTest : UiTest() {
         assertEquals(picks, viewModel(handle.restored()).uiState.value.selection)
     }
 
+    @Test fun exclusionsNarrowTheListAreRestoredAndClearWithTheOtherFilters() = runTest {
+        seed(item("a", "A video", 1), item("b", "A podcast", 2, ContentType.PODCAST))
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        val picks = FeedFilter(excludedTypes = setOf(ContentType.PODCAST))
+        vm.select(picks)
+        assertEquals(listOf("A video"), vm.uiState.first { it.items?.size == 1 }.items.orEmpty().map { it.title })
+        assertTrue(vm.uiState.first { it.items?.size == 1 }.narrowed)
+        assertEquals(picks, viewModel(handle.restored()).uiState.value.selection)
+        val old = viewModel(SavedStateHandle(mapOf("types" to arrayListOf("VIDEO"))))
+        assertEquals(FeedFilter(types = setOf(ContentType.VIDEO)), old.uiState.value.selection)
+        vm.clearFilters()
+        val reset = vm.uiState.first { it.selection == FeedFilter() && it.items?.size == 2 }
+        assertEquals(2, reset.items?.size)
+    }
+
+    @Test fun hiddenTypeAndUnofferedFrequencyExclusionsStaySavedWithoutNarrowing() = runTest {
+        db.subscriptions().upsert(Subscription("rss", "c1", "Alpha", uploadGapMillis = HOUR, family = "VIDEO"))
+        db.subscriptions().upsert(Subscription("rss", "c2", "Beta", uploadGapMillis = 7 * DAY, family = "PODCAST"))
+        db.feed().upsertAll(
+            listOf(
+                FeedItem("rss", "v", "c1", "Alpha", ContentType.VIDEO, "A video", "uv", publishedAtMillis = 2, fetchedAtMillis = 2),
+                FeedItem("rss", "p", "c2", "Beta", ContentType.PODCAST, "A podcast", "up", publishedAtMillis = 1, fetchedAtMillis = 1),
+            ),
+        )
+        graph.prefs.set(FeedKindPref, FeedKind.VIDEOS)
+        val handle = SavedStateHandle(mapOf("excludedTypes" to arrayListOf("PODCAST"), "excludedFrequencies" to arrayListOf("MONTHLY")))
+        val vm = viewModel(handle)
+        vm.uiState.first { FeedKind.VIDEOS in it.kinds }
+        val videos = vm.uiState.first { it.kind == FeedKind.VIDEOS && it.items?.singleOrNull()?.title == "A video" }
+        assertFalse(videos.narrowed)
+        assertEquals(setOf(ContentType.PODCAST), videos.selection.excludedTypes)
+        assertEquals(setOf(UploadFrequency.MONTHLY), videos.selection.excludedFrequencies)
+        assertTrue(videos.listFilter.excludedTypes.isEmpty())
+        assertTrue(videos.listFilter.excludedFrequencies.isEmpty())
+    }
+
     @Test fun videosStoresTheKindAndShowsVideoAndLiveWhileKeepingTheSavedTypes() = runTest {
         seed(item("a", "A video", 1), item("b", "A live", 2, ContentType.LIVE), item("c", "A podcast", 3, ContentType.PODCAST))
         val handle = SavedStateHandle(mapOf("types" to arrayListOf("PODCAST")))

@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -15,11 +18,13 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -179,5 +184,65 @@ class ChipChannelsDialogTest : UiTest() {
         onNodeWithText("Lofi beats").performClick()
         waitUntil { stack.channels.isNotEmpty() }
         assertEquals("rss", stack.channels.single().source)
+    }
+
+    @Test fun theTagMenuActionExcludesAndThenIncludesTheTag() = runComposeUiTest(1000, 800) {
+        val db = testDatabase()
+        val graph = testGraph(db)
+        val group = runBlocking {
+            db.subscriptions().insertIgnore(listOf(lofi, alpha))
+            val id = graph.groups.create("Lofi", members = listOf(lofi.key))
+            graph.groups.grouped().first().groups.first { it.id == id }
+        }
+        val grouped = runBlocking { graph.groups.grouped().first() }
+        var excluded by mutableStateOf(false)
+        var changes = 0
+        var dismissed = 0
+        setContent {
+            TestHost(graph, shell = testShell(expanded = true)) {
+                ChipChannelsDialog(grouped, emptyMap(), ChipInspect.UserGroup(group), onDismiss = { dismissed++ }, onManage = {}, excluded = excluded, onSetExcluded = {
+                    excluded = it
+                    changes++
+                })
+            }
+        }
+        waitUntil { onAllNodesWithText("Exclude from Feed").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Exclude from Feed").performClick()
+        assertEquals(true, excluded)
+        assertEquals(1, changes)
+        assertEquals(1, dismissed)
+        waitUntil { onAllNodesWithText("Include").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Include").performClick()
+        assertEquals(false, excluded)
+        assertEquals(2, changes)
+    }
+
+    @Test fun typeAndFrequencyMenusListTheirChannelsWithoutGroupManagement() = runComposeUiTest(1000, 800) {
+        val db = testDatabase()
+        val graph = testGraph(db)
+        val grouped = runBlocking {
+            db.subscriptions().insertIgnore(listOf(lofi, alpha))
+            graph.groups.grouped().first()
+        }
+        var target by mutableStateOf<ChipInspect>(ChipInspect.Type(ContentType.VIDEO))
+        setContent {
+            TestHost(graph, shell = testShell(expanded = true)) {
+                ChipChannelsDialog(
+                    grouped,
+                    emptyMap(),
+                    target,
+                    onDismiss = {},
+                    onManage = {},
+                    typesOf = mapOf(lofi.key to setOf(ContentType.VIDEO), alpha.key to setOf(ContentType.PODCAST)),
+                    frequenciesOf = mapOf(lofi.key to UploadFrequency.DAILY, alpha.key to UploadFrequency.WEEKLY),
+                )
+            }
+        }
+        waitUntil { onAllNodesWithText("Lofi beats").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Alpha").assertDoesNotExist()
+        onNodeWithText(s(CoreRes.string.groups_edit)).assertDoesNotExist()
+        target = ChipInspect.Frequency(UploadFrequency.WEEKLY)
+        waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Lofi beats").assertDoesNotExist()
     }
 }

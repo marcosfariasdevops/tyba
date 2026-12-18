@@ -37,15 +37,23 @@ internal class FeedReads(
     /** The rows [FeedRepository.items] reads, before the content gate drops any. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun beforeGate(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> {
-        val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
-        val scope = group.distinctUntilChanged().flatMapLatest { g ->
-            if (g != null && !g.allChannels) {
-                groupRepository.grouped().map { s -> GroupScope(g, s.membersOf(g.id).map { it.key.feedKey() }) }
+        val scope = db.groups().observe().map { gs ->
+            val g = filter.groupId?.let { id -> gs.firstOrNull { it.id == id } }
+            g to filter.excludedGroups.mapNotNull { id -> gs.firstOrNull { it.id == id } }
+        }.distinctUntilChanged().flatMapLatest { (g, excluded) ->
+            if ((g != null && !g.allChannels) || excluded.isNotEmpty()) {
+                groupRepository.grouped().map { s ->
+                    GroupScope(
+                        g,
+                        if (g != null && !g.allChannels) s.membersOf(g.id).map { it.key.feedKey() } else emptyList(),
+                        excluded.flatMap { eg -> s.membersOf(eg.id).map { it.key.feedKey() } }.distinct(),
+                    )
+                }
             } else {
-                flowOf(GroupScope(g, emptyList()))
+                flowOf(GroupScope(g, emptyList(), emptyList()))
             }
         }
-        val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else groupRepository.categoryMode()
+        val mode = if (filter.categories.isEmpty() && filter.excludedCategories.isEmpty()) flowOf(CategoryMode.OFF) else groupRepository.categoryMode()
         return combine(scope, mode, channelRepository.distractions(), prefs.pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
             .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> query(filter, text, g, m, d, w, n) } else query(filter, text, g, m, d, w, limit) }
     }
@@ -56,26 +64,26 @@ internal class FeedReads(
     private fun rows(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, text, scope, d, hideWatched)) {
         val dao = db.feed()
         when {
-            categories.isEmpty() -> dao.observeFiltered(
-                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-                types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, limit,
+            categories.isEmpty() && excludedCategories.isEmpty() -> dao.observeFiltered(
+                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, limit,
             )
 
             mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
-                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-                types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
+                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
             )
 
             else -> dao.observeFilteredByItemCategory(
-                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
-                types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
+                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
             )
         }
     }
 }
 
 /** The selected group and, unless it holds all channels, the [feedKey]s of the subscriptions it holds (docs/library.md). */
-private data class GroupScope(val group: Group?, val members: List<String>)
+private data class GroupScope(val group: Group?, val members: List<String>, val excludedMembers: List<String>)
 
 /** The most rows read from SQL, as a multiple of the page, to fill a page that hidden words thin out (docs/library.md). */
 private const val OVERFETCH_MAX: Int = 32
@@ -116,14 +124,18 @@ private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: D
     val memberCreators = members.map { it.substringAfter(Char(31)) }.distinct()
     val groupSources = group?.sources.orEmpty().toList()
     val groupTypes = group?.types.orEmpty().map { it.name }
+    val excludedGroupMembers = scope.excludedMembers
     val types = filter.types.map { it.name }
+    val excludedTypes = filter.excludedTypes.map { it.name }
     val sources = filter.sources.toList()
     val showShorts = !d.hideShorts
     val showLives = !d.hideLives
     val showMembersOnly = !d.hideMembersOnly
     val showWatched = !hideWatched
     val frequencies = filter.frequencies.map { it.name }
+    val excludedFrequencies = filter.excludedFrequencies.map { it.name }
     val categories = filter.categories.toList()
+    val excludedCategories = filter.excludedCategories.toList()
     val anyText = text.isBlank()
     val textPattern = "%" + text.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 }
