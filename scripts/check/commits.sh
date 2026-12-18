@@ -12,11 +12,9 @@ for sha in $(git rev-list --no-merges "$1"); do
     continue
   fi
   body=$(git log -1 --format=%B "$sha")
-  if printf '%s\n' "$body" | grep -Eiq '^Co-Authored-By:'; then
-    if ! printf '%s\n' "$body" | grep -Eiq '^Co-Authored-By: [^<>]+ <[^ <>@]+@[^ <>@]+\.[^ <>@]+>$'; then
-      echo "$(git log -1 --format='%h %s' "$sha") has a malformed Co-Authored-By trailer"
-      bad=1
-    fi
+  if printf '%s\n' "$body" | grep -Ei '^Co-Authored-By:' | grep -Eivq '^Co-Authored-By: [^[:space:]<>][^<>]* <[^ <>@]+@[^ <>@]+\.[^ <>@]+>$'; then
+    echo "$(git log -1 --format='%h %s' "$sha") has a malformed Co-Authored-By trailer"
+    bad=1
   fi
   case $header in 'Revert "'*) continue ;; esac
   if ! printf '%s\n' "$body" | grep -Eq '(^|[^[:alnum:]])#[0-9]+([^[:alnum:]_]|$)'; then

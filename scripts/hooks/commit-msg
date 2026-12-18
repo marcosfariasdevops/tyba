@@ -9,11 +9,9 @@ printf '%s\n' "$header" | sh "$root/scripts/check/commit-header.sh"
 case $header in
     'Merge '* | 'fixup! '* | 'squash! '* | 'amend! '*) ;;
     *)
-        if printf '%s\n' "$body" | grep -Eiq '^Co-Authored-By:'; then
-            if ! printf '%s\n' "$body" | grep -Eiq '^Co-Authored-By: [^<>]+ <[^ <>@]+@[^ <>@]+\.[^ <>@]+>$'; then
-                echo "commit message has a malformed Co-Authored-By trailer; use: Co-Authored-By: <Model> <noreply@vendor.com>" >&2
-                exit 1
-            fi
+        if printf '%s\n' "$body" | grep -Ei '^Co-Authored-By:' | grep -Eivq '^Co-Authored-By: [^[:space:]<>][^<>]* <[^ <>@]+@[^ <>@]+\.[^ <>@]+>$'; then
+            echo "commit message has a malformed Co-Authored-By trailer; use: Co-Authored-By: <Model> <noreply@vendor.com>" >&2
+            exit 1
         fi
         ;;
 esac

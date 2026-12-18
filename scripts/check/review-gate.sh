@@ -36,9 +36,10 @@ need=$(printf '%s\n' "$out" | sed -n 's/^review=//p')
 agent=reviewer-$need
 [ "$need" != standard ] || agent=reviewer
 
-# why: only the PR author or repository maintainers/collaborators may satisfy the review gate; dismissed reviews are ignored
-verdict=$(printf '%s' "$json" | jq -r --arg head "$head" '.author.login as $me
-    | ([.reviews[]? | select(.state != "DISMISSED" and (.author.login == $me or .authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR"))] | last) // {}
+# why: only repository maintainers/collaborators may satisfy the review gate, so an external PR author cannot self-approve on a public repo; dismissed reviews are ignored
+short=$(printf '%.12s' "$head")
+verdict=$(printf '%s' "$json" | jq -r --arg head "$head" '
+    ([.reviews[]? | select(.state != "DISMISSED" and (.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR"))] | last) // {}
     | select((.commit.oid // "") == $head) | (.body // "") | split("\n")[0] // ""')
 
 case $verdict in
@@ -48,7 +49,7 @@ case $verdict in
             case $head in
                 "$named"*) ;;
                 *)
-                    echo "review-gate: #$pr verdict names commit $named, not head ${head%"${head#????????????}"}"
+                    echo "review-gate: #$pr verdict names commit $named, not head $short"
                     exit 1
                     ;;
             esac
@@ -59,7 +60,7 @@ case $verdict in
             echo "review-gate: #$pr approved at $reviewed, but needs $need (run $agent)"
             exit 1
         fi
-        echo "review-gate: #$pr approved at $reviewed for head ${head%"${head#????????????}"}"
+        echo "review-gate: #$pr approved at $reviewed for head $short"
         exit 0
         ;;
     "Verdict: request changes"*)

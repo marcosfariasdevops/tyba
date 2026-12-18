@@ -48,12 +48,37 @@ Refs #12
 co-authored-by: not-an-email"
 expect "malformed Co-Authored-By fails commits.sh" ! sh scripts/check/commits.sh base..HEAD
 
-# commit-msg hook: rejects malformed Co-Authored-By
+# commits.sh: second malformed Co-Authored-By after a valid one still fails
+setup_repo
+git commit -q --allow-empty -m "feat(ci): mixed trailers
+
+Refs #12
+
+Co-Authored-By: Valid Model <noreply@example.com>
+Co-Authored-By: broken-trailer"
+expect "mixed valid and malformed Co-Authored-By fails commits.sh" ! sh scripts/check/commits.sh base..HEAD
+
+# commits.sh: whitespace-only Co-Authored-By name fails
+setup_repo
+git commit -q --allow-empty -m "feat(ci): blank name
+
+Refs #12
+
+Co-Authored-By:    <noreply@example.com>"
+expect "whitespace-only Co-Authored-By name fails commits.sh" ! sh scripts/check/commits.sh base..HEAD
+
+# commit-msg hook: rejects malformed Co-Authored-By (single, mixed, and whitespace-only)
 setup_repo
 git checkout -q -b feat/42-demo
 msg="$tmp/msg-bad"
 printf 'feat(ci): bad trailer\n\nCo-Authored-By: missing-angle\n' > "$msg"
 expect "commit-msg rejects malformed Co-Authored-By" ! sh scripts/hooks/commit-msg "$msg"
+
+printf 'feat(ci): mixed trailers\n\nCo-Authored-By: Valid Model <noreply@example.com>\nCo-Authored-By: bad\n' > "$msg"
+expect "commit-msg rejects mixed valid and malformed Co-Authored-By" ! sh scripts/hooks/commit-msg "$msg"
+
+printf 'feat(ci): blank name\n\nCo-Authored-By:   <noreply@example.com>\n' > "$msg"
+expect "commit-msg rejects whitespace-only Co-Authored-By name" ! sh scripts/hooks/commit-msg "$msg"
 
 # commit-msg hook: accepts valid case-insensitive Co-Authored-By and inserts Refs #42 before trailers
 msg="$tmp/msg-ok"
