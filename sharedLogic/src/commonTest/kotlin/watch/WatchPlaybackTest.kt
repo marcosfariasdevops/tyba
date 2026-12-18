@@ -433,6 +433,17 @@ class WatchPlaybackTest {
         assertEquals(listOf(15_000L), f.engine.seeks)
     }
 
+    @Test fun aGuestWithALocalLiveEdgeFollowsAbsolutePositionWhenTheHostDidNotAnnounceLive() = runTest {
+        val f = fixture()
+        follow(f, playing = true)
+        f.engine.state.update { it.copy(live = true, durationMillis = 20_000, seekableStartMillis = 0, positionMillis = 10_000) }
+        f.session.state.update { it?.copy(playing = true, positionMillis = 12_000, atMillis = 0, live = false) }
+        runCurrent()
+
+        assertEquals(listOf(12_000L), f.engine.seeks)
+        assertTrue(f.session.liveReports.isEmpty())
+    }
+
     @Test fun liveSeekAndGoLiveSendDistanceCommands() = runTest {
         val f = fixture()
         follow(f, playing = true)
