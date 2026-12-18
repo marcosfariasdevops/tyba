@@ -247,7 +247,7 @@ class WatchPlaybackTest {
         f.controller.open(book, 250)
         runCurrent()
         assertEquals<List<Command>>(
-            listOf(Command.Open(comic.toWire(), reader = ReaderPosition(4, 0)), Command.Open(book.toWire(), positionMillis = 250)),
+            listOf(Command.Open(comic.toWire(), reader = ReaderPosition(4, 0), autoplay = true), Command.Open(book.toWire(), positionMillis = 250, autoplay = true)),
             f.session.commands,
         )
         assertEquals(1, f.engine.loaded.size)
@@ -342,6 +342,66 @@ class WatchPlaybackTest {
         assertEquals(listOf<Command>(Command.PlayEntry(2, autoplay = true)), f.session.commands)
         assertEquals(1, f.engine.loaded.size)
         assertTrue(f.engine.seeks.isEmpty())
+    }
+
+    @Test fun hostEndRepeatsItemWrapsQueueOrStopsWhenAutoplayIsOff() = runTest {
+        val first = track
+        val second = track.copy(itemId = "second")
+        suspend fun endWith(repeat: SessionRepeat, current: Long, autoplay: Boolean): List<Command> {
+            val f = fixture(host = true)
+            follow(f, playing = true)
+            f.session.state.update {
+                it?.copy(
+                    queue = listOf(SessionQueueEntry(1, first.toWire(), "host"), SessionQueueEntry(2, second.toWire(), "host")),
+                    currentQueueId = current,
+                    nextQueueId = 3,
+                    repeat = repeat,
+                    autoplay = autoplay,
+                )
+            }
+            runCurrent()
+            f.engine.finish()
+            runCurrent()
+            return f.session.commands.toList()
+        }
+        assertEquals(listOf<Command>(Command.PlayEntry(1, autoplay = true)), endWith(SessionRepeat.ITEM, current = 1, autoplay = false))
+        assertEquals(listOf<Command>(Command.PlayEntry(1, autoplay = true)), endWith(SessionRepeat.QUEUE, current = 2, autoplay = true))
+        assertTrue(endWith(SessionRepeat.OFF, current = 1, autoplay = false).isEmpty())
+    }
+
+    @Test fun hostNextAndPreviousWrapOnlyWithQueueRepeat() = runTest {
+        val first = track
+        val second = track.copy(itemId = "second")
+        suspend fun navigate(forward: Boolean, current: Long, repeat: SessionRepeat): List<Command> {
+            val f = fixture(host = true)
+            follow(f)
+            f.session.state.update {
+                it?.copy(
+                    queue = listOf(SessionQueueEntry(1, first.toWire(), "host"), SessionQueueEntry(2, second.toWire(), "host")),
+                    currentQueueId = current,
+                    nextQueueId = 3,
+                    repeat = repeat,
+                )
+            }
+            runCurrent()
+            if (forward) f.controller.next() else f.controller.previous()
+            runCurrent()
+            return f.session.commands.toList()
+        }
+        assertEquals(listOf<Command>(Command.PlayEntry(1, autoplay = true)), navigate(forward = true, current = 2, repeat = SessionRepeat.QUEUE))
+        assertEquals(listOf<Command>(Command.PlayEntry(2, autoplay = true)), navigate(forward = false, current = 1, repeat = SessionRepeat.QUEUE))
+        assertTrue(navigate(forward = true, current = 2, repeat = SessionRepeat.OFF).isEmpty())
+        assertTrue(navigate(forward = false, current = 1, repeat = SessionRepeat.OFF).isEmpty())
+    }
+
+    @Test fun aGuestWithUnknownLocalLiveEdgeDoesNotReportLimited() = runTest {
+        val f = fixture()
+        follow(f, playing = true)
+        f.engine.state.update { it.copy(live = true, durationMillis = null, positionMillis = 10_000) }
+        f.session.state.update { it?.copy(playing = true, live = true, atMillis = 0, liveEdgeDistanceMillis = 1_000) }
+        runCurrent()
+
+        assertTrue(f.session.liveReports.isEmpty())
     }
 
     @Test fun openingBeforeTheGuestClockSampleWaitsToApplyPlayState() = runTest {

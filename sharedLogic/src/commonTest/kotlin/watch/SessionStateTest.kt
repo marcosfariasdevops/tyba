@@ -369,6 +369,10 @@ class SessionStateTest {
         assertFalse(hostGoesOn.stalled)
         assertEquals(Readiness.Paused, hostGoesOn.participants.first { it.id == guest.id }.readiness)
         assertEquals(setOf(guest.id), hostGoesOn.bypassed)
+        val repeatedPause = assertIs<Outcome.Applied>(hostGoesOn.apply(guest.id, Command.Pause, 300)).state
+        assertEquals(hostGoesOn.copy(revision = hostGoesOn.revision + 1), repeatedPause)
+        assertEquals(setOf(guest.id), repeatedPause.bypassed)
+        assertEquals(hostGoesOn.countdownEndsAtMillis, repeatedPause.countdownEndsAtMillis)
 
         val resumed = assertIs<Outcome.Applied>(hostGoesOn.apply(guest.id, Command.Play, 3_400)).state
         assertEquals(Readiness.Ready, resumed.participants.first { it.id == guest.id }.readiness)

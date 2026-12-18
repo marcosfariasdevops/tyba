@@ -16,12 +16,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionQueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionRepeat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class WatchQueueSheetTest {
+class WatchQueueSheetTest : UiTest() {
     @Test
     fun theHostSeesAddingProbingSuggestionsAndSendsQueueControls() = runComposeUiTest(900, 1200) {
         val session = FakeSessionControl("host") { 1_000 }
