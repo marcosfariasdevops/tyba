@@ -63,7 +63,7 @@ fun WatchSessionChip(watch: WatchControls, modifier: Modifier = Modifier) {
             }
         }
     }
-    val countdown = end?.let { now?.let { at -> snapshot.countdownNumber(at) } }
+    val countdown = end?.let { (current.sessionNow() ?: now)?.let { at -> snapshot.countdownNumber(at) } }
     if (countdown != null) {
         Surface(
             modifier = modifier
