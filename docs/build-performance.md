@@ -8,8 +8,10 @@ What the build does with each recommendation of Gradle's [performance guide](htt
 
 | Scenarios | Change | Tasks |
 |---|---|---|
-| `ui_abi`, `ui_non_abi` | ABI or non-ABI edit in `feature-reader/src/\1/kotlin/\2/CropBorders.kt` | `:sharedUI:compileKotlinJvm` |
+| `ui_abi`, `ui_non_abi` | ABI or non-ABI edit in `feature-reader/src/commonMain/kotlin/reader/CropBorders.kt` | `:sharedUI:compileKotlinJvm` |
 | `ui_android_abi`, `ui_android_non_abi` | the same edits | `:sharedUI:compileAndroidMain` |
+| `core_abi`, `core_non_abi` | ABI or non-ABI edit in `ui-core/src/commonMain/kotlin/core/BrowsePlace.kt` | `:sharedUI:compileKotlinJvm` |
+| `shell_abi`, `shell_non_abi` | ABI or non-ABI edit in `sharedUI/src/commonMain/kotlin/browse/BrowseWhere.kt` | `:sharedUI:compileKotlinJvm` |
 | `logic_abi`, `logic_non_abi` | ABI or non-ABI edit in `sharedLogic/src/commonMain/kotlin/history/WatchStatsReport.kt` | `:sharedLogic:compileKotlinJvm`, `:desktopApp:compileKotlin` |
 | `logic_android_abi`, `logic_android_non_abi` | the same edits | `:sharedLogic:compileAndroidMain` |
 | `journey_config` | none: configuration time of a dry run that reuses the configuration cache | `:desktopApp:journey --dry-run` |
