@@ -63,7 +63,7 @@ Every session has its own queue, separate from each participant's personal queue
 
 The creating device validates commands against the sender's authenticated session identity and orders local and remote commands together. The session snapshot records the creator, the current host and any per-guest permissions. Opening a video, track, comic chapter or book in the session requires item-change permission, including when turning a page into another chapter. In-place page turns use playback permission.
 
-The host can grant playback and seeking and changing the current item independently. The permission to add to the session queue is part of the session state but takes effect only with the shared queue. On transfer, the outgoing host loses host privileges immediately and falls back to their guest permissions. The creator keeps the connections and session clock, and continues to route commands with the new permissions. If the delegated host leaves, the role returns to the creator.
+The host can grant playback and seeking, adding to the session queue, and changing the current item independently. On transfer, the outgoing host loses host privileges immediately and falls back to their guest permissions. The creator keeps the connections and session clock, and continues to route commands with the new permissions. If the delegated host leaves, the role returns to the creator.
 
 The role moves between the creator and a delegate as follows.
 

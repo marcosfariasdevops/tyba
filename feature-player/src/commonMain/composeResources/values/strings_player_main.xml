@@ -99,4 +99,5 @@
     <string name="watch_queue_up">Move up</string>
     <string name="watch_queue_down">Move down</string>
     <string name="watch_queue_remove">Remove</string>
+    <string name="watch_permission_add_queue">Add items to the session queue</string>
 </resources>

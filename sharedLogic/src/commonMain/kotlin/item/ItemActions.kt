@@ -178,6 +178,15 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
     }
 }
 
+/** Whether [item] should offer adding or suggesting to the running watch session queue for [selfId]. */
+internal fun watchQueueAction(item: PlayItem, state: SessionState?, selfId: String?): ItemAction? {
+    if (state == null || selfId == null) return null
+    if (item.unavailable != null || item.kind == ItemKind.SERIES || !item.type.isSessionQueueable) return null
+    val wire = item.toWire()
+    if (sameQueueItem(state.item, wire) || state.queue.any { sameQueueItem(it.item, wire) } || state.suggestions.any { sameQueueItem(it.item, wire) }) return null
+    return ItemAction.WatchQueue(state.canAddToQueue(selfId))
+}
+
 /**
  * An item's offered actions and what performing one does, for the item menu and the player's action row alike.
  * The surfaces only draw the actions and tell the [ItemFeedback].
@@ -205,25 +214,17 @@ public class ItemActions(
         if (session == null) flowOf(null) else session.state.map { state -> state?.let { WatchSnapshot(it, session.selfId) } }
     } ?: flowOf(null)
 
-    private fun watchQueueAction(item: PlayItem, context: ItemContext, snapshot: WatchSnapshot?): ItemAction? {
-        val (state, selfId) = snapshot ?: return null
-        if (item.unavailable != null || item.kind == ItemKind.SERIES || !item.type.isSessionQueueable) return null
-        val wire = item.toWire()
-        if (sameQueueItem(state.item, wire) || state.queue.any { sameQueueItem(it.item, wire) } || state.suggestions.any { sameQueueItem(it.item, wire) }) return null
-        return ItemAction.WatchQueue(state.canAddToQueue(selfId))
-    }
-
     /** The actions offered on [item] in [context], kept current from the repositories. */
     @OptIn(ExperimentalCoroutinesApi::class)
     public fun offered(item: PlayItem, context: ItemContext): Flow<List<ItemAction>> = combine(state(item, context), watchSession()) { st, session ->
-        itemActions(item, context, st) + listOfNotNull(watchQueueAction(item, context, session))
+        itemActions(item, context, st) + listOfNotNull(watchQueueAction(item, session?.state, session?.selfId))
     }.distinctUntilChanged()
 
     /** What [offered] shows before the repositories answer: toggles off, no download. */
     public fun offeredNow(item: PlayItem, context: ItemContext): List<ItemAction> {
         val session = watch?.session?.value?.let { control -> control.state.value?.let { WatchSnapshot(it, control.selfId) } }
         return itemActions(item, context, ItemState(watched = history.statusNow(item.source, item.itemId).watched, downloadKnown = false)) +
-            listOfNotNull(watchQueueAction(item, context, session))
+            listOfNotNull(watchQueueAction(item, session?.state, session?.selfId))
     }
 
     /** Does [action] on [item]; null when there is nothing to tell. A disabled [ItemAction.Download] does nothing. */

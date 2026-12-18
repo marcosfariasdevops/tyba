@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
@@ -21,33 +22,40 @@ public class RepositoryWatchProbe(
     private val series: SeriesRepository,
     private val books: LocalBookRepository,
 ) : WatchProbe {
-    override suspend fun probe(item: ItemRow): LoadFailure? = try {
-        val play = item.toPlayItem()
-        when (item.type) {
-            ContentType.VIDEO, ContentType.MUSIC, ContentType.LIVE -> streams.resolveMedia(play)
+    override suspend fun probe(item: ItemRow): LoadFailure? = probeWatchItem(
+        item = item,
+        resolveMedia = { play -> streams.resolveMedia(play) },
+        chapterPages = { source, itemId -> series.chapterPages(source, itemId) },
+        bookContent = { source, itemId -> streams.bookContent(source, itemId) },
+        openLocalBook = { local -> books.open(local.source, local.itemId, local.title).close() },
+    )
+}
 
-            ContentType.COMIC -> series.chapterPages(item.source, item.itemId)
-
-            ContentType.BOOK -> if (item.source == LOCAL_SOURCE) {
-                books.open(item.source, item.itemId, item.title).close()
-            } else {
-                streams.bookContent(item.source, item.itemId)
-            }
-
-            ContentType.PODCAST, ContentType.AUDIOBOOK -> return LoadFailure.OTHER
-        }
-        null
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        failureOf(e)
+internal suspend fun probeWatchItem(
+    item: ItemRow,
+    resolveMedia: suspend (PlayItem) -> Unit,
+    chapterPages: suspend (String, String) -> Unit,
+    bookContent: suspend (String, String) -> Unit,
+    openLocalBook: suspend (ItemRow) -> Unit,
+): LoadFailure? = try {
+    val play = item.toPlayItem()
+    when (item.type) {
+        ContentType.VIDEO, ContentType.MUSIC, ContentType.LIVE -> resolveMedia(play)
+        ContentType.COMIC -> chapterPages(item.source, item.itemId)
+        ContentType.BOOK -> if (item.source == LOCAL_SOURCE) openLocalBook(item) else bookContent(item.source, item.itemId)
+        ContentType.PODCAST, ContentType.AUDIOBOOK -> return LoadFailure.OTHER
     }
+    null
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    failureOf(e)
 }
 
 private val regionError = Regex("""geo[- ]?(block|restrict)|region[- ]?(block|restrict)|(?:unavailable|not available|blocked|restricted) in (?:your|this) (?:country|region)""")
 private val notFoundError = Regex("""\b(?:404|410|not found|no such file|removed|deleted)\b""")
 
-private fun failureOf(error: Throwable): LoadFailure {
+internal fun failureOf(error: Throwable): LoadFailure {
     val causes = generateSequence(error) { cause -> cause.cause?.takeIf { it !== cause } }.take(8).toList()
     return when {
         causes.any { cause ->

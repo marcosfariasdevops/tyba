@@ -16,10 +16,10 @@ import okio.BufferedSource
 import okio.IOException
 
 /** The version sent by current watch session peers. */
-public const val WATCH_PROTOCOL: Int = 3
+public const val WATCH_PROTOCOL: Int = 4
 
 /** The oldest watch session protocol this transport accepts. */
-public const val MIN_WATCH_PROTOCOL: Int = 3
+public const val MIN_WATCH_PROTOCOL: Int = 4
 
 /** Maximum size of an admitted connection's JSON payload. */
 public const val MAX_WATCH_FRAME_BYTES: Int = 256 * 1024
