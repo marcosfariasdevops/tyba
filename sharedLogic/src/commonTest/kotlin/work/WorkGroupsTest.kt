@@ -18,8 +18,7 @@ private data class Row(
 
 private const val DAY = 86_400_000L
 
-private fun sub(gap: Long?, family: String? = "VIDEO", kind: SubscriptionKind = SubscriptionKind.CHANNEL) =
-    Subscription("s", "c", "C", uploadGapMillis = gap, family = family, kind = kind)
+private fun sub(gap: Long?, family: String? = "VIDEO", kind: SubscriptionKind = SubscriptionKind.CHANNEL) = Subscription("s", "c", "C", uploadGapMillis = gap, family = family, kind = kind)
 
 private fun group(
     rows: List<Row>,
@@ -117,7 +116,7 @@ class WorkGroupsTest {
         assertEquals(FeedFlow.LOW, feedFlow(List(4) { sub(DAY) }))
         assertEquals(FeedFlow.MEDIUM, feedFlow(List(10) { sub(DAY) }))
         assertEquals(FeedFlow.HIGH, feedFlow(List(25) { sub(DAY) }))
-        // why: a rare upload gap counts as no flow, while a series gap uses the family's own buckets
+        // why: rare gaps add little flow, so many of them still leave the feed calm
         assertEquals(FeedFlow.LOW, feedFlow(List(30) { sub(20 * DAY, "COMIC") }))
         assertEquals(FeedFlow.MEDIUM, feedFlow(List(8) { sub(DAY, "COMIC") }))
     }
