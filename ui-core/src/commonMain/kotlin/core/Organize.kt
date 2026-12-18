@@ -20,13 +20,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SeriesGrouping
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.CustomGroupSizeField
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeOption
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfWords
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSizeLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSizeOf
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save

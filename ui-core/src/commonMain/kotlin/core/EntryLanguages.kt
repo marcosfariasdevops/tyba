@@ -23,10 +23,6 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguageFlag
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.langrows_flags
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.langrows_languages
