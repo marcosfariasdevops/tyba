@@ -260,6 +260,10 @@ class WatchTransportTest {
         val oldHost = openHost(protocol = 0)
         assertEquals(WatchEnd.TOO_OLD_THERE, ended(dial(oldHost.loopbackInvite())))
         assertEquals(WatchEnd.TOO_OLD_HERE, oldHost.versionFailure.first { it != null })
+        // why: protocol 2 shipped with v0.11.0 and cannot read the countdown or paused readiness frames
+        val previous = openHost(protocol = WATCH_PROTOCOL - 1)
+        assertEquals(WatchEnd.TOO_OLD_THERE, ended(dial(previous.loopbackInvite())))
+        assertEquals(WatchEnd.TOO_OLD_HERE, previous.versionFailure.first { it != null })
     }
 
     @Test fun holderReleasesAClosedSessionAndCapRefusesAnExtraGuest() = watchTest {
