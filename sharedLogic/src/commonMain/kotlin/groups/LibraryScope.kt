@@ -151,15 +151,15 @@ public fun FeedFilter.saved(): List<Any?> = listOf(
 
 /** The selection [saved] wrote. */
 public fun feedFilterOf(saved: List<Any?>): FeedFilter = FeedFilter(
-    saved.getOrNull(0) as Long?,
-    saved.strings(1).map(ContentType::valueOf).toSet(),
-    saved.strings(2).toSet(),
-    saved.strings(3).toSet(),
-    saved.strings(4).map(UploadFrequency::valueOf).toSet(),
-    saved.longs(5).toSet(),
-    saved.strings(6).map(ContentType::valueOf).toSet(),
-    saved.strings(7).toSet(),
-    saved.strings(8).map(UploadFrequency::valueOf).toSet(),
+    groupId = saved.getOrNull(0) as Long?,
+    types = saved.strings(1).map(ContentType::valueOf).toSet(),
+    sources = saved.strings(2).toSet(),
+    categories = saved.strings(3).toSet(),
+    frequencies = saved.strings(4).map(UploadFrequency::valueOf).toSet(),
+    excludedGroups = saved.longs(5).toSet(),
+    excludedTypes = saved.strings(6).map(ContentType::valueOf).toSet(),
+    excludedCategories = saved.strings(7).toSet(),
+    excludedFrequencies = saved.strings(8).map(UploadFrequency::valueOf).toSet(),
 )
 
 // why: a saved state holds plain lists, so each element is checked as it is read; a cast to List<String> would not be
