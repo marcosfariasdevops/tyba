@@ -545,6 +545,34 @@ class SessionStateTest {
     }
 
     @Test
+    fun openAndChapterTurnClearLiveStateAndReachFlags() {
+        val liveItem = watchItem.copy(type = ContentType.LIVE)
+        val live = opened.copy(
+            item = liveItem,
+            live = true,
+            liveEdgeDistanceMillis = 1_500,
+            liveWindowMillis = 30_000,
+            participants = listOf(host, guest.copy(readiness = Readiness.Ready, liveLimited = true)),
+        )
+        val openedBook = applied(live, Command.Open(watchItem.copy(itemId = "book", type = ContentType.BOOK)))
+        assertFalse(openedBook.live)
+        assertEquals(0L, openedBook.liveEdgeDistanceMillis)
+        assertNull(openedBook.liveWindowMillis)
+        assertTrue(openedBook.participants.none { it.liveLimited })
+
+        val series = EntryRef("series", "Series")
+        val first = watchItem.copy(itemId = "chapter-1", entry = series, type = ContentType.COMIC)
+        val second = watchItem.copy(itemId = "chapter-2", entry = series, type = ContentType.COMIC)
+        val reading = live.copy(item = first)
+        val turned = applied(reading, Command.Page(ReaderPosition(0, 0), second))
+        assertEquals(second, turned.item)
+        assertFalse(turned.live)
+        assertEquals(0L, turned.liveEdgeDistanceMillis)
+        assertNull(turned.liveWindowMillis)
+        assertTrue(turned.participants.none { it.liveLimited })
+    }
+
+    @Test
     fun liveCommandsCheckRolePermissionsAndValues() {
         val liveItem = watchItem.copy(type = ContentType.LIVE)
         val live = opened.copy(item = liveItem, live = true, playing = true, liveWindowMillis = 30_000)
