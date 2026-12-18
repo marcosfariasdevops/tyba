@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_decline_cont
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_grant_playback
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_make_host
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_manage_participant
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_permission_add_queue
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_permission_change
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_permission_playback
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_permissions
@@ -135,6 +136,9 @@ private fun WatchPermissionsDialog(
                 }
                 SwitchRow(stringResource(PlayerRes.string.watch_permission_change), checked = permissions.changeItem) {
                     permissions = permissions.copy(changeItem = it)
+                }
+                SwitchRow(stringResource(PlayerRes.string.watch_permission_add_queue), checked = permissions.addToQueue) {
+                    permissions = permissions.copy(addToQueue = it)
                 }
             }
         },

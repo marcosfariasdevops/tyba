@@ -27,6 +27,12 @@ public interface SessionControl {
 
     /** This participant's readiness for the current item. */
     public suspend fun ready(r: Readiness)
+
+    /** Tells the host whether this device can reach the session's live edge distance; false shows the live warning. */
+    public suspend fun liveReachable(reachable: Boolean) {}
+
+    /** Reports this device's probe of a shared queue entry or suggestion; null failure means it can load it. */
+    public suspend fun probe(entryId: Long, failure: LoadFailure?) {}
 }
 
 /** Whether this participant holds the host role now. */
@@ -48,6 +54,10 @@ internal class HostControl(private val host: SessionHost, override val selfId: S
     }
 
     override suspend fun ready(r: Readiness): Unit = host.ready(r)
+
+    override suspend fun liveReachable(reachable: Boolean): Unit = host.liveReachable(reachable)
+
+    override suspend fun probe(entryId: Long, failure: LoadFailure?): Unit = host.probe(entryId, failure)
 }
 
 internal class GuestControl(private val guest: SessionGuest, override val selfId: String) : SessionControl {
@@ -59,4 +69,8 @@ internal class GuestControl(private val guest: SessionGuest, override val selfId
     override suspend fun command(c: Command): Unit = guest.command(c)
 
     override suspend fun ready(r: Readiness): Unit = guest.ready(r)
+
+    override suspend fun liveReachable(reachable: Boolean): Unit = guest.liveReachable(reachable)
+
+    override suspend fun probe(entryId: Long, failure: LoadFailure?): Unit = guest.probe(entryId, failure)
 }

@@ -253,7 +253,7 @@ internal class TestWindowMode : WindowMode {
 internal fun joinViewModels(viewModels: List<ViewModel>): Unit = runBlocking { withTimeout(5_000) { viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } } }
 
 /** The item actions over [graph], as Koin builds them (docs/ui.md). */
-internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads)
+internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads, graph.watchTogether)
 
 /** A menu that offers nothing, for a test of a card or row's own look and semantics. */
 internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> emptyList() }, { _, _ -> null })

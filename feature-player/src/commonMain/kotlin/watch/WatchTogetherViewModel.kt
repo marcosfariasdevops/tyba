@@ -76,6 +76,7 @@ class WatchTogetherViewModel(val watch: WatchTogether, private val deviceSync: S
     var working by mutableStateOf(false)
         private set
     var participants by mutableStateOf<SessionControl?>(null)
+    var queueOpen by mutableStateOf(false)
     var ending by mutableStateOf<WatchEndRequest?>(null)
         private set
     var invitation by mutableStateOf<Pair<WatchHost, WatchInvite>?>(null)

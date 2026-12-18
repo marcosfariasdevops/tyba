@@ -260,6 +260,12 @@ class WatchTransportTest {
         val oldHost = openHost(protocol = 0)
         assertEquals(WatchEnd.TOO_OLD_THERE, ended(dial(oldHost.loopbackInvite())))
         assertEquals(WatchEnd.TOO_OLD_HERE, oldHost.versionFailure.first { it != null })
+        // why: an older protocol cannot decode the newer command, message or snapshot fields
+        listOf(2, WATCH_PROTOCOL - 1).forEach { oldProtocol ->
+            val previous = openHost(protocol = oldProtocol)
+            assertEquals(WatchEnd.TOO_OLD_THERE, ended(dial(previous.loopbackInvite())))
+            assertEquals(WatchEnd.TOO_OLD_HERE, previous.versionFailure.first { it != null })
+        }
     }
 
     @Test fun holderReleasesAClosedSessionAndCapRefusesAnExtraGuest() = watchTest {

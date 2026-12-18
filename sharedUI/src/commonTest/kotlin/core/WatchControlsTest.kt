@@ -30,14 +30,14 @@ class WatchControlsTest {
     @Test fun everyWatchableTypeOffersAStart() {
         val started = mutableListOf<PlayItem>()
         val controls = WatchControls(null, {}) { item, _, _ -> started += item }
-        val types = listOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.COMIC, ContentType.BOOK)
+        val types = listOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.LIVE, ContentType.COMIC, ContentType.BOOK)
         types.forEach { type -> assertNotNull(controls.start(item(type)), type.name).invoke() }
         assertEquals(types, started.map { it.type })
     }
 
     @Test fun aTypeThatCannotBeWatchedTogetherOffersNoStart() {
         val controls = WatchControls(null, {}) { _, _, _ -> }
-        listOf(ContentType.LIVE, ContentType.PODCAST, ContentType.AUDIOBOOK).forEach { assertNull(controls.start(item(it)), it.name) }
+        listOf(ContentType.PODCAST, ContentType.AUDIOBOOK).forEach { assertNull(controls.start(item(it)), it.name) }
     }
 
     @Test fun noStartWhileASessionRuns() {

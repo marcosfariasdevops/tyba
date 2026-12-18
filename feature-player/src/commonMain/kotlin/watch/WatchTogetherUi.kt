@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_everyone_lea
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_expiry
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_extension_missing
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_full
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_guest_pause_not_ready
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_host_ended
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_host_only
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_host_role
@@ -73,6 +74,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_join_title
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_leave
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_left
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_link_copied
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_live_unreachable
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_load_failed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_loading
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_mismatch
@@ -80,11 +82,14 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_new_invite
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_not_found
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_other_failure
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_participants
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_paused
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_button
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_ready
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_region_blocked
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_removed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_request_control
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_single_use
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_start_now
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_timed_out
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_too_old_here
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_too_old_there
@@ -101,6 +106,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.holdingFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isHostOnlyPreset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
@@ -172,6 +178,7 @@ fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
     DisposableEffect(active, session) {
         if (ui.invitation?.first !== host) ui.closeInvite()
         if (ui.participants !== session) ui.participants = null
+        if (ui.queueOpen && (active == null || session == null)) ui.queueOpen = false
         if (ui.ending?.active !== active) ui.cancelEnd()
         onDispose {}
     }
@@ -198,13 +205,22 @@ fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
             if (current != null && session != null && session === ui.participants) {
                 WatchParticipantsSheet(
                     session,
-                    current,
+                    (current as? ActiveWatch.Hosting)?.host,
                     ui.working,
                     onCommand = { command -> ui.scope.launch { session.command(command) } },
+                    onQueue = {
+                        ui.participants = null
+                        ui.queueOpen = true
+                    },
                     onNewInvite = ui::newInvite,
                     onEnd = { ui.requestEnd(current) },
                     onDismiss = { ui.participants = null },
                 )
+            }
+            if (session != null && ui.queueOpen) {
+                WatchQueueSheet(session, onDismiss = { ui.queueOpen = false }) { command ->
+                    ui.scope.launch { session.command(command) }
+                }
             }
         }
     }
@@ -414,11 +430,12 @@ private fun WatchInviteSheet(invite: WatchInvite, working: Boolean, onNewInvite:
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WatchParticipantsSheet(
+fun WatchParticipantsSheet(
     session: SessionControl,
-    active: ActiveWatch,
+    creator: WatchHost?,
     working: Boolean,
     onCommand: (Command) -> Unit,
+    onQueue: () -> Unit,
     onNewInvite: (WatchHost) -> Unit,
     onEnd: () -> Unit,
     onDismiss: () -> Unit,
@@ -426,7 +443,6 @@ private fun WatchParticipantsSheet(
     val state by session.state.collectAsStateWithLifecycle()
     val snapshot = state ?: return
     val isHost = snapshot.hostId == session.selfId
-    val creator = (active as? ActiveWatch.Hosting)?.host
     var action by remember(session, snapshot.hostId) { mutableStateOf<WatchParticipantAction?>(null) }
     val send = onCommand
     ModalBottomSheet(onDismiss) {
@@ -441,6 +457,12 @@ private fun WatchParticipantsSheet(
                             Column {
                                 if (participant.id == snapshot.hostId) Text(stringResource(PlayerRes.string.watch_host_role))
                                 Text(readinessText(participant.readiness))
+                                if (participant.liveLimited) {
+                                    Text(
+                                        stringResource(PlayerRes.string.watch_live_unreachable),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
                                 if (requested) Text(stringResource(PlayerRes.string.watch_control_requested))
                             }
                         },
@@ -454,11 +476,22 @@ private fun WatchParticipantsSheet(
             }
             if (isHost) {
                 SwitchRow(stringResource(PlayerRes.string.watch_host_only), checked = snapshot.isHostOnlyPreset) { send(Command.SetHostOnly(it)) }
+                SwitchRow(stringResource(PlayerRes.string.watch_guest_pause_not_ready), checked = snapshot.pauseMakesGuestNotReady) {
+                    send(Command.SetPauseMakesGuestNotReady(it))
+                }
+                if (snapshot.holdingFor.isNotEmpty()) {
+                    TextButton({ send(Command.StartNow) }, Modifier.padding(horizontal = Spacing.gutter)) {
+                        Text(stringResource(PlayerRes.string.watch_start_now))
+                    }
+                }
             } else {
                 val requested = session.selfId in snapshot.controlRequests
                 TextButton({ send(Command.RequestControl) }, Modifier.padding(horizontal = Spacing.gutter), enabled = !requested) {
                     Text(stringResource(if (requested) PlayerRes.string.watch_control_requested else PlayerRes.string.watch_request_control))
                 }
+            }
+            TextButton(onQueue, Modifier.padding(horizontal = Spacing.gutter)) {
+                Text(stringResource(PlayerRes.string.watch_queue_button))
             }
             if (creator != null) {
                 TextButton({ onNewInvite(creator) }, Modifier.padding(horizontal = Spacing.gutter), enabled = !working) {
@@ -499,6 +532,8 @@ private fun readinessText(readiness: Readiness): String = when (readiness) {
     Readiness.Ready -> stringResource(PlayerRes.string.watch_ready)
 
     Readiness.Buffering -> stringResource(PlayerRes.string.watch_buffering)
+
+    Readiness.Paused -> stringResource(PlayerRes.string.watch_paused)
 
     is Readiness.Failed -> {
         val reason = when (readiness.reason) {

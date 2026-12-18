@@ -30,7 +30,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionRepeat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.canChangeItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isHost
@@ -304,7 +306,6 @@ public class PlayerController internal constructor(
     private val pushes = ProgressPush()
     private val watchControl get() = watchSessions.value
     private val watchNavigation = Mutex()
-    private var watchPrevious: Pair<SessionControl, WireItem>? = null
 
     init {
         WatchPlayback(this, watchSessions, scope, watchDispatcher)
@@ -314,10 +315,10 @@ public class PlayerController internal constructor(
         if (control === watchControl) guarded { control.command(command) }
     }
 
-    private fun proposeOpen(control: SessionControl, item: PlayItem, startMillis: Long = 0, reader: ReaderPosition? = null): Job? {
+    private fun proposeOpen(control: SessionControl, item: PlayItem, startMillis: Long = 0, reader: ReaderPosition? = null, autoplay: Boolean = true): Job? {
         val state = control.state.value ?: return null
         if (!state.canChangeItem(control.selfId) || sameItem(item, state.item)) return null
-        return sendWatch(control, Command.Open(item.toWire(), startMillis.coerceAtLeast(0), reader))
+        return sendWatch(control, Command.Open(item.toWire(), startMillis.coerceAtLeast(0), reader, autoplay = autoplay))
     }
 
     /** Saves the place; [force] is false only for a save while playing, so an audiobook's source hears of it at [ProgressPush]'s pace. */
@@ -365,12 +366,12 @@ public class PlayerController internal constructor(
         if (control != null) {
             val start = (startMillis ?: 0).coerceAtLeast(0)
             when (Opening.of(item)) {
-                Opening.Read -> return proposeOpen(control, item, reader = ReaderPosition(start.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), 0))
+                Opening.Read -> return proposeOpen(control, item, reader = ReaderPosition(start.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), 0), autoplay = autoplay)
 
                 // why: library bookmarks hold an absolute text offset, while ReaderPosition is relative to a document chapter
-                Opening.ReadBook -> return proposeOpen(control, item, start)
+                Opening.ReadBook -> return proposeOpen(control, item, start, autoplay = autoplay)
 
-                Opening.Play -> return if (item.type.isWatchPlayback) proposeOpen(control, item, start) else null
+                Opening.Play -> return if (item.type.isWatchPlayback) proposeOpen(control, item, start, autoplay = autoplay) else null
 
                 is Opening.SeriesPage, Opening.Unavailable -> Unit
             }
@@ -380,9 +381,8 @@ public class PlayerController internal constructor(
     }
 
     internal fun openFromWatch(control: SessionControl, item: PlayItem, startMillis: Long) {
-        val previous = watchPrevious
-        watchPrevious = null
-        val push = previous == null || previous.first !== control || !sameItem(item, previous.second)
+        val current = _nowPlaying.value
+        val push = current == null || !sameItem(current.item, item)
         launchLoad {
             if (watchControl === control && sameItem(item, control.state.value?.item)) {
                 start(item, push = push, startMillis = startMillis, autoplay = false)
@@ -493,7 +493,14 @@ public class PlayerController internal constructor(
     }
 
     public fun togglePlay() {
-        setPlaying(!(watchControl?.state?.value?.playing ?: engine.state.value.playing))
+        val control = watchControl
+        if (control != null) {
+            val state = control.state.value
+            val selfPaused = state?.participants?.firstOrNull { it.id == control.selfId }?.readiness == Readiness.Paused
+            setPlaying(!(if (selfPaused) false else state?.playing ?: false))
+            return
+        }
+        setPlaying(!engine.state.value.playing)
     }
 
     /** Starts or pauses playback, including requests from the system media session. */
@@ -511,7 +518,17 @@ public class PlayerController internal constructor(
     public fun seekTo(ms: Long) {
         val target = ms.coerceAtLeast(0)
         val control = watchControl
-        if (control == null) engine.seekTo(target) else sendWatch(control, Command.Seek(target))
+        if (control == null) {
+            engine.seekTo(target)
+            return
+        }
+        val state = control.state.value
+        val edge = engine.state.value.durationMillis
+        if (state?.live == true && edge != null) {
+            sendWatch(control, Command.SeekLive((edge - target).coerceAtLeast(0)))
+        } else {
+            sendWatch(control, Command.Seek(target))
+        }
     }
     public fun seekBy(deltaMs: Long): Unit = seekTo(engine.state.value.positionMillis + deltaMs)
     public fun seekToFraction(f: Float) {
@@ -574,7 +591,12 @@ public class PlayerController internal constructor(
     }
 
     public fun goLive() {
-        if (watchControl == null) engine.seekToLiveEdge()
+        val control = watchControl
+        if (control == null) {
+            engine.seekToLiveEdge()
+        } else if (control.state.value?.live == true) {
+            sendWatch(control, Command.SeekLive(0))
+        }
     }
 
     public fun setSpeed(speed: Float) {
@@ -648,7 +670,6 @@ public class PlayerController internal constructor(
     }
 
     internal fun resetForWatch() {
-        watchPrevious = null
         _loop.value = false
         clearAbLoop()
         sleepTimer.cancel()
@@ -812,14 +833,56 @@ public class PlayerController internal constructor(
     private suspend fun navigateWatch(control: SessionControl, forward: Boolean) {
         watchNavigation.withLock {
             if (control !== watchControl || !control.isHost) return
-            val playing = _nowPlaying.value
-            val item = control.state.value?.item
-            if (item?.type?.isWatchPlayback == true && !sameItem(playing?.item, item)) return
-            val target = if (forward) navigation.nextItem(playing) else playing?.let { navigation.previousItem(it) }
-            if (control !== watchControl || target == null || !sameItem(item, control.state.value?.item)) return
-            if (!forward && target.type.isWatchPlayback) watchPrevious = control to target.toWire()
-            proposeOpen(control, target)?.join()
+            val state = control.state.value ?: return
+            val queue = state.queue
+            val at = queue.indexOfFirst { it.id == state.currentQueueId }.takeIf { it >= 0 }
+                ?: queue.indexOfFirst { sameItem(it.item, state.item) }
+            val target = if (forward) {
+                if (at >= 0 && at + 1 < queue.size) {
+                    queue[at + 1]
+                } else if (state.repeat == SessionRepeat.QUEUE) {
+                    queue.firstOrNull()
+                } else {
+                    null
+                }
+            } else {
+                if (at > 0) {
+                    queue[at - 1]
+                } else if (state.repeat == SessionRepeat.QUEUE) {
+                    queue.lastOrNull()
+                } else {
+                    null
+                }
+            } ?: return
+            if (target.id == state.currentQueueId) return
+            sendWatch(control, Command.PlayEntry(target.id, autoplay = true))
         }
+    }
+
+    private fun advanceWatchAfterEnd(control: SessionControl) {
+        if (control !== watchControl || !control.isHost) return
+        val state = control.state.value ?: return
+        if (state.repeat == SessionRepeat.ITEM) {
+            val current = state.currentQueueId
+            if (current != null && state.queue.any { it.id == current }) {
+                sendWatch(control, Command.PlayEntry(current, autoplay = true))
+            } else {
+                state.item?.let { sendWatch(control, Command.Open(it, autoplay = true)) }
+            }
+            return
+        }
+        if (!state.autoplay) return
+        val queue = state.queue
+        val at = queue.indexOfFirst { it.id == state.currentQueueId }.takeIf { it >= 0 }
+            ?: queue.indexOfFirst { sameItem(it.item, state.item) }
+        val target = if (at >= 0 && at + 1 < queue.size) {
+            queue[at + 1]
+        } else if (state.repeat == SessionRepeat.QUEUE) {
+            queue.firstOrNull()
+        } else {
+            null
+        }
+        if (target != null) sendWatch(control, Command.PlayEntry(target.id, autoplay = true))
     }
 
     public suspend fun close() {
@@ -910,7 +973,8 @@ public class PlayerController internal constructor(
                 val d = s.durationMillis ?: s.positionMillis
                 record(np, d, d)
                 saveSession()
-                next()
+                val control = watchControl
+                if (control != null) advanceWatchAfterEnd(control) else next()
             }
 
             EngineEvent.NextRequested -> next()

@@ -67,6 +67,12 @@ public class SessionGuest(
     /** Reports this guest's readiness to the host. */
     public suspend fun ready(r: Readiness): Unit = send(SessionMessage.Ready(r))
 
+    /** Reports whether this guest's stream can reach the session's live distance. */
+    public suspend fun liveReachable(reachable: Boolean): Unit = send(SessionMessage.LiveStatus(reachable))
+
+    /** Reports this guest's probe of a shared queue entry or suggestion. */
+    public suspend fun probe(entryId: Long, failure: LoadFailure?): Unit = send(SessionMessage.ProbeResult(entryId, failure))
+
     private suspend fun send(message: SessionMessage) {
         if (!runtime.isActive) return
         try {

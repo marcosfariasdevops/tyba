@@ -38,6 +38,16 @@ public sealed interface SessionMessage {
     @Serializable
     @SerialName("s-clock-pong")
     public data class ClockPong(val t0: Long, val t1: Long, val t2: Long) : SessionMessage
+
+    /** Whether the sender can reach the live distance; false shows it as limited in the participants list. */
+    @Serializable
+    @SerialName("s-live-status")
+    public data class LiveStatus(val reachable: Boolean) : SessionMessage
+
+    /** This participant probed a queue entry or suggestion on its device; null failure means it can load it. */
+    @Serializable
+    @SerialName("s-probe")
+    public data class ProbeResult(val entryId: Long, val failure: LoadFailure? = null) : SessionMessage
 }
 
 private val sessionJson = Json {

@@ -50,4 +50,9 @@
     <string name="nav_settings">Configurações</string>
     <string name="common_delete">Excluir</string>
     <string name="nav_subscriptions">Inscrições</string>
+    <string name="watch_live_unreachable">Não é possível alcançar a posição ao vivo compartilhada</string>
+    <string name="watch_queue_add">Adicionar à fila da sessão</string>
+    <string name="watch_queue_suggest">Sugerir para a fila da sessão</string>
+    <string name="watch_queue_added">Adicionado à fila da sessão</string>
+    <string name="watch_queue_suggested">Sugerido para a fila da sessão</string>
 </resources>

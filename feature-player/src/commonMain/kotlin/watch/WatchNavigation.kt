@@ -47,8 +47,11 @@ fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices: Notices
     val currentHasBookCopy by rememberUpdatedState(hasBookCopy)
     LaunchedEffect(session, item.source, item.itemId, item.type) {
         when (item.type) {
-            ContentType.VIDEO, ContentType.MUSIC -> {
+            ContentType.VIDEO, ContentType.MUSIC, ContentType.LIVE -> {
                 val current = player.controller.nowPlaying.value?.item
+                // why: returning to a player item closes any reader overlay, even when that item is still loaded
+                player.reading = null
+                player.readingBook = null
                 // why: the fallback opens only a different item. The playback coordinator owns the load once present.
                 if (shouldNavigateToWatchItem(item, current)) {
                     player.controller.open(item.toPlayItem(), state.positionAt(session.sessionNow() ?: state.atMillis))
@@ -72,7 +75,7 @@ fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices: Notices
                 }
             }
 
-            ContentType.LIVE, ContentType.PODCAST, ContentType.AUDIOBOOK -> {
+            ContentType.PODCAST, ContentType.AUDIOBOOK -> {
                 notices.show(getString(PlayerRes.string.watch_unsupported_item))
                 session.ready(Readiness.Failed(LoadFailure.OTHER))
             }
