@@ -23,6 +23,21 @@ Run it with `gh workflow run build-perf.yml --ref <branch>`, optionally `-f scen
 
 The Kotlin build reports of `build-perf` (#1241) show why a non-ABI edit in a `commonMain` file of `sharedUI` or `sharedLogic` costs as much as an ABI one (an edit only in `jvmMain` or `androidMain` stays incremental): every such compilation ends in "Non-incremental compilation will be performed: Incremental compilation might be incorrect (KT-62686)". Kotlin 2.4's incremental runner (`IncrementalCompilerRunner`) throws `RequireRebuildForCorrectnessInKMPException` and rebuilds the whole compilation when the dirty set touches a non-leaf fragment, which in a multiplatform compilation is any `commonMain` (or `jvmSharedMain`) file; the safe path for a common edit is a full rebuild, and the only switch off it is the plugin's internal unsafe multiplatform option (`enableUnsafeIncrementalCompilationForMultiplatform` in the runner), which brings back the stale-resolution bug KT-62686 fixed. So the cost of an edit in shared code is the size of its module's compilation (`:sharedUI:compileKotlinJvm` about 33 s of compiler time on CI, `:sharedLogic:compileKotlinJvm` about 20 s), which is what Gradle feature modules reduce.
 
+## Feature modules
+
+Medians of `build-perf` on `ubuntu-24.04` with Kotlin 2.4.21, before the split (run 50154854331, one `sharedUI`) and after `ui-core` and `feature-reader` (run 50198754213):
+
+| Scenario | One `sharedUI` | Split |
+|---|---|---|
+| `ui_abi`, `ui_non_abi` (reader edit) | 40.8 s, 40.2 s | 6.7 s, 7.7 s |
+| `ui_android_abi`, `ui_android_non_abi` | 38.9 s, 39.7 s | 6.5 s, 8.6 s |
+| `core_abi`, `core_non_abi` (`ui-core` edit) | about 40 s | 11.9 s, 11.6 s |
+| `shell_abi`, `shell_non_abi` (edit in a feature left in `sharedUI`) | about 40 s | 24.0 s, 24.0 s |
+| `clean_ui` | 75.1 s | 65.6 s |
+| `logic_*` (`sharedLogic` edit, unchanged) | 25.3 s to 27.7 s | 21.9 s to 26.4 s |
+
+An edit rebuilds its own module whole (see above); a module that depends on it recompiles only what the change reaches, so even an ABI edit in `ui-core` costs 12 s. The shell still holds about 41,000 lines, so the next modules out of it, in order of size, are the player (`player` with `watch`, 8,400 lines), `settings` (5,900) and `subscriptions` (3,700). A feature moves out once an edit in the shell costs over 15 s. `sharedLogic` stays one module: every domain shares one Room `TybaDatabase` ([ADR 0002](adr/0002-module-layout-and-di.md)).
+
 ## Measured
 
 `./gradlew check` with a warm build cache (2026-11-27, 10 cores, 12 GB):
