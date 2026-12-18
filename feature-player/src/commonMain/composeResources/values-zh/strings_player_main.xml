@@ -61,4 +61,27 @@
     <string name="watch_guest_pause_not_ready">访客暂停仅将其标记为未就绪</string>
     <string name="watch_start_now">立即开始</string>
     <string name="watch_live_unreachable">无法到达直播位置</string>
+    <string name="watch_queue">会话队列</string>
+    <string name="watch_queue_button">队列</string>
+    <string name="watch_queue_suggestions">建议</string>
+    <string name="watch_queue_empty">共享队列为空。</string>
+    <string name="watch_queue_playing">正在播放</string>
+    <string name="watch_queue_added_by">由 %1$s 添加</string>
+    <string name="watch_queue_suggested_by">由 %1$s 建议</string>
+    <string name="watch_queue_everyone">所有人都能加载</string>
+    <string name="watch_queue_checking">正在检查是否所有人都能加载…</string>
+    <string name="watch_queue_cannot_load">无法加载：%1$s</string>
+    <string name="watch_queue_accept">接受</string>
+    <string name="watch_queue_reject">拒绝</string>
+    <string name="watch_queue_repeat">重复</string>
+    <string name="watch_queue_repeat_off">关闭</string>
+    <string name="watch_queue_repeat_item">单曲</string>
+    <string name="watch_queue_repeat_queue">队列</string>
+    <string name="watch_queue_autoplay">自动播放下一项</string>
+    <string name="watch_queue_shuffle">随机播放</string>
+    <string name="watch_queue_play">播放</string>
+    <string name="watch_queue_up">上移</string>
+    <string name="watch_queue_down">下移</string>
+    <string name="watch_queue_remove">移除</string>
+    <string name="watch_permission_add_queue">向会话队列添加项目</string>
 </resources>

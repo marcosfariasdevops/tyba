@@ -15,6 +15,7 @@ public class FakeSessionControl(override val selfId: String, private val clock: 
     public var clockAvailable: Boolean = true
 
     public val liveReports: MutableList<Boolean> = mutableListOf()
+    public val probes: MutableList<Pair<Long, LoadFailure?>> = mutableListOf()
 
     override fun sessionNow(): Long? = clock().takeIf { clockAvailable }
 
@@ -28,5 +29,9 @@ public class FakeSessionControl(override val selfId: String, private val clock: 
 
     override suspend fun liveReachable(reachable: Boolean) {
         liveReports += reachable
+    }
+
+    override suspend fun probe(entryId: Long, failure: LoadFailure?) {
+        probes += entryId to failure
     }
 }

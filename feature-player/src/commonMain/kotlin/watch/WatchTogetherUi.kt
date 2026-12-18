@@ -83,6 +83,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_not_found
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_other_failure
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_participants
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_paused
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_queue_button
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_ready
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_region_blocked
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_removed
@@ -177,6 +178,7 @@ fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
     DisposableEffect(active, session) {
         if (ui.invitation?.first !== host) ui.closeInvite()
         if (ui.participants !== session) ui.participants = null
+        if (ui.queueOpen && (active == null || session == null)) ui.queueOpen = false
         if (ui.ending?.active !== active) ui.cancelEnd()
         onDispose {}
     }
@@ -206,10 +208,19 @@ fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
                     (current as? ActiveWatch.Hosting)?.host,
                     ui.working,
                     onCommand = { command -> ui.scope.launch { session.command(command) } },
+                    onQueue = {
+                        ui.participants = null
+                        ui.queueOpen = true
+                    },
                     onNewInvite = ui::newInvite,
                     onEnd = { ui.requestEnd(current) },
                     onDismiss = { ui.participants = null },
                 )
+            }
+            if (session != null && ui.queueOpen) {
+                WatchQueueSheet(session, onDismiss = { ui.queueOpen = false }) { command ->
+                    ui.scope.launch { session.command(command) }
+                }
             }
         }
     }
@@ -424,6 +435,7 @@ fun WatchParticipantsSheet(
     creator: WatchHost?,
     working: Boolean,
     onCommand: (Command) -> Unit,
+    onQueue: () -> Unit,
     onNewInvite: (WatchHost) -> Unit,
     onEnd: () -> Unit,
     onDismiss: () -> Unit,
@@ -477,6 +489,9 @@ fun WatchParticipantsSheet(
                 TextButton({ send(Command.RequestControl) }, Modifier.padding(horizontal = Spacing.gutter), enabled = !requested) {
                     Text(stringResource(if (requested) PlayerRes.string.watch_control_requested else PlayerRes.string.watch_request_control))
                 }
+            }
+            TextButton(onQueue, Modifier.padding(horizontal = Spacing.gutter)) {
+                Text(stringResource(PlayerRes.string.watch_queue_button))
             }
             if (creator != null) {
                 TextButton({ onNewInvite(creator) }, Modifier.padding(horizontal = Spacing.gutter), enabled = !working) {

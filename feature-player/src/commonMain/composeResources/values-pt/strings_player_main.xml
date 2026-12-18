@@ -61,4 +61,27 @@
     <string name="watch_guest_pause_not_ready">Pausa do convidado só o marca como não pronto</string>
     <string name="watch_start_now">Iniciar agora</string>
     <string name="watch_live_unreachable">Não é possível alcançar a posição ao vivo</string>
+    <string name="watch_queue">Fila da sessão</string>
+    <string name="watch_queue_button">Fila</string>
+    <string name="watch_queue_suggestions">Sugestões</string>
+    <string name="watch_queue_empty">A fila compartilhada está vazia.</string>
+    <string name="watch_queue_playing">Reproduzindo agora</string>
+    <string name="watch_queue_added_by">Adicionado por %1$s</string>
+    <string name="watch_queue_suggested_by">Sugerido por %1$s</string>
+    <string name="watch_queue_everyone">Todos conseguem carregar</string>
+    <string name="watch_queue_checking">Verificando se todos conseguem carregar…</string>
+    <string name="watch_queue_cannot_load">Não consegue carregar: %1$s</string>
+    <string name="watch_queue_accept">Aceitar</string>
+    <string name="watch_queue_reject">Recusar</string>
+    <string name="watch_queue_repeat">Repetir</string>
+    <string name="watch_queue_repeat_off">Desligado</string>
+    <string name="watch_queue_repeat_item">Item</string>
+    <string name="watch_queue_repeat_queue">Fila</string>
+    <string name="watch_queue_autoplay">Reproduzir o próximo automaticamente</string>
+    <string name="watch_queue_shuffle">Embaralhar</string>
+    <string name="watch_queue_play">Reproduzir</string>
+    <string name="watch_queue_up">Mover para cima</string>
+    <string name="watch_queue_down">Mover para baixo</string>
+    <string name="watch_queue_remove">Remover</string>
+    <string name="watch_permission_add_queue">Adicionar itens à fila da sessão</string>
 </resources>

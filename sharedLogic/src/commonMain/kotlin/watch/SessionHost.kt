@@ -50,6 +50,12 @@ public class SessionHost(
         publish(state.value.withLiveReach(link.selfId, reachable))
     }
 
+    /** Records the host's own probe of a queue entry or suggestion. */
+    public suspend fun probe(entryId: Long, failure: LoadFailure?): Unit = mutex.withLock {
+        runtime.ensureActive()
+        publish(state.value.withAvailability(link.selfId, entryId, failure))
+    }
+
     private suspend fun receive(event: HostEvent, receivedAt: Long) {
         when (event) {
             is HostEvent.Joined -> publish(state.value.joined(event.peer, receivedAt))
@@ -72,6 +78,8 @@ public class SessionHost(
             is SessionMessage.ClockPing -> link.send(event.from, SessionMessage.ClockPong(message.t0, receivedAt, clock()).toFrame())
 
             is SessionMessage.LiveStatus -> publish(state.value.withLiveReach(event.from, message.reachable))
+
+            is SessionMessage.ProbeResult -> publish(state.value.withAvailability(event.from, message.entryId, message.failure))
 
             else -> Unit
         }

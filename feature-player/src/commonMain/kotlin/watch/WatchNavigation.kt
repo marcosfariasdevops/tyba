@@ -49,6 +49,9 @@ fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices: Notices
         when (item.type) {
             ContentType.VIDEO, ContentType.MUSIC, ContentType.LIVE -> {
                 val current = player.controller.nowPlaying.value?.item
+                // why: returning to a player item closes any reader overlay, even when that item is still loaded
+                player.reading = null
+                player.readingBook = null
                 // why: the fallback opens only a different item. The playback coordinator owns the load once present.
                 if (shouldNavigateToWatchItem(item, current)) {
                     player.controller.open(item.toPlayItem(), state.positionAt(session.sessionNow() ?: state.atMillis))

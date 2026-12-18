@@ -77,4 +77,27 @@
     <string name="watch_guest_pause_not_ready">Guest pause only marks them not ready</string>
     <string name="watch_start_now">Start now</string>
     <string name="watch_live_unreachable">Can’t reach the live position</string>
+    <string name="watch_queue">Session queue</string>
+    <string name="watch_queue_button">Queue</string>
+    <string name="watch_queue_suggestions">Suggestions</string>
+    <string name="watch_queue_empty">The shared queue is empty.</string>
+    <string name="watch_queue_playing">Playing now</string>
+    <string name="watch_queue_added_by">Added by %1$s</string>
+    <string name="watch_queue_suggested_by">Suggested by %1$s</string>
+    <string name="watch_queue_everyone">Everyone can load this</string>
+    <string name="watch_queue_checking">Checking whether everyone can load this…</string>
+    <string name="watch_queue_cannot_load">Can’t load: %1$s</string>
+    <string name="watch_queue_accept">Accept</string>
+    <string name="watch_queue_reject">Reject</string>
+    <string name="watch_queue_repeat">Repeat</string>
+    <string name="watch_queue_repeat_off">Off</string>
+    <string name="watch_queue_repeat_item">Item</string>
+    <string name="watch_queue_repeat_queue">Queue</string>
+    <string name="watch_queue_autoplay">Autoplay next item</string>
+    <string name="watch_queue_shuffle">Shuffle</string>
+    <string name="watch_queue_play">Play</string>
+    <string name="watch_queue_up">Move up</string>
+    <string name="watch_queue_down">Move down</string>
+    <string name="watch_queue_remove">Remove</string>
+    <string name="watch_permission_add_queue">Add items to the session queue</string>
 </resources>

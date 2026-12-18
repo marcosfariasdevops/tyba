@@ -18,9 +18,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.canAddToQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isSessionQueueable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.sameQueueItem
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -75,6 +84,9 @@ public sealed interface ItemAction {
     }
 
     public data object OpenInBrowser : ItemAction
+
+    /** Add or suggest [item] for the running watch session's shared queue; [direct] when this participant may add directly. */
+    public data class WatchQueue(val direct: Boolean) : ItemAction
 }
 
 /** What an action did, for the surface to tell; the same event reads the same in a list and in the player. */
@@ -94,6 +106,9 @@ public sealed interface ItemFeedback {
 
     /** The surface opens [url]. */
     public data class Open(val url: String) : ItemFeedback
+
+    /** An item was added to or suggested for the watch session queue. */
+    public data class WatchQueued(val direct: Boolean) : ItemFeedback
 }
 
 /** What an add-to-queue or play-next did, as told to the user. */
@@ -163,6 +178,15 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
     }
 }
 
+/** Whether [item] should offer adding or suggesting to the running watch session queue for [selfId]. */
+internal fun watchQueueAction(item: PlayItem, state: SessionState?, selfId: String?): ItemAction? {
+    if (state == null || selfId == null) return null
+    if (item.unavailable != null || item.kind == ItemKind.SERIES || !item.type.isSessionQueueable) return null
+    val wire = item.toWire()
+    if (sameQueueItem(state.item, wire) || state.queue.any { sameQueueItem(it.item, wire) } || state.suggestions.any { sameQueueItem(it.item, wire) }) return null
+    return ItemAction.WatchQueue(state.canAddToQueue(selfId))
+}
+
 /**
  * An item's offered actions and what performing one does, for the item menu and the player's action row alike.
  * The surfaces only draw the actions and tell the [ItemFeedback].
@@ -173,6 +197,7 @@ public class ItemActions(
     private val playlists: PlaylistRepository,
     private val queue: QueueRepository,
     private val downloads: DownloadManager,
+    private val watch: WatchTogether? = null,
 ) {
     /** The player context of [n]: its resolved streams decide whether it can be downloaded. */
     public fun player(n: NowPlaying): ItemContext.Player = ItemContext.Player(
@@ -182,11 +207,25 @@ public class ItemActions(
         n.streams?.let { chooseDownload(it, n.item.type, null, n.audioOnly, null, downloads.supportsManifests) },
     )
 
+    private data class WatchSnapshot(val state: SessionState, val selfId: String)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun watchSession(): Flow<WatchSnapshot?> = watch?.session?.flatMapLatest { session ->
+        if (session == null) flowOf(null) else session.state.map { state -> state?.let { WatchSnapshot(it, session.selfId) } }
+    } ?: flowOf(null)
+
     /** The actions offered on [item] in [context], kept current from the repositories. */
-    public fun offered(item: PlayItem, context: ItemContext): Flow<List<ItemAction>> = state(item, context).map { itemActions(item, context, it) }.distinctUntilChanged()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    public fun offered(item: PlayItem, context: ItemContext): Flow<List<ItemAction>> = combine(state(item, context), watchSession()) { st, session ->
+        itemActions(item, context, st) + listOfNotNull(watchQueueAction(item, session?.state, session?.selfId))
+    }.distinctUntilChanged()
 
     /** What [offered] shows before the repositories answer: toggles off, no download. */
-    public fun offeredNow(item: PlayItem, context: ItemContext): List<ItemAction> = itemActions(item, context, ItemState(watched = history.statusNow(item.source, item.itemId).watched, downloadKnown = false))
+    public fun offeredNow(item: PlayItem, context: ItemContext): List<ItemAction> {
+        val session = watch?.session?.value?.let { control -> control.state.value?.let { WatchSnapshot(it, control.selfId) } }
+        return itemActions(item, context, ItemState(watched = history.statusNow(item.source, item.itemId).watched, downloadKnown = false)) +
+            listOfNotNull(watchQueueAction(item, session?.state, session?.selfId))
+    }
 
     /** Does [action] on [item]; null when there is nothing to tell. A disabled [ItemAction.Download] does nothing. */
     public suspend fun perform(item: PlayItem, action: ItemAction): ItemFeedback? = when (action) {
@@ -222,6 +261,12 @@ public class ItemActions(
         }
 
         ItemAction.OpenInBrowser -> ItemFeedback.Open(item.url)
+
+        is ItemAction.WatchQueue -> {
+            val session = watch?.session?.value ?: return null
+            session.command(if (action.direct) Command.AddToQueue(item.toWire()) else Command.SuggestToQueue(item.toWire()))
+            ItemFeedback.WatchQueued(action.direct)
+        }
     }
 
     /** [ItemState] kept current: built-in playlists, the item's download row, up next, watched, and whether its channel can be hidden here. */

@@ -5,11 +5,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ControlRequestResolution
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.GuestPermissions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Participant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
@@ -48,6 +51,30 @@ class WatchParticipantMenuTest : UiTest() {
         onNodeWithText("Make host").performClick()
         runOnIdle {
             assertEquals(Command.ResolveControlRequest(guest.id, ControlRequestResolution.TRANSFER_HOST), commands.last())
+        }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun theHostCanGrantAddToQueueFromThePermissionsDialog() = runComposeUiTest(800, 600) {
+        val guest = Participant("guest", "Guest", Readiness.Ready)
+        val state = SessionState(1, "host", hostOnly = true, participants = listOf(guest))
+        val commands = mutableListOf<Command>()
+        var action by mutableStateOf<WatchParticipantAction?>(null)
+        val send: (Command) -> Unit = { commands += it }
+        setContent {
+            MaterialTheme {
+                WatchParticipantMenu(guest, requested = false, canRemove = true, { action = it }, send)
+                action?.let { WatchParticipantDialog(it, state, { action = null }, send) }
+            }
+        }
+        onNodeWithContentDescription("Manage Guest").performClick()
+        onNodeWithText("Permissions").performClick()
+        onNodeWithText("Add items to the session queue").assertExists()
+        onNode(hasText("Add items to the session queue") and hasClickAction()).performClick()
+        onNodeWithText("Save").performClick()
+        runOnIdle {
+            assertEquals(Command.SetGuestPermissions(guest.id, GuestPermissions(addToQueue = true)), commands.last())
         }
     }
 }

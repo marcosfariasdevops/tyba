@@ -30,6 +30,15 @@ class SessionMessageTest {
             Command.SetPauseMakesGuestNotReady(true),
             Command.SetLive(1_500, 30_000),
             Command.SeekLive(0),
+            Command.AddToQueue(watchItem),
+            Command.SuggestToQueue(watchItem),
+            Command.ResolveSuggestion(1, accept = true),
+            Command.RemoveQueueEntry(1),
+            Command.SetQueueOrder(listOf(1)),
+            Command.SetRepeat(SessionRepeat.ITEM),
+            Command.SetAutoplay(false),
+            Command.PlayEntry(1, autoplay = true),
+            Command.Open(watchItem, 100, position, autoplay = true),
         )
         val state = SessionState(
             revision = 2,
@@ -49,6 +58,12 @@ class SessionMessageTest {
             live = true,
             liveEdgeDistanceMillis = 1_500,
             liveWindowMillis = 30_000,
+            queue = listOf(SessionQueueEntry(1, watchItem, "host", mapOf("guest" to LoadFailure.NOT_FOUND))),
+            currentQueueId = 1,
+            suggestions = listOf(QueueSuggestion(2, watchItem.copy(itemId = "next"), "guest", mapOf("host" to null))),
+            nextQueueId = 3,
+            repeat = SessionRepeat.QUEUE,
+            autoplay = false,
             participants = listOf(
                 Participant("host", "Host", Readiness.Ready, GuestPermissions(changeItem = true)),
                 Participant("guest", "Guest", Readiness.Ready, liveLimited = true),
@@ -61,6 +76,8 @@ class SessionMessageTest {
             "s-clock-ping" to SessionMessage.ClockPing(10),
             "s-clock-pong" to SessionMessage.ClockPong(10, 20, 21),
             "s-live-status" to SessionMessage.LiveStatus(false),
+            "s-probe" to SessionMessage.ProbeResult(1, LoadFailure.NOT_FOUND),
+            "s-probe" to SessionMessage.ProbeResult(2, null),
         ) + commands.map { "s-command" to SessionMessage.Propose(it) } +
             readiness.map { "s-ready" to SessionMessage.Ready(it) }
         messages.forEach { (type, message) ->

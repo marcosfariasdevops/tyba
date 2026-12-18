@@ -13,7 +13,7 @@ import org.koin.dsl.module
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance (TitleLanguagesUseCase) in the module's definition, and each test builds a graph
 val coreUiModule: Module get() = module {
     factoryOf(::ItemStatusUseCase)
-    factory { ItemActions(get(), get(), get(), get(), get()) }
+    factory { ItemActions(get(), get(), get(), get(), get(), get()) }
     factoryOf(::LinkTrustUseCase)
     factoryOf(::ContentGateUseCase)
     factoryOf(::LayoutDensityUseCase)
