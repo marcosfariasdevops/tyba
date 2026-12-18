@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.comicWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedFlow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.musicShelves
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredFrequencies
@@ -56,6 +57,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.groupWorks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
@@ -65,6 +69,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArt
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -167,6 +173,9 @@ internal data class FeedUiState(
     val typesOf: Map<SubKey, Set<ContentType>> = emptyMap(),
     /** Each subscription's upload frequency bucket, read only while a frequency chip's menu is open. */
     val frequenciesOf: Map<SubKey, UploadFrequency> = emptyMap(),
+    /** The visible feed rows grouped by work in the flow's window, newest first; a one-entry bucket stays a single item. */
+    val workGroups: List<WorkBucket<FeedItem>> = emptyList(),
+    val art: WorkArt = WorkArt.EMPTY,
 ) {
     /** The kind the list shows: the pick, or what Automatic resolved to. */
     val effective: FeedKind get() = kind.shown(resolved)
@@ -214,6 +223,7 @@ internal class FeedViewModel(
     private val gate: ContentGateUseCase,
     layout: LayoutDensityUseCase,
     installedSources: InstalledSourcesUseCase,
+    artwork: WorkArtUseCase,
     private val clock: () -> Long,
     private val handle: SavedStateHandle,
 ) : ViewModel() {
@@ -370,15 +380,24 @@ internal class FeedViewModel(
 
     private val comicsDensity = layout.density(LayoutScreen.FEED_COMICS)
 
+    private val zone = TimeZone.currentSystemDefault()
+
     private val inspectPart = combine(inspecting, categories, itemTypes, frequenciesOf) { i, cats, types, freqs -> InspectPart(i, cats, types, freqs) }
 
     private val viewPart = combine(channel, inspectPart, shelf, comicsDensity) { c, i, s, comics -> ViewPart(c, i.inspecting, i.categories, i.types, i.frequencies, s, comics) }
 
-    private val shownPart = combine(density, gate.sfw(), mediaLinks.matchIndex(), status.statuses(), installedSources.sources()) { d, sfw, matches, statuses, sources ->
-        ShownPart(d, sfw, matches, statuses, sources)
+    private val shownPart = combine(
+        combine(density, artwork.observe()) { d, art -> d to art },
+        gate.sfw(),
+        mediaLinks.matchIndex(),
+        status.statuses(),
+        installedSources.sources(),
+    ) { da, sfw, matches, statuses, sources ->
+        ShownPart(da.first, sfw, matches, statuses, sources, da.second)
     }
 
     val uiState: StateFlow<FeedUiState> = combine(listPart, sourcePart, flagsPart, viewPart, shownPart) { l, s, f, v, shown ->
+        val visible = l.items.orEmpty().let { list -> v.channel?.let { key -> list.filter { "${it.source}/${it.creatorId}" == key } } ?: list }
         FeedUiState(
             l.items, l.end, l.more, l.limit, s.subscriptions, s.installed, s.selection, s.choices, f.hideWatched, f.archiveOffer, f.running, f.imports, v.channel,
             inspectOf(v.inspecting, s.choices), s.grouped, v.categoriesOf, shown.density, shown.sfw, shown.matches, shown.statuses, shown.sources, l.kinds, l.kind, l.resolved, l.frequencies, l.offeredSources,
@@ -387,6 +406,8 @@ internal class FeedViewModel(
             narrowed(s.selection, l.kind.shown(l.resolved), l.frequencies, l.offeredSources, f.highlighted.keys),
             v.typesOf,
             v.frequenciesOf,
+            groupWorks(visible, feedFlow(s.subscriptions.orEmpty()), zone, { it.workKey() }, { it.publishedAtMillis }, { it.fetchedAtMillis }),
+            shown.art,
         )
     }.stateIn(
         viewModelScope,
@@ -648,7 +669,7 @@ internal class FeedViewModel(
         val keys: Set<SubKey> = groups.firstOrNull { it.kind == kind }?.entries?.map { it.key }.orEmpty().toSet()
     }
 
-    private class ShownPart(val density: FeedDensity, val sfw: SfwToggle, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources)
+    private class ShownPart(val density: FeedDensity, val sfw: SfwToggle, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources, val art: WorkArt)
 
     private class FlagsPart(val hideWatched: Boolean, val archiveOffer: Boolean, val running: Boolean, val imports: Int, val highlighted: Highlighted)
 
