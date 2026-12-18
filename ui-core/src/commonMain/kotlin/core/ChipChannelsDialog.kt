@@ -3,10 +3,20 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -26,18 +36,23 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_exclude_from_feed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_include
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_edit
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_no_channels
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_manage_groups
@@ -47,6 +62,8 @@ import org.jetbrains.compose.resources.stringResource
 sealed interface ChipInspect {
     data class UserGroup(val group: Group) : ChipInspect
     data class AutoCategory(val category: String) : ChipInspect
+    data class Type(val type: ContentType) : ChipInspect
+    data class Frequency(val frequency: UploadFrequency) : ChipInspect
 }
 
 /**
@@ -104,7 +121,8 @@ private suspend fun AwaitPointerEventScope.consumeUntilReleased(first: PointerEv
 /**
  * Lists the subscribed channels currently included or matched in [target] (user group or auto-category),
  * letting the user jump straight to a channel or open [GroupsScreen] focused on it. [grouped] is `GroupRepository.grouped`, null while it
- * loads; [categoriesOf] is `GroupRepository.channelCategories`, read only for an auto-category.
+ * loads; [categoriesOf] is `GroupRepository.channelCategories`, read only for an auto-category; [typesOf] and [frequenciesOf] list the
+ * channels of a type or frequency chip. With [onSetExcluded], the dialog also offers to exclude the tag from the Feed or include it back.
  */
 @Composable
 fun ChipChannelsDialog(
@@ -113,10 +131,15 @@ fun ChipChannelsDialog(
     target: ChipInspect,
     onDismiss: () -> Unit,
     onManage: (GroupsFocus) -> Unit,
+    excluded: Boolean = false,
+    onSetExcluded: ((Boolean) -> Unit)? = null,
+    typesOf: Map<SubKey, Set<ContentType>> = emptyMap(),
+    frequenciesOf: Map<SubKey, UploadFrequency> = emptyMap(),
+    titleOverride: String? = null,
 ) {
     val shell = LocalShell.current
     val all = grouped
-    val channels = remember(all, categoriesOf, target) {
+    val channels = remember(all, categoriesOf, target, typesOf, frequenciesOf) {
         if (all == null) {
             emptyList()
         } else {
@@ -131,33 +154,62 @@ fun ChipChannelsDialog(
                         all.subscriptions.filter { target.category in categoriesOf[it.key].orEmpty() }
                     }
                 }
+
+                is ChipInspect.Type -> all.subscriptions.filter { target.type in typesOf[it.key].orEmpty() }
+
+                is ChipInspect.Frequency -> all.subscriptions.filter { frequenciesOf[it.key] == target.frequency }
             }.sortedBy { it.name.lowercase() }
         }
     }
     val multiSource = remember(all) { all != null && all.subscriptions.map { it.source }.distinct().size > 1 }
     val installed = all?.extensions.orEmpty()
-    val title = when (target) {
+    val title = titleOverride ?: when (target) {
         is ChipInspect.UserGroup -> target.group.name
         is ChipInspect.AutoCategory -> categoryLabelOrSourceName(target.category)
+        is ChipInspect.Type -> stringResource(typeLabel(target.type))
+        is ChipInspect.Frequency -> target.frequency.name
     }
     val focus = when (target) {
         is ChipInspect.UserGroup -> GroupsFocus.UserGroup(target.group.id)
         is ChipInspect.AutoCategory -> GroupsFocus.AutoCategory(target.category)
+        is ChipInspect.Type, is ChipInspect.Frequency -> null
     }
     val manageLabel = stringResource(if (target is ChipInspect.UserGroup) CoreRes.string.groups_edit else CoreRes.string.subs_manage_groups)
     val openLabel = stringResource(CoreRes.string.channel_open)
+    val manageAction: (@Composable () -> Unit)? = if (focus == null) {
+        null
+    } else {
+        val targetFocus = focus
+        {
+            ConfirmButton(manageLabel, Icons.Default.Edit, {
+                onDismiss()
+                onManage(targetFocus)
+            })
+        }
+    }
+    val tagAction = onSetExcluded
 
     AdaptiveDialog(
         title = title,
         onDismiss = onDismiss,
         confirmButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_done)) } },
-        dismissButton = {
-            ConfirmButton(manageLabel, Icons.Default.Edit, {
-                onDismiss()
-                onManage(focus)
-            })
-        },
+        dismissButton = manageAction,
         tag = "chip-channels-dialog",
+        header = {
+            if (tagAction != null) {
+                FilledTonalButton(
+                    onClick = {
+                        tagAction(!excluded)
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.sm).testTag("chip-tag-action"),
+                ) {
+                    Icon(if (excluded) Icons.Default.Check else Icons.Default.Block, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(if (excluded) CoreRes.string.common_include else CoreRes.string.common_exclude_from_feed))
+                }
+            }
+        },
     ) {
         if (all != null && channels.isEmpty()) {
             Text(

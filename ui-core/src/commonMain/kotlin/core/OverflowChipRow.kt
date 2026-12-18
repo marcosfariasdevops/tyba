@@ -87,7 +87,7 @@ private sealed interface Slot {
 
 // why: as many filter chips as fit, then a compact filter icon trigger (docs/ui.md) opening all filters in a popup or sheet; a mouse cannot swipe a row sideways, and a measured rule fits any width
 @Composable
-fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = Modifier) {
+fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = Modifier, overflow: (@Composable () -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     val flat = segments.flatMapIndexed { si, seg -> seg.chips.map { si to it } }
     val dividers = segments.indices.filter { segments[it].divider }.toSet()
@@ -117,7 +117,7 @@ fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = Modifier) 
                 Box {
                     DisposableEffect(Unit) { onDispose { open = false } }
                     MoreChip(hidden.size, open, hasActive) { open = true }
-                    if (open) ChipPopup({ open = false }) { FilterChips(segments) }
+                    if (open) ChipPopup({ open = false }) { if (overflow != null) overflow() else FilterChips(segments) }
                 }
             }.single().measure(loose)
         }
