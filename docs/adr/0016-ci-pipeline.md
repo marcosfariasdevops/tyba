@@ -10,7 +10,7 @@ Checks that nobody runs locally and a gate that takes 20 minutes both fail: cont
 - The `checks` job runs the seconds-long checks first; static analysis, tests and Android lint start once it passes and run side by side. The Isolated Projects configuration job runs after `checks` when it selects Gradle tasks. It configures the full check task graph, skipping its task actions.
 - `check` passes when every other job passed or was skipped, so a job that a change does not affect never blocks.
 - A pull request into a milestone's integration branch (`milestone/*`) runs a light gate instead of static analysis, tests and lint: `checks`, the formatting check and a compile job for the affected modules ([ADR 0024](0024-milestone-integration-branches.md)). The branch's pull request into `dev` runs the full gate.
-- On a pull request only the modules a change affects are built, mapped from the changed files by a script with its own tests; an unknown path counts as global and runs everything. A push runs every module.
+- On a pull request only affected modules are built, mapped from changed files by a tested script; an unknown path runs everything. A push to `master` runs every module; a push to `dev` skips Gradle when no Gradle-read path changed, and runs every module otherwise.
 - Gradle state is cached in the Actions cache; slow checks (fuzzing, mutation testing, release builds) run nightly instead of in the gate.
 - The jobs, the mapping, caching, the nightly workflow and the measurements are in [docs/testing.md](../testing.md) and [docs/build-performance.md](../build-performance.md).
 

@@ -1,8 +1,9 @@
 #!/bin/sh
 # why: a pull request runs Gradle only for the modules it touches and the modules that depend on them, and not at all when it touches
 # nothing Gradle reads (#451, ADR 0016). A file it does not know counts as global, so a new kind of file runs everything until it is listed.
-# Usage: sh scripts/ci/affected.sh <git range>   (or the changed paths, one per line, on stdin with "-"; --all for every module, as on
-# a push to dev or master)
+# Usage: sh scripts/ci/affected.sh [--all-if-affected] <git range> | - | --all
+#   --all: every module (push to master, or push to dev with no reachable base)
+#   --all-if-affected <git range | ->: emit empty outputs when every changed path maps to none, otherwise expand to --all (push to dev, #1265)
 # Prints five lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs
 # (#546), and compile=, the compile tasks of the light gate on a pull request into a milestone branch (#964, ADR 0024); all are empty
 # when Gradle need not run. build-logic's own tasks (spotlessCheck, detektChecks, test: #756) join them whenever
@@ -11,7 +12,12 @@
 # tasks, so each adds that task alone.
 set -euf
 cd "$(dirname "$0")/../.."
-[ $# -eq 1 ] || { echo "usage: $0 <git range> | - | --all" >&2; exit 2; }
+all_if_affected=0
+if [ "${1:-}" = --all-if-affected ]; then
+    all_if_affected=1
+    shift
+fi
+[ $# -eq 1 ] || { echo "usage: $0 [--all-if-affected] <git range> | - | --all" >&2; exit 2; }
 
 # The modules, from settings.gradle.kts: include(":a", ":b") -> "a b"
 modules=$(sed -n 's/^include(\(.*\))/\1/p' settings.gradle.kts | tr -d '": ' | tr ',' ' ')
@@ -99,6 +105,12 @@ while IFS= read -r path; do
 done <<END
 $changed
 END
+
+# why: a push to dev skips Gradle when every changed path maps to none, and runs every module (like --all) when any path affects Gradle (#1265)
+if [ "$all_if_affected" = 1 ]; then
+    non_none=$(echo "$hit" | tr ' ' '\n' | grep -vx -e none -e '' || true)
+    [ -z "$non_none" ] || hit=" all buildlogic "
+fi
 
 # why: if a global path and the detekt config both changed, its all-modules path also needs build-logic's detekt
 case " $hit " in *" buildlogic "* | *" detekt "*) buildlogic=1 ;; *) buildlogic=0 ;; esac
