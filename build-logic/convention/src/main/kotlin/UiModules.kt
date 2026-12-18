@@ -51,9 +51,12 @@ class UiLibraryPlugin : Plugin<Project> {
  * resolvable configuration carries their asset copies and build dependencies across projects without reaching into their tasks.
  */
 fun Project.hostTestComposeResourcesOf(vararg modules: String): FileCollection {
-    val resources = configurations.resolvable("moduleComposeResourcesForHostTests") {
+    // why: Gradle takes dependencies only on a dependency scope configuration, which a resolvable one extends to resolve them
+    val declared = configurations.dependencyScope("moduleComposeResourcesForHostTests")
+    modules.forEach { dependencies.add(declared.name, dependencies.project(mapOf("path" to it))) }
+    val resources = configurations.resolvable("moduleComposeResourcesForHostTestsFiles") {
+        extendsFrom(declared.get())
         attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named<Usage>(HOST_TEST_RESOURCES_USAGE)) }
     }
-    modules.forEach { dependencies.add(resources.name, dependencies.project(mapOf("path" to it))) }
     return resources.get().incoming.files
 }
