@@ -1,5 +1,4 @@
 import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
-import org.gradle.api.attributes.Usage
 
 plugins {
     id("tyba.kmp.library")
@@ -7,20 +6,6 @@ plugins {
     id("tyba.compose")
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.aboutlibraries)
-}
-
-// why: sharedUI's Android host test also reads the strings of ui-core and feature-reader; their consumable configurations expose each module's
-// asset copy without reaching into that module's tasks
-val moduleComposeResourcesForHostTests = configurations.create("moduleComposeResourcesForHostTests") {
-    isCanBeConsumed = false
-    isCanBeResolved = true
-    attributes {
-        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, "tyba-compose-resources"))
-    }
-}
-dependencies {
-    add(moduleComposeResourcesForHostTests.name, projects.uiCore)
-    add(moduleComposeResourcesForHostTests.name, projects.featureReader)
 }
 
 kotlin {
@@ -117,9 +102,8 @@ kotlin {
 kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
     // why: the plugin registers the copy task (an internal class) once the Android variant exists, so it is matched lazily by name; the device test has a copy of its own
     resources.srcDir(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
-    // why: the strings and fonts of ui-core and feature-reader live in the same layout; the resolvable configuration carries their asset copies and
-    // build dependencies across projects
-    resources.srcDir(moduleComposeResourcesForHostTests.incoming.files)
+    // why: the strings and fonts of ui-core and the feature modules live in the same layout (tyba.ui.library); list each module the shell builds on
+    resources.srcDir(hostTestComposeResourcesOf(":ui-core", ":feature-reader"))
 }
 
 // why: testDatabase() (:testing) opens an in-memory Room without a Context and the bundled SQLite of the host, which only the JVM variants
