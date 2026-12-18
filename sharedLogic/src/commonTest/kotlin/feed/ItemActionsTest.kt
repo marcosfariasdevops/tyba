@@ -115,6 +115,25 @@ class ItemActionsTest {
         assertNull(watchQueueAction(item().copy(kind = ItemKind.SERIES), state, "host"))
     }
 
+    @Test fun performingWatchQueueSendsAddOrSuggestAndReturnsFeedback() = runTest {
+        val lib = testGraph()
+        val host = lib.watchTogether.host()
+        try {
+            val actions = actions(lib)
+            val video = item(ContentType.VIDEO).copy(itemId = "vid")
+            assertEquals(ItemFeedback.WatchQueued(direct = true), actions.perform(video, ItemAction.WatchQueue(direct = true)))
+            val afterAdd = assertNotNull(lib.watchTogether.session.value?.state?.value)
+            assertEquals(listOf("vid"), afterAdd.queue.map { it.item.itemId })
+
+            val suggested = video.copy(itemId = "suggested")
+            assertEquals(ItemFeedback.WatchQueued(direct = false), actions.perform(suggested, ItemAction.WatchQueue(direct = false)))
+            val afterSuggest = assertNotNull(lib.watchTogether.session.value?.state?.value)
+            assertTrue(afterSuggest.suggestions.any { it.item.itemId == "suggested" })
+        } finally {
+            lib.watchTogether.end()
+        }
+    }
+
     @Test fun aSeriesCardOffersOnlyOpenInBrowser() {
         assertEquals(listOf(ItemAction.OpenInBrowser), itemActions(item().copy(kind = ItemKind.SERIES), menu, ItemState(canHide = true)))
     }
