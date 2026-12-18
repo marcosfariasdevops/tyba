@@ -1,0 +1,8 @@
+<resources>
+    <string name="playback_ask">询问</string>
+    <string name="playback_ignore">忽略</string>
+    <string name="gestures_scope_app">仅应用</string>
+    <string name="gestures_scope_system">系统</string>
+    <string name="playback_audio_auto">自动（应用语言，否则原声）</string>
+    <string name="playback_audio_original">原声</string>
+</resources>

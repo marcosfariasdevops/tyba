@@ -50,12 +50,6 @@
     <string name="tracking_stats_scores">Distribuição das notas</string>
     <string name="tracking_stats_years">Concluídos por ano</string>
     <string name="tracking_stats_none">Nada com nota ainda</string>
-    <string name="tracking_scale">Escala de nota</string>
-    <string name="tracking_scale_10">10 pontos</string>
-    <string name="tracking_scale_10d">10 pontos com decimais</string>
-    <string name="tracking_scale_100">100 pontos</string>
-    <string name="tracking_scale_5">5 estrelas</string>
-    <string name="tracking_scale_3">3 carinhas</string>
     <string name="tracking_word_1">Péssimo</string>
     <string name="tracking_word_2">Horrível</string>
     <string name="tracking_word_3">Muito ruim</string>

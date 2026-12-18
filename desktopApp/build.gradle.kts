@@ -33,6 +33,7 @@ dependencies {
     testImplementation(projects.featurePlayer)
     // why: TestApp loads subscriptionsModule, which sharedUI keeps as an implementation dependency
     testImplementation(projects.featureSubscriptions)
+    testImplementation(projects.featureSettings)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
     // why: DesktopModuleTest names the HttpClient's engine, which the core module's client takes from AppNetwork.httpClient

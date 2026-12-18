@@ -3,15 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.playback_audio_auto
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.playback_audio_original
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ORIGINAL_AUDIO
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageEntryLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_auto
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -32,10 +32,10 @@ class AudioSettingTest : UiTest() {
         val graph = testGraph()
         setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.AUDIO, SettingsSection.AUDIO, rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithText(s(CoreRes.string.playback_audio)).performClick()
-        onNodeWithText(s(Res.string.playback_audio_original)).performClick()
+        onNodeWithText(s(SettingsRes.string.playback_audio_original)).performClick()
         waitUntil { runBlocking { graph.prefs.prefValue(AudioLanguagePref) } == ORIGINAL_AUDIO }
         onNodeWithText(s(CoreRes.string.playback_audio)).performClick()
-        onNodeWithText(s(Res.string.playback_audio_auto)).performClick()
+        onNodeWithText(s(SettingsRes.string.playback_audio_auto)).performClick()
         waitUntil { runBlocking { graph.prefs.prefValue(AudioLanguagePref) } == "" }
         assertEquals("", runBlocking { graph.prefs.prefValue(AudioLanguagePref) })
     }

@@ -1,0 +1,12 @@
+<resources>
+    <string name="hidden_words_field">Word, phrase or regex</string>
+    <string name="hidden_words_regex">Regex</string>
+    <string name="hidden_words_channel">Also match the channel name</string>
+    <string name="hidden_words_add">Add</string>
+    <string name="hidden_words_remove">Remove</string>
+    <string name="hidden_words_invalid">Not a valid regex</string>
+    <string name="hidden_words_kind_regex">Regex</string>
+    <string name="hidden_words_kind_channel">title and channel</string>
+    <string name="sfw_style_blur">Blur</string>
+    <string name="sfw_style_hide">Hide</string>
+</resources>

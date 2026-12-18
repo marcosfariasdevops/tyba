@@ -15,6 +15,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_interface_phone
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.gestures_scope_system
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemVolumePref
@@ -27,9 +30,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_phone
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -86,7 +86,7 @@ class InterfaceSettingsTest : UiTest() {
         show(graph, SettingsSection.LAYOUT)
         onNodeWithTag("ui-layout").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(CoreRes.string.appearance_interface))) and hasAnyAncestor(hasTestTag("ui-layout")), useUnmergedTree = true).performClick()
-        onAllNodesWithText(str(Res.string.appearance_interface_phone)).onLast().performClick()
+        onAllNodesWithText(str(SettingsRes.string.appearance_interface_phone)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(UiLayoutPref).first() } == UiLayout.PHONE }
     }
 
@@ -121,7 +121,7 @@ class InterfaceSettingsTest : UiTest() {
         show(graph, SettingsSection.GESTURES, levels = levels)
         onNodeWithTag("gestures-volume-scope").assertExists()
         onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gestures-brightness-scope")), useUnmergedTree = true).performScrollTo().performClick()
-        onAllNodesWithText(str(Res.string.gestures_scope_system)).onLast().performClick()
+        onAllNodesWithText(str(SettingsRes.string.gestures_scope_system)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(SystemBrightnessPref).first() } }
         assertEquals(1, levels.asked)
         assertFalse(runBlocking { graph.prefs.pref(SystemVolumePref).first() })

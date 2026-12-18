@@ -41,4 +41,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "tyba"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
-include(":extension-api", ":sharedLogic", ":testing", ":architecture", ":ui-core", ":feature-reader", ":feature-player", ":feature-subscriptions", ":sharedUI", ":androidApp", ":desktopApp", ":harness", ":baselineprofile")
+include(":extension-api", ":sharedLogic", ":testing", ":architecture", ":ui-core", ":feature-reader", ":feature-player", ":feature-subscriptions", ":feature-settings", ":sharedUI", ":androidApp", ":desktopApp", ":harness", ":baselineprofile")

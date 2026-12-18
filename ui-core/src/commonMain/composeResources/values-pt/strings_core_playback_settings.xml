@@ -53,4 +53,6 @@
     <string name="lang_reading">Idiomas que você lê</string>
     <string name="lang_reading_hint">Fontes que publicam em vários idiomas, como quadrinhos traduzidos, mostram capítulos nestes. Vale para o que carregar depois.</string>
     <string name="player_skip">Pular</string>
+    <string name="playback_captions_app">Idioma do app (%1$s)</string>
+    <string name="lang_titles_original">Manter original</string>
 </resources>

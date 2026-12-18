@@ -17,6 +17,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_high_contrast_on
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_mode_light
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_mode_system
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_dynamic
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -31,12 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_light
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_system
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_dynamic
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_tyba
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -127,8 +127,8 @@ class AppearanceSettingsTest : UiTest() {
     @Test
     fun themeRowsShowDefaults() = runComposeUiTest {
         showTheme(testGraph())
-        hasChild("theme-palette", str(Res.string.appearance_palette_dynamic))
-        hasChild("theme-mode", str(Res.string.appearance_mode_system))
+        hasChild("theme-palette", str(SettingsRes.string.appearance_palette_dynamic))
+        hasChild("theme-mode", str(SettingsRes.string.appearance_mode_system))
     }
 
     @Test
@@ -137,11 +137,11 @@ class AppearanceSettingsTest : UiTest() {
         showTheme(graph)
         onNodeWithTag("theme-palette").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(CoreRes.string.appearance_palette))) and hasAnyAncestor(hasTestTag("theme-palette")), useUnmergedTree = true).performClick()
-        onAllNodesWithText(str(Res.string.appearance_palette_tyba)).onLast().performClick()
+        onAllNodesWithText(str(SettingsRes.string.appearance_palette_tyba)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(ThemePalettePref).first() } == ThemePalette.TYBA }
         onNodeWithTag("theme-mode").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(CoreRes.string.appearance_mode))) and hasAnyAncestor(hasTestTag("theme-mode")), useUnmergedTree = true).performClick()
-        onAllNodesWithText(str(Res.string.appearance_mode_light)).onLast().performClick()
+        onAllNodesWithText(str(SettingsRes.string.appearance_mode_light)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(ThemeModePref).first() } == ThemeMode.LIGHT }
     }
 
@@ -149,7 +149,7 @@ class AppearanceSettingsTest : UiTest() {
     fun highContrastNoteShowsOnlyWhenOn() = runComposeUiTest {
         val off = testGraph()
         showTheme(off)
-        onNodeWithText(str(Res.string.appearance_high_contrast_on)).assertDoesNotExist()
+        onNodeWithText(str(SettingsRes.string.appearance_high_contrast_on)).assertDoesNotExist()
     }
 
     @Test
@@ -157,6 +157,6 @@ class AppearanceSettingsTest : UiTest() {
         val graph = testGraph()
         runBlocking { graph.prefs.set(HighContrastPref, true) }
         showTheme(graph)
-        waitUntil { onAllNodesWithText(str(Res.string.appearance_high_contrast_on)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { onAllNodesWithText(str(SettingsRes.string.appearance_high_contrast_on)).fetchSemanticsNodes().isNotEmpty() }
     }
 }

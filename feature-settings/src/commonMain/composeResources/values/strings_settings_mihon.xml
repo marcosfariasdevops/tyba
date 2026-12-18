@@ -1,0 +1,7 @@
+<resources>
+    <string name="mihon_result">Imported %1$d works, %2$d already in the library; %3$d not imported</string>
+    <plurals name="mihon_result_repos">
+        <item quantity="one">%1$d repository added</item>
+        <item quantity="other">%1$d repositories added</item>
+    </plurals>
+</resources>

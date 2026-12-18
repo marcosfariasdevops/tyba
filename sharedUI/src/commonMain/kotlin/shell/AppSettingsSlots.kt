@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonImportScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonNotImportedDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderDefaultsSettings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.AutoloadSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.NotificationsSection
@@ -29,6 +30,7 @@ internal fun rememberSettingsSlots(lock: LockUi?, onJoinWatch: () -> Unit): Sett
         // why: one callback for the slots' lifetime, so a new lambda from App does not rebuild them or the Devices events
         val join = { joinWatch.value() }
         SettingsSlots(
+            readAbout = { Res.readBytes("files/about/$it").decodeToString() },
             readerDefaults = { model, shown -> ReaderDefaultsSettings(model, shown) },
             sources = { section -> ExtensionSettingsScreen(section) },
             devices = { DevicesSettingsScreen(join) },

@@ -53,4 +53,6 @@
     <string name="lang_reading">Languages you read</string>
     <string name="lang_reading_hint">Sources that publish in several languages, such as translated comics, show chapters in these. Applies to what loads next.</string>
     <string name="player_skip">Skip</string>
+    <string name="playback_captions_app">App language (%1$s)</string>
+    <string name="lang_titles_original">Keep original</string>
 </resources>

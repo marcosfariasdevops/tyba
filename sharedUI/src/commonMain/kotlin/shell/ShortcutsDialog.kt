@@ -29,8 +29,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_close
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_none
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.shortcuts_none
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.shortcuts_title
 import org.jetbrains.compose.resources.stringResource
 
@@ -46,7 +46,7 @@ internal fun ShortcutsDialog(keymap: Keymap = Keymap.Default, onDismiss: () -> U
             ShortcutGroup.entries.forEach { group ->
                 Text(stringResource(group.title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Shortcut.entries.filter { it.group == group }.forEach { s ->
-                    ShortcutLine(keymap.keys(s).joinToString(", ") { it.text() }.ifEmpty { stringResource(Res.string.shortcuts_none) }, stringResource(s.label))
+                    ShortcutLine(keymap.keys(s).joinToString(", ") { it.text() }.ifEmpty { stringResource(CoreRes.string.shortcuts_none) }, stringResource(s.label))
                 }
                 FixedShortcut.entries.filter { it.group == group }.forEach { ShortcutLine(it.text(), stringResource(it.label)) }
             }

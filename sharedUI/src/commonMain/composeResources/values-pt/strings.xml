@@ -8,6 +8,4 @@
     <string name="layout_title">Layout</string>
     <string name="common_expanded">Expandido</string>
     <string name="common_collapsed">Recolhido</string>
-    <string name="settings_search">Buscar nas configurações</string>
-    <string name="settings_search_none">Nenhuma configuração corresponde a “%1$s”</string>
 </resources>

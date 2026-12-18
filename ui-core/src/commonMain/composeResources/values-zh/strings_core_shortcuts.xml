@@ -44,4 +44,5 @@
     <string name="shortcuts_reset_all">重置所有快捷键</string>
     <string name="shortcuts_reset_all_hint">每个操作恢复默认按键</string>
     <string name="shortcuts_sfw">切换 SFW 模式</string>
+    <string name="shortcuts_none">无</string>
 </resources>

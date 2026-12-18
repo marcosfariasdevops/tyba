@@ -1,0 +1,8 @@
+<resources>
+    <string name="tracking_scale">评分尺度</string>
+    <string name="tracking_scale_10">10 分制</string>
+    <string name="tracking_scale_10d">10 分制（含小数）</string>
+    <string name="tracking_scale_100">100 分制</string>
+    <string name="tracking_scale_5">5 星</string>
+    <string name="tracking_scale_3">3 个表情</string>
+</resources>
