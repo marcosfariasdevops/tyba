@@ -279,6 +279,50 @@ class SessionRuntimeTest {
     }
 
     @Test
+    fun hostCanStartWithoutWaitingAfterAGuestPausesUnderThePauseMode() = runTest {
+        val network = InMemoryWatchNetwork(backgroundScope)
+        val host = host(network)
+        host.command(Command.Open(watchItem))
+        val guest = guest(network.join("guest"))
+        runCurrent()
+        host.ready(Readiness.Ready)
+        guest.ready(Readiness.Ready)
+        runCurrent()
+        host.command(Command.SetPauseMakesGuestNotReady(true))
+        guest.command(Command.Play)
+        runCurrent()
+        assertTrue(host.state.value.playing)
+        assertFalse(host.state.value.stalled)
+        assertEquals(WATCH_COUNTDOWN_MILLIS, host.state.value.countdownEndsAtMillis)
+
+        advanceTimeBy(1_000)
+        guest.command(Command.Pause)
+        runCurrent()
+        val waiting = host.state.value
+        assertTrue(waiting.playing)
+        assertTrue(waiting.stalled)
+        assertEquals(Readiness.Paused, waiting.participants.first { it.id == "guest" }.readiness)
+        assertEquals(waiting, guest.state.value)
+
+        host.command(Command.StartNow)
+        runCurrent()
+        val started = host.state.value
+        assertTrue(started.playing)
+        assertFalse(started.stalled)
+        assertEquals(setOf("guest"), started.bypassed)
+        assertEquals(Readiness.Paused, started.participants.first { it.id == "guest" }.readiness)
+        assertEquals(started, guest.state.value)
+        assertEquals(1_000L + WATCH_COUNTDOWN_MILLIS, started.countdownEndsAtMillis)
+
+        guest.command(Command.Play)
+        runCurrent()
+        val resumed = host.state.value
+        assertEquals(Readiness.Ready, resumed.participants.first { it.id == "guest" }.readiness)
+        assertEquals(emptySet(), resumed.bypassed)
+        assertEquals(resumed, guest.state.value)
+    }
+
+    @Test
     fun endedHostDoesNotApplyLocalCommands() = runTest {
         val network = InMemoryWatchNetwork(backgroundScope)
         val host = host(network)

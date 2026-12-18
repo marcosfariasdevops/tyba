@@ -333,6 +333,48 @@ class WatchPlaybackTest {
         assertTrue(f.engine.state.value.playing)
     }
 
+    @Test fun sharedCountdownHoldsPlaybackUntilItsEndOnTheSessionClock() = runTest {
+        val f = fixture()
+        follow(f, playing = true)
+        assertTrue(f.engine.state.value.playing)
+        val start = 10_000L
+        f.session.state.update { it?.copy(playing = true, countdownEndsAtMillis = 3_000, atMillis = 3_000, positionMillis = start) }
+        runCurrent()
+        assertFalse(f.engine.state.value.playing)
+
+        advanceTimeBy(2_999)
+        runCurrent()
+        assertFalse(f.engine.state.value.playing)
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(f.engine.state.value.playing)
+    }
+
+    @Test fun aGuestPausedInThePauseModeStaysLocallyPausedAndTogglePlayResumesIt() = runTest {
+        val f = fixture()
+        follow(f, playing = true)
+        assertTrue(f.engine.state.value.playing)
+        val state = f.session.state.value!!
+        f.session.state.value = state.copy(
+            playing = true,
+            positionMillis = 10_500,
+            atMillis = 0,
+            countdownEndsAtMillis = 2_000,
+            participants = listOf(
+                Participant("host", "Host", Readiness.Ready),
+                Participant(f.session.selfId, "Guest", Readiness.Paused),
+            ),
+        )
+        runCurrent()
+        assertFalse(f.engine.state.value.playing)
+        val reports = f.session.reports
+
+        f.controller.togglePlay()
+        runCurrent()
+        assertEquals(Command.Play, f.session.commands.last())
+        assertEquals(reports, f.session.reports)
+    }
+
     @Test fun missingExtensionReportsFailureForTheRequestedItem() = runTest {
         val f = fixture()
         follow(f)
