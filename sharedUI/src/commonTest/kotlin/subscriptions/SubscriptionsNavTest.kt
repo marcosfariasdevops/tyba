@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -16,8 +17,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_empty
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -33,7 +34,7 @@ class SubscriptionsNavTest : UiTest() {
     private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
     private fun ComposeUiTest.openSubscriptions() {
-        onAllNodes(hasContentDescription(s(Res.string.nav_subscriptions)) and hasClickAction()).onFirst().performClick()
+        onAllNodes(hasContentDescription(s(CoreRes.string.nav_subscriptions)) and hasClickAction()).onFirst().performClick()
     }
 
     private fun ComposeUiTest.onFeed() = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.feed_empty_no_subs)).fetchSemanticsNodes().isNotEmpty() }
@@ -43,7 +44,7 @@ class SubscriptionsNavTest : UiTest() {
         setContent { TestApp(graph, testPlayerUi(graph)) }
         onFeed()
         listOf(CoreRes.string.nav_feed, Res.string.nav_library, Res.string.nav_browse).forEach { onAllNodesWithText(s(it)).onFirst().assertExists() }
-        onAllNodes(hasText(s(Res.string.nav_subscriptions)) and hasClickAction()).assertCountEquals(0)
+        onAllNodes(hasText(s(CoreRes.string.nav_subscriptions)) and hasClickAction()).assertCountEquals(0)
         openSubscriptions()
         onNodeWithContentDescription(s(CoreRes.string.nav_back)).performClick()
         onFeed()

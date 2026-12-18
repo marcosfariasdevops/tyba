@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +49,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_see_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.menuGestures
@@ -112,7 +113,7 @@ internal fun ChannelBubble(channel: ChannelRoute, size: Dp) {
             Text(name, Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
         DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem({ Text(stringResource(Res.string.media_link_menu)) }, {
+            DropdownMenuItem({ Text(stringResource(CoreRes.string.media_link_menu)) }, {
                 menu = false
                 linking = true
             }, leadingIcon = { Icon(Icons.Default.Link, null) })

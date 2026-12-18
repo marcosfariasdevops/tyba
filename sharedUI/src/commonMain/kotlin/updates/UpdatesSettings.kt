@@ -116,7 +116,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_fixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_full
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_gap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_off
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_retry
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_friday
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_monday
@@ -333,7 +333,7 @@ private fun StatLines(o: SourceOverview) {
     val rest = buildList {
         add(stringResource(Res.string.updates_last_full, o.stats.lastFullRefreshMillis?.let(::dateTime) ?: stringResource(Res.string.updates_never)))
         if (o.stats.lastRoundMillis != null && (o.stats.failures > 0 || o.stats.skippedByCadence > 0)) add(stringResource(Res.string.updates_last_round, count(o.stats.failures), count(o.stats.skippedByCadence)))
-        o.stats.retryAtMillis?.let { add(stringResource(Res.string.updates_retry, clockTime(it))) }
+        o.stats.retryAtMillis?.let { add(stringResource(CoreRes.string.updates_retry, clockTime(it))) }
         if (o.heavy) add(stringResource(Res.string.updates_heavy))
     }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -18,8 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FailedSubscriptionsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_empty
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -54,7 +54,7 @@ class FailedSubscriptionsTest : UiTest() {
         onNodeWithText(runBlocking { getString(CoreRes.string.subs_unsubscribe) }).performClick()
         onAllNodesWithText(runBlocking { getString(CoreRes.string.subs_unsubscribe) }).onLast().performClick()
         waitUntil { runBlocking { db.subscriptions().list().none { it.name == "Alpha" } } }
-        onNodeWithText(runBlocking { getString(Res.string.failed_empty) }).assertExists()
+        onNodeWithText(runBlocking { getString(SubscriptionsRes.string.failed_empty) }).assertExists()
     }
 
     @Test

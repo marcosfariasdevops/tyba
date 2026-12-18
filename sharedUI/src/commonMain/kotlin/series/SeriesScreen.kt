@@ -1,5 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfWords
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialogs
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChapterSelectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfPanes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesItemsUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shelfLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSeriesBody
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.seriesBody
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -137,18 +147,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_not_here
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_open_file
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove_confirm
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue_plain
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_change
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_view
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_view
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_all_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_nothing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_pick
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_play_first
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read_first
@@ -291,7 +301,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                             }
                         }
                         if (body.shelved) {
-                            OverflowItem(stringResource(Res.string.series_organize), Icons.Default.Tune, enabled = series != null) {
+                            OverflowItem(stringResource(CoreRes.string.series_organize), Icons.Default.Tune, enabled = series != null) {
                                 close()
                                 volumeDialog = VolumeDialog.Organize
                             }
@@ -306,7 +316,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                             close()
                             pickCover()
                         }
-                        OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) {
+                        OverflowItem(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) {
                             close()
                             viewModel.show(SeriesDialog.LINK)
                         }
@@ -331,7 +341,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                     Row {
                         Box(
                             Modifier.width(if (compact) 96.dp else 120.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .clickable(onClickLabel = stringResource(Res.string.series_cover_view), role = Role.Button) { viewModel.show(SeriesDialog.COVER) }.testTag("series-cover"),
+                                .clickable(onClickLabel = stringResource(CoreRes.string.series_cover_view), role = Role.Button) { viewModel.show(SeriesDialog.COVER) }.testTag("series-cover"),
                         ) {
                             cover?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
                         }
@@ -363,7 +373,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                     }
                     TagChips(seriesTags, state.browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
                     shownDescription?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay, startExpanded = beside) }
-                    info?.error?.let { Text(stringResource(Res.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
+                    info?.error?.let { Text(stringResource(CoreRes.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 }
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->

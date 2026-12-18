@@ -101,7 +101,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_current
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_dropped
@@ -407,7 +407,7 @@ internal fun TrackingScreen(status: TrackStatus, tag: String?, width: Dp, bar: S
         ConfirmDialog(
             title = stringResource(Res.string.tracking_tag_delete_title, tag),
             text = pluralStringResource(Res.plurals.tracking_tag_delete_body, all.size, all.size),
-            confirmLabel = stringResource(Res.string.common_delete),
+            confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = {
                 scope.launch {

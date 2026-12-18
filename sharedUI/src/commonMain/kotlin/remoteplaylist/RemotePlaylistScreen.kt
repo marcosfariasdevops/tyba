@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -78,9 +79,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.OriginChips
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.OriginKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_failed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_load_more
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_playlist_count
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_load_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_playlist_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlist_remote_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_synced
@@ -141,7 +142,7 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                     val all = loaded.map { it.ui.item }
                     scope.launch { playAll(if (shuffle) all.shuffled() else all, events.menu, onPlay) }
                 }
-                PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), inset, headerWidth, chips = {
+                PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(CoreRes.string.channel_playlist_count, it) }), inset, headerWidth, chips = {
                     OriginChips(
                         PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }),
                         state.sources,
@@ -164,7 +165,7 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth) }
                         state.error?.let { msg ->
                             item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-                                Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
+                                Text(stringResource(CoreRes.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
                             }
                         }
                         val list = shownItems
@@ -184,7 +185,7 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                         }
                         if (cursor != null && !state.busy) {
                             item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                                TextButton(events.onMore, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
+                                TextButton(events.onMore, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(CoreRes.string.channel_load_more)) }
                             }
                         }
                     }

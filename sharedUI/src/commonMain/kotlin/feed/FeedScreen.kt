@@ -167,11 +167,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_search_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_search_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_show_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_content_types
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_categories
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_content_types
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_back
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
@@ -340,7 +340,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 ),
             ) {
                 SfwAction(state.sfw, viewModel::setSfw)
-                BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
+                BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
                 // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
                 if (refreshing) {
                     BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
@@ -620,17 +620,17 @@ private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedK
         },
         // why: types collapse only when nothing else is left to, so the filter icon chip stays on screen on the narrowest phone
         collapseRank = 2,
-        title = stringResource(Res.string.groups_content_types),
+        title = stringResource(CoreRes.string.groups_content_types),
         divider = true,
     )
     OverflowChipRow(
         listOfNotNull(
-            if (groups.isEmpty()) null else groupSegment(groups, filter.groupId, stringResource(Res.string.groups_title), onInspect = { onInspect(ChipInspect.UserGroup(it)) }) { onChange(scope.selectGroup(it)) },
+            if (groups.isEmpty()) null else groupSegment(groups, filter.groupId, stringResource(CoreRes.string.groups_title), onInspect = { onInspect(ChipInspect.UserGroup(it)) }) { onChange(scope.selectGroup(it)) },
             // why: a type feed already narrows the types, so its chips would only repeat the switcher
             if (kind.types.isEmpty()) types else null,
             narrowingSegment(narrowing),
             frequencySegment(frequencies, filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
-            categorySegment(scope.categories, filter.categories, stringResource(Res.string.groups_categories), onInspect = { onInspect(ChipInspect.AutoCategory(it)) }) { c -> onChange(scope.toggleCategory(c)) },
+            categorySegment(scope.categories, filter.categories, stringResource(CoreRes.string.groups_categories), onInspect = { onInspect(ChipInspect.AutoCategory(it)) }) { c -> onChange(scope.toggleCategory(c)) },
         ),
     )
 }

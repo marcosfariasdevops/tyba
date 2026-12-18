@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
 
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
@@ -25,11 +26,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.EXTENSIONS_WAIT
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_dismiss
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_matches
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_none
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.match_dismiss
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.match_suggested_matches
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.match_suggested_none
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.source_order_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
@@ -70,7 +70,7 @@ class MediaLinkMatchingTest : UiTest() {
         // why: the order loads through ExtensionsViewModel, whose scope runs on the real Main dispatcher and not the test's clock
         waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithTag("source-order-youtube").fetchSemanticsNodes().isNotEmpty() }
         // why: dragging has no test input here, so this is the accessibility path to the same move
-        val up = s(Res.string.source_order_up, "youtube")
+        val up = s(SubscriptionsRes.string.source_order_up, "youtube")
         val actions = onNodeWithTag("source-order-youtube").performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
         runOnUiThread { actions.first { it.label == up }.action() }
         waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefs.prefValue(SourceOrderPref) } == listOf("youtube", "peertube", "rss") }
@@ -88,10 +88,10 @@ class MediaLinkMatchingTest : UiTest() {
         setContent { TestHost(lib) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(lib)) } }
         waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag("suggested-links").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("suggested-links").performClick()
-        onNodeWithText(s(Res.string.match_suggested_matches, 3), substring = true).assertExists()
-        onNodeWithText(s(Res.string.match_dismiss)).performClick()
+        onNodeWithText(s(SubscriptionsRes.string.match_suggested_matches, 3), substring = true).assertExists()
+        onNodeWithText(s(SubscriptionsRes.string.match_dismiss)).performClick()
         waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefs.prefValue(DismissedLinksPref) }.size == 1 }
-        waitUntil(timeoutMillis = WAIT) { onAllNodesWithText(s(Res.string.match_suggested_none)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = WAIT) { onAllNodesWithText(s(SubscriptionsRes.string.match_suggested_none)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test

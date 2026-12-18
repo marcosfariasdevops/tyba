@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_subscribers">%1$s 位订阅者</string>
+    <string name="channel_uploads">上传</string>
+    <string name="channel_local_note">此来源没有频道页面，正在显示你的动态中的视频。</string>
+    <string name="channel_empty">暂无视频</string>
+    <string name="channel_tab_videos">视频</string>
+    <string name="channel_tab_shorts">Shorts</string>
+    <string name="channel_tab_live">直播</string>
+    <string name="channel_tab_playlists">播放列表</string>
+    <string name="channel_tab_community">社区</string>
+    <string name="channel_post_comments">%1$s 条评论</string>
+    <string name="channel_poll_votes">%1$s 票</string>
+    <string name="channel_post_show_more">阅读更多</string>
+    <string name="channel_post_image">帖子图片</string>
+</resources>

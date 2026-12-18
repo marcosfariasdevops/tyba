@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -91,7 +92,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_where_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_none
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -292,7 +293,7 @@ internal fun SourcedEntry(
                     enabled = !subscribed,
                 ) { env.onSubscribe(source to it) }
             },
-            seriesMember?.let { ItemAction(stringResource(Res.string.media_link_menu), Icons.Default.Link) { linking = true } },
+            seriesMember?.let { ItemAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { linking = true } },
         ),
         source = if (showSource) SourceBadge(env.names[key] ?: source, env.icons[key]) else null,
         creatorAvatar = creator?.let { c -> CreatorAvatar(c.avatar ?: env.subs.firstOrNull { it.source == source && it.creatorId == c.id }?.avatar) },

@@ -22,4 +22,5 @@
     <string name="cache_reuse_pages_hint">Channel tabs and Explore pages opened within this time, here or on a synced device, are shown without asking the source again. Pull to refresh still asks it.</string>
     <string name="cache_reuse_headers">Reuse channel headers for</string>
     <string name="cache_reuse_headers_hint">Channel headers and Explore's sections, which rarely change.</string>
+    <string name="updates_retry">Source limit, retrying at %1$s</string>
 </resources>

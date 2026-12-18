@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.tag
 
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,7 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_open
 import org.jetbrains.compose.resources.stringResource
@@ -132,7 +133,7 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
                 MediaGrid(layout) {
                     state.error?.let { msg ->
                         item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-                            Text(stringResource(Res.string.series_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
+                            Text(stringResource(CoreRes.string.series_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
                         }
                     }
                     val list = shownItems

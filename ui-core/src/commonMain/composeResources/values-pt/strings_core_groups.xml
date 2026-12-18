@@ -7,4 +7,7 @@
     <string name="groups_reason_matched">combinado</string>
     <string name="groups_reason_added">adicionado</string>
     <string name="groups_has_rule">Tem uma regra</string>
+    <string name="groups_title">Grupos</string>
+    <string name="groups_content_types">Tipos de conteúdo</string>
+    <string name="groups_categories">Categorias</string>
 </resources>

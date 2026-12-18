@@ -45,8 +45,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -232,12 +232,12 @@ class ScreenshotTest {
 
     @Test fun browse() = every("browse") { open(s(Res.string.nav_browse)) }
 
-    @Test fun subscriptions() = every("subscriptions") { open(s(Res.string.nav_subscriptions), description = true) }
+    @Test fun subscriptions() = every("subscriptions") { open(s(CoreRes.string.nav_subscriptions), description = true) }
 
-    @Test fun settings() = every("settings") { open(s(Res.string.nav_settings)) }
+    @Test fun settings() = every("settings") { open(s(CoreRes.string.nav_settings)) }
 
     @Test fun changelog() = every("settings-changelog") {
-        open(s(Res.string.nav_settings))
+        open(s(CoreRes.string.nav_settings))
         // why: About is the last category, below the fold of the overview and the side list
         onAllNodes(hasText(s(CoreRes.string.about_title)) and hasClickAction()).onFirst().performScrollTo().performClick()
         waitForIdle()

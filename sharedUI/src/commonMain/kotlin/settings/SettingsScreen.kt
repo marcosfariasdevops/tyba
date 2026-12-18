@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -80,7 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -120,7 +121,7 @@ internal fun SettingsScreen(
     pairingViewModel: PairingViewModel = koinViewModel(),
 ) {
     val model = settingsViewModel.model
-    val title = stringResource(Res.string.nav_settings)
+    val title = stringResource(CoreRes.string.nav_settings)
     val devices by devicesViewModel.uiState.collectAsStateWithLifecycle()
     // why: collected by the dialog that reads it, so nothing runs for the pairing flow while no dialog is open
     val pairing: @Composable () -> PairingUiState = { pairingViewModel.uiState.collectAsStateWithLifecycle().value }

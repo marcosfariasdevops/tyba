@@ -33,7 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_unhide
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_unhide
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_field
@@ -112,7 +112,7 @@ internal fun HiddenWordsSettings(model: SettingsModel) {
         SettingNote(stringResource(CoreRes.string.hidden_channels_title) + ": " + stringResource(CoreRes.string.hidden_channels_hint))
         channels.forEach { c: HiddenChannel ->
             SettingRow(c.name.ifEmpty { c.creatorId }, c.source) {
-                TextButton({ scope.launch { model.unhide(c.key) } }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
+                TextButton({ scope.launch { model.unhide(c.key) } }) { Text(stringResource(CoreRes.string.hidden_channels_unhide)) }
             }
         }
     }

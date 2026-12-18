@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfWords
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -27,7 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSizeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSizeOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize_over_source_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -63,7 +64,7 @@ internal fun OrganizeDialog(
     val size = if (custom) groupSizeOf(text) else picked
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.series_organize), Modifier.semantics { heading() }) },
+        title = { Text(stringResource(CoreRes.string.series_organize), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Column(Modifier.selectableGroup()) {
