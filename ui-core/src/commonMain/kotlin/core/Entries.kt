@@ -19,6 +19,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_chapter
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_episode
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_issue
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_track
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_title_chapter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_title_episode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_title_issue
@@ -51,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable_reason
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_views
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** What a series calls its sections and entries (ADR 0019). */
@@ -64,6 +69,42 @@ data class Terms(val section: SectionTerm, val entry: EntryTerm) {
 
 /** An entry number as a source shows it: 3.0 is "3", 12.5 stays "12.5". */
 fun entryNumberText(n: Double): String = if (n % 1.0 == 0.0 && n >= Long.MIN_VALUE && n <= Long.MAX_VALUE) n.toLong().toString() else n.toString()
+
+/** Entry numbers joined into ranges: "1–5, 8"; unknown numbers are left out. */
+public fun entryRanges(numbers: List<Double?>): String {
+    val sorted = numbers.filterNotNull().distinct().sorted()
+    if (sorted.isEmpty()) return ""
+    val ranges = mutableListOf<Pair<Double, Double>>()
+    var start = sorted.first()
+    var end = start
+    for (n in sorted.drop(1)) {
+        if (n - end <= 1.0) {
+            end = n
+        } else {
+            ranges += start to end
+            start = n
+            end = n
+        }
+    }
+    ranges += start to end
+    return ranges.joinToString(", ") { (a, b) -> if (a == b) entryNumberText(a) else "${entryNumberText(a)}–${entryNumberText(b)}" }
+}
+
+/** The entry numbers in the series' own term: "Ch. 1–5, 8"; empty without numbers. */
+@Composable
+public fun entryRangesText(terms: Terms, numbers: List<Double?>): String {
+    val text = entryRanges(numbers)
+    return if (text.isEmpty()) "" else stringResource(terms.entry.short(), text)
+}
+
+/** How many entries the work has, in its own term: "3 chapters", "2 episodes". */
+@Composable
+public fun entryCountText(term: EntryTerm, count: Int): String = when (term) {
+    EntryTerm.EPISODE -> pluralStringResource(CoreRes.plurals.entries_count_episode, count, count)
+    EntryTerm.CHAPTER -> pluralStringResource(CoreRes.plurals.entries_count_chapter, count, count)
+    EntryTerm.ISSUE -> pluralStringResource(CoreRes.plurals.entries_count_issue, count, count)
+    EntryTerm.TRACK -> pluralStringResource(CoreRes.plurals.entries_count_track, count, count)
+}
 
 private fun SectionTerm.numbered(): StringResource = when (this) {
     SectionTerm.SEASON -> CoreRes.string.section_season_n

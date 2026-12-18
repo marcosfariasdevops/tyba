@@ -24,4 +24,22 @@
     <string name="entry_play_chapter">阅读此话</string>
     <string name="entry_play_issue">阅读此期</string>
     <string name="entry_play_track">播放此曲</string>
+    <plurals name="entries_count_episode">
+        <item quantity="one">%1$d 集</item>
+        <item quantity="other">%1$d 集</item>
+    </plurals>
+    <plurals name="entries_count_chapter">
+        <item quantity="one">%1$d 章</item>
+        <item quantity="other">%1$d 章</item>
+    </plurals>
+    <plurals name="entries_count_issue">
+        <item quantity="one">%1$d 期</item>
+        <item quantity="other">%1$d 期</item>
+    </plurals>
+    <plurals name="entries_count_track">
+        <item quantity="one">%1$d 首</item>
+        <item quantity="other">%1$d 首</item>
+    </plurals>
+    <string name="entries_show">显示%1$s</string>
+    <string name="entries_hide">隐藏%1$s</string>
 </resources>
