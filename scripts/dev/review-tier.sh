@@ -15,24 +15,26 @@
 # tier, at least light and at most the pull request's tier, and since=<c> follows. A diff it cannot read (colour, a quoted path or
 # one with a space, no diff header, an empty pull request diff) counts as code, and gets no lighter round.
 # Usage: sh scripts/dev/review-tier.sh [--label <n>] <git range> | -   (-: a unified diff on stdin)
-#        sh scripts/dev/review-tier.sh --pr <n> [--head <commit>]
+#        sh scripts/dev/review-tier.sh --pr <n> [--head <commit>] [--no-label]
 #   (from git when origin has the pull request's head, else gh pr diff)
-#   (--head: that commit instead of GitHub's head, for pr.sh)
+#   (--head: that commit instead of GitHub's head, for pr.sh; --no-label: skip editing PR labels)
 # --pr and --label label pull request <n> review:<tier>, which only warns when it fails
 set -euf
 
 usage() {
-    echo "usage: $0 [--label <n>] <git range> | - | --pr <n> [--head <commit>]" >&2
+    echo "usage: $0 [--label <n>] <git range> | - | --pr <n> [--head <commit>] [--no-label]" >&2
     exit 2
 }
 pr=''
 label=''
+no_label=''
 source=''
 head=''
 while [ $# -gt 0 ]; do
     case $1 in
         --pr) pr=$2 label=$2; shift 2 ;;
         --label) label=$2; shift 2 ;;
+        --no-label) no_label=1; shift ;;
         --head) head=$2; shift 2 ;;
         *) [ -z "$source" ] || usage; source=$1; shift ;;
     esac
@@ -306,7 +308,7 @@ echo "reason=$reason"
 echo "review=$review"
 [ -z "$since" ] || echo "since=$since"
 
-if [ -n "$label" ]; then
+if [ -z "$no_label" ] && [ -n "$label" ]; then
     others=$(for t in skip light standard deep; do [ "$t" = "$tier" ] || printf 'review:%s,' "$t"; done)
     # why: the label only shows the tier in the pull request list; finish.sh recomputes it, so a missing label never blocks
     gh pr edit "$label" --remove-label "${others%,}" --add-label "review:$tier" > /dev/null 2>&1 ||

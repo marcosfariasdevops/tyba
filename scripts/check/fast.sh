@@ -47,6 +47,7 @@ run() {
 
 run commits sh scripts/check/commits.sh "$base..HEAD"
 run test-commits sh scripts/check/test-commits.sh "$base..HEAD"
+run scopes python3 scripts/check/scopes.py
 run docs sh scripts/check/docs.sh "$base"
 run agents sh scripts/check/agents.sh
 
@@ -62,7 +63,7 @@ quiet() {
         return 1
     }
 }
-if changed scripts/dev scripts/check scripts/release .claude/hooks .claude/settings.json .github/workflows/cache-cleanup.yml; then
+if changed scripts/dev scripts/check scripts/hooks scripts/release .claude/hooks .claude/settings.json .github/workflows/cache-cleanup.yml .github/workflows/review.yml; then
     for t in scripts/dev/tests/*-test.sh; do [ -f "$t" ] && run "$(basename "$t" .sh)" quiet sh "$t"; done
 fi
 if changed scripts/ci/affected.sh scripts/ci/affected-test.sh '*.gradle.kts'; then run affected-test quiet sh scripts/ci/affected-test.sh; fi

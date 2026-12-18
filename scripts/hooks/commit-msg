@@ -1,9 +1,22 @@
 #!/bin/sh
-# Rejects a commit whose header is not Conventional Commits, and adds `Refs #n` from a <type>/<n>-<slug> branch when the
-# message names no issue. Enabled with `git config core.hooksPath scripts/hooks`.
+# Rejects a commit whose header is not Conventional Commits or whose Co-Authored-By trailer is malformed, and adds `Refs #n`
+# from a <type>/<n>-<slug> branch when the message names no issue. Enabled with `git config core.hooksPath scripts/hooks`.
 set -eu
 root=$(git rev-parse --show-toplevel)
-sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1" | sed -n '/[^[:space:]]/{p;q;}' | sh "$root/scripts/check/commit-header.sh"
+body=$(sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1")
+header=$(printf '%s\n' "$body" | sed -n '/[^[:space:]]/{p;q;}')
+printf '%s\n' "$header" | sh "$root/scripts/check/commit-header.sh"
+case $header in
+    'Merge '* | 'fixup! '* | 'squash! '* | 'amend! '*) ;;
+    *)
+        if printf '%s\n' "$body" | grep -Eiq '^Co-Authored-By:'; then
+            if ! printf '%s\n' "$body" | grep -Eiq '^Co-Authored-By: [^<>]+ <[^ <>@]+@[^ <>@]+\.[^ <>@]+>$'; then
+                echo "commit message has a malformed Co-Authored-By trailer; use: Co-Authored-By: <Model> <noreply@vendor.com>" >&2
+                exit 1
+            fi
+        fi
+        ;;
+esac
 issue=$(git symbolic-ref --short -q HEAD | sed -n 's|^[a-z]*/\([0-9][0-9]*\)-.*|\1|p')
 [ -n "$issue" ] || exit 0
 sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1" | grep -Eq '(^|[^[:alnum:]])#[0-9]+([^[:alnum:]_]|$)' && exit 0
