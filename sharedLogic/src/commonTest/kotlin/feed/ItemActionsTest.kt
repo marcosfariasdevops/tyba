@@ -25,7 +25,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.QueueChange
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.itemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.watchQueueAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.GuestPermissions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Participant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.QueueSuggestion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionQueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -86,6 +94,25 @@ class ItemActionsTest {
             ),
             itemActions(item(), menu, ItemState(canHide = true)),
         )
+    }
+
+    @Test fun aWatchQueueActionOffersAddOrSuggestAndHidesQueuedOrUnsupportedItems() {
+        val video = item(ContentType.VIDEO)
+        val host = Participant("host", "Host", Readiness.Ready)
+        val guest = Participant("guest", "Guest", Readiness.Ready)
+        val current = item(ContentType.COMIC).copy(itemId = "current")
+        val state = SessionState(1, "host", item = current.toWire(), participants = listOf(host, guest))
+        assertEquals(ItemAction.WatchQueue(true), watchQueueAction(video, state, "host"))
+        assertEquals(ItemAction.WatchQueue(false), watchQueueAction(video, state, "guest"))
+        val granted = state.copy(participants = listOf(host, guest.copy(guestPermissions = GuestPermissions(addToQueue = true))))
+        assertEquals(ItemAction.WatchQueue(true), watchQueueAction(video, granted, "guest"))
+        assertNull(watchQueueAction(video, state, null))
+        assertNull(watchQueueAction(video, null, "host"))
+        assertNull(watchQueueAction(current, state, "host"))
+        assertNull(watchQueueAction(video, state.copy(queue = listOf(SessionQueueEntry(1, video.toWire(), "host"))), "host"))
+        assertNull(watchQueueAction(video, state.copy(suggestions = listOf(QueueSuggestion(1, video.toWire(), "guest"))), "host"))
+        assertNull(watchQueueAction(item(ContentType.PODCAST), state, "host"))
+        assertNull(watchQueueAction(item().copy(kind = ItemKind.SERIES), state, "host"))
     }
 
     @Test fun aSeriesCardOffersOnlyOpenInBrowser() {
