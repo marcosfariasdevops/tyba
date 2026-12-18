@@ -13,14 +13,8 @@
         <item quantity="one">Download %1$d</item>
         <item quantity="other">Download %1$d</item>
     </plurals>
-    <string name="series_cover_change">Change cover…</string>
-    <string name="series_cover_reset">Reset cover</string>
-    <string name="series_cover_not_image">That file is not an image (PNG, JPEG, WebP or GIF).</string>
-    <string name="series_cover_too_large">That image is larger than 10 MB.</string>
     <string name="series_tag_empty">The source lists no works under this tag.</string>
     <string name="series_tag_open">Works tagged %1$s</string>
     <string name="series_languages">Languages</string>
     <string name="series_languages_default">Use default</string>
-    <string name="series_organize_default">Default (%1$s)</string>
-    <string name="series_organize_over_source_hint">Use these groups even when the source sends its own</string>
 </resources>

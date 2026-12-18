@@ -708,7 +708,7 @@ fun ChapterSelectionBar(words: ShelfWords, count: Int, onClear: () -> Unit, onMo
     )
 }
 
-/** What the volume dialogs change, as plain functions (docs/ui.md); the series page's [SeriesViewModel] does it. */
+/** What the volume dialogs change, as plain functions (docs/ui.md); the series page's `SeriesViewModel` does it. */
 class VolumeEvents(
     /** Makes a volume of [itemIds]; [made] gets its id. */
     val onAdd: (name: String, from: Double?, to: Double?, itemIds: List<String>, made: (String) -> Unit) -> Unit,

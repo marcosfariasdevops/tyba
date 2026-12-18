@@ -95,6 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChapterSelectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CoverViewer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButton
@@ -129,6 +130,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCoverPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguageChipState
@@ -149,7 +151,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue_plain
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_change
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_all_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_count
@@ -174,6 +175,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_change
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
@@ -312,7 +314,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                                 volumeDialog = VolumeDialog.Restore
                             }
                         }
-                        OverflowItem(stringResource(Res.string.series_cover_change), Icons.Default.Image) {
+                        OverflowItem(stringResource(CoreRes.string.series_cover_change), Icons.Default.Image) {
                             close()
                             pickCover()
                         }

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.series
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -31,13 +31,12 @@ import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.CoverRejected
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_change
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_not_image
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_reset
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_too_large
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_change
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_not_image
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_reset
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_too_large
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -48,7 +47,7 @@ import org.jetbrains.compose.resources.stringResource
  * [onChange] (null: no action) picks an image of the user's own; [onReset] (only for such an image) goes back to the source's.
  */
 @Composable
-internal fun CoverViewer(model: Any?, title: String, onChange: (() -> Unit)?, onReset: (() -> Unit)?, onDismiss: () -> Unit) {
+fun CoverViewer(model: Any?, title: String, onChange: (() -> Unit)?, onReset: (() -> Unit)?, onDismiss: () -> Unit) {
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("cover-viewer")) {
             // why: with no image there is nothing to load, and touching Coil would create its singleton loader before the App sets it
@@ -60,8 +59,8 @@ internal fun CoverViewer(model: Any?, title: String, onChange: (() -> Unit)?, on
             ) {
                 IconButton(onDismiss) { Icon(Icons.Default.Close, stringResource(CoreRes.string.common_close), tint = Color.White) }
                 Text(title, Modifier.weight(1f).padding(horizontal = Spacing.sm), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (onReset != null) TextButton(onReset) { Text(stringResource(Res.string.series_cover_reset), color = Color.White) }
-                if (onChange != null) TextButton(onChange) { Text(stringResource(Res.string.series_cover_change), color = Color.White) }
+                if (onReset != null) TextButton(onReset) { Text(stringResource(CoreRes.string.series_cover_reset), color = Color.White) }
+                if (onChange != null) TextButton(onChange) { Text(stringResource(CoreRes.string.series_cover_change), color = Color.White) }
             }
         }
     }
@@ -72,14 +71,14 @@ internal fun CoverViewer(model: Any?, title: String, onChange: (() -> Unit)?, on
  * notice says why it cannot be a cover, when [setCover] throws [CoverRejected].
  */
 @Composable
-internal fun rememberCoverPicker(setCover: suspend (ByteArray) -> Unit, scope: CoroutineScope, notices: Notices): () -> Unit {
+fun rememberCoverPicker(setCover: suspend (ByteArray) -> Unit, scope: CoroutineScope, notices: Notices): () -> Unit {
     val launcher = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
         if (file != null) {
             scope.launch {
                 try {
                     setCover(file.readBytes())
                 } catch (e: CoverRejected) {
-                    notices.show(getString(if (e.reason == CoverRejected.Reason.TOO_LARGE) Res.string.series_cover_too_large else Res.string.series_cover_not_image))
+                    notices.show(getString(if (e.reason == CoverRejected.Reason.TOO_LARGE) CoreRes.string.series_cover_too_large else CoreRes.string.series_cover_not_image))
                 }
             }
         }

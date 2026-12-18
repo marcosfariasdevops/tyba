@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.series
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,14 +27,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSizeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSizeOf
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize_default
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize_over_source_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_group_custom
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize_default
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize_over_source_hint
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -45,7 +44,7 @@ import org.jetbrains.compose.resources.stringResource
  * replace the source's volumes. [onSave] gets a null size for Default. The links ([onNewVolume], [onRestore]) lead to the own-volume actions (docs/library.md).
  */
 @Composable
-internal fun OrganizeDialog(
+fun OrganizeDialog(
     words: ShelfWords,
     presets: List<Int>,
     grouping: SeriesGrouping?,
@@ -68,7 +67,7 @@ internal fun OrganizeDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Column(Modifier.selectableGroup()) {
-                    GroupSizeOption(stringResource(Res.string.series_organize_default, groupSizeLabel(globalSize, presets)), isDefault, Modifier.testTag("organize-default")) {
+                    GroupSizeOption(stringResource(CoreRes.string.series_organize_default, groupSizeLabel(globalSize, presets)), isDefault, Modifier.testTag("organize-default")) {
                         picked = null
                         custom = false
                     }
@@ -85,7 +84,7 @@ internal fun OrganizeDialog(
                 }
                 if (custom) CustomGroupSizeField(text, { text = it }, Modifier.padding(top = Spacing.sm))
                 Box(Modifier.testTag("organize-over-source")) {
-                    SwitchRow(stringResource(words.overSource), stringResource(Res.string.series_organize_over_source_hint), over && !isDefault, enabled = !isDefault, onChange = { over = it })
+                    SwitchRow(stringResource(words.overSource), stringResource(CoreRes.string.series_organize_over_source_hint), over && !isDefault, enabled = !isDefault, onChange = { over = it })
                 }
                 // why: own volumes win over every group, so the choice shows nothing until they are gone
                 if (ownVolumes) {
