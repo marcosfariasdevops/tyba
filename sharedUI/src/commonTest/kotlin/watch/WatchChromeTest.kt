@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.FakeSessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Participant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchSessionChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -22,12 +23,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
-class WatchChromeTest {
+class WatchChromeTest : UiTest() {
     @Test
-    fun theChipShowsTheSharedCountdownAndOpensParticipantsWhenTapped() = runComposeUiTest(800, 600) {
+    fun theChipCountsThreeTwoOneOnTheSharedClockThenDisappearsAndOpensParticipants() = runComposeUiTest(800, 600) {
         var now = 1_000L
         val session = FakeSessionControl("host") { now }
-        session.state.value = SessionState(
+        val initial = SessionState(
             revision = 1,
             hostId = "host",
             item = WireItem("s", "i", ContentType.VIDEO, "Video", "https://example.org/v"),
@@ -37,6 +38,7 @@ class WatchChromeTest {
             countdownEndsAtMillis = 4_000,
             participants = listOf(Participant("host", "Host", Readiness.Ready)),
         )
+        session.state.value = initial
         var opened = 0
         setContent {
             MaterialTheme {
@@ -45,8 +47,29 @@ class WatchChromeTest {
         }
         onNodeWithTag("watch-countdown").assertIsDisplayed()
         onNodeWithText("3").assertIsDisplayed()
+
+        runOnIdle {
+            now = 2_000L
+            session.state.value = initial.copy(revision = 2)
+        }
+        waitForIdle()
+        onNodeWithText("2").assertIsDisplayed()
+        runOnIdle {
+            now = 3_000L
+            session.state.value = initial.copy(revision = 3)
+        }
+        waitForIdle()
+        onNodeWithText("1").assertIsDisplayed()
         onNodeWithTag("watch-countdown").performClick()
         runOnIdle { assertEquals(1, opened) }
+
+        runOnIdle {
+            now = 4_000L
+            session.state.value = initial.copy(revision = 4)
+        }
+        waitForIdle()
+        onNodeWithTag("watch-countdown").assertDoesNotExist()
+        onNodeWithText("Watching with 0").assertIsDisplayed()
     }
 
     @Test
