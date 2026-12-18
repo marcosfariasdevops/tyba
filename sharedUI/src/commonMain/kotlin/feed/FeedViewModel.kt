@@ -163,6 +163,10 @@ internal data class FeedUiState(
     val comicsDensity: FeedDensity = LayoutScreen.FEED_COMICS.default,
     /** The filter the pager reads: [selection] with the types of the kind the list shows and the picked highlight group's subscriptions, so the empty state asks the gate about the rows the grid would show. */
     val listFilter: FeedFilter = FeedFilter(),
+    /** Each subscription's content types in the feed, read only while a type chip's menu is open. */
+    val typesOf: Map<SubKey, Set<ContentType>> = emptyMap(),
+    /** Each subscription's upload frequency bucket, read only while a frequency chip's menu is open. */
+    val frequenciesOf: Map<SubKey, UploadFrequency> = emptyMap(),
 ) {
     /** The kind the list shows: the pick, or what Automatic resolved to. */
     val effective: FeedKind get() = kind.shown(resolved)
@@ -177,7 +181,9 @@ internal data class FeedUiState(
     val narrowed: Boolean get() {
         val visible = selection.copy(
             types = if (effective.types.isEmpty()) selection.types else emptySet(),
+            excludedTypes = if (effective.types.isEmpty()) selection.excludedTypes else emptySet(),
             frequencies = selection.frequencies.filter { it in frequencies }.toSet(),
+            excludedFrequencies = selection.excludedFrequencies.filter { it in frequencies }.toSet(),
             sources = selection.sources.filter { it in offeredSources }.toSet(),
         )
         return highlight != null || visible != FeedFilter()
@@ -355,11 +361,18 @@ internal class FeedViewModel(
     // why: the channels' categories are read only while an auto-category chip is open
     private val categories = inspecting.flatMapLatest { key -> if (key?.startsWith(CATEGORY_KEY) == true) groups.channelCategories() else flowOf(emptyMap()) }
 
+    // why: a type or frequency chip's channel list is read only while its menu is open
+    private val itemTypes: Flow<Map<SubKey, Set<ContentType>>> = inspecting.flatMapLatest { key -> if (key?.startsWith(TYPE_KEY) == true) feed.subscriptionItemTypes() else flowOf(emptyMap()) }
+
+    private val frequenciesOf: Flow<Map<SubKey, UploadFrequency>> = inspecting.flatMapLatest { key -> if (key?.startsWith(FREQUENCY_KEY) == true) feed.subscriptionFrequencies() else flowOf(emptyMap()) }
+
     private val density = layout.density(LayoutScreen.FEED)
 
     private val comicsDensity = layout.density(LayoutScreen.FEED_COMICS)
 
-    private val viewPart = combine(channel, inspecting, categories, shelf, comicsDensity) { c, i, cats, s, comics -> ViewPart(c, i, cats, s, comics) }
+    private val inspectPart = combine(inspecting, categories, itemTypes, frequenciesOf) { i, cats, types, freqs -> InspectPart(i, cats, types, freqs) }
+
+    private val viewPart = combine(channel, inspectPart, shelf, comicsDensity) { c, i, s, comics -> ViewPart(c, i.inspecting, i.categories, i.types, i.frequencies, s, comics) }
 
     private val shownPart = combine(density, gate.sfw(), mediaLinks.matchIndex(), status.statuses(), installedSources.sources()) { d, sfw, matches, statuses, sources ->
         ShownPart(d, sfw, matches, statuses, sources)
@@ -372,6 +385,8 @@ internal class FeedViewModel(
             f.highlighted.groups, f.highlighted.kind, l.shelves, v.shelf, worksOf(l, s, shown.statuses), v.comicsDensity,
             // why: built from this snapshot's own values, not the pager's fields, so the filter cannot lag the state it sits in
             narrowed(s.selection, l.kind.shown(l.resolved), l.frequencies, l.offeredSources, f.highlighted.keys),
+            v.typesOf,
+            v.frequenciesOf,
         )
     }.stateIn(
         viewModelScope,
@@ -426,6 +441,8 @@ internal class FeedViewModel(
         val key = when (target) {
             is ChipInspect.UserGroup -> GROUP_KEY + target.group.id
             is ChipInspect.AutoCategory -> CATEGORY_KEY + target.category
+            is ChipInspect.Type -> TYPE_KEY + target.type.name
+            is ChipInspect.Frequency -> FREQUENCY_KEY + target.frequency.name
             null -> null
         }
         inspecting.value = key
@@ -536,8 +553,10 @@ internal class FeedViewModel(
     /** [f] with its types replaced by the [kind]'s (or the saved picks while a highlight group is picked, so another family's group shows its items), frequencies and sources kept only from the ones it offers, so an unoffered pick narrows nothing while [f] keeps the user's own picks saved, and limited to the picked highlight group's [keys]. */
     private fun narrowed(f: FeedFilter, kind: FeedKind, offered: List<UploadFrequency>, offeredSources: List<String>, keys: Set<SubKey>): FeedFilter = f.copy(
         types = if (keys.isNotEmpty()) f.types else kind.types.ifEmpty { f.types },
+        excludedTypes = if (keys.isNotEmpty() || kind.types.isEmpty()) f.excludedTypes else emptySet(),
         sources = f.sources.filter { it in offeredSources }.toSet(),
         frequencies = f.frequencies.filter { it in offered }.toSet(),
+        excludedFrequencies = f.excludedFrequencies.filter { it in offered }.toSet(),
         subscriptions = keys,
     )
 
@@ -561,6 +580,8 @@ internal class FeedViewModel(
         key == null || choices == null -> null
         key.startsWith(GROUP_KEY) -> choices.groups.firstOrNull { it.id == key.removePrefix(GROUP_KEY).toLongOrNull() }?.let { ChipInspect.UserGroup(it) }
         key.startsWith(CATEGORY_KEY) -> ChipInspect.AutoCategory(key.removePrefix(CATEGORY_KEY))
+        key.startsWith(TYPE_KEY) -> ContentType.entries.firstOrNull { it.name == key.removePrefix(TYPE_KEY) }?.let { ChipInspect.Type(it) }
+        key.startsWith(FREQUENCY_KEY) -> UploadFrequency.entries.firstOrNull { it.name == key.removePrefix(FREQUENCY_KEY) }?.let { ChipInspect.Frequency(it) }
         else -> null
     }
 
@@ -571,15 +592,23 @@ internal class FeedViewModel(
         handle[SOURCES] = ArrayList(f.sources)
         handle[CATEGORIES] = ArrayList(f.categories)
         handle[FREQUENCIES] = ArrayList(f.frequencies.map { it.name })
+        handle[EXCLUDED_GROUPS] = ArrayList(f.excludedGroups.map { it.toString() })
+        handle[EXCLUDED_TYPES] = ArrayList(f.excludedTypes.map { it.name })
+        handle[EXCLUDED_CATEGORIES] = ArrayList(f.excludedCategories)
+        handle[EXCLUDED_FREQUENCIES] = ArrayList(f.excludedFrequencies.map { it.name })
     }
 
     // why: a saved name an update of the app has since dropped reads as no pick, not a crash on restore
     private fun readSelection() = FeedFilter(
-        handle.get<String>(GROUP)?.toLongOrNull(),
-        handle.get<List<String>>(TYPES).orEmpty().mapNotNull { n -> ContentType.entries.firstOrNull { it.name == n } }.toSet(),
-        handle.get<List<String>>(SOURCES).orEmpty().toSet(),
-        handle.get<List<String>>(CATEGORIES).orEmpty().toSet(),
-        handle.get<List<String>>(FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
+        groupId = handle.get<String>(GROUP)?.toLongOrNull(),
+        types = handle.get<List<String>>(TYPES).orEmpty().mapNotNull { n -> ContentType.entries.firstOrNull { it.name == n } }.toSet(),
+        sources = handle.get<List<String>>(SOURCES).orEmpty().toSet(),
+        categories = handle.get<List<String>>(CATEGORIES).orEmpty().toSet(),
+        frequencies = handle.get<List<String>>(FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
+        excludedGroups = handle.get<List<String>>(EXCLUDED_GROUPS).orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
+        excludedTypes = handle.get<List<String>>(EXCLUDED_TYPES).orEmpty().mapNotNull { n -> ContentType.entries.firstOrNull { it.name == n } }.toSet(),
+        excludedCategories = handle.get<List<String>>(EXCLUDED_CATEGORIES).orEmpty().toSet(),
+        excludedFrequencies = handle.get<List<String>>(EXCLUDED_FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
     )
 
     private fun startKind(stored: FeedKind, start: FeedStart, pick: FeedKind?): FeedKind = pick ?: start.kind ?: stored
@@ -610,7 +639,9 @@ internal class FeedViewModel(
 
     private class SourcePart(val subscriptions: List<Subscription>, val installed: List<InstalledExtension>, val choices: ScopeChoices, val selection: FeedFilter, val grouped: GroupedSubscriptions)
 
-    private class ViewPart(val channel: String?, val inspecting: String?, val categoriesOf: Map<SubKey, Set<String>>, val shelf: MusicShelf?, val comicsDensity: FeedDensity)
+    private class InspectPart(val inspecting: String?, val categories: Map<SubKey, Set<String>>, val types: Map<SubKey, Set<ContentType>>, val frequencies: Map<SubKey, UploadFrequency>)
+
+    private class ViewPart(val channel: String?, val inspecting: String?, val categoriesOf: Map<SubKey, Set<String>>, val typesOf: Map<SubKey, Set<ContentType>>, val frequenciesOf: Map<SubKey, UploadFrequency>, val shelf: MusicShelf?, val comicsDensity: FeedDensity)
 
     /** The highlight groups and the picked one, which is null unless its group is there. */
     private class Highlighted(val groups: List<HighlightGroup> = emptyList(), val kind: HighlightKind? = null) {
@@ -628,6 +659,10 @@ internal class FeedViewModel(
         const val SOURCES = "sources"
         const val CATEGORIES = "categories"
         const val FREQUENCIES = "frequencies"
+        const val EXCLUDED_GROUPS = "excludedGroups"
+        const val EXCLUDED_TYPES = "excludedTypes"
+        const val EXCLUDED_CATEGORIES = "excludedCategories"
+        const val EXCLUDED_FREQUENCIES = "excludedFrequencies"
         const val CHANNEL = "channel"
         const val INSPECT = "inspect"
         const val SHELF = "shelf"
@@ -637,6 +672,8 @@ internal class FeedViewModel(
 
         const val GROUP_KEY = "g:"
         const val CATEGORY_KEY = "c:"
+        const val TYPE_KEY = "t:"
+        const val FREQUENCY_KEY = "f:"
 
         // why: the list keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L

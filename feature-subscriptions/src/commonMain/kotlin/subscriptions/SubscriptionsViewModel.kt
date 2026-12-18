@@ -194,6 +194,7 @@ class SubscriptionsViewModel(
         inspecting.value = when (target) {
             is ChipInspect.UserGroup -> GROUP_KEY + target.group.id
             is ChipInspect.AutoCategory -> CATEGORY_KEY + target.category
+            is ChipInspect.Type, is ChipInspect.Frequency -> null
             null -> null
         }
     }
