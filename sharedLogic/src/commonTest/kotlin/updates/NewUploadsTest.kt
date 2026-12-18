@@ -25,6 +25,7 @@ private const val FEED = "https://h/feed"
 private class UploadsFx {
     val entries = mutableListOf<Pair<String, Long>>()
     val announced = mutableListOf<List<String>>()
+    val works = mutableListOf<List<UploadWork>>()
     val lib = testGraph(HttpClient(MockEngine { respond(rss()) }) { expectSuccess = true }, clock = { NOW })
 
     private fun rss(): String = "<rss><channel><title>T</title>" + entries.joinToString("") { (id, at) ->
@@ -35,11 +36,15 @@ private class UploadsFx {
     suspend fun setUp(refreshedBefore: Boolean = true, on: Boolean = true) {
         lib.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, FEED, "T", lastRefreshMillis = if (refreshedBefore) NOW - HOUR else null)))
         lib.prefs.set(NewUploadsPref, on)
-        lib.device.onNewUploads = { items -> announced += items.map { it.itemId.substringAfter('#') } }
+        lib.device.onNewUploads = { groups ->
+            works += groups
+            announced += groups.flatMap { it.entries }.map { it.itemId.substringAfter('#') }
+        }
     }
 
     suspend fun round(): List<List<String>> {
         announced.clear()
+        works.clear()
         lib.feed.refresh(RefreshMode.ALL)
         return announced.toList()
     }

@@ -20,11 +20,6 @@
         <item quantity="many">Baixando %1$d de itens</item>
         <item quantity="other">Baixando %1$d itens</item>
     </plurals>
-    <plurals name="uploads_summary">
-        <item quantity="one">%1$d novo envio</item>
-        <item quantity="many">%1$d de novos envios</item>
-        <item quantity="other">%1$d novos envios</item>
-    </plurals>
     <string name="scan_preview_description">Visualização da câmera para escanear um QR code</string>
     <string name="webview_done">Concluir</string>
     <string name="webview_cancel">Cancelar</string>

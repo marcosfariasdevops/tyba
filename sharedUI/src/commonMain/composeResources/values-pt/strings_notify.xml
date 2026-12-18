@@ -23,6 +23,22 @@
         <item quantity="one">%1$d novo envio</item>
         <item quantity="other">%1$d novos envios</item>
     </plurals>
+    <plurals name="notify_entries_episode">
+        <item quantity="one">%1$d novo episódio</item>
+        <item quantity="other">%1$d novos episódios</item>
+    </plurals>
+    <plurals name="notify_entries_chapter">
+        <item quantity="one">%1$d novo capítulo</item>
+        <item quantity="other">%1$d novos capítulos</item>
+    </plurals>
+    <plurals name="notify_entries_issue">
+        <item quantity="one">%1$d nova edição</item>
+        <item quantity="other">%1$d novas edições</item>
+    </plurals>
+    <plurals name="notify_entries_track">
+        <item quantity="one">%1$d nova faixa</item>
+        <item quantity="other">%1$d novas faixas</item>
+    </plurals>
     <string name="out_of_memory_notice">O Tyba ficou sem memória e pode parar de funcionar direito. Reinicie o app. Os detalhes estão em %1$s</string>
     <string name="notify_for_all">Todos os canais</string>
     <string name="notify_for_often">Canais que assisto com frequência</string>
