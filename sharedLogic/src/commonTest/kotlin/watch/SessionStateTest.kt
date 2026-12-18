@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 internal val watchItem = WireItem("source", "movie", ContentType.VIDEO, "Movie", "https://example.org/movie", durationSeconds = 10)
@@ -257,16 +258,22 @@ class SessionStateTest {
     }
 
     @Test
-    fun playbackHoldsWhileSomeoneIsNotReadyAndResumesFromTheSamePosition() {
+    fun playbackHoldsWhileSomeoneIsNotReadyAndResumesAfterTheSharedCountdown() {
         val playing = opened.copy(playing = true, participants = listOf(host, guest.copy(readiness = Readiness.Ready)))
         val held = playing.report(guest.id, Readiness.Buffering, now = 300)
         assertTrue(held.stalled)
+        assertNull(held.countdownEndsAtMillis)
         assertEquals(1_200L, held.positionAt(300))
         assertEquals(1_200L, held.positionAt(5_000))
         val resumed = held.report(guest.id, Readiness.Ready, now = 5_000)
         assertFalse(resumed.stalled)
+        assertEquals(8_000L, resumed.atMillis)
+        assertEquals(8_000L, resumed.countdownEndsAtMillis)
         assertEquals(1_200L, resumed.positionAt(5_000))
-        assertEquals(1_300L, resumed.positionAt(5_100))
+        assertEquals(1_200L, resumed.positionAt(5_100))
+        assertEquals(1_200L, resumed.positionAt(7_999))
+        assertEquals(1_200L, resumed.positionAt(8_000))
+        assertEquals(1_201L, resumed.positionAt(8_001))
         assertFalse(playing.report(guest.id, Readiness.Failed(LoadFailure.NOT_FOUND), now = 300).stalled)
         val lateJoiner = playing.joined(WatchPeer("late", "Late"), now = 300)
         assertTrue(lateJoiner.stalled)
@@ -276,6 +283,152 @@ class SessionStateTest {
         assertTrue(started.playing)
         assertTrue(started.stalled)
         assertEquals(1_000L, started.positionAt(9_000))
+    }
+
+    @Test
+    fun startingAndResumingCountDownThreeTwoOneOnTheSharedClock() {
+        val ready = opened.copy(participants = listOf(host, guest.copy(readiness = Readiness.Ready)))
+        val countdown = applied(ready, Command.Play)
+        assertTrue(countdown.playing)
+        assertFalse(countdown.stalled)
+        assertEquals(3_300L, countdown.countdownEndsAtMillis)
+        assertEquals(3_300L, countdown.atMillis)
+        assertEquals(3, countdown.countdownNumber(300))
+        assertEquals(3, countdown.countdownNumber(301))
+        assertEquals(2, countdown.countdownNumber(1_300))
+        assertEquals(1, countdown.countdownNumber(2_300))
+        assertNull(countdown.countdownNumber(3_300))
+        assertEquals(1_000L, countdown.positionAt(300))
+        assertEquals(1_000L, countdown.positionAt(3_299))
+        assertEquals(1_000L, countdown.positionAt(3_300))
+        assertEquals(1_001L, countdown.positionAt(3_301))
+        assertTrue(countdown.isPlayingAt(3_300))
+        assertFalse(countdown.isPlayingAt(3_299))
+
+        val paused = assertIs<Outcome.Applied>(countdown.apply(guest.id, Command.Pause, 1_300)).state
+        assertFalse(paused.playing)
+        assertNull(paused.countdownEndsAtMillis)
+        assertEquals(1_000L, paused.positionAt(5_000))
+
+        val resumed = assertIs<Outcome.Applied>(paused.copy(participants = paused.participants.map { it.copy(guestPermissions = GuestPermissions(playback = true)) }).apply(guest.id, Command.Play, 5_000)).state
+        assertEquals(8_000L, resumed.countdownEndsAtMillis)
+        assertEquals(1_000L, resumed.positionAt(7_999))
+        assertEquals(1_000L, resumed.positionAt(8_000))
+        assertEquals(1_001L, resumed.positionAt(8_001))
+    }
+
+    @Test
+    fun hostCanStartWithoutWaitingAndLateParticipantsCatchUp() {
+        val waiting = opened.copy(
+            positionMillis = 1_000,
+            atMillis = 100,
+            playing = true,
+            participants = listOf(host, guest.copy(readiness = Readiness.Buffering)),
+        )
+        val held = applied(waiting, Command.Play)
+        assertTrue(held.stalled)
+        assertNull(held.countdownEndsAtMillis)
+
+        val started = applied(held, Command.StartNow)
+        assertTrue(started.playing)
+        assertFalse(started.stalled)
+        assertEquals(setOf(guest.id), started.bypassed)
+        assertEquals(3_300L, started.countdownEndsAtMillis)
+        assertEquals(listOf(guest.id), started.waitingFor.map { it.id })
+        assertTrue(started.holdingFor.isEmpty())
+        assertEquals(1_200L, started.positionAt(3_299))
+        assertEquals(1_200L, started.positionAt(3_300))
+        assertEquals(1_300L, started.positionAt(3_400))
+
+        val caughtUp = started.report(guest.id, Readiness.Ready, now = 3_500)
+        assertFalse(caughtUp.stalled)
+        assertEquals(emptySet(), caughtUp.bypassed)
+        assertEquals(1_400L, caughtUp.positionAt(3_500))
+        assertEquals(1_401L, caughtUp.positionAt(3_501))
+    }
+
+    @Test
+    fun guestPauseMarksOnlyThatGuestNotReadyWhenTheHostEnabledIt() {
+        val readyGuest = guest.copy(readiness = Readiness.Ready, guestPermissions = GuestPermissions(playback = true))
+        val playing = opened.copy(playing = true, participants = listOf(host, readyGuest))
+        val mode = applied(playing, Command.SetPauseMakesGuestNotReady(true))
+        assertTrue(mode.pauseMakesGuestNotReady)
+
+        val paused = assertIs<Outcome.Applied>(mode.apply(guest.id, Command.Pause, 300)).state
+        assertTrue(paused.playing)
+        assertTrue(paused.stalled)
+        assertEquals(Readiness.Paused, paused.participants.first { it.id == guest.id }.readiness)
+        assertEquals(1_200L, paused.positionAt(300))
+        assertEquals(listOf(guest.id), paused.holdingFor.map { it.id })
+
+        val hostGoesOn = applied(paused, Command.StartNow)
+        assertTrue(hostGoesOn.playing)
+        assertFalse(hostGoesOn.stalled)
+        assertEquals(Readiness.Paused, hostGoesOn.participants.first { it.id == guest.id }.readiness)
+        assertEquals(setOf(guest.id), hostGoesOn.bypassed)
+
+        val resumed = assertIs<Outcome.Applied>(hostGoesOn.apply(guest.id, Command.Play, 3_400)).state
+        assertEquals(Readiness.Ready, resumed.participants.first { it.id == guest.id }.readiness)
+        assertFalse(resumed.stalled)
+        assertEquals(emptySet(), resumed.bypassed)
+        assertEquals(1_300L, resumed.positionAt(3_400))
+
+        val resumedByGuest = assertIs<Outcome.Applied>(paused.apply(guest.id, Command.Play, 1_300)).state
+        assertFalse(resumedByGuest.stalled)
+        assertEquals(4_300L, resumedByGuest.countdownEndsAtMillis)
+        assertEquals(1_200L, resumedByGuest.positionAt(4_299))
+        assertEquals(1_201L, resumedByGuest.positionAt(4_301))
+
+        val modeOff = applied(mode, Command.SetPauseMakesGuestNotReady(false))
+        val groupPaused = assertIs<Outcome.Applied>(modeOff.apply(guest.id, Command.Pause, 300)).state
+        assertFalse(groupPaused.playing)
+        assertFalse(groupPaused.stalled)
+        assertEquals(Readiness.Ready, groupPaused.participants.first { it.id == guest.id }.readiness)
+    }
+
+    @Test
+    fun aPausedGuestWithoutPlaybackPermissionMarksOnlyThemselvesReadyWhenTheGroupIsPaused() {
+        val readyGuest = guest.copy(readiness = Readiness.Ready, guestPermissions = GuestPermissions(playback = true))
+        val playing = opened.copy(playing = true, participants = listOf(host, readyGuest))
+        val mode = applied(playing, Command.SetPauseMakesGuestNotReady(true))
+        val guestPaused = assertIs<Outcome.Applied>(mode.apply(guest.id, Command.Pause, 300)).state
+        val noPermission = guestPaused.copy(
+            playing = false,
+            stalled = false,
+            participants = guestPaused.participants.map {
+                if (it.id == guest.id) it.copy(guestPermissions = GuestPermissions(playback = false)) else it
+            },
+        )
+        val selfOnly = assertIs<Outcome.Applied>(noPermission.apply(guest.id, Command.Play, 400)).state
+        assertFalse(selfOnly.playing)
+        assertEquals(Readiness.Ready, selfOnly.participants.first { it.id == guest.id }.readiness)
+        val withPermission = noPermission.copy(participants = noPermission.participants.map { if (it.id == guest.id) it.copy(guestPermissions = GuestPermissions(playback = true)) else it })
+        val group = assertIs<Outcome.Applied>(withPermission.apply(guest.id, Command.Play, 400)).state
+        assertTrue(group.playing)
+        assertFalse(group.stalled)
+        assertEquals(3_400L, group.countdownEndsAtMillis)
+    }
+
+    @Test
+    fun aPausedCreatorWhoReturnsAsHostIsNoLongerPaused() {
+        val readyGuest = guest.copy(readiness = Readiness.Ready, guestPermissions = GuestPermissions(playback = true))
+        val transferred = applied(opened.copy(participants = listOf(host, readyGuest)), Command.TransferHost(guest.id))
+        val mode = assertIs<Outcome.Applied>(transferred.apply(guest.id, Command.SetPauseMakesGuestNotReady(true), 300)).state
+        val creatorPaused = assertIs<Outcome.Applied>(mode.apply(host.id, Command.Pause, 300)).state
+        assertEquals(Readiness.Paused, creatorPaused.participants.first { it.id == host.id }.readiness)
+        val returned = creatorPaused.left(guest.id, 400)
+        assertEquals(host.id, returned.hostId)
+        assertEquals(Readiness.Loading, returned.participants.first { it.id == host.id }.readiness)
+    }
+
+    @Test
+    fun startNowAndPauseModeAreHostOnlyAndStartNowNeedsAnItem() {
+        val ready = opened.copy(participants = listOf(host, guest.copy(readiness = Readiness.Ready).copy(guestPermissions = GuestPermissions(playback = true))))
+        listOf(Command.StartNow, Command.SetPauseMakesGuestNotReady(true)).forEach { command ->
+            assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), ready.apply(guest.id, command, 300), command.toString())
+        }
+        assertEquals(Outcome.Rejected(RejectReason.NO_ITEM), empty.apply(host.id, Command.StartNow, 300))
+        assertEquals(Outcome.Rejected(RejectReason.NOT_HOST), empty.apply(guest.id, Command.StartNow, 300))
     }
 
     @Test

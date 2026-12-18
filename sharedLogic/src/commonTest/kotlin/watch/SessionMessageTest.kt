@@ -12,7 +12,7 @@ class SessionMessageTest {
     @Test
     fun roundTripsSessionFramesAndUsesSessionDiscriminators() {
         val position = ReaderPosition(1, 2)
-        val readiness = listOf(Readiness.Loading, Readiness.Ready, Readiness.Buffering, Readiness.Failed(LoadFailure.EXTENSION_MISSING))
+        val readiness = listOf(Readiness.Loading, Readiness.Ready, Readiness.Buffering, Readiness.Paused, Readiness.Failed(LoadFailure.EXTENSION_MISSING))
         val commands = listOf(
             Command.Play,
             Command.Pause,
@@ -26,6 +26,8 @@ class SessionMessageTest {
             Command.RequestControl,
             Command.ResolveControlRequest("host", ControlRequestResolution.DENY),
             Command.RemoveGuest("host"),
+            Command.StartNow,
+            Command.SetPauseMakesGuestNotReady(true),
         )
         val state = SessionState(
             revision = 2,
@@ -39,6 +41,9 @@ class SessionMessageTest {
             speed = 1.5,
             reader = position,
             controlRequests = setOf("host"),
+            pauseMakesGuestNotReady = true,
+            countdownEndsAtMillis = 8_000,
+            bypassed = setOf("guest"),
             participants = listOf(
                 Participant("host", "Host", Readiness.Ready, GuestPermissions(changeItem = true)),
                 Participant("guest", "Guest", Readiness.Ready),

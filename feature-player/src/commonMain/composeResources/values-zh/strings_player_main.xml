@@ -57,4 +57,7 @@
     <string name="watch_load_failed">无法加载：%1$s</string>
     <string name="watch_missing_book">你需要有这本书才能一起阅读</string>
     <string name="watch_unsupported_item">此内容不支持一起观看。</string>
+    <string name="watch_paused">已暂停</string>
+    <string name="watch_guest_pause_not_ready">访客暂停仅将其标记为未就绪</string>
+    <string name="watch_start_now">立即开始</string>
 </resources>

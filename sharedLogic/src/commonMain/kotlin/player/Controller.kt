@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.canChangeItem
@@ -493,7 +494,14 @@ public class PlayerController internal constructor(
     }
 
     public fun togglePlay() {
-        setPlaying(!(watchControl?.state?.value?.playing ?: engine.state.value.playing))
+        val control = watchControl
+        if (control != null) {
+            val state = control.state.value
+            val selfPaused = state?.participants?.firstOrNull { it.id == control.selfId }?.readiness == Readiness.Paused
+            setPlaying(!(if (selfPaused) false else state?.playing ?: false))
+            return
+        }
+        setPlaying(!engine.state.value.playing)
     }
 
     /** Starts or pauses playback, including requests from the system media session. */

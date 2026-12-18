@@ -7,13 +7,21 @@ A watch session connects people following the same media. The creating device li
 1. Open a video, music track, comic chapter or book. Choose **Watch together** from its overflow menu. The invite sheet shows a QR code, a copyable link and the expiry time. Choose **New invite** for each additional guest.
 2. On another device, open **Settings > Devices > Join a watch session**. Paste or type the invite link, or scan the QR code on Android. Android can also open an invite from another app. Confirm the named host before connecting.
 3. Compare the six-digit code on both devices. The guest confirms that the codes match and the device that created the session accepts the request. The app then opens the session item. Everyone needs access to it on their own device. For an imported book, each reader needs to import the same file.
-4. Open the participants sheet from the session chip in the player or reader. It shows each person's readiness and marks the current host. When playback is held, the chip names a participant who is loading or buffering.
+4. Open the participants sheet from the session chip in the player or reader. It shows each person's readiness (`Loading`, `Ready`, `Buffering`, `Paused` or `Failed` with a reason) and marks the current host. When playback is held, the chip names a participant who is loading, buffering or paused.
 5. The host can open a guest's menu to change their permissions, make them host or remove them. **Only I control playback** clears guest permissions. A guest can choose **Request control**. The host sees the request next to the guest's name and can grant playback control, make them host or decline from that guest's menu.
 6. Guests can leave from the sheet. The device that created the session can make new invites and end the session for everyone. The app asks for confirmation before ending the session on that device, including after it has handed over the host role. When the session ends, the current screen stays open.
 
 ## Playback
 
 Every device, the host included, drives its player from the session state and sends play, pause, seek and speed as commands. Each device corrects its own drift against the shared position; [the player doc](player.md#watch-together) gives the thresholds and what stays local.
+
+Each participant reports its readiness (`Loading`, `Ready`, `Buffering`, `Failed` with a reason, or `Paused` under the guest-pause mode). A new item or a play after a pause waits until every participant that can still become ready is ready; the chip shows **Waiting for <name>**, and the participants sheet lists each readiness. A failed participant waits for the next item and does not hold playback.
+
+Once everyone is ready, playback starts or resumes after a 3, 2, 1 countdown. The host stores the countdown end as a timestamp on the shared session clock, so every device ends the countdown and starts together without a frame per second. Seeking during the countdown changes the starting position; pausing cancels it.
+
+The host can choose **Start now** to leave participants who are not ready behind and arm the countdown at once. The host's state records those bypassed participants; they stay in the session and catch up through the normal position correction when they load or resume. Each bypass clears when that participant becomes ready or fails; all bypasses clear when the item changes or the host pauses.
+
+When the host turns on **pause makes only me not ready**, a guest's Pause command marks that guest `Paused` instead of pausing everyone. The host decides whether to wait for them or choose **Start now**. The guest stays locally paused, even after the host goes on, until the guest presses play again; resuming reports them ready and catches them up. With the option off, a permitted guest's Pause pauses the whole session as before.
 
 A guest's command goes to the creator, which decides and publishes the state every device follows. The host's own commands skip the frame: `SessionHost.command` applies them locally, and a refusal returns to the caller instead of arriving as `s-reject`.
 
