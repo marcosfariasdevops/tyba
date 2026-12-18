@@ -23,6 +23,22 @@
         <item quantity="one">%1$d new upload</item>
         <item quantity="other">%1$d new uploads</item>
     </plurals>
+    <plurals name="notify_entries_episode">
+        <item quantity="one">%1$d new episode</item>
+        <item quantity="other">%1$d new episodes</item>
+    </plurals>
+    <plurals name="notify_entries_chapter">
+        <item quantity="one">%1$d new chapter</item>
+        <item quantity="other">%1$d new chapters</item>
+    </plurals>
+    <plurals name="notify_entries_issue">
+        <item quantity="one">%1$d new issue</item>
+        <item quantity="other">%1$d new issues</item>
+    </plurals>
+    <plurals name="notify_entries_track">
+        <item quantity="one">%1$d new track</item>
+        <item quantity="other">%1$d new tracks</item>
+    </plurals>
     <string name="out_of_memory_notice">Tyba ran out of memory and may stop working properly. Please restart it. Details are in %1$s</string>
     <string name="notify_for_all">All channels</string>
     <string name="notify_for_often">Channels I watch often</string>

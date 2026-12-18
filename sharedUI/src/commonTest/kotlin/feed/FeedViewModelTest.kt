@@ -30,8 +30,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.TestCore
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -60,6 +62,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -109,7 +112,7 @@ class FeedViewModelTest : UiTest() {
         val core = TestCore(graph)
         return FeedViewModel(
             graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, highlights, graph.history, graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
-            core.status, core.actions, core.gate, core.density, core.sources, { now }, handle,
+            core.status, core.actions, core.gate, core.density, core.sources, WorkArtUseCase(graph.subscriptions, graph.artwork), { now }, handle,
         ).also { made += it }
     }
 
@@ -993,5 +996,27 @@ class FeedViewModelTest : UiTest() {
         runCurrent()
         assertEquals(LocalDate(2026, 12, 15), next)
         watching.cancel()
+    }
+
+    private fun entry(id: String, work: String, number: Double, title: String = "Entry $id", at: Long = number.toLong()) = FeedItem(
+        "rss", id, "c1", "Work $work", ContentType.COMIC, title, "u$id", publishedAtMillis = at, fetchedAtMillis = at,
+        entry = EntryRef(work, "Work $work", null, 1, number),
+    )
+
+    @Test fun entriesOfOneWorkInLowFlowAreOneGroup() = runTest {
+        seed(entry("a1", "x", 1.0), entry("a2", "x", 2.0), item("v", "Video", 3))
+        val buckets = viewModel().uiState.first { it.items != null }.workGroups
+        assertEquals(2, buckets.size)
+        val group = assertIs<WorkBucket.Group<FeedItem>>(buckets[0])
+        assertEquals(listOf("a2", "a1"), group.entries.map { it.itemId })
+        assertIs<WorkBucket.Single<FeedItem>>(buckets[1])
+    }
+
+    @Test fun filtersApplyBeforeGrouping() = runTest {
+        seed(entry("a1", "x", 1.0, title = "Alpha one"), entry("a2", "x", 2.0, title = "Beta two"))
+        val vm = viewModel()
+        vm.search("beta")
+        val buckets = vm.uiState.first { it.items?.size == 1 }.workGroups
+        assertIs<WorkBucket.Single<FeedItem>>(buckets.single())
     }
 }
