@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_everyone_lea
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_expiry
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_extension_missing
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_full
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_guest_pause_not_ready
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_host_ended
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_host_only
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_host_role
@@ -80,11 +81,13 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_new_invite
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_not_found
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_other_failure
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_participants
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_paused
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_ready
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_region_blocked
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_removed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_request_control
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_single_use
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_start_now
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_timed_out
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_too_old_here
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_too_old_there
@@ -102,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isHostOnlyPreset
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.waitingFor
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrCode
@@ -454,6 +458,14 @@ private fun WatchParticipantsSheet(
             }
             if (isHost) {
                 SwitchRow(stringResource(PlayerRes.string.watch_host_only), checked = snapshot.isHostOnlyPreset) { send(Command.SetHostOnly(it)) }
+                SwitchRow(stringResource(PlayerRes.string.watch_guest_pause_not_ready), checked = snapshot.pauseMakesGuestNotReady) {
+                    send(Command.SetPauseMakesGuestNotReady(it))
+                }
+                if (snapshot.waitingFor.any { it.id !in snapshot.bypassed }) {
+                    TextButton({ send(Command.StartNow) }, Modifier.padding(horizontal = Spacing.gutter)) {
+                        Text(stringResource(PlayerRes.string.watch_start_now))
+                    }
+                }
             } else {
                 val requested = session.selfId in snapshot.controlRequests
                 TextButton({ send(Command.RequestControl) }, Modifier.padding(horizontal = Spacing.gutter), enabled = !requested) {
@@ -499,6 +511,8 @@ private fun readinessText(readiness: Readiness): String = when (readiness) {
     Readiness.Ready -> stringResource(PlayerRes.string.watch_ready)
 
     Readiness.Buffering -> stringResource(PlayerRes.string.watch_buffering)
+
+    Readiness.Paused -> stringResource(PlayerRes.string.watch_paused)
 
     is Readiness.Failed -> {
         val reason = when (readiness.reason) {

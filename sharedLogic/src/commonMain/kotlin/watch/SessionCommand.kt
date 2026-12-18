@@ -67,6 +67,16 @@ public sealed interface Command {
     @Serializable
     @SerialName("s-remove-guest")
     public data class RemoveGuest(val participantId: String) : Command
+
+    /** Starts or resumes the countdown without waiting for participants who are not ready yet. */
+    @Serializable
+    @SerialName("s-start-now")
+    public data object StartNow : Command
+
+    /** Sets whether a guest's Pause marks only that guest not ready instead of pausing everyone. */
+    @Serializable
+    @SerialName("s-set-pause-not-ready")
+    public data class SetPauseMakesGuestNotReady(val on: Boolean) : Command
 }
 
 /** The host's response to a guest's request for control. */
@@ -99,13 +109,28 @@ public fun SessionState.apply(sender: String, command: Command, now: Long): Outc
                 positionMillis = command.positionMillis,
                 atMillis = now,
                 playing = false,
+                stalled = false,
                 reader = command.reader,
                 participants = participants.map { it.copy(readiness = Readiness.Loading) },
+                countdownEndsAtMillis = null,
+                bypassed = emptySet(),
             )
         }
 
         is Command.SetHostOnly -> {
             copy(hostOnly = command.on, participants = participants.map { it.copy(guestPermissions = null) })
+        }
+
+        is Command.SetPauseMakesGuestNotReady -> copy(pauseMakesGuestNotReady = command.on)
+
+        Command.StartNow -> {
+            if (item == null) return Outcome.Rejected(RejectReason.NO_ITEM)
+            val bypass = waitingFor.mapTo(HashSet()) { it.id }
+            if (playing && !stalled) {
+                copy(bypassed = bypassed + bypass)
+            } else {
+                armPlayback(now, bypass)
+            }
         }
 
         is Command.SetGuestPermissions -> {
@@ -142,7 +167,7 @@ public fun SessionState.apply(sender: String, command: Command, now: Long): Outc
 
         else -> {
             if (item == null) return Outcome.Rejected(RejectReason.NO_ITEM)
-            applyControl(command, now) ?: return Outcome.Rejected(RejectReason.INVALID)
+            applyControl(sender, command, now) ?: return Outcome.Rejected(RejectReason.INVALID)
         }
     }
     return Outcome.Applied(updated.held(now).copy(revision = revision + 1))
@@ -157,6 +182,8 @@ private fun SessionState.rejectionFor(participant: Participant, command: Command
         is Command.TransferHost,
         is Command.ResolveControlRequest,
         is Command.RemoveGuest,
+        Command.StartNow,
+        is Command.SetPauseMakesGuestNotReady,
         -> return RejectReason.NOT_HOST
 
         Command.RequestControl -> return null
@@ -167,6 +194,8 @@ private fun SessionState.rejectionFor(participant: Participant, command: Command
             val target = command.item
             if (target == null || target.sameItemAs(item)) permissions.playback else permissions.changeItem
         }
+
+        Command.Play -> permissions.playback || (playing && participant.readiness == Readiness.Paused)
 
         else -> permissions.playback
     }
@@ -179,7 +208,12 @@ private fun SessionState.rejectionFor(participant: Participant, command: Command
 
 private fun SessionState.withGuestPermissions(participantId: String, permissions: GuestPermissions): SessionState = copy(participants = participants.map { if (it.id == participantId) it.copy(guestPermissions = permissions) else it })
 
-private fun SessionState.transferHost(participantId: String): SessionState = copy(hostId = participantId, controlRequests = controlRequests - participantId)
+private fun SessionState.transferHost(participantId: String): SessionState = copy(
+    hostId = participantId,
+    controlRequests = controlRequests - participantId,
+    // why: a guest who made themselves not ready cannot become the host still marked not ready
+    participants = participants.map { if (it.id == participantId && it.readiness == Readiness.Paused) it.copy(readiness = Readiness.Loading) else it },
+)
 
 private fun SessionState.resolveControlRequest(command: Command.ResolveControlRequest): SessionState {
     val id = command.participantId
@@ -193,12 +227,37 @@ private fun SessionState.resolveControlRequest(command: Command.ResolveControlRe
 
 private fun ReaderPosition.isValid(): Boolean = section >= 0 && offset >= 0
 
-private fun SessionState.applyControl(command: Command, now: Long): SessionState? {
-    val rebased = copy(positionMillis = positionAt(now), atMillis = now)
+private fun SessionState.applyControl(sender: String, command: Command, now: Long): SessionState? {
+    if (command is Command.Play) return applyPlay(sender, now)
+    val end = countdownEndsAtMillis
+    val rebased = if (playing && !stalled && end != null && now < end) {
+        this
+    } else {
+        copy(positionMillis = positionAt(now), atMillis = now, countdownEndsAtMillis = null)
+    }
     return when (command) {
-        Command.Play -> rebased.copy(playing = true)
+        Command.Play -> null
 
-        Command.Pause -> rebased.copy(playing = false)
+        Command.Pause -> {
+            if (sender != hostId && pauseMakesGuestNotReady) {
+                val participant = participants.firstOrNull { it.id == sender } ?: return null
+                if (participant.readiness == Readiness.Paused && !playing) return this
+                val marked = copy(
+                    participants = participants.map { if (it.id == sender) it.copy(readiness = Readiness.Paused) else it },
+                    bypassed = bypassed - sender,
+                )
+                if (playing) marked.held(now) else marked.copy(playing = false, stalled = false, countdownEndsAtMillis = null, positionMillis = positionAt(now), atMillis = now)
+            } else {
+                copy(
+                    playing = false,
+                    stalled = false,
+                    positionMillis = positionAt(now),
+                    atMillis = now,
+                    countdownEndsAtMillis = null,
+                    bypassed = emptySet(),
+                )
+            }
+        }
 
         is Command.Seek -> {
             if (command.positionMillis < 0) return null
@@ -216,7 +275,17 @@ private fun SessionState.applyControl(command: Command, now: Long): SessionState
             val target = command.item
             when {
                 target == null || target.sameItemAs(item) -> rebased.copy(reader = command.position)
-                target.sameWorkAs(item) -> rebased.copy(item = target, reader = command.position, participants = participants.map { it.copy(readiness = Readiness.Loading) })
+
+                target.sameWorkAs(item) -> copy(
+                    item = target,
+                    reader = command.position,
+                    positionMillis = positionAt(now),
+                    atMillis = now,
+                    participants = participants.map { it.copy(readiness = Readiness.Loading) },
+                    countdownEndsAtMillis = null,
+                    bypassed = emptySet(),
+                )
+
                 else -> null
             }
         }
@@ -228,7 +297,49 @@ private fun SessionState.applyControl(command: Command, now: Long): SessionState
         Command.RequestControl,
         is Command.ResolveControlRequest,
         is Command.RemoveGuest,
+        Command.StartNow,
+        is Command.SetPauseMakesGuestNotReady,
         -> null
+    }
+}
+
+private fun SessionState.applyPlay(sender: String, now: Long): SessionState {
+    val self = participants.firstOrNull { it.id == sender }
+    val selfPaused = self?.readiness == Readiness.Paused
+    if (!playing) {
+        val base = if (selfPaused) {
+            copy(
+                participants = participants.map { if (it.id == sender) it.copy(readiness = Readiness.Ready) else it },
+                bypassed = bypassed - sender,
+            )
+        } else {
+            this
+        }
+        val position = base.positionAt(now)
+        return if (base.waitingFor.isNotEmpty()) {
+            base.copy(
+                playing = true,
+                stalled = true,
+                positionMillis = position,
+                atMillis = now,
+                countdownEndsAtMillis = null,
+                bypassed = emptySet(),
+            )
+        } else {
+            base.copy(bypassed = emptySet()).armPlayback(now)
+        }
+    }
+    if (selfPaused) {
+        return copy(
+            participants = participants.map { if (it.id == sender) it.copy(readiness = Readiness.Ready) else it },
+            bypassed = bypassed - sender,
+        ).held(now)
+    }
+    val end = countdownEndsAtMillis
+    return if (end != null && now < end) {
+        copy()
+    } else {
+        copy(positionMillis = positionAt(now), atMillis = now, countdownEndsAtMillis = null)
     }
 }
 

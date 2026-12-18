@@ -73,4 +73,7 @@
     <string name="watch_load_failed">Couldn’t load: %1$s</string>
     <string name="watch_missing_book">You need this book to follow along</string>
     <string name="watch_unsupported_item">This item can’t be shared in a watch session.</string>
+    <string name="watch_paused">Paused</string>
+    <string name="watch_guest_pause_not_ready">Guest pause only marks them not ready</string>
+    <string name="watch_start_now">Start now</string>
 </resources>

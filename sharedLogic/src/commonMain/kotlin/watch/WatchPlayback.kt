@@ -46,9 +46,12 @@ internal class WatchPlayback(
             engine.state.map(::EngineStatus).distinctUntilChanged().map { Unit },
             flow {
                 while (true) {
-                    delay(TICK_MILLIS)
+                    val now = clock(session)
                     val state = session.state.value
-                    if (state?.item?.type?.isWatchPlayback == true && (state.playing || !follower.clockKnown)) emit(Unit)
+                    val end = state?.countdownEndsAtMillis?.takeIf { state.playing && !state.stalled && now != null && now < it }
+                    delay(end?.let { (it - now!!).coerceIn(1, TICK_MILLIS) } ?: TICK_MILLIS)
+                    val current = session.state.value
+                    if (current?.item?.type?.isWatchPlayback == true && (current.playing || !follower.clockKnown)) emit(Unit)
                 }
             },
         )
@@ -94,6 +97,12 @@ internal class WatchPlayback(
             opening = false
             val es = engine.state.value
             val error = np.error ?: es.error.takeUnless { np.loading }
+            val self = state.participants.firstOrNull { it.id == session.selfId }
+            if (self?.readiness == Readiness.Paused) {
+                // why: a guest paused under "pause makes only me not ready" stays paused locally until they resume, even if the host goes on
+                if (es.wantsPlayback) engine.pause()
+                return
+            }
             val current = when {
                 error != null -> Readiness.Failed(error.loadFailure())
                 np.loading || !es.loaded -> Readiness.Loading
@@ -106,7 +115,7 @@ internal class WatchPlayback(
             clockKnown = true
             if (np.loading || !es.loaded || error != null) return
 
-            val playing = state.playing && !state.stalled
+            val playing = state.isPlayingAt(now)
             if (!np.live && (es.started || es.prepared)) {
                 correctPosition(es, state.positionAt(now), state.speed, playing)
             }

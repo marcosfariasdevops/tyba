@@ -15,6 +15,14 @@ A watch session connects people following the same media. The creating device li
 
 Every device, the host included, drives its player from the session state and sends play, pause, seek and speed as commands. Each device corrects its own drift against the shared position; [the player doc](player.md#watch-together) gives the thresholds and what stays local.
 
+Each participant reports its readiness (`Loading`, `Ready`, `Buffering`, `Failed` with a reason, or `Paused` under the guest-pause mode). A new item or a play after a pause waits until every participant that can still become ready is ready; the chip shows **Waiting for <name>**, and the participants sheet lists each readiness. A failed participant waits for the next item and does not hold playback.
+
+Once everyone is ready, playback starts or resumes after a 3, 2, 1 countdown. The host stores the countdown end as a timestamp on the shared session clock, so every device ends the countdown and starts together without a frame per second. Seeking during the countdown changes the starting position; pausing cancels it.
+
+The host can choose **Start now** to leave participants who are not ready behind and arm the countdown at once. The host's state records those bypassed participants; they stay in the session and catch up through the normal position correction when they load or resume. The bypass clears when the item changes or the host pauses.
+
+When the host turns on **pause makes only me not ready**, a guest's Pause command marks that guest `Paused` instead of pausing everyone. The host decides whether to wait for them or choose **Start now**. The guest stays locally paused, even after the host goes on, until the guest presses play again; resuming reports them ready and catches them up. With the option off, a permitted guest's Pause pauses the whole session as before.
+
 A guest's command goes to the creator, which decides and publishes the state every device follows. The host's own commands skip the frame: `SessionHost.command` applies them locally, and a refusal returns to the caller instead of arriving as `s-reject`.
 
 ```mermaid

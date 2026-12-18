@@ -57,4 +57,7 @@
     <string name="watch_load_failed">Não foi possível carregar: %1$s</string>
     <string name="watch_missing_book">Você precisa deste livro para acompanhar</string>
     <string name="watch_unsupported_item">Não é possível acompanhar este item em uma sessão.</string>
+    <string name="watch_paused">Pausado</string>
+    <string name="watch_guest_pause_not_ready">Pausa do convidado só o marca como não pronto</string>
+    <string name="watch_start_now">Iniciar agora</string>
 </resources>
