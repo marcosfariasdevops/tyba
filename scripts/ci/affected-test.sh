@@ -99,7 +99,7 @@ out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | s
 out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=:architecture:check :desktopApp:check coverageRatchet|lint=|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
 
-# A push to dev or master
+# Unconditional --all (push to master, or fallback when dev's base commit is unavailable)
 out=$(sh scripts/ci/affected.sh --all | grep -v '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=check coverageRatchet :build-logic:convention:test|lint=lint|" ] || { echo "FAIL --all: $out"; failed=1; }
 
@@ -150,12 +150,17 @@ for m in $(sed -n 's/^include(\(.*\))/\1/p' settings.gradle.kts | tr -d '": ' | 
 done
 case " $out " in *" :build-logic:convention:compileTestKotlin "*) ;; *) echo "FAIL compile --all misses build-logic"; failed=1 ;; esac
 
-# A push to dev (--all-if-affected): non-Gradle paths skip Gradle; any Gradle-relevant path expands to --all (#1265)
-all_out=$(sh scripts/ci/affected.sh --all | grep -v '^compile=' | tr '\n' '|')
-out=$(printf 'docs/testing.md\n.github/workflows/review.yml\nscripts/check/scopes.py\n' | sh scripts/ci/affected.sh --all-if-affected - | grep -v '^compile=' | tr '\n' '|')
-[ "$out" = "spotless=|static=|check=|lint=|" ] || { echo "FAIL --all-if-affected none: $out"; failed=1; }
+# A push to dev (--all-if-affected): non-Gradle paths or empty diff skip Gradle (including compile=); any Gradle-relevant path expands to --all (#1265)
+all_out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
+empty_out="spotless=|static=|check=|lint=|compile=|"
+out=$(printf '' | sh scripts/ci/affected.sh --all-if-affected - | tr '\n' '|')
+[ "$out" = "$empty_out" ] || { echo "FAIL --all-if-affected empty: $out"; failed=1; }
+out=$(printf 'docs/testing.md\n.github/workflows/review.yml\nscripts/check/scopes.py\n' | sh scripts/ci/affected.sh --all-if-affected - | tr '\n' '|')
+[ "$out" = "$empty_out" ] || { echo "FAIL --all-if-affected none: $out"; failed=1; }
+out=$(printf 'docs/testing.md\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh --all-if-affected - | tr '\n' '|')
+[ "$out" = "$all_out" ] || { echo "FAIL --all-if-affected mixed: $out"; failed=1; }
 for p in "desktopApp/x.kt" "config/coverage/floors.properties" "config/detekt/detekt.yml" ".github/workflows/ci.yml"; do
-    out=$(printf '%s\n' "$p" | sh scripts/ci/affected.sh --all-if-affected - | grep -v '^compile=' | tr '\n' '|')
+    out=$(printf '%s\n' "$p" | sh scripts/ci/affected.sh --all-if-affected - | tr '\n' '|')
     [ "$out" = "$all_out" ] || { echo "FAIL --all-if-affected $p: $out"; failed=1; }
 done
 
