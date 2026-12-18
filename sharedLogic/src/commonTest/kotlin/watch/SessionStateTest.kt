@@ -387,6 +387,41 @@ class SessionStateTest {
     }
 
     @Test
+    fun aPausedGuestWithoutPlaybackPermissionMarksOnlyThemselvesReadyWhenTheGroupIsPaused() {
+        val readyGuest = guest.copy(readiness = Readiness.Ready, guestPermissions = GuestPermissions(playback = true))
+        val playing = opened.copy(playing = true, participants = listOf(host, readyGuest))
+        val mode = applied(playing, Command.SetPauseMakesGuestNotReady(true))
+        val guestPaused = assertIs<Outcome.Applied>(mode.apply(guest.id, Command.Pause, 300)).state
+        val noPermission = guestPaused.copy(
+            playing = false,
+            stalled = false,
+            participants = guestPaused.participants.map {
+                if (it.id == guest.id) it.copy(guestPermissions = GuestPermissions(playback = false)) else it
+            },
+        )
+        val selfOnly = assertIs<Outcome.Applied>(noPermission.apply(guest.id, Command.Play, 400)).state
+        assertFalse(selfOnly.playing)
+        assertEquals(Readiness.Ready, selfOnly.participants.first { it.id == guest.id }.readiness)
+        val withPermission = noPermission.copy(participants = noPermission.participants.map { if (it.id == guest.id) it.copy(guestPermissions = GuestPermissions(playback = true)) else it })
+        val group = assertIs<Outcome.Applied>(withPermission.apply(guest.id, Command.Play, 400)).state
+        assertTrue(group.playing)
+        assertFalse(group.stalled)
+        assertEquals(3_400L, group.countdownEndsAtMillis)
+    }
+
+    @Test
+    fun aPausedCreatorWhoReturnsAsHostIsNoLongerPaused() {
+        val readyGuest = guest.copy(readiness = Readiness.Ready, guestPermissions = GuestPermissions(playback = true))
+        val transferred = applied(opened.copy(participants = listOf(host, readyGuest)), Command.TransferHost(guest.id))
+        val mode = assertIs<Outcome.Applied>(transferred.apply(guest.id, Command.SetPauseMakesGuestNotReady(true), 300)).state
+        val creatorPaused = assertIs<Outcome.Applied>(mode.apply(host.id, Command.Pause, 300)).state
+        assertEquals(Readiness.Paused, creatorPaused.participants.first { it.id == host.id }.readiness)
+        val returned = creatorPaused.left(guest.id, 400)
+        assertEquals(host.id, returned.hostId)
+        assertEquals(Readiness.Loading, returned.participants.first { it.id == host.id }.readiness)
+    }
+
+    @Test
     fun startNowAndPauseModeAreHostOnlyAndStartNowNeedsAnItem() {
         val ready = opened.copy(participants = listOf(host, guest.copy(readiness = Readiness.Ready).copy(guestPermissions = GuestPermissions(playback = true))))
         listOf(Command.StartNow, Command.SetPauseMakesGuestNotReady(true)).forEach { command ->
