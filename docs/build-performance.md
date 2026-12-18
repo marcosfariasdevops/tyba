@@ -31,12 +31,12 @@ Medians of `build-perf` on `ubuntu-24.04` with Kotlin 2.4.21, before the split (
 |---|---|---|
 | `ui_abi`, `ui_non_abi` (reader edit) | 40.8 s, 40.2 s | 6.7 s, 7.7 s |
 | `ui_android_abi`, `ui_android_non_abi` | 38.9 s, 39.7 s | 6.5 s, 8.6 s |
-| `core_abi`, `core_non_abi` (`ui-core` edit) | about 40 s | 11.9 s, 11.6 s |
-| `shell_abi`, `shell_non_abi` (edit in a feature left in `sharedUI`) | about 40 s | 24.0 s, 24.0 s |
+| `core_abi`, `core_non_abi` (`ui-core` edit) | not measured (one module, as `ui_*`) | 11.9 s, 11.6 s |
+| `shell_abi`, `shell_non_abi` (edit in a feature left in `sharedUI`) | not measured (one module, as `ui_*`) | 24.0 s, 24.0 s |
 | `clean_ui` | 75.1 s | 65.6 s |
 | `logic_*` (`sharedLogic` edit, unchanged) | 25.3 s to 27.7 s | 21.9 s to 26.4 s |
 
-An edit rebuilds its own module whole (see above); a module that depends on it recompiles only what the change reaches, so even an ABI edit in `ui-core` costs 12 s. The shell still holds about 41,000 lines, so the next modules out of it, in order of size, are the player (`player` with `watch`, 8,400 lines), `settings` (5,900) and `subscriptions` (3,700). A feature moves out once an edit in the shell costs over 15 s. `sharedLogic` stays one module: every domain shares one Room `TybaDatabase` ([ADR 0002](adr/0002-module-layout-and-di.md)).
+An edit rebuilds its own module whole (see above); a module that depends on it has no changed source of its own, so its compilation stays incremental and even an ABI edit in `ui-core` costs 12 s. The shell still holds about 41,000 lines, so the next modules out of it, in order of size and filed in the "UI feature modules" milestone (#1252, #1253, #1254), are the player (`player` with `watch`, 8,400 lines), `settings` (5,900) and `subscriptions` (3,700). A feature moves out once an edit in the shell costs over 15 s. `sharedLogic` stays one module: every domain shares one Room `TybaDatabase` ([ADR 0002](adr/0002-module-layout-and-di.md)).
 
 ## Measured
 
