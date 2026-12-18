@@ -4,7 +4,6 @@ plugins {
     id("tyba.kmp.library")
     id("tyba.kover")
     id("tyba.compose")
-    alias(libs.plugins.kotlin.serialization)
 }
 
 // why: #1016, the comic and book readers (the reader and book packages, their strings and the reading fonts), split from :sharedUI so an edit

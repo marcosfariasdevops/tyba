@@ -117,7 +117,8 @@ kotlin {
 kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
     // why: the plugin registers the copy task (an internal class) once the Android variant exists, so it is matched lazily by name; the device test has a copy of its own
     resources.srcDir(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
-    // why: ui-core's strings live in the same layout; its resolvable configuration carries the asset copy and its build dependency across projects
+    // why: the strings and fonts of ui-core and feature-reader live in the same layout; the resolvable configuration carries their asset copies and
+    // build dependencies across projects
     resources.srcDir(moduleComposeResourcesForHostTests.incoming.files)
 }
 
