@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -761,7 +762,7 @@ private fun TagRow(label: String, state: TagState, testTag: String, onSet: (TagS
     }
     val described = tagStateLabel(state) ?: stringResource(CoreRes.string.common_off)
     Row(
-        Modifier.fillMaxWidth().toggleable(state == TagState.INCLUDED, role = Role.Checkbox) { onSet(next) }
+        Modifier.fillMaxWidth().triStateToggleable(state = checked, role = Role.Checkbox) { onSet(next) }
             .semantics { stateDescription = described }
             .testTag(testTag)
             .padding(vertical = Spacing.xs),

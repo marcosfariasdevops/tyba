@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -124,20 +125,23 @@ class FeedExclusionChipsTest : UiTest() {
         waitUntil { onAllNodesWithTag("chips-more").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("chips-more").performClick()
         waitUntil { onAllNodesWithTag("feed-filter-type-PODCAST").fetchSemanticsNodes().isNotEmpty() }
-        fun state(tag: String, value: String) = waitUntil {
-            onAllNodesWithTag(tag).fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.StateDescription) == value }
+        fun state(tag: String, value: String, toggle: ToggleableState) = waitUntil {
+            onAllNodesWithTag(tag).fetchSemanticsNodes().any {
+                it.config.getOrNull(SemanticsProperties.StateDescription) == value &&
+                    it.config.getOrNull(SemanticsProperties.ToggleableState) == toggle
+            }
         }
-        state("feed-filter-type-PODCAST", "Off")
+        state("feed-filter-type-PODCAST", "Off", ToggleableState.Off)
         onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performClick()
-        state("feed-filter-type-PODCAST", "Included")
+        state("feed-filter-type-PODCAST", "Included", ToggleableState.On)
         onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performClick()
-        state("feed-filter-type-PODCAST", "Excluded")
+        state("feed-filter-type-PODCAST", "Excluded", ToggleableState.Indeterminate)
         onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performClick()
-        state("feed-filter-type-PODCAST", "Off")
+        state("feed-filter-type-PODCAST", "Off", ToggleableState.Off)
         onNodeWithTag("feed-filter-group-$favorites").performScrollTo().performClick()
-        state("feed-filter-group-$favorites", "Included")
+        state("feed-filter-group-$favorites", "Included", ToggleableState.On)
         onNodeWithTag("feed-filter-group-$talk").performScrollTo().performClick()
-        state("feed-filter-group-$talk", "Included")
-        state("feed-filter-group-$favorites", "Off")
+        state("feed-filter-group-$talk", "Included", ToggleableState.On)
+        state("feed-filter-group-$favorites", "Off", ToggleableState.Off)
     }
 }
