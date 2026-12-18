@@ -7,10 +7,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot_failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_screenshot_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -33,7 +33,7 @@ class PlayerSnackbarTest {
             pressKey(Key.S)
             keyUp(Key.CtrlLeft)
         }
-        val saved = hasText(runBlocking { getString(Res.string.player_screenshot_failed) }, substring = true) or hasText("png", substring = true)
+        val saved = hasText(runBlocking { getString(PlayerRes.string.player_screenshot_failed) }, substring = true) or hasText("png", substring = true)
         waitUntil(timeoutMillis = 5_000) { onAllNodes(saved).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(ui.expanded)
     }

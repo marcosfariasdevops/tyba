@@ -52,9 +52,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelWindscribePortPr
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingFocus
@@ -62,8 +64,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalQrScanner
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_custom

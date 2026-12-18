@@ -29,6 +29,8 @@ dependencies {
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
     runtimeOnly(libs.slf4j.nop)
     testImplementation(projects.testing)
+    // why: TestApp loads the UI watchModule of the player module, which sharedUI keeps as an implementation dependency
+    testImplementation(projects.featurePlayer)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
     // why: DesktopModuleTest names the HttpClient's engine, which the core module's client takes from AppNetwork.httpClient

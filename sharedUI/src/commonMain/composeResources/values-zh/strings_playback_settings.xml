@@ -1,5 +1,4 @@
 <resources>
-    <string name="player_skip">跳过</string>
     <string name="playback_ask">询问</string>
     <string name="playback_ignore">忽略</string>
     <string name="playback_captions_app">应用语言（%1$s）</string>

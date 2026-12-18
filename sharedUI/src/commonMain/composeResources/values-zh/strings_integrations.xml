@@ -8,6 +8,4 @@
     <string name="segment_color">%1$s的颜色</string>
     <string name="segment_color_default">默认颜色</string>
     <string name="ryd_privacy">与其他服务不同，此服务会把你在播放器中打开的每个 YouTube 视频的 ID 发送到服务器。</string>
-    <string name="player_likes">%1$s 个赞</string>
-    <string name="ryd_dislikes">%1$s 个踩</string>
 </resources>

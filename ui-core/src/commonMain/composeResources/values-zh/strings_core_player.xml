@@ -9,4 +9,9 @@
     <string name="queue_moved_next">已移到下一个播放</string>
     <string name="queue_already_next">已是下一个播放</string>
     <string name="player_audio_language">音频语言</string>
+    <string name="queue_up_next">接下来播放</string>
+    <string name="queue_empty">队列为空。可对任意内容使用“添加到队列”。</string>
+    <string name="queue_removed">已从队列中移除</string>
+    <string name="queue_now_playing">正在播放</string>
+    <string name="queue_clear_played">清除已播放</string>
 </resources>

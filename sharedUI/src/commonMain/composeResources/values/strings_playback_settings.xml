@@ -1,5 +1,4 @@
 <resources>
-    <string name="player_skip">Skip</string>
     <string name="playback_ask">Ask</string>
     <string name="playback_ignore">Ignore</string>
     <string name="playback_captions_app">App language (%1$s)</string>

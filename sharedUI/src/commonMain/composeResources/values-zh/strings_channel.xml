@@ -11,7 +11,6 @@
     <string name="channel_tab_playlists">播放列表</string>
     <string name="channel_tab_community">社区</string>
     <string name="channel_playlist_count">%1$d 个视频</string>
-    <string name="channel_post_likes">%1$s 个赞</string>
     <string name="channel_post_comments">%1$s 条评论</string>
     <string name="channel_poll_votes">%1$s 票</string>
     <string name="channel_post_show_more">阅读更多</string>

@@ -40,12 +40,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reopenLanguageSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_system
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_captions_app
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_off
 import org.jetbrains.compose.resources.stringResource
 
 /** Appearance & accessibility › App language. */
@@ -85,7 +86,7 @@ internal fun AudioLanguageSection(model: SettingsModel, shown: SettingsSection?)
 internal fun CaptionsLanguageSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.CAPTIONS, shown) {
     val captions = rememberPref(model.prefs, CaptionsLanguagePref)
     val app = Locale.current.language
-    val extras = listOf("" to stringResource(Res.string.common_off), APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)))
+    val extras = listOf("" to stringResource(CoreRes.string.common_off), APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)))
     LanguageRow(Setting.playbackCaptions, CONTENT_LANGUAGES, captions.value, extras = extras, modifier = Modifier.testTag("captions-language")) { captions.set(it) }
 }
 

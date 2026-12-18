@@ -37,7 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_30
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_7
@@ -54,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_search
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_per_source
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -146,12 +146,12 @@ private fun HistorySourceRows(model: SettingsModel, ext: InstalledExtension) {
     Box(Modifier.testTag("history-keep-${ext.id}")) {
         ChoiceRow(Setting.historySourceKeep, options, keep.value) { keep.set(it) }
     }
-    Box(Modifier.testTag("history-clear-${ext.id}")) { ActionRow(Setting.historySourceClear, stringResource(Res.string.common_clear)) { confirm = true } }
+    Box(Modifier.testTag("history-clear-${ext.id}")) { ActionRow(Setting.historySourceClear, stringResource(CoreRes.string.common_clear)) { confirm = true } }
     if (confirm) {
         ConfirmDialog(
             title = stringResource(Res.string.history_source_clear_title, ext.name),
             text = stringResource(Res.string.history_clear_body),
-            confirmLabel = stringResource(Res.string.common_clear),
+            confirmLabel = stringResource(CoreRes.string.common_clear),
             destructive = true,
             onConfirm = { scope.launch { model.clearHistory(ext.id) } },
             onDismiss = { confirm = false },
