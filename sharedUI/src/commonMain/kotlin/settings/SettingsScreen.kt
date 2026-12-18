@@ -46,7 +46,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CategoryGroup
@@ -70,15 +69,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.listDetailTwoPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesEvents
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesSettings
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesUiState
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingEvents
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingUiState
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -89,64 +79,28 @@ import org.koin.compose.viewmodel.koinViewModel
 
 // why: a category whose sections share one page of state (the reader defaults, Sources, Devices, Privacy, About) draws itself; the others are a run of sections (docs/ui.md)
 @Composable
-private fun CategoryContent(
-    model: SettingsModel,
-    category: SettingsCategory,
-    section: SettingsSection?,
-    lock: LockUi?,
-    devices: DevicesUiState,
-    devicesEvents: DevicesEvents,
-    pairing: @Composable () -> PairingUiState,
-    pairingEvents: PairingEvents,
-) = when (category) {
-    SettingsCategory.READING -> ReaderDefaultsSettings(model, null)
-    SettingsCategory.SOURCES -> ExtensionSettingsScreen(section)
-    SettingsCategory.DEVICES -> DevicesSettings(devices, devicesEvents, pairing, pairingEvents, null)
-    SettingsCategory.PRIVACY -> PrivacySettings(model, lock, null, section)
+private fun CategoryContent(model: SettingsModel, category: SettingsCategory, section: SettingsSection?, slots: SettingsSlots) = when (category) {
+    SettingsCategory.READING -> slots.readerDefaults(model, null)
+    SettingsCategory.SOURCES -> slots.sources(section)
+    SettingsCategory.DEVICES -> slots.devices()
+    SettingsCategory.PRIVACY -> PrivacySettings(model, slots, null, section)
     SettingsCategory.ABOUT -> AboutSettings(null)
-    SettingsCategory.WATCHING, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.DATA, SettingsCategory.APPEARANCE -> SectionsPage(model, category, section)
+    SettingsCategory.WATCHING, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.DATA, SettingsCategory.APPEARANCE -> SectionsPage(model, category, section, slots)
 }
 
 // why: ADR 0014, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
+// why: [slots] are the other features' pages and rows, which App builds, so this package imports no other feature
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(
     section: SettingsSection?,
     onSection: (SettingsSection?) -> Unit,
     onBack: (() -> Unit)?,
-    lock: LockUi?,
-    onJoinWatch: () -> Unit,
+    slots: SettingsSlots,
     settingsViewModel: SettingsViewModel = koinViewModel(),
-    devicesViewModel: DevicesViewModel = koinViewModel(),
-    pairingViewModel: PairingViewModel = koinViewModel(),
 ) {
     val model = settingsViewModel.model
     val title = stringResource(CoreRes.string.nav_settings)
-    val devices by devicesViewModel.uiState.collectAsStateWithLifecycle()
-    // why: collected by the dialog that reads it, so nothing runs for the pairing flow while no dialog is open
-    val pairing: @Composable () -> PairingUiState = { pairingViewModel.uiState.collectAsStateWithLifecycle().value }
-    val devicesEvents = remember(devicesViewModel, onJoinWatch) {
-        DevicesEvents(
-            devicesViewModel::setSyncOn,
-            devicesViewModel::setPaused,
-            devicesViewModel::rename,
-            devicesViewModel::syncNow,
-            devicesViewModel::setReachable,
-            devicesViewModel::setPolicy,
-            devicesViewModel::setWifiNetworks,
-            devicesViewModel::setVpn,
-            devicesViewModel::setRelay,
-            devicesViewModel::setSyncType,
-            devicesViewModel::openDevice,
-            devicesViewModel::closeDevice,
-            devicesViewModel::checkDevice,
-            devicesViewModel::setAddress,
-            devicesViewModel::removeDevice,
-            devicesViewModel::restore,
-            devicesViewModel::discard,
-            onJoinWatch,
-        )
-    }
     val search = rememberBarSearch()
     var armed by remember { mutableStateOf(false) }
     val searchOpen = search.state.targetValue == SearchBarValue.Expanded
@@ -246,12 +200,12 @@ internal fun SettingsScreen(
                             Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
                                 .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
-                            SettingsPage(stringResource(category.title)) { CategoryContent(model, category, section, lock, devices, devicesEvents, pairing, pairingViewModel.events) }
+                            SettingsPage(stringResource(category.title)) { CategoryContent(model, category, section, slots) }
                         }
                     } else {
                         Column(Modifier.fillMaxSize()) {
                             AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
-                            SettingsPage { CategoryContent(model, category, section, lock, devices, devicesEvents, pairing, pairingViewModel.events) }
+                            SettingsPage { CategoryContent(model, category, section, slots) }
                         }
                     }
                 },

@@ -18,11 +18,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesPage
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.AutoloadSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.NotificationsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SmartUpdatesSection
 import org.jetbrains.compose.resources.stringResource
 
 /** The pages a section opens in place of its category's page (docs/ui.md), besides the sections that are pages of their own. */
@@ -42,7 +37,7 @@ internal val LocalOpenPage = staticCompositionLocalOf<MutableState<String?>> { m
 
 /** A category drawn as its sections (docs/ui.md): the inline ones under their headers, then a tile for each that is a page of its own. [section] is the one a link or a search hit opened. */
 @Composable
-internal fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: SettingsSection?) {
+internal fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: SettingsSection?, slots: SettingsSlots) {
     val desktop = LocalDesktop.current
     val open = rememberSaveable(section) { mutableStateOf(section?.takeIf { it.page != null }?.name) }
     val back = { open.value = null }
@@ -57,7 +52,7 @@ internal fun SectionsPage(model: SettingsModel, category: SettingsCategory, sect
         when {
             page == null -> {
                 val sections = category.sections.filter { desktop || !it.desktopOnly }
-                sections.filter { it.page == null }.forEach { SectionContent(model, it, null) }
+                sections.filter { it.page == null }.forEach { SectionContent(model, it, null, slots) }
                 val pages = sections.filter { it.page != null }
                 if (pages.isNotEmpty()) {
                     category.pagesTitle?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
@@ -72,7 +67,7 @@ internal fun SectionsPage(model: SettingsModel, category: SettingsCategory, sect
 
             page == InPlace.REMOVED_DOWNLOADS -> RemovedPage(model, back)
 
-            page.substringBefore(':') == InPlace.HISTORY_SOURCES -> HistorySourcesPage(
+            page.substringBefore(':') == InPlace.HISTORY_SOURCES -> slots.historySourcesPage(
                 model,
                 page.substringAfter(':', "").ifEmpty { null },
                 { id -> open.value = InPlace.HISTORY_SOURCES + id?.let { ":$it" }.orEmpty() },
@@ -80,15 +75,18 @@ internal fun SectionsPage(model: SettingsModel, category: SettingsCategory, sect
             )
 
             else -> SettingsSection.entries.firstOrNull { it.name == page }?.let { s ->
-                SubPage(stringResource(s.title), back) { SectionContent(model, s, s) }
+                SubPage(stringResource(s.title), back) { SectionContent(model, s, s, slots) }
             }
         }
     }
 }
 
-/** The rows of [section] as its category's page draws them: under its header when [shown] is null, alone when it is [shown]. */
+/**
+ * The rows of [section] as its category's page draws them: under its header when [shown] is null, alone when it is [shown]. [slots] draws
+ * the sections that are other features'.
+ */
 @Composable
-internal fun SectionContent(model: SettingsModel, section: SettingsSection, shown: SettingsSection?) {
+internal fun SectionContent(model: SettingsModel, section: SettingsSection, shown: SettingsSection?, slots: SettingsSlots) {
     when (section) {
         SettingsSection.QUALITY -> PlaybackSection(model, shown)
 
@@ -108,17 +106,17 @@ internal fun SectionContent(model: SettingsModel, section: SettingsSection, show
 
         SettingsSection.ANISKIP -> AniSkipSettings(model, shown)
 
-        SettingsSection.SUBSCRIPTIONS -> SubscriptionsSection(model, shown)
+        SettingsSection.SUBSCRIPTIONS -> SubscriptionsSection(model, shown, slots)
 
         SettingsSection.FEED -> FeedSection(model, shown)
 
-        SettingsSection.NOTIFICATIONS -> NotificationsSection(model, shown)
+        SettingsSection.NOTIFICATIONS -> slots.notifications(model, shown)
 
-        SettingsSection.UPDATES_SMART -> SmartUpdatesSection(model, shown)
+        SettingsSection.UPDATES_SMART -> slots.smartUpdates(model, shown)
 
-        SettingsSection.AUTOLOAD -> AutoloadSection(model, shown)
+        SettingsSection.AUTOLOAD -> slots.autoload(model, shown)
 
-        SettingsSection.HISTORY -> HistorySection(model, shown)
+        SettingsSection.HISTORY -> HistorySection(model, shown, slots)
 
         SettingsSection.TRACKERS -> TrackersSection(model, shown)
 
@@ -142,7 +140,7 @@ internal fun SectionContent(model: SettingsModel, section: SettingsSection, show
 
         SettingsSection.METERED -> MeteredSection(model, shown)
 
-        SettingsSection.BACKUP -> BackupSection(model, shown)
+        SettingsSection.BACKUP -> BackupSection(model, shown, slots)
 
         SettingsSection.THEME -> ThemeSection(model, shown)
 
@@ -155,11 +153,11 @@ internal fun SectionContent(model: SettingsModel, section: SettingsSection, show
         SettingsSection.SHORTCUTS -> ShortcutsSettings(model, shown)
 
         // why: these categories share state across their sections and draw themselves (CategoryContent)
-        SettingsSection.READER_READING, SettingsSection.READER_LAYOUT, SettingsSection.READER_DISPLAY, SettingsSection.READER_BOOKS -> ReaderDefaultsSettings(model, shown ?: section)
+        SettingsSection.READER_READING, SettingsSection.READER_LAYOUT, SettingsSection.READER_DISPLAY, SettingsSection.READER_BOOKS -> slots.readerDefaults(model, shown ?: section)
 
-        SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL -> ExtensionSettingsScreen(section)
+        SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL -> slots.sources(section)
 
-        // why: the Devices category keeps its state in a ViewModel and Privacy takes App's lock, so SettingsScreen's CategoryContent draws both and their sections never come through here
+        // why: the Devices category is one page of the devices feature and Privacy draws its sections on one page, so SettingsScreen's CategoryContent draws both and their sections never come through here
         SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION,
         SettingsSection.APP_LOCK, SettingsSection.SEARCH_PRIVACY, SettingsSection.NETWORK, SettingsSection.WIREGUARD,
         -> error("$section is drawn by SettingsScreen")

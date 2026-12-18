@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -29,7 +30,7 @@ class AudioSettingTest : UiTest() {
     @Test
     fun picksOriginalThenAutomatic() = runComposeUiTest {
         val graph = testGraph()
-        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.AUDIO, SettingsSection.AUDIO) } }
+        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.AUDIO, SettingsSection.AUDIO, rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithText(s(CoreRes.string.playback_audio)).performClick()
         onNodeWithText(s(Res.string.playback_audio_original)).performClick()
         waitUntil { runBlocking { graph.prefs.prefValue(AudioLanguagePref) } == ORIGINAL_AUDIO }
@@ -43,7 +44,7 @@ class AudioSettingTest : UiTest() {
     fun showsAPlayerPickOutsideTheListByItsLanguage() = runComposeUiTest {
         val graph = testGraph()
         runBlocking { graph.prefs.set(AudioLanguagePref, "en-US") }
-        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.AUDIO, SettingsSection.AUDIO) } }
+        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.AUDIO, SettingsSection.AUDIO, rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithText("English").assertExists()
     }
 
@@ -51,7 +52,7 @@ class AudioSettingTest : UiTest() {
     fun showsARegionalPickAsItIs() = runComposeUiTest {
         val graph = testGraph()
         runBlocking { graph.prefs.set(AudioLanguagePref, "pt-BR") }
-        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.AUDIO, SettingsSection.AUDIO) } }
+        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.AUDIO, SettingsSection.AUDIO, rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithText(languageEntryLabel("pt-BR")).assertExists()
     }
 }

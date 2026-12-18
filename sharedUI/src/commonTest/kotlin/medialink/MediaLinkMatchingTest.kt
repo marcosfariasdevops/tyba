@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.extension.EXTENSIONS_WAIT
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -66,7 +67,7 @@ class MediaLinkMatchingTest : UiTest() {
     fun sourceOrderMovesASourceUp() = runComposeUiTest {
         val lib = testGraph()
         runBlocking { lib.mediaLinkRepository.setSourceOrder(listOf("peertube", "youtube")) }
-        setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.SOURCE_ORDER, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.SOURCE_ORDER, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         // why: the order loads through ExtensionsViewModel, whose scope runs on the real Main dispatcher and not the test's clock
         waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithTag("source-order-youtube").fetchSemanticsNodes().isNotEmpty() }
         // why: dragging has no test input here, so this is the accessibility path to the same move

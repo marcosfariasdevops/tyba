@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_system
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_dynamic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_tyba
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -58,7 +59,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class AppearanceSettingsTest : UiTest() {
     private fun ComposeUiTest.click(tag: String) = onNodeWithTag(tag).performScrollTo().performClick()
-    private fun ComposeUiTest.show(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.LAYOUT, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.LAYOUT, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
 
     @Test
     fun categoryHasLayoutSection() = assertEquals(listOf(SettingsSection.THEME, SettingsSection.LAYOUT, SettingsSection.LANGUAGE, SettingsSection.ACCESSIBILITY, SettingsSection.SHORTCUTS), SettingsCategory.APPEARANCE.sections)
@@ -83,7 +84,7 @@ class AppearanceSettingsTest : UiTest() {
     fun closeRowOnlyOnTheDesktopAndWritesTheSetting() = runComposeUiTest {
         val graph = testGraph()
         var desktop by androidx.compose.runtime.mutableStateOf(false)
-        setContent { TestHost(graph, shell = testShell(expanded = true), desktop = desktop) { SettingsScreen(SettingsSection.LAYOUT, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true), desktop = desktop) { SettingsScreen(SettingsSection.LAYOUT, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithTag("close-minimizes").assertDoesNotExist()
         desktop = true
         onNodeWithTag("close-minimizes").performScrollTo()
@@ -117,7 +118,7 @@ class AppearanceSettingsTest : UiTest() {
         onNode(hasText(list) and hasAnyAncestor(hasTestTag("layout-mode-CHANNEL")), useUnmergedTree = true).assertExists()
     }
 
-    private fun ComposeUiTest.showTheme(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THEME, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.showTheme(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THEME, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 

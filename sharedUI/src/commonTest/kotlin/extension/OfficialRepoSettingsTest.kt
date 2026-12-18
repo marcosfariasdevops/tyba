@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_official_repo_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -37,7 +38,7 @@ class OfficialRepoSettingsTest : UiTest() {
         val lib = testGraph()
         runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
-        setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitForRepoRow()
         onNodeWithText(s(Res.string.ext_official_repo_name)).assertExists()
         onNodeWithTag("official-repo-add").assertDoesNotExist()
@@ -48,7 +49,7 @@ class OfficialRepoSettingsTest : UiTest() {
         val lib = testGraph(db)
         runBlocking { lib.extensions.seedOfficialRepo() }
         requestedExtensionPage.value = null
-        setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(lib) { SettingsScreen(SettingsSection.REPOS, { }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitForRepoRow()
         onNodeWithContentDescription(s(Res.string.ext_remove)).performClick()
         onNodeWithText(s(Res.string.ext_remove)).performClick()

@@ -106,7 +106,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.decodeQrImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads_adult

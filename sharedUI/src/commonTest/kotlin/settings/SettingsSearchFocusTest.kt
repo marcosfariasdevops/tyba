@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -40,7 +41,7 @@ class SettingsSearchFocusTest : UiTest() {
         val graph = testGraph()
         setContent {
             TestHost(graph, shell = testShell(expanded = wide)) {
-                SettingsScreen(null, {}, null, lock = null, onJoinWatch = {})
+                SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}))
                 Probe()
             }
         }

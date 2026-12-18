@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_stored_in
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_unreadable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.secrets_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -51,7 +52,7 @@ class SecretsSettingsTest : UiTest() {
 
     private fun androidx.compose.ui.test.ComposeUiTest.privacy(graph: io.gitlab.marcosfariasdev.tyba.testing.TestGraph) = setContent {
         TestHost(graph, shell = testShell(expanded = true)) {
-            SettingsScreen(SettingsSection.APP_LOCK, {}, null, lock = null, onJoinWatch = {}, settingsViewModel = remember { testSettingsViewModel(graph) })
+            SettingsScreen(SettingsSection.APP_LOCK, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}), settingsViewModel = remember { testSettingsViewModel(graph) })
         }
     }
 
@@ -124,7 +125,7 @@ class SecretsSettingsTest : UiTest() {
         }
         setContent {
             TestHost(graph, shell = testShell(expanded = true)) {
-                SettingsScreen(SettingsSection.NETWORK, {}, null, lock = null, onJoinWatch = {}, settingsViewModel = remember { testSettingsViewModel(graph) })
+                SettingsScreen(SettingsSection.NETWORK, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}), settingsViewModel = remember { testSettingsViewModel(graph) })
             }
         }
         val warning = str(Res.string.secrets_sign_in_unreadable)
@@ -142,7 +143,7 @@ class SecretsSettingsTest : UiTest() {
         }
         setContent {
             TestHost(graph, shell = testShell(expanded = true)) {
-                SettingsScreen(SettingsSection.TRACKERS, {}, null, lock = null, onJoinWatch = {}, settingsViewModel = remember { testSettingsViewModel(graph) })
+                SettingsScreen(SettingsSection.TRACKERS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}), settingsViewModel = remember { testSettingsViewModel(graph) })
             }
         }
         val warning = str(Res.string.secrets_sign_in_unreadable)

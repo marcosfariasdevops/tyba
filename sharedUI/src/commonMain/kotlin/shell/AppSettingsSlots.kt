@@ -1,0 +1,48 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.shell
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.DevicesSettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionSettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryKeepRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockSettingsRows
+import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonImportScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonNotImportedDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderDefaultsSettings
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSlots
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.AutoloadSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.NotificationsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SmartUpdatesSection
+
+/**
+ * The other features' pages and rows that Settings draws ([SettingsSlots]), built by the app frame so the settings package imports no other
+ * feature. [lock] is App's app lock, null where the platform has none; [onJoinWatch] opens Watch together's link entry.
+ */
+@Composable
+internal fun rememberSettingsSlots(lock: LockUi?, onJoinWatch: () -> Unit): SettingsSlots {
+    val joinWatch = rememberUpdatedState(onJoinWatch)
+    return remember(lock) {
+        // why: one callback for the slots' lifetime, so a new lambda from App does not rebuild them or the Devices events
+        val join = { joinWatch.value() }
+        SettingsSlots(
+            readerDefaults = { model, shown -> ReaderDefaultsSettings(model, shown) },
+            sources = { section -> ExtensionSettingsScreen(section) },
+            devices = { DevicesSettingsScreen(join) },
+            lockRows = { model -> LockSettingsRows(model, lock) },
+            mihonImport = { preview, onDismiss, onDone -> MihonImportScreen(preview, onDismiss, onDone) },
+            mihonNotImported = { result, onDismiss -> MihonNotImportedDialog(result, onDismiss) },
+            historyRows = { model, onOpenSources ->
+                HistoryKeepRow(model)
+                HistorySourcesRow(model, onOpenSources)
+            },
+            historySourcesPage = { model, openId, onOpen, onBack -> HistorySourcesPage(model, openId, onOpen, onBack) },
+            notifications = { model, shown -> NotificationsSection(model, shown) },
+            smartUpdates = { model, shown -> SmartUpdatesSection(model, shown) },
+            autoload = { model, shown -> AutoloadSection(model, shown) },
+        )
+    }
+}

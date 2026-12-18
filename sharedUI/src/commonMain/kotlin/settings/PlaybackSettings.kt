@@ -27,8 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryKeepRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistorySourcesRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_app
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
@@ -61,7 +59,7 @@ internal fun PlaybackSection(model: SettingsModel, shown: SettingsSection?) = Se
 
 /** Library & feed › History; its per-source list is a page in place (docs/ui.md). */
 @Composable
-internal fun HistorySection(model: SettingsModel, shown: SettingsSection?) {
+internal fun HistorySection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) {
     val page = LocalOpenPage.current
     val focus = LocalSettingFocus.current
     // why: a search hit on a per-source row opens the Per source page that holds it
@@ -71,8 +69,7 @@ internal fun HistorySection(model: SettingsModel, shown: SettingsSection?) {
     }
     Section(SettingsSection.HISTORY, shown) {
         SwitchRow(Setting.playbackPauseHistory, model.prefs)
-        HistoryKeepRow(model)
-        HistorySourcesRow(model) { page.value = InPlace.HISTORY_SOURCES }
+        slots.historyRows(model) { page.value = InPlace.HISTORY_SOURCES }
     }
 }
 

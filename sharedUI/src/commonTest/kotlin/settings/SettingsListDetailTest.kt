@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -33,7 +34,7 @@ class SettingsListDetailTest : UiTest() {
     @Test fun onAOnePaneWindowAPickOpensThePageAndBackReturnsToTheList() = runComposeUiTest(400, 800) {
         val graph = testGraph()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(graph, shell = testShell()) { SettingsScreen(section, { section = it }, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell()) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitForIdle()
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertDoesNotExist()
@@ -51,7 +52,7 @@ class SettingsListDetailTest : UiTest() {
 
     @Test fun onAOnePaneWindowAnOpenedSectionLandsOnItsPage() = runComposeUiTest(400, 800) {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell()) { SettingsScreen(SettingsSection.THEME, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell()) { SettingsScreen(SettingsSection.THEME, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitForIdle()
         onNodeWithTag("settings-detail-pane").assertExists()
         onNodeWithTag("settings-list-pane").assertDoesNotExist()
@@ -60,7 +61,7 @@ class SettingsListDetailTest : UiTest() {
     @Test fun onATwoPaneWindowTheListAndTheFirstPageShowTogether() = runComposeUiTest(1300, 900) {
         val graph = testGraph()
         var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { SettingsScreen(section, { section = it }, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitForIdle()
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertExists()
@@ -74,7 +75,7 @@ class SettingsListDetailTest : UiTest() {
 
     @Test fun theOverviewListsTheTenCategoriesWithoutHeaders() = runComposeUiTest(400, 1600) {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell()) { SettingsScreen(null, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell()) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitForIdle()
         SettingsCategory.entries.forEach { onNodeWithText(s(it.title)).assertExists() }
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(0)

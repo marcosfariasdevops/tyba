@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.settings
+package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
@@ -31,7 +31,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.label
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_size_sp
 import org.jetbrains.compose.resources.StringResource
@@ -39,9 +38,13 @@ import org.jetbrains.compose.resources.stringResource
 
 private val BOOK_SIZE_PRESETS = listOf(12, 14, 16, 18, 20, 22, 24, 28, 32, 36)
 
-// why: these are the defaults every work opens with until it gets its own value in the reader (docs/reader.md).
+/**
+ * Settings › Reading: the reader defaults, every section under its header when [shown] is null, or [shown] alone. Settings draws it through
+ * the slot the app shell passes.
+ * why: these are the defaults every work opens with until it gets its own value in the reader (docs/reader.md).
+ */
 @Composable
-internal fun ReaderDefaultsSettings(model: SettingsModel, shown: SettingsSection?) {
+fun ReaderDefaultsSettings(model: SettingsModel, shown: SettingsSection?) {
     Section(SettingsSection.READER_READING, shown) {
         ChoiceRow(Setting.readerMode, model.prefs, labelled(ReadingMode.entries) { it.label })
         ChoiceRow(Setting.readerTapZones, model.prefs, labelled(TapZones.entries) { it.label })

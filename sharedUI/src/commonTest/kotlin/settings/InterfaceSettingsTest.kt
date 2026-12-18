@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_phone
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
@@ -66,7 +67,7 @@ class InterfaceSettingsTest : UiTest() {
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(graph: TestGraph, section: SettingsSection, desktop: Boolean = false, levels: Levels = VideoDim()) = setContent { TestHost(graph, shell = testShell(expanded = true), desktop = desktop, levels = levels) { SettingsScreen(section, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph, section: SettingsSection, desktop: Boolean = false, levels: Levels = VideoDim()) = setContent { TestHost(graph, shell = testShell(expanded = true), desktop = desktop, levels = levels) { SettingsScreen(section, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
 
     private class SystemLevels : Levels {
         var asked = 0

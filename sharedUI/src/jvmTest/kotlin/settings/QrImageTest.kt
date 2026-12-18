@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.devices
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType

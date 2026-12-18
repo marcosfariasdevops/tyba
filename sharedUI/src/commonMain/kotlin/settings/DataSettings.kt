@@ -84,8 +84,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonImportScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.mihon.MihonNotImportedDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_add_feed_action
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_add_feed_error
@@ -151,16 +149,16 @@ private suspend fun folder(prefs: PrefStore): PlatformFile? = prefs.prefValue(Au
 /** Library & feed › Subscriptions: add a feed, import, export, categories and the failed ones. */
 @Composable
 @NonRestartableComposable
-internal fun SubscriptionsSection(model: SettingsModel, shown: SettingsSection?) = DataSettings(model, SettingsSection.SUBSCRIPTIONS, shown)
+internal fun SubscriptionsSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) = DataSettings(model, SettingsSection.SUBSCRIPTIONS, shown, slots)
 
 /** Downloads & data › Backup. */
 @Composable
 @NonRestartableComposable
-internal fun BackupSection(model: SettingsModel, shown: SettingsSection?) = DataSettings(model, SettingsSection.BACKUP, shown)
+internal fun BackupSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) = DataSettings(model, SettingsSection.BACKUP, shown, slots)
 
 // why: opening a file from either section can lead to an import, a restore, a Mihon backup or a password, so both carry the same file actions and dialogs; [section] is the one drawn
 @Composable
-private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: SettingsSection?) {
+private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: SettingsSection?, slots: SettingsSlots) {
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val ops = rememberActionRunner(describe = { getString(CoreRes.string.common_failed, it.errorText()) }, report = { notices.show(it) })
@@ -241,7 +239,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
     }
 
     mihon?.let { preview ->
-        MihonImportScreen(preview, { mihon = null }, onDone = { result, reposAdded ->
+        slots.mihonImport(preview, { mihon = null }) { result, reposAdded ->
             mihon = null
             if (result.notImported.isNotEmpty()) mihonResult = result
             scope.launch {
@@ -252,9 +250,9 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                     ).joinToString(". "),
                 )
             }
-        })
+        }
     }
-    mihonResult?.let { MihonNotImportedDialog(it) { mihonResult = null } }
+    mihonResult?.let { slots.mihonNotImported(it) { mihonResult = null } }
     locked?.let { l ->
         BackupPasswordDialog({ locked = null }) { password ->
             when (val u = l.unlock(password)) {

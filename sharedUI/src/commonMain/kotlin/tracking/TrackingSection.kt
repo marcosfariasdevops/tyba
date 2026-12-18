@@ -119,11 +119,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_relistening
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeating
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_rereading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_rewatching
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_10
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_100
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_10d
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_3
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_5
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_added
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_score
@@ -208,14 +203,6 @@ private fun ContentType.kindLabel(): StringResource = when (this) {
     ContentType.BOOK, ContentType.AUDIOBOOK -> Res.string.tracking_type_books
     ContentType.PODCAST, ContentType.MUSIC -> Res.string.tracking_type_podcasts
     else -> Res.string.tracking_type_series
-}
-
-internal val ScoreScale.label: StringResource get() = when (this) {
-    ScoreScale.POINT_10 -> Res.string.tracking_scale_10
-    ScoreScale.POINT_10_DECIMAL -> Res.string.tracking_scale_10d
-    ScoreScale.POINT_100 -> Res.string.tracking_scale_100
-    ScoreScale.STARS_5 -> Res.string.tracking_scale_5
-    ScoreScale.FACES_3 -> Res.string.tracking_scale_3
 }
 
 /** "3/12", or "3" while the total is not known. */

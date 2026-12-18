@@ -45,9 +45,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_signed_in
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_waiting
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale
-import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_10
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_100
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_10d
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_3
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_5
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 // why: one row per tracker, signing in via the browser (ADR 0005).
@@ -145,4 +150,12 @@ internal fun TrackersSection(model: SettingsModel, shown: SettingsSection?) = Se
     ChoiceRow(Setting.trackingScaleMusic, model.prefs, scales)
     ChoiceRow(Setting.trackingScaleComic, model.prefs, scales)
     ChoiceRow(Setting.trackingScaleBook, model.prefs, scales)
+}
+
+private val ScoreScale.label: StringResource get() = when (this) {
+    ScoreScale.POINT_10 -> Res.string.tracking_scale_10
+    ScoreScale.POINT_10_DECIMAL -> Res.string.tracking_scale_10d
+    ScoreScale.POINT_100 -> Res.string.tracking_scale_100
+    ScoreScale.STARS_5 -> Res.string.tracking_scale_5
+    ScoreScale.FACES_3 -> Res.string.tracking_scale_3
 }
