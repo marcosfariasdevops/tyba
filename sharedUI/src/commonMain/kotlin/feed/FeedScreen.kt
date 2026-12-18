@@ -186,6 +186,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_excluded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_included
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_off
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_categories
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_content_types
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
