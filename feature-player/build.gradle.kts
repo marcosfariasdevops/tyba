@@ -21,6 +21,8 @@ kotlin {
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
             implementation(libs.navigationevent.compose)
+            // why: the ui-core routes the player pushes (ChannelRoute) are NavKeys
+            implementation(libs.navigation3.ui)
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.lifecycle.viewmodel.compose)
