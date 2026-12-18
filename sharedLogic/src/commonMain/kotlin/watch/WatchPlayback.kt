@@ -126,6 +126,8 @@ internal class WatchPlayback(
                 val window = (edge - es.seekableStartMillis).coerceAtLeast(0)
                 val distance = (edge - es.positionMillis).coerceAtLeast(0)
                 session.command(Command.SetLive(distance, window))
+                // why: the next state snapshot switches to live distance; never fall through with the stale absolute state
+                return
             }
             val playing = state.isPlayingAt(now)
             if (state.live) {
@@ -134,8 +136,7 @@ internal class WatchPlayback(
                 if (target != null && (es.started || es.prepared)) correctPosition(es, target.positionMillis, 1.0, playing)
             } else {
                 liveReach = null
-                // why: an engine-live item waits for the host's SetLive snapshot instead of seeking to the old absolute position
-                if (!(es.live && edge != null) && (es.started || es.prepared)) {
+                if (es.started || es.prepared) {
                     correctPosition(es, state.positionAt(now), state.speed, playing)
                 }
             }
