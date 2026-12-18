@@ -75,10 +75,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_channel_line
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_daily_average
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_hm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_items_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_label_value
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_min
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_no_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_other
@@ -107,16 +105,6 @@ internal val StatsPeriod.label: StringResource
         StatsPeriod.YEAR -> Res.string.stats_period_year
         StatsPeriod.ALL -> Res.string.stats_period_all
     }
-
-@Composable
-internal fun watchTime(millis: Long): String {
-    val minutes = millis / 60_000
-    return if (minutes < 60) {
-        stringResource(Res.string.stats_min, minutes.toInt())
-    } else {
-        stringResource(Res.string.stats_hm, (minutes / 60).toInt(), (minutes % 60).toInt())
-    }
-}
 
 // why: fixed hues, not theme roles, so five channels stay apart
 private val darkChannelColors = listOf(Color(0xFFB9ADFF), Color(0xFFFFB1C8), Color(0xFF7FD1AE), Color(0xFFF2B872), Color(0xFF8CC8F0))
