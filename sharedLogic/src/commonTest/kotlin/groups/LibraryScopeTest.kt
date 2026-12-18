@@ -55,7 +55,7 @@ class LibraryScopeTest {
     }
 
     @Test fun savedFiltersFromBeforeExclusionsReadAsHavingNone() {
-        val old = listOf<Any?>(1L, listOf("VIDEO"), listOf("a"), listOf("Gaming"), listOf("DAILY"))
+        val old = listOf<Any?>(1L, listOf("VIDEO"), listOf("a"), listOf("Gaming", "Music"), listOf("DAILY"))
         assertEquals(picked, feedFilterOf(old))
         val excluded = picked.copy(
             excludedGroups = setOf(1, 2),
@@ -127,6 +127,52 @@ class LibraryScopeTest {
         assertEquals(emptySet(), on.toggleType(ContentType.LIVE).types)
     }
 
+    @Test fun includeOnlyTogglesClearTheOppositeExclusion() {
+        val choices = ScopeChoices(listOf(news, music), CategoryMode.VIDEO, listOf("Gaming"))
+        val scope = FeedFilter(
+            excludedGroups = setOf(news.id),
+            excludedTypes = setOf(ContentType.VIDEO),
+            excludedCategories = setOf("Gaming"),
+            excludedFrequencies = setOf(UploadFrequency.WEEKLY),
+        ).within(choices)
+        assertEquals(
+            FeedFilter(
+                groupId = news.id,
+                excludedTypes = setOf(ContentType.VIDEO),
+                excludedCategories = setOf("Gaming"),
+                excludedFrequencies = setOf(UploadFrequency.WEEKLY),
+            ),
+            scope.selectGroup(news.id),
+        )
+        assertEquals(
+            FeedFilter(
+                types = setOf(ContentType.VIDEO),
+                excludedGroups = setOf(news.id),
+                excludedCategories = setOf("Gaming"),
+                excludedFrequencies = setOf(UploadFrequency.WEEKLY),
+            ),
+            scope.toggleType(ContentType.VIDEO),
+        )
+        assertEquals(
+            FeedFilter(
+                categories = setOf("Gaming"),
+                excludedGroups = setOf(news.id),
+                excludedTypes = setOf(ContentType.VIDEO),
+                excludedFrequencies = setOf(UploadFrequency.WEEKLY),
+            ),
+            scope.toggleCategory("Gaming"),
+        )
+        assertEquals(
+            FeedFilter(
+                frequencies = setOf(UploadFrequency.WEEKLY),
+                excludedGroups = setOf(news.id),
+                excludedTypes = setOf(ContentType.VIDEO),
+                excludedCategories = setOf("Gaming"),
+            ),
+            scope.toggleFrequency(UploadFrequency.WEEKLY),
+        )
+    }
+
     @Test fun shownNarrowsSubscriptionsByGroupAndCategory() = runBlocking<Unit> {
         val l = testGraph()
         val subs = listOf(Subscription("a", "c1", "One"), Subscription("a", "c2", "Two"), Subscription("b", "c3", "Three"))
@@ -151,12 +197,13 @@ class LibraryScopeTest {
         l.db.subscriptions().insertIgnore(subs)
         val id = l.groups.create("g", members = listOf(SubKey("a", "c1"), SubKey("b", "c3")))
         val choices = l.groups.scopeChoices().first()
+        val byVideo = choices.copy(categoryMode = CategoryMode.VIDEO)
         val grouped = l.groups.grouped().first()
         val categoriesOf = mapOf(SubKey("a", "c1") to setOf("Gaming"), SubKey("a", "c2") to setOf("Gaming"))
         val all = grouped.subscriptions
         assertEquals(listOf("c2"), FeedFilter(excludedGroups = setOf(id)).within(choices).shown(all, grouped, categoriesOf).map { it.creatorId })
         assertEquals(emptyList(), FeedFilter(groupId = id, excludedGroups = setOf(id)).within(choices).shown(all, grouped, categoriesOf))
-        assertEquals(listOf("c3"), FeedFilter(excludedCategories = setOf("Gaming")).within(choices).shown(all, grouped, categoriesOf).map { it.creatorId })
-        assertEquals(emptyList(), FeedFilter(categories = setOf("Gaming"), excludedCategories = setOf("Gaming")).within(choices).shown(all, grouped, categoriesOf))
+        assertEquals(listOf("c3"), FeedFilter(excludedCategories = setOf("Gaming")).within(byVideo).shown(all, grouped, categoriesOf).map { it.creatorId })
+        assertEquals(emptyList(), FeedFilter(categories = setOf("Gaming"), excludedCategories = setOf("Gaming")).within(byVideo).shown(all, grouped, categoriesOf))
     }
 }
