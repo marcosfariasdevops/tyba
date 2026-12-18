@@ -146,7 +146,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete_body
@@ -181,6 +180,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_count
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_create
@@ -431,7 +431,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         is PlaylistDialog.DeleteFolder -> ConfirmDialog(
             title = stringResource(Res.string.folders_delete_title, dialog.folder.name),
             text = stringResource(Res.string.folders_delete_body),
-            confirmLabel = stringResource(Res.string.common_delete),
+            confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = { viewModel.deleteFolder(dialog.folder) },
             onDismiss = close,
@@ -440,7 +440,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         is PlaylistDialog.Delete -> ConfirmDialog(
             title = stringResource(Res.string.playlists_delete_title, dialog.playlist.name),
             text = stringResource(Res.string.playlists_delete_body),
-            confirmLabel = stringResource(Res.string.common_delete),
+            confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = { viewModel.delete(dialog.playlist) },
             onDismiss = close,

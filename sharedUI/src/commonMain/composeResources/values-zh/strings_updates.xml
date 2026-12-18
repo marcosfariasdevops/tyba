@@ -27,7 +27,6 @@
     <string name="updates_slot_sunday">每周日</string>
     <string name="updates_next_in">在 %1$s 后</string>
     <string name="updates_next_now">在下次刷新时</string>
-    <string name="updates_retry">来源限制，将于 %1$s 重试</string>
     <string name="feed_refresh_all">全部刷新</string>
     <string name="feed_heavy_strip">正在慢速更新，以免 %1$s 过载：%3$s 个频道中已完成 %2$s 个，常看的优先</string>
     <string name="feed_heavy_strip_open">显示更新统计</string>

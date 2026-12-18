@@ -8,7 +8,6 @@
     <string name="hidden_words_invalid">Regex inválida</string>
     <string name="hidden_words_kind_regex">Regex</string>
     <string name="hidden_words_kind_channel">título e canal</string>
-    <string name="hidden_channels_unhide">Mostrar de novo</string>
     <string name="sfw_style_blur">Desfocar</string>
     <string name="sfw_style_hide">Ocultar</string>
 </resources>

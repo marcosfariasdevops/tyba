@@ -7,7 +7,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 
 @Composable
 fun Modifier.queueBounce(pulse: Int): Modifier {

@@ -7,8 +7,6 @@
     <string name="stats_watched">观看时长</string>
     <string name="stats_channels">频道</string>
     <string name="stats_per_day">每日</string>
-    <string name="stats_hm">%1$d 小时 %2$d 分钟</string>
-    <string name="stats_min">%1$d 分钟</string>
     <string name="stats_no_channel">无频道</string>
     <string name="stats_empty">这段时间没有观看记录。</string>
     <string name="stats_note">只计算实际播放的时间，此次更新之前的观看不计入。</string>

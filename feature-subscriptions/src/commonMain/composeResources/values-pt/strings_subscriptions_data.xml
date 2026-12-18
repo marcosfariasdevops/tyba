@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="failed_empty">Todas as inscrições foram atualizadas.</string>
+    <string name="failed_retry">Tentar de novo</string>
+    <string name="failed_retry_ok">Atualizada</string>
+    <string name="failed_retry_failed">Ainda com falha: %1$s</string>
+</resources>

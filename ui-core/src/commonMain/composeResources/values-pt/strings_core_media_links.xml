@@ -1,4 +1,6 @@
 <resources>
     <string name="media_link_kind_channel">Canal</string>
     <string name="media_link_reference">Não está nas suas fontes</string>
+    <string name="media_link_menu">Adicionar a vínculo de mídia…</string>
+    <string name="media_link_open">Abrir vínculo de mídia</string>
 </resources>

@@ -9,8 +9,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -38,7 +39,7 @@ internal fun searchSettings(query: String, texts: List<SettingText>): List<Setti
 /** The index in the current language; empty for the first frame, and again when the language changes. */
 @Composable
 internal fun rememberSettingTexts(): List<SettingText> {
-    val language = stringResource(Res.string.nav_settings)
+    val language = stringResource(CoreRes.string.nav_settings)
     val desktop = LocalDesktop.current
     return produceState(emptyList(), language, desktop) {
         value = Setting.all.filter { it.shownOn(desktop) }.map { e ->

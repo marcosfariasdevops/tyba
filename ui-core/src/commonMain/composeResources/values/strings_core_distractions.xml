@@ -34,4 +34,5 @@
     <string name="gate_empty_sfw_off">Turn off SFW mode</string>
     <string name="gate_empty_age">Everything here is above your age limit.</string>
     <string name="gate_empty_age_open">Age rating settings</string>
+    <string name="hidden_channels_unhide">Show again</string>
 </resources>

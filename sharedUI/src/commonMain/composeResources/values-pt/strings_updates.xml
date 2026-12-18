@@ -27,7 +27,6 @@
     <string name="updates_slot_sunday">aos domingos</string>
     <string name="updates_next_in">em %1$s</string>
     <string name="updates_next_now">na próxima atualização</string>
-    <string name="updates_retry">Limite da fonte, tentando de novo às %1$s</string>
     <string name="feed_refresh_all">Atualizar tudo</string>
     <string name="feed_heavy_strip">Atualizando devagar para não sobrecarregar o %1$s: %2$s de %3$s canais, mais assistidos primeiro</string>
     <string name="feed_heavy_strip_open">Mostrar estatísticas de atualização</string>

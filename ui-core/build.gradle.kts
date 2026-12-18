@@ -24,6 +24,8 @@ kotlin {
             implementation(libs.material.icons.core)
             implementation(libs.material.icons.extended)
             implementation(libs.coil.compose)
+            // why: CoverViewer picks an own cover image for a series or a volume
+            implementation(libs.filekit.dialogs.compose)
             implementation(libs.coil.network.ktor3)
             implementation(libs.navigationevent.compose)
             implementation(libs.koin.compose)

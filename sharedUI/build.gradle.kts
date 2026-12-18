@@ -25,6 +25,8 @@ kotlin {
             implementation(projects.featureReader)
             // why: the player and watch together screens App draws
             implementation(projects.featurePlayer)
+            // why: the subscriptions and media link screens App draws
+            implementation(projects.featureSubscriptions)
             implementation(libs.compose.runtime)
             // why: :androidApp and :desktopApp draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
             api(libs.compose.foundation)
@@ -105,7 +107,7 @@ kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
     // why: the plugin registers the copy task (an internal class) once the Android variant exists, so it is matched lazily by name; the device test has a copy of its own
     resources.srcDir(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
     // why: the strings and fonts of ui-core and the feature modules live in the same layout (tyba.ui.library); list each module the shell builds on
-    resources.srcDir(hostTestComposeResourcesOf(projects.uiCore, projects.featureReader, projects.featurePlayer))
+    resources.srcDir(hostTestComposeResourcesOf(projects.uiCore, projects.featureReader, projects.featurePlayer, projects.featureSubscriptions))
 }
 
 // why: testDatabase() (:testing) opens an in-memory Room without a Context and the bundled SQLite of the host, which only the JVM variants

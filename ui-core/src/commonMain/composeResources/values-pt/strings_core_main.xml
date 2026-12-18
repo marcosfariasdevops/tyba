@@ -43,4 +43,7 @@
     <string name="watch_waiting_for_participant">Aguardando %1$s…</string>
     <string name="common_off">Desativado</string>
     <string name="common_clear">Limpar</string>
+    <string name="nav_settings">Configurações</string>
+    <string name="common_delete">Excluir</string>
+    <string name="nav_subscriptions">Inscrições</string>
 </resources>

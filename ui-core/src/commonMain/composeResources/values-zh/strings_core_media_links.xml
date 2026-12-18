@@ -1,4 +1,6 @@
 <resources>
     <string name="media_link_kind_channel">频道</string>
     <string name="media_link_reference">不在你的来源中</string>
+    <string name="media_link_menu">添加到媒体关联…</string>
+    <string name="media_link_open">打开媒体关联</string>
 </resources>

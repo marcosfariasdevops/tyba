@@ -40,9 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.OpensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.bookmarks_delete

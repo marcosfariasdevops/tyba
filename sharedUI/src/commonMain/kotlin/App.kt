@@ -198,7 +198,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_from
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_playing_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
@@ -223,6 +222,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchControls
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable_reason
 import kotlinx.coroutines.CoroutineDispatcher
@@ -584,7 +584,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                     selected = inSettings,
                                     onClick = navigator::selectSettings,
                                     icon = { SettingsNavIcon(inSettings) },
-                                    label = { label(stringResource(Res.string.nav_settings)) },
+                                    label = { label(stringResource(CoreRes.string.nav_settings)) },
                                     navigationSuiteType = suite,
                                 )
                             },
