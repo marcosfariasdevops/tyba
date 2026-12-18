@@ -4,10 +4,10 @@ A watch session connects people following the same media. The creating device li
 
 ## Using a session
 
-1. Open a video, music track, comic chapter or book. Choose **Watch together** from its overflow menu. The invite sheet shows a QR code, a copyable link and the expiry time. Choose **New invite** for each additional guest.
+1. Open a video or live stream, music track, comic chapter or book. Choose **Watch together** from its overflow menu. The invite sheet shows a QR code, a copyable link and the expiry time. Choose **New invite** for each additional guest.
 2. On another device, open **Settings > Devices > Join a watch session**. Paste or type the invite link, or scan the QR code on Android. Android can also open an invite from another app. Confirm the named host before connecting.
 3. Compare the six-digit code on both devices. The guest confirms that the codes match and the device that created the session accepts the request. The app then opens the session item. Everyone needs access to it on their own device. For an imported book, each reader needs to import the same file.
-4. Open the participants sheet from the session chip in the player or reader. It shows each person's readiness and marks the current host. When playback is held, the chip names a participant who is loading or buffering.
+4. Open the participants sheet from the session chip in the player or reader. It shows each person's readiness (`Loading`, `Ready`, `Buffering`, `Paused` or `Failed` with a reason) and marks the current host. When playback is held, the chip names a participant who is loading, buffering or paused.
 5. The host can open a guest's menu to change their permissions, make them host or remove them. **Only I control playback** clears guest permissions. A guest can choose **Request control**. The host sees the request next to the guest's name and can grant playback control, make them host or decline from that guest's menu.
 6. Guests can leave from the sheet. The device that created the session can make new invites and end the session for everyone. The app asks for confirmation before ending the session on that device, including after it has handed over the host role. When the session ends, the current screen stays open.
 
@@ -19,7 +19,7 @@ Each participant reports its readiness (`Loading`, `Ready`, `Buffering`, `Failed
 
 Once everyone is ready, playback starts or resumes after a 3, 2, 1 countdown. The host stores the countdown end as a timestamp on the shared session clock, so every device ends the countdown and starts together without a frame per second. Seeking during the countdown changes the starting position; pausing cancels it.
 
-The host can choose **Start now** to leave participants who are not ready behind and arm the countdown at once. The host's state records those bypassed participants; they stay in the session and catch up through the normal position correction when they load or resume. The bypass clears when the item changes or the host pauses.
+The host can choose **Start now** to leave participants who are not ready behind and arm the countdown at once. The host's state records those bypassed participants; they stay in the session and catch up through the normal position correction when they load or resume. Each bypass clears when that participant becomes ready or fails; all bypasses clear when the item changes or the host pauses.
 
 When the host turns on **pause makes only me not ready**, a guest's Pause command marks that guest `Paused` instead of pausing everyone. The host decides whether to wait for them or choose **Start now**. The guest stays locally paused, even after the host goes on, until the guest presses play again; resuming reports them ready and catches them up. With the option off, a permitted guest's Pause pauses the whole session as before.
 
@@ -30,7 +30,8 @@ sequenceDiagram
     participant S as Guest (SessionGuest)
     participant C as Creator (SessionHost)
     participant A as Every device
-    S->>C: Command Play, Pause, Seek or Speed in an s-command frame (SessionMessage.Propose)
+    S->>C: Command Play, Pause, Seek, SeekLive or Speed in an s-command frame (SessionMessage.Propose)
+    Note over C: The host applies its own live SetLive locally; a guest cannot send it
     C->>C: SessionState.apply checks the sender GuestPermissions and orders the command
     alt rejected
         C-->>S: s-reject with RejectReason and revision
@@ -42,9 +43,9 @@ sequenceDiagram
 
 ## Live streams
 
-A live item (`ContentType.LIVE`, or a video or music stream the source marks live) syncs by distance behind the live edge, not by an absolute media timestamp. The host announces live mode once its engine can play the item, with its distance behind the local live edge and its seekable window (`Command.SetLive`). While playback advances, that distance stays constant because position and live edge move together. While paused, stalled or counting down, the edge keeps moving and the distance grows with real time. The session snapshot carries the distance at its anchor; guests project it with the shared clock.
+A live item (`ContentType.LIVE`, or a video or music stream the source marks live) syncs by distance behind the live edge, not by an absolute media timestamp. The host announces live mode once its engine reports a live edge and can play the item, with its distance behind the local live edge and its seekable window (`Command.SetLive`). While playback advances, that distance stays constant because position and live edge move together. While paused, stalled or counting down, the edge keeps moving and the distance grows with real time. The session snapshot carries the distance at its anchor; guests project it with the shared clock.
 
-Seeking a live item sends `Command.SeekLive(distanceMillis)` instead of an absolute position; `distanceMillis = 0` goes to the live edge on every device. The host clamps the distance to its seekable window and rejects negative distances, absolute seeks and speed changes for live items. A guest with playback permission can seek or go live; a guest with seek permission sends the same command through the host.
+Seeking a live item sends `Command.SeekLive(distanceMillis)` instead of an absolute position; `distanceMillis = 0` goes to the live edge on every device. The host clamps the distance to its seekable window and rejects negative distances, absolute seeks and speed changes for live items. A guest with playback permission can seek or go live; the host applies the same command and broadcasts the new distance. A live item whose engine reports no live edge stays on the absolute position path without announcing live mode.
 
 Each device computes its target from its own live edge: `target = durationMillis - distance`, clamped to its own `seekableStartMillis`. Drift correction uses the same thresholds as on-demand playback. A host or guest whose live window cannot reach the host's distance within a 250 ms tolerance reports `SessionMessage.LiveStatus(reachable = false)`; the host stores `liveLimited` on that participant, and the chip and participant list say that its live position cannot be reached. Best effort still plays at the oldest reachable point in its window. Live chat and reactions stay local and never travel in session frames.
 
