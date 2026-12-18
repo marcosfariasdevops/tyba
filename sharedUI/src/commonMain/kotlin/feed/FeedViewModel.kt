@@ -36,7 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.comicWorks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedFlow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.musicShelves
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredFrequencies
@@ -58,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.feedFlow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.groupWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.workKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
