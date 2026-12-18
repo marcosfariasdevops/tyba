@@ -102,4 +102,15 @@ class FeedExclusionsTest {
             l.feedIds(FeedFilter(excludedGroups = setOf(group), excludedCategories = setOf("Tech"), excludedTypes = setOf(ContentType.COMIC))),
         )
     }
+
+    @Test fun channelListsForTypeAndFrequencyMenusReadTheStoredData() = runBlocking<Unit> {
+        val l = seeded()
+        assertEquals(setOf(ContentType.VIDEO), l.feed.subscriptionItemTypes().first()[SubKey("a", "c1")])
+        assertEquals(setOf(ContentType.PODCAST), l.feed.subscriptionItemTypes().first()[SubKey("a", "c2")])
+        val frequencies = l.feed.subscriptionFrequencies().first()
+        assertEquals(UploadFrequency.DAILY, frequencies[SubKey("a", "c1")])
+        assertEquals(UploadFrequency.WEEKLY, frequencies[SubKey("a", "c2")])
+        assertEquals(UploadFrequency.RARELY, frequencies[SubKey("b", "c3")])
+        assertEquals(UploadFrequency.MONTHLY, frequencies[SubKey("b", "c4")])
+    }
 }
