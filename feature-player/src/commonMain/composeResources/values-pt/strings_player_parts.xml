@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_parts">Partes</string>
+    <string name="player_episodes">Episódios</string>
+    <string name="a11y_part_play">Reproduzir esta parte</string>
+    <string name="audiobook_left">Faltam %1$s no livro</string>
+    <string name="audiobook_mark_heard">Marcar como ouvido</string>
+    <string name="audiobook_mark_unheard">Marcar como não ouvido</string>
+    <string name="a11y_chapter_play">Reproduzir este capítulo</string>
+</resources>

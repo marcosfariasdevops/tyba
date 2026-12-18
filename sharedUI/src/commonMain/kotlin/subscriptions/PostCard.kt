@@ -68,8 +68,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_poll_votes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_comments
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_image
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_likes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_show_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_post_likes
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -150,7 +151,7 @@ internal fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: L
                 poll.totalVotes?.let { Text(stringResource(Res.string.channel_poll_votes, compactCount(it)), style = MaterialTheme.typography.bodySmall, color = muted) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                post.likes?.let { Stat(Icons.Outlined.ThumbUp, stringResource(Res.string.channel_post_likes, compactCount(it)), compactCount(it)) }
+                post.likes?.let { Stat(Icons.Outlined.ThumbUp, stringResource(CoreRes.string.channel_post_likes, compactCount(it)), compactCount(it)) }
                 post.comments?.let { Stat(Icons.Outlined.ChatBubbleOutline, stringResource(Res.string.channel_post_comments, compactCount(it)), compactCount(it)) }
             }
         }

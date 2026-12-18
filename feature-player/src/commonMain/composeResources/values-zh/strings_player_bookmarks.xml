@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bookmarks_add">添加书签</string>
+    <string name="bookmarks_add_at">%1$s 处的书签</string>
+    <string name="bookmarks_add_here">在 %1$s 添加书签</string>
+    <string name="bookmarks_item_empty">此项目还没有书签。</string>
+    <string name="bookmarks_saved">已在 %1$s 保存书签</string>
+</resources>

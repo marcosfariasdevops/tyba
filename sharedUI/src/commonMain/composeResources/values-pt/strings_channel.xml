@@ -11,7 +11,6 @@
     <string name="channel_tab_playlists">Playlists</string>
     <string name="channel_tab_community">Comunidade</string>
     <string name="channel_playlist_count">%1$d vídeos</string>
-    <string name="channel_post_likes">%1$s curtidas</string>
     <string name="channel_post_comments">%1$s comentários</string>
     <string name="channel_poll_votes">%1$s votos</string>
     <string name="channel_post_show_more">Ler mais</string>

@@ -50,4 +50,5 @@
     <string name="devices_network_add">Adicionar a rede atual</string>
     <string name="devices_network_vpn">Também por VPN</string>
     <string name="devices_network_vpn_hint">Sincroniza com dispositivos adicionados por endereço enquanto uma VPN está ligada, mesmo em outras redes.</string>
+    <string name="pair_scan">Escanear um QR code</string>
 </resources>

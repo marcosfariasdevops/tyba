@@ -165,7 +165,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.members
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_all_channels_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_also_in
@@ -229,6 +228,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours_none
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
@@ -784,7 +784,7 @@ internal fun GroupEditor(
                             trailingIcon = if (draft.query.isEmpty()) {
                                 null
                             } else {
-                                { Tip(stringResource(Res.string.common_clear)) { IconButton({ draft.query = "" }) { Icon(Icons.Default.Close, stringResource(Res.string.common_clear)) } } }
+                                { Tip(stringResource(CoreRes.string.common_clear)) { IconButton({ draft.query = "" }) { Icon(Icons.Default.Close, stringResource(CoreRes.string.common_clear)) } } }
                             },
                             singleLine = true,
                         )

@@ -5,4 +5,5 @@
     <string name="channel_show_more">Show more</string>
     <string name="channel_show_less">Show less</string>
     <string name="channel_tab_empty">Nothing here yet</string>
+    <string name="channel_post_likes">%1$s likes</string>
 </resources>

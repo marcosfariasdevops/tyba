@@ -77,7 +77,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrCode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
@@ -140,7 +142,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_no_match
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_qr
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_qr_description
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_scan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_searching
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_waiting
@@ -165,6 +166,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.devices_relay_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.devices_sync_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.pair_scan
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -586,7 +588,7 @@ internal fun PairDialog(pairing: PairingUiState, events: PairingEvents, request:
                             }, Modifier.testTag("pair-scan")) {
                                 Icon(Icons.Default.QrCodeScanner, null)
                                 Spacer(Modifier.width(Spacing.sm))
-                                Text(stringResource(Res.string.pair_scan))
+                                Text(stringResource(CoreRes.string.pair_scan))
                             }
                         }
                     }

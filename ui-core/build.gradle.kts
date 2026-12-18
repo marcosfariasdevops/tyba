@@ -27,6 +27,8 @@ kotlin {
             implementation(libs.coil.network.ktor3)
             implementation(libs.navigationevent.compose)
             implementation(libs.koin.compose)
+            // why: QrCode draws the pairing and watch together QR codes; only its encoder is used
+            implementation(libs.zxing.core)
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.lifecycle.runtime.compose)
             implementation(libs.lifecycle.viewmodel.savedstate)

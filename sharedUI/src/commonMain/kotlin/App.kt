@@ -122,6 +122,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalFloatingLift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalRetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -134,6 +135,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoticesHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
@@ -160,6 +162,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navExit
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberNavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberShownEntries
@@ -173,11 +176,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.wholeAppActive
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
@@ -188,7 +189,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderAudio
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistScreen

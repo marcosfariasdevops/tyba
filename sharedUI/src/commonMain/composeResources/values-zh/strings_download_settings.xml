@@ -6,7 +6,6 @@
     <string name="dlset_move_confirm">移动</string>
     <string name="dlset_moving">正在移动…</string>
     <string name="dlset_move_failed">移动失败：%1$s</string>
-    <string name="pickers_auto">自动</string>
     <string name="dlset_cap_value">%1$d GB</string>
     <string name="dlset_removed_restore">恢复</string>
     <string name="dlset_removed_count">已移除 %1$d 项</string>

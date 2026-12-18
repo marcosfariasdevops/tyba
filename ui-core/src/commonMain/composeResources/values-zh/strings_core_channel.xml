@@ -5,4 +5,5 @@
     <string name="channel_show_more">展开</string>
     <string name="channel_show_less">收起</string>
     <string name="channel_tab_empty">暂无内容</string>
+    <string name="channel_post_likes">%1$s 个赞</string>
 </resources>
