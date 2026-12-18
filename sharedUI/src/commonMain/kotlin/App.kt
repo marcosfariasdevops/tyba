@@ -134,6 +134,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoticesHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueueFeedback
@@ -177,7 +178,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
