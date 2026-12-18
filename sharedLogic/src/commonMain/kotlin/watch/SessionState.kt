@@ -27,6 +27,12 @@ public data class SessionState(
     val countdownEndsAtMillis: Long? = null,
     /** Unready participants the host chose to leave behind with Start now, until they become ready or the item changes. */
     val bypassed: Set<String> = emptySet(),
+    /** The current item is a live stream, synced by distance behind each device's live edge instead of absolute position. */
+    val live: Boolean = false,
+    /** The host's distance behind its live edge at [atMillis]; see [liveDistanceAt]. */
+    val liveEdgeDistanceMillis: Long = 0,
+    /** How far behind the live edge the host can seek, when the host reported it. */
+    val liveWindowMillis: Long? = null,
 )
 
 /** Length of the 3, 2, 1 countdown before playback starts or resumes after a group pause. */
@@ -43,6 +49,8 @@ public data class Participant(
     val name: String,
     val readiness: Readiness,
     val guestPermissions: GuestPermissions? = null,
+    /** This device's stream cannot reach the host's live edge distance. */
+    val liveLimited: Boolean = false,
 )
 
 /** Permissions that the host can grant independently to a guest. */
@@ -131,6 +139,27 @@ public fun SessionState.countdownNumber(now: Long): Int? {
 /** Whether playback is advancing at [now], after any hold and shared countdown have elapsed. */
 public fun SessionState.isPlayingAt(now: Long): Boolean = playing && !stalled && (countdownEndsAtMillis?.let { now >= it } ?: true)
 
+/**
+ * The host's distance behind the live edge at [now]: constant while playback advances, growing with real time while paused,
+ * stalled or counting down because the live edge moves on while the held position stays put.
+ */
+public fun SessionState.liveDistanceAt(now: Long): Long {
+    if (!live) return 0L
+    val elapsed = now - atMillis
+    val distance = if (isPlayingAt(now)) liveEdgeDistanceMillis else liveEdgeDistanceMillis + elapsed
+    return liveWindowMillis?.let { distance.coerceAtMost(it) } ?: distance
+}
+
+/** Records whether [id] can reach the session's live distance, changing the revision only when the flag flips. */
+internal fun SessionState.withLiveReach(id: String, reachable: Boolean): SessionState {
+    val participant = participants.firstOrNull { it.id == id } ?: return this
+    if (participant.liveLimited == !reachable) return this
+    return copy(
+        revision = revision + 1,
+        participants = participants.map { if (it.id == id) it.copy(liveLimited = !reachable) else it },
+    )
+}
+
 /** Admits or replaces [peer] at [now] while preserving the playback anchor guests already have. */
 public fun SessionState.joined(peer: WatchPeer, now: Long): SessionState {
     val readiness = if (item == null) Readiness.Ready else Readiness.Loading
@@ -174,7 +203,18 @@ public fun SessionState.report(sender: String, readiness: Readiness, now: Long):
 internal fun SessionState.held(now: Long): SessionState {
     if (!playing) {
         val clean = stalled || countdownEndsAtMillis != null || bypassed.isNotEmpty()
-        return if (clean) copy(stalled = false, countdownEndsAtMillis = null, bypassed = emptySet(), atMillis = now, positionMillis = positionAt(now)) else this
+        return if (clean) {
+            copy(
+                stalled = false,
+                countdownEndsAtMillis = null,
+                bypassed = emptySet(),
+                atMillis = now,
+                positionMillis = positionAt(now),
+                liveEdgeDistanceMillis = if (live) liveDistanceAt(now) else liveEdgeDistanceMillis,
+            )
+        } else {
+            this
+        }
     }
     val hold = holdingFor.isNotEmpty()
     return when {
@@ -188,13 +228,19 @@ internal fun SessionState.held(now: Long): SessionState {
                     atMillis = now,
                     stalled = true,
                     countdownEndsAtMillis = null,
+                    liveEdgeDistanceMillis = if (live) liveDistanceAt(now) else liveEdgeDistanceMillis,
                 )
             }
         }
 
         stalled -> {
             val end = now + WATCH_COUNTDOWN_MILLIS
-            copy(stalled = false, atMillis = end, countdownEndsAtMillis = end)
+            copy(
+                stalled = false,
+                atMillis = end,
+                countdownEndsAtMillis = end,
+                liveEdgeDistanceMillis = if (live) liveDistanceAt(now) + WATCH_COUNTDOWN_MILLIS else liveEdgeDistanceMillis,
+            )
         }
 
         else -> this
@@ -205,6 +251,7 @@ internal fun SessionState.held(now: Long): SessionState {
 internal fun SessionState.armPlayback(now: Long, bypass: Set<String> = this.bypassed): SessionState {
     val heldPosition = positionAt(now)
     val end = now + WATCH_COUNTDOWN_MILLIS
+    val liveDistance = if (live) liveDistanceAt(now) + WATCH_COUNTDOWN_MILLIS else liveEdgeDistanceMillis
     return copy(
         playing = true,
         stalled = false,
@@ -212,5 +259,6 @@ internal fun SessionState.armPlayback(now: Long, bypass: Set<String> = this.bypa
         atMillis = end,
         countdownEndsAtMillis = end,
         bypassed = bypass,
+        liveEdgeDistanceMillis = liveDistance,
     ).held(now)
 }

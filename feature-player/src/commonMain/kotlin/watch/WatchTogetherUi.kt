@@ -74,6 +74,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_join_title
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_leave
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_left
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_link_copied
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_live_unreachable
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_load_failed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_loading
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_mismatch
@@ -444,6 +445,12 @@ fun WatchParticipantsSheet(
                             Column {
                                 if (participant.id == snapshot.hostId) Text(stringResource(PlayerRes.string.watch_host_role))
                                 Text(readinessText(participant.readiness))
+                                if (participant.liveLimited) {
+                                    Text(
+                                        stringResource(PlayerRes.string.watch_live_unreachable),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
                                 if (requested) Text(stringResource(PlayerRes.string.watch_control_requested))
                             }
                         },

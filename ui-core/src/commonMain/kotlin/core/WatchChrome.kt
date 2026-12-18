@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.countdownNumber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.holdingFor
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_guest_count
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_live_unreachable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_together
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_waiting_for_participant
 import kotlinx.coroutines.delay
@@ -84,12 +85,15 @@ fun WatchSessionChip(watch: WatchControls, modifier: Modifier = Modifier) {
         }
         return
     }
+    val selfLimited = snapshot.participants.firstOrNull { it.id == current.selfId }?.liveLimited == true
     val waiting = snapshot.holdingFor.firstOrNull()?.takeIf { snapshot.stalled }
-    val label = if (waiting != null) {
-        stringResource(CoreRes.string.watch_waiting_for_participant, waiting.name)
-    } else {
+    val label = when {
+        waiting != null -> stringResource(CoreRes.string.watch_waiting_for_participant, waiting.name)
+
+        selfLimited -> stringResource(CoreRes.string.watch_live_unreachable)
+
         // why: host and guests count the same way, everyone but themselves
-        stringResource(CoreRes.string.watch_guest_count, snapshot.participants.count { it.id != current.selfId })
+        else -> stringResource(CoreRes.string.watch_guest_count, snapshot.participants.count { it.id != current.selfId })
     }
     AssistChip(
         onClick = { watch.onParticipants(current) },
@@ -100,7 +104,7 @@ fun WatchSessionChip(watch: WatchControls, modifier: Modifier = Modifier) {
     )
 }
 
-private val watchableTypes = setOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.COMIC, ContentType.BOOK)
+private val watchableTypes = setOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.LIVE, ContentType.COMIC, ContentType.BOOK)
 
 /**
  * What the player and the readers show of Watch together, from App's [WatchTogetherViewModel]: the running [session] behind

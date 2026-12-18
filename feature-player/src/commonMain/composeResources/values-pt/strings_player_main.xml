@@ -60,4 +60,5 @@
     <string name="watch_paused">Pausado</string>
     <string name="watch_guest_pause_not_ready">Pausa do convidado só o marca como não pronto</string>
     <string name="watch_start_now">Iniciar agora</string>
+    <string name="watch_live_unreachable">Não é possível alcançar a posição ao vivo</string>
 </resources>

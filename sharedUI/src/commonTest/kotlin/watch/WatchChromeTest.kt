@@ -73,6 +73,56 @@ class WatchChromeTest : UiTest() {
     }
 
     @Test
+    fun liveLimitedWarningShowsOnTheChipAndParticipantSheet() = runComposeUiTest(800, 900) {
+        val session = FakeSessionControl("host") { 1_000L }
+        session.state.value = SessionState(
+            revision = 1,
+            hostId = "host",
+            item = WireItem("s", "i", ContentType.LIVE, "Live", "https://example.org/live"),
+            playing = true,
+            participants = listOf(
+                Participant("host", "Host", Readiness.Ready, liveLimited = true),
+                Participant("guest", "Guest", Readiness.Ready, liveLimited = true),
+            ),
+        )
+        setContent {
+            MaterialTheme {
+                WatchSessionChip(WatchControls(session, {}, null))
+            }
+        }
+        onNodeWithText("Can’t reach the shared live position").assertIsDisplayed()
+    }
+
+    @Test
+    fun theParticipantSheetShowsWhichGuestCannotReachTheLivePosition() = runComposeUiTest(800, 900) {
+        val session = FakeSessionControl("host") { 1_000L }
+        session.state.value = SessionState(
+            revision = 1,
+            hostId = "host",
+            item = WireItem("s", "i", ContentType.LIVE, "Live", "https://example.org/live"),
+            playing = true,
+            participants = listOf(
+                Participant("host", "Host", Readiness.Ready),
+                Participant("guest", "Guest", Readiness.Ready, liveLimited = true),
+            ),
+        )
+        setContent {
+            MaterialTheme {
+                WatchParticipantsSheet(
+                    session = session,
+                    creator = null,
+                    working = false,
+                    onCommand = {},
+                    onNewInvite = {},
+                    onEnd = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        onNodeWithText("Can’t reach the live position").assertIsDisplayed()
+    }
+
+    @Test
     fun hostStartNowAndGuestPauseSwitchSendTheirCommands() = runComposeUiTest(800, 900) {
         val session = FakeSessionControl("host") { 1_000L }
         session.state.value = SessionState(

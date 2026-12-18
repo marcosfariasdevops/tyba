@@ -71,6 +71,8 @@ internal class WatchPlayback(
         private var heldSeek: Long? = null
         private var opening = false
         private var adjustedRate = false
+        private var liveConfigured = false
+        private var liveReach: Boolean? = null
         var clockKnown = false
             private set
         private val engine get() = controller.engine
@@ -86,6 +88,8 @@ internal class WatchPlayback(
                 heldSeek = null
                 opening = false
                 adjustedRate = false
+                liveConfigured = false
+                liveReach = null
             }
             if (state == null || requested == null) return
 
@@ -115,9 +119,26 @@ internal class WatchPlayback(
             clockKnown = true
             if (np.loading || !es.loaded || error != null) return
 
+            val edge = es.durationMillis
+            // why: only an engine that reports a live edge can supply a live distance and window; live items without one follow the absolute position
+            if (es.live && edge != null && !state.live && !liveConfigured && state.hostId == session.selfId && (es.started || es.prepared)) {
+                liveConfigured = true
+                val window = (edge - es.seekableStartMillis).coerceAtLeast(0)
+                val distance = (edge - es.positionMillis).coerceAtLeast(0)
+                session.command(Command.SetLive(distance, window))
+                // why: the next state snapshot switches to live distance; never fall through with the stale absolute state
+                return
+            }
             val playing = state.isPlayingAt(now)
-            if (!np.live && (es.started || es.prepared)) {
-                correctPosition(es, state.positionAt(now), state.speed, playing)
+            if (state.live) {
+                val target = liveTarget(es, state, now)
+                reportLiveReach(target?.reachable ?: false)
+                if (target != null && (es.started || es.prepared)) correctPosition(es, target.positionMillis, 1.0, playing)
+            } else {
+                liveReach = null
+                if (es.started || es.prepared) {
+                    correctPosition(es, state.positionAt(now), state.speed, playing)
+                }
             }
             if (playing != es.wantsPlayback && !(playing && es.ended)) {
                 if (playing) engine.play() else engine.pause()
@@ -152,6 +173,21 @@ internal class WatchPlayback(
         }
 
         private fun isCurrent(requested: WireItem): Boolean = sessions.value === session && sameItem(session.state.value?.item, requested)
+
+        private suspend fun reportLiveReach(reachable: Boolean) {
+            if (liveReach == reachable) return
+            liveReach = reachable
+            session.liveReachable(reachable)
+        }
+
+        private fun liveTarget(es: EngineState, state: SessionState, now: Long): LiveTarget? {
+            val edge = es.durationMillis ?: return null
+            val window = (edge - es.seekableStartMillis).coerceAtLeast(0)
+            val wanted = state.liveDistanceAt(now)
+            val reachable = wanted <= window + LIVE_REACH_TOLERANCE_MILLIS
+            val distance = wanted.coerceAtMost(window)
+            return LiveTarget((edge - distance).coerceAtLeast(es.seekableStartMillis), reachable)
+        }
 
         private fun correctPosition(es: EngineState, target: Long, speed: Double, playing: Boolean) {
             val drift = es.positionMillis.toDouble() - target
@@ -189,7 +225,7 @@ internal class WatchPlayback(
     }
 }
 
-internal val ContentType.isWatchPlayback: Boolean get() = this == ContentType.VIDEO || this == ContentType.MUSIC
+internal val ContentType.isWatchPlayback: Boolean get() = this == ContentType.VIDEO || this == ContentType.MUSIC || this == ContentType.LIVE
 
 internal fun sameItem(a: ItemRow?, b: ItemRow?): Boolean = if (a == null || b == null) a == b else a.source == b.source && a.itemId == b.itemId && a.type == b.type
 
@@ -203,8 +239,11 @@ private data class EngineStatus(
     val wantsPlayback: Boolean,
     val ended: Boolean,
     val error: String?,
+    val live: Boolean,
+    val durationMillis: Long?,
+    val seekableStartMillis: Long,
 ) {
-    constructor(es: EngineState) : this(es.loaded, es.started, es.prepared, es.buffering, es.wantsPlayback, es.ended, es.error)
+    constructor(es: EngineState) : this(es.loaded, es.started, es.prepared, es.buffering, es.wantsPlayback, es.ended, es.error, es.live, es.durationMillis, es.seekableStartMillis)
 }
 
 private fun String.loadFailure(): LoadFailure {
@@ -217,6 +256,8 @@ private fun String.loadFailure(): LoadFailure {
     }
 }
 
+private data class LiveTarget(val positionMillis: Long, val reachable: Boolean)
+
 private val REGION_ERROR = Regex("""geo[- ]?(block|restrict)|region[- ]?(block|restrict)|(?:unavailable|not available|blocked|restricted) in (?:your|this) (?:country|region)""")
 private val NOT_FOUND_ERROR = Regex("""\b(?:404|410|not found|removed|deleted)\b""")
 private const val TICK_MILLIS = 500L
@@ -226,3 +267,4 @@ private const val SEEK_DRIFT_MILLIS = 1_500
 private const val RATE_WINDOW_MILLIS = 10_000
 private const val MIN_RATE = 0.95
 private const val MAX_RATE = 1.05
+private const val LIVE_REACH_TOLERANCE_MILLIS = 250L

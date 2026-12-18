@@ -60,4 +60,5 @@
     <string name="watch_paused">已暂停</string>
     <string name="watch_guest_pause_not_ready">访客暂停仅将其标记为未就绪</string>
     <string name="watch_start_now">立即开始</string>
+    <string name="watch_live_unreachable">无法到达直播位置</string>
 </resources>
