@@ -66,6 +66,7 @@ import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -303,6 +304,7 @@ private const val CHAPTERS_SHARE = 0.58f
 
 /** The grid a shelf's entries list in: one column of rows. */
 @Composable
+@ReadOnlyComposable
 internal fun shelfLayout(width: Dp): GridLayout = GridLayout(FeedDensity.LIST, width, multiColumnList = false, margin = LocalGridMargin.current, fixedColumns = 1)
 
 /** The dialogs of a comic's volumes. */

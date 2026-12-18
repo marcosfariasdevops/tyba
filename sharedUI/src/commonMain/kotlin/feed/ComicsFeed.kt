@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The grid of the Comics feed (docs/ui.md): the fixed columns [LayoutScreen.FEED_COMICS] fits in [width], in the window's own margin. */
 @Composable
+@ReadOnlyComposable
 internal fun comicsGridLayout(density: FeedDensity, width: Dp): GridLayout {
     val compact = LocalCompactWindow.current
     return GridLayout(density, width, margin = LocalGridMargin.current, fixedColumns = LayoutScreen.FEED_COMICS.columnsFor(density, width.value.toInt(), compact), compactWindow = compact)

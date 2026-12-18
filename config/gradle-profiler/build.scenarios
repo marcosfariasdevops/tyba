@@ -7,6 +7,10 @@ default-scenarios = [
     "ui_non_abi",
     "ui_android_abi",
     "ui_android_non_abi",
+    "core_abi",
+    "core_non_abi",
+    "shell_abi",
+    "shell_non_abi",
     "logic_abi",
     "logic_non_abi",
     "logic_android_abi",
@@ -15,31 +19,62 @@ default-scenarios = [
     "clean_ui"
 ]
 
-# A plain, non-composable file in the reader feature: the profiler appends a public function (ABI) or a private one (non-ABI).
+# A plain, non-composable file in the reader feature (in :feature-reader since #1249; sharedUI's compile depends on it, so the times compare
+# with the single-module baseline): the profiler appends a public function (ABI) or a private one (non-ABI).
 ui_abi {
     tasks = [":sharedUI:compileKotlinJvm"]
-    apply-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/CropBorders.kt"
+    apply-abi-change-to = "feature-reader/src/commonMain/kotlin/reader/CropBorders.kt"
     warm-ups = 2
     iterations = 3
 }
 
 ui_non_abi {
     tasks = [":sharedUI:compileKotlinJvm"]
-    apply-non-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/CropBorders.kt"
+    apply-non-abi-change-to = "feature-reader/src/commonMain/kotlin/reader/CropBorders.kt"
     warm-ups = 2
     iterations = 3
 }
 
 ui_android_abi {
     tasks = [":sharedUI:compileAndroidMain"]
-    apply-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/CropBorders.kt"
+    apply-abi-change-to = "feature-reader/src/commonMain/kotlin/reader/CropBorders.kt"
     warm-ups = 2
     iterations = 3
 }
 
 ui_android_non_abi {
     tasks = [":sharedUI:compileAndroidMain"]
-    apply-non-abi-change-to = "sharedUI/src/commonMain/kotlin/reader/CropBorders.kt"
+    apply-non-abi-change-to = "feature-reader/src/commonMain/kotlin/reader/CropBorders.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+# A plain file in :ui-core, which every UI module builds on: an ABI edit recompiles feature-reader and sharedUI too.
+core_abi {
+    tasks = [":sharedUI:compileKotlinJvm"]
+    apply-abi-change-to = "ui-core/src/commonMain/kotlin/core/BrowsePlace.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+core_non_abi {
+    tasks = [":sharedUI:compileKotlinJvm"]
+    apply-non-abi-change-to = "ui-core/src/commonMain/kotlin/core/BrowsePlace.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+# A plain file in a feature that stays in :sharedUI: the cost of an edit in the shell module after the split.
+shell_abi {
+    tasks = [":sharedUI:compileKotlinJvm"]
+    apply-abi-change-to = "sharedUI/src/commonMain/kotlin/browse/BrowseWhere.kt"
+    warm-ups = 2
+    iterations = 3
+}
+
+shell_non_abi {
+    tasks = [":sharedUI:compileKotlinJvm"]
+    apply-non-abi-change-to = "sharedUI/src/commonMain/kotlin/browse/BrowseWhere.kt"
     warm-ups = 2
     iterations = 3
 }
