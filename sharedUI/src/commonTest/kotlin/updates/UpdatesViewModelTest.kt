@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDensity
@@ -52,7 +53,7 @@ class UpdatesViewModelTest {
         entry = EntryRef(work, "Work $work", null, 1, number),
     )
 
-    private fun updatesViewModel() = UpdatesViewModel(graph.updates, graph.feed, graph.subscriptions, graph.artwork, graph.prefs, sectionItemStatus(graph), sectionDensity(graph), sectionContentGate(graph), sectionItemActions(graph)).also { made += it }
+    private fun updatesViewModel() = UpdatesViewModel(graph.updates, graph.feed, graph.subscriptions, WorkArtUseCase(graph.subscriptions, graph.artwork), graph.prefs, sectionItemStatus(graph), sectionDensity(graph), sectionContentGate(graph), sectionItemActions(graph)).also { made += it }
 
     private fun TestScope.viewModel(): UpdatesViewModel = updatesViewModel().also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 
@@ -82,11 +83,11 @@ class UpdatesViewModelTest {
         graph.updates.record(listOf(entry("a3", "x", 3.0)), 20)
         val state = viewModel().uiState.first { it.rounds?.size == 2 }
         val rounds = state.rounds.orEmpty()
-        assertEquals(20, rounds[0].atMillis)
+        assertEquals(20L, rounds[0].atMillis)
         val group = assertIs<UpdateCardUi.Group>(rounds[0].cards.single())
         assertEquals(listOf("a3", "a2", "a1"), group.rows.map { it.entry.itemId })
         assertEquals("a1", group.firstUnseen.entry.itemId)
-        assertEquals(10, rounds[1].atMillis)
+        assertEquals(10L, rounds[1].atMillis)
         assertEquals("c", assertIs<UpdateCardUi.Single>(rounds[1].cards.single()).row.entry.itemId)
     }
 
