@@ -21,6 +21,8 @@ kotlin {
             implementation(libs.coil.compose)
             implementation(libs.filekit.dialogs.compose)
             implementation(libs.zxing.core)
+            // why: SettingsModule passes an HttpClient to TunnelProviders
+            implementation(libs.ktor.client.core)
             implementation(libs.aboutlibraries.compose.m3)
             implementation(libs.navigationevent.compose)
             // why: the ui-core routes these screens push are NavKeys
