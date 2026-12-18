@@ -15,12 +15,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_local
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.getString
@@ -38,7 +39,7 @@ class PlaylistOriginTest : UiTest() {
             db.playlists().insert(Playlist(name = "L"))
         }
         val rename = runBlocking { getString(Res.string.playlists_rename) }
-        val back = runBlocking { getString(Res.string.nav_back) }
+        val back = runBlocking { getString(CoreRes.string.nav_back) }
         val local = runBlocking { getString(Res.string.origin_local) }
         val syncedPrefix = runBlocking { getString(Res.string.origin_synced, "", "").substringBefore(" · ") }
         setContent { TestHost(lib) { PlaylistsScreen({}, 800.dp, SectionBar("Library", null)) } }

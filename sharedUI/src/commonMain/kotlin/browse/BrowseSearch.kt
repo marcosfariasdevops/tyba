@@ -33,9 +33,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchTopBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_close
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -91,7 +91,7 @@ internal fun BrowseSearchBar(
             leadingIcon = {
                 // why: Material puts the way out of a full-screen search view where the leading icon is
                 if (fullScreen && expanded) {
-                    IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), collapse)
+                    IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.search_close), collapse)
                 } else {
                     Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -101,7 +101,7 @@ internal fun BrowseSearchBar(
             } else {
                 (
                     {
-                        IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), { session.clear(keepOffers = expanded) }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        IconAction(Icons.Default.Clear, stringResource(CoreRes.string.search_clear), { session.clear(keepOffers = expanded) }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     )
             },

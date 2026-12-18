@@ -77,25 +77,26 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_download
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_audio_only
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_more_downloads
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_download_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_downloaded
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_downloading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_likes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_save
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_dislike
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_disliked
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_like
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_liked
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_to
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later_add
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_dislikes
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_together
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_audio_only
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_more_downloads
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_dislike
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_disliked
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_like
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_liked
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_save_to
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_watch_later
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_watch_later_add
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_watch_later_remove
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_together
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -165,7 +166,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
             is ItemOffer.Builtin -> when (a.playlist) {
                 BuiltinPlaylist.LIKED -> Action(
                     if (a.on) Icons.Default.ThumbUp else Icons.Outlined.ThumbUp,
-                    if (a.on) Res.string.playlists_liked else Res.string.playlists_like,
+                    if (a.on) CoreRes.string.playlists_liked else CoreRes.string.playlists_like,
                     true,
                     likeCount,
                     likeLabel,
@@ -175,7 +176,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
 
                 BuiltinPlaylist.DISLIKED -> Action(
                     if (a.on) Icons.Default.ThumbDown else Icons.Outlined.ThumbDown,
-                    if (a.on) Res.string.playlists_disliked else Res.string.playlists_dislike,
+                    if (a.on) CoreRes.string.playlists_disliked else CoreRes.string.playlists_dislike,
                     true,
                     dislikeCount,
                     dislikeLabel,
@@ -185,20 +186,20 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
 
                 BuiltinPlaylist.WATCH_LATER -> Action(
                     if (a.on) Icons.Default.WatchLater else Icons.Outlined.WatchLater,
-                    if (a.on) Res.string.playlists_watch_later_remove else Res.string.playlists_watch_later_add,
+                    if (a.on) CoreRes.string.playlists_watch_later_remove else CoreRes.string.playlists_watch_later_add,
                     true,
                     on = a.on,
                     onClick = run,
                 )
             }
 
-            ItemOffer.SaveToPlaylist -> Action(Icons.Default.BookmarkAdd, Res.string.playlists_save_to, true, onClick = run)
+            ItemOffer.SaveToPlaylist -> Action(Icons.Default.BookmarkAdd, CoreRes.string.playlists_save_to, true, onClick = run)
 
             is ItemOffer.Download -> when (a.offer) {
                 DownloadOffer.DONE -> Action(Icons.Default.DownloadDone, Res.string.player_downloaded, false) {}
                 DownloadOffer.QUEUED -> Action(Icons.Default.Downloading, Res.string.player_downloading, false) {}
                 DownloadOffer.UNAVAILABLE -> Action(Icons.Default.Download, Res.string.player_download_unavailable, false) {}
-                DownloadOffer.AVAILABLE, DownloadOffer.RETRY -> Action(Icons.Default.Download, Res.string.dlmenu_download, true, onClick = run)
+                DownloadOffer.AVAILABLE, DownloadOffer.RETRY -> Action(Icons.Default.Download, CoreRes.string.dlmenu_download, true, onClick = run)
             }
 
             else -> null
@@ -237,7 +238,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
     var more by remember { mutableStateOf(false) }
     val host = LocalPlayerActions.current
     val watchStart = host.together().start(n.item, position = host.positionMillis)
-    val watchAction = watchStart?.takeUnless { n.live }?.let { ItemAction(stringResource(Res.string.watch_together), Icons.Default.Group, onClick = it) }
+    val watchAction = watchStart?.takeUnless { n.live }?.let { ItemAction(stringResource(CoreRes.string.watch_together), Icons.Default.Group, onClick = it) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val narrow = maxWidth < ACTIONS_LABELLED
         // why: M3 keeps a few actions in the bar and the rest in the overflow; Watch later is in the item menu already, so it leaves the bar below expanded width
@@ -252,8 +253,8 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
                             val liked = a.playlist == BuiltinPlaylist.LIKED
                             val label = stringResource(
                                 when {
-                                    liked -> if (a.on) Res.string.playlists_liked else Res.string.playlists_like
-                                    else -> if (a.on) Res.string.playlists_disliked else Res.string.playlists_dislike
+                                    liked -> if (a.on) CoreRes.string.playlists_liked else CoreRes.string.playlists_like
+                                    else -> if (a.on) CoreRes.string.playlists_disliked else CoreRes.string.playlists_dislike
                                 },
                             )
                             val count = if (liked) likeCount else dislikeCount
@@ -282,13 +283,13 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
                     }
                 }
                 later?.takeIf { showLater }?.let { a ->
-                    val label = stringResource(if (a.on) Res.string.playlists_watch_later_remove else Res.string.playlists_watch_later_add)
+                    val label = stringResource(if (a.on) CoreRes.string.playlists_watch_later_remove else CoreRes.string.playlists_watch_later_add)
                     Tip(label, show = narrow) {
                         ToggleButton(a.on, { perform(a) }, Modifier.semantics { contentDescription = label }) {
                             Icon(if (a.on) Icons.Default.WatchLater else Icons.Outlined.WatchLater, null, Modifier.size(ButtonDefaults.IconSize))
                             if (!narrow) {
                                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                Text(stringResource(Res.string.playlists_watch_later), Modifier.clearAndSetSemantics {})
+                                Text(stringResource(CoreRes.string.playlists_watch_later), Modifier.clearAndSetSemantics {})
                             }
                         }
                     }
@@ -310,7 +311,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
                         DownloadOffer.DONE -> Icons.Default.DownloadDone to Res.string.player_downloaded
                         DownloadOffer.QUEUED -> Icons.Default.Downloading to Res.string.player_downloading
                         DownloadOffer.UNAVAILABLE -> Icons.Default.Download to Res.string.player_download_unavailable
-                        DownloadOffer.AVAILABLE, DownloadOffer.RETRY -> Icons.Default.Download to Res.string.dlmenu_download
+                        DownloadOffer.AVAILABLE, DownloadOffer.RETRY -> Icons.Default.Download to CoreRes.string.dlmenu_download
                     }
                     val text = stringResource(label)
                     if (d.enabled && !d.audioOnly) {
@@ -327,7 +328,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
                 }
             }
             Box {
-                Tip(stringResource(Res.string.common_more_options)) { IconButton({ more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more_options)) } }
+                Tip(stringResource(CoreRes.string.common_more_options)) { IconButton({ more = true }) { Icon(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options)) } }
                 ItemMenu(more, { more = false }, n.item, LocalPlayerActions.current.menu, extra = listOfNotNull(watchAction), creatorLink = false)
             }
         }
@@ -339,7 +340,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
 @Composable
 private fun DownloadSplit(text: String, icon: ImageVector, narrow: Boolean, onFull: () -> Unit, onAudio: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val moreText = stringResource(Res.string.item_menu_more_downloads)
+    val moreText = stringResource(CoreRes.string.item_menu_more_downloads)
     SplitButtonLayout(
         leadingButton = {
             Tip(text, show = narrow) {
@@ -359,7 +360,7 @@ private fun DownloadSplit(text: String, icon: ImageVector, narrow: Boolean, onFu
                     SplitButtonDefaults.TonalTrailingButton(open, { open = it }, Modifier.semantics { contentDescription = moreText }) { SplitArrow(open) }
                 }
                 DropdownMenu(open, { open = false }) {
-                    DropdownMenuItem({ Text(stringResource(Res.string.item_menu_audio_only)) }, {
+                    DropdownMenuItem({ Text(stringResource(CoreRes.string.item_menu_audio_only)) }, {
                         open = false
                         onAudio()
                     }, leadingIcon = { Icon(Icons.Default.Headphones, null) })

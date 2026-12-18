@@ -10,12 +10,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageEntryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_audio
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -29,10 +30,10 @@ class AudioSettingTest : UiTest() {
     fun picksOriginalThenAutomatic() = runComposeUiTest {
         val graph = testGraph()
         setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.AUDIO, SettingsSection.AUDIO) } }
-        onNodeWithText(s(Res.string.playback_audio)).performClick()
+        onNodeWithText(s(CoreRes.string.playback_audio)).performClick()
         onNodeWithText(s(Res.string.playback_audio_original)).performClick()
         waitUntil { runBlocking { graph.prefs.prefValue(AudioLanguagePref) } == ORIGINAL_AUDIO }
-        onNodeWithText(s(Res.string.playback_audio)).performClick()
+        onNodeWithText(s(CoreRes.string.playback_audio)).performClick()
         onNodeWithText(s(Res.string.playback_audio_auto)).performClick()
         waitUntil { runBlocking { graph.prefs.prefValue(AudioLanguagePref) } == "" }
         assertEquals("", runBlocking { graph.prefs.prefValue(AudioLanguagePref) })

@@ -26,17 +26,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_rss
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PostCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_rss
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -128,7 +128,7 @@ class ChannelListDialogTest : UiTest() {
 
     @Test fun crossSourceTargetsShowSourceBadgesAndSingleSourceOmitsThem() = runComposeUiTest(1000, 800) {
         val graph = testGraph(testDatabase())
-        val rssLabel = s(Res.string.source_rss)
+        val rssLabel = s(CoreRes.string.source_rss)
         setContent {
             TestHost(graph, shell = testShell(expanded = true)) {
                 ChannelListScreen(
@@ -144,7 +144,7 @@ class ChannelListDialogTest : UiTest() {
 
     @Test fun singleSourceTargetsOmitSourceBadges() = runComposeUiTest(1000, 800) {
         val graph = testGraph(testDatabase())
-        val rssLabel = s(Res.string.source_rss)
+        val rssLabel = s(CoreRes.string.source_rss)
         setContent {
             TestHost(graph, shell = testShell(expanded = true)) {
                 ChannelListScreen(
@@ -169,15 +169,15 @@ class ChannelListDialogTest : UiTest() {
         }
         val card = onNode(hasContentDescription("Alpha & Beta", substring = true))
         card.assertExists()
-        val channelAction = card.fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == s(Res.string.channel_open) }
+        val channelAction = card.fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == s(CoreRes.string.channel_open) }
         runOnUiThread { channelAction.action() }
         waitUntil { onAllNodesWithTag("channel-list-dialog").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Alpha").assertExists()
         onNodeWithText("Beta").assertExists()
-        onNodeWithText(s(Res.string.common_done)).performClick()
+        onNodeWithText(s(CoreRes.string.common_done)).performClick()
         waitUntil { onAllNodesWithTag("channel-list-dialog").fetchSemanticsNodes().isEmpty() }
 
-        onNodeWithContentDescription(s(Res.string.common_more)).performClick()
+        onNodeWithContentDescription(s(CoreRes.string.common_more)).performClick()
         waitUntil { onAllNodesWithText("Alpha & Beta").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Alpha & Beta").performClick()
         waitUntil { onAllNodesWithTag("channel-list-dialog").fetchSemanticsNodes().isNotEmpty() }

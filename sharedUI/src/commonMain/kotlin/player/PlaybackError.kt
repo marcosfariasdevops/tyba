@@ -49,7 +49,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_open_in_browser
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.members_only_player
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_age
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_age_hint
@@ -66,6 +65,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_region_hin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_unavailable_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_retry
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -154,7 +155,7 @@ internal fun PlaybackError(error: String, membersOnly: Boolean, url: String, onR
                 if (url.isNotBlank()) {
                     OutlinedButton({ uri.openWeb(url) }) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize), tint = Color.White)
-                        Text(stringResource(Res.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = Color.White)
+                        Text(stringResource(CoreRes.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = Color.White)
                     }
                 }
                 if (text.hint != null) {

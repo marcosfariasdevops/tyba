@@ -33,21 +33,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_light
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_system
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_dynamic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_tyba
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_downloads
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_feed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_groups
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_history
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_list
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_mode
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_palette
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_downloads
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_feed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_groups
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_history
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -72,7 +73,7 @@ class AppearanceSettingsTest : UiTest() {
     fun rowsAreTitledWithTheScreenNameNotThePrefKey() = runComposeUiTest {
         show(testGraph())
         onAllNodes(hasText("device.", substring = true), useUnmergedTree = true).assertCountEquals(0)
-        listOf(Res.string.appearance_screen_feed, Res.string.appearance_screen_history, Res.string.appearance_screen_downloads, Res.string.appearance_screen_groups).forEach {
+        listOf(CoreRes.string.appearance_screen_feed, CoreRes.string.appearance_screen_history, CoreRes.string.appearance_screen_downloads, CoreRes.string.appearance_screen_groups).forEach {
             val name = runBlocking { getString(it) }
             onNode(hasText(name) and hasAnyAncestor(hasTestTag("layout-row-${LayoutScreen.entries.first { s -> s.name.equals(it.key.removePrefix("appearance_screen_"), true) }.name}")), useUnmergedTree = true).assertExists()
         }
@@ -111,7 +112,7 @@ class AppearanceSettingsTest : UiTest() {
         val graph = testGraph()
         runBlocking { graph.prefs.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST) }
         show(graph)
-        val list = runBlocking { getString(Res.string.layout_list) }
+        val list = runBlocking { getString(CoreRes.string.layout_list) }
         onNodeWithTag("layout-mode-CHANNEL").performScrollTo()
         onNode(hasText(list) and hasAnyAncestor(hasTestTag("layout-mode-CHANNEL")), useUnmergedTree = true).assertExists()
     }
@@ -134,11 +135,11 @@ class AppearanceSettingsTest : UiTest() {
         val graph = testGraph()
         showTheme(graph)
         onNodeWithTag("theme-palette").performScrollTo()
-        onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_palette))) and hasAnyAncestor(hasTestTag("theme-palette")), useUnmergedTree = true).performClick()
+        onNode(hasClickAction() and hasAnyDescendant(hasText(str(CoreRes.string.appearance_palette))) and hasAnyAncestor(hasTestTag("theme-palette")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_palette_tyba)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(ThemePalettePref).first() } == ThemePalette.TYBA }
         onNodeWithTag("theme-mode").performScrollTo()
-        onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_mode))) and hasAnyAncestor(hasTestTag("theme-mode")), useUnmergedTree = true).performClick()
+        onNode(hasClickAction() and hasAnyDescendant(hasText(str(CoreRes.string.appearance_mode))) and hasAnyAncestor(hasTestTag("theme-mode")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(Res.string.appearance_mode_light)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(ThemeModePref).first() } == ThemeMode.LIGHT }
     }

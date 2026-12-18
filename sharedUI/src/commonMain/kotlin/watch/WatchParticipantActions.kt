@@ -27,8 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.guestPermissions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_decline_control
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_grant_playback
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_make_host
@@ -40,6 +38,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_permissions_for
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_transfer_host_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_transfer_host_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -139,10 +140,10 @@ private fun WatchPermissionsDialog(
         },
         confirmButton = {
             TextButton({ onCommand(Command.SetGuestPermissions(participant.id, permissions)) }) {
-                Text(stringResource(Res.string.common_save))
+                Text(stringResource(CoreRes.string.common_save))
             }
         },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }
 
@@ -169,6 +170,6 @@ private fun WatchTransferDialog(
                 onCommand(command)
             }) { Text(stringResource(Res.string.watch_make_host)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }

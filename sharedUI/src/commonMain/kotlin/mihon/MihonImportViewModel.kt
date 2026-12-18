@@ -13,9 +13,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_key_changed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_not_tyba
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -122,7 +123,7 @@ internal class MihonImportViewModel(
                     onDone(result, added)
                 }.onFailure { e ->
                     // why: the failure is shown in the dialog, never fatal
-                    val text = getString(Res.string.common_failed, e.errorText())
+                    val text = getString(CoreRes.string.common_failed, e.errorText())
                     state.update { it.copy(error = text) }
                 }
             } finally {

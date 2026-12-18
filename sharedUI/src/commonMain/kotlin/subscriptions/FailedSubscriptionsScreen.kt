@@ -41,17 +41,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_retry_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_retry_ok
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_source_missing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.failed_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -82,7 +83,7 @@ private fun FailedSubscriptionsContent(
     val retrying = state.retrying
 
     androidx.compose.foundation.layout.Column {
-        AppBar(stringResource(Res.string.failed_title), onBack)
+        AppBar(stringResource(CoreRes.string.failed_title), onBack)
         val list = failed
         when {
             list == null -> {}
@@ -96,11 +97,11 @@ private fun FailedSubscriptionsContent(
                         var menu by remember { mutableStateOf(false) }
                         val busy = sub.key.toString() in retrying
                         val items: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
-                            DropdownMenuItem({ Text(stringResource(Res.string.channel_open)) }, {
+                            DropdownMenuItem({ Text(stringResource(CoreRes.string.channel_open)) }, {
                                 close()
                                 shell.nav.openSubscription(sub)
                             })
-                            DropdownMenuItem({ Text(stringResource(Res.string.subs_unsubscribe)) }, {
+                            DropdownMenuItem({ Text(stringResource(CoreRes.string.subs_unsubscribe)) }, {
                                 close()
                                 onAskUnsubscribe(sub)
                             })
@@ -115,7 +116,7 @@ private fun FailedSubscriptionsContent(
                                 if (busy) LoadingIndicator(Modifier.size(Sizes.avatar / 2))
                                 TextButton(enabled = !busy, onClick = { onRetry(sub) }) { Text(stringResource(Res.string.failed_retry)) }
                                 Box {
-                                    Tip(stringResource(Res.string.common_more)) { IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more)) } }
+                                    Tip(stringResource(CoreRes.string.common_more)) { IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more)) } }
                                     DropdownMenu(menu, { menu = false }) { items { menu = false } }
                                 }
                             }
@@ -128,9 +129,9 @@ private fun FailedSubscriptionsContent(
 
     state.unsubFor?.let { sub ->
         ConfirmDialog(
-            title = stringResource(Res.string.subs_unsub_title),
-            text = stringResource(Res.string.subs_unsub_body, sub.name),
-            confirmLabel = stringResource(Res.string.subs_unsubscribe),
+            title = stringResource(CoreRes.string.subs_unsub_title),
+            text = stringResource(CoreRes.string.subs_unsub_body, sub.name),
+            confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
             destructive = true,
             onConfirm = { onUnsubscribe(sub) },
             onDismiss = { onAskUnsubscribe(null) },

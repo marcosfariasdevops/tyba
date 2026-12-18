@@ -44,15 +44,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_go
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_no_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_note
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.bookmarks_go
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_n
 import org.jetbrains.compose.resources.stringResource
 
 /** A small dialog for a bookmark's note; saving with the note empty is allowed, so a bookmark is one tap. */
@@ -82,15 +83,15 @@ internal fun BookmarkNoteDialog(title: String, initial: String, onSave: (String)
                 keyboardActions = KeyboardActions(onDone = { save() }),
             )
         },
-        confirmButton = { ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, save) },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        confirmButton = { ConfirmButton(stringResource(CoreRes.string.common_save), Icons.Default.Check, save) },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }
 
 /** One bookmark: its time, its note, and edit and delete; tapping the row goes there. */
 @Composable
 internal fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
-    val go = stringResource(Res.string.bookmarks_go)
+    val go = stringResource(CoreRes.string.bookmarks_go)
     ListItem(
         headlineContent = {
             Text(
@@ -122,7 +123,7 @@ internal fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDe
 /** Where a bookmark is: its time in a video or song, the page it was made on in a comic chapter, how far into the book (docs/reader.md). */
 @Composable
 internal fun bookmarkSpot(b: Bookmark): String = when {
-    b.type.opensIn == OpensIn.BOOK -> stringResource(Res.string.book_row_percent, b.bookPercent)
-    b.type.readable -> stringResource(Res.string.reader_page_n, b.positionMillis.toInt() + 1)
+    b.type.opensIn == OpensIn.BOOK -> stringResource(CoreRes.string.book_row_percent, b.bookPercent)
+    b.type.readable -> stringResource(CoreRes.string.reader_page_n, b.positionMillis.toInt() + 1)
     else -> formatTime(b.positionMillis)
 }

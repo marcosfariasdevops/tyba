@@ -43,13 +43,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_loading
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_close
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_next
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_pause
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_play
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_open_player
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_loading
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_next
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_pause
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_play
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.shell_open_player
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -60,11 +60,11 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
     val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value ?: return
     val st by player.platform.engine.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val loading = stringResource(Res.string.a11y_sr_loading)
+    val loading = stringResource(CoreRes.string.a11y_sr_loading)
     Surface(modifier.semantics { isTraversalGroup = true }, tonalElevation = 3.dp) {
         Column {
             if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), onSeek = {}, compact = true)
-            Row(Modifier.fillMaxWidth().height(64.dp).clickable(onClickLabel = stringResource(Res.string.shell_open_player), role = Role.Button) { player.expanded = true }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(64.dp).clickable(onClickLabel = stringResource(CoreRes.string.shell_open_player), role = Role.Button) { player.expanded = true }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(112.dp).aspectRatio(16f / 9f)) {
                     // The desktop renderer needs a composed surface to keep drawing video.
                     if (!np.audioOnly) {
@@ -78,19 +78,19 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                     Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                     creatorLine(np.item)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
                 }
-                Tip(stringResource(if (st.playing) Res.string.miniplayer_pause else Res.string.miniplayer_play)) {
+                Tip(stringResource(if (st.playing) CoreRes.string.miniplayer_pause else CoreRes.string.miniplayer_play)) {
                     IconButton({ player.controller.togglePlay() }) {
                         if (st.buffering) {
                             LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
                         } else if (st.playing) {
-                            Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
+                            Icon(Icons.Default.Pause, stringResource(CoreRes.string.miniplayer_pause))
                         } else {
-                            Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
+                            Icon(Icons.Default.PlayArrow, stringResource(CoreRes.string.miniplayer_play))
                         }
                     }
                 }
-                Tip(stringResource(Res.string.miniplayer_next)) { IconButton({ player.controller.perform(PlayerAction.Next) }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next)) } }
-                Tip(stringResource(Res.string.miniplayer_close)) { IconButton({ scope.launch { player.controller.close() } }) { Icon(Icons.Default.Close, stringResource(Res.string.miniplayer_close)) } }
+                Tip(stringResource(CoreRes.string.miniplayer_next)) { IconButton({ player.controller.perform(PlayerAction.Next) }) { Icon(Icons.Default.SkipNext, stringResource(CoreRes.string.miniplayer_next)) } }
+                Tip(stringResource(CoreRes.string.miniplayer_close)) { IconButton({ scope.launch { player.controller.close() } }) { Icon(Icons.Default.Close, stringResource(CoreRes.string.miniplayer_close)) } }
             }
         }
     }

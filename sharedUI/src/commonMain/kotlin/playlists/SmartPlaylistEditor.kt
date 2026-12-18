@@ -59,8 +59,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_all_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_all_channels_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_channels
@@ -84,6 +82,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_title_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_title_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_types
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_types_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_name
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -117,7 +118,7 @@ internal fun SmartPlaylistEditor(
 
     Column(Modifier.fillMaxSize()) {
         AppBar(stringResource(if (playlist == null) Res.string.smart_new else Res.string.smart_edit), leave) {
-            TextButton({ viewModel.save(onDone) }, enabled = viewModel.name.isNotBlank()) { Text(stringResource(Res.string.common_save)) }
+            TextButton({ viewModel.save(onDone) }, enabled = viewModel.name.isNotBlank()) { Text(stringResource(CoreRes.string.common_save)) }
         }
         LazyColumn(Modifier.align(Alignment.CenterHorizontally).widthIn(max = Sizes.formMax).fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
             item {
@@ -125,7 +126,7 @@ internal fun SmartPlaylistEditor(
                     viewModel.name,
                     viewModel::rename,
                     Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg),
-                    label = { Text(stringResource(Res.string.playlists_name)) },
+                    label = { Text(stringResource(CoreRes.string.playlists_name)) },
                     isError = state.error != null,
                     supportingText = { Text(state.error ?: stringResource(Res.string.smart_hint)) },
                     singleLine = true,

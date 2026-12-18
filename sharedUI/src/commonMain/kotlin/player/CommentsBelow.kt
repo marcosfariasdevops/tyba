@@ -92,8 +92,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_busy
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_likes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_below_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_below_none
@@ -117,7 +115,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_use_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_use_chapters_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_use_n_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_retry
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.autoload_busy
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -210,7 +211,7 @@ private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, noneHearte
 
             noneHearted && !more -> Text(stringResource(Res.string.comments_order_hearted_none), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            more -> TextButton(onRetry) { Text(stringResource(if (paused) Res.string.autoload_busy else Res.string.comments_load_more)) }
+            more -> TextButton(onRetry) { Text(stringResource(if (paused) CoreRes.string.autoload_busy else Res.string.comments_load_more)) }
         }
     }
 }
@@ -255,7 +256,7 @@ private fun CommentView(c: Comment, context: LinkContext, links: CommentLinks, i
     val openAuthor = author?.takeIf { it.id.isNotBlank() }?.let { a ->
         { shell.nav.openChannel(ChannelRoute(item.source, a.id, a.name, a.avatar)) }
     }
-    val openLabel = stringResource(Res.string.channel_open)
+    val openLabel = stringResource(CoreRes.string.channel_open)
     // why: an author with no id has no channel page, so avatar and name keep plain non-interactive semantics and cursor
     val authorClick = if (openAuthor == null) {
         Modifier
@@ -340,7 +341,7 @@ private fun ChaptersBanner(using: CommentChapters, onStop: () -> Unit) {
                 Modifier.weight(1f).padding(start = Spacing.sm),
                 style = MaterialTheme.typography.labelLarge,
             )
-            TextButton(onStop) { Text(stringResource(Res.string.player_undo)) }
+            TextButton(onStop) { Text(stringResource(CoreRes.string.player_undo)) }
         }
     }
 }

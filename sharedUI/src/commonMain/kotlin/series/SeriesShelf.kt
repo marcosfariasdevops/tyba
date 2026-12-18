@@ -150,10 +150,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.toggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_view
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_load_failed
@@ -199,7 +195,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_seasons
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_selected
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_selection_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_change_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_change_cover
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_chapters
@@ -225,6 +220,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_restore_b
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_restore_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volumes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_badge
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
@@ -459,7 +460,7 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
                 if (sel) {
                     Modifier.pointerHoverIcon(PointerIcon.Hand).pointerInput(Unit) { detectTapGestures(onLongPress = { menu = true }) }
                 } else {
-                    Modifier.combinedClickable(role = Role.Tab, onLongClickLabel = stringResource(Res.string.common_more), onLongClick = { menu = true }) { b.shelf?.open(v.id) }
+                    Modifier.combinedClickable(role = Role.Tab, onLongClickLabel = stringResource(CoreRes.string.common_more), onLongClick = { menu = true }) { b.shelf?.open(v.id) }
                 },
             )
             .padding(Spacing.sm).testTag("volume-${v.id}"),
@@ -639,7 +640,7 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,
         menuSection = languagesSection(entry, b.source, comic = true, b.items.statuses, open),
-        trailing = { if (status.downloaded) Icon(Icons.Default.DownloadDone, stringResource(Res.string.dlmenu_badge), Modifier.padding(end = Spacing.sm), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailing = { if (status.downloaded) Icon(Icons.Default.DownloadDone, stringResource(CoreRes.string.dlmenu_badge), Modifier.padding(end = Spacing.sm), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
     )
 }
 
@@ -664,7 +665,7 @@ private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         progress = seen?.takeIf { !it.finished }?.progress?.fraction,
         creatorLink = false,
-        badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
+        badge = if (play.unavailable != null) stringResource(CoreRes.string.series_unavailable) else null,
         onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,
         menuSection = languagesSection(entry, b.source, comic = false, b.items.statuses, open),
@@ -763,7 +764,7 @@ internal fun VolumeDialogs(events: VolumeEvents, body: SeriesBody, dialog: Volum
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(close) { Text(stringResource(Res.string.common_cancel)) } },
+            dismissButton = { TextButton(close) { Text(stringResource(CoreRes.string.common_cancel)) } },
         )
 
         VolumeDialog.Organize -> {
@@ -815,9 +816,9 @@ private fun VolumeForm(words: ShelfWords, title: String, initial: CustomVolume?,
                 onDismiss()
                 onSave(name.trim(), if (ranges) number(from) else initial?.fromNumber, if (ranges) number(to) else initial?.toNumber)
             }, enabled = name.isNotBlank()) {
-                Text(stringResource(Res.string.common_save))
+                Text(stringResource(CoreRes.string.common_save))
             }
         },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }

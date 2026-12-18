@@ -23,8 +23,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_bookmarks_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_go
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.bookmarks_go
 import org.jetbrains.compose.resources.stringResource
 
 /** One bookmark of the open book as the sheet lists it: the chapter it is in, how far into the book, its note and the text offset it jumps to. */
@@ -64,13 +65,13 @@ internal fun BookBookmarksList(rows: List<BookBookmarkRow>, onPick: (BookBookmar
         )
         return
     }
-    val go = stringResource(Res.string.bookmarks_go)
+    val go = stringResource(CoreRes.string.bookmarks_go)
     LazyColumn(Modifier.testTag("book-bookmarks")) {
         items(rows, key = { it.id }) { row ->
             ListItem(
                 headlineContent = { Text(row.chapterTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = row.note?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
-                trailingContent = { Text(stringResource(Res.string.book_row_percent, row.percent), style = MaterialTheme.typography.labelLarge) },
+                trailingContent = { Text(stringResource(CoreRes.string.book_row_percent, row.percent), style = MaterialTheme.typography.labelLarge) },
                 modifier = Modifier.clickable(onClickLabel = go, role = Role.Button) { onPick(row) },
             )
         }

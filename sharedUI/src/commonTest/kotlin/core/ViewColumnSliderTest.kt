@@ -17,12 +17,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_columns
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_columns_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_columns
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_columns_title
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -37,9 +37,9 @@ class ViewColumnSliderTest : UiTest() {
             runComposeUiTest {
                 val lib = testGraph()
                 runBlocking { lib.prefs.set(screen.pref, FeedDensity(columns = 2)) }
-                val view = runBlocking { getString(Res.string.feed_view) }
-                val title = runBlocking { getString(Res.string.layout_columns_title) }
-                val count = runBlocking { getString(Res.string.layout_columns, 2) }
+                val view = runBlocking { getString(CoreRes.string.feed_view) }
+                val title = runBlocking { getString(CoreRes.string.layout_columns_title) }
+                val count = runBlocking { getString(CoreRes.string.layout_columns, 2) }
                 setContent { TestHost(lib) { ViewAction(screen, FeedDensity(columns = 2), 360.dp) { runBlocking { lib.prefs.set(screen.pref, it) } } } }
                 onNodeWithContentDescription(view).performClick()
                 onNodeWithText(title).assertExists(screen.name)
@@ -51,8 +51,8 @@ class ViewColumnSliderTest : UiTest() {
     @Test
     fun listModeOnAPhoneHasNothingToChoose() = runComposeUiTest {
         val lib = testGraph()
-        val view = runBlocking { getString(Res.string.feed_view) }
-        val title = runBlocking { getString(Res.string.layout_columns_title) }
+        val view = runBlocking { getString(CoreRes.string.feed_view) }
+        val title = runBlocking { getString(CoreRes.string.layout_columns_title) }
         setContent { TestHost(lib) { ViewAction(LayoutScreen.FEED, FeedDensity.LIST, 360.dp) {} } }
         onNodeWithContentDescription(view).performClick()
         onNodeWithText(title).assertDoesNotExist()
@@ -62,7 +62,7 @@ class ViewColumnSliderTest : UiTest() {
     fun movingTheSliderChangesTheStoredCount() = runComposeUiTest {
         val lib = testGraph()
         runBlocking { lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity(columns = 2)) }
-        val view = runBlocking { getString(Res.string.feed_view) }
+        val view = runBlocking { getString(CoreRes.string.feed_view) }
         setContent {
             TestHost(lib) {
                 val d by remember { lib.prefs.density(LayoutScreen.FEED) }.collectAsState(FeedDensity.AUTO)

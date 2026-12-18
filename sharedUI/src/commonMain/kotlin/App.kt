@@ -197,11 +197,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_downloads_ac
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_from
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_playing_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable_reason
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
@@ -224,6 +221,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchControls
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable_reason
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -263,7 +264,7 @@ private val Destination.motion: NavMotion get() = when (this) {
 private fun SettingsNavIcon(selected: Boolean) = NavIcon(Icons.Outlined.Settings, Icons.Default.Settings, selected, NavMotion.SPIN)
 
 private val Destination.label: StringResource get() = when (this) {
-    Destination.Feed -> Res.string.nav_feed
+    Destination.Feed -> CoreRes.string.nav_feed
     Destination.Library -> Res.string.nav_library
     Destination.Browse -> Res.string.nav_browse
 }
@@ -311,7 +312,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     val item = player.blocked ?: return@LaunchedEffect
                     player.blocked = null
                     val reason = item.unavailable?.takeIf { it.isNotBlank() }
-                    notices.show(if (reason != null) getString(Res.string.series_unavailable_reason, reason) else getString(Res.string.series_unavailable))
+                    notices.show(if (reason != null) getString(CoreRes.string.series_unavailable_reason, reason) else getString(CoreRes.string.series_unavailable))
                 }
                 val queueFeedback = remember(player) { QueueFeedback { player.expanded } }
                 val search: BrowseViewModel = koinViewModel()

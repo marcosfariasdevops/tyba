@@ -71,8 +71,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_limited
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_pending
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_results
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_close
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -115,11 +116,11 @@ internal fun BookSearch(doc: BookDocument, onDismiss: () -> Unit, onPick: (Int) 
                 escape
             },
             placeholder = { SearchHint(hint) },
-            leadingIcon = { IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), onDismiss) },
+            leadingIcon = { IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.search_close), onDismiss) },
             trailingIcon = if (query.isEmpty()) {
                 null
             } else {
-                { IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), { query = "" }) }
+                { IconAction(Icons.Default.Clear, stringResource(CoreRes.string.search_clear), { query = "" }) }
             },
         )
     }

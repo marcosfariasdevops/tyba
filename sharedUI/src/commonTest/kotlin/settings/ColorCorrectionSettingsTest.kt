@@ -19,7 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.corrected
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.simulationMatrix
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_cc_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_deutan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_on
@@ -28,6 +27,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_cc_cc_hint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -210,7 +211,7 @@ class ColorCorrectionSettingsTest : UiTest() {
         val graph = testGraph()
         show(graph)
         onNodeWithTag("cc-type").performClick()
-        onNodeWithText(str(Res.string.a11y_cc_cc_hint)).assertExists()
+        onNodeWithText(str(CoreRes.string.a11y_cc_cc_hint)).assertExists()
         types.forEach { onNodeWithTag("cc-option-${it.name}").assertExists() }
         onNodeWithTag("cc-option-DEUTERANOPIA").performClick()
         waitUntil { runBlocking { graph.prefs.pref(ColorCorrectionPref).first() } == CorrectionType.DEUTERANOPIA }

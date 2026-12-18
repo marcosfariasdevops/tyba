@@ -43,9 +43,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_note_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_notes_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_notes_export
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_notes_export_saved
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import kotlinx.coroutines.launch
 import okio.IOException
 import org.jetbrains.compose.resources.getString
@@ -75,9 +76,9 @@ internal fun rememberBookNotesSaver(): (BookNotesFormat, List<BookAnnotationExpo
                     file.write(content.encodeToByteArray())
                     notices.show(getString(Res.string.book_notes_export_saved))
                 } catch (error: IOException) {
-                    notices.show(getString(Res.string.common_failed, error.message.orEmpty()))
+                    notices.show(getString(CoreRes.string.common_failed, error.message.orEmpty()))
                 } catch (error: SecurityException) {
-                    notices.show(getString(Res.string.common_failed, error.message.orEmpty()))
+                    notices.show(getString(CoreRes.string.common_failed, error.message.orEmpty()))
                 }
             }
         }
@@ -171,9 +172,9 @@ internal fun BookNoteEditor(
         },
         confirmButton = {
             TextButton(onClick = { onSave(note) }, enabled = note != highlight.note) {
-                Text(stringResource(if (note == null && highlight.note != null) Res.string.book_note_remove else Res.string.common_save))
+                Text(stringResource(if (note == null && highlight.note != null) Res.string.book_note_remove else CoreRes.string.common_save))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }

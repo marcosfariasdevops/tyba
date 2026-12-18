@@ -16,6 +16,7 @@ on:
     branches-ignore: ['milestone/**']
     paths:
       - 'desktopApp/**'
+      - 'ui-core/**'
       - 'sharedUI/**'
       - 'sharedLogic/**'
       - 'extension-api/**'
@@ -34,6 +35,8 @@ on:
       - '.github/workflows/desktop.yml'
       - '.github/workflows/release.yml'
       - '!desktopApp/src/test/**'
+      - '!ui-core/src/androidMain/**'
+      - '!ui-core/src/*Test/**'
       - '!sharedUI/src/androidMain/**'
       - '!sharedUI/src/*Test/**'
       - '!sharedLogic/src/androidMain/**'
@@ -45,6 +48,7 @@ on:
     # why: the same list as pull_request
     paths:
       - 'desktopApp/**'
+      - 'ui-core/**'
       - 'sharedUI/**'
       - 'sharedLogic/**'
       - 'extension-api/**'
@@ -63,6 +67,8 @@ on:
       - '.github/workflows/desktop.yml'
       - '.github/workflows/release.yml'
       - '!desktopApp/src/test/**'
+      - '!ui-core/src/androidMain/**'
+      - '!ui-core/src/*Test/**'
       - '!sharedUI/src/androidMain/**'
       - '!sharedUI/src/*Test/**'
       - '!sharedLogic/src/androidMain/**'

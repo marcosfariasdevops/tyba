@@ -60,8 +60,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.QrCode
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_scan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_accept
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_ask
@@ -115,6 +113,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_too_old_there
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_waiting_for_host
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.watch_wrong_host
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -260,7 +261,7 @@ private fun WatchLinkEntry(onLink: (String) -> Unit, onClose: () -> Unit) {
                 }
             }, enabled = text.isNotBlank()) { Text(stringResource(Res.string.watch_continue)) }
         },
-        dismissButton = { TextButton(close) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(close) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }
 
@@ -284,12 +285,12 @@ private fun WatchLinkConfirmation(link: String, active: ActiveWatch?, working: B
         },
         confirmButton = {
             if (invite == null) {
-                TextButton(close) { Text(stringResource(Res.string.common_close)) }
+                TextButton(close) { Text(stringResource(CoreRes.string.common_close)) }
             } else {
                 FilledTonalButton({ onJoin(invite) }, enabled = !working) { Text(stringResource(Res.string.watch_join)) }
             }
         },
-        dismissButton = if (invite == null) null else ({ TextButton(close, enabled = !working) { Text(stringResource(Res.string.common_cancel)) } }),
+        dismissButton = if (invite == null) null else ({ TextButton(close, enabled = !working) { Text(stringResource(CoreRes.string.common_cancel)) } }),
     )
 }
 
@@ -330,7 +331,7 @@ private fun WatchJoinDialog(join: WatchJoin, onLeave: () -> Unit, onDismiss: () 
                     join.guest.confirm(true)
                 }, enabled = !sent) { Text(stringResource(Res.string.watch_codes_match)) }
             } else {
-                TextButton(close) { Text(stringResource(if (state is JoinState.Ended) Res.string.common_close else Res.string.common_cancel)) }
+                TextButton(close) { Text(stringResource(if (state is JoinState.Ended) CoreRes.string.common_close else CoreRes.string.common_cancel)) }
             }
         },
         dismissButton = if (compare == null) {
@@ -487,7 +488,7 @@ private fun WatchEndConfirmation(request: WatchEndRequest, working: Boolean, onC
         confirmButton = {
             TextButton(onConfirm, enabled = !working) { Text(stringResource(title)) }
         },
-        dismissButton = { TextButton(onCancel) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onCancel) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }
 

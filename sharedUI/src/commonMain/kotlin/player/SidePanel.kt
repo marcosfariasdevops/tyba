@@ -64,7 +64,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.queue.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_chapter_go
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_chat
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_comments
@@ -73,8 +72,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_parts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_transcript
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_transcript_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_transcript_search
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.bookmarks_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -223,11 +224,11 @@ private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) 
 
     PanelTab.TRANSCRIPT -> Res.string.player_transcript
 
-    PanelTab.BOOKMARKS -> Res.string.bookmarks_title
+    PanelTab.BOOKMARKS -> CoreRes.string.bookmarks_title
 
     PanelTab.UP_NEXT -> Res.string.queue_up_next
 
-    PanelTab.QUEUE -> Res.string.queue_title
+    PanelTab.QUEUE -> CoreRes.string.queue_title
 }
 
 /** End of chapter [i] in ms: the next chapter's start, else [durationMillis], else null. */

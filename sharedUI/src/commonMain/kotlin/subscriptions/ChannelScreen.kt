@@ -148,24 +148,25 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_load_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_local_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_playlist_count
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribers
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_community
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_live
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_playlists
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_shorts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_videos
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_uploads
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_hide
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_unhide
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_part_of
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_subscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_tab_empty
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
@@ -264,15 +265,15 @@ internal fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBa
                 val subButton: @Composable () -> Unit = {
                     if (sub == null) {
                         FilledTonalButton({ viewModel.showSubscribe(true) }) {
-                            Text(stringResource(Res.string.channel_subscribe))
+                            Text(stringResource(CoreRes.string.channel_subscribe))
                         }
                     } else {
-                        OutlinedButton({ viewModel.askUnsubscribe(true) }) { Text(stringResource(Res.string.channel_unsubscribe)) }
+                        OutlinedButton({ viewModel.askUnsubscribe(true) }) { Text(stringResource(CoreRes.string.channel_unsubscribe)) }
                     }
                 }
                 val hideButton: @Composable () -> Unit = {
                     if (state.canHide) {
-                        TextButton({ viewModel.hide(c.name) }) { Text(stringResource(Res.string.hidden_channels_hide)) }
+                        TextButton({ viewModel.hide(c.name) }) { Text(stringResource(CoreRes.string.hidden_channels_hide)) }
                     } else if (state.hidden) {
                         TextButton({ viewModel.unhide() }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
                     }
@@ -343,9 +344,9 @@ internal fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBa
     if (state.confirmUnsub) {
         val name = info?.name ?: route.name.orEmpty()
         ConfirmDialog(
-            title = stringResource(Res.string.subs_unsub_title),
-            text = stringResource(Res.string.subs_unsub_body, name),
-            confirmLabel = stringResource(Res.string.subs_unsubscribe),
+            title = stringResource(CoreRes.string.subs_unsub_title),
+            text = stringResource(CoreRes.string.subs_unsub_body, name),
+            confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
             destructive = true,
             onConfirm = viewModel::unsubscribe,
             onDismiss = { viewModel.askUnsubscribe(false) },
@@ -523,7 +524,7 @@ internal fun LazyGridScope.channelBody(
             TabView.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(
                     Icons.Outlined.VideoLibrary,
-                    stringResource(if (tab == CreatorTab.VIDEOS) Res.string.channel_empty else Res.string.channel_tab_empty),
+                    stringResource(if (tab == CreatorTab.VIDEOS) Res.string.channel_empty else CoreRes.string.channel_tab_empty),
                     Modifier.heightIn(max = 320.dp),
                 )
             }
