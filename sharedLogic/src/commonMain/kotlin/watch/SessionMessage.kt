@@ -43,6 +43,11 @@ public sealed interface SessionMessage {
     @Serializable
     @SerialName("s-live-status")
     public data class LiveStatus(val reachable: Boolean) : SessionMessage
+
+    /** This participant probed a queue entry or suggestion on its device; null failure means it can load it. */
+    @Serializable
+    @SerialName("s-probe")
+    public data class ProbeResult(val entryId: Long, val failure: LoadFailure? = null) : SessionMessage
 }
 
 private val sessionJson = Json {

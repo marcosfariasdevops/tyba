@@ -55,4 +55,8 @@
     <string name="common_delete">Delete</string>
     <string name="nav_subscriptions">Subscriptions</string>
     <string name="watch_live_unreachable">Can’t reach the shared live position</string>
+    <string name="watch_queue_add">Add to watch queue</string>
+    <string name="watch_queue_suggest">Suggest to watch queue</string>
+    <string name="watch_queue_added">Added to watch queue</string>
+    <string name="watch_queue_suggested">Suggested to watch queue</string>
 </resources>

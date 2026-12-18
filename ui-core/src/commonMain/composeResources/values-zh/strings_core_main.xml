@@ -47,4 +47,8 @@
     <string name="common_delete">删除</string>
     <string name="nav_subscriptions">订阅</string>
     <string name="watch_live_unreachable">无法到达共享直播位置</string>
+    <string name="watch_queue_add">添加到观看队列</string>
+    <string name="watch_queue_suggest">建议加入观看队列</string>
+    <string name="watch_queue_added">已添加到观看队列</string>
+    <string name="watch_queue_suggested">已建议加入观看队列</string>
 </resources>

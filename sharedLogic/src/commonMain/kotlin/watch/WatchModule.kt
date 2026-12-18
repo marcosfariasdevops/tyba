@@ -10,5 +10,6 @@ import org.koin.dsl.module
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
 // (`testGraph`) each build one that is never closed, so a shared module handed one test's instances to the next
 public val watchModule: Module get() = module {
-    single { WatchTogether(get<SyncHost>().deviceName, get(Clock), get(), get(IoDispatcher)) }
+    single<WatchProbe> { RepositoryWatchProbe(get(), get(), get()) }
+    single { WatchTogether(get<SyncHost>().deviceName, get(Clock), get(), get(IoDispatcher), get()) }
 }

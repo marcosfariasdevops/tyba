@@ -33,6 +33,16 @@ public data class SessionState(
     val liveEdgeDistanceMillis: Long = 0,
     /** How far behind the live edge the host can seek, when the host reported it. */
     val liveWindowMillis: Long? = null,
+    /** The shared session queue, separate from every participant's personal queue. */
+    val queue: List<SessionQueueEntry> = emptyList(),
+    val currentQueueId: Long? = null,
+    /** Guests' proposals waiting for the host to accept or reject. */
+    val suggestions: List<QueueSuggestion> = emptyList(),
+    val nextQueueId: Long = 1,
+    /** What happens when the current item ends. */
+    val repeat: SessionRepeat = SessionRepeat.OFF,
+    /** Whether the host advances to the next queued item when one ends. */
+    val autoplay: Boolean = true,
 )
 
 /** Length of the 3, 2, 1 countdown before playback starts or resumes after a group pause. */
@@ -70,6 +80,9 @@ public fun SessionState.guestPermissions(participantId: String): GuestPermission
 
 /** Whether this participant can open a different item for the session. */
 public fun SessionState.canChangeItem(participantId: String): Boolean = participantId == hostId || guestPermissions(participantId).changeItem
+
+/** Whether this participant can add to the shared queue directly instead of suggesting. */
+public fun SessionState.canAddToQueue(participantId: String): Boolean = participantId == hostId || guestPermissions(participantId).addToQueue
 
 /** Whether the host-only preset is active and no guest has an exception. */
 public val SessionState.isHostOnlyPreset: Boolean

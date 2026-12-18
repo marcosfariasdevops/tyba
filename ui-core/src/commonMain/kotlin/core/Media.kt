@@ -248,6 +248,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_now
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_weeks
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_show_original
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_show_translation
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_add
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_added
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_suggest
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_suggested
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
@@ -544,6 +548,8 @@ private suspend fun Notices.tell(f: ItemFeedback, perform: suspend (ItemOffer) -
             onQueue(f.change)
         }
 
+        is ItemFeedback.WatchQueued -> show(getString(if (f.direct) CoreRes.string.watch_queue_added else CoreRes.string.watch_queue_suggested))
+
         ItemFeedback.ChoosePlaylist, is ItemFeedback.Open -> Unit
     }
 }
@@ -615,6 +621,8 @@ fun offerLook(a: ItemOffer, paged: Boolean = false): Pair<StringResource, ImageV
     is ItemOffer.Download -> if (a.audioOnly) CoreRes.string.dlmenu_download_audio to Icons.Default.Headphones else CoreRes.string.dlmenu_download to Icons.Default.Download
 
     ItemOffer.OpenInBrowser -> CoreRes.string.feed_open_in_browser to Icons.AutoMirrored.Filled.OpenInNew
+
+    is ItemOffer.WatchQueue -> (if (a.direct) CoreRes.string.watch_queue_add else CoreRes.string.watch_queue_suggest) to Icons.AutoMirrored.Filled.PlaylistAdd
 }
 
 /** [rememberPerform] with the app's notices and the queue button's pulse; the playlist chooser opens through [choosePlaylist]. */

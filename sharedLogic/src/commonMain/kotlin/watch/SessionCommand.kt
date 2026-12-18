@@ -33,10 +33,10 @@ public sealed interface Command {
     @SerialName("s-page")
     public data class Page(val position: ReaderPosition, val item: WireItem? = null) : Command
 
-    /** Opens an item at the given playback or reader position. */
+    /** Opens an item at the given playback or reader position; [autoplay] starts it after everyone is ready. */
     @Serializable
     @SerialName("s-open")
-    public data class Open(val item: WireItem, val positionMillis: Long = 0, val reader: ReaderPosition? = null) : Command
+    public data class Open(val item: WireItem, val positionMillis: Long = 0, val reader: ReaderPosition? = null, val autoplay: Boolean = false) : Command
 
     /** Sets whether playback and reader controls are reserved for the host. */
     @Serializable
@@ -87,6 +87,46 @@ public sealed interface Command {
     @Serializable
     @SerialName("s-seek-live")
     public data class SeekLive(val distanceMillis: Long) : Command
+
+    /** Adds a media reference to the shared queue directly (host or an add-to-queue guest). */
+    @Serializable
+    @SerialName("s-add-queue")
+    public data class AddToQueue(val item: WireItem) : Command
+
+    /** Proposes an item for the shared queue when the guest cannot add directly. */
+    @Serializable
+    @SerialName("s-suggest-queue")
+    public data class SuggestToQueue(val item: WireItem) : Command
+
+    /** Accepts or rejects a guest's queue suggestion (host only). */
+    @Serializable
+    @SerialName("s-resolve-suggestion")
+    public data class ResolveSuggestion(val id: Long, val accept: Boolean) : Command
+
+    /** Removes a queue entry other than the current one (host only). */
+    @Serializable
+    @SerialName("s-remove-queue")
+    public data class RemoveQueueEntry(val entryId: Long) : Command
+
+    /** Reorders the shared queue by the full order of entry ids, also used for shuffling (host only). */
+    @Serializable
+    @SerialName("s-queue-order")
+    public data class SetQueueOrder(val order: List<Long>) : Command
+
+    /** Sets what happens after the current item ends (host only). */
+    @Serializable
+    @SerialName("s-set-repeat")
+    public data class SetRepeat(val repeat: SessionRepeat) : Command
+
+    /** Sets whether the host advances to the next queued item when one ends (host only). */
+    @Serializable
+    @SerialName("s-set-autoplay")
+    public data class SetAutoplay(val on: Boolean) : Command
+
+    /** Moves the session to a queued media reference; [autoplay] starts it after everyone is ready. */
+    @Serializable
+    @SerialName("s-play-entry")
+    public data class PlayEntry(val entryId: Long, val autoplay: Boolean = true) : Command
 }
 
 /** The host's response to a guest's request for control. */
@@ -114,13 +154,86 @@ public fun SessionState.apply(sender: String, command: Command, now: Long): Outc
     val updated = when (command) {
         is Command.Open -> {
             if (command.positionMillis < 0 || command.reader?.isValid() == false) return Outcome.Rejected(RejectReason.INVALID)
-            copy(
+            val opened = openQueueItem(command.item, sender)
+            opened.copy(
                 item = command.item,
                 positionMillis = command.positionMillis,
                 atMillis = now,
-                playing = false,
+                playing = command.autoplay,
                 stalled = false,
                 reader = command.reader,
+                participants = participants.map { it.copy(readiness = Readiness.Loading, liveLimited = false) },
+                countdownEndsAtMillis = null,
+                bypassed = emptySet(),
+                live = false,
+                liveEdgeDistanceMillis = 0,
+                liveWindowMillis = null,
+            )
+        }
+
+        is Command.AddToQueue -> {
+            if (!command.item.type.isSessionQueueable) return Outcome.Rejected(RejectReason.INVALID)
+            if (queue.any { sameQueueItem(it.item, command.item) } || suggestions.any { sameQueueItem(it.item, command.item) }) {
+                return Outcome.Rejected(RejectReason.INVALID)
+            }
+            copy(
+                queue = queue + SessionQueueEntry(id = nextQueueId, item = command.item, addedBy = sender),
+                nextQueueId = nextQueueId + 1,
+            )
+        }
+
+        is Command.SuggestToQueue -> {
+            if (!command.item.type.isSessionQueueable) return Outcome.Rejected(RejectReason.INVALID)
+            if (queue.any { sameQueueItem(it.item, command.item) } || suggestions.any { sameQueueItem(it.item, command.item) }) {
+                return Outcome.Rejected(RejectReason.INVALID)
+            }
+            copy(
+                suggestions = suggestions + QueueSuggestion(id = nextQueueId, item = command.item, suggestedBy = sender),
+                nextQueueId = nextQueueId + 1,
+            )
+        }
+
+        is Command.ResolveSuggestion -> {
+            val suggestion = suggestions.firstOrNull { it.id == command.id } ?: return Outcome.Rejected(RejectReason.INVALID)
+            val remaining = suggestions.filterNot { it.id == command.id }
+            if (!command.accept) {
+                copy(suggestions = remaining)
+            } else {
+                if (queue.any { sameQueueItem(it.item, suggestion.item) }) return Outcome.Rejected(RejectReason.INVALID)
+                copy(
+                    suggestions = remaining,
+                    queue = queue + SessionQueueEntry(suggestion.id, suggestion.item, suggestion.suggestedBy, suggestion.availability),
+                )
+            }
+        }
+
+        is Command.RemoveQueueEntry -> {
+            if (command.entryId == currentQueueId || queue.none { it.id == command.entryId }) return Outcome.Rejected(RejectReason.INVALID)
+            copy(queue = queue.filterNot { it.id == command.entryId })
+        }
+
+        is Command.SetQueueOrder -> {
+            if (command.order.size != queue.size || command.order.toSet().size != queue.size || command.order.toSet() != queue.map { it.id }.toSet()) {
+                return Outcome.Rejected(RejectReason.INVALID)
+            }
+            val byId = queue.associateBy { it.id }
+            copy(queue = command.order.mapNotNull(byId::get))
+        }
+
+        is Command.SetRepeat -> copy(repeat = command.repeat)
+
+        is Command.SetAutoplay -> copy(autoplay = command.on)
+
+        is Command.PlayEntry -> {
+            val entry = queue.firstOrNull { it.id == command.entryId } ?: return Outcome.Rejected(RejectReason.INVALID)
+            copy(
+                item = entry.item,
+                currentQueueId = entry.id,
+                positionMillis = 0,
+                atMillis = now,
+                playing = command.autoplay,
+                stalled = false,
+                reader = null,
                 participants = participants.map { it.copy(readiness = Readiness.Loading, liveLimited = false) },
                 countdownEndsAtMillis = null,
                 bypassed = emptySet(),
@@ -214,11 +327,28 @@ private fun SessionState.rejectionFor(participant: Participant, command: Command
         Command.StartNow,
         is Command.SetPauseMakesGuestNotReady,
         is Command.SetLive,
+        is Command.ResolveSuggestion,
+        is Command.RemoveQueueEntry,
+        is Command.SetQueueOrder,
+        is Command.SetRepeat,
+        is Command.SetAutoplay,
         -> return RejectReason.NOT_HOST
 
         Command.RequestControl -> return null
 
+        is Command.AddToQueue -> {
+            return when {
+                permissions.addToQueue -> null
+                hostOnly && participant.guestPermissions == null -> RejectReason.HOST_ONLY
+                else -> RejectReason.PERMISSION_DENIED
+            }
+        }
+
+        is Command.SuggestToQueue -> return null
+
         is Command.Open -> permissions.changeItem
+
+        is Command.PlayEntry -> permissions.changeItem
 
         is Command.SeekLive -> permissions.playback
 
@@ -322,18 +452,21 @@ private fun SessionState.applyControl(sender: String, command: Command, now: Lon
             when {
                 target == null || target.sameItemAs(item) -> rebased.copy(reader = command.position)
 
-                target.sameWorkAs(item) -> copy(
-                    item = target,
-                    reader = command.position,
-                    positionMillis = positionAt(now),
-                    atMillis = now,
-                    participants = participants.map { it.copy(readiness = Readiness.Loading, liveLimited = false) },
-                    countdownEndsAtMillis = null,
-                    bypassed = emptySet(),
-                    live = false,
-                    liveEdgeDistanceMillis = 0,
-                    liveWindowMillis = null,
-                )
+                target.sameWorkAs(item) -> {
+                    val turned = turnQueueItem(target, sender)
+                    turned.copy(
+                        item = target,
+                        reader = command.position,
+                        positionMillis = positionAt(now),
+                        atMillis = now,
+                        participants = participants.map { it.copy(readiness = Readiness.Loading, liveLimited = false) },
+                        countdownEndsAtMillis = null,
+                        bypassed = emptySet(),
+                        live = false,
+                        liveEdgeDistanceMillis = 0,
+                        liveWindowMillis = null,
+                    )
+                }
 
                 else -> null
             }
@@ -349,6 +482,14 @@ private fun SessionState.applyControl(sender: String, command: Command, now: Lon
         Command.StartNow,
         is Command.SetPauseMakesGuestNotReady,
         is Command.SetLive,
+        is Command.AddToQueue,
+        is Command.SuggestToQueue,
+        is Command.ResolveSuggestion,
+        is Command.RemoveQueueEntry,
+        is Command.SetQueueOrder,
+        is Command.SetRepeat,
+        is Command.SetAutoplay,
+        is Command.PlayEntry,
         -> null
     }
 }

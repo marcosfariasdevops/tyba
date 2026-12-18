@@ -51,6 +51,8 @@ fun WatchNavigation(player: PlayerUi, session: SessionControl?, notices: Notices
                 val current = player.controller.nowPlaying.value?.item
                 // why: the fallback opens only a different item. The playback coordinator owns the load once present.
                 if (shouldNavigateToWatchItem(item, current)) {
+                    player.reading = null
+                    player.readingBook = null
                     player.controller.open(item.toPlayItem(), state.positionAt(session.sessionNow() ?: state.atMillis))
                 }
                 player.expanded = true
