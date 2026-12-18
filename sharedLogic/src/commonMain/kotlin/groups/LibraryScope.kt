@@ -37,11 +37,11 @@ public class LibraryScope internal constructor(public val selection: FeedFilter,
     public val group: Group? get() = groups?.firstOrNull { it.id == selection.groupId }
     public val narrowed: Boolean get() = selection != FeedFilter()
 
-    public fun selectGroup(id: Long?): FeedFilter = selection.copy(groupId = id)
-    public fun toggleType(type: ContentType): FeedFilter = selection.copy(types = selection.types.toggle(type))
+    public fun selectGroup(id: Long?): FeedFilter = selection.copy(groupId = id, excludedGroups = if (id == null) selection.excludedGroups else selection.excludedGroups - id)
+    public fun toggleType(type: ContentType): FeedFilter = selection.copy(types = selection.types.toggle(type), excludedTypes = selection.excludedTypes - type)
     public fun toggleSource(source: String): FeedFilter = selection.copy(sources = selection.sources.toggle(source))
-    public fun toggleCategory(category: String): FeedFilter = selection.copy(categories = selection.categories.toggle(category))
-    public fun toggleFrequency(frequency: UploadFrequency): FeedFilter = selection.copy(frequencies = selection.frequencies.toggle(frequency))
+    public fun toggleCategory(category: String): FeedFilter = selection.copy(categories = selection.categories.toggle(category), excludedCategories = selection.excludedCategories - category)
+    public fun toggleFrequency(frequency: UploadFrequency): FeedFilter = selection.copy(frequencies = selection.frequencies.toggle(frequency), excludedFrequencies = selection.excludedFrequencies - frequency)
 
     /** Where [tag] stands for this scope: excluded when in its excluded set, included when picked, else off. */
     public fun tagState(tag: ScopeTag): TagState = when (tag) {
@@ -100,7 +100,7 @@ public class LibraryScope internal constructor(public val selection: FeedFilter,
     /** What tapping [tag]'s chip does: off includes it, an included or excluded tag clears to off. */
     public fun tapTag(tag: ScopeTag): FeedFilter = withTag(tag, if (tagState(tag) == TagState.OFF) TagState.INCLUDED else TagState.OFF)
 
-    /** [subscriptions] in the selected group (by [grouped]'s members) with one of the picked categories ([categoriesOf]). */
+    /** [subscriptions] in the selected group (by [grouped]'s members) with one of the picked categories ([categoriesOf]), without excluded groups or categories. */
     public fun shown(subscriptions: List<Subscription>, grouped: GroupedSubscriptions?, categoriesOf: Map<SubKey, Set<String>>): List<Subscription> {
         val g = group
         val inGroup = if (g == null) {
