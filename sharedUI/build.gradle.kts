@@ -103,7 +103,7 @@ kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
     // why: the plugin registers the copy task (an internal class) once the Android variant exists, so it is matched lazily by name; the device test has a copy of its own
     resources.srcDir(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
     // why: the strings and fonts of ui-core and the feature modules live in the same layout (tyba.ui.library); list each module the shell builds on
-    resources.srcDir(hostTestComposeResourcesOf(":ui-core", ":feature-reader"))
+    resources.srcDir(hostTestComposeResourcesOf(projects.uiCore, projects.featureReader))
 }
 
 // why: testDatabase() (:testing) opens an in-memory Room without a Context and the bundled SQLite of the host, which only the JVM variants

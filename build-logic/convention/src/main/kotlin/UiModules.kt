@@ -1,6 +1,7 @@
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.attributes.Usage
 import org.gradle.api.file.FileCollection
 import org.gradle.api.plugins.ExtensionAware
@@ -47,13 +48,13 @@ class UiLibraryPlugin : Plugin<Project> {
 }
 
 /**
- * The Compose resources of the UI [modules] (project paths of `tyba.ui.library` modules) for the shell's Android host test classpath: a
+ * The Compose resources of the UI [modules] (type-safe accessors of `tyba.ui.library` modules, `projects.uiCore`) for the shell's Android host test classpath: a
  * resolvable configuration carries their asset copies and build dependencies across projects without reaching into their tasks.
  */
-fun Project.hostTestComposeResourcesOf(vararg modules: String): FileCollection {
+fun Project.hostTestComposeResourcesOf(vararg modules: ProjectDependency): FileCollection {
     // why: Gradle takes dependencies only on a dependency scope configuration, which a resolvable one extends to resolve them
     val declared = configurations.dependencyScope("moduleComposeResourcesForHostTests")
-    modules.forEach { dependencies.add(declared.name, dependencies.project(mapOf("path" to it))) }
+    modules.forEach { dependencies.add(declared.name, it) }
     val resources = configurations.resolvable("moduleComposeResourcesForHostTestsFiles") {
         extendsFrom(declared.get())
         attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named<Usage>(HOST_TEST_RESOURCES_USAGE)) }
