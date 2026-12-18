@@ -24,4 +24,22 @@
     <string name="entry_play_chapter">Ler este capítulo</string>
     <string name="entry_play_issue">Ler esta edição</string>
     <string name="entry_play_track">Reproduzir esta faixa</string>
+    <plurals name="entries_count_episode">
+        <item quantity="one">%1$d episódio</item>
+        <item quantity="other">%1$d episódios</item>
+    </plurals>
+    <plurals name="entries_count_chapter">
+        <item quantity="one">%1$d capítulo</item>
+        <item quantity="other">%1$d capítulos</item>
+    </plurals>
+    <plurals name="entries_count_issue">
+        <item quantity="one">%1$d edição</item>
+        <item quantity="other">%1$d edições</item>
+    </plurals>
+    <plurals name="entries_count_track">
+        <item quantity="one">%1$d faixa</item>
+        <item quantity="other">%1$d faixas</item>
+    </plurals>
+    <string name="entries_show">Mostrar %1$s</string>
+    <string name="entries_hide">Ocultar %1$s</string>
 </resources>
