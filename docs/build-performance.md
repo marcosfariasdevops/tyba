@@ -36,7 +36,7 @@ Medians of `build-perf` on `ubuntu-24.04` with Kotlin 2.4.21, before the split (
 | `clean_ui` | 75.1 s | 65.6 s |
 | `logic_*` (`sharedLogic` edit, unchanged) | 25.3 s to 27.7 s | 21.9 s to 26.4 s |
 
-An edit rebuilds its own module whole (see above); a module that depends on it stays incremental while the change reaches none of its own sources, which is why an ABI edit in `ui-core` that `sharedUI` does not call costs 12 s. With `feature-player` out too (run 50284941417), an edit in the shell costs 21.3 s (`shell_abi`) and 22.4 s (`shell_non_abi`). The shell holds the remaining features; its largest is `settings` (5,900). A feature moves out once an edit in the shell costs over 15 s. `sharedLogic` stays one module: every domain shares one Room `TybaDatabase` ([ADR 0002](adr/0002-module-layout-and-di.md)).
+An edit rebuilds its own module whole (see above); a module that depends on it stays incremental while the change reaches none of its own sources, which is why an ABI edit in `ui-core` that `sharedUI` does not call costs 12 s. With `feature-player` out too (run 50284941417), an edit in the shell costs 21.3 s (`shell_abi`) and 22.4 s (`shell_non_abi`); with `feature-subscriptions` out as well (run 50295364681), 19.5 s and 20.4 s, against 21.6 s and 22.3 s for the shell with only `feature-player` out measured in the same hour (run 50295371253). Runs of the same code vary by a few seconds (another run of it gave 24.3 s and 26.0 s), so compare runs made together. The shell holds the remaining features; its largest is `settings` (5,900). A feature moves out once an edit in the shell costs over 15 s. `sharedLogic` stays one module: every domain shares one Room `TybaDatabase` ([ADR 0002](adr/0002-module-layout-and-di.md)).
 
 ## Measured
 
