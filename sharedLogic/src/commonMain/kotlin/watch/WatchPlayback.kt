@@ -49,7 +49,8 @@ internal class WatchPlayback(
                     val now = clock(session)
                     val state = session.state.value
                     val end = state?.countdownEndsAtMillis?.takeIf { state.playing && !state.stalled && now != null && now < it }
-                    delay(end?.let { (it - now!!).coerceIn(1, TICK_MILLIS) } ?: TICK_MILLIS)
+                    val wait = if (end != null && now != null) (end - now).coerceIn(1, TICK_MILLIS) else TICK_MILLIS
+                    delay(wait)
                     val current = session.state.value
                     if (current?.item?.type?.isWatchPlayback == true && (current.playing || !follower.clockKnown)) emit(Unit)
                 }

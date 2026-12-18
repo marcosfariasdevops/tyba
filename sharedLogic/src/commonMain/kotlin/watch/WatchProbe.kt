@@ -3,12 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
-import kotlinx.coroutines.CancellationException
 
 /** Probes whether this device can load a queued media reference with its own extensions and files; never plays or sends content. */
 public interface WatchProbe {
@@ -37,19 +37,17 @@ internal suspend fun probeWatchItem(
     chapterPages: suspend (String, String) -> Unit,
     bookContent: suspend (String, String) -> Unit,
     openLocalBook: suspend (ItemRow) -> Unit,
-): LoadFailure? = try {
-    val play = item.toPlayItem()
-    when (item.type) {
-        ContentType.VIDEO, ContentType.MUSIC, ContentType.LIVE -> resolveMedia(play)
-        ContentType.COMIC -> chapterPages(item.source, item.itemId)
-        ContentType.BOOK -> if (item.source == LOCAL_SOURCE) openLocalBook(item) else bookContent(item.source, item.itemId)
-        ContentType.PODCAST, ContentType.AUDIOBOOK -> return LoadFailure.OTHER
+): LoadFailure? {
+    val outcome = runCatchingExceptions {
+        val play = item.toPlayItem()
+        when (item.type) {
+            ContentType.VIDEO, ContentType.MUSIC, ContentType.LIVE -> resolveMedia(play)
+            ContentType.COMIC -> chapterPages(item.source, item.itemId)
+            ContentType.BOOK -> if (item.source == LOCAL_SOURCE) openLocalBook(item) else bookContent(item.source, item.itemId)
+            ContentType.PODCAST, ContentType.AUDIOBOOK -> return LoadFailure.OTHER
+        }
     }
-    null
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    failureOf(e)
+    return outcome.exceptionOrNull()?.let(::failureOf)
 }
 
 private val regionError = Regex("""geo[- ]?(block|restrict)|region[- ]?(block|restrict)|(?:unavailable|not available|blocked|restricted) in (?:your|this) (?:country|region)""")
