@@ -70,7 +70,8 @@ private suspend fun notify(works: List<UploadWork>, tray: TrayState, targets: No
     if (works.size > NEW_UPLOADS_SHOWN) {
         val rest = works.drop(NEW_UPLOADS_SHOWN)
         val title = newUploadsSummary(works.size)
-        val body = rest.take(NEW_UPLOADS_SHOWN).joinToString("\n") { work -> "${newUploadsTitle(work)}: ${newUploadsText(work)}" }
+        val lines = rest.take(NEW_UPLOADS_SHOWN).map { work -> newUploadsTitle(work) to newUploadsText(work) }
+        val body = lines.joinToString("\n") { (name, text) -> "$name: $text" }
         val id = withContext(ioDispatcher) {
             targets.listen()
             freedesktopNotify(title, body, label)
