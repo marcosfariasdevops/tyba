@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
@@ -47,7 +46,7 @@ public fun <T> groupByDay(entries: List<T>, today: LocalDate, zone: TimeZone, mi
     }
 }.toList()
 
-/** One row of History (#252): one entry, or a run of chapters of one comic read one after another. */
+/** One row of History (#252): one entry, or a run of entries of one work read one after another. */
 public sealed interface HistoryRow {
     /** The newest entry: what the row opens and whose progress it shows. */
     public val latest: HistoryEntry
@@ -56,13 +55,13 @@ public sealed interface HistoryRow {
         override val latest: HistoryEntry get() = entry
     }
 
-    /** Two or more comic chapters of one series on one source, adjacent in time, newest first. */
+    /** Two or more entries of one series on one source, adjacent in time, newest first. */
     public data class Run(val entries: List<HistoryEntry>) : HistoryRow {
         override val latest: HistoryEntry get() = entries.first()
     }
 }
 
-/** [rows] (newest first, one day) with each stretch of adjacent comic rows of the same source and series made one [HistoryRow.Run]; everything else stays a [HistoryRow.Single], in order. */
+/** [rows] (newest first, one day) with each stretch of adjacent entry rows of the same source and series made one [HistoryRow.Run]; everything else stays a [HistoryRow.Single], in order. */
 public fun collapseRuns(rows: List<HistoryEntry>): List<HistoryRow> {
     val out = mutableListOf<HistoryRow>()
     var run = emptyList<HistoryEntry>()
@@ -76,7 +75,7 @@ public fun collapseRuns(rows: List<HistoryEntry>): List<HistoryRow> {
     }
     for (e in rows) {
         val ref = e.entry
-        if (!e.type.readable || ref == null) {
+        if (ref == null) {
             flush()
             out += HistoryRow.Single(e)
             continue
