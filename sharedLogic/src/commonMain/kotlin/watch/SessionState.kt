@@ -143,10 +143,14 @@ public fun SessionState.joined(peer: WatchPeer, now: Long): SessionState {
 /** Removes a departed guest and returns the host role to the creator if the guest held it. */
 public fun SessionState.left(id: String, now: Long): SessionState {
     if (id == creatorId || participants.none { it.id == id }) return this
+    val leavesAsHost = id == hostId
     return copy(
         revision = revision + 1,
-        hostId = if (id == hostId) creatorId else hostId,
-        participants = participants.filterNot { it.id == id },
+        hostId = if (leavesAsHost) creatorId else hostId,
+        participants = participants.filterNot { it.id == id }.map {
+            // why: a creator who paused as a guest cannot return as host still marked not ready
+            if (leavesAsHost && it.id == creatorId && it.readiness == Readiness.Paused) it.copy(readiness = Readiness.Loading) else it
+        },
         controlRequests = controlRequests - id,
         bypassed = bypassed - id,
     ).held(now)

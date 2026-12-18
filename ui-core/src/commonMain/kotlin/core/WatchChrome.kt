@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -65,9 +66,10 @@ fun WatchSessionChip(watch: WatchControls, modifier: Modifier = Modifier) {
     val countdown = end?.let { now?.let { at -> snapshot.countdownNumber(at) } }
     if (countdown != null) {
         Surface(
-            modifier = modifier.testTag("watch-countdown").semantics {
-                liveRegion = LiveRegionMode.Polite
-            },
+            modifier = modifier
+                .clickable { watch.onParticipants(current) }
+                .testTag("watch-countdown")
+                .semantics { liveRegion = LiveRegionMode.Polite },
             shape = CircleShape,
             color = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

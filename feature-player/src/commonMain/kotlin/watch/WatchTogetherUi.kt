@@ -104,8 +104,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.holdingFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.isHostOnlyPreset
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.waitingFor
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrCode
@@ -202,7 +202,7 @@ fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
             if (current != null && session != null && session === ui.participants) {
                 WatchParticipantsSheet(
                     session,
-                    current,
+                    (current as? ActiveWatch.Hosting)?.host,
                     ui.working,
                     onCommand = { command -> ui.scope.launch { session.command(command) } },
                     onNewInvite = ui::newInvite,
@@ -418,9 +418,9 @@ private fun WatchInviteSheet(invite: WatchInvite, working: Boolean, onNewInvite:
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WatchParticipantsSheet(
+fun WatchParticipantsSheet(
     session: SessionControl,
-    active: ActiveWatch,
+    creator: WatchHost?,
     working: Boolean,
     onCommand: (Command) -> Unit,
     onNewInvite: (WatchHost) -> Unit,
@@ -430,7 +430,6 @@ private fun WatchParticipantsSheet(
     val state by session.state.collectAsStateWithLifecycle()
     val snapshot = state ?: return
     val isHost = snapshot.hostId == session.selfId
-    val creator = (active as? ActiveWatch.Hosting)?.host
     var action by remember(session, snapshot.hostId) { mutableStateOf<WatchParticipantAction?>(null) }
     val send = onCommand
     ModalBottomSheet(onDismiss) {
@@ -461,7 +460,7 @@ private fun WatchParticipantsSheet(
                 SwitchRow(stringResource(PlayerRes.string.watch_guest_pause_not_ready), checked = snapshot.pauseMakesGuestNotReady) {
                     send(Command.SetPauseMakesGuestNotReady(it))
                 }
-                if (snapshot.waitingFor.any { it.id !in snapshot.bypassed }) {
+                if (snapshot.holdingFor.isNotEmpty()) {
                     TextButton({ send(Command.StartNow) }, Modifier.padding(horizontal = Spacing.gutter)) {
                         Text(stringResource(PlayerRes.string.watch_start_now))
                     }

@@ -195,7 +195,7 @@ private fun SessionState.rejectionFor(participant: Participant, command: Command
             if (target == null || target.sameItemAs(item)) permissions.playback else permissions.changeItem
         }
 
-        Command.Play -> permissions.playback || (playing && participant.readiness == Readiness.Paused)
+        Command.Play -> permissions.playback || participant.readiness == Readiness.Paused
 
         else -> permissions.playback
     }
@@ -307,6 +307,13 @@ private fun SessionState.applyPlay(sender: String, now: Long): SessionState {
     val self = participants.firstOrNull { it.id == sender }
     val selfPaused = self?.readiness == Readiness.Paused
     if (!playing) {
+        // why: a paused guest without playback permission may mark only themselves ready, not start the paused group
+        if (selfPaused && sender != hostId && !guestPermissions(sender).playback) {
+            return copy(
+                participants = participants.map { if (it.id == sender) it.copy(readiness = Readiness.Ready) else it },
+                bypassed = bypassed - sender,
+            ).held(now)
+        }
         val base = if (selfPaused) {
             copy(
                 participants = participants.map { if (it.id == sender) it.copy(readiness = Readiness.Ready) else it },
