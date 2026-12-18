@@ -253,6 +253,17 @@ class WatchPlaybackTest {
         assertEquals(1, f.engine.loaded.size)
     }
 
+    @Test fun permittedPlaybackItemOpenForwardsAutoplayThroughTheSession() = runTest {
+        val f = fixture(host = true)
+        follow(f)
+        val video = track.copy(itemId = "video", type = ContentType.VIDEO)
+        f.controller.open(video, 1_200)
+        runCurrent()
+
+        assertEquals(listOf<Command>(Command.Open(video.toWire(), 1_200, autoplay = true)), f.session.commands)
+        assertEquals(1, f.engine.loaded.size)
+    }
+
     @Test fun openingAPodcastDuringASessionSendsNoCommandAndLoadsNothing() = runTest {
         val f = fixture(host = true)
         follow(f)
