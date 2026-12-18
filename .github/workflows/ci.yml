@@ -119,16 +119,22 @@ jobs:
             for t in scripts/dev/tests/*-test.sh; do sh "$t"; done
           fi
       # why: a pull request runs Gradle for the modules it touches and the modules that depend on them, and not at all when it touches
-      # nothing Gradle reads (ADR 0016). A push to dev or master runs every module: it tests the tree several merges left, it is the run
-      # that fills the Gradle cache new pull requests start from, and the release waits for master's
+      # nothing Gradle reads (ADR 0016). A push to master runs every module (the release waits for it). A push to dev skips Gradle when
+      # nothing Gradle reads changed since github.event.before, and runs every module otherwise so it tests the combined tree and fills
+      # the Gradle cache new pull requests start from (#1265)
       - name: affected
         id: affected
         shell: bash
         env:
           BASE_REF: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
         run: |
           if [ -n "$BASE_REF" ]; then
             sh scripts/ci/affected.sh "origin/$BASE_REF...HEAD" | tee -a "$GITHUB_OUTPUT"
+          elif [ "$REF_NAME" = dev ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] && git rev-parse -q --verify "$BEFORE^{commit}" >/dev/null 2>&1; then
+            sh scripts/ci/affected.sh --all-if-affected "$BEFORE..$SHA" | tee -a "$GITHUB_OUTPUT"
           else
             sh scripts/ci/affected.sh --all | tee -a "$GITHUB_OUTPUT"
           fi

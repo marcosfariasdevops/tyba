@@ -48,6 +48,7 @@ expect() {
 }
 
 expect no docs/testing.md desktopApp/AGENTS.md sharedLogic/AGENTS.md build-logic/AGENTS.md \
+    scripts/ci/affected.sh scripts/ci/affected-test.sh scripts/ci/nightly.sh scripts/ci/android-sdk.sh \
     desktopApp/src/test/kotlin/WindowTest.kt sharedUI/src/jvmTest/kotlin/ScreenTest.kt \
     ui-core/src/androidMain/kotlin/Theme.android.kt ui-core/src/jvmTest/kotlin/ThemeTest.kt \
     feature-reader/src/androidMain/kotlin/PageSlices.android.kt feature-reader/src/jvmTest/kotlin/ReaderTest.kt \
@@ -61,4 +62,4 @@ expect yes desktopApp/src/main/kotlin/Window.kt sharedUI/src/jvmSharedMain/kotli
     feature-subscriptions/src/commonMain/kotlin/subscriptions/SubscriptionsScreen.kt \
     feature-settings/src/commonMain/kotlin/settings/SettingsScreen.kt \
     sharedLogic/src/commonMain/kotlin/Player.kt extension-api/src/commonMain/kotlin/Extension.kt \
-    packaging/macos/tyba.icns gradle/wrapper/gradle-wrapper.properties CHANGELOG.md LICENSE
+    packaging/macos/tyba.icns gradle/wrapper/gradle-wrapper.properties scripts/ci/jdk.sh CHANGELOG.md LICENSE

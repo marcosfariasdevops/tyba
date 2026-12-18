@@ -150,5 +150,14 @@ for m in $(sed -n 's/^include(\(.*\))/\1/p' settings.gradle.kts | tr -d '": ' | 
 done
 case " $out " in *" :build-logic:convention:compileTestKotlin "*) ;; *) echo "FAIL compile --all misses build-logic"; failed=1 ;; esac
 
+# A push to dev (--all-if-affected): non-Gradle paths skip Gradle; any Gradle-relevant path expands to --all (#1265)
+all_out=$(sh scripts/ci/affected.sh --all | grep -v '^compile=' | tr '\n' '|')
+out=$(printf 'docs/testing.md\n.github/workflows/review.yml\nscripts/check/scopes.py\n' | sh scripts/ci/affected.sh --all-if-affected - | grep -v '^compile=' | tr '\n' '|')
+[ "$out" = "spotless=|static=|check=|lint=|" ] || { echo "FAIL --all-if-affected none: $out"; failed=1; }
+for p in "desktopApp/x.kt" "config/coverage/floors.properties" "config/detekt/detekt.yml" ".github/workflows/ci.yml"; do
+    out=$(printf '%s\n' "$p" | sh scripts/ci/affected.sh --all-if-affected - | grep -v '^compile=' | tr '\n' '|')
+    [ "$out" = "$all_out" ] || { echo "FAIL --all-if-affected $p: $out"; failed=1; }
+done
+
 [ $failed = 0 ] && echo "affected.sh: all cases pass"
 exit $failed
