@@ -8,7 +8,7 @@ What the build does with each recommendation of Gradle's [performance guide](htt
 
 | Scenarios | Change | Tasks |
 |---|---|---|
-| `ui_abi`, `ui_non_abi` | ABI or non-ABI edit in `sharedUI/src/commonMain/kotlin/reader/CropBorders.kt` | `:sharedUI:compileKotlinJvm` |
+| `ui_abi`, `ui_non_abi` | ABI or non-ABI edit in `feature-reader/src/\1/kotlin/\2/CropBorders.kt` | `:sharedUI:compileKotlinJvm` |
 | `ui_android_abi`, `ui_android_non_abi` | the same edits | `:sharedUI:compileAndroidMain` |
 | `logic_abi`, `logic_non_abi` | ABI or non-ABI edit in `sharedLogic/src/commonMain/kotlin/history/WatchStatsReport.kt` | `:sharedLogic:compileKotlinJvm`, `:desktopApp:compileKotlin` |
 | `logic_android_abi`, `logic_android_non_abi` | the same edits | `:sharedLogic:compileAndroidMain` |
