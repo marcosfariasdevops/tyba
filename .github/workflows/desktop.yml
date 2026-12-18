@@ -17,6 +17,7 @@ on:
     paths:
       - 'desktopApp/**'
       - 'ui-core/**'
+      - 'feature-reader/**'
       - 'sharedUI/**'
       - 'sharedLogic/**'
       - 'extension-api/**'
@@ -37,6 +38,8 @@ on:
       - '!desktopApp/src/test/**'
       - '!ui-core/src/androidMain/**'
       - '!ui-core/src/*Test/**'
+      - '!feature-reader/src/androidMain/**'
+      - '!feature-reader/src/*Test/**'
       - '!sharedUI/src/androidMain/**'
       - '!sharedUI/src/*Test/**'
       - '!sharedLogic/src/androidMain/**'
@@ -49,6 +52,7 @@ on:
     paths:
       - 'desktopApp/**'
       - 'ui-core/**'
+      - 'feature-reader/**'
       - 'sharedUI/**'
       - 'sharedLogic/**'
       - 'extension-api/**'
@@ -69,6 +73,8 @@ on:
       - '!desktopApp/src/test/**'
       - '!ui-core/src/androidMain/**'
       - '!ui-core/src/*Test/**'
+      - '!feature-reader/src/androidMain/**'
+      - '!feature-reader/src/*Test/**'
       - '!sharedUI/src/androidMain/**'
       - '!sharedUI/src/*Test/**'
       - '!sharedLogic/src/androidMain/**'

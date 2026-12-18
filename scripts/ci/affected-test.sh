@@ -72,9 +72,10 @@ expect "sharedUI/src/commonMain/kotlin/App.kt" "$ui"
 expect "CHANGELOG.md" "$ui"
 expect "LICENSE" "$ui"
 expect "scripts/release/changelog.sh" "$ui"
-core=":architecture:check :ui-core:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
+core=":architecture:check :ui-core:check :feature-reader:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
 expect "ui-core/src/commonMain/kotlin/core/Theme.kt" "$core"
-logic=":sharedLogic:check :testing:check :architecture:check :ui-core:check :sharedUI:check :androidApp:check :desktopApp:check :harness:check :baselineprofile:check coverageRatchet"
+expect "feature-reader/src/commonMain/kotlin/reader/ReaderScreen.kt" ":architecture:check :feature-reader:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
+logic=":sharedLogic:check :testing:check :architecture:check :ui-core:check :feature-reader:check :sharedUI:check :androidApp:check :desktopApp:check :harness:check :baselineprofile:check coverageRatchet"
 expect "sharedLogic/src/commonMain/kotlin/A.kt" "$logic"
 expect "testing/src/jvmMain/kotlin/Fakes.kt" "$logic"
 expect "extension-api/src/commonMain/kotlin/A.kt" ":extension-api:check $logic"
@@ -120,9 +121,9 @@ out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' |
 
 # Android lint only for the affected modules that have it (the Android library and app conventions)
 out=$(printf 'sharedLogic/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^lint=//p')
-[ "$out" = ":sharedLogic:lint :ui-core:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint logic: $out"; failed=1; }
+[ "$out" = ":sharedLogic:lint :ui-core:lint :feature-reader:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint logic: $out"; failed=1; }
 out=$(printf 'extension-api/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^lint=//p')
-[ "$out" = ":extension-api:lint :sharedLogic:lint :ui-core:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint api: $out"; failed=1; }
+[ "$out" = ":extension-api:lint :sharedLogic:lint :ui-core:lint :feature-reader:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint api: $out"; failed=1; }
 
 # The light gate's compile tasks (#964): the affected modules' main and test compilations, by each module's convention plugin
 out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^compile=//p')

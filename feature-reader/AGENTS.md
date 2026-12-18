@@ -1,0 +1,7 @@
+# feature-reader
+
+Rules for work on the comic and book readers; the root `AGENTS.md` still applies.
+
+- Holds the sharedUI packages `reader` and `book` (the comic reader and the book reader, their screens, ViewModels and Koin modules), the `strings_reader_*.xml` Compose resources and the reading fonts, with resource class `ReaderRes` in `io.gitlab.marcosfariasdev.tyba.featurereader.resources`.
+- Depends only on `ui-core`; never on another feature module or the app shell. `ArchitectureTest` holds that files of `sharedui.reader` and `sharedui.book` live only here, and that files here import no `sharedui` package other than `core`, `itemdialogs`, `reader` and `book`.
+- Builds for the JVM and Android: no platform APIs outside `androidMain` and `jvmMain`. Packages stay `io.gitlab.marcosfariasdev.tyba.sharedui.reader` and `io.gitlab.marcosfariasdev.tyba.sharedui.book`, laid out under `src/<sourceSet>/kotlin/reader/` and `.../book/`; declarations are public because `sharedUI` and the apps use them.

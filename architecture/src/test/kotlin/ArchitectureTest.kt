@@ -73,11 +73,12 @@ class ArchitectureTest {
     @Test fun modulesOnlyDependDownTheLayers() {
         val base = "io.gitlab.marcosfariasdev.tyba"
         val found = importsOf("extension-api", "$base.sharedlogic") + importsOf("extension-api", "$base.sharedui") +
-            importsOf("extension-api", "$base.uicore") +
-            importsOf("sharedLogic", "$base.sharedui") + importsOf("sharedLogic", "$base.uicore") + importsOf("sharedLogic", "$base.desktop") +
-            importsOf("ui-core", "$base.desktop") +
+            importsOf("extension-api", "$base.uicore") + importsOf("extension-api", "$base.featurereader") +
+            importsOf("sharedLogic", "$base.sharedui") + importsOf("sharedLogic", "$base.uicore") + importsOf("sharedLogic", "$base.featurereader") + importsOf("sharedLogic", "$base.desktop") +
+            importsOf("ui-core", "$base.desktop") + importsOf("ui-core", "$base.featurereader") +
+            importsOf("feature-reader", "$base.desktop") +
             importsOf("sharedUI", "$base.desktop")
-        assertNone("extension-api < sharedLogic < ui-core < sharedUI < the apps", found)
+        assertNone("extension-api < sharedLogic < ui-core < feature-reader < sharedUI < the apps", found)
     }
 
     // why: #1016, the shared UI core is its own Gradle module; core code never imports a feature or the shell, which would make a cycle
@@ -96,6 +97,21 @@ class ArchitectureTest {
         assertNone("files of sharedui.core and sharedui.itemdialogs live only in ui-core, and ui-core imports no feature or shell", misplaced + imports)
     }
 
+    // why: #1249, the comic and book readers are their own Gradle module; reader and book never import another feature or the shell, which would make a cycle
+    @Test fun featureReaderOwnsTheReaderAndBookPackagesAndImportsOnlyThem() {
+        val readerPackages = listOf("$base.sharedui.reader", "$base.sharedui.book")
+        fun String?.inReader() = this != null && readerPackages.any { this == it || startsWith("$it.") }
+        val misplaced = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name.inReader() && "/feature-reader/" !in f.path }
+            .map { "${it.path.substringAfterLast("/")}: ${it.packagee?.name}" }
+        val allowed = listOf("$base.sharedui.core", "$base.sharedui.itemdialogs", "$base.sharedui.reader", "$base.sharedui.book", "$base.uicore.resources", "$base.featurereader.resources")
+        val imports = project.files.filter { "/feature-reader/" in it.path }.flatMap { f ->
+            f.imports.filter { i ->
+                i.name.startsWith("$base.sharedui.") && allowed.none { p -> i.name == p || i.name.startsWith("$p.") }
+            }.map { i -> "${f.name}: ${i.name}" }
+        }
+        assertNone("files of sharedui.reader and sharedui.book live only in feature-reader, and feature-reader imports no feature or shell", misplaced + imports)
+    }
+
     /** ADR 0002: a source file's directory is its package relative to the module's base package. */
     @Test fun sourceDirectoriesOmitThePackagePrefix() {
         // why: :testing declares the packages of the code it fakes, to reach its internal members; :architecture is not listed, its tests sit in no module's package
@@ -103,6 +119,7 @@ class ArchitectureTest {
             "extension-api" to "$base.extensionapi",
             "sharedLogic" to "$base.sharedlogic",
             "ui-core" to "$base.sharedui",
+            "feature-reader" to "$base.sharedui",
             "sharedUI" to "$base.sharedui",
             "androidApp" to base,
             "desktopApp" to "$base.desktop",
@@ -124,7 +141,7 @@ class ArchitectureTest {
      * Koin's functions are found through the file's `org.koin` imports (aliases included), so a `get` on another object is not one.
      */
     @Test fun composablesTakeTheGraphOnlyAtDestinations() {
-        val modules = listOf("/ui-core/", "/sharedUI/", "/androidApp/", "/desktopApp/")
+        val modules = listOf("/ui-core/", "/feature-reader/", "/sharedUI/", "/androidApp/", "/desktopApp/")
         val destinationOnly = setOf("koinInject", "koinViewModel")
         val files = project.files.filter { f -> modules.any { it in f.path } && mainSets.any { it in f.path } }
         val wildcards = files.flatMap { f -> f.imports.filter { it.name.startsWith("org.koin.") && it.isWildcard }.map { "${f.name}: ${it.name}" } }
@@ -306,9 +323,9 @@ class ArchitectureTest {
 
     // why: a row written from a title string instead of a Setting would not be in the catalogue, so the search could not find it
     @Test fun noSettingsFileWritesARowFromAResourceTitle() {
-        val rows = Regex("""\b(?:SwitchRow|ChoiceRow|ActionRow|SettingRow)\(\s*(?:stringResource\()?(?:CoreRes|Res)\.string\.\w+""")
+        val rows = Regex("""\b(?:SwitchRow|ChoiceRow|ActionRow|SettingRow)\(\s*(?:stringResource\()?(?:CoreRes|ReaderRes|Res)\.string\.\w+""")
         val files = project.files.filter {
-            (it.path.contains("/sharedUI/src/commonMain/") || it.path.contains("/ui-core/src/commonMain/")) &&
+            (it.path.contains("/sharedUI/src/commonMain/") || it.path.contains("/ui-core/src/commonMain/") || it.path.contains("/feature-reader/src/commonMain/")) &&
                 (it.name.endsWith("Settings") || it.name == "Language")
         }
         assertTrue(files.size > 10, "found only ${files.size} files: is the source path right?")
@@ -318,7 +335,7 @@ class ArchitectureTest {
     // why: collectAsState keeps collecting while a screen is in the background; the official guidance for Android and Compose Multiplatform is collectAsStateWithLifecycle (lifecycle-runtime-compose)
     @Test fun sharedUiCollectsFlowsWithLifecycle() {
         val collectAsState = Regex("""\bcollectAsState\b""")
-        val files = project.files.filter { f -> ("/sharedUI/src/" in f.path || "/ui-core/src/" in f.path) && mainSets.any { f.path.contains(it) } }
+        val files = project.files.filter { f -> ("/sharedUI/src/" in f.path || "/ui-core/src/" in f.path || "/feature-reader/src/" in f.path) && mainSets.any { f.path.contains(it) } }
         assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
         val found = files.filter { collectAsState.containsMatchIn(it.text) }.map { it.path.substringAfter("/src/") }
         assertNone("collect flows with collectAsStateWithLifecycle, not collectAsState", found)
@@ -331,7 +348,7 @@ class ArchitectureTest {
         val library = Regex("""\bandroidx\.compose\.ui\.test\.(?:v2\.)?run(?:Desktop)?ComposeUiTest\b""")
         val setsMain = Regex("""\bsetMain\(""")
         // why: the wrapper is common and each test source set's actual (TestHost.jvm.kt, TestHost.android.kt) calls its platform's library function
-        val testHost = Regex("""/(?:sharedUI|ui-core)/src/\w+Test/kotlin/TestHost(\.\w+)?\.kt$""")
+        val testHost = Regex("""/(?:sharedUI|ui-core|feature-reader)/src/\w+Test/kotlin/TestHost(\.\w+)?\.kt$""")
         val code = project.files.associateWith { commentsAndStrings.replace(it.text, " ") }
         val users = code.filterValues { library.containsMatchIn(it) }
         assertTrue(users.size >= 3, "found only ${users.size} files on the library's runComposeUiTest: is the pattern right?")
@@ -346,7 +363,7 @@ class ArchitectureTest {
     @Test fun sharedUiScreenTestsExtendUiTest() {
         val composes = Regex("""\brunComposeUiTest\b""")
         val tests = project.classes().filter {
-            ("/sharedUI/src/commonTest/" in it.path || "/ui-core/src/commonTest/" in it.path) && !it.path.endsWith("/TestHost.kt") &&
+            ("/sharedUI/src/commonTest/" in it.path || "/ui-core/src/commonTest/" in it.path || "/feature-reader/src/commonTest/" in it.path) && !it.path.endsWith("/TestHost.kt") &&
                 composes.containsMatchIn(commentsAndStrings.replace(it.text, " "))
         }
         assertTrue(tests.size > 100, "found only ${tests.size} screen test classes: is the source path right?")
