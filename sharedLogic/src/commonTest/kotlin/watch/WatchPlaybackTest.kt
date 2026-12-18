@@ -381,6 +381,7 @@ class WatchPlaybackTest {
         f.engine.state.update { it.copy(live = true, durationMillis = 20_000, seekableStartMillis = 0, positionMillis = 18_500, atLiveEdge = true) }
         runCurrent()
         assertTrue(f.session.commands.contains(Command.SetLive(1_500, 20_000)))
+        assertTrue(f.engine.seeks.isEmpty())
     }
 
     @Test fun aHostWithoutAnEngineLiveEdgeDoesNotEnterLiveMode() = runTest {
