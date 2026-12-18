@@ -79,8 +79,8 @@ class UpdatesViewModelTest {
     }
 
     @Test fun unreadEntriesOfOneWorkAreOneGroupAtTheirNewestRound() = runTest {
-        graph.updates.record(listOf(entry("a1", "x", 1.0), entry("a2", "x", 2.0), item("c")), 10)
-        graph.updates.record(listOf(entry("a3", "x", 3.0)), 20)
+        graph.updates.record(listOf(entry("a1", "x", 1.0, published = 1), entry("a2", "x", 2.0, published = 2), item("c")), 10)
+        graph.updates.record(listOf(entry("a3", "x", 3.0, published = 3)), 20)
         val state = viewModel().uiState.first { it.rounds?.size == 2 }
         val rounds = state.rounds.orEmpty()
         assertEquals(20L, rounds[0].atMillis)
@@ -92,8 +92,8 @@ class UpdatesViewModelTest {
     }
 
     @Test fun readEntriesStaySingleAndOpeningAGroupReadsEveryRow() = runTest {
-        graph.updates.record(listOf(entry("a1", "x", 1.0), entry("a2", "x", 2.0), item("c")), 10)
-        graph.updates.record(listOf(entry("a3", "x", 3.0)), 20)
+        graph.updates.record(listOf(entry("a1", "x", 1.0, published = 1), entry("a2", "x", 2.0, published = 2), item("c")), 10)
+        graph.updates.record(listOf(entry("a3", "x", 3.0, published = 3)), 20)
         val vm = viewModel()
         vm.markRead("rss", "a2")
         val state = vm.uiState.first { it.rounds?.size == 2 && it.unread == 3 }
