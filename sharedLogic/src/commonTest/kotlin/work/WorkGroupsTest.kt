@@ -18,7 +18,9 @@ private data class Row(
 
 private const val DAY = 86_400_000L
 
-private fun sub(gap: Long?, family: String? = "VIDEO", kind: SubscriptionKind = SubscriptionKind.CHANNEL) = Subscription("s", "c", "C", uploadGapMillis = gap, family = family, kind = kind)
+private fun sub(gap: Long?, family: String? = "VIDEO", kind: SubscriptionKind = SubscriptionKind.CHANNEL, id: String = "c") = Subscription("s", id, "C", uploadGapMillis = gap, family = family, kind = kind)
+
+private fun subs(n: Int, gap: Long?, family: String? = "VIDEO") = List(n) { i -> sub(gap, family, id = "c$i") }
 
 private fun group(
     rows: List<Row>,
@@ -112,13 +114,13 @@ class WorkGroupsTest {
     }
 
     @Test fun feedFlowIsMeasuredFromTheStoredUploadGaps() {
-        assertEquals(FeedFlow.LOW, feedFlow(listOf(sub(null), sub(30 * DAY, "COMIC"))))
-        assertEquals(FeedFlow.LOW, feedFlow(List(4) { sub(DAY) }))
-        assertEquals(FeedFlow.MEDIUM, feedFlow(List(10) { sub(DAY) }))
-        assertEquals(FeedFlow.HIGH, feedFlow(List(25) { sub(DAY) }))
+        assertEquals(FeedFlow.LOW, feedFlow(listOf(sub(null, id = "a"), sub(30 * DAY, "COMIC", id = "b"))))
+        assertEquals(FeedFlow.LOW, feedFlow(subs(4, DAY)))
+        assertEquals(FeedFlow.MEDIUM, feedFlow(subs(10, DAY)))
+        assertEquals(FeedFlow.HIGH, feedFlow(subs(25, DAY)))
         // why: rare gaps add little flow, so many of them still leave the feed calm
-        assertEquals(FeedFlow.LOW, feedFlow(List(30) { sub(20 * DAY, "COMIC") }))
-        assertEquals(FeedFlow.MEDIUM, feedFlow(List(8) { sub(DAY, "COMIC") }))
+        assertEquals(FeedFlow.LOW, feedFlow(subs(30, 20 * DAY, "COMIC")))
+        assertEquals(FeedFlow.MEDIUM, feedFlow(subs(8, DAY, "COMIC")))
     }
 
     @Test fun theWindowFollowsTheFlow() {

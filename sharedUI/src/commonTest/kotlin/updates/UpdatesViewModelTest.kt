@@ -79,27 +79,29 @@ class UpdatesViewModelTest {
     }
 
     @Test fun unreadEntriesOfOneWorkAreOneGroupAtTheirNewestRound() = runTest {
-        graph.updates.record(listOf(entry("a1", "x", 1.0, published = 1), entry("a2", "x", 2.0, published = 2), item("c")), 10)
-        graph.updates.record(listOf(entry("a3", "x", 3.0, published = 3)), 20)
+        val now = System.currentTimeMillis()
+        graph.updates.record(listOf(entry("a1", "x", 1.0, published = 1), entry("a2", "x", 2.0, published = 2), item("c")), now - 1_000)
+        graph.updates.record(listOf(entry("a3", "x", 3.0, published = 3)), now)
         val state = viewModel().uiState.first { it.rounds?.size == 2 }
         val rounds = state.rounds.orEmpty()
-        assertEquals(20L, rounds[0].atMillis)
+        assertEquals(now, rounds[0].atMillis)
         val group = assertIs<UpdateCardUi.Group>(rounds[0].cards.single())
         assertEquals(listOf("a3", "a2", "a1"), group.rows.map { it.entry.itemId })
         assertEquals("a1", group.firstUnseen.entry.itemId)
-        assertEquals(10L, rounds[1].atMillis)
+        assertEquals(now - 1_000, rounds[1].atMillis)
         assertEquals("c", assertIs<UpdateCardUi.Single>(rounds[1].cards.single()).row.entry.itemId)
     }
 
     @Test fun readEntriesStaySingleAndOpeningAGroupReadsEveryRow() = runTest {
-        graph.updates.record(listOf(entry("a1", "x", 1.0, published = 1), entry("a2", "x", 2.0, published = 2), item("c")), 10)
-        graph.updates.record(listOf(entry("a3", "x", 3.0, published = 3)), 20)
+        val now = System.currentTimeMillis()
+        graph.updates.record(listOf(entry("a1", "x", 1.0, published = 1), entry("a2", "x", 2.0, published = 2), item("c")), now - 1_000)
+        graph.updates.record(listOf(entry("a3", "x", 3.0, published = 3)), now)
         val vm = viewModel()
         vm.markRead("rss", "a2")
         val state = vm.uiState.first { it.rounds?.size == 2 && it.unread == 3 }
-        val older = state.rounds.orEmpty().first { it.atMillis == 10L }
+        val older = state.rounds.orEmpty().first { it.atMillis == now - 1_000 }
         assertEquals(setOf("c", "a2"), older.cards.filterIsInstance<UpdateCardUi.Single>().map { it.row.entry.itemId }.toSet())
-        val group = assertIs<UpdateCardUi.Group>(state.rounds.orEmpty().first { it.atMillis == 20L }.cards.single())
+        val group = assertIs<UpdateCardUi.Group>(state.rounds.orEmpty().first { it.atMillis == now }.cards.single())
         assertEquals(listOf("a3", "a1"), group.rows.map { it.entry.itemId })
         vm.markRead(group.rows)
         assertEquals(1, vm.uiState.first { it.unread == 1 }.unread)
