@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -39,6 +40,8 @@ public class WatchTogether internal constructor(
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lifecycle = Mutex()
+    private val stateLock = newLock()
+    private var closed = false
     private val current = MutableStateFlow<ActiveWatch?>(null)
     private val control = MutableStateFlow<SessionControl?>(null)
 
@@ -71,32 +74,44 @@ public class WatchTogether internal constructor(
 
     /** Ends any previous session and opens a new host. */
     public suspend fun host(): WatchHost = withContext(NonCancellable + ioDispatcher) {
-        check(scope.isActive) { "WatchTogether is closed" }
+        ensureOpen()
         lifecycle.withLock {
+            ensureOpen()
             endActive()
             val host = WatchHost(name, sockets, clock = clock, ioDispatcher = ioDispatcher)
             host.open()
             val session = ActiveWatch.Hosting(host)
-            own(session, host.closed)
-            control.value = HostControl(SessionHost(host, name, clock, scope), host.selfId, clock)
+            if (!own(session, host.closed)) {
+                host.shutdown()
+                check(false) { "WatchTogether is closed" }
+            }
+            stateLock.withLock {
+                if (!closed) control.value = HostControl(SessionHost(host, name, clock, scope), host.selfId, clock)
+            }
             host
         }
     }
 
     /** Ends any previous session and starts joining the invitation. */
     public suspend fun join(invite: WatchInvite, name: String): WatchGuest = withContext(NonCancellable + ioDispatcher) {
-        check(scope.isActive) { "WatchTogether is closed" }
+        ensureOpen()
         lifecycle.withLock {
+            ensureOpen()
             endActive()
             val guest = WatchGuest(sockets, ioDispatcher = ioDispatcher)
             guest.join(invite, name)
             val session = ActiveWatch.Guesting(guest)
-            own(session, guest.closed)
+            if (!own(session, guest.closed)) {
+                guest.shutdown()
+                check(false) { "WatchTogether is closed" }
+            }
             scope.launch {
                 val joined = guest.state.first { it is JoinState.Joined || it is JoinState.Ended } as? JoinState.Joined ?: return@launch
                 // why: the guest may have left, or another session started, while the join finished
                 lifecycle.withLock {
-                    if (current.value === session) control.value = GuestControl(SessionGuest(joined.link, clock, scope), joined.link.selfId)
+                    stateLock.withLock {
+                        if (!closed && current.value === session) control.value = GuestControl(SessionGuest(joined.link, clock, scope), joined.link.selfId)
+                    }
                 }
             }
             guest
@@ -110,14 +125,21 @@ public class WatchTogether internal constructor(
 
     /** Ends the expected session if it is still active. */
     public suspend fun end(expected: ActiveWatch) {
-        lifecycle.withLock { if (current.value === expected) endActive() }
+        lifecycle.withLock {
+            val active = stateLock.withLock { current.value === expected }
+            if (active) endActive()
+        }
     }
 
     /** Cancels this instance's scope permanently; [end] keeps it reusable for future sessions. */
     public override fun close() {
-        val session = current.value
-        current.value = null
-        control.value = null
+        val session = stateLock.withLock {
+            closed = true
+            val active = current.value
+            current.value = null
+            control.value = null
+            active
+        }
         when (session) {
             is ActiveWatch.Hosting -> session.host.shutdown()
             is ActiveWatch.Guesting -> session.guest.shutdown()
@@ -126,26 +148,46 @@ public class WatchTogether internal constructor(
         scope.cancel()
     }
 
+    private fun ensureOpen() {
+        check(scope.isActive && !stateLock.withLock { closed }) { "WatchTogether is closed" }
+    }
+
     private suspend fun endActive() {
-        when (val session = current.value) {
+        val session = stateLock.withLock { current.value }
+        when (session) {
             is ActiveWatch.Hosting -> session.host.end()
             is ActiveWatch.Guesting -> session.guest.leave()
             null -> return
         }
-        current.value = null
-        control.value = null
+        stateLock.withLock {
+            if (current.value === session) {
+                current.value = null
+                control.value = null
+            }
+        }
     }
 
-    private fun own(session: ActiveWatch, closed: CompletableDeferred<Unit>) {
-        current.value = session
+    private fun own(session: ActiveWatch, sessionClosed: CompletableDeferred<Unit>): Boolean {
+        val installed = stateLock.withLock {
+            if (closed) {
+                false
+            } else {
+                current.value = session
+                true
+            }
+        }
+        if (!installed) return false
         scope.launch {
-            closed.await()
+            sessionClosed.await()
             lifecycle.withLock {
-                if (current.value === session) {
-                    current.value = null
-                    control.value = null
+                stateLock.withLock {
+                    if (current.value === session) {
+                        current.value = null
+                        control.value = null
+                    }
                 }
             }
         }
+        return true
     }
 }
