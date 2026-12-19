@@ -4,10 +4,14 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,6 +46,33 @@ class WatchTogetherProbeTest {
             assertEquals(listOf("queued", "suggested"), probed.value)
         } finally {
             watch.end()
+        }
+    }
+
+    @Test
+    fun closeCancelsTheInternalScopeAndItsProbeCollector() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Unit>()
+        val probe = object : WatchProbe {
+            override suspend fun probe(item: ItemRow): LoadFailure? {
+                entered.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled.complete(Unit)
+                }
+            }
+        }
+        val watch = WatchTogether("Host", { 1_000L }, JsseSyncSockets(), probe = probe)
+        watch.host()
+        try {
+            val session = checkNotNull(watch.session.value)
+            session.command(Command.AddToQueue(WireItem("s", "queued", ContentType.VIDEO, "Queued", "https://example.org/q")))
+            withTimeout(5_000) { entered.await() }
+            watch.close()
+            withTimeout(5_000) { cancelled.await() }
+        } finally {
+            withContext(NonCancellable) { watch.end() }
         }
     }
 }

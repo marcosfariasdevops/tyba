@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -230,7 +231,7 @@ public class SyncService(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Runs after a batch of a peer's changes is applied, with the tables it touched; the library decides what that means for what it derives. */
     onApplied: suspend (Set<String>) -> Unit = {},
-) {
+) : AutoCloseable {
     public val store: SyncStore = SyncStore(db, clock)
     private val dao get() = db.sync()
 
@@ -308,7 +309,7 @@ public class SyncService(
         // why: read before anything is bound, so a cancellation of this read leaves nothing to undo
         val deviceName = name()
         lifecycle.withLock {
-            if (running?.isActive == true) return
+            if (!scope.isActive || running?.isActive == true) return
             store.start(me.id)
             val tls = sockets.tls(me)
             val s = runCatching { tls.syncServerSocket(port) }.getOrNull() ?: tls.syncServerSocket(0)
@@ -366,6 +367,12 @@ public class SyncService(
             _discovering.value = false
             records.allDisconnected()
         }
+    }
+
+    /** Cancels the service's scope and background writes permanently; [stop] keeps it reusable across restarts. */
+    public override fun close() {
+        scope.cancel()
+        records.close()
     }
 
     /** Waits up to [timeoutMillis] until every member has sent what it had, could not be reached or cannot exchange with this device; false on timeout. */

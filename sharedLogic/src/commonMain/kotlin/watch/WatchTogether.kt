@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +35,7 @@ public class WatchTogether internal constructor(
     private val sockets: SyncSockets,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val probe: WatchProbe? = null,
-) {
+) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lifecycle = Mutex()
     private val current = MutableStateFlow<ActiveWatch?>(null)
@@ -107,6 +108,11 @@ public class WatchTogether internal constructor(
     /** Ends the expected session if it is still active. */
     public suspend fun end(expected: ActiveWatch) {
         lifecycle.withLock { if (current.value === expected) endActive() }
+    }
+
+    /** Cancels this instance's scope permanently; [end] keeps it reusable for future sessions. */
+    public override fun close() {
+        scope.cancel()
     }
 
     private suspend fun endActive() {
