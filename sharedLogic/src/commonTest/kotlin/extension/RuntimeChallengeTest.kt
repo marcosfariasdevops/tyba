@@ -8,12 +8,17 @@ import kotlin.test.assertFalse
 
 class RuntimeChallengeTest {
     @Test
-    fun httpGetPreservesTypedChallengeThroughQuickJs() = runTest {
+    fun httpGetPreservesTypedChallengeThroughQuickJs() = runTest { assertChallenge("") }
+
+    @Test
+    fun successfulFinallyCallKeepsOriginalChallenge() = runTest { assertChallenge("store.get('cleanup');") }
+
+    private suspend fun assertChallenge(cleanup: String) {
         val url = "https://example.org/api/items?token=top-secret"
         val code = """
             globalThis.extension = {
               async search() {
-                await http.get("$url");
+                try { await http.get("$url"); } finally { $cleanup }
                 return { items: [] };
               },
             };

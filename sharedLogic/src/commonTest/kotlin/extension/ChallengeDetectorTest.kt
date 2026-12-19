@@ -88,6 +88,13 @@ class ChallengeDetectorTest {
     }
 
     @Test
+    fun publicCatalogWithOptionalLoginIsNotASignInWall() {
+        val html = """<title>Browse</title><nav><form action="/login"><input type="password"><button>Sign in</button></form></nav>
+            <main><h1>Browse</h1><article>Public chapter</article></main>"""
+        assertNull(ChallengeDetector.detect(extensionId, response(200, html)))
+    }
+
+    @Test
     fun benignContentIsNotAChallenge() {
         val benignHtml = "<html><head><title>Welcome</title></head><body>" +
             "<nav><a href=\"/login\">Sign in</a></nav><p>Verify your email to post a challenge to friends.</p></body></html>"
