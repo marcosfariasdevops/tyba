@@ -15,6 +15,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WatchTogetherProbeTest {
     @Test
@@ -74,5 +77,16 @@ class WatchTogetherProbeTest {
         } finally {
             withContext(NonCancellable) { watch.end() }
         }
+    }
+
+    @Test
+    fun closeEndsAnActiveHostSessionWithoutCallingEnd() = runBlocking {
+        val watch = WatchTogether("Host", { 1_000L }, JsseSyncSockets())
+        val host = watch.host()
+        val port = assertNotNull(host.port.value)
+        assertTrue(port > 0)
+        watch.close()
+        assertNull(watch.active.value)
+        assertNull(host.port.value)
     }
 }

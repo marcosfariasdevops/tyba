@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import kotlinx.coroutines.CompletableDeferred
@@ -18,8 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import okio.IOException
@@ -72,7 +71,7 @@ public class WatchGuest internal constructor(
     public constructor(sockets: SyncSockets) : this(sockets, timeouts = WatchTimeouts())
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
-    private val lock = Mutex()
+    private val lock = newLock()
     private val status = MutableStateFlow<JoinState>(JoinState.Ended(WatchEnd.LEFT))
     private val answer = CompletableDeferred<Boolean>()
     private var connection: WatchConnection? = null
@@ -95,6 +94,34 @@ public class WatchGuest internal constructor(
     /** Reports whether the code matches the one shown on the host. */
     public fun confirm(accepted: Boolean) {
         if (status.value is JoinState.Compare) answer.complete(accepted)
+    }
+
+    // why: close() is synchronous; drop the connection, cancel the join/session and settle the state as left
+    internal fun shutdown() {
+        var link: WatchConnection? = null
+        var job: Job? = null
+        val active = lock.withLock {
+            if (!leaving && !closed.isCompleted) {
+                leaving = true
+                link = connection
+                job = worker
+                true
+            } else {
+                false
+            }
+        }
+        if (active) {
+            link?.close()
+            job?.cancel()
+            lock.withLock {
+                connection = null
+                if (!closed.isCompleted) {
+                    status.value = JoinState.Ended(WatchEnd.LEFT)
+                    closed.complete(Unit)
+                }
+            }
+        }
+        scope.cancel()
     }
 
     /** Leaves an admitted session or cancels the join attempt. */

@@ -198,7 +198,7 @@ private fun person(a: Element): String {
  * Reads a FictionBook 2 file (docs/reader.md): each top-level section of the main body is a chapter and the notes body the last one, notes
  * link to it; the declared encoding decodes the text. Throws [BookRejected] when it is not FB2.
  */
-public fun readFb2(bytes: ByteArray): Fb2Book = read(bytes)
+public fun readFb2(bytes: ByteArray): Fb2Book = readFb2Protected { read(bytes) }
 
 private fun read(bytes: ByteArray): Fb2Book {
     val utf16 = bytes.size >= 2 && ((bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) || (bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()))
