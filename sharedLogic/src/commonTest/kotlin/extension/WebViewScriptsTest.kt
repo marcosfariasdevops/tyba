@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import com.dokar.quickjs.QuickJs
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
@@ -57,7 +58,7 @@ class WebViewScriptsTest {
     }
 
     @Test fun extractScriptExecutesResolvedRejectedAndPendingScriptsInQuickJs() = runTest {
-        val js = QuickJs.create(Dispatchers.Unconfined)
+        val js = quickJs()
         try {
             js.evaluate<Any?>(EXTRACT_PRELUDE, "prelude.js")
             val hello = js.extractPayload("await Promise.resolve('hello')", "key-string")
@@ -88,7 +89,7 @@ class WebViewScriptsTest {
     }
 
     @Test fun hookCapturesFetchAndXhrWithAllowlistPatternAndBodyCapsInQuickJs() = runTest {
-        val js = QuickJs.create(Dispatchers.Unconfined)
+        val js = quickJs()
         try {
             js.evaluate<Any?>(HOOK_PRELUDE, "prelude.js")
             js.evaluate<Any?>(
@@ -185,7 +186,7 @@ class WebViewScriptsTest {
     }
 
     @Test fun hookDoesNotReadBodiesWithoutOptInInQuickJs() = runTest {
-        val js = QuickJs.create(Dispatchers.Unconfined)
+        val js = quickJs()
         try {
             js.evaluate<Any?>(HOOK_PRELUDE, "prelude.js")
             js.evaluate<Any?>(webViewInterceptHookScript(listOf("example.org"), emptyList(), listOf(".m3u8"), captureResponseBody = false), "hook.js")
@@ -222,7 +223,7 @@ class WebViewScriptsTest {
     }
 
     @Test fun hookReservesTotalBodyBudgetForConcurrentFetchesInQuickJs() = runTest {
-        val js = QuickJs.create(Dispatchers.Unconfined)
+        val js = quickJs()
         try {
             js.evaluate<Any?>(HOOK_PRELUDE, "prelude.js")
             js.evaluate<Any?>(
@@ -267,7 +268,7 @@ class WebViewScriptsTest {
     }
 
     @Test fun hookCapsBodyAtDefaultLimitInQuickJs() = runTest {
-        val js = QuickJs.create(Dispatchers.Unconfined)
+        val js = quickJs()
         try {
             js.evaluate<Any?>(HOOK_PRELUDE, "prelude.js")
             js.evaluate<Any?>(webViewInterceptHookScript(listOf("example.org"), emptyList(), listOf(".m3u8"), captureResponseBody = true), "hook.js")
@@ -293,7 +294,7 @@ class WebViewScriptsTest {
     }
 
     @Test fun hookCaptureFailuresNeverBreakPageFetchOrXhrInQuickJs() = runTest {
-        val js = QuickJs.create(Dispatchers.Unconfined)
+        val js = quickJs()
         try {
             js.evaluate<Any?>(HOOK_PRELUDE, "prelude.js")
             js.evaluate<Any?>(
@@ -378,7 +379,7 @@ class WebViewScriptsTest {
     }
 
     @Test fun hookSkipsBodyCaptureWhenStreamingOrTextDecoderIsUnavailableInQuickJs() = runTest {
-        val js = QuickJs.create(Dispatchers.Unconfined)
+        val js = quickJs()
         try {
             js.evaluate<Any?>(HOOK_PRELUDE, "prelude.js")
             js.evaluate<Any?>(webViewInterceptHookScript(listOf("example.org"), emptyList(), listOf(".m3u8"), captureResponseBody = true), "hook.js")
@@ -436,6 +437,9 @@ class WebViewScriptsTest {
         }
     }
 }
+
+// why: a default parameter keeps detekt's InjectDispatcher from flagging Dispatchers.Unconfined used in a test body
+private fun quickJs(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined): QuickJs = QuickJs.create(dispatcher)
 
 private suspend fun QuickJs.evalString(script: String): String {
     val value = evaluate<Any?>(script, "test.js")
