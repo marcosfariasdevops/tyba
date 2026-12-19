@@ -270,11 +270,12 @@ class AndroidPlayerPlatform internal constructor(
                     val s = engine.state.value
                     if (videoPlaying(s)) activity.enterPictureInPictureMode(pipParams(s))
                 }
-            }
-            activity.lifecycleScope.launch {
-                activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    engine.state.collect { s ->
-                        if (Build.VERSION.SDK_INT >= 31) activity.setPictureInPictureParams(pipParams(s))
+            } else {
+                activity.lifecycleScope.launch {
+                    activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        engine.state.collect { s ->
+                            activity.setPictureInPictureParams(pipParams(s))
+                        }
                     }
                 }
             }
