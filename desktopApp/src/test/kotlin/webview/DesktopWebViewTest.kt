@@ -67,7 +67,7 @@ class DesktopWebViewTest {
         assertEquals("Boolean(document.querySelector(\"#player\"))", selectorPollScript("#player"))
         assertTrue("navigator.userAgent" in extractPageScript("document.title"))
         assertTrue("document.title" in extractPageScript("document.title"))
-        assertTrue("typeof result.then" in extractPageScript("Promise.resolve(1)"))
+        assertTrue("async () =>" in extractPageScript("Promise.resolve(1)"))
         assertTrue("navigator.userAgent" in extractPageScript(null))
         assertTrue("__tybaTakeIntercepted" in extractPageScript(null))
         assertTrue("document.cookie" in extractPageScript(null))
@@ -89,6 +89,16 @@ class DesktopWebViewTest {
         )
         assertEquals(emptyList(), parseCookieHeaderPairs(null, "example.org"))
         assertEquals(emptyList(), parseCookieHeaderPairs("a=1", ""))
+    }
+
+    @Test fun wkWebViewAvailabilityRequiresMacOS14OrLater() {
+        assertFalse(WkWebViewDriver.isMacOS14OrLater("22.6.0"))
+        assertFalse(WkWebViewDriver.isMacOS14OrLater("21.6"))
+        assertFalse(WkWebViewDriver.isMacOS14OrLater(""))
+        assertFalse(WkWebViewDriver.isMacOS14OrLater("Darwin"))
+        assertTrue(WkWebViewDriver.isMacOS14OrLater("23.0.0"))
+        assertTrue(WkWebViewDriver.isMacOS14OrLater("23.4"))
+        assertTrue(WkWebViewDriver.isMacOS14OrLater("24.0.0"))
     }
 
     @Test fun executeHelperCommandHandlesSuccessAndBadJsonOrUnsupportedOs() {

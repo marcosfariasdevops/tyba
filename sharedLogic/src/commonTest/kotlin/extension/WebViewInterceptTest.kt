@@ -112,12 +112,46 @@ class WebViewInterceptTest {
                 "Bad\nName" to "x",
                 "Bad:Name" to "x",
                 "X-CRLF" to "a\r\nb",
+                "X-C0" to "a\u0001b",
+                "X-Tab" to "a\tb",
                 "X-Huge" to huge,
                 " " to "x",
             ),
         )
-        assertEquals(mapOf("X-Test" to "1"), sanitized)
+        assertEquals(mapOf("X-Test" to "1", "X-Tab" to "a\tb"), sanitized)
+        for (code in 0..0x1f) {
+            if (code == 0x09) continue
+            val dropped = sanitizeWebViewRequestHeaders(mapOf("X-Test" to "a" + code.toChar() + "b"))
+            assertTrue(dropped.isEmpty(), "control character $code must be rejected")
+        }
         val many = (0 until 100).associate { "X-Header-$it" to "$it" }
         assertEquals(64, sanitizeWebViewRequestHeaders(many).size)
+    }
+
+    @Test fun captureSiteStopsAt500EntriesAndBoundsUrlsAndHeaders() {
+        val intercepted = mutableListOf<InterceptedRequest>()
+        repeat(MAX_WEBVIEW_INTERCEPTED + 25) { i ->
+            appendInterceptedRequest(intercepted, policy, listOf(".m3u8"), "https://cdn.example.org/v$i.m3u8", "get") {
+                mapOf("X-Test" to "$i", "X-C0" to "bad\u0001value")
+            }
+        }
+        assertEquals(MAX_WEBVIEW_INTERCEPTED, intercepted.size)
+        assertEquals("GET", intercepted.first().method)
+        assertEquals(mapOf("X-Test" to "0"), intercepted.first().headers)
+        assertEquals("https://cdn.example.org/v${MAX_WEBVIEW_INTERCEPTED - 1}.m3u8", intercepted.last().url)
+
+        val boundedHeaders = mutableListOf<InterceptedRequest>()
+        val hugeHeaders = (0 until 80).associate { "X-H$it" to "v$it" } + ("X-Long" to "x".repeat(5_000))
+        appendInterceptedRequest(boundedHeaders, policy, listOf(".m3u8"), "https://cdn.example.org/first.m3u8", "post") { hugeHeaders }
+        assertEquals(1, boundedHeaders.size)
+        assertEquals("POST", boundedHeaders.single().method)
+        assertEquals(64, boundedHeaders.single().headers.size)
+        assertFalse("X-Long" in boundedHeaders.single().headers)
+
+        val tooLong = mutableListOf<InterceptedRequest>()
+        appendInterceptedRequest(tooLong, policy, listOf(".m3u8"), "https://cdn.example.org/" + "a".repeat(9_000), "GET") {
+            mapOf("X-Test" to "1")
+        }
+        assertTrue(tooLong.isEmpty())
     }
 }

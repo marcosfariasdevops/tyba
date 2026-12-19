@@ -2,11 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.webview
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPTED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPT_BODY_CHARS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPT_BODY_TOTAL_CHARS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPagePayload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.appendInterceptedRequest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -56,7 +58,7 @@ class AndroidWebViewHelpersTest {
         val script = pageExtractScript("await Promise.resolve('ok')", "android-state")
         assertTrue("android-state" in script)
         assertTrue("await Promise.resolve('ok')" in script)
-        assertTrue("typeof result.then" in script)
+        assertTrue("async () =>" in script)
         assertTrue("delete globalThis" in script)
         assertTrue(WEBVIEW_SCRIPT_PENDING in script)
         assertTrue("document.documentElement" in script)
@@ -96,5 +98,29 @@ class AndroidWebViewHelpersTest {
         )
         assertEquals(WebViewPagePayload(), parsePagePayload("""{}"""))
         assertNull(parsePagePayload("{not json"))
+    }
+
+    @Test fun nativeCaptureStopsAt500EntriesAndSanitizesHeaders() {
+        val policy = WebViewPolicy("ext", listOf("example.org"))
+        val intercepted = mutableListOf<InterceptedRequest>()
+        val headers = (0 until 80).associate { "X-H$it" to "v$it" } + ("X-Long" to "x".repeat(5_000))
+        appendInterceptedRequest(intercepted, policy, listOf(".m3u8"), "https://cdn.example.org/first.m3u8", "post") { headers }
+        repeat(600) { i ->
+            appendInterceptedRequest(intercepted, policy, listOf(".m3u8"), "https://cdn.example.org/v$i.m3u8", "GET") {
+                mapOf("X-Test" to "$i")
+            }
+        }
+        assertEquals(MAX_WEBVIEW_INTERCEPTED, intercepted.size)
+        val first = intercepted.first()
+        assertEquals("POST", first.method)
+        assertEquals(64, first.headers.size)
+        assertFalse("X-Long" in first.headers)
+        assertEquals("https://cdn.example.org/v498.m3u8", intercepted.last().url)
+
+        val longOnly = mutableListOf<InterceptedRequest>()
+        appendInterceptedRequest(longOnly, policy, listOf(".m3u8"), "https://cdn.example.org/" + "a".repeat(9_000), "GET") {
+            mapOf("X-Test" to "1")
+        }
+        assertTrue(longOnly.isEmpty())
     }
 }

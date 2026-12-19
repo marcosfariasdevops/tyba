@@ -6,6 +6,7 @@ import com.sun.jna.Native
 import com.sun.jna.Pointer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPTED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -163,11 +164,15 @@ class WebKitGtkDriverTest {
     @Test fun interactiveControlsDriveBackReloadClearDoneAndBlockedFeedback() {
         for (isGtk4 in listOf(true, false)) {
             val fake = ScriptedGtk(isGtk4)
+            var reloadsBeforeClearFinished = -1
             fake.onRun = {
                 assertEquals(1, fake.decide("https://evil.org/phish"))
                 fake.click("Back")
                 fake.click("Reload")
                 fake.click("Clear cookies")
+                reloadsBeforeClearFinished = fake.reloadCalls
+                fake.finishClear()
+                assertEquals(2, fake.reloadCalls)
                 fake.click("Done")
             }
             val res = WebKitGtkDriver.run(command(mode = "interactive"), fake.libs)
@@ -178,9 +183,30 @@ class WebKitGtkDriverTest {
             assertEquals(listOf("Back", "Reload", "Clear cookies", "Done"), fake.buttonLabels)
             assertEquals(1, fake.goBackCalls)
             assertEquals(2, fake.reloadCalls)
-            assertTrue(fake.clearedCookies)
+            assertEquals(1, reloadsBeforeClearFinished)
+            assertEquals(listOf(if (isGtk4) 4095 else 16383), fake.clearTypes)
             assertTrue(fake.labelTexts.any { "Blocked" in it && "evil.org" in it }, fake.labelTexts.toString())
         }
+    }
+
+    @Test fun nativeCaptureStopsAt500EntriesAndBoundsCapturedHeaders() {
+        val fake = ScriptedGtk(isGtk4 = true)
+        val hugeHeaders = (0 until 80).associate { "X-H$it" to "v$it" } + ("X-Long" to "x".repeat(5_000))
+        fake.onRun = {
+            fake.resource("https://cdn.example.org/first.m3u8", "post", hugeHeaders)
+            repeat(600) { i -> fake.resource("https://cdn.example.org/v$i.m3u8", "GET", mapOf("X-Test" to "$i")) }
+            fake.loadChanged(LOAD_FINISHED)
+        }
+        val res = WebKitGtkDriver.run(command(), fake.libs)
+        assertTrue(res.ok, res.error)
+        assertEquals(MAX_WEBVIEW_INTERCEPTED, res.intercepted.size)
+        val first = res.intercepted.first()
+        assertEquals("https://cdn.example.org/first.m3u8", first.url)
+        assertEquals("POST", first.method)
+        assertEquals(64, first.headers.size)
+        assertFalse("X-Long" in first.headers)
+        assertEquals("https://cdn.example.org/v498.m3u8", res.intercepted.last().url)
+        assertEquals(MAX_WEBVIEW_INTERCEPTED, fake.requestHeaderReads)
     }
 
     @Test fun missingProxySupportOrSoupOrResultFailsClosed() {
@@ -230,7 +256,9 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
     var loadedHeaders: Map<String, String> = emptyMap()
     var goBackCalls = 0
     var reloadCalls = 0
-    var clearedCookies = false
+    var requestHeaderReads = 0
+    val clearTypes = mutableListOf<Int>()
+    private val clearCallbacks = mutableListOf<WebKitGtkDriver.AsyncReadyCallback?>()
     val seeded = mutableListOf<String>()
     val injectedScripts = mutableListOf<String>()
     val buttonLabels = mutableListOf<String>()
@@ -269,6 +297,11 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
     fun loadChanged(event: Int) = signal<WebKitGtkDriver.LoadChangedCallback>("load-changed").invoke(null, event)
 
     fun fireTimeout(index: Int): Int = timeouts[index].invoke(null)
+
+    fun finishClear() {
+        val callback = clearCallbacks.removeFirstOrNull() ?: return
+        callback.invoke(null, null, null)
+    }
 
     fun click(label: String) {
         val button = buttons.getValue(label)
@@ -372,8 +405,9 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
         override fun webkit_network_session_set_proxy_settings(session: Pointer, mode: Int, settings: Pointer) = Unit
         override fun webkit_network_session_get_cookie_manager(session: Pointer): Pointer = ptr()
         override fun webkit_network_session_get_website_data_manager(session: Pointer): Pointer = ptr()
-        override fun webkit_website_data_manager_clear(manager: Pointer, types: Int, timespan: Long, cancellable: Pointer?, callback: Pointer?, userData: Pointer?) {
-            clearedCookies = true
+        override fun webkit_website_data_manager_clear(manager: Pointer, types: Int, timespan: Long, cancellable: Pointer?, callback: WebKitGtkDriver.AsyncReadyCallback?, userData: Pointer?) {
+            clearTypes += types
+            clearCallbacks += callback
         }
         override fun webkit_web_view_new_with_network_session(session: Pointer): Pointer = ptr()
         override fun webkit_web_context_new(): Pointer = ptr()
@@ -393,6 +427,7 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
         override fun webkit_uri_request_get_http_method(request: Pointer?): String? = methods[request]
         override fun webkit_uri_request_get_http_headers(request: Pointer?): Pointer? {
             val source = request ?: return null
+            requestHeaderReads++
             val headers = requestHeaders.getOrPut(source) { mutableMapOf() }
             return headerPointers.entries.firstOrNull { it.value === headers }?.key ?: ptr().also { headerPointers[it] = headers }
         }
