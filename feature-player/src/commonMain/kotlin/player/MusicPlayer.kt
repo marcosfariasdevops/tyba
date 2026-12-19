@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.music_about
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.music_close_queue
@@ -132,6 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenPlay
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
@@ -169,7 +171,8 @@ fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, queue: PlayerQ
 
 @Composable
 private fun BoxScope.Backdrop(n: NowPlaying) {
-    AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize().blur(60.dp).mediaCorrection(), contentScale = ContentScale.Crop)
+    val context = LocalPlatformContext.current
+    AsyncImage(rememberBranded(n.item).thumbnail?.let { sourceImageModel(context, it, n.item.source) }, null, Modifier.matchParentSize().blur(60.dp).mediaCorrection(), contentScale = ContentScale.Crop)
     Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.75f)))))
 }
 
@@ -193,7 +196,8 @@ private fun TopBar(n: NowPlaying, controller: PlayerController, onCollapse: () -
 @Composable
 private fun Cover(n: NowPlaying, modifier: Modifier) {
     Surface(modifier.aspectRatio(1f), shape = MaterialTheme.shapes.large, color = ArtPlaceholder, shadowElevation = 12.dp) {
-        AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+        val context = LocalPlatformContext.current
+        AsyncImage(rememberBranded(n.item).thumbnail?.let { sourceImageModel(context, it, n.item.source) }, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
     }
 }
 
@@ -222,7 +226,7 @@ private fun TrackTitle(n: NowPlaying, large: Boolean) {
 @Composable
 private fun Progress(es: EngineState, n: NowPlaying, controller: PlayerController, timesBeside: Boolean) {
     val dim = LocalContentColor.current.copy(alpha = 0.7f)
-    val bar: @Composable (Modifier) -> Unit = { m -> SeekBar(es.positionMillis, es.durationMillis, es.bufferedMillis, emptyList(), n.segments, controller::seekTo, m, compact = true) }
+    val bar: @Composable (Modifier) -> Unit = { m -> SeekBar(es.positionMillis, es.durationMillis, es.bufferedMillis, emptyList(), n.segments, controller::seekTo, m, compact = true, source = n.item.source) }
     if (timesBeside) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(formatTime(es.positionMillis), style = MaterialTheme.typography.labelMedium, color = dim)
@@ -307,10 +311,11 @@ private fun rememberQueued(queue: PlayerQueue): List<Queued> = remember(queue.en
 
 @Composable
 private fun TrackRow(item: PlayItem, number: Int?, onClick: () -> Unit) {
+    val context = LocalPlatformContext.current
     val dim = LocalContentColor.current.copy(alpha = 0.65f)
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Spacing.md, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (number != null) Text("$number", Modifier.width(24.dp), style = MaterialTheme.typography.labelLarge, color = dim)
-        AsyncImage(item.thumbnail, null, Modifier.size(48.dp).clip(MaterialTheme.shapes.extraSmall).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
+        AsyncImage(item.thumbnail?.let { sourceImageModel(context, it, item.source) }, null, Modifier.size(48.dp).clip(MaterialTheme.shapes.extraSmall).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
         Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
             Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.creatorName.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -419,6 +424,7 @@ private fun BoxScope.QueueSheet(open: Boolean, setOpen: (Boolean) -> Unit, full:
 @Composable
 private fun NextUpBar(queue: PlayerQueue, onOpen: () -> Unit) {
     val queued = rememberQueued(queue)
+    val context = LocalPlatformContext.current
     Row(
         Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(PlayerRes.string.music_open_queue), onClick = onOpen).padding(horizontal = Spacing.md, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -427,7 +433,7 @@ private fun NextUpBar(queue: PlayerQueue, onOpen: () -> Unit) {
         if (next == null) {
             Text(stringResource(CoreRes.string.queue_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else {
-            AsyncImage(next.thumbnail, null, Modifier.size(40.dp).clip(MaterialTheme.shapes.extraSmall).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
+            AsyncImage(next.thumbnail?.let { sourceImageModel(context, it, next.source) }, null, Modifier.size(40.dp).clip(MaterialTheme.shapes.extraSmall).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                 Text(stringResource(PlayerRes.string.music_next).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 Text(listOfNotNull(next.title, next.creatorName).joinToString(" · "), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -446,6 +452,7 @@ private fun Card(modifier: Modifier, content: @Composable ColumnScope.() -> Unit
 @Composable
 private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c: ControlState, queue: PlayerQueue, onCollapse: () -> Unit, roomy: Boolean) {
     val (related) = relatedOf(n)
+    val context = LocalPlatformContext.current
     Column(Modifier.fillMaxSize()) {
         TopBar(n, player.controller, onCollapse)
         Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
@@ -477,7 +484,7 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
                         LazyRow(Modifier.padding(bottom = Spacing.md), rowState, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                             items(related, key = { it.itemId }) { r ->
                                 Column(Modifier.width(112.dp).clickable { player.open(r) }) {
-                                    AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(MaterialTheme.shapes.medium).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
+                                    AsyncImage(r.thumbnail?.let { sourceImageModel(context, it, r.source) }, null, Modifier.size(112.dp).clip(MaterialTheme.shapes.medium).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
                                     Text(r.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
@@ -498,10 +505,11 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
 
 @Composable
 private fun Dock(n: NowPlaying, es: EngineState, c: ControlState, controller: PlayerController, roomy: Boolean) {
+    val context = LocalPlatformContext.current
     Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.small).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
+                AsyncImage(rememberBranded(n.item).thumbnail?.let { sourceImageModel(context, it, n.item.source) }, null, Modifier.size(56.dp).clip(MaterialTheme.shapes.small).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
                 Column(Modifier.padding(horizontal = Spacing.md)) { TrackTitle(n, large = false) }
             }
             Column(Modifier.weight(1.3f)) {

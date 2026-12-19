@@ -133,6 +133,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
@@ -240,6 +241,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
@@ -1203,7 +1205,7 @@ fun VideoDetails(
             ListItem(
                 headlineContent = { Text(targets.map { it.creator }.channelLabel().ifEmpty { name }, style = MaterialTheme.typography.titleSmall) },
                 supportingContent = if (!hasFacts) null else ({ DetailsFacts(d.views, d.item.publishedAtMillis, d.category, LocalTextStyle.current, LocalContentColor.current) }),
-                leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar) },
+                leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar, source = n.item.source) },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (targets.size > 1) {
@@ -1321,7 +1323,8 @@ private fun shortError(s: String) = s.lineSequence().first().trim().take(160)
 @Composable
 private fun AudioOnlyCover(n: NowPlaying, modifier: Modifier) {
     Box(modifier) {
-        AsyncImage(rememberBranded(n.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Fit, alpha = 0.6f)
+        val cover = rememberBranded(n.item).thumbnail?.let { sourceImageModel(LocalPlatformContext.current, it, n.item.source) }
+        AsyncImage(cover, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Fit, alpha = 0.6f)
         AudioOnlyBadge(Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
     }
 }

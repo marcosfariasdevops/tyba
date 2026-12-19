@@ -208,7 +208,7 @@ private fun MusicArtistCard(artist: MusicArtist, onClick: () -> Unit) {
             .semantics(mergeDescendants = true) { contentDescription = name }.testTag("music-artist/${artist.creatorId}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(ARTIST_AVATAR).sfwBlur(blurred)) { Avatar(name, artist.avatar, ARTIST_AVATAR) }
+        Box(Modifier.size(ARTIST_AVATAR).sfwBlur(blurred)) { Avatar(name, artist.avatar, ARTIST_AVATAR, source = artist.source) }
         Text(
             name,
             Modifier.padding(top = Spacing.xs).sfwBlur(blurred),

@@ -311,8 +311,14 @@ internal class RoomSeriesRepository(
 
     override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String): Item? = previousEntry(source, ref, currentId, chapterVisit(source, ref.seriesId))
 
-    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = (if (forDownload) null else streams.localPages(source, itemId)) ?: sourceCalls.cachedOrFetch(CacheEntry.pages(source, itemId)) {
-        sourceCalls.callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
+    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages {
+        if (!forDownload) streams.localPages(source, itemId)?.let { return it }
+        val pages = sourceCalls.cachedOrFetch(CacheEntry.pages(source, itemId)) {
+            sourceCalls.callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
+        }
+        // why: merge after the cache so clearing the session never resurrects cookies or a User-Agent from long-lived cached pages
+        val headers = sourceCalls.webViewHeaders(source, pages.headers, pages.images.map { it.url })
+        return if (headers == pages.headers) pages else pages.copy(headers = headers)
     }
 
     override fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = db.customVolumes().observe(source, seriesId)

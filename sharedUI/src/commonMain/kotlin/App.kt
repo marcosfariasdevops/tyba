@@ -81,6 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
@@ -280,6 +281,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val startup = koinInject<AppStartup>()
     val network = koinInject<NetworkPolicy>()
     val appNetwork = koinInject<AppNetwork>()
+    val extensions = koinInject<ExtensionRepository>()
     val lockSecrets = koinInject<LockSecrets>()
     val clock = koinInject<() -> Long>(Clock)
     val cacheDir = koinInject<Path>(CacheDir)
@@ -293,7 +295,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val manifests by shell.manifests.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach) {
         AppLanguage(language, manifests) {
-            DataSaverImageLoader(network, cacheDir, background, player.downloads, appNetwork)
+            DataSaverImageLoader(network, cacheDir, background, player.downloads, appNetwork, extensions)
             val shellState by shell.uiState.collectAsStateWithLifecycle()
             val look = shellState.look
             val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(io))

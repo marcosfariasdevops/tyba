@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.explicitRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
@@ -180,7 +181,9 @@ class MpvEngine internal constructor(
         applyVideoScale()
         applySubtitleAppearance()
         set("sub-delay", (subtitleDelayMillis / 1000.0).toString())
-        val (ua, others) = headerArgs(source.headers)
+        // why: mpv forwards static http-header-fields across redirects/segments; only explicit extension headers are safe to hand it
+        val mpvHeaders = explicitRequestHeaders(source.headers)
+        val (ua, others) = headerArgs(mpvHeaders)
         set("http-proxy", source.relay?.url ?: proxy().orEmpty())
         set("user-agent", ua ?: "")
         cmd("change-list http-header-fields clr \"\"")
@@ -206,7 +209,7 @@ class MpvEngine internal constructor(
         }
         val generation = loadGeneration
         scope.launch(io) {
-            val master = runCatching { fetch(source.url, source.headers, source.relay) }.getOrNull()
+            val master = runCatching { fetch(source.url, mpvHeaders, source.relay) }.getOrNull()
             synchronized(stateLock) {
                 if (generation != loadGeneration) return@launch
                 if (!source.audioOnly) variants = master?.let(::hlsVariantsOf).orEmpty()
@@ -222,7 +225,7 @@ class MpvEngine internal constructor(
                 port.load(open)
             }
             if (rewindable(source)) {
-                val w = runCatching { hlsWindowOf(source.url) { if (it == source.url) master else fetch(it, source.headers, source.relay) } }.getOrNull()
+                val w = runCatching { hlsWindowOf(source.url) { if (it == source.url) master else fetch(it, mpvHeaders, source.relay) } }.getOrNull()
                 trace("live window ${w?.let { "${it.segments} x ${it.segmentMillis}ms" } ?: "unknown"}")
                 if (this@MpvEngine.source === source) window = w
             }

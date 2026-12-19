@@ -22,7 +22,12 @@ public class RelayProxy(public val deviceId: String, public val deviceName: Stri
     public fun httpClient(block: HttpClientConfig<*>.() -> Unit = {}): HttpClient = clients.httpClient(block)
 
     /** A Ktor client through this proxy without a request timeout, for downloads. */
-    public val http: HttpClient by lazy { httpClient() }
+    public val http: HttpClient by lazy {
+        httpClient {
+            followRedirects = false
+            expectSuccess = false
+        }
+    }
 
     internal fun close() = loopback.close()
 }

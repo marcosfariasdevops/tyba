@@ -303,7 +303,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
                                 p.syncedAtMillis,
                                 p.remoteCreatorId?.let { cid -> p.remoteSource?.let { ChannelRoute(it, cid, p.remoteCreatorName, p.remoteCreatorAvatar) } },
                             )
-                            PlaylistHeader(playlistLabel(p), summary.previews.map { it.thumbnail }, lines, layout.inset, width, playlistIcon(p.builtin), chips = { OriginChips(origin, state.sources) }) {
+                            PlaylistHeader(playlistLabel(p), summary.previews.map { it.thumbnail }, lines, layout.inset, width, playlistIcon(p.builtin), sources = summary.previews.map { it.source }, chips = { OriginChips(origin, state.sources) }) {
                                 val any = !current.isNullOrEmpty()
                                 HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, any)
                                 HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, any)
@@ -702,4 +702,5 @@ private fun PlaylistMosaic(s: PlaylistSummary) = Mosaic(
     s.previews.map { it.thumbnail },
     playlistIcon(s.playlist.builtin),
     Modifier.fillMaxSize(),
+    s.previews.map { it.source },
 )
