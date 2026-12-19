@@ -21,8 +21,6 @@ dependencies {
     implementation(libs.mpv.kmp.core)
     implementation(libs.mpv.kmp.compose)
     implementation(libs.jna)
-    // why: Main wraps App in KoinContext from koin-compose so the entry point owns the context instead of the global default
-    implementation(libs.koin.compose)
     // why: DesktopPlayerPlatform collects its state with collectAsStateWithLifecycle
     implementation(libs.lifecycle.runtime.compose)
     // why: the playlist fetch and the player bridge take AppNetwork's OkHttpClient, which sharedLogic keeps off its API (#714)

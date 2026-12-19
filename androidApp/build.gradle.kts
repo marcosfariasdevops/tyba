@@ -135,8 +135,6 @@ dependencies {
     baselineProfile(projects.baselineprofile)
     implementation(projects.sharedUI)
     implementation(libs.koin.android)
-    // why: MainActivity wraps App in KoinContext from koin-compose so the entry point owns the context instead of the global default
-    implementation(libs.koin.compose)
     implementation(libs.androidx.activity.compose)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.dash)

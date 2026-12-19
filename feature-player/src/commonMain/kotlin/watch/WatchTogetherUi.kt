@@ -167,13 +167,7 @@ fun watchJoinMessage(state: JoinState, host: String): WatchMessage? = when (stat
 fun WatchNotices(ui: WatchTogetherViewModel, notices: Notices) {
     LaunchedEffect(ui, notices) {
         ui.messages.collect { message ->
-            notices.show(
-                when (message.arguments.size) {
-                    0 -> getString(message.resource)
-                    1 -> getString(message.resource, message.arguments[0])
-                    else -> getString(message.resource, message.arguments[0], message.arguments[1])
-                },
-            )
+            notices.show(getString(message.resource, *message.arguments.toTypedArray()))
         }
     }
 }

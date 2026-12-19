@@ -82,7 +82,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okio.Path
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.decodeToSvgPainter
-import org.koin.compose.KoinContext
 import org.koin.core.context.startKoin
 import java.awt.SystemTray
 import java.io.File
@@ -306,9 +305,7 @@ fun main() {
             PipGeometry(pip, state, platform)
             val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                KoinContext {
-                    App(desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests, watchQuit = watchQuit, confirmWatchQuit = confirmWatchQuit), lock = lock)
-                }
+                App(desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests, watchQuit = watchQuit, confirmWatchQuit = confirmWatchQuit), lock = lock)
                 if (controls != null) ResizeEdges(state)
             }
         }
