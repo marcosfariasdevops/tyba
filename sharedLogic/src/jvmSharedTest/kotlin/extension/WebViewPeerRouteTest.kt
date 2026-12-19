@@ -19,8 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
@@ -85,7 +83,6 @@ private fun graph(
 ): TestGraph = TestGraph(
     db = testDatabase(),
     extensionHttp = HttpFetcher { HttpResponse(it.url, 500, emptyMap(), "") },
-    scope = CoroutineScope(Dispatchers.Unconfined),
     clock = { 1_000_000L },
     pacers = Pacers { 0L },
     relayPeers = peers,
