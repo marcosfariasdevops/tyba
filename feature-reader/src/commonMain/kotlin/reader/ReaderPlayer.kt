@@ -167,7 +167,7 @@ private fun TuckedHandle(player: PlayerUi, cover: String?, source: String?, tuck
 
 /** The cover inside a ring that fills with the position; only this reads the position, which ticks several times a second. */
 @Composable
-private fun CoverRing(player: PlayerUi, cover: String?, source: String? = null, size: Dp, modifier: Modifier = Modifier) {
+private fun CoverRing(player: PlayerUi, cover: String?, source: String?, size: Dp, modifier: Modifier = Modifier) {
     val st by player.platform.engine.state.collectAsStateWithLifecycle()
     val duration = st.durationMillis ?: 0L
     val progress = if (duration > 0) (st.positionMillis.toFloat() / duration).coerceIn(0f, 1f) else 0f
