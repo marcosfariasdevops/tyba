@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_notes_export_
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAnnotationExportEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.annotationExportJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.annotationExportMarkdown
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
@@ -51,6 +52,9 @@ import kotlinx.coroutines.launch
 import okio.IOException
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+
+// why: Android and the JVM throw a platform-specific exception for a denied write, which common code cannot name
+internal expect fun isSecurityFailure(error: Throwable): Boolean
 
 enum class BookNotesFormat(val label: String, val extension: String) {
     MARKDOWN("Markdown", "md"),
@@ -67,17 +71,17 @@ fun rememberBookNotesSaver(): (BookNotesFormat, List<BookAnnotationExportEntry>)
         pending = null
         if (file != null && export != null) {
             scope.launch {
-                try {
-                    val (format, entries) = export
-                    val content = when (format) {
-                        BookNotesFormat.MARKDOWN -> annotationExportMarkdown(entries)
-                        BookNotesFormat.JSON -> annotationExportJson(entries)
-                    }
-                    file.write(content.encodeToByteArray())
+                val (format, entries) = export
+                val content = when (format) {
+                    BookNotesFormat.MARKDOWN -> annotationExportMarkdown(entries)
+                    BookNotesFormat.JSON -> annotationExportJson(entries)
+                }
+                val written = runCatchingExceptions { file.write(content.encodeToByteArray()) }
+                val error = written.exceptionOrNull()
+                if (error == null) {
                     notices.show(getString(ReaderRes.string.book_notes_export_saved))
-                } catch (error: IOException) {
-                    notices.show(getString(CoreRes.string.common_failed, error.message.orEmpty()))
-                } catch (error: SecurityException) {
+                } else {
+                    if (error !is IOException && !isSecurityFailure(error)) throw error
                     notices.show(getString(CoreRes.string.common_failed, error.message.orEmpty()))
                 }
             }

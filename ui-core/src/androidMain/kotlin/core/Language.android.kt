@@ -7,8 +7,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
 import java.util.Locale
 
-actual fun regionNames(): List<Pair<String, String>> = Locale.getISOCountries().map { it to Locale.Builder().setRegion(it).build().displayCountry }.sortedBy { it.second }
-
 // why: Tyba ships APKs, not app bundles, so no language split is ever missing at run time
 @Suppress("AppBundleLocaleChanges")
 @Composable

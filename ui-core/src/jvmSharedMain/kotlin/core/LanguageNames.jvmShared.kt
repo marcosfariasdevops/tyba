@@ -16,3 +16,5 @@ actual fun nativeNameOf(tag: String): String {
 }
 
 actual fun deviceLanguageNameOf(tag: String): String = Locale.forLanguageTag(tag).getDisplayName(Locale.getDefault())
+
+actual fun displayLanguage(tag: String): String = Locale.forLanguageTag(tag).getDisplayLanguage().ifEmpty { tag }.replaceFirstChar { it.uppercase() }

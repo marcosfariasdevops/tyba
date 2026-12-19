@@ -34,7 +34,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -62,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MembersOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.membersOnlyOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
@@ -143,7 +143,7 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(c.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            c.votePercent?.let { Text("%.0f%%".format(Locale.current.platformLocale, it), style = MaterialTheme.typography.bodySmall, color = muted) }
+                            c.votePercent?.let { Text(localized("%.0f%%", it), style = MaterialTheme.typography.bodySmall, color = muted) }
                         }
                         c.votePercent?.let { LinearProgressIndicator({ (it / 100).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth()) }
                     }
