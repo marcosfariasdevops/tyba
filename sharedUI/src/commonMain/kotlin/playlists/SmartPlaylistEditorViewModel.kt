@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,7 @@ data class SmartEditorStart(val playlist: Playlist?)
 internal data class TitleDraft(val op: TitleOp, val text: String, val negate: Boolean)
 
 /** What the editor draws besides its text fields: [subscriptions] is null until the channels load. */
+@Immutable
 internal data class SmartEditorUiState(
     val subscriptions: List<Subscription>? = null,
     val allChannels: Boolean = true,

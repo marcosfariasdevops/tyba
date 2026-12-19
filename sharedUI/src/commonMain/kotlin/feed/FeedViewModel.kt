@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -121,6 +122,7 @@ internal enum class FeedLayout { UNIFIED, HIGHLIGHTS }
  * What the Feed draws (docs/ui.md). [items] is null until the first query answers, so the first frame is a skeleton; [subscriptions] likewise;
  * [selection] is the scope's picks, kept within [choices] once those load; [channel] is the strip's channel and [inspecting] the chip whose channels are open.
  */
+@Immutable
 internal data class FeedUiState(
     val items: List<FeedItem>? = null,
     val end: ListEnd = ListEnd.NONE,

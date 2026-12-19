@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
@@ -27,9 +28,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** What the pairing dialog draws (docs/sync.md): the pairing's step, the devices found nearby that are neither this one nor paired, and this device's pair link once it listens. */
+@Immutable
 internal data class PairUiState(val pairing: PairingState? = null, val others: List<Found> = emptyList(), val link: PairLink? = null)
 
 /** What the connection check draws (docs/sync.md): the port this device listens on, discovery and what it found, the paired devices and the check of their addresses. */
+@Immutable
 internal data class NetworkCheckUiState(
     val port: Int? = null,
     val discovering: Boolean = false,
@@ -39,6 +42,7 @@ internal data class NetworkCheckUiState(
 )
 
 /** The pairing dialog's and the connection check's state. */
+@Immutable
 internal data class PairingUiState(val pair: PairUiState = PairUiState(), val check: NetworkCheckUiState = NetworkCheckUiState())
 
 /** What the pairing dialog and the connection check do, as plain functions (docs/ui.md). */

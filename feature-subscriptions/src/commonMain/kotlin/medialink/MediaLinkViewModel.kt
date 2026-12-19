@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -98,6 +99,7 @@ class MediaLinkItems(
  * total watch time; [progress] is the history of each Continue item, by "source/itemId"; [reload] counts refreshes, so a member's own page is fetched again;
  * [error] is the text of the last failed action.
  */
+@Immutable
 data class MediaLinkUiState(
     val loading: Boolean = true,
     val page: MediaLinkPage? = null,

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -77,6 +78,7 @@ internal sealed interface SmartTarget {
  * [itemUis] is each row's item state by "source/itemId", [sources] the installed extensions and their icons, [density] the layout of the grid, [contentsDensity] the
  * layout of an open playlist and [hiddenBy] the setting that hides every row of the open playlist, when one does.
  */
+@Immutable
 internal data class PlaylistsUiState(
     val playlists: List<PlaylistSummary>? = null,
     val folders: List<FolderSummary> = emptyList(),

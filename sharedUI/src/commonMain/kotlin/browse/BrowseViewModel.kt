@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -52,6 +53,7 @@ import kotlinx.coroutines.launch
  * the search [keys], the [subs] and the user's [groups] (null until loaded) for Subscribe, the items' [statuses], the Browse and search [density], whether search
  * hides subscribed channels, and the bar's [sfw] switch.
  */
+@Immutable
 internal data class BrowseUiState(
     val type: ContentType? = null,
     val pins: List<ShelfPin>? = null,
