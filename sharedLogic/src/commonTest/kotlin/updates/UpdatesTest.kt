@@ -35,7 +35,7 @@ private class UpdatesFx {
 
     suspend fun setUp() {
         lib.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, FEED, "T", lastRefreshMillis = now - HOUR)))
-        lib.device.onNewUploads = { items -> posted += items.map { it.itemId } }
+        lib.device.onNewUploads = { works -> posted += works.flatMap { it.entries }.map { it.itemId } }
     }
 
     suspend fun round() {

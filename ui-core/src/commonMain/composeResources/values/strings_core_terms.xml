@@ -24,4 +24,22 @@
     <string name="entry_play_chapter">Play this chapter</string>
     <string name="entry_play_issue">Play this issue</string>
     <string name="entry_play_track">Play this track</string>
+    <plurals name="entries_count_episode">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <plurals name="entries_count_chapter">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <plurals name="entries_count_issue">
+        <item quantity="one">%1$d issue</item>
+        <item quantity="other">%1$d issues</item>
+    </plurals>
+    <plurals name="entries_count_track">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <string name="entries_show">Show %1$s</string>
+    <string name="entries_hide">Hide %1$s</string>
 </resources>

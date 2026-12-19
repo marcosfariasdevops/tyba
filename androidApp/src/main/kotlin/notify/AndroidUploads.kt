@@ -37,6 +37,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NEW_UPLOADS_SHOWN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UploadWork
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsText
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsTitle
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -60,7 +64,7 @@ object AndroidUploads {
 
     fun attach(context: Context, prefs: PrefStore, device: DeviceState) {
         val app = context.applicationContext
-        device.onNewUploads = { items -> if (!inForeground) post(app, items) }
+        device.onNewUploads = { works -> if (!inForeground) post(app, works) }
         MainScope().launch {
             combine(prefs.pref(NewUploadsPref), prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.distinctUntilChanged().collect { (on, every) ->
                 val wm = WorkManager.getInstance(app)
@@ -72,26 +76,29 @@ object AndroidUploads {
         }
     }
 
-    private fun post(context: Context, items: List<FeedItem>) {
+    private suspend fun post(context: Context, works: List<UploadWork>) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = NotificationManagerCompat.from(context)
         context.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.uploads_channel), NotificationManager.IMPORTANCE_DEFAULT))
-        for (item in items.take(NEW_UPLOADS_SHOWN)) {
+        for (work in works.take(NEW_UPLOADS_SHOWN)) {
+            val item = work.firstUnseen
+            val text = newUploadsText(work)
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_more)
-                .setContentTitle(item.creatorName)
-                .setContentText(item.title)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(item.title))
+                .setContentTitle(newUploadsTitle(work))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setGroup(GROUP)
                 .setAutoCancel(true)
                 .setContentIntent(open(context, item))
                 .build()
-            nm.notify("${item.source}/${item.itemId}".hashCode(), n)
+            val id = work.key?.let { "${it.source}/${it.seriesId}" } ?: "${item.source}/${item.itemId}"
+            nm.notify(id.hashCode(), n)
         }
         val summary = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_more)
-            .setContentTitle(context.resources.getQuantityString(R.plurals.uploads_summary, items.size, items.size))
+            .setContentTitle(newUploadsSummary(works.size))
             .setGroup(GROUP)
             .setGroupSummary(true)
             .setAutoCancel(true)

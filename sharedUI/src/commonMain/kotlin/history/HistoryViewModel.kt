@@ -31,6 +31,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArt
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -72,6 +74,7 @@ internal data class HistoryUiState(
     val matches: MatchIndex = MatchIndex.EMPTY,
     val density: FeedDensity = LayoutScreen.HISTORY.default,
     val hiddenBy: HiddenBy? = null,
+    val art: WorkArt = WorkArt.EMPTY,
 )
 
 /**
@@ -90,6 +93,7 @@ internal class HistoryViewModel(
     layout: LayoutDensityUseCase,
     gate: ContentGateUseCase,
     actions: ItemActions,
+    private val art: WorkArtUseCase,
 ) : ViewModel() {
     /** What an item's menu does on the entries. */
     val menu: ItemMenuEvents = actions.menuEvents()
@@ -132,13 +136,14 @@ internal class HistoryViewModel(
 
     private val chrome = combine(items.statuses(), installed.sources(), mediaLinks.matchIndex(), density, gate.hiddenBy(StoredList.History), ::Chrome)
 
-    val uiState: StateFlow<HistoryUiState> = combine(list, chrome) { s, c ->
+    val uiState: StateFlow<HistoryUiState> = combine(list, chrome, art.observe()) { s, c, a ->
         s.copy(
             items = s.entries.orEmpty().associate { "${it.source}/${it.itemId}" to c.statuses.of(it.toPlayItem()) },
             sources = c.sources,
             matches = c.matches,
             density = c.density,
             hiddenBy = c.hiddenBy,
+            art = a,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), HistoryUiState(density = density.value))
 

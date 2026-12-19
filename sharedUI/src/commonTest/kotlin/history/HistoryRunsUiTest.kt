@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryRanges
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testHistoryViewModel
@@ -29,10 +30,11 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class HistoryRunsUiTest : UiTest() {
     @Test fun rangesJoinContiguousNumbers() {
-        assertEquals("1–3", chapterRangesText(listOf(1.0, 2.0, 3.0)))
-        assertEquals("1–5, 8", chapterRangesText(listOf(8.0, 5.0, 4.0, 3.0, 2.0, 1.0)))
-        assertEquals("10.5–11", chapterRangesText(listOf(10.5, 11.0)))
-        assertEquals("2", chapterRangesText(listOf(2.0)))
+        assertEquals("1–3", entryRanges(listOf(1.0, 2.0, 3.0)))
+        assertEquals("1–5, 8", entryRanges(listOf(8.0, 5.0, 4.0, 3.0, 2.0, 1.0)))
+        assertEquals("10.5–11", entryRanges(listOf(10.5, 11.0)))
+        assertEquals("2", entryRanges(listOf(2.0)))
+        assertEquals("", entryRanges(listOf(null)))
     }
 
     private fun seed(db: io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase) = runBlocking {
@@ -48,11 +50,11 @@ class HistoryRunsUiTest : UiTest() {
         seed(db)
         runBlocking { lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO) }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Ch. 1–3", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("3 chapters", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, onAllNodes(hasText("Ch. 1–3", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(1, onAllNodes(hasText("Comic", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(2, onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().size)
-        // why: a card has no room for a trailing button, so the expand action leads the run's menu; the run is the newest row, so first
-        onAllNodes(hasContentDescription("More"))[0].performClick()
-        onNode(hasText("Show chapters")).performClick()
+        onAllNodes(hasContentDescription("Show Chapters"))[0].performClick()
         waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Ch. 2", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         // why: the run's own label "Ch. 1–3" also contains "Ch. 1" and "Ch. 3", so those match twice once the chapters show
         assertEquals(1, onAllNodes(hasText("Ch. 2", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)

@@ -90,9 +90,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
@@ -109,6 +111,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HelpButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -129,7 +132,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
@@ -138,6 +144,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.chipInspectable
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dayLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryRangesText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
@@ -149,6 +157,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
@@ -186,6 +195,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_excluded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_included
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_off
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_hide
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_show
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_categories
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_content_types
@@ -247,6 +258,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val archiveOffer = state.archiveOffer
     val refreshing = state.running
     val gridState = rememberLazyGridState()
+    var expandedGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
     ScrollToTopOnReselect(FeedRoute, gridState)
     // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
     var followNewest by remember { mutableStateOf(gridState.firstVisibleItemIndex == 0) }
@@ -452,7 +464,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             FeedView.ITEMS -> if (current != null) {
                                 val zone = remember { TimeZone.currentSystemDefault() }
                                 val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
-                                val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
                                 if (cards) {
                                     val works = remember(state.works, channelFilter) { channelFilter?.let { key -> state.works.filter { "${it.key.source}/${it.key.creatorId}" == key } } ?: state.works }
                                     // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with nothing unread says so
@@ -465,35 +476,103 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                         }
                                     }
                                 } else {
-                                    val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
-                                    MediaGrid(layout, gridState, margin) {
-                                        days.forEach { (day, dayItems) ->
-                                            sectionHeader("day/$day", layout) { dayLabel(day) }
-                                            items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
-                                                val play = remember(item) { item.toPlayItem() }
-                                                // why: the Comics feed's rows show the work's cover, not the chapter's thumbnail; a tap and the menu still act on the chapter itself
-                                                val cover = if (comics) avatars[item.source to item.creatorId] else null
-                                                val ui = remember(play, cover, state.statuses) { state.statuses.of(if (cover == null) play else play.copy(thumbnail = cover, thumbnails = emptyList(), thumbnailVariants = emptyList())) }
-                                                val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
-                                                val creator = creatorLine(play, extras.copies)
-                                                val open = remember(play, onPlay) { { onPlay(play) } }
-                                                val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
-                                                MediaEntry(
-                                                    ui,
-                                                    viewModel.menu,
-                                                    open,
-                                                    layout,
-                                                    meta = metaLine(if (comics) item.entry?.seriesTitle ?: creator else creator, item.publishedAtMillis),
-                                                    compactMeta = creator,
-                                                    actions = extras.actions,
-                                                    source = extras.source,
-                                                    creatorAvatar = if (comics) null else avatar,
-                                                    portrait = comics,
-                                                    copies = extras.copies,
-                                                )
+                                    val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
+                                    val itemCard: @Composable (FeedItem) -> Unit = { item ->
+                                        val play = remember(item) { item.toPlayItem() }
+                                        // why: the Comics feed's rows show the work's cover, not the chapter's thumbnail; a tap and the menu still act on the chapter itself
+                                        val cover = if (comics) avatars[item.source to item.creatorId] else null
+                                        val ui = remember(play, cover, state.statuses) { state.statuses.of(if (cover == null) play else play.copy(thumbnail = cover, thumbnails = emptyList(), thumbnailVariants = emptyList())) }
+                                        val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
+                                        val creator = creatorLine(play, extras.copies)
+                                        val open = remember(play, onPlay) { { onPlay(play) } }
+                                        val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
+                                        MediaEntry(
+                                            ui,
+                                            viewModel.menu,
+                                            open,
+                                            layout,
+                                            meta = metaLine(if (comics) item.entry?.seriesTitle ?: creator else creator, item.publishedAtMillis),
+                                            compactMeta = creator,
+                                            actions = extras.actions,
+                                            source = extras.source,
+                                            creatorAvatar = if (comics) null else avatar,
+                                            portrait = comics,
+                                            copies = extras.copies,
+                                        )
+                                    }
+                                    if (comics) {
+                                        val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                                        MediaGrid(layout, gridState, margin) {
+                                            days.forEach { (day, dayItems) ->
+                                                sectionHeader("day/$day", layout) { dayLabel(day) }
+                                                items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> itemCard(item) }
                                             }
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
                                         }
-                                        pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                    } else {
+                                        val buckets = state.workGroups
+                                        val days = remember(buckets, today) { groupByDay(buckets, today, zone) { bucket -> bucket.entries.first().let { it.publishedAtMillis ?: it.fetchedAtMillis } } }
+                                        MediaGrid(layout, gridState, margin) {
+                                            days.forEach { (day, dayBuckets) ->
+                                                sectionHeader("day/$day", layout) { dayLabel(day) }
+                                                val shown = dayBuckets.flatMap { bucket ->
+                                                    when (bucket) {
+                                                        is WorkBucket.Single -> listOf(FeedCell.One(bucket.item))
+
+                                                        is WorkBucket.Group -> {
+                                                            val key = feedGroupKey(bucket)
+                                                            if (key in expandedGroups) listOf(FeedCell.Many(bucket)) + bucket.entries.map { FeedCell.One(it) } else listOf(FeedCell.Many(bucket))
+                                                        }
+                                                    }
+                                                }
+                                                items(shown, key = { it.key }, contentType = { "item" }) { cell ->
+                                                    when (cell) {
+                                                        is FeedCell.One -> itemCard(cell.item)
+
+                                                        is FeedCell.Many -> {
+                                                            val entries = cell.bucket.entries
+                                                            val first = entries.first()
+                                                            val firstPlay = remember(first) { first.toPlayItem() }
+                                                            val firstUi = remember(firstPlay, state.statuses) { state.statuses.of(firstPlay) }
+                                                            val terms = Terms.of(first.type)
+                                                            val term = stringResource(terms.entry.titleRes())
+                                                            val seriesId = first.entry?.seriesId.orEmpty()
+                                                            val groupMenu = remember(viewModel.menu, entries) {
+                                                                ItemMenuEvents(
+                                                                    offered = { _, ctx -> viewModel.menu.offered(firstPlay, ctx) },
+                                                                    offeredNow = { _, ctx -> viewModel.menu.offeredNow(firstPlay, ctx) },
+                                                                    perform = { _, offer ->
+                                                                        var feedback: ItemFeedback? = null
+                                                                        for (entry in entries) feedback = viewModel.menu.perform(entry.toPlayItem(), offer) ?: feedback
+                                                                        feedback
+                                                                    },
+                                                                )
+                                                            }
+                                                            WorkGroupCard(
+                                                                WorkGroupUi(
+                                                                    key = cell.key,
+                                                                    title = first.entry?.seriesTitle?.takeIf { it.isNotBlank() } ?: first.title,
+                                                                    contentType = first.type,
+                                                                    primary = firstUi,
+                                                                    countLine = entryCountText(terms.entry, entries.size),
+                                                                    numbersLine = entryRangesText(terms, entries.map { it.entry?.number }),
+                                                                    expandLabel = stringResource(CoreRes.string.entries_show, term),
+                                                                    collapseLabel = stringResource(CoreRes.string.entries_hide, term),
+                                                                    poster = state.art.poster(first.source, seriesId),
+                                                                    cover = state.art.cover(first.source, seriesId),
+                                                                ),
+                                                                groupMenu,
+                                                                layout,
+                                                                { onPlay(entries.minWith(feedReadingOrder).toPlayItem()) },
+                                                                cell.key in expandedGroups,
+                                                                { expandedGroups = if (cell.key in expandedGroups) expandedGroups - cell.key else expandedGroups + cell.key },
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                        }
                                     }
                                 }
                             }
@@ -874,3 +953,24 @@ private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
 /** Why the gate emptied the stored rows of [list] (the ViewModel's [hiddenBy]), live; read only where the empty state asks. */
 @Composable
 private fun rememberHiddenBy(list: StoredList, hiddenBy: (StoredList) -> Flow<HiddenBy?>): HiddenBy? = remember(list) { hiddenBy(list) }.collectAsStateWithLifecycle(null).value
+
+private sealed interface FeedCell {
+    val key: String
+
+    data class One(val item: FeedItem) : FeedCell {
+        override val key: String get() = "${item.source}/${item.itemId}"
+    }
+
+    data class Many(val bucket: WorkBucket.Group<FeedItem>) : FeedCell {
+        override val key: String get() = feedGroupKey(bucket)
+    }
+}
+
+private fun feedGroupKey(bucket: WorkBucket.Group<FeedItem>): String = bucket.entries.first().let { "group/${it.source}/${it.itemId}" }
+
+private val feedReadingOrder: Comparator<FeedItem> = compareBy<FeedItem>(
+    { it.entry?.section ?: Int.MAX_VALUE },
+    { it.entry?.number ?: Double.MAX_VALUE },
+    { it.publishedAtMillis ?: Long.MAX_VALUE },
+    { it.itemId },
+)

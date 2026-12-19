@@ -18,9 +18,6 @@
     <plurals name="download_notification_title">
         <item quantity="other">正在下载 %1$d 项</item>
     </plurals>
-    <plurals name="uploads_summary">
-        <item quantity="other">%1$d 个新上传</item>
-    </plurals>
     <string name="scan_preview_description">用于扫描二维码的相机画面</string>
     <string name="webview_done">完成</string>
     <string name="webview_cancel">取消</string>
