@@ -60,8 +60,19 @@ private fun Lint.strictLint(project: Project) {
     lintConfig = project.isolated.rootProject.projectDirectory.file("config/lint/lint.xml").asFile
 }
 
-// why: runTest and TestScope, the test dispatchers and the Flow test helpers are ExperimentalCoroutinesApi; every test source set uses them
+// why: runTest and TestScope, the test dispatchers and the Flow test helpers are ExperimentalCoroutinesApi; only a module whose tests use them
+// opts in, so a module without coroutines tests needs no coroutines-test dependency
 private const val TEST_OPT_IN = "kotlinx.coroutines.ExperimentalCoroutinesApi"
+
+/**
+ * Opts the module's test source sets in to ExperimentalCoroutinesApi. Call it only in a module whose tests declare kotlinx-coroutines-test: the
+ * marker lives in that dependency, so opting in a module without it forces the module to carry a dependency its tests never use.
+ */
+fun Project.optInExperimentalCoroutinesApiInTests() {
+    extensions.configure<KotlinProjectExtension>("kotlin") {
+        sourceSets.matching { it.name == "test" || it.name.endsWith("Test") }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
+    }
+}
 
 /** Kotlin Multiplatform with the jvm() target on the catalog's JDK. */
 class KmpPlugin : Plugin<Project> {
@@ -73,7 +84,6 @@ class KmpPlugin : Plugin<Project> {
             dependencyFloors()
             extensions.configure<KotlinMultiplatformExtension> {
                 jvm()
-                sourceSets.matching { it.name.endsWith("Test") }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
             }
         }
     }
@@ -203,9 +213,6 @@ class JvmPlugin : Plugin<Project> {
             kotlinToolchain()
             appVersion()
             dependencyFloors()
-            extensions.configure<KotlinProjectExtension>("kotlin") {
-                sourceSets.matching { it.name == "test" }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
-            }
         }
     }
 }

@@ -9,31 +9,26 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.sharedLogic)
-            implementation(libs.compose.runtime)
             // why: as in sharedUI, only sharedLogic and Compose foundation reach the consumers; the rest stays each module's own dependency
             api(libs.compose.foundation)
-            implementation(libs.material3)
+            // why: the routes in core are NavKeys, and navigation3-ui exposes navigation3-runtime, so consumers do not re-declare it
+            api(libs.navigation3.ui)
+            implementation(libs.bundles.ui.compose)
+            implementation(libs.bundles.ui.lifecycle)
+            implementation(libs.bundles.ui.koin)
             implementation(libs.material3.navigation.suite)
             implementation(libs.adaptive)
             implementation(libs.adaptive.layout)
             implementation(libs.adaptive.navigation)
             implementation(libs.materialkolor)
-            implementation(libs.compose.components.resources)
             implementation(libs.compose.ui.tooling.preview)
-            implementation(libs.navigation3.ui)
-            implementation(libs.material.icons.core)
-            implementation(libs.material.icons.extended)
             implementation(libs.coil.compose)
             // why: CoverViewer picks an own cover image for a series or a volume
             implementation(libs.filekit.dialogs.compose)
             implementation(libs.coil.network.ktor3)
             implementation(libs.navigationevent.compose)
-            implementation(libs.koin.compose)
-            implementation(libs.lifecycle.viewmodel.compose)
-            implementation(libs.lifecycle.runtime.compose)
             implementation(libs.lifecycle.viewmodel.savedstate)
             implementation(libs.savedstate)
-            implementation(libs.koin.compose.viewmodel)
             implementation(libs.lifecycle.viewmodel.navigation3)
         }
         getByName("jvmSharedMain").dependencies {

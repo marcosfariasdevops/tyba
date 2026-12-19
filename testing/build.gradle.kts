@@ -15,7 +15,7 @@ kotlin {
         }
         // why: kotlin.test's @Test needs its JUnit actual in a main source set too
         jvmMain.dependencies {
-            api(kotlin("test-junit"))
+            api(libs.kotlin.test.junit)
             // why: the Showcase scenario signs the fake-channel extension with a throwaway Ed25519 key
             implementation(libs.bouncycastle)
         }
