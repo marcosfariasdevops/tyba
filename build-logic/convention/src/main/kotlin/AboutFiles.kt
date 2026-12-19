@@ -38,7 +38,7 @@ abstract class AboutFiles : DefaultTask() {
 }
 
 /**
- * Merges the module's Compose [sourceDir] with the generated About [aboutDir] and [librariesDir] into [outputDir], the custom Compose
+ * Merges the module's Compose [sourceDir] and the generated About [aboutDir] with [libraries] into [outputDir], the custom Compose
  * resources directory, keeping the About files under files/about as the About screen and tray read them.
  */
 @CacheableTask
@@ -51,9 +51,9 @@ abstract class AboutComposeResources : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val aboutDir: DirectoryProperty
 
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val librariesDir: DirectoryProperty
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val libraries: RegularFileProperty
 
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
@@ -64,8 +64,9 @@ abstract class AboutComposeResources : DefaultTask() {
         fs.sync {
             from(sourceDir)
             from(aboutDir)
-            from(librariesDir)
             into(outputDir)
         }
+        val about = outputDir.get().asFile.resolve("files/about").apply { mkdirs() }
+        libraries.get().asFile.copyTo(about.resolve("libraries.json"), overwrite = true)
     }
 }

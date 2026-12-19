@@ -146,8 +146,7 @@ compose.resources {
 // Settings > About reads these from composeResources/files: the files are generated under buildDirectory and merged with the source
 // resources into the custom Compose resources directory.
 val generatedAboutDir = layout.buildDirectory.dir("generated/about")
-val generatedLibrariesDir = layout.buildDirectory.dir("generated/aboutLibraries")
-val generatedLibrariesFile = generatedLibrariesDir.map { it.file("files/about/libraries.json") }
+val generatedLibrariesFile = layout.buildDirectory.file("generated/aboutLibraries/files/about/libraries.json")
 val generatedComposeResources = layout.buildDirectory.dir("generated/composeResources/commonMain")
 
 aboutLibraries {
@@ -172,7 +171,7 @@ val aboutFiles = tasks.register<AboutFiles>("aboutFiles") {
 val aboutComposeResources = tasks.register<AboutComposeResources>("aboutComposeResources") {
     sourceDir.set(layout.projectDirectory.dir("src/commonMain/composeResources"))
     aboutDir.set(aboutFiles.flatMap { it.outputDir })
-    librariesDir.set(generatedLibrariesDir)
+    libraries.set(generatedLibrariesFile)
     outputDir.set(generatedComposeResources)
     dependsOn("exportLibraryDefinitions")
 }

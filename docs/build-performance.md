@@ -51,6 +51,8 @@ Before: `:sharedUI:jvmTest` (91 s) and `:sharedLogic:jvmTest` (55 s) always ran,
 
 To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/profile/*.html`. To see why a task missed the cache: `-Dorg.gradle.caching.debug=true`, then compare the input hashes it prints in two checkouts. Build scans (`--scan`) upload to a public service, so they are not used here.
 
+About files generated in the build directory have no `--profile` before/after measurement recorded; `AboutFiles` and `AboutComposeResources` are `@CacheableTask`, so a new worktree restores them from the build cache.
+
 ## Settings
 
 | Guide item | Tyba | Why |
@@ -60,7 +62,7 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Tooling parallelism | `org.gradle.tooling.parallel=true` | Gradle 9.4 deprecates taking it from `org.gradle.parallel` |
 | Daemon | Default (on) | A CI job's Gradle calls share one daemon, which ends with the job's machine |
 | Build cache | `org.gradle.caching=true`, local cache only | CI keeps the build cache in the Actions cache (`actions/cache` in `.github/actions/gradle`, [ADR 0016](adr/0016-ci-pipeline.md)): every run writes it; a pull request's entries are scoped to that pull request, so its next push starts from its own last build |
-| Incremental custom tasks | The task types live in `build-logic` (`FetchArchive`, `Jmods`, `GenerateTrackerClientIds`, `ProguardJdk`, `AboutFiles`, `AboutComposeResources`, `CoverageRatchet` with the `tyba.coverage.ratchet` plugin, `registerReleaseApks`, and `tyba.pitest` for PIT); the module scripts only register and configure them. `FetchArchive` (wireproxy for Android, libmpv and wireproxy for the Windows and macOS packages), `Jmods`, `AboutFiles` and `AboutComposeResources` are `@CacheableTask` | A new worktree takes downloads from the cache |
+| Incremental custom tasks | The task types live in `build-logic` (`FetchArchive`, `Jmods`, `GenerateTrackerClientIds`, `ProguardJdk`, `AboutFiles`, `AboutComposeResources`, `CoverageRatchet` with the `tyba.coverage.ratchet` plugin, `registerReleaseApks`, and `tyba.pitest` for PIT); the module scripts only register and configure them. `FetchArchive` (wireproxy for Android, libmpv and wireproxy for the Windows and macOS packages), `Jmods`, `AboutFiles` and `AboutComposeResources` are `@CacheableTask` | A new worktree takes downloads or generated files from the build cache |
 | Heap | `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` | See [Memory](#memory) |
 | No work at configuration time | `providers.exec` only for `scripts/release/changelog.sh` (a few `git` calls; `--no-tags`, so only `CHANGELOG.md`, outside packaging) | It is a configuration cache input, so it reruns on every build to check it. Cheap |
 | Release version | `-PappVersion` only from the packaging scripts and `release.yml`; every other build is `0.0.0-dev` | A new tag changed the About files and every Android manifest, so it reran nearly every test and lint task; now it changes no cache key outside packaging |
