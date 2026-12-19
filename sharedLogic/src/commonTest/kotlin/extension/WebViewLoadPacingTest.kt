@@ -13,7 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.FakePeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
-import io.gitlab.marcosfariasdev.tyba.testing.FakeWebViewBackend
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
