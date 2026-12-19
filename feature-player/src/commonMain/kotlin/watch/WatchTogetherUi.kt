@@ -135,6 +135,13 @@ data class WatchMessage(val resource: StringResource, val arguments: List<String
         1 -> stringResource(resource, arguments[0])
         else -> stringResource(resource, arguments[0], arguments[1])
     }
+
+    // why: getString resolves the message outside composition, without spreading the argument list's array
+    suspend fun noticeText(): String = when (arguments.size) {
+        0 -> getString(resource)
+        1 -> getString(resource, arguments[0])
+        else -> getString(resource, arguments[0], arguments[1])
+    }
 }
 
 fun watchJoinMessage(state: JoinState, host: String): WatchMessage? = when (state) {
@@ -167,7 +174,7 @@ fun watchJoinMessage(state: JoinState, host: String): WatchMessage? = when (stat
 fun WatchNotices(ui: WatchTogetherViewModel, notices: Notices) {
     LaunchedEffect(ui, notices) {
         ui.messages.collect { message ->
-            notices.show(getString(message.resource, *message.arguments.toTypedArray()))
+            notices.show(message.noticeText())
         }
     }
 }
