@@ -35,8 +35,8 @@ import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.file.Files
 import java.security.SecureRandom
-import java.util.Base64
 import javax.imageio.ImageIO
+import kotlin.io.encoding.Base64
 
 private const val HOUR = 3_600_000L
 
@@ -286,7 +286,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     public val extensions: Scenario = Scenario { f ->
         val repo = "https://extensions.example.org/index.json"
         // why: the extension repository installs only what it fetches from a repo
-        f.db.extensions().insertRepos(listOf(Repo(repo, Base64.getEncoder().encodeToString(ByteArray(32) { it.toByte() }), now - 20 * 24 * HOUR)))
+        f.db.extensions().insertRepos(listOf(Repo(repo, Base64.encode(ByteArray(32) { it.toByte() }), now - 20 * 24 * HOUR)))
         listOf("fake-tube" to "Fake Tube", "fake-live" to "Fake Live").forEach { (id, n) ->
             val m = """{"id":"$id","name":"$n","version":"1.2.0","minApi":"2.0.0","audience":"general","domains":["$id.example.com"],${if (id == "fake-live") "\"userDomains\":true," else ""}"capabilities":["search","feed","streams","detail"]}"""
             f.db.extensions().upsertInstalled(InstalledExtension(id, repo, n, "1.2.0", m, "", "sig", now - 10 * 24 * HOUR))
@@ -307,10 +307,9 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
             val public = ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
             val msg = signedMessage(manifest, bundle)
             val sig = ByteArray(Ed25519.SIGNATURE_SIZE).also { Ed25519.sign(secret, 0, msg, 0, msg.size, it, 0) }
-            val b64 = Base64.getEncoder()
             // why: the extension repository installs only what it fetches from a repo
-            f.db.extensions().insertRepos(listOf(Repo(repoUrl, b64.encodeToString(public), now - 20 * 24 * HOUR)))
-            f.db.extensions().upsertInstalled(InstalledExtension(id, repoUrl, name, "1.0.0", manifest.decodeToString(), bundle.decodeToString(), b64.encodeToString(sig), now - 10 * 24 * HOUR))
+            f.db.extensions().insertRepos(listOf(Repo(repoUrl, Base64.encode(public), now - 20 * 24 * HOUR)))
+            f.db.extensions().upsertInstalled(InstalledExtension(id, repoUrl, name, "1.0.0", manifest.decodeToString(), bundle.decodeToString(), Base64.encode(sig), now - 10 * 24 * HOUR))
         }
         install("fake-channel", "Fake Channel", "https://fixtures.example.org/index.json")
         install("fake-sources", "Fake Sources", "https://fixtures-sources.example.org/index.json")

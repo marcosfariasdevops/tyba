@@ -102,6 +102,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -112,7 +113,7 @@ class NetworkSettingsTest : UiTest() {
 
     private fun str(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
-    private fun key(seed: Int) = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { (it + seed).toByte() })
+    private fun key(seed: Int) = Base64.encode(ByteArray(32) { (it + seed).toByte() })
 
     private fun conf(host: String) = """
         [Interface]
