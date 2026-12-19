@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourceMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.SourcePick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.defaultCategoryTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
+import org.jetbrains.compose.resources.StringResource
 
 /** What the Mihon mapping screen edits (docs/backup.md), before anything is written. [extensions]: what a source can go to; [tags]: the tags in use. */
 internal class MihonImportDraft(val preview: MihonPreview, val extensions: List<ImportExtension>, val tags: List<String>) {
@@ -77,6 +78,6 @@ internal sealed interface RepoCheck {
     /** A Tyba repository that can be added. */
     data class Ready(val preview: RepoPreview) : RepoCheck
 
-    /** Not added: [reason] is the text to show. */
-    data class Refused(val reason: String) : RepoCheck
+    /** Not added: [reason] is the resource the screen shows. */
+    data class Refused(val reason: StringResource) : RepoCheck
 }

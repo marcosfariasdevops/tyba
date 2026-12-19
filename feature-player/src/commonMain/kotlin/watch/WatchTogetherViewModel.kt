@@ -1,8 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.watch
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,15 +24,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchGuest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchInvite
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okio.IOException
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 
 private val RejectReason.message: StringResource
     get() = when (this) {
@@ -47,57 +46,70 @@ private val RejectReason.message: StringResource
         RejectReason.PERMISSION_DENIED -> PlayerRes.string.watch_reject_permission_denied
     }
 
-/**
- * Watch together's state over [watch] (docs/ui.md): the invite sheet, the join, the end confirmation and the participants sheet. The pasted or scanned [link]
- * and whether the link entry is open live in [handle], so they survive process death; the rest holds live session objects and is Compose state.
- * [messages] carries the notices the destination shows: a network error, a session that ended and a rejected command.
- */
-class WatchTogetherViewModel(val watch: WatchTogether, private val deviceSync: SyncService, private val handle: SavedStateHandle) : ViewModel() {
-    private var enteringLinkState by mutableStateOf(handle.get<Boolean>(ENTERING_LINK) ?: false)
-    private var linkState by mutableStateOf(handle.get<String>(LINK))
-
+/** What Watch together's dialogs and sheets draw (docs/ui.md): the invite link entry, the join, the end confirmation and the participants sheet. */
+data class WatchTogetherUiState(
     /** Whether the invite link entry is open. */
-    var enteringLink: Boolean
-        get() = enteringLinkState
-        set(value) {
-            enteringLinkState = value
-            handle[ENTERING_LINK] = value
-        }
+    val enteringLink: Boolean = false,
 
     /** The invite link waiting for confirmation. */
-    var link: String?
-        get() = linkState
-        set(value) {
-            linkState = value
-            handle[LINK] = value
-        }
+    val link: String? = null,
+    val joining: WatchJoin? = null,
+    val working: Boolean = false,
+    val participants: SessionControl? = null,
+    val queueOpen: Boolean = false,
+    val ending: WatchEndRequest? = null,
+    val invitation: Pair<WatchHost, WatchInvite>? = null,
+)
 
-    var joining by mutableStateOf<WatchJoin?>(null)
-    var working by mutableStateOf(false)
-        private set
-    var participants by mutableStateOf<SessionControl?>(null)
-    var queueOpen by mutableStateOf(false)
-    var ending by mutableStateOf<WatchEndRequest?>(null)
-        private set
-    var invitation by mutableStateOf<Pair<WatchHost, WatchInvite>?>(null)
-        private set
+/**
+ * Watch together's state over [watch] (docs/ui.md): the invite sheet, the join, the end confirmation and the participants sheet. The pasted or scanned [link]
+ * and whether the link entry is open live in [handle], so they survive process death. [messages] carries the resources the destination shows: a network error,
+ * a session that ended and a rejected command.
+ */
+class WatchTogetherViewModel(val watch: WatchTogether, private val deviceSync: SyncService, private val handle: SavedStateHandle) : ViewModel() {
+    private val state = MutableStateFlow(
+        WatchTogetherUiState(
+            enteringLink = handle.get<Boolean>(ENTERING_LINK) ?: false,
+            link = handle.get<String>(LINK),
+        ),
+    )
 
-    private val outbox = Channel<String>(Channel.BUFFERED)
+    /** What the watch together dialogs and sheets draw. */
+    val uiState: StateFlow<WatchTogetherUiState> = state.asStateFlow()
+
+    private val outbox = Channel<WatchMessage>(Channel.BUFFERED)
 
     /** What the destination shows as notices, once each. */
-    val messages: Flow<String> = outbox.receiveAsFlow()
-
-    val scope: CoroutineScope get() = viewModelScope
+    val messages: Flow<WatchMessage> = outbox.receiveAsFlow()
 
     init {
         viewModelScope.launch {
             var wasActive = false
             watch.session.collectLatest { session ->
-                if (session == null && wasActive) outbox.send(getString(PlayerRes.string.watch_ended))
+                if (session == null && wasActive) outbox.send(WatchMessage(PlayerRes.string.watch_ended))
                 wasActive = session != null
-                session?.rejections?.collect { outbox.send(getString(it.message)) }
+                session?.rejections?.collect { outbox.send(WatchMessage(it.message)) }
             }
         }
+    }
+
+    /** Opens or closes the invite link entry. */
+    fun setEnteringLink(entering: Boolean) {
+        state.update { it.copy(enteringLink = entering) }
+        handle[ENTERING_LINK] = entering
+    }
+
+    /** Shows [link] as the invite waiting for confirmation; null clears it. */
+    fun setLink(link: String?) {
+        state.update { it.copy(link = link) }
+        handle[LINK] = link
+    }
+
+    /** Takes an opened watch link: closes the link entry and shows the link for confirmation. */
+    fun presentLink(link: String) {
+        state.update { it.copy(enteringLink = false, link = link) }
+        handle[ENTERING_LINK] = false
+        handle[LINK] = link
     }
 
     fun start(item: PlayItem, positionMillis: Long, reader: ReaderPosition?) {
@@ -119,54 +131,86 @@ class WatchTogetherViewModel(val watch: WatchTogether, private val deviceSync: S
             if ((watch.active.value as? ActiveWatch.Hosting)?.host !== host || host.port.value == null) return
             throw e
         }
-        invitation = host to invite
-        participants = null
+        state.update { it.copy(invitation = host to invite, participants = null) }
     }
 
     fun closeInvite() {
-        invitation = null
+        state.update { it.copy(invitation = null) }
     }
 
     fun join(invite: WatchInvite) = act {
-        joining = WatchJoin(invite, watch.join(invite, deviceSync.name()))
-        link = null
+        val joining = WatchJoin(invite, watch.join(invite, deviceSync.name()))
+        state.update { it.copy(joining = joining, link = null) }
+        handle[LINK] = null
+    }
+
+    /** Clears the join dialog [join] when it is still the one shown. */
+    fun clearJoining(join: WatchJoin) {
+        state.update { if (it.joining === join) it.copy(joining = null) else it }
+    }
+
+    /** Leaves the join whose dialog [join] opened. */
+    fun leaveJoin(join: WatchJoin) {
+        viewModelScope.launch { join.guest.leave() }
+    }
+
+    /** Sends [command] to the running [session]. */
+    fun command(session: SessionControl, command: Command) {
+        viewModelScope.launch { session.command(command) }
+    }
+
+    /** Opens the participants sheet for [session]. */
+    fun showParticipants(session: SessionControl) {
+        state.update { it.copy(participants = session) }
+    }
+
+    fun closeParticipants() {
+        state.update { it.copy(participants = null) }
+    }
+
+    /** Closes the participants sheet and opens the queue sheet. */
+    fun openQueue() {
+        state.update { it.copy(participants = null, queueOpen = true) }
+    }
+
+    fun closeQueue() {
+        state.update { it.copy(queueOpen = false) }
     }
 
     fun requestEnd(expected: ActiveWatch, quit: ((ActiveWatch.Hosting) -> Unit)? = null) {
         if (watch.active.value !== expected) return
         when (expected) {
-            is ActiveWatch.Hosting -> ending = WatchEndRequest(expected, quit)
+            is ActiveWatch.Hosting -> state.update { it.copy(ending = WatchEndRequest(expected, quit)) }
             is ActiveWatch.Guesting -> end(expected)
         }
     }
 
     fun cancelEnd() {
-        ending = null
+        state.update { it.copy(ending = null) }
     }
 
     fun confirmEnd(request: WatchEndRequest) {
-        if (ending !== request) return
-        ending = null
-        participants = null
+        if (state.value.ending !== request) return
+        state.update { it.copy(ending = null, participants = null) }
         val quit = request.quit
         if (quit == null) end(request.active) else quit(request.active)
     }
 
     private fun end(expected: ActiveWatch) = act {
-        participants = null
+        state.update { it.copy(participants = null) }
         watch.end(expected)
     }
 
     private fun act(action: suspend () -> Unit) {
-        if (working) return
-        working = true
+        if (state.value.working) return
+        state.update { it.copy(working = true) }
         viewModelScope.launch {
             try {
                 action()
             } catch (_: IOException) {
-                outbox.send(getString(PlayerRes.string.watch_network_error))
+                outbox.send(WatchMessage(PlayerRes.string.watch_network_error))
             } finally {
-                working = false
+                state.update { it.copy(working = false) }
             }
         }
     }

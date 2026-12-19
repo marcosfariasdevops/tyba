@@ -268,6 +268,7 @@ fun <K : Any> ListDetail(
             navigator.navigateBack()
         }
     }
+    // why: Compose Material3 Adaptive 1.3.0 has no NavigableListDetailPaneScaffold, so back goes through the caller-owned selection, including on two panes when asked
     BackHandler(enabled = selected != null && (!twoPane || backOnTwoPanes)) { onSelect(null) }
     // why: a plain holder, not state, so composition does not write state; the page being left stays drawn while its pane animates out
     val last = remember { LastKey<K>() }

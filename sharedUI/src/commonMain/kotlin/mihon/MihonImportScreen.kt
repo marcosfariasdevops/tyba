@@ -150,7 +150,7 @@ internal fun MihonImportScreen(
                 }
             }
             if (state.importing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-            state.error?.let { Text(it, Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.error) }
+            state.error?.let { Text(stringResource(CoreRes.string.common_failed, it), Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.error) }
             HorizontalDivider()
             loaded?.let { MihonBody(it, state.fetching, !state.importing, viewModel::fetchHosts, viewModel::toggleRepo, Modifier.weight(1f, fill = false)) }
         }
@@ -325,7 +325,7 @@ private fun LazyListScope.reposSection(draft: MihonImportDraft, enabled: Boolean
                         else -> stringResource(Res.string.mihon_repo_added_already)
                     }
 
-                    is RepoCheck.Refused -> check.reason
+                    is RepoCheck.Refused -> stringResource(check.reason)
                 }
                 Text(text, color = if (check is RepoCheck.Refused) MaterialTheme.colorScheme.error else Color.Unspecified)
             },

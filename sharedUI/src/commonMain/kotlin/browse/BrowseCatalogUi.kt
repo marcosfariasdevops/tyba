@@ -153,7 +153,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_move_up
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_age
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_sfw
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -189,8 +188,8 @@ internal fun rememberCatalogView(session: BrowseViewModel, feedable: List<Browse
             CatalogView(
                 state,
                 session.catalog::shelf,
-                { p -> session.scope.launch { session.catalog.togglePin(p) } },
-                { p, by -> session.scope.launch { session.catalog.movePin(p, by) } },
+                session::togglePin,
+                session::movePin,
                 labels,
                 retrySource = session.catalog::retrySource,
                 retryShelf = session.catalog::retryShelf,

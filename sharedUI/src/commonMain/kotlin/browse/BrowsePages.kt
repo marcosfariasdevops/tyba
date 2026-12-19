@@ -220,14 +220,7 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
     val search = session.resultsSearch
     // why: the same page again (back from a card) keeps its results; another source or query starts over
     DisposableEffect(route) {
-        if (session.resultsFor != route) {
-            session.resultsFor = route
-            search.clear()
-            search.setScope(listOf(route.source))
-            search.submit(route.query)
-        } else {
-            search.setScope(listOf(route.source))
-        }
+        session.showResults(route)
         onDispose {}
     }
     val st by search.state.collectAsStateWithLifecycle()
