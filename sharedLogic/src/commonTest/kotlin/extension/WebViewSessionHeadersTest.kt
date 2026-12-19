@@ -71,6 +71,21 @@ globalThis.extension = {
 };
 """.trimIndent()
 
+private val MIXED_HOST_STREAMS = """
+globalThis.extension = {
+  async streams(id) {
+    return {
+      streams: [{ url: "https://example.org/" + id + ".mp4", kind: "progressive" }],
+      subtitles: [{ url: "https://other.org/" + id + ".vtt", language: "en" }],
+      playerHeaders: { "User-Agent": "Explicit/1" },
+    };
+  },
+  async detail(id) {
+    return { item: { id, type: "video", title: "t", url: "https://example.org/" + id } };
+  },
+};
+""".trimIndent()
+
 private val BOOK_SESSION = """
 globalThis.extension = {
   async book(id) {
@@ -304,6 +319,31 @@ class WebViewSessionHeadersTest {
             lib.prefs.set(webViewUserAgentPref("explicit.ext"), "AgentA/1")
             val explicit = lib.seriesRepository.chapterPages("explicit.ext", "c1")
             assertEquals(mapOf("Referer" to "https://example.org/", "cookie" to "ext=1", "user-agent" to "ExtUA"), explicit.headers)
+        } finally {
+            lib.scope.cancel()
+        }
+    }
+
+    @Test fun mixedStreamAndSubtitleHostsKeepExplicitHeadersAndResolveCookiesPerUrl() = runTest {
+        val keys = Keys()
+        val lib = graph()
+        try {
+            lib.install(
+                keys,
+                webViewManifest(domains = listOf("example.org", "other.org")) to MIXED_HOST_STREAMS,
+            )
+            lib.prefs.set(webViewCookiesPref("test.ext"), listOf(WebViewCookie("sid", "a", "example.org", "/")))
+            lib.prefs.set(webViewUserAgentPref("test.ext"), "SessionAgent/1")
+            val item = PlayItem("test.ext", "c1", ContentType.VIDEO, "t", "https://example.org/c1")
+            val headers = lib.streams.resolveMedia(item, forDownload = true).streams.playerHeaders
+            assertTrue(headers is ExtensionRequestHeaders)
+            assertEquals(mapOf("User-Agent" to "Explicit/1"), headers)
+            assertEquals(
+                mapOf("User-Agent" to "Explicit/1", "Cookie" to "sid=a"),
+                requestHeadersFor("https://example.org/c1.mp4", headers),
+            )
+            assertEquals(mapOf("User-Agent" to "Explicit/1"), requestHeadersFor("https://other.org/c1.vtt", headers))
+            assertEquals(mapOf("User-Agent" to "Explicit/1"), requestHeadersFor("https://evil.org/c1.mp4", headers))
         } finally {
             lib.scope.cancel()
         }

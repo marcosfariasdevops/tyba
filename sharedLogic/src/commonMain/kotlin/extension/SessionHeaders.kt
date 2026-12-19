@@ -47,6 +47,16 @@ public class WebViewSessionRequest internal constructor(
             if (!hasUserAgent) userAgent?.takeIf { it.isNotBlank() }?.let { put("User-Agent", it) }
         }
     }
+
+    /** True when a URL or redirect hop could still receive a default missing from [existingHeaders]. */
+    internal fun canProvideMissingHeaders(existingHeaders: Collection<String>): Boolean {
+        val hasCookie = existingHeaders.any { it.equals("Cookie", ignoreCase = true) }
+        val hasUserAgent = existingHeaders.any { it.equals("User-Agent", ignoreCase = true) }
+        val cookiePossible = !hasCookie && cookies.any { cookie ->
+            (cookie.expiresAtMillis?.let { it > nowMillis } ?: true) && policy.isCookieAllowed(cookie)
+        }
+        return cookiePossible || (!hasUserAgent && !userAgent.isNullOrBlank())
+    }
 }
 
 /**
@@ -97,10 +107,10 @@ public suspend fun ExtensionRepository.mergeWebViewSessionHeaders(
     if (urls.isEmpty()) return explicit
     val session = webViewSessionFor(extensionId) ?: return explicit
     val added = session.headersFor(urls, explicit.keys)
-    return if (added.isEmpty()) {
-        explicit
-    } else {
-        ExtensionRequestHeaders(extensionId, explicit, session, added.keys, explicit + added)
+    return when {
+        added.isNotEmpty() -> ExtensionRequestHeaders(extensionId, explicit, session, added.keys, explicit + added)
+        session.canProvideMissingHeaders(explicit.keys) -> ExtensionRequestHeaders(extensionId, explicit, session, emptySet(), explicit)
+        else -> explicit
     }
 }
 
@@ -114,5 +124,5 @@ internal suspend fun ExtensionRepository.streamsWithWebViewSessionHeaders(source
         }
     }
     val merged = mergeWebViewSessionHeaders(source, streams.playerHeaders, urls)
-    return if (merged == streams.playerHeaders) streams else streams.copy(playerHeaders = merged)
+    return if (merged === streams.playerHeaders) streams else streams.copy(playerHeaders = merged)
 }

@@ -318,7 +318,7 @@ internal class RoomSeriesRepository(
         }
         // why: merge after the cache so clearing the session never resurrects cookies or a User-Agent from long-lived cached pages
         val headers = sourceCalls.webViewHeaders(source, pages.headers, pages.images.map { it.url })
-        return if (headers == pages.headers) pages else pages.copy(headers = headers)
+        return if (headers === pages.headers) pages else pages.copy(headers = headers)
     }
 
     override fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = db.customVolumes().observe(source, seriesId)
