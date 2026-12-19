@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "2.2.0"
+public const val API_VERSION: String = "2.3.0"
 
 @Serializable
 public enum class Capability {
@@ -836,7 +836,11 @@ public data class Comment(
     val hearted: Boolean = false,
 )
 
-/** Parameters passed to `webview.load(url, opts)` (API 1.39.0, ADR 0003). */
+/**
+ * Parameters passed to `webview.load(url, opts)` (API 1.39.0, ADR 0003).
+ * Since API 2.3.0, [captureResponseBody] opts into bounded response bodies on matched intercepted requests,
+ * exposed through [InterceptedRequest.responseBody].
+ */
 @Serializable
 public data class WebViewRequest(
     val url: String,
@@ -845,14 +849,26 @@ public data class WebViewRequest(
     val script: String? = null,
     val intercept: List<String> = emptyList(),
     val timeoutMillis: Long? = null,
+    /** Capture bounded response bodies for matched SPA fetch/XHR responses (API 2.3.0); false by default. */
+    val captureResponseBody: Boolean = false,
 )
 
-/** One sub-resource request observed by `webview.load` matching `intercept` (API 1.39.0, ADR 0003). */
+/**
+ * One sub-resource request observed by `webview.load` matching `intercept` (API 1.39.0, ADR 0003).
+ * Since API 2.3.0, matched SPA fetch/XHR responses can add [responseStatus], a bounded [responseBody] when
+ * [WebViewRequest.captureResponseBody] is set, and [responseBodyTruncated] when that body reached a host cap.
+ */
 @Serializable
 public data class InterceptedRequest(
     val url: String,
     val method: String = "GET",
     val headers: Map<String, String> = emptyMap(),
+    /** HTTP response status when observed (API 2.3.0). */
+    val responseStatus: Int? = null,
+    /** Bounded response body text captured only when [WebViewRequest.captureResponseBody] is set (API 2.3.0). */
+    val responseBody: String? = null,
+    /** True when [responseBody] was cut or dropped at a host response-body cap (API 2.3.0). */
+    val responseBodyTruncated: Boolean = false,
 )
 
 /** One HTTP cookie held in an extension's isolated WebView cookie jar (API 1.39.0, ADR 0003). */
