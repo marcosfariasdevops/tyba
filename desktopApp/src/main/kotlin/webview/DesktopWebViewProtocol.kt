@@ -4,7 +4,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopOsOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_STATE_KEY
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewExtractPageScript
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewInterceptHookScript
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -28,6 +31,7 @@ internal data class HelperCommand(
     val waitForSelector: String? = null,
     val script: String? = null,
     val intercept: List<String> = emptyList(),
+    val captureResponseBody: Boolean = false,
     val timeoutMillis: Long? = null,
     val cookies: List<WebViewCookie> = emptyList(),
     val storageDir: String,
@@ -85,51 +89,32 @@ internal fun selectorPollScript(selector: String): String {
     return "Boolean(document.querySelector($quoted))"
 }
 
-internal fun extractPageScript(userScript: String?): String {
-    val runUser = if (userScript.isNullOrBlank()) {
-        "null"
-    } else {
-        "(() => { try { const r = (\n$userScript\n); return r === undefined || r === null ? null : (typeof r === 'string' ? r : JSON.stringify(r)); } catch (e) { return null; } })()"
-    }
-    return """
-        JSON.stringify({
-          url: String(location.href || ""),
-          html: document.documentElement ? document.documentElement.outerHTML : "",
-          scriptResult: $runUser,
-          userAgent: navigator.userAgent || null,
-          intercepted: typeof globalThis.__tybaTakeIntercepted === "function" ? globalThis.__tybaTakeIntercepted() : [],
-          pageCookie: String(document.cookie || "")
-        })
-    """.trimIndent()
-}
+internal fun extractPageScript(userScript: String?, stateKey: String = WEBVIEW_SCRIPT_STATE_KEY): String = webViewExtractPageScript(userScript, stateKey)
 
-internal fun interceptHookScript(): String = """
-    (() => {
-      if (globalThis.__tybaHooked) return;
-      globalThis.__tybaHooked = true;
-      const seen = [];
-      globalThis.__tybaTakeIntercepted = () => seen.splice(0, seen.length);
-      const record = (url, method, headers) => {
-        try {
-          seen.push({ url: new URL(String(url), location.href).href, method: String(method || "GET").toUpperCase(), headers: headers || {} });
-        } catch (_) {}
-      };
-      const origFetch = globalThis.fetch;
-      if (typeof origFetch === "function") {
-        globalThis.fetch = function(input, init) {
-          const u = typeof input === "string" ? input : (input && input.url ? input.url : "");
-          const m = (init && init.method) || (input && input.method) || "GET";
-          record(u, m, {});
-          return origFetch.apply(this, arguments);
-        };
-      }
-      const origOpen = XMLHttpRequest.prototype.open;
-      XMLHttpRequest.prototype.open = function(method, url) {
-        record(url, method, {});
-        return origOpen.apply(this, arguments);
-      };
-    })();
-""".trimIndent()
+internal fun interceptHookScript(
+    domains: List<String> = emptyList(),
+    exactHosts: List<String> = emptyList(),
+    patterns: List<String> = emptyList(),
+    captureResponseBody: Boolean = false,
+): String = webViewInterceptHookScript(domains, exactHosts, patterns, captureResponseBody)
+
+internal fun interceptHookScript(command: HelperCommand): String = interceptHookScript(command.domains, command.exactHosts, command.intercept, command.captureResponseBody)
+
+/** Escapes [value] as a C# string literal for generated WebView2 helper code. */
+internal fun csharpStringLiteral(value: String): String = buildString {
+    append('"')
+    for (ch in value) {
+        when (ch) {
+            '\\' -> append("\\\\")
+            '"' -> append("\\\"")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> append(ch)
+        }
+    }
+    append('"')
+}
 
 internal fun helperProcessCommand(
     javaBin: String = defaultJavaBinary(),

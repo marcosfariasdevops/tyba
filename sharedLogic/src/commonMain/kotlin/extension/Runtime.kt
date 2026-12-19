@@ -112,6 +112,7 @@ private val PRELUDE = """
           script: o.script ?? null,
           intercept: Array.isArray(o.intercept) ? o.intercept.map(String) : [],
           timeoutMillis: typeof o.timeoutMillis === "number" ? Math.trunc(o.timeoutMillis) : null,
+          captureResponseBody: o.captureResponseBody === true,
         };
         return JSON.parse(h.takeResponse(await h.webViewLoad(JSON.stringify(req))));
       },
@@ -135,7 +136,6 @@ private const val MEMORY_LIMIT = 64L * 1024 * 1024
 
 // why: a WebView page lands in QuickJS whole; cap it well under MEMORY_LIMIT so one large page cannot exhaust the runtime
 private const val MAX_WEBVIEW_HTML_CHARS = 8 * 1024 * 1024
-private const val MAX_WEBVIEW_INTERCEPTED = 500
 
 private const val QUICKJS_OUT_OF_MEMORY = "out of memory"
 
@@ -545,7 +545,11 @@ public class ExtensionRuntime private constructor(
                             val host = Url(canonicalUrl).host.lowercase()
                             val loadCap = minOf(callTimeoutMillis, CALL_TIMEOUT_MILLIS)
                             val cappedTimeout = (rawReq.timeoutMillis ?: loadCap).coerceIn(1L, loadCap)
-                            val normalizedReq = rawReq.copy(url = canonicalUrl, timeoutMillis = cappedTimeout)
+                            val normalizedReq = rawReq.copy(
+                                url = canonicalUrl,
+                                headers = sanitizeWebViewRequestHeaders(rawReq.headers),
+                                timeoutMillis = cappedTimeout,
+                            )
                             val outcome = pacers.extensionLock(ext.manifest.id).withLock {
                                 val relay = sourceRelay?.proxyFor(ext.manifest.id)
                                 if (rateLimit != RateLimit.Off) pacers.of(ext.manifest.id, host, relay?.deviceId).acquire(rateLimit, host)
@@ -563,7 +567,12 @@ public class ExtensionRuntime private constructor(
                             val filteredResult = outcome.result.copy(
                                 url = runCatching { policy.canonicalAllowedUrl(outcome.result.url) }.getOrDefault(canonicalUrl),
                                 html = outcome.result.html.take(MAX_WEBVIEW_HTML_CHARS),
-                                intercepted = outcome.result.intercepted.filter { policy.isUrlAllowed(it.url) }.take(MAX_WEBVIEW_INTERCEPTED),
+                                intercepted = boundedInterceptedRequests(
+                                    outcome.result.intercepted,
+                                    policy,
+                                    normalizedReq.intercept,
+                                    normalizedReq.captureResponseBody,
+                                ),
                                 userAgent = outcome.userAgent,
                             )
                             responses.put(lenientJson.encodeToString(filteredResult))
