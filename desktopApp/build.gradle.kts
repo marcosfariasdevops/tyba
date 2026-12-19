@@ -116,14 +116,19 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
 
 // why: jpackage packages only for the OS it runs on (packageDistributionForCurrentOS), so the host decides which launcher and native files
 // the package gets; the names follow Compose's app resources folders (windows-x64, macos-arm64, ...)
-val hostOs = providers.systemProperty("os.name").map { it.lowercase(Locale.ROOT) }.get().let {
-    when {
-        "windows" in it -> "windows"
-        "mac" in it -> "macos"
+// why: the packaged launcher, native archives and installers are configured per host, so the host OS and architecture are read during
+// configuration through providers, which records them as configuration-cache inputs
+val host = providers.systemProperty("os.name").zip(providers.systemProperty("os.arch")) { name, arch ->
+    val os = name.lowercase(Locale.ROOT)
+    val osName = when {
+        "windows" in os -> "windows"
+        "mac" in os -> "macos"
         else -> "linux"
     }
-}
-val hostTarget = providers.systemProperty("os.arch").map { arch -> "$hostOs-" + if (arch in setOf("aarch64", "arm64")) "arm64" else "x64" }.get()
+    osName to "$osName-" + if (arch in setOf("aarch64", "arm64")) "arm64" else "x64"
+}.get()
+val hostOs = host.first
+val hostTarget = host.second
 
 // why: the Windows package bundles libmpv and both packages the WireGuard helper (ADR 0009), each pinned by hash; Linux gets them from the
 // Flatpak's modules. shinchiro's build is the usual libmpv for Windows

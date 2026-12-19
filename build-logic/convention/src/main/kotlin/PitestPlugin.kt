@@ -36,32 +36,35 @@ class PitestPlugin : Plugin<Project> {
             val basePackage = "io.gitlab.marcosfariasdev.tyba." + name.lowercase().replace("-", "")
             pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
                 val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
-                val jvm = kotlin.targets.withType(KotlinJvmTarget::class.java).single()
-                val main = jvm.compilations.getByName("main")
-                val test = jvm.compilations.getByName("test")
-                val sources = files(listOf("commonMain", "jvmSharedMain", "jvmMain").mapNotNull { kotlin.sourceSets.findByName(it)?.kotlin?.srcDirs })
-                tasks.register<JavaExec>("pitest") {
-                    group = "verification"
-                    description = "Mutates :${project.name}'s jvm classes and reports the mutants its jvmTest tests do not kill."
-                    classpath = files(pitest)
-                    mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
-                    dependsOn(test.compileTaskProvider)
-                    jvmArgs("-Xmx768m")
-                    val tmpDir = layout.buildDirectory.dir("tmp/pitest")
-                    // why: PIT's minions take it as java.io.tmpdir and need it to exist; the argument provider only reads it
-                    doFirst { tmpDir.get().asFile.mkdirs() }
-                    argumentProviders.add(
-                        PitestArguments(
-                            classpath = files(test.output.allOutputs, main.output.allOutputs, test.runtimeDependencyFiles, pitest),
-                            mutable = main.output.classesDirs,
-                            sources = sources,
-                            packages = providers.gradleProperty("pitest.packages").orElse("*").map { p -> p.split(",").map { "$basePackage.$it" } },
-                            tests = providers.gradleProperty("pitest.targetTests").orElse("$basePackage.*"),
-                            threshold = providers.gradleProperty("pitest.threshold").orElse("0").map { it.toInt() },
-                            reportDir = layout.buildDirectory.dir("reports/pitest"),
-                            tmpDir = tmpDir,
-                        ),
-                    )
+                kotlin.targets.withType(KotlinJvmTarget::class.java).configureEach {
+                    val jvm = this
+                    tasks.register<JavaExec>("pitest") {
+                        group = "verification"
+                        description = "Mutates :${project.name}'s jvm classes and reports the mutants its jvmTest tests do not kill."
+                        classpath = files(pitest)
+                        mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+                        val main = jvm.compilations.getByName("main")
+                        val test = jvm.compilations.getByName("test")
+                        dependsOn(test.compileTaskProvider)
+                        jvmArgs("-Xmx768m")
+                        val tmpDir = layout.buildDirectory.dir("tmp/pitest")
+                        // why: PIT's minions take it as java.io.tmpdir and need it to exist; the argument provider only reads it
+                        doFirst { tmpDir.get().asFile.mkdirs() }
+                        // why: the build script adds source dirs such as generated tracker client ids after the plugins block, so read them when the task is configured
+                        val sources = files(listOf("commonMain", "jvmSharedMain", "jvmMain").mapNotNull { kotlin.sourceSets.findByName(it)?.kotlin?.srcDirs })
+                        argumentProviders.add(
+                            PitestArguments(
+                                classpath = files(test.output.allOutputs, main.output.allOutputs, test.runtimeDependencyFiles, pitest),
+                                mutable = main.output.classesDirs,
+                                sources = sources,
+                                packages = providers.gradleProperty("pitest.packages").orElse("*").map { p -> p.split(",").map { "$basePackage.$it" } },
+                                tests = providers.gradleProperty("pitest.targetTests").orElse("$basePackage.*"),
+                                threshold = providers.gradleProperty("pitest.threshold").orElse("0").map { it.toInt() },
+                                reportDir = layout.buildDirectory.dir("reports/pitest"),
+                                tmpDir = tmpDir,
+                            ),
+                        )
+                    }
                 }
             }
         }
