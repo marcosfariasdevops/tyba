@@ -272,7 +272,7 @@ class ArchitectureTest {
      * main source set, is used by main code of at least two features (the package after `sharedlogic.` or `sharedui.`; the sharedUI
      * root and the apps are one, "app"), or by a core file that is. An `actual` is judged with its `expect` file (same name without
      * `.android`, `.jvm` or `.jvmShared`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
-     * the apps' platform wiring (`Platform.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
+     * the apps' platform wiring (`Platform.android.kt`, `Platform.jvm.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
      */
     @Test fun coreHoldsOnlyWhatSeveralFeaturesShare() {
         val corePackages = listOf("$base.sharedlogic.core", "$base.sharedui.core")
@@ -324,10 +324,10 @@ class ArchitectureTest {
             for ((u, us) in users) for (v in us) grew = consumers.getValue(u).addAll(consumers.getValue(v)) || grew
         } while (grew)
 
-        // why: `Platform.kt` is each app's own platform wiring (androidSyncHost, desktopSyncHost), used by that app and by no feature
+        // why: `Platform.android.kt` and `Platform.jvm.kt` are each app's own platform wiring (androidSyncHost, desktopSyncHost), used by that app and by no feature
         val appWiring = setOf("Module", "Platform")
         val single = units.filter { u ->
-            u.none { f -> appWiring.any { f.name.endsWith(it) } } && offers.getValue(u).isNotEmpty() && consumers.getValue(u).size < 2
+            u.none { f -> appWiring.any { f.name.endsWith(it) || f.name.substringBefore('.') == it } } && offers.getValue(u).isNotEmpty() && consumers.getValue(u).size < 2
         }.map { u -> "${u.first().packagee?.name}.${u.first().name} (used by ${consumers.getValue(u).ifEmpty { setOf("nothing") }.joinToString()})" }
         assertNone("move the file to the one feature package that uses it, or delete it", single)
         val viewModels = coreFiles.flatMap { f -> f.classes().filter { it.hasParentWithName("ViewModel", indirectParents = true) }.map { "${f.name}: ${it.name}" } }

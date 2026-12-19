@@ -1,5 +1,3 @@
-import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
-
 plugins {
     id("tyba.kmp.library")
     id("tyba.kover")
@@ -28,47 +26,20 @@ kotlin {
             // why: the subscriptions and media link screens App draws
             implementation(projects.featureSubscriptions)
             implementation(projects.featureSettings)
-            implementation(libs.compose.runtime)
+            // why: #725, App resolves the graph the entry points start with koinInject, and the UI modules share their Compose, Lifecycle and Koin stack
+            implementation(libs.bundles.ui.compose)
+            implementation(libs.bundles.ui.lifecycle)
+            implementation(libs.bundles.ui.koin)
             // why: :androidApp and :desktopApp draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
             api(libs.compose.foundation)
-            implementation(libs.material3)
             implementation(libs.material3.navigation.suite)
             implementation(libs.adaptive)
             implementation(libs.adaptive.layout)
-            implementation(libs.adaptive.navigation)
-            implementation(libs.materialkolor)
-            implementation(libs.compose.components.resources)
-            // why: @Preview in commonMain, rendered by the IDE from the jvm target
-            implementation(libs.compose.ui.tooling.preview)
-            implementation(libs.navigation3.ui)
-            implementation(libs.material.icons.core)
-            implementation(libs.material.icons.extended)
             implementation(libs.filekit.dialogs.compose)
-            implementation(libs.room.runtime)
             implementation(libs.coil.compose)
-            implementation(libs.coil.network.ktor3)
             implementation(libs.navigationevent.compose)
-            implementation(libs.aboutlibraries.compose.m3)
-            // why: docs/sync.md, draws the pairing QR code; only its encoder is used
-            implementation(libs.zxing.core)
-            // why: #725, App resolves the graph the entry points start with koinInject (ADR 0002)
-            implementation(libs.koin.compose)
             // why: #952, a ViewModel per destination with its SavedStateHandle, declared with viewModelOf and taken with koinViewModel (docs/ui.md)
-            implementation(libs.lifecycle.viewmodel.compose)
-            // why: #1010, collectAsStateWithLifecycle stops collecting a ViewModel's flow while the screen is in the background
-            implementation(libs.lifecycle.runtime.compose)
             implementation(libs.lifecycle.viewmodel.savedstate)
-            implementation(libs.savedstate)
-            implementation(libs.koin.compose.viewmodel)
-            // why: #1011, a ViewModel and its SavedStateHandle per back stack entry of NavDisplay (docs/ui.md)
-            implementation(libs.lifecycle.viewmodel.navigation3)
-        }
-        androidMain.dependencies {
-            implementation(libs.coil.gif)
-        }
-        jvmMain.dependencies {
-            implementation(libs.avif)
-            implementation(libs.jxlatte)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
@@ -78,8 +49,11 @@ kotlin {
             implementation(projects.testing)
             // why: MihonImportScreenTest serves a repo index from a MockEngine
             implementation(libs.ktor.client.mock)
+            // why: TybaDatabase extends RoomDatabase, so the tests need the Room API to compile against it
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
+            // why: PushedRoutesTest serializes the routes' saved state
+            implementation(libs.savedstate)
         }
         // why: the Android docs run Compose UI host tests on Robolectric, whose runner is JUnit 4; kotlin.test binds to JUnit 4 through :testing
         matching { it.name == "androidHostTest" }.configureEach {
@@ -92,6 +66,10 @@ kotlin {
         jvmTest.dependencies {
             // why: the reader tests that stay here (AnimatedPageRequestsTest, PagePreloadLayoutTest) drive zoomimage, which :feature-reader keeps to itself
             implementation(libs.zoomimage.compose.coil3)
+            // why: ThumbnailRetryUiTest reads the network exception and response types that :ui-core's fetcher throws
+            implementation(libs.coil.network.ktor3)
+            // why: QrImageTest encodes with ZXing, which :feature-settings keeps to itself
+            implementation(libs.zxing.core)
             implementation(libs.roborazzi.compose.desktop)
             implementation(libs.roborazzi.core)
             implementation(compose.desktop.currentOs)
@@ -100,6 +78,8 @@ kotlin {
         }
     }
 }
+
+optInExperimentalCoroutinesApiInTests()
 
 // why: the Compose plugin wires the resources of the Android target only as assets (the variant and its device test), never onto the host test
 // classpath, while the host run reads them with the JVM resources library from the classpath. The plugin's own asset copy of the Android main
@@ -116,16 +96,11 @@ kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
 androidHostTestOnJvmVariants(
     libraries = setOf(
         libs.room.runtime.get().module.toString(),
-        "androidx.sqlite:sqlite",
+        libs.sqlite.core.get().module.toString(),
         libs.sqlite.bundled.get().module.toString(),
         libs.quickjs.get().module.toString(),
     ),
 )
-
-extensions.configure<KoverProjectExtension> {
-    // why: the coverage floor uses the JVM run of commonTest; the Android host runs the same suite as a separate verification
-    currentProject { instrumentation { disabledForTestTasks.add("testAndroidHostTest") } }
-}
 
 // why: zoomimage brings coroutines-swing, which makes Swing the Main of every :sharedUI test and breaks the navigation tests' teardown; the desktop App brings its own
 configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-swing") }
@@ -161,12 +136,15 @@ compose.resources {
     packageOfResClass = "io.gitlab.marcosfariasdev.tyba.sharedui.resources"
 }
 
-// Settings > About reads these from composeResources/files (gitignored, rebuilt on every build).
-val aboutDir = layout.projectDirectory.dir("src/commonMain/composeResources/files/about")
+// Settings > About reads these from composeResources/files: the files are generated under buildDirectory and merged with the source
+// resources into the custom Compose resources directory.
+val generatedAboutDir = layout.buildDirectory.dir("generated/about")
+val generatedLibrariesFile = layout.buildDirectory.file("generated/aboutLibraries/files/about/libraries.json")
+val generatedComposeResources = layout.buildDirectory.dir("generated/composeResources/commonMain")
 
 aboutLibraries {
     export {
-        outputFile = aboutDir.file("libraries.json")
+        outputFile.set(generatedLibrariesFile)
         excludeFields.addAll("developers", "funding")
     }
 }
@@ -180,9 +158,18 @@ val aboutFiles = tasks.register<AboutFiles>("aboutFiles") {
     version.set(project.version.toString())
     changelog.set(releaseNotes)
     license.set(layout.settingsDirectory.file("LICENSE"))
-    outputDir.set(aboutDir)
+    outputDir.set(generatedAboutDir)
 }
 
-// why: every Compose resources task reads the whole composeResources dir, so each must run after the two that write into it
-tasks.matching { it.name != "aboutFiles" && it.name != "exportLibraryDefinitions" && ("Resource" in it.name || "ResClass" in it.name) }
-    .configureEach { dependsOn(aboutFiles, "exportLibraryDefinitions") }
+val aboutComposeResources = tasks.register<AboutComposeResources>("aboutComposeResources") {
+    sourceDir.set(layout.projectDirectory.dir("src/commonMain/composeResources"))
+    aboutDir.set(aboutFiles.flatMap { it.outputDir })
+    libraries.set(generatedLibrariesFile)
+    outputDir.set(generatedComposeResources)
+    dependsOn("exportLibraryDefinitions")
+}
+
+// why: the provider carries the producer dependency, so every Compose resources task depends on the task that writes the custom directory
+compose.resources {
+    customDirectory("commonMain", aboutComposeResources.flatMap { it.outputDir })
+}

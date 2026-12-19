@@ -14,7 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 class TunnelProvidersTest {
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-    private fun b64(b: Int) = Base64.getEncoder().encodeToString(ByteArray(32) { b.toByte() })
+    private fun b64(b: Int) = Base64.encode(ByteArray(32) { b.toByte() })
     private val now = 5_000_000L
 
     private val mullvadList =

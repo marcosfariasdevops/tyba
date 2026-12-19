@@ -68,6 +68,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 
 /** [skipped]: subscriptions smart updates left for a later round. [leftToPeer]: another device holds the feed lease or the group refreshed recently, so this round did not run. */
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int, val skipped: Int = 0, val leftToPeer: Boolean = false)
@@ -354,7 +355,7 @@ private class Round(
     private val onProgress: (RefreshProgress) -> Unit,
     private val retryAt: suspend (source: String, at: Long) -> Unit,
 ) {
-    private val lock = Any()
+    private val lock = Mutex()
     private val failed = HashMap<SubKey, String>()
     private var refreshed = 0
     private var noExtension = 0
@@ -364,8 +365,8 @@ private class Round(
     private val tallies = plan.due.groupBy { it.source }.mapValues { (_, subs) -> SourceTally().also { it.total = subs.size } }
 
     // why: the callback runs outside the lock, with the counts captured inside it
-    private fun advance(sub: Subscription, n: Int, ok: Boolean?) {
-        val (d, state) = synchronized(lock) {
+    private suspend fun advance(sub: Subscription, n: Int, ok: Boolean?) {
+        val (d, state) = lock.withLock {
             done += n
             val t = tallies.getValue(sub.source)
             if (ok != null) {
@@ -383,13 +384,13 @@ private class Round(
 
     private suspend fun ok(sub: Subscription, items: List<FeedItem>) {
         writes.add(sub, items, null)
-        synchronized(lock) { refreshed++ }
+        lock.withLock { refreshed++ }
         advance(sub, 1, true)
     }
 
     private suspend fun fail(sub: Subscription, error: String) {
         writes.add(sub, emptyList(), error)
-        synchronized(lock) { failed[sub.key] = error }
+        lock.withLock { failed[sub.key] = error }
         advance(sub, 1, false)
     }
 
@@ -422,7 +423,7 @@ private class Round(
         return result()
     }
 
-    fun result(): RefreshResult = synchronized(lock) { RefreshResult(refreshed, HashMap(failed), noExtension, plan.skipped) }
+    suspend fun result(): RefreshResult = lock.withLock { RefreshResult(refreshed, HashMap(failed), noExtension, plan.skipped) }
 
     private suspend fun refreshSource(source: String, group: List<Subscription>) {
         var fetched = emptyList<FeedItem>()
@@ -437,7 +438,7 @@ private class Round(
                         val wait = refresh.pacers.blockedFor(source)
                         if (wait > CALL_TIMEOUT_MILLIS) {
                             val retryAt = refresh.clock() + wait
-                            synchronized(lock) { tallies.getValue(source).retryAt = retryAt }
+                            lock.withLock { tallies.getValue(source).retryAt = retryAt }
                             writes.add(sub, emptyList(), sourceLimitError(retryAt))
                             advance(sub, 1 + left, null)
                             throw SourceLimited()
@@ -446,7 +447,7 @@ private class Round(
                     }
 
                     CallOutcome.NotInstalled -> {
-                        synchronized(lock) { noExtension++ }
+                        lock.withLock { noExtension++ }
                         advance(sub, 1, null)
                     }
                 }

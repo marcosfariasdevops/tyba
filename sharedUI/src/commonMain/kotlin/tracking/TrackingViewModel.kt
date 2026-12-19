@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -38,6 +39,7 @@ internal class Covers(private val bytes: Map<Pair<String, String>, ByteArray>) {
  * What the Tracking section and its status list draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing tracked";
  * [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one. [typeName] is the type chip picked; [tagStatusName] is the status chip picked while the tag [tagStatusTag] is open.
  */
+@Immutable
 internal data class TrackingUiState(
     val rows: List<TrackedWork>? = null,
     val covers: Covers = Covers(emptyMap()),

@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -95,7 +95,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -201,14 +200,16 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }
     val view = rememberCatalogView(session, feedable)
     val type = pickedType(view.state.types, state.type)
+    val homeGrid = rememberLazyGridState()
+    var scrolledType by remember { mutableStateOf(type) }
     var managing by rememberSaveable { mutableStateOf(false) }
     val shell = LocalShell.current
     ScrollToTopOnReselect(BrowseRoute, session.field.grid)
-    ScrollToTopOnReselect(BrowseRoute, session.homeGrid)
+    ScrollToTopOnReselect(BrowseRoute, homeGrid)
     LaunchedEffect(type) {
-        if (session.homeType != type) {
-            session.homeType = type
-            session.homeGrid.scrollToItem(0)
+        if (scrolledType != type) {
+            scrolledType = type
+            homeGrid.scrollToItem(0)
         }
     }
     val everything = searchable.map { it.key }
@@ -254,7 +255,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
 
             else -> {
                 LoadingBar(view.state.loading)
-                TypeHome(view, type, session.homeGrid, env, { shell.nav.openBrowseSource(BrowseSourceRoute(it)) }, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) })
+                TypeHome(view, type, homeGrid, env, { shell.nav.openBrowseSource(BrowseSourceRoute(it)) }, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) })
             }
         }
     }

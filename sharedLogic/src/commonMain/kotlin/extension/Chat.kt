@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.time.Clock
 
 public class ChatUrlRejected(message: String) : ExtensionRejected(message)
 
@@ -121,7 +122,7 @@ public fun chatSession(
     backoffMillis: List<Long> = CHAT_BACKOFF_MILLIS,
     maxFailures: Int = CHAT_MAX_FAILURES,
     stableMillis: Long = CHAT_STABLE_MILLIS,
-    now: () -> Long = { System.currentTimeMillis() },
+    now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ): Flow<ChatEvent> = channelFlow {
     var failures = 0
     while (true) {

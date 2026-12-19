@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
@@ -27,7 +28,7 @@ public fun PlayerController(
     graph: TestGraph,
     engine: PlayerEngine,
     scope: CoroutineScope,
-    systemLanguage: () -> String = { java.util.Locale.getDefault().language },
+    systemLanguage: () -> String = ::deviceLanguage,
     subtitleDir: Path? = null,
 ): PlayerController = playerParts(graph).let { parts ->
     if (subtitleDir == null) PlayerController(parts, engine, scope, systemLanguage) else PlayerController(parts, engine, scope, systemLanguage, subtitleDir)

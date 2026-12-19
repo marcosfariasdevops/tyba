@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SettingsDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
@@ -72,21 +73,21 @@ internal class DbWebViewSessionStore(
     private val writes: StoreWrites,
 ) : WebViewSessionStore {
     private val memory = MemoryWebViewSessionStore(initialCookies, initialUserAgent)
-    private val lock = Any()
+    private val lock = newLock()
     private val cookiesPref = webViewCookiesPref(extensionId)
     private val uaPref = webViewUserAgentPref(extensionId)
 
-    override fun snapshot(): WebViewSessionSnapshot = synchronized(lock) { memory.snapshot() }
+    override fun snapshot(): WebViewSessionSnapshot = lock.withLock { memory.snapshot() }
 
     override fun replace(cookies: List<WebViewCookie>, userAgent: String?) {
-        synchronized(lock) {
+        lock.withLock {
             memory.replace(cookies, userAgent)
             persist(cookies, userAgent)
         }
     }
 
     override fun applySetCookies(requestUrl: Url, headers: List<String>, policy: WebViewPolicy, nowMillis: Long) {
-        synchronized(lock) {
+        lock.withLock {
             val snap = memory.snapshot()
             val before = snap.cookies
             memory.applySetCookies(requestUrl, headers, policy, nowMillis)
@@ -96,7 +97,7 @@ internal class DbWebViewSessionStore(
     }
 
     override fun clear() {
-        synchronized(lock) {
+        lock.withLock {
             memory.clear()
             persist(emptyList(), null)
         }

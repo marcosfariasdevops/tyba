@@ -124,7 +124,7 @@ private fun streamToPart(input: Source, part: Path): Copied {
             }
         }
     }
-    return Copied(digest.finish().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }, head.readByteArray())
+    return Copied(digest.finish().toHexString(), head.readByteArray())
 }
 
 /**
@@ -284,7 +284,7 @@ internal class RoomLocalBookRepository(
 
     override suspend fun importFont(bytes: ByteArray, loads: (Path) -> Boolean): String = withContext(ioDispatcher) {
         if (bytes.size > MAX_FONT_BYTES || !isFontData(bytes)) throw InvalidFont()
-        val hash = sha256Of(bytes).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        val hash = sha256Of(bytes).toHexString()
         fontsDir.mkdirs()
         val target = fontsDir / (hash + FONT_SUFFIX)
         if (!target.isFile()) {

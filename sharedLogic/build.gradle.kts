@@ -1,4 +1,3 @@
-import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import java.util.Properties
 
 plugins {
@@ -24,7 +23,8 @@ kotlin {
             // why: its Instant, LocalDate and TimeZone are in the public API of this module
             api(libs.kotlinx.datetime)
             implementation(libs.quickjs)
-            implementation(libs.ktor.client.core)
+            // why: the HttpClient of the network and extension APIs is in this module's public API
+            api(libs.ktor.client.core)
             implementation(libs.ksoup)
             implementation(libs.markdown)
             // why: gzip and a byte cap wrap the backup JSON as Okio sinks and sources, with no java.io stream in commonMain
@@ -53,6 +53,8 @@ kotlin {
             implementation(libs.turbine)
             implementation(libs.kotest.property)
             implementation(libs.ktor.client.mock)
+        }
+        getByName("jvmSharedTest").dependencies {
             // why: the extension fixtures sign with Ed25519 the way the repo tooling does
             implementation(libs.bouncycastle)
         }
@@ -71,11 +73,13 @@ kotlin {
     }
 }
 
+optInExperimentalCoroutinesApiInTests()
+
 androidHostTestOnJvmVariants(
     libraries = setOf(
         libs.room.runtime.get().module.toString(),
-        "androidx.sqlite:sqlite",
-        "io.kotest:kotest-framework-engine",
+        libs.sqlite.core.get().module.toString(),
+        libs.kotest.framework.engine.get().module.toString(),
         libs.sqlite.bundled.get().module.toString(),
         libs.quickjs.get().module.toString(),
         libs.okhttp.asProvider().get().module.toString(),
@@ -83,11 +87,6 @@ androidHostTestOnJvmVariants(
 )
 // why: the kotest property tests and the other commonTest classes run on JUnit 5 in both test tasks
 androidHostTestOnJUnitPlatform()
-
-extensions.configure<KoverProjectExtension> {
-    // why: the coverage floor uses the JVM run of commonTest; the Android compilation runs the same suite as a separate verification
-    currentProject { instrumentation { disabledForTestTasks.add("testAndroidHostTest") } }
-}
 
 val localProperties = providers.fileContents(layout.settingsDirectory.file("local.properties")).asText.orElse("")
 

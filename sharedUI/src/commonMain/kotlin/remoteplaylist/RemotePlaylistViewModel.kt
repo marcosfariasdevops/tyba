@@ -47,6 +47,7 @@ internal data class RemoteEntry(val ui: MediaItemUi, val publishedAtMillis: Long
  * [busy] is a page loading and [saving] a save running; [saved] is the library's copy of this playlist, null while it is not saved;
  * [error] is the text of the last failed load or save; [density] is the page's layout and [sources] the installed extensions its origin chips name.
  */
+@Immutable
 internal data class RemotePlaylistUiState(
     val items: List<RemoteEntry>? = null,
     val cursor: String? = null,

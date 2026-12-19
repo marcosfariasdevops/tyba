@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent
 
-import kotlin.time.Duration
-
 /**
  * A map several threads share (ADR 0002: no JDK type in `commonMain`). The extra members are the atomic updates the callers rely on; each
  * runs without another thread changing the same key meanwhile, as on the JVM's `ConcurrentHashMap`.
@@ -35,5 +33,11 @@ public expect fun <T : Any> concurrentSet(): MutableSet<T>
 /** An empty list several threads share, where reads never block and iterating sees a snapshot. */
 public expect fun <T> copyOnWriteList(initial: Collection<T> = emptyList()): MutableList<T>
 
-/** Waits up to [timeout] for this process to end; true when it ended. */
-public expect fun Process.waitForExit(timeout: Duration): Boolean
+/** A mutual-exclusion lock for state shared across threads; hold it only around code that does not suspend. */
+public interface Lock {
+    /** Runs [block] while holding the lock and returns its result; reentrant on the same thread. */
+    public fun <T> withLock(block: () -> T): T
+}
+
+/** A new [Lock]. */
+public expect fun newLock(): Lock

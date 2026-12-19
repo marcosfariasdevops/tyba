@@ -89,6 +89,7 @@ import org.koin.core.qualifier.Qualifier
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.random.Random
+import kotlin.time.Clock as TimeClock
 
 /**
  * The sharedLogic Koin graph over an in-memory database and the test's parts, with each part looked up by type when first read. It holds
@@ -175,7 +176,7 @@ public fun TestGraph(
     http: HttpClient? = null,
     extensionHttp: HttpFetcher? = null,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    clock: () -> Long = { System.currentTimeMillis() },
+    clock: () -> Long = { TimeClock.System.now().toEpochMilliseconds() },
     chatConnector: ChatConnector? = null,
     pacers: Pacers = Pacers(),
     relayPeers: RelayPeers? = null,

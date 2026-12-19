@@ -107,4 +107,24 @@ class Fb2Test {
         assertEquals(BookRejection.BROKEN, assertFailsWith<BookRejected> { readFb2(byteArrayOf()) }.reason)
         assertEquals(BookRejection.BROKEN, assertFailsWith<BookRejected> { readFb2("<FictionBook><description/></FictionBook>".encodeToByteArray()) }.reason)
     }
+
+    @Test fun deeplyNestedElementsAreRejectedAsBroken() {
+        val depth = 5_000
+        val body = buildString {
+            append("<body>")
+            repeat(depth) { append("<section>") }
+            append("<p>Deep.</p>")
+            repeat(depth) { append("</section>") }
+            append("</body>")
+        }
+        val rejected = assertFailsWith<BookRejected> { readFb2(fb2(body = body).encodeToByteArray()) }
+        assertEquals(BookRejection.BROKEN, rejected.reason)
+    }
+
+    @Test fun aParserStackOverflowIsRejectedAsNestedTooDeep() {
+        val rejected = assertFailsWith<BookRejected> {
+            readFb2Protected { throw StackOverflowError() }
+        }
+        assertEquals(BookRejection.BROKEN, rejected.reason)
+    }
 }

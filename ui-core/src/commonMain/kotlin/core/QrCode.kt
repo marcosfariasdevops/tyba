@@ -13,22 +13,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+
+/** [text]'s QR code as rows of true cells. */
+internal expect fun qrMatrix(text: String): Array<BooleanArray>
 
 /** [text] as a QR code, dark on white in every theme so a camera reads it (docs/sync.md). */
 @Composable
 fun QrCode(text: String, description: String, modifier: Modifier = Modifier) {
-    val matrix = remember(text) {
-        QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M))
-    }
+    val matrix = remember(text) { qrMatrix(text) }
+    val width = matrix.firstOrNull()?.size ?: 0
     Canvas(modifier.aspectRatio(1f).background(Color.White).padding(12.dp).semantics { contentDescription = description }) {
-        val cell = size.width / matrix.width
-        for (y in 0 until matrix.height) {
-            for (x in 0 until matrix.width) {
-                if (matrix[x, y]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+        val cell = size.width / width
+        for (y in matrix.indices) {
+            for (x in 0 until width) {
+                if (matrix[y][x]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
             }
         }
     }

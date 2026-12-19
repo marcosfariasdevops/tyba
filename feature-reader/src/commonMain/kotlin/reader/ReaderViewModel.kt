@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
@@ -60,6 +61,7 @@ data class ReaderOpen(val chapter: PlayItem, val startPage: Int?)
  * [mode] null until the reading mode is known; [imagesBlocked] is true until the data saver's state is known, so a metered start fetches nothing ahead;
  * [overridden] is whether the work holds reader settings of its own, for Use defaults.
  */
+@Immutable
 data class ReaderUiState(
     val load: ChapterLoad = ChapterLoad.Loading,
     val series: Series? = null,

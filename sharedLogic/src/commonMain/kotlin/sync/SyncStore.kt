@@ -25,6 +25,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Clock
 
 /** One row's latest change as it travels to a peer. */
 @Serializable
@@ -62,7 +63,7 @@ private val rowParser = Json { ignoreUnknownKeys = true }
  * The change log of device sync (ADR 0007) over the app's database: triggers record every change of a synced table,
  * [after] reads what a peer has not seen, and [apply] merges a peer's changes, last writer wins per row.
  */
-public class SyncStore(private val db: TybaDatabase, private val clock: () -> Long = { System.currentTimeMillis() }) {
+public class SyncStore(private val db: TybaDatabase, private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() }) {
     private val dao get() = db.sync()
 
     public suspend fun enabled(): Boolean = dao.state() != null

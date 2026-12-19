@@ -51,7 +51,7 @@ expect no docs/testing.md desktopApp/AGENTS.md sharedLogic/AGENTS.md build-logic
     scripts/ci/affected.sh scripts/ci/affected-test.sh scripts/ci/nightly.sh scripts/ci/android-sdk.sh \
     desktopApp/src/test/kotlin/WindowTest.kt sharedUI/src/jvmTest/kotlin/ScreenTest.kt \
     ui-core/src/androidMain/kotlin/Theme.android.kt ui-core/src/jvmTest/kotlin/ThemeTest.kt \
-    feature-reader/src/androidMain/kotlin/PageSlices.android.kt feature-reader/src/jvmTest/kotlin/ReaderTest.kt \
+    feature-reader/src/androidMain/kotlin/reader/PageRequests.android.kt feature-reader/src/jvmTest/kotlin/ReaderTest.kt \
     feature-player/src/androidMain/kotlin/player/PlayerScreen.android.kt feature-player/src/jvmTest/kotlin/player/PlayerTest.kt \
     feature-subscriptions/src/androidMain/kotlin/subscriptions/SubscriptionsScreen.android.kt feature-subscriptions/src/jvmTest/kotlin/subscriptions/SubscriptionsTest.kt \
     feature-settings/src/androidMain/kotlin/settings/SettingsScreen.android.kt feature-settings/src/jvmTest/kotlin/settings/SettingsTest.kt \

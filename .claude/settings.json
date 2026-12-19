@@ -24,8 +24,7 @@
       "Read(./.claude/settings.local.json)",
       "Read(./.claude/worktrees/**)",
       "Read(./androidApp/src/release/generated/**)",
-      "Read(./gradle/wrapper/gradle-wrapper.jar)",
-      "Read(./sharedUI/src/commonMain/composeResources/files/about/**)"
+      "Read(./gradle/wrapper/gradle-wrapper.jar)"
     ]
   },
   "hooks": {

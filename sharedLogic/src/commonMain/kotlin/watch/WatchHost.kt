@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsListener
@@ -56,7 +57,7 @@ public class WatchHost internal constructor(
     private val identity = DeviceIdentity.generate()
     private val name = hostName.watchName()
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
-    private val lock = Any()
+    private val lock = newLock()
     private val slots = UnadmittedSlots()
     private val invites = mutableMapOf<String, Long>()
     private val connections = mutableMapOf<WatchConnection, Job>()
@@ -102,22 +103,23 @@ public class WatchHost internal constructor(
 
     /** Opens the session listener, using a free port if the preferred one is busy. */
     public suspend fun open(): Unit = withContext(ioDispatcher) {
-        synchronized(lock) {
+        lock.withLock {
             check(!ending) { "Watch session has ended" }
-            if (server != null) return@withContext
-            val tls = sockets.tls(identity)
-            val listener = tls.watchListener(preferredPort)
-            server = listener
-            boundPort.value = listener.localPort
-            scheduleIdle()
-            scope.launch { listen(listener) }
+            if (server == null) {
+                val tls = sockets.tls(identity)
+                val listener = tls.watchListener(preferredPort)
+                server = listener
+                boundPort.value = listener.localPort
+                scheduleIdle()
+                scope.launch { listen(listener) }
+            }
         }
     }
 
     /** Issues an independent invitation for the currently open session. */
     public suspend fun invite(): WatchInvite = withContext(ioDispatcher) {
         val addresses = localNetwork()
-        synchronized(lock) {
+        lock.withLock {
             val listenerPort = checkNotNull(server) { "Watch session is closed" }.localPort
             val now = clock()
             invites.values.removeAll { it <= now }
@@ -146,23 +148,41 @@ public class WatchHost internal constructor(
 
     /** Removes a guest and closes its link. */
     override fun remove(id: String) {
-        val connection = synchronized(lock) { admitted[id] } ?: return
+        val connection = lock.withLock { admitted[id] } ?: return
         scope.launch { connection.finish("removed") }
     }
 
     override suspend fun send(to: String, frame: JsonObject) {
-        val connection = synchronized(lock) { admitted[to].takeUnless { ending } } ?: return
+        val connection = lock.withLock { admitted[to].takeUnless { ending } } ?: return
         sendFrame(connection, frame)
     }
 
     override suspend fun broadcast(frame: JsonObject): Unit = withContext(ioDispatcher) {
-        val peers = synchronized(lock) { if (ending) emptyList() else admitted.values.toList() }
+        val peers = lock.withLock { if (ending) emptyList() else admitted.values.toList() }
         peers.map { connection -> launch { sendFrame(connection, frame) } }.joinAll()
     }
 
     /** Closes the listener and every connection, then completes [events]. */
     public suspend fun end() {
         endSession()
+    }
+
+    // why: close() is synchronous; cancel the listener, connections and scope without waiting for goodbyes
+    internal fun shutdown() {
+        val closing = lock.withLock {
+            if (!ending) {
+                ending = true
+                runCatching { server?.close() }
+                server = null
+                boundPort.value = null
+                invites.clear()
+            }
+            connections.toMap()
+        }
+        closing.keys.forEach { runCatching { it.close() } }
+        eventQueue.close()
+        closed.complete(Unit)
+        scope.cancel()
     }
 
     private suspend fun sendFrame(connection: WatchConnection, frame: JsonObject): Unit = withContext(ioDispatcher) {
@@ -174,7 +194,7 @@ public class WatchHost internal constructor(
     }
 
     private fun answer(id: String, accepted: Boolean) {
-        synchronized(lock) {
+        lock.withLock {
             if (pending[id]?.answer?.complete(accepted) == true) publishRequests()
         }
     }
@@ -193,10 +213,10 @@ public class WatchHost internal constructor(
 
     private fun register(socket: TlsSocket) {
         val connection = WatchConnection(socket)
-        synchronized(lock) {
+        lock.withLock {
             if (ending) {
                 connection.close()
-                return
+                return@withLock
             }
             // why: closing an evicted TLS socket can block on its reader, which must not stall the accept loop
             val slot = slots.hold(socket.remoteHost.orEmpty()) { scope.launch { connection.close() } }
@@ -231,17 +251,17 @@ public class WatchHost internal constructor(
         } finally {
             connection.close()
             slots.release(slot)
-            synchronized(lock) { forget(connection) }
+            lock.withLock { forget(connection) }
         }
     }
 
     private fun greet(connection: WatchConnection): WatchPeer {
         connection.handshake()
         val hello = connection.expect<WatchMessage.Hello>()
-        val valid = synchronized(lock) { (invites.remove(hello.token) ?: Long.MIN_VALUE) > clock() }
+        val valid = lock.withLock { (invites.remove(hello.token) ?: Long.MIN_VALUE) > clock() }
         if (hello.protocol < MIN_WATCH_PROTOCOL) reject(connection, "version", WatchEnd.TOO_OLD_THERE)
         if (!valid) reject(connection, "invite")
-        if (synchronized(lock) { isFull() }) reject(connection, "full")
+        if (lock.withLock { isFull() }) reject(connection, "full")
         connection.write(WatchMessage.Hello(protocol, name))
         return WatchPeer(connection.id, hello.name.watchName())
     }
@@ -251,7 +271,7 @@ public class WatchHost internal constructor(
         throw WatchFailure(localReason)
     }
 
-    private fun request(peer: WatchPeer, code: String, connection: WatchConnection): Pending = synchronized(lock) {
+    private fun request(peer: WatchPeer, code: String, connection: WatchConnection): Pending = lock.withLock {
         if (ending || peer.id in pending) throw IOException("Watch comparison unavailable")
         Pending(JoinRequest(peer.id, peer.name, code), connection).also {
             pending[peer.id] = it
@@ -260,7 +280,7 @@ public class WatchHost internal constructor(
     }
 
     private fun admit(peer: WatchPeer, connection: WatchConnection, slot: UnadmittedSlots.Slot) {
-        val reserved = synchronized(lock) {
+        val reserved = lock.withLock {
             if (ending) throw WatchFailure(WatchEnd.HOST_ENDED)
             !isFull() && admitting.add(peer.id)
         }
@@ -269,7 +289,7 @@ public class WatchHost internal constructor(
         try {
             // why: the session can send as soon as it sees Joined, so admission must be the first frame the guest sees
             connection.write(WatchMessage.Admitted(selfId, name))
-            synchronized(lock) {
+            lock.withLock {
                 if (ending || connection.isFinishing || connection.closed.isCompleted) throw WatchFailure(WatchEnd.HOST_ENDED)
                 slots.release(slot)
                 admitting.remove(peer.id)
@@ -280,7 +300,7 @@ public class WatchHost internal constructor(
                 eventQueue.trySend(HostEvent.Joined(peer))
             }
         } finally {
-            synchronized(lock) { admitting.remove(peer.id) }
+            lock.withLock { admitting.remove(peer.id) }
         }
     }
 
@@ -305,19 +325,27 @@ public class WatchHost internal constructor(
     }
 
     private suspend fun endSession(idleTimer: Job? = null): Unit = withContext(NonCancellable + ioDispatcher) {
-        val closing = synchronized(lock) {
-            if (idleTimer != null && (idleJob !== idleTimer || admitted.isNotEmpty())) return@withContext
-            if (ending) {
-                null
-            } else {
-                ending = true
-                runCatching { server?.close() }
-                server = null
-                boundPort.value = null
-                invites.clear()
-                connections.toMap()
+        var staleIdle = false
+        val closing: Map<WatchConnection, Job>? = lock.withLock {
+            when {
+                idleTimer != null && (idleJob !== idleTimer || admitted.isNotEmpty()) -> {
+                    staleIdle = true
+                    null
+                }
+
+                ending -> null
+
+                else -> {
+                    ending = true
+                    runCatching { server?.close() }
+                    server = null
+                    boundPort.value = null
+                    invites.clear()
+                    connections.toMap()
+                }
             }
         }
+        if (staleIdle) return@withContext
         if (closing == null) {
             closed.await()
         } else {

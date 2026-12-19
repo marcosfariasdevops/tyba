@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
@@ -89,5 +90,13 @@ class BrowseViewModelTest : UiTest() {
         vm.uiState.first { it.sfw.on }
         vm.turnSfwOff()
         assertEquals(false, vm.uiState.first { !it.sfw.on }.sfw.on)
+    }
+
+    @Test fun showingTheSeeAllPageSearchesItsRoute() = runTest {
+        val vm = viewModel()
+        vm.showResults(BrowseResultsRoute("ext", "cats"))
+        assertEquals("cats", vm.resultsSearch.state.value.searched)
+        vm.showResults(BrowseResultsRoute("ext", "dogs"))
+        assertEquals("dogs", vm.resultsSearch.state.value.searched)
     }
 }

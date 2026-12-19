@@ -6,7 +6,7 @@
 # - scripts/check/docs.sh and scripts/check/agents.sh
 # - the shell tests of scripts/dev/tests and scripts/ci when a path they read changed (the checks job's conditions; it runs the
 #   pr-agent trigger and desktop paths tests every time, this script when scripts/ci or .github changed)
-# - ktlint on the Kotlin files Spotless checks (<module>/src/**/*.kt and <module>/*.gradle.kts) that differ from the merge base,
+# - ktlint on the Kotlin files Spotless checks (<module>/src/**/*.kt, <module>/*.gradle.kts and the root *.gradle.kts) that differ from the merge base,
 #   at the version in gradle/libs.versions.toml, with the rules in .editorconfig (Spotless reads the same file)
 # Usage: sh scripts/check/fast.sh [--fix] [<base ref>]   (default base: origin/dev)
 #        sh scripts/check/fast.sh --pin   (CI: fails when the ktlint pin below is not the version in gradle/libs.versions.toml)
@@ -73,12 +73,12 @@ if changed scripts/ci .github; then
     run desktop-paths-test quiet sh scripts/ci/desktop-paths-test.sh
 fi
 
-# why: the same files Spotless's kotlin and kotlinGradle targets cover in each subproject (build.gradle.kts), and in build-logic's convention
-# project (#756); spikes are no subprojects, so CI formats nothing there
+# why: the same files Spotless's kotlin and kotlinGradle targets cover in each subproject (build.gradle.kts), in build-logic's convention
+# project (#756) and the root project's build scripts; spikes are no subprojects, so CI formats nothing there
 modules=$(sed -n 's/^include(\(.*\))$/\1/p' settings.gradle.kts | tr -d '": ' | tr ',' '|')
 [ -n "$modules" ] || { echo "fast.sh: found no one-line include(...) in settings.gradle.kts, so it cannot tell which Kotlin files Spotless checks" >&2; exit 1; }
 files=$({ git diff --name-only --diff-filter=d "$base" -- '*.kt' '*.kts'; git ls-files --others --exclude-standard -- '*.kt' '*.kts'; } |
-    grep -E "^(build-logic/convention|$(printf '%s' "$modules" | tr -d ':'))/(src/.*\.kt|[^/]*\.gradle\.kts)$" || true)
+    grep -E "^(build\.gradle\.kts|settings\.gradle\.kts|(build-logic/convention|$(printf '%s' "$modules" | tr -d ':'))/(src/.*\.kt|[^/]*\.gradle\.kts))$" || true)
 
 ktlint() {
     if [ "$version" != "$pinned" ]; then

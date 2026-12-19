@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyNow
@@ -48,6 +49,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlin.concurrent.Volatile
 
 /**
  * The feed (docs/library.md): the subscriptions' uploads, the refresh rounds that fetch them, and the channel avatars and details
@@ -156,6 +158,7 @@ internal class RoomFeedRepository(
 ) : FeedRepository {
 
     @Volatile private var avatarJob: Job? = null
+    private val avatarLock = newLock()
     private val onScreenAvatars = Mutex()
     private val avatarsAsked: MutableSet<SubKey> = concurrentSet()
 
@@ -247,7 +250,7 @@ internal class RoomFeedRepository(
             .map { (source, found) -> async { avatarsOf(source, found, gate) } }.awaitAll().sum()
     }
 
-    override fun fetchMissingAvatarsLater(): Job = synchronized(this) {
+    override fun fetchMissingAvatarsLater(): Job = avatarLock.withLock {
         avatarJob?.takeIf { it.isActive } ?: backgroundScope.launch {
             runCatchingContained {
                 fetchMissingAvatars()

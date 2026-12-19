@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -50,6 +51,7 @@ import kotlinx.coroutines.launch
  * What Subscriptions draws (docs/ui.md). [subscriptions] and [links] are null until loaded, so the first frame is not "no subscriptions"; [scope] is the picked
  * group and categories within what [choices] offer; [groupsFor] (with [groupsLink] for a media link row), [linkFor], [suggesting] and [unsubFor] are the open dialogs.
  */
+@Immutable
 data class SubscriptionsUiState(
     val subscriptions: List<Subscription>? = null,
     val links: MediaLinks? = null,

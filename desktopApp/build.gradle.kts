@@ -1,3 +1,4 @@
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.util.Locale
 
@@ -6,8 +7,8 @@ plugins {
     id("tyba.kover")
     id("tyba.compose")
     alias(libs.plugins.kotlin.serialization)
-    // why: #715, Compose Hot Reload (:desktopApp:hotRunJvm); the Compose plugin on the root classpath brings it, so its version follows `compose` in the catalog
-    id("org.jetbrains.compose.hot-reload")
+    // why: #715, Compose Hot Reload (:desktopApp:hotRunJvm); the catalog pins the release matching Compose 1.12.2 (docs/build-performance.md)
+    alias(libs.plugins.compose.hot.reload)
 }
 
 dependencies {
@@ -21,6 +22,8 @@ dependencies {
     implementation(libs.mpv.kmp.core)
     implementation(libs.mpv.kmp.compose)
     implementation(libs.jna)
+    // why: DesktopPlayerPlatform collects its state with collectAsStateWithLifecycle
+    implementation(libs.lifecycle.runtime.compose)
     // why: the playlist fetch and the player bridge take AppNetwork's OkHttpClient, which sharedLogic keeps off its API (#714)
     implementation(libs.okhttp)
     // why: the native StatusNotifierItem tray (docs/ui.md); the unixsocket transport is the JDK's own AF_UNIX channel, no native library
@@ -29,15 +32,8 @@ dependencies {
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
     runtimeOnly(libs.slf4j.nop)
     testImplementation(projects.testing)
-    // why: TestApp loads the UI watchModule of the player module, which sharedUI keeps as an implementation dependency
-    testImplementation(projects.featurePlayer)
-    // why: TestApp loads subscriptionsModule, which sharedUI keeps as an implementation dependency
-    testImplementation(projects.featureSubscriptions)
-    testImplementation(projects.featureSettings)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
-    // why: DesktopModuleTest names the HttpClient's engine, which the core module's client takes from AppNetwork.httpClient
-    testImplementation(libs.ktor.client.core)
     testImplementation(libs.koin.compose)
     // why: UiShots (:desktopApp:shots) renders the real App offscreen with an in-memory Room library
     testImplementation(libs.compose.ui.test)
@@ -48,8 +44,13 @@ dependencies {
     testImplementation(libs.sqlite.bundled)
     // why: a journey's heap step reads the size of the app's image memory cache
     testImplementation(libs.coil.compose)
-    // why: the shots seed signs the fake-channel extension with a throwaway Ed25519 key
-    testImplementation(libs.bouncycastle)
+}
+
+optInExperimentalCoroutinesApiInTests()
+
+extensions.configure<KoverProjectExtension> {
+    // why: shots and journey render the real App (screenshots, verify-tyba) and need -P inputs, so they are no unit tests to measure
+    currentProject { instrumentation { disabledForTestTasks.addAll("shots", "journey") } }
 }
 
 // why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktopApp:shots` (-Pshots=<glob> for some)
@@ -115,14 +116,19 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
 
 // why: jpackage packages only for the OS it runs on (packageDistributionForCurrentOS), so the host decides which launcher and native files
 // the package gets; the names follow Compose's app resources folders (windows-x64, macos-arm64, ...)
-val hostOs = System.getProperty("os.name").lowercase(Locale.ROOT).let {
-    when {
-        "windows" in it -> "windows"
-        "mac" in it -> "macos"
+// why: the packaged launcher, native archives and installers are configured per host, so the host OS and architecture are read during
+// configuration through providers, which records them as configuration-cache inputs
+val host = providers.systemProperty("os.name").zip(providers.systemProperty("os.arch")) { name, arch ->
+    val os = name.lowercase(Locale.ROOT)
+    val osName = when {
+        "windows" in os -> "windows"
+        "mac" in os -> "macos"
         else -> "linux"
     }
-}
-val hostTarget = "$hostOs-" + if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x64"
+    osName to "$osName-" + if (arch in setOf("aarch64", "arm64")) "arm64" else "x64"
+}.get()
+val hostOs = host.first
+val hostTarget = host.second
 
 // why: the Windows package bundles libmpv and both packages the WireGuard helper (ADR 0009), each pinned by hash; Linux gets them from the
 // Flatpak's modules. shinchiro's build is the usual libmpv for Windows

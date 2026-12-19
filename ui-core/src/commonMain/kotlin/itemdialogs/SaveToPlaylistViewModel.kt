@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
  * What the save-to-playlist picker draws. [playlists] is null until the first query answers, so the first frame is a skeleton; [containing] holds the ids of
  * the playlists the item is in; [naming] is the new-playlist name dialog.
  */
+@Immutable
 data class SaveToPlaylistUiState(
     val playlists: List<PlaylistSummary>? = null,
     val containing: Set<Long> = emptySet(),

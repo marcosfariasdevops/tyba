@@ -32,6 +32,10 @@ public class MatchIndex(rows: List<MatchedItem>) {
 
     public fun isEmpty(): Boolean = byKey.isEmpty()
 
+    override fun equals(other: Any?): Boolean = this === other || (other is MatchIndex && byKey == other.byKey && byGroup == other.byGroup)
+
+    override fun hashCode(): Int = 31 * byKey.hashCode() + byGroup.hashCode()
+
     public companion object {
         public val EMPTY: MatchIndex = MatchIndex(emptyList())
     }
