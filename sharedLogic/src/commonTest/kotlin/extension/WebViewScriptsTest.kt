@@ -178,7 +178,7 @@ class WebViewScriptsTest {
             assertEquals(1, result.getValue("xhrCalls").jsonPrimitive.int)
             val responses = result.getValue("responses").jsonArray.map { it.jsonObject }
             assertEquals(listOf(1, 0, 0, 0, 0), responses.map { it.getValue("cloneCalls").jsonPrimitive.int })
-            assertEquals(listOf(1, 0, 0, 0, 0), responses.map { it.getValue("textCalls").jsonPrimitive.int })
+            assertEquals(listOf(0, 0, 0, 0, 0), responses.map { it.getValue("textCalls").jsonPrimitive.int })
         } finally {
             js.close()
         }
@@ -260,7 +260,7 @@ class WebViewScriptsTest {
             assertTrue(result.getValue("truncated").jsonArray.all { it.jsonPrimitive.boolean })
             assertEquals(100, result.getValue("totalStored").jsonPrimitive.int)
             assertEquals(listOf(1, 1, 1, 0, 0), result.getValue("cloneCalls").jsonArray.map { it.jsonPrimitive.int })
-            assertEquals(listOf(1, 1, 1, 0, 0), result.getValue("textCalls").jsonArray.map { it.jsonPrimitive.int })
+            assertEquals(listOf(0, 0, 0, 0, 0), result.getValue("textCalls").jsonArray.map { it.jsonPrimitive.int })
         } finally {
             js.close()
         }
@@ -312,7 +312,7 @@ class WebViewScriptsTest {
                 js.evalString(
                     """
                     __queue.push({ status: 201, body: "unused", cloneThrows: true });
-                    __queue.push({ status: 202, body: "unused", textThrows: true });
+                    __queue.push({ status: 202, body: "unused", readThrows: true });
                     __queue.push({ status: 0, body: "", reject: "network" });
                     __queue.push({ status: 203, body: "still" });
                     await (async () => {
@@ -372,6 +372,65 @@ class WebViewScriptsTest {
             assertEquals(203, entries[4].getValue("status").jsonPrimitive.int)
             assertEquals("still", entries[4].getValue("bodyText").jsonPrimitive.content)
             assertFalse(entries[4].getValue("truncated").jsonPrimitive.boolean)
+        } finally {
+            js.close()
+        }
+    }
+
+    @Test fun hookSkipsBodyCaptureWhenStreamingOrTextDecoderIsUnavailableInQuickJs() = runTest {
+        val js = QuickJs.create(Dispatchers.Unconfined)
+        try {
+            js.evaluate<Any?>(HOOK_PRELUDE, "prelude.js")
+            js.evaluate<Any?>(webViewInterceptHookScript(listOf("example.org"), emptyList(), listOf(".m3u8"), captureResponseBody = true), "hook.js")
+            val result = lenientJson.parseToJsonElement(
+                js.evalString(
+                    """
+                    __queue.push({ status: 200, body: "secret", noStream: true });
+                    __queue.push({ status: 206, body: "secret2" });
+                    await (async () => {
+                      const r1 = await fetch("https://cdn.example.org/nostream.m3u8", { method: "GET" });
+                      await __settle();
+                      const savedDecoder = globalThis.TextDecoder;
+                      globalThis.TextDecoder = undefined;
+                      const r2 = await fetch("https://cdn.example.org/nodecoder.m3u8", { method: "GET" });
+                      await __settle();
+                      globalThis.TextDecoder = savedDecoder;
+                      const entries = __tybaTakeIntercepted();
+                      return JSON.stringify({
+                        r1: r1.status,
+                        r2: r2.status,
+                        entries: entries.map(function(e) {
+                          return {
+                            url: e.url,
+                            status: e.responseStatus === undefined ? null : e.responseStatus,
+                            body: e.responseBody === undefined || e.responseBody === null ? null : e.responseBody,
+                            truncated: e.responseBodyTruncated === true
+                          };
+                        }),
+                        responses: __wv.responses.map(function(r) {
+                          return { cloneCalls: r.cloneCalls, textCalls: r.textCalls, readCalls: r.readCalls };
+                        })
+                      });
+                    })()
+                    """.trimIndent(),
+                ),
+            ).jsonObject
+            assertEquals(200, result.getValue("r1").jsonPrimitive.int)
+            assertEquals(206, result.getValue("r2").jsonPrimitive.int)
+            val entries = result.getValue("entries").jsonArray.map { it.jsonObject }
+            assertEquals(2, entries.size)
+            assertEquals("https://cdn.example.org/nostream.m3u8", entries[0].getValue("url").jsonPrimitive.content)
+            assertEquals(200, entries[0].getValue("status").jsonPrimitive.int)
+            assertEquals(JsonNull, entries[0].getValue("body"))
+            assertFalse(entries[0].getValue("truncated").jsonPrimitive.boolean)
+            assertEquals("https://cdn.example.org/nodecoder.m3u8", entries[1].getValue("url").jsonPrimitive.content)
+            assertEquals(206, entries[1].getValue("status").jsonPrimitive.int)
+            assertEquals(JsonNull, entries[1].getValue("body"))
+            assertFalse(entries[1].getValue("truncated").jsonPrimitive.boolean)
+            val responses = result.getValue("responses").jsonArray.map { it.jsonObject }
+            assertEquals(listOf(0, 0), responses.map { it.getValue("cloneCalls").jsonPrimitive.int })
+            assertEquals(listOf(0, 0), responses.map { it.getValue("textCalls").jsonPrimitive.int })
+            assertEquals(listOf(0, 0), responses.map { it.getValue("readCalls").jsonPrimitive.int })
         } finally {
             js.close()
         }
@@ -450,6 +509,20 @@ private val HOOK_PRELUDE = """
       for (let i = 0; i < keys.length; i++) cb(this.map[keys[i]], keys[i]);
     };
     globalThis.Headers = MockHeaders;
+    function encodeBytes(text) {
+      const bytes = new Uint8Array(text.length);
+      for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0xff;
+      return bytes;
+    }
+    function FakeTextDecoder(encoding) {
+      this.encoding = encoding;
+      this.decode = function(bytes) {
+        let out = "";
+        for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+        return out;
+      };
+    }
+    globalThis.TextDecoder = FakeTextDecoder;
     globalThis.__queue = [];
     globalThis.fetch = function(input, init) {
       const url = typeof input === "string" ? input : (input && input.url ? input.url : String(input));
@@ -457,7 +530,7 @@ private val HOOK_PRELUDE = """
       globalThis.__wv.fetchCalls.push({ url: url, method: String(method), headers: (init && init.headers) || null });
       const item = globalThis.__queue.shift();
       if (!item) return Promise.reject(new Error("no queued response"));
-      const stats = { cloneCalls: 0, textCalls: 0, status: item.status || 0 };
+      const stats = { cloneCalls: 0, textCalls: 0, readCalls: 0, status: item.status || 0 };
       globalThis.__wv.responses.push(stats);
       if (item.reject) return Promise.reject(new Error(item.reject));
       const response = {
@@ -465,15 +538,44 @@ private val HOOK_PRELUDE = """
         clone: function() {
           stats.cloneCalls++;
           if (item.cloneThrows) throw new Error("clone failed");
-          return {
+          const cloned = {
             text: function() {
               stats.textCalls++;
               if (item.textThrows) return Promise.reject(new Error("text failed"));
               return Promise.resolve(item.body);
             }
           };
+          if (!item.noStream) {
+            const bytes = encodeBytes(item.body === undefined || item.body === null ? "" : String(item.body));
+            let delivered = false;
+            cloned.body = {
+              getReader: function() {
+                return {
+                  read: function() {
+                    stats.readCalls++;
+                    if (item.readThrows) return Promise.reject(new Error("read failed"));
+                    if (delivered) return Promise.resolve({ done: true });
+                    delivered = true;
+                    return Promise.resolve({ done: false, value: bytes });
+                  },
+                  cancel: function() { return Promise.resolve(); }
+                };
+              }
+            };
+          }
+          return cloned;
         }
       };
+      if (!item.noStream) {
+        response.body = {
+          getReader: function() {
+            return {
+              read: function() { return Promise.resolve({ done: true }); },
+              cancel: function() { return Promise.resolve(); }
+            };
+          }
+        };
+      }
       return Promise.resolve(response);
     };
     function FakeXHR() {

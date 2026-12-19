@@ -92,13 +92,14 @@ class DesktopWebViewTest {
     }
 
     @Test fun wkWebViewAvailabilityRequiresMacOS14OrLater() {
-        assertFalse(WkWebViewDriver.isMacOS14OrLater("22.6.0"))
-        assertFalse(WkWebViewDriver.isMacOS14OrLater("21.6"))
+        assertFalse(WkWebViewDriver.isMacOS14OrLater("13.6.9"))
+        assertFalse(WkWebViewDriver.isMacOS14OrLater("10.15"))
+        assertFalse(WkWebViewDriver.isMacOS14OrLater("14.x"))
         assertFalse(WkWebViewDriver.isMacOS14OrLater(""))
         assertFalse(WkWebViewDriver.isMacOS14OrLater("Darwin"))
-        assertTrue(WkWebViewDriver.isMacOS14OrLater("23.0.0"))
-        assertTrue(WkWebViewDriver.isMacOS14OrLater("23.4"))
-        assertTrue(WkWebViewDriver.isMacOS14OrLater("24.0.0"))
+        assertTrue(WkWebViewDriver.isMacOS14OrLater("14.0"))
+        assertTrue(WkWebViewDriver.isMacOS14OrLater("14.6.1"))
+        assertTrue(WkWebViewDriver.isMacOS14OrLater("15.1"))
     }
 
     @Test fun executeHelperCommandHandlesSuccessAndBadJsonOrUnsupportedOs() {
