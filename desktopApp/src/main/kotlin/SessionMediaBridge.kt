@@ -49,7 +49,7 @@ private val EXCLUDED_RESPONSE_HEADERS = setOf(
     "transfer-encoding",
     "upgrade",
 )
-private val HLS_URI_ATTRIBUTE = Regex("(?i)(?<![A-Za-z0-9-])(URI\\s*=\\s*\")([^\"]*)(\")")
+private val HLS_URI_ATTRIBUTE = Regex("""(?i)(?<![A-Za-z0-9-])(URI\s*=\s*)("[^"]*"|[^,"]*)""")
 private val DASH_PLACEHOLDER_BODY = Regex("[A-Za-z0-9_]+(?:%[0-9A-Za-z+-]+)?")
 private val DASH_AUTHORITY_SAFE = Regex("^(?i)https?://[^/?#]+/.*$")
 
@@ -139,6 +139,8 @@ internal class SessionMediaBridge(
             exchange.close()
         }
     }
+
+    fun owns(url: String): Boolean = url.startsWith("$origin/") && resolveTarget(url.removePrefix(origin)) != null
 
     private fun resolveTarget(rawPath: String): String? {
         if (closed.get()) return null
@@ -260,12 +262,15 @@ internal class SessionMediaBridge(
         val hls = isHls(finalUrl, contentType) || prefix == "#EXTM3U"
         val dash = !hls && (isDash(finalUrl, contentType) || prefix.contains("<MPD") || prefix.contains(":MPD"))
         if (method == "GET" && (hls || dash)) {
-            if (response.code != 200) throw IOException("unsupported manifest status ${response.code}")
+            if (response.code != 200 && response.code != 206) throw IOException("unsupported manifest status ${response.code}")
             val encoding = response.header("Content-Encoding")
             if (encoding != null && !encoding.equals("identity", ignoreCase = true)) {
                 throw IOException("unsupported manifest encoding")
             }
             val body = readBounded(response, MAX_MANIFEST_BYTES)
+            if (response.code == 206 && response.header("Content-Range") != "bytes 0-${body.lastIndex}/${body.size}") {
+                throw IOException("partial media manifest")
+            }
             if (hls) {
                 val text = body.decodeToString()
                 val rewritten = rewriteHls(text, finalUrl)
@@ -283,6 +288,8 @@ internal class SessionMediaBridge(
         copyResponseHeaders(exchange, response)
         exchange.responseHeaders.remove("Content-Length")
         exchange.responseHeaders.remove("Content-Encoding")
+        exchange.responseHeaders.remove("Content-Range")
+        exchange.responseHeaders.remove("Accept-Ranges")
         exchange.sendResponseHeaders(200, bytes.size.toLong())
         exchange.responseBody.use { it.write(bytes) }
     }
@@ -473,10 +480,9 @@ internal class SessionMediaBridge(
 
     private fun rewriteHlsAttributes(line: String, manifestUrl: String): String = HLS_URI_ATTRIBUTE.replace(line) { match ->
         val prefix = match.groupValues[1]
-        val reference = match.groupValues[2].trim()
-        val suffix = match.groupValues[3]
+        val reference = match.groupValues[2].trim().removeSurrounding("\"").trim()
         if (reference.isEmpty()) throw IOException("empty HLS URI")
-        prefix + routeResolvedUrl(manifestUrl, reference) + suffix
+        prefix + "\"" + routeResolvedUrl(manifestUrl, reference) + "\""
     }
 
     private fun rewriteDash(bytes: ByteArray, manifestUrl: String): String {

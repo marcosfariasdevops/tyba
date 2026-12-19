@@ -256,7 +256,7 @@ class MpvEngine internal constructor(
                 hlsRate = hlsRateOf(variants, maxHeight)
                 trace("hls variants ${variants.joinToString { "${it.height}p@${it.bandwidth}" }.ifEmpty { "none" }} open $hlsRate")
                 set("hls-bitrate", hlsRate)
-                val media = master?.takeIf { !source.live }?.let { hlsOpenPath(it, routedUrl, hlsRate, source.audioLanguage, source.audioOnly) }
+                val media = master?.takeIf { !source.live }?.let { hlsOpenPath(it, routedUrl, hlsRate, source.audioLanguage, source.audioOnly, ::allowedMediaUrl) }
                 if (media != null) vodMaster = master
                 val open = media ?: path
                 // why: the failed-load grace starts when mpv gets the file, not before a slow master fetch
@@ -281,6 +281,8 @@ class MpvEngine internal constructor(
             }
         }
     }
+
+    private fun allowedMediaUrl(url: String): Boolean = mediaBridge?.owns(url) ?: isWebUrl(url)
 
     private fun closeMediaBridge() {
         val old = synchronized(bridgeLock) {
@@ -612,7 +614,7 @@ class MpvEngine internal constructor(
         trace("hls reopen at $rate for max ${height}p")
         set("hls-bitrate", rate)
         val src = source
-        vodMaster?.let { m -> if (src != null) hlsOpenPath(m, src.url, rate, src.audioLanguage, src.audioOnly)?.let { loadedPath = it } }
+        vodMaster?.let { m -> if (src != null) hlsOpenPath(m, src.url, rate, src.audioLanguage, src.audioOnly, ::allowedMediaUrl)?.let { loadedPath = it } }
         reopenAtSize()
     }
     override fun selectAudio(trackId: String) = set("aid", trackId)
