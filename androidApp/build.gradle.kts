@@ -3,6 +3,8 @@ import com.android.build.api.variant.HostTestBuilder
 import com.android.build.api.variant.SigningConfigInfo
 import org.gradle.api.file.FileTreeElement
 import org.gradle.api.specs.Spec
+import java.io.File
+import java.security.KeyStore
 
 plugins {
     id("tyba.android.application")
@@ -50,10 +52,10 @@ val fetchWireproxy = wireproxyAbis.map { (abi, release) ->
 // falls back to the debug key, so it installs for a test but never passes for a published APK
 // why: a provider keeps the signing secrets and host home unread until a release build needs them
 val signStoreDir = layout.projectDirectory.asFile
-val signStoreType = java.security.KeyStore.getDefaultType()
+val signStoreType = KeyStore.getDefaultType()
 val releaseSigning = providers.environmentVariable("TYBA_APK_KS")
-    .orElse(providers.systemProperty("user.home").map { java.io.File(it, ".android/debug.keystore").absolutePath })
-    .map { path -> java.io.File(path).let { if (it.isAbsolute) it else java.io.File(signStoreDir, path) } }
+    .orElse(providers.systemProperty("user.home").map { File(it, ".android/debug.keystore").absolutePath })
+    .map { path -> File(path).let { if (it.isAbsolute) it else File(signStoreDir, path) } }
     .zip(
         providers.environmentVariable("TYBA_APK_PASS").orElse("android").zip(
             providers.environmentVariable("TYBA_APK_ALIAS").orElse("androiddebugkey"),
