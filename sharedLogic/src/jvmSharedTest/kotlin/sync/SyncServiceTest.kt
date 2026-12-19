@@ -75,7 +75,7 @@ class SyncServiceTest {
 
     // why: a TLS connection to the node from a device it has never seen
     private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): TlsSocket = threads.run {
-        val port = to.sync.boundPort.first { it != null }!!
+        val port = checkNotNull(to.sync.boundPort.first { it != null })
         to.library.syncSockets.tls(identity).syncSocket().apply {
             connect(PeerAddress("127.0.0.1", port), 5_000)
             // why: room for a TLS handshake on a loaded CI machine, and still under the 15 s greeting timeout, so a read timeout means B kept the connection
@@ -156,7 +156,7 @@ class SyncServiceTest {
         val a = node("Desktop")
         val b = node("Phone", greetingTimeoutMillis = 300)
         b.sync.start()
-        val port = b.sync.boundPort.first { it != null }!!
+        val port = checkNotNull(b.sync.boundPort.first { it != null })
         val idle = threads.run { List(4) { java.net.Socket("127.0.0.1", port) } }
         try {
             kotlinx.coroutines.delay(1_000)
@@ -400,7 +400,7 @@ class SyncServiceTest {
     @Test fun aFullAddressLosesItsOldestSilentConnection() = runBlocking<Unit> {
         val b = node("B")
         b.sync.start()
-        val port = b.sync.boundPort.first { it != null }!!
+        val port = checkNotNull(b.sync.boundPort.first { it != null })
         // why: plain TCP, not TLS: a connection holds its slot from accept on, like a silent host, and the kernel's accept queue is FIFO,
         // so B takes the slots in connect order; five TLS handshakes made the test hang on a loaded CI machine instead of on the eviction
         val sockets = threads.run { List(MAX_UNADMITTED_PER_HOST + 1) { java.net.Socket("127.0.0.1", port) } }
@@ -433,7 +433,7 @@ class SyncServiceTest {
     @Test fun onlyTls13IsAccepted() = runBlocking<Unit> {
         val b = node("B")
         b.sync.start()
-        val port = b.sync.boundPort.first { it != null }!!
+        val port = checkNotNull(b.sync.boundPort.first { it != null })
         threads.run {
             val old = syncContext(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
             old.soTimeout = 5_000
