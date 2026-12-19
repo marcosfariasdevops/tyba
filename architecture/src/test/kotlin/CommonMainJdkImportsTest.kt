@@ -13,15 +13,15 @@ class CommonMainJdkImportsTest {
     private val commentsAndStrings = Regex(""""{3}[\s\S]*?"{3}|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])'|/\*[\s\S]*?\*/|//[^\n]*""")
 
     private val forbiddenReferences = listOf(
-        Regex("""(?<![A-Za-z0-9_.])(?:java|javax)\.[A-Za-z_]""") to "fully qualified java/javax reference",
-        Regex("""(?<![A-Za-z0-9_.])kotlin\.jvm\.(?!JvmInline\b)[A-Za-z_]""") to "fully qualified kotlin.jvm reference",
-        Regex("""(?<![A-Za-z0-9_.])System\s*\.\s*(?:currentTimeMillis|nanoTime|getProperty)\b""") to "JVM System call",
-        Regex("""(?<![A-Za-z0-9_.])Runtime\s*\.\s*getRuntime\b""") to "JVM Runtime call",
+        Regex("""(?<![A-Za-z0-9_])(?:java|javax)\.[A-Za-z_]""") to "fully qualified java/javax reference",
+        Regex("""(?<![A-Za-z0-9_])kotlin\.jvm\.(?!JvmInline\b)[A-Za-z_]""") to "fully qualified kotlin.jvm reference",
+        Regex("""(?<![A-Za-z0-9_])System\s*\.\s*(?:currentTimeMillis|nanoTime|getProperty)\b""") to "JVM System call",
+        Regex("""(?<![A-Za-z0-9_])Runtime\s*\.\s*getRuntime\b""") to "JVM Runtime call",
         Regex("""\.\s*javaClass\b""") to "JVM javaClass",
         Regex("""::\s*class\s*\.\s*java\b""") to "JVM ::class.java",
-        Regex("""(?<![A-Za-z0-9_.])Charsets\s*\.\s*""") to "JVM Charsets",
-        Regex("""(?<![A-Za-z0-9_.])platformLocale\b""") to "platformLocale",
-        Regex("""(?<![A-Za-z0-9_.])(?:StackOverflowError|SecurityException)\b""") to "JVM exception type",
+        Regex("""(?<![A-Za-z0-9_])Charsets\s*\.\s*""") to "JVM Charsets",
+        Regex("""(?<![A-Za-z0-9_])platformLocale\b""") to "platformLocale",
+        Regex("""(?<![A-Za-z0-9_])(?:StackOverflowError|SecurityException)\b""") to "JVM exception type",
     )
 
     @Test fun commonMainImportsNoJvmApis() {
