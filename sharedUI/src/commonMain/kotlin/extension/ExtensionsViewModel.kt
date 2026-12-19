@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -79,6 +80,7 @@ internal data class ExtensionPageUi(
  * [page] is the page open below the entry page and [openId] the extension whose own page is open, with [extension] its settings. [sources], [keys],
  * [sourceOrder] (null while it loads) and [titlesGlobal] are what the entry page, the source order page and the pages' rows show.
  */
+@Immutable
 internal data class ExtensionsUiState(
     val repos: List<Repo> = emptyList(),
     val installed: List<InstalledExtension>? = null,

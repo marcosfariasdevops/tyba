@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -58,6 +59,7 @@ import kotlinx.coroutines.launch
  * What a channel page draws outside its tabs (docs/ui.md). [info] is the cached header until the fresh one arrives, null before either; [subscription] is null when not
  * followed; [canHide] and [hidden] pick the Hide or Unhide button; [confirmUnsub], [subscribing] and [linking] are the open dialogs.
  */
+@Immutable
 data class ChannelUiState(
     val info: ChannelInfo? = null,
     val subscription: Subscription? = null,

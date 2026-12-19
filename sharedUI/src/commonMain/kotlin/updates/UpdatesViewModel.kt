@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.updates
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -69,6 +70,7 @@ private val updateReadingOrder: Comparator<UpdateRow> = compareBy<UpdateRow>(
  * What Updates draws (docs/ui.md): [rounds] is null until the first query answers, so the first frame is a skeleton and not "no updates"; [running] is a refresh round;
  * [density] is the layout the list shows and [hiddenBy] the setting that hides every stored row, when one does.
  */
+@Immutable
 internal data class UpdatesUiState(
     val rounds: List<UpdateRoundUi>? = null,
     val running: Boolean = false,

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.tag
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -33,6 +34,7 @@ import kotlinx.coroutines.launch
  * each with its watched mark, progress and pinned thumbnail; [cursor] is the next page's, null on the last; [busy] is a page loading; [error] is
  * the text of the last failed load; [density] is the page's layout, which it shares with Browse.
  */
+@Immutable
 internal data class TagUiState(
     val items: List<MediaItemUi>? = null,
     val cursor: String? = null,

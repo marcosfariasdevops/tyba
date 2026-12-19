@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -38,6 +39,7 @@ internal val BookmarkGroup.key get() = item.source + "\n" + item.itemId
  * [channelKey] is the open channel, [itemKey] the open item inside it and [editing] the bookmark whose note is being edited. [items] is each group's item state by its key,
  * [density] the layout of the by-channel grid and [hiddenBy] the setting that hides every bookmark, when one does.
  */
+@Immutable
 internal data class BookmarksUiState(
     val groups: List<BookmarkGroup>? = null,
     val channels: List<BookmarkChannel>? = null,

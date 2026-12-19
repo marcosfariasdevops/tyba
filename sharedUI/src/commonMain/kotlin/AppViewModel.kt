@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
@@ -48,6 +49,7 @@ import kotlinx.coroutines.launch
  * What the app shell draws from the settings and the repositories (docs/ui.md): the look, the shortcuts, the DeArrow setup the cards read,
  * the unread count on the Library icon and where the floating mini-player sits.
  */
+@Immutable
 internal data class AppUiState(
     val look: Appearance = Appearance(),
     val keymap: Keymap = Keymap.Default,

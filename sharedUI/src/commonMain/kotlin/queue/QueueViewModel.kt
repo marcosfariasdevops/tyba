@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.queue
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -31,6 +32,7 @@ internal class QueueRow(val entry: QueueEntry, val ui: MediaItemUi)
  * What Library › Queue draws: [rows] is null until the first query answers, so the first frame is a skeleton and not "the queue is empty"; [confirmClear] is the open Clear
  * dialog; [hiddenBy] is the setting that hides every stored row, when one does.
  */
+@Immutable
 internal data class QueueUiState(val rows: List<QueueRow>? = null, val confirmClear: Boolean = false, val hiddenBy: HiddenBy? = null) {
     /** The entries in queue order, null until the first query answers. */
     val entries: List<QueueEntry>? = rows?.map { it.entry }
