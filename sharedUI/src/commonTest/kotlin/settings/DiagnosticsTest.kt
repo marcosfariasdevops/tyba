@@ -6,20 +6,20 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.crash_reports_count
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.memory_clear
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.memory_empty
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.memory_mark
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.memory_native_tracking
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.memory_native_tracking_restart
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.memory_now_hint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_count
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_mark
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_native_tracking
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_native_tracking_restart
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_now_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.runBlocking
@@ -48,8 +48,8 @@ class DiagnosticsTest : UiTest() {
         CrashReports.open(dir.toOkioPath()) { CrashEnvironment("1", "Linux", "pc") }.record("main", RuntimeException("x"))
         memory.add(mapOf("rss" to 812 * 1024L))
         setContent { TestHost(testGraph()) { DiagnosticsPage {} } }
-        onNodeWithText(str(Res.string.crash_reports_count, 1)).assertIsDisplayed()
-        onNodeWithText(str(Res.string.memory_now_hint, "812")).performClick()
+        onNodeWithText(str(SettingsRes.string.crash_reports_count, 1)).assertIsDisplayed()
+        onNodeWithText(str(SettingsRes.string.memory_now_hint, "812")).performClick()
         onNodeWithText("812 MB").assertIsDisplayed()
     }
 
@@ -60,7 +60,7 @@ class DiagnosticsTest : UiTest() {
         onNodeWithText("playback opened", substring = true).assertIsDisplayed()
         onNodeWithText("render: SOFTWARE_FAST", substring = true).assertExists()
         onNodeWithText("60 / 768 MB").assertIsDisplayed()
-        onNodeWithText(str(Res.string.memory_mark)).performClick()
+        onNodeWithText(str(SettingsRes.string.memory_mark)).performClick()
         waitForIdle()
         assertTrue(memory.entries().any { it is HistoryEntry.Event && it.text == "user marker" })
         onNodeWithText("user marker", substring = true).assertExists()
@@ -68,19 +68,19 @@ class DiagnosticsTest : UiTest() {
 
     @Test fun theNativeTrackingSwitchLeavesTheFlagForTheLauncherAndSaysItWaitsForARestart() = runComposeUiTest {
         setContent { TestHost(testGraph()) { MemoryPage {} } }
-        onNodeWithText(str(Res.string.memory_native_tracking)).performClick()
+        onNodeWithText(str(SettingsRes.string.memory_native_tracking)).performClick()
         assertTrue(Diagnostics.nativeTrackingRequested)
         assertTrue(dir.resolve("native-tracking").exists())
-        onNodeWithText(str(Res.string.memory_native_tracking_restart)).assertExists()
+        onNodeWithText(str(SettingsRes.string.memory_native_tracking_restart)).assertExists()
     }
 
     @Test fun clearingAsksFirstThenEmptiesTheHistory() = runComposeUiTest {
         memory.add(mapOf("rss" to 1024L))
         setContent { TestHost(testGraph()) { MemoryPage {} } }
-        onNodeWithText(str(Res.string.memory_clear)).performClick()
-        onAllNodesWithText(str(Res.string.memory_clear)).onLast().performClick()
+        onNodeWithText(str(SettingsRes.string.memory_clear)).performClick()
+        onAllNodesWithText(str(SettingsRes.string.memory_clear)).onLast().performClick()
         waitForIdle()
         assertTrue(memory.entries().isEmpty())
-        onNodeWithText(str(Res.string.memory_empty)).assertIsDisplayed()
+        onNodeWithText(str(SettingsRes.string.memory_empty)).assertIsDisplayed()
     }
 }

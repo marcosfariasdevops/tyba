@@ -1,0 +1,5 @@
+<resources>
+    <string name="reader_player_show">显示播放器</string>
+    <string name="reader_player_tuck">收起播放器</string>
+    <string name="reader_player_toolbar">正在播放：%1$s</string>
+</resources>

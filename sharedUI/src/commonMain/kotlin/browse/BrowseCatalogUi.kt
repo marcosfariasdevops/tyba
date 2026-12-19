@@ -109,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
@@ -118,7 +119,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenSourced
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_collapse
@@ -143,16 +143,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_podcast
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_video
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_unpin
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_down
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_age
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gate_empty_sfw
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_move_down
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_move_up
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_age
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_sfw
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -456,7 +455,7 @@ internal fun Shelf(
         val gateHid = LocalContentGate.current.emptiedBy(feed.items, { it.source }, { it.item.contentRating })
         if (gateHid != null) {
             // why: a shelf is a row, not a screen: the reason is a line of text, and the way out is in Settings and the SFW switch
-            Text(stringResource(if (gateHid == HiddenBy.SFW_MODE) Res.string.gate_empty_sfw else Res.string.gate_empty_age), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(if (gateHid == HiddenBy.SFW_MODE) CoreRes.string.gate_empty_sfw else CoreRes.string.gate_empty_age), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
             Text(stringResource(Res.string.explore_empty), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
@@ -637,7 +636,7 @@ internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons:
             }
         }
         HorizontalDivider()
-        Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } }
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_done)) } }
     }
 }
 
@@ -695,8 +694,8 @@ private fun ShelfRowItem(
     val texts = LocalExtensionTexts.current
     val section = view.state.sectionOf(pin) ?: return
     val source = names[pin.sourceKey] ?: pin.sourceKey
-    val up = stringResource(Res.string.common_move_up)
-    val down = stringResource(Res.string.common_move_down)
+    val up = stringResource(CoreRes.string.common_move_up)
+    val down = stringResource(CoreRes.string.common_move_down)
     Row(
         Modifier.fillMaxWidth()
             .toggleable(pinned, role = Role.Switch, onValueChange = { view.toggle(pin) })

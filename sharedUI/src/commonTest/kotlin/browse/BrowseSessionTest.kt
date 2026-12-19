@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowsePlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers

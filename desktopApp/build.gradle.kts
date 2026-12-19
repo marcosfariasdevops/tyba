@@ -29,6 +29,11 @@ dependencies {
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
     runtimeOnly(libs.slf4j.nop)
     testImplementation(projects.testing)
+    // why: TestApp loads the UI watchModule of the player module, which sharedUI keeps as an implementation dependency
+    testImplementation(projects.featurePlayer)
+    // why: TestApp loads subscriptionsModule, which sharedUI keeps as an implementation dependency
+    testImplementation(projects.featureSubscriptions)
+    testImplementation(projects.featureSettings)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
     // why: DesktopModuleTest names the HttpClient's engine, which the core module's client takes from AppNetwork.httpClient
@@ -69,19 +74,19 @@ tasks.register<Test>("shots") {
     testLogging.showStandardStreams = true
 }
 
-// why: one scripted user journey over the real App for the verify-tyba skill; -Pjourney=<file> -PjourneyOut=<dir>
+// why: one scripted user journey over the real App for the verify-tyba skill; journey.sh writes build/verify/journey-request.properties
 tasks.register<Test>("journey") {
     group = "verification"
     classpath = sourceSets.test.get().runtimeClasspath
     testClassesDirs = sourceSets.test.get().output.classesDirs
     filter.includeTestsMatching("*.verify.Journey")
-    providers.gradleProperty("journey").orNull?.let { systemProperty("journey.file", layout.settingsDirectory.asFile.resolve(it).absolutePath) }
-    systemProperty("journey.out", layout.settingsDirectory.asFile.resolve(providers.gradleProperty("journeyOut").orNull ?: "build/verify/journey").absolutePath)
     systemProperty("fixtures.dir", layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
-    // why: -PjourneyJfr records the journey with JFR's profile settings into journey.jfr beside its evidence, for the hot methods and allocations
-    systemProperty("journey.jfr", providers.gradleProperty("journeyJfr").isPresent)
+    // why: journey.sh writes each run's file, evidence directory and JFR switch into this request file instead of passing -P properties:
+    // a new -PjourneyOut per run changed the set of Gradle properties, a configuration cache key, so every journey reconfigured (#1243).
+    // The request's jfr switch records the journey with JFR's profile settings into journey.jfr beside the evidence
+    systemProperty("journey.request", layout.settingsDirectory.file("build/verify/journey-request.properties").asFile.absolutePath)
 }
 
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);

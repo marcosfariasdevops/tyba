@@ -1,0 +1,25 @@
+<resources>
+    <string name="feed_failed">%1$d 个订阅源失败</string>
+    <string name="feed_no_extension">%1$d 个订阅需要扩展</string>
+    <string name="feed_play_next">下一个播放</string>
+    <string name="feed_add_to_queue">添加到队列</string>
+    <string name="feed_open_in_browser">在浏览器中打开</string>
+    <string name="feed_added_to_queue">已添加到队列</string>
+    <string name="feed_playing_next">将接着播放</string>
+    <string name="feed_failed_show">查看</string>
+    <string name="item_menu_play_next">下一个</string>
+    <string name="item_menu_queue">队列</string>
+    <string name="item_menu_queued">已加入</string>
+    <string name="item_menu_later">稍后</string>
+    <string name="item_menu_audio_only">仅音频</string>
+    <string name="item_menu_more_downloads">更多下载选项</string>
+    <string name="item_menu_save">保存</string>
+    <string name="feed_view">视图</string>
+    <string name="feed_start">动态打开时显示</string>
+    <string name="feed_start_hint">应用启动时动态显示的类型。在动态中选择的类型会保留到应用关闭。</string>
+    <string name="feed_kind_automatic">自动</string>
+    <string name="feed_kind_all">全部</string>
+    <string name="feed_kind_videos">视频</string>
+    <string name="feed_kind_comics">漫画</string>
+    <string name="feed_kind_music">音乐</string>
+</resources>

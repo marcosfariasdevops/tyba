@@ -1,0 +1,5 @@
+<resources>
+    <string name="privacy_search_clear_confirm">Limpar o histórico de busca?</string>
+    <string name="privacy_search_clear_action">Limpar</string>
+    <string name="privacy_search_cleared">Histórico de busca limpo</string>
+</resources>

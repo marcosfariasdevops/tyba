@@ -105,10 +105,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_following
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add_note
@@ -140,6 +136,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_6
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_7
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_8
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_9
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -198,7 +199,7 @@ internal fun LibraryDialog(
                 Spacer(Modifier.height(Spacing.sm))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.tracking_score), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (row.score != null) TextButton({ row = row.copy(score = null) }) { Text(stringResource(Res.string.common_clear)) }
+                    if (row.score != null) TextButton({ row = row.copy(score = null) }) { Text(stringResource(CoreRes.string.common_clear)) }
                 }
                 ScoreReadout(row.score, scale)
                 ScoreSlider(row.score, scale) { row = row.copy(score = it) }
@@ -223,11 +224,11 @@ internal fun LibraryDialog(
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
             if (onRemove != null) TextButton(onRemove) { Text(stringResource(Res.string.tracking_remove), color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.weight(1f))
-            TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
+            TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) }
             TextButton({
                 onSave(row, follow)
                 onDismiss()
-            }) { Text(stringResource(Res.string.common_save)) }
+            }) { Text(stringResource(CoreRes.string.common_save)) }
         }
     }
     // why: the editor has a full-bleed banner and its own pinned actions, so it takes the custom-content dialog
@@ -428,7 +429,7 @@ private fun ScoreSlider(score: Int?, scale: ScoreScale, onChange: (Int?) -> Unit
 @Composable
 private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit, onChange: (TrackedWork) -> Unit) {
     val none = stringResource(Res.string.tracking_date_none)
-    val clear = stringResource(Res.string.common_clear)
+    val clear = stringResource(CoreRes.string.common_clear)
     val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
 
     @Composable
@@ -496,8 +497,8 @@ private fun DatePick(initial: String, onDismiss: () -> Unit, onPick: (String) ->
             TextButton({
                 state.selectedDateMillis?.let { onPick(localDateOf(it, TimeZone.UTC).toString()) }
                 onDismiss()
-            }) { Text(stringResource(Res.string.common_done)) }
+            }) { Text(stringResource(CoreRes.string.common_done)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     ) { DatePicker(state) }
 }

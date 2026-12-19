@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderBeside
@@ -61,8 +62,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistHeader
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
@@ -77,32 +78,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.OriginChips
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.OriginKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_failed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_load_more
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_playlist_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlist_remote_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_synced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_synced
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_load_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_playlist_count
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-
-@Serializable
-internal data class RemotePlaylistRoute(
-    val source: String,
-    val playlistId: String,
-    val title: String,
-    val thumbnail: String? = null,
-    val itemCount: Long = -1L,
-    val creatorId: String? = null,
-    val creatorName: String? = null,
-    val creatorAvatar: String? = null,
-) : PushedRoute
 
 /** What a source playlist's page asks of its ViewModel; each is one of [RemotePlaylistViewModel]'s functions, and [menu] is its items' menu. */
 private class RemotePlaylistEvents(
@@ -154,7 +142,7 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                     val all = loaded.map { it.ui.item }
                     scope.launch { playAll(if (shuffle) all.shuffled() else all, events.menu, onPlay) }
                 }
-                PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), inset, headerWidth, chips = {
+                PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(CoreRes.string.channel_playlist_count, it) }), inset, headerWidth, chips = {
                     OriginChips(
                         PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }),
                         state.sources,
@@ -177,7 +165,7 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth) }
                         state.error?.let { msg ->
                             item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-                                Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
+                                Text(stringResource(CoreRes.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
                             }
                         }
                         val list = shownItems
@@ -197,7 +185,7 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                         }
                         if (cursor != null && !state.busy) {
                             item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                                TextButton(events.onMore, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
+                                TextButton(events.onMore, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(CoreRes.string.channel_load_more)) }
                             }
                         }
                     }

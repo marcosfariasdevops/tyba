@@ -1,0 +1,7 @@
+<resources>
+    <string name="mihon_result">已导入 %1$d 部作品，%2$d 部已在书库中；%3$d 部未导入</string>
+    <plurals name="mihon_result_repos">
+        <item quantity="one">已添加 %1$d 个仓库</item>
+        <item quantity="other">已添加 %1$d 个仓库</item>
+    </plurals>
+</resources>

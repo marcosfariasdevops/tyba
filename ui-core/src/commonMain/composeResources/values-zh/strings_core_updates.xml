@@ -1,0 +1,26 @@
+<resources>
+    <string name="updates_section_smart">智能更新</string>
+    <string name="updates_refresh_now">立即刷新</string>
+    <string name="updates_refresh_now_hint">检查到期的频道。停止会保留已获取的内容。</string>
+    <string name="updates_smart">智能更新</string>
+    <string name="updates_smart_hint">先检查你最常看的频道，很少发布的频道会等到可能有新上传时再检查。关闭：每次刷新都检查所有频道。</string>
+    <string name="updates_channels">频道</string>
+    <string name="updates_channels_hint">每个频道的发布频率和下次检查时间</string>
+    <string name="updates_rate_limit">请求限制</string>
+    <string name="updates_rate_limit_hint">在扩展页面中设置</string>
+    <string name="updates_days">%1$d 天</string>
+    <string name="updates_hours">%1$d 小时</string>
+    <string name="autoload_title">滚动时自动加载</string>
+    <string name="autoload_feed">订阅动态</string>
+    <string name="autoload_comments">评论</string>
+    <string name="autoload_search">搜索结果</string>
+    <string name="autoload_channel">频道页面</string>
+    <string name="autoload_explore">探索</string>
+    <string name="autoload_hint">开启：接近列表末尾时自动加载下一页。关闭：点击“加载更多”按钮加载。来源繁忙（拒绝或放慢请求）时，其列表仍显示按钮。</string>
+    <string name="autoload_busy">来源繁忙，已暂停自动加载。加载更多</string>
+    <string name="cache_reuse_pages">页面复用时长</string>
+    <string name="cache_reuse_pages_hint">在此时间内打开过的频道标签页和探索页面（在本设备或已同步的设备上）会直接显示，不再请求来源。手动刷新仍会请求。</string>
+    <string name="cache_reuse_headers">频道头部复用时长</string>
+    <string name="cache_reuse_headers_hint">频道头部和探索分区，很少变化。</string>
+    <string name="updates_retry">来源限制，将于 %1$s 重试</string>
+</resources>

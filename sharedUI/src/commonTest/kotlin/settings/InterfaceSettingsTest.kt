@@ -15,6 +15,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_interface_phone
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.gestures_scope_system
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemVolumePref
@@ -23,19 +26,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.gestures
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_phone
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_brightness_help
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_interface
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.gestures_brightness_help
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -64,7 +67,7 @@ class InterfaceSettingsTest : UiTest() {
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(graph: TestGraph, section: SettingsSection, desktop: Boolean = false, levels: Levels = VideoDim()) = setContent { TestHost(graph, shell = testShell(expanded = true), desktop = desktop, levels = levels) { SettingsScreen(section, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph, section: SettingsSection, desktop: Boolean = false, levels: Levels = VideoDim()) = setContent { TestHost(graph, shell = testShell(expanded = true), desktop = desktop, levels = levels) { SettingsScreen(section, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
 
     private class SystemLevels : Levels {
         var asked = 0
@@ -82,8 +85,8 @@ class InterfaceSettingsTest : UiTest() {
         val graph = testGraph()
         show(graph, SettingsSection.LAYOUT)
         onNodeWithTag("ui-layout").performScrollTo()
-        onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_interface))) and hasAnyAncestor(hasTestTag("ui-layout")), useUnmergedTree = true).performClick()
-        onAllNodesWithText(str(Res.string.appearance_interface_phone)).onLast().performClick()
+        onNode(hasClickAction() and hasAnyDescendant(hasText(str(CoreRes.string.appearance_interface))) and hasAnyAncestor(hasTestTag("ui-layout")), useUnmergedTree = true).performClick()
+        onAllNodesWithText(str(SettingsRes.string.appearance_interface_phone)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(UiLayoutPref).first() } == UiLayout.PHONE }
     }
 
@@ -108,7 +111,7 @@ class InterfaceSettingsTest : UiTest() {
         onNodeWithTag("gestures-volume-scope").assertDoesNotExist()
         onNodeWithTag("gestures-brightness-scope").assertDoesNotExist()
         onNode(hasTestTag("help") and hasAnyAncestor(hasTestTag("gesture-DRAG_BRIGHTNESS")), useUnmergedTree = true).performScrollTo().performClick()
-        onNodeWithText(str(Res.string.gestures_brightness_help)).assertExists()
+        onNodeWithText(str(CoreRes.string.gestures_brightness_help)).assertExists()
     }
 
     @Test
@@ -118,7 +121,7 @@ class InterfaceSettingsTest : UiTest() {
         show(graph, SettingsSection.GESTURES, levels = levels)
         onNodeWithTag("gestures-volume-scope").assertExists()
         onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gestures-brightness-scope")), useUnmergedTree = true).performScrollTo().performClick()
-        onAllNodesWithText(str(Res.string.gestures_scope_system)).onLast().performClick()
+        onAllNodesWithText(str(SettingsRes.string.gestures_scope_system)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(SystemBrightnessPref).first() } }
         assertEquals(1, levels.asked)
         assertFalse(runBlocking { graph.prefs.pref(SystemVolumePref).first() })

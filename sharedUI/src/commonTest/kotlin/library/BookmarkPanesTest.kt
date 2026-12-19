@@ -24,12 +24,14 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -80,7 +82,7 @@ class BookmarkPanesTest : UiTest() {
         waitUntilDoesNotExist(hasTestTag("bookmark-item-page"))
         onNode(hasText("Beta video")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("bookmark-item-page"))
-        onAllNodesWithContentDescription(s(Res.string.nav_back))[0].performClick()
+        onAllNodesWithContentDescription(s(CoreRes.string.nav_back))[0].performClick()
         waitUntilAtLeastOneExists(hasTestTag("bookmark-list-pane"))
     }
 
@@ -94,7 +96,7 @@ class BookmarkPanesTest : UiTest() {
         onNodeWithTag("bookmark-list-pane").assertExists()
         onNodeWithTag("bookmark-item-empty").assertDoesNotExist()
         // why: with the items beside it the item page has no Back arrow of its own
-        onAllNodesWithContentDescription(s(Res.string.nav_back)).assertCountEquals(1)
+        onAllNodesWithContentDescription(s(CoreRes.string.nav_back)).assertCountEquals(1)
         runOnIdle { systemBack() }
         waitUntilAtLeastOneExists(hasTestTag("bookmark-item-empty"))
         onNodeWithTag("bookmark-list-pane").assertExists()
@@ -104,7 +106,7 @@ class BookmarkPanesTest : UiTest() {
         openChannel(wide = false)
         onNode(hasText("Alpha video")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("bookmark-item-page"))
-        val play = s(Res.string.player_play)
+        val play = s(CoreRes.string.player_play)
         waitUntilAtLeastOneExists(SemanticsMatcher("Play action") { it.config.getOrNull(SemanticsActions.OnClick)?.label == play })
     }
 

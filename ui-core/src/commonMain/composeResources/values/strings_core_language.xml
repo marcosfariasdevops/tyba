@@ -1,0 +1,4 @@
+<resources>
+    <string name="lang_title">Language</string>
+    <string name="lang_hint">Language of the app</string>
+</resources>

@@ -17,6 +17,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_high_contrast_on
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_mode_light
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_mode_system
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_dynamic
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -29,23 +35,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_light
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_system
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_dynamic
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_tyba
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_downloads
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_feed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_groups
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_screen_history
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_list
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_mode
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_palette
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_downloads
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_feed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_groups
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_history
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -55,7 +59,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class AppearanceSettingsTest : UiTest() {
     private fun ComposeUiTest.click(tag: String) = onNodeWithTag(tag).performScrollTo().performClick()
-    private fun ComposeUiTest.show(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.LAYOUT, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.LAYOUT, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
 
     @Test
     fun categoryHasLayoutSection() = assertEquals(listOf(SettingsSection.THEME, SettingsSection.LAYOUT, SettingsSection.LANGUAGE, SettingsSection.ACCESSIBILITY, SettingsSection.SHORTCUTS), SettingsCategory.APPEARANCE.sections)
@@ -70,7 +74,7 @@ class AppearanceSettingsTest : UiTest() {
     fun rowsAreTitledWithTheScreenNameNotThePrefKey() = runComposeUiTest {
         show(testGraph())
         onAllNodes(hasText("device.", substring = true), useUnmergedTree = true).assertCountEquals(0)
-        listOf(Res.string.appearance_screen_feed, Res.string.appearance_screen_history, Res.string.appearance_screen_downloads, Res.string.appearance_screen_groups).forEach {
+        listOf(CoreRes.string.appearance_screen_feed, CoreRes.string.appearance_screen_history, CoreRes.string.appearance_screen_downloads, CoreRes.string.appearance_screen_groups).forEach {
             val name = runBlocking { getString(it) }
             onNode(hasText(name) and hasAnyAncestor(hasTestTag("layout-row-${LayoutScreen.entries.first { s -> s.name.equals(it.key.removePrefix("appearance_screen_"), true) }.name}")), useUnmergedTree = true).assertExists()
         }
@@ -80,7 +84,7 @@ class AppearanceSettingsTest : UiTest() {
     fun closeRowOnlyOnTheDesktopAndWritesTheSetting() = runComposeUiTest {
         val graph = testGraph()
         var desktop by androidx.compose.runtime.mutableStateOf(false)
-        setContent { TestHost(graph, shell = testShell(expanded = true), desktop = desktop) { SettingsScreen(SettingsSection.LAYOUT, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true), desktop = desktop) { SettingsScreen(SettingsSection.LAYOUT, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithTag("close-minimizes").assertDoesNotExist()
         desktop = true
         onNodeWithTag("close-minimizes").performScrollTo()
@@ -109,12 +113,12 @@ class AppearanceSettingsTest : UiTest() {
         val graph = testGraph()
         runBlocking { graph.prefs.set(LayoutScreen.BROWSE.pref, FeedDensity.LIST) }
         show(graph)
-        val list = runBlocking { getString(Res.string.layout_list) }
+        val list = runBlocking { getString(CoreRes.string.layout_list) }
         onNodeWithTag("layout-mode-CHANNEL").performScrollTo()
         onNode(hasText(list) and hasAnyAncestor(hasTestTag("layout-mode-CHANNEL")), useUnmergedTree = true).assertExists()
     }
 
-    private fun ComposeUiTest.showTheme(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THEME, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.showTheme(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THEME, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
 
@@ -123,8 +127,8 @@ class AppearanceSettingsTest : UiTest() {
     @Test
     fun themeRowsShowDefaults() = runComposeUiTest {
         showTheme(testGraph())
-        hasChild("theme-palette", str(Res.string.appearance_palette_dynamic))
-        hasChild("theme-mode", str(Res.string.appearance_mode_system))
+        hasChild("theme-palette", str(SettingsRes.string.appearance_palette_dynamic))
+        hasChild("theme-mode", str(SettingsRes.string.appearance_mode_system))
     }
 
     @Test
@@ -132,12 +136,12 @@ class AppearanceSettingsTest : UiTest() {
         val graph = testGraph()
         showTheme(graph)
         onNodeWithTag("theme-palette").performScrollTo()
-        onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_palette))) and hasAnyAncestor(hasTestTag("theme-palette")), useUnmergedTree = true).performClick()
-        onAllNodesWithText(str(Res.string.appearance_palette_tyba)).onLast().performClick()
+        onNode(hasClickAction() and hasAnyDescendant(hasText(str(CoreRes.string.appearance_palette))) and hasAnyAncestor(hasTestTag("theme-palette")), useUnmergedTree = true).performClick()
+        onAllNodesWithText(str(SettingsRes.string.appearance_palette_tyba)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(ThemePalettePref).first() } == ThemePalette.TYBA }
         onNodeWithTag("theme-mode").performScrollTo()
-        onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_mode))) and hasAnyAncestor(hasTestTag("theme-mode")), useUnmergedTree = true).performClick()
-        onAllNodesWithText(str(Res.string.appearance_mode_light)).onLast().performClick()
+        onNode(hasClickAction() and hasAnyDescendant(hasText(str(CoreRes.string.appearance_mode))) and hasAnyAncestor(hasTestTag("theme-mode")), useUnmergedTree = true).performClick()
+        onAllNodesWithText(str(SettingsRes.string.appearance_mode_light)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(ThemeModePref).first() } == ThemeMode.LIGHT }
     }
 
@@ -145,7 +149,7 @@ class AppearanceSettingsTest : UiTest() {
     fun highContrastNoteShowsOnlyWhenOn() = runComposeUiTest {
         val off = testGraph()
         showTheme(off)
-        onNodeWithText(str(Res.string.appearance_high_contrast_on)).assertDoesNotExist()
+        onNodeWithText(str(SettingsRes.string.appearance_high_contrast_on)).assertDoesNotExist()
     }
 
     @Test
@@ -153,6 +157,6 @@ class AppearanceSettingsTest : UiTest() {
         val graph = testGraph()
         runBlocking { graph.prefs.set(HighContrastPref, true) }
         showTheme(graph)
-        waitUntil { onAllNodesWithText(str(Res.string.appearance_high_contrast_on)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { onAllNodesWithText(str(SettingsRes.string.appearance_high_contrast_on)).fetchSemanticsNodes().isNotEmpty() }
     }
 }

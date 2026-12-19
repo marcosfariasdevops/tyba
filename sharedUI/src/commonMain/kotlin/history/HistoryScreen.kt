@@ -13,8 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Bookmark
@@ -70,25 +68,25 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dayLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryMeta
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryRangesText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_chapter_percent
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chapters_position
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.entry_chapter_short
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.episodes_position
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_title
@@ -99,15 +97,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_no_matches
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_paused_notice
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_remove
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_run_collapse
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_run_count
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_run_expand
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_tab_stats
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.parts_position
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.chapters_position
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_hide
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_show
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.episodes_position
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.parts_position
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
@@ -229,20 +230,30 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
                             if (r is HistoryRow.Run) {
                                 val key = runKey(r)
                                 val open = key in expanded
-                                MediaEntry(
-                                    ui,
+                                val terms = Terms.of(e.type)
+                                val term = stringResource(terms.entry.titleRes())
+                                val seriesId = e.entry?.seriesId.orEmpty()
+                                WorkGroupCard(
+                                    WorkGroupUi(
+                                        key = key,
+                                        title = e.entry?.seriesTitle ?: e.title,
+                                        contentType = e.type,
+                                        primary = ui,
+                                        countLine = entryCountText(terms.entry, r.entries.size),
+                                        numbersLine = entryRangesText(terms, r.entries.map { it.entry?.number }),
+                                        expandLabel = stringResource(CoreRes.string.entries_show, term),
+                                        collapseLabel = stringResource(CoreRes.string.entries_hide, term),
+                                        poster = state.art.poster(e.source, seriesId),
+                                        cover = state.art.cover(e.source, seriesId),
+                                        source = extras.source,
+                                    ),
                                     events.menu,
-                                    { onPlay(item) },
                                     layout,
-                                    meta = e.entry?.seriesTitle,
-                                    portrait = true,
-                                    beside = runFacts(r),
-                                    source = extras.source,
+                                    { onPlay(item) },
+                                    open,
+                                    { events.onToggleRun(key) },
                                     actions = listOf(remove) + extras.actions,
-                                    primary = ItemAction(
-                                        stringResource(if (open) Res.string.history_run_collapse else Res.string.history_run_expand),
-                                        if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    ) { events.onToggleRun(key) },
+                                    copies = extras.copies,
                                 )
                             } else {
                                 MediaEntry(
@@ -269,7 +280,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
         ConfirmDialog(
             title = stringResource(Res.string.history_clear_title),
             text = stringResource(Res.string.history_clear_body),
-            confirmLabel = stringResource(Res.string.common_clear),
+            confirmLabel = stringResource(CoreRes.string.common_clear),
             destructive = true,
             onConfirm = events.onClear,
             onDismiss = { confirmClear = false },
@@ -320,7 +331,7 @@ private fun bookFacts(e: HistoryEntry): List<CardFact> {
     val text = when {
         percent == null -> null
         number != null -> stringResource(Res.string.book_row_chapter_percent, number, percent)
-        else -> stringResource(Res.string.book_row_percent, percent)
+        else -> stringResource(CoreRes.string.book_row_percent, percent)
     }
     return listOfNotNull(
         (e.entry?.let { entryLabel(Terms.of(e.type), it.section, it.number) } ?: e.title).let { CardFact(Icons.Outlined.Bookmark, it) },
@@ -336,39 +347,6 @@ private fun comicFacts(e: HistoryEntry): List<CardFact> = listOfNotNull(
 
 private fun runKey(r: HistoryRow.Run): String = "run/${r.latest.source}/${checkNotNull(r.latest.entry).seriesId}/${r.latest.itemId}"
 
-// why: chapters within 1.0 of each other read as one range ("1–5, 8"); unknown numbers are left out.
-internal fun chapterRangesText(numbers: List<Double?>): String {
-    val sorted = numbers.filterNotNull().distinct().sorted()
-    if (sorted.isEmpty()) return ""
-    val ranges = mutableListOf<Pair<Double, Double>>()
-    var start = sorted.first()
-    var end = start
-    for (n in sorted.drop(1)) {
-        if (n - end <= 1.0) {
-            end = n
-        } else {
-            ranges += start to end
-            start = n
-            end = n
-        }
-    }
-    ranges += start to end
-    return ranges.joinToString(", ") { (a, b) -> if (a == b) entryNumberText(a) else "${entryNumberText(a)}–${entryNumberText(b)}" }
-}
-
-@Composable
-private fun runFacts(r: HistoryRow.Run): List<CardFact> {
-    val numbers = r.entries.map { it.entry?.number }
-    val text = chapterRangesText(numbers)
-    val contiguous = !text.contains(", ")
-    val label = stringResource(Res.string.entry_chapter_short, text) +
-        if (contiguous) "" else " · " + pluralStringResource(Res.plurals.history_run_count, r.entries.size, r.entries.size)
-    return listOfNotNull(
-        CardFact(Icons.Outlined.Bookmark, label),
-        r.latest.progress.pageLabel?.let { CardFact(Icons.Outlined.AutoStories, "${it.page} / ${it.count}") },
-    )
-}
-
 /** "Part 3 of 12 · Creator" for a multi-part item (partIndex is 1-based), else the creator; an entry names "Series · S2 E5" in its place. */
 @Composable
 private fun historyMeta(e: HistoryEntry, copies: List<FeedItem> = emptyList()): String? {
@@ -376,9 +354,9 @@ private fun historyMeta(e: HistoryEntry, copies: List<FeedItem> = emptyList()): 
     val who = listOfNotNull(e.entry?.let { entryMeta(it, Terms.of(e.type)) } ?: creator, pageProgress(e)).joinToString(" · ").ifEmpty { null }
     val count = e.partCount?.takeIf { it >= 2 } ?: return who
     val res = when {
-        e.type == ContentType.AUDIOBOOK -> Res.string.chapters_position
-        e.partsKind == "episodes" -> Res.string.episodes_position
-        else -> Res.string.parts_position
+        e.type == ContentType.AUDIOBOOK -> CoreRes.string.chapters_position
+        e.partsKind == "episodes" -> CoreRes.string.episodes_position
+        else -> CoreRes.string.parts_position
     }
     val label = stringResource(res, e.partIndex ?: 1, count)
     return listOfNotNull(label, who).joinToString(" · ")

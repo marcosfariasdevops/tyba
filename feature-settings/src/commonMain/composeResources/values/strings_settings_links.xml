@@ -1,0 +1,4 @@
+<resources>
+    <string name="links_trusted_empty">None yet. Sites you chose not to be asked about again show up here.</string>
+    <string name="links_remove">Ask again for %1$s</string>
+</resources>

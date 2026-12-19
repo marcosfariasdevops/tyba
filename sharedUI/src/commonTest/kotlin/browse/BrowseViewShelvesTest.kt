@@ -23,11 +23,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberTestShelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking

@@ -1,0 +1,13 @@
+<resources>
+    <string name="groups_all_channels">所有频道</string>
+    <string name="groups_no_channels">没有频道</string>
+    <string name="groups_edit">编辑分组</string>
+    <string name="groups_channels">频道</string>
+    <string name="groups_kept_notice">你编辑过的分组已保留为你自己的分组</string>
+    <string name="groups_reason_matched">已匹配</string>
+    <string name="groups_reason_added">已添加</string>
+    <string name="groups_has_rule">有规则</string>
+    <string name="groups_title">分组</string>
+    <string name="groups_content_types">内容类型</string>
+    <string name="groups_categories">分类</string>
+</resources>

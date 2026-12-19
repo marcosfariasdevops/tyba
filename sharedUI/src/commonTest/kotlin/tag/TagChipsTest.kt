@@ -12,8 +12,9 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.testSeriesViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph

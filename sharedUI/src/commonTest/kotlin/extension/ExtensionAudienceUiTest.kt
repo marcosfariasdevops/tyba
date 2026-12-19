@@ -13,12 +13,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_audience_mixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -68,7 +69,7 @@ class ExtensionAudienceUiTest : UiTest() {
             db.extensions().upsertInstalled(InstalledExtension("test.ext", LOCAL_REPO, "Test extension", "1.0.0", manifest, "", "", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         // why: the installed list and the open page come from the database through the screen's ViewModel, which waitForIdle does not wait for
         waitUntil(timeoutMillis = EXTENSIONS_WAIT) { onAllNodesWithText(shown, substring = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(shown, substring = true).assertIsDisplayed()

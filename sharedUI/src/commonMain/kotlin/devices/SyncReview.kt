@@ -37,8 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_delete_all
@@ -53,7 +53,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_row_device
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_this_device
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_unknown_device
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.groupTile
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -118,7 +119,7 @@ private fun ReviewDialog(type: SyncType, rows: List<ReviewRow>, deviceName: (Str
     AdaptiveDialog(
         stringResource(Res.string.sync_review_dialog_title, stringResource(type.setting.title)),
         onDismiss,
-        confirmButton = { TextButton(onDismiss, Modifier.testTag("sync-review-done")) { Text(stringResource(Res.string.common_done)) } },
+        confirmButton = { TextButton(onDismiss, Modifier.testTag("sync-review-done")) { Text(stringResource(CoreRes.string.common_done)) } },
         tag = "sync-review-dialog",
         header = { Text(stringResource(Res.string.sync_review_dialog_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
     ) {

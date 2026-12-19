@@ -19,23 +19,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SEARCH_TRIGGERS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.normalizeSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_meta
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_search_key
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_search_key_reset
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_duplicate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChoiceRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_search_key
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -65,7 +66,7 @@ internal fun SearchKeyRows(extensionId: String, sources: List<BrowseSource>?, ke
     val defaults = searchKeys(sourceNames, emptyMap())
     val effective = searchKeys(sourceNames, overrides)
     var editing by remember { mutableStateOf<BrowseSource?>(null) }
-    val label = stringResource(Res.string.ext_search_key)
+    val label = stringResource(CoreRes.string.ext_search_key)
     mine.forEach { s ->
         val title = if (mine.size > 1) stringResource(Res.string.ext_meta, label, sourceNames.getValue(s.key)) else label
         SettingRow(title, "${keys.trigger}${effective.getValue(s.key)}", onClick = { editing = s }, modifier = Modifier.testTag("search-key-${s.key}"))
@@ -97,8 +98,8 @@ internal fun SearchKeyRows(extensionId: String, sources: List<BrowseSource>?, ke
                     TextButton({ draft = "" }, Modifier.padding(top = Spacing.xs)) { Text(stringResource(Res.string.ext_search_key_reset)) }
                 }
             },
-            confirmButton = { TextButton(save) { Text(stringResource(Res.string.common_save)) } },
-            dismissButton = { TextButton({ editing = null }) { Text(stringResource(Res.string.common_cancel)) } },
+            confirmButton = { TextButton(save) { Text(stringResource(CoreRes.string.common_save)) } },
+            dismissButton = { TextButton({ editing = null }) { Text(stringResource(CoreRes.string.common_cancel)) } },
         )
     }
 }

@@ -32,9 +32,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExpandedPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatEndsAt
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatRemainingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
-import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchControls
 import kotlinx.coroutines.flow.update
 import kotlin.math.abs
 import kotlin.test.Test

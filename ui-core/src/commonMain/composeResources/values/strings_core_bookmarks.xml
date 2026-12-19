@@ -1,0 +1,8 @@
+<resources>
+    <string name="bookmarks_title">Bookmarks</string>
+    <string name="bookmarks_go">Go to bookmark</string>
+    <string name="bookmarks_note">Note (optional)</string>
+    <string name="bookmarks_edit">Edit note</string>
+    <string name="bookmarks_delete">Delete bookmark</string>
+    <string name="bookmarks_no_note">No note</string>
+</resources>

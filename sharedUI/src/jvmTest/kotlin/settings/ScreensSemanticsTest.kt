@@ -17,14 +17,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.SeekBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -58,7 +62,7 @@ class ScreensSemanticsTest {
                 setContent { TestHost(graph) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
                 val alpha = onAllNodes(hasText("Alpha"))
                 alpha.assertCountEquals(1)
-                assertEquals(s(Res.string.channel_open), alpha[0].fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+                assertEquals(s(CoreRes.string.channel_open), alpha[0].fetchSemanticsNode().config[SemanticsActions.OnClick].label)
             }
         }
     }
@@ -66,7 +70,7 @@ class ScreensSemanticsTest {
     @Test
     fun settingsPageHasHeading() = runComposeUiTest {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.QUALITY, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.QUALITY, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(2 + SettingsCategory.WATCHING.sections.count { it.page == null }) // the page heading, one per section and one over the tiles of the sections that are pages; the search bar holds no title
     }
 

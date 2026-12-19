@@ -1,0 +1,209 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
+
+import androidx.compose.runtime.Composable
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.extensionapi.defaultEntryTerm
+import io.gitlab.marcosfariasdev.tyba.extensionapi.defaultSectionTerm
+import io.gitlab.marcosfariasdev.tyba.extensionapi.entryTerm
+import io.gitlab.marcosfariasdev.tyba.extensionapi.sectionTerm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_chapter
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_episode
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_issue
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_track
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_title_chapter
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_title_episode
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_title_issue
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_title_track
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_chapter_short
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_episode_short
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_issue_short
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_label_join
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_chapter
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_episode
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_issue
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_track
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_track_short
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_progress
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_arc_n
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_arc_short
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_part_n
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_part_short
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_season_n
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_season_short
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_volume_n
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_volume_short
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_comments
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_empty_chapter
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_empty_episode
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_empty_issue
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_empty_track
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_likes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable_reason
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_views
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** What a series calls its sections and entries (ADR 0019). */
+data class Terms(val section: SectionTerm, val entry: EntryTerm) {
+    companion object {
+        // why: an EntryRef does not carry the series' labels, so rows made from one fall back to what the content type calls them
+        fun of(type: ContentType): Terms = Terms(type.defaultSectionTerm(), type.defaultEntryTerm())
+        fun of(series: Series): Terms = Terms(series.sectionTerm(), series.entryTerm())
+    }
+}
+
+/** An entry number as a source shows it: 3.0 is "3", 12.5 stays "12.5". */
+fun entryNumberText(n: Double): String = if (n % 1.0 == 0.0 && n >= Long.MIN_VALUE && n <= Long.MAX_VALUE) n.toLong().toString() else n.toString()
+
+/** Entry numbers joined into ranges: "1–5, 8"; unknown numbers are left out. */
+public fun entryRanges(numbers: List<Double?>): String {
+    val sorted = numbers.filterNotNull().distinct().sorted()
+    if (sorted.isEmpty()) return ""
+    val ranges = mutableListOf<Pair<Double, Double>>()
+    var start = sorted.first()
+    var end = start
+    for (n in sorted.drop(1)) {
+        if (n - end <= 1.0) {
+            end = n
+        } else {
+            ranges += start to end
+            start = n
+            end = n
+        }
+    }
+    ranges += start to end
+    return ranges.joinToString(", ") { (a, b) -> if (a == b) entryNumberText(a) else "${entryNumberText(a)}–${entryNumberText(b)}" }
+}
+
+/** The entry numbers in the series' own term: "Ch. 1–5, 8"; empty without numbers. */
+@Composable
+public fun entryRangesText(terms: Terms, numbers: List<Double?>): String {
+    val text = entryRanges(numbers)
+    return if (text.isEmpty()) "" else stringResource(terms.entry.short(), text)
+}
+
+/** How many entries the work has, in its own term: "3 chapters", "2 episodes". */
+@Composable
+public fun entryCountText(term: EntryTerm, count: Int): String = when (term) {
+    EntryTerm.EPISODE -> pluralStringResource(CoreRes.plurals.entries_count_episode, count, count)
+    EntryTerm.CHAPTER -> pluralStringResource(CoreRes.plurals.entries_count_chapter, count, count)
+    EntryTerm.ISSUE -> pluralStringResource(CoreRes.plurals.entries_count_issue, count, count)
+    EntryTerm.TRACK -> pluralStringResource(CoreRes.plurals.entries_count_track, count, count)
+}
+
+private fun SectionTerm.numbered(): StringResource = when (this) {
+    SectionTerm.SEASON -> CoreRes.string.section_season_n
+    SectionTerm.VOLUME -> CoreRes.string.section_volume_n
+    SectionTerm.ARC -> CoreRes.string.section_arc_n
+    SectionTerm.PART -> CoreRes.string.section_part_n
+}
+
+private fun SectionTerm.short(): StringResource = when (this) {
+    SectionTerm.SEASON -> CoreRes.string.section_season_short
+    SectionTerm.VOLUME -> CoreRes.string.section_volume_short
+    SectionTerm.ARC -> CoreRes.string.section_arc_short
+    SectionTerm.PART -> CoreRes.string.section_part_short
+}
+
+private fun EntryTerm.short(): StringResource = when (this) {
+    EntryTerm.EPISODE -> CoreRes.string.entry_episode_short
+    EntryTerm.CHAPTER -> CoreRes.string.entry_chapter_short
+    EntryTerm.ISSUE -> CoreRes.string.entry_issue_short
+    EntryTerm.TRACK -> CoreRes.string.entry_track_short
+}
+
+/** "Season 2" / "Volume 2": a section's name when the source gave none. */
+@Composable
+fun sectionName(term: SectionTerm, number: Int): String = stringResource(term.numbered(), number)
+
+/** The title of the panel listing entries: Episodes, Chapters, Issues or Tracks. */
+fun EntryTerm.titleRes(): StringResource = when (this) {
+    EntryTerm.EPISODE -> CoreRes.string.entries_title_episode
+    EntryTerm.CHAPTER -> CoreRes.string.entries_title_chapter
+    EntryTerm.ISSUE -> CoreRes.string.entries_title_issue
+    EntryTerm.TRACK -> CoreRes.string.entries_title_track
+}
+
+/** What a series page says when it has no entries yet. */
+fun EntryTerm.emptyRes(): StringResource = when (this) {
+    EntryTerm.EPISODE -> CoreRes.string.series_empty_episode
+    EntryTerm.CHAPTER -> CoreRes.string.series_empty_chapter
+    EntryTerm.ISSUE -> CoreRes.string.series_empty_issue
+    EntryTerm.TRACK -> CoreRes.string.series_empty_track
+}
+
+/** The accessibility label for opening one entry of a list. */
+fun EntryTerm.playRes(): StringResource = when (this) {
+    EntryTerm.EPISODE -> CoreRes.string.entry_play_episode
+    EntryTerm.CHAPTER -> CoreRes.string.entry_play_chapter
+    EntryTerm.ISSUE -> CoreRes.string.entry_play_issue
+    EntryTerm.TRACK -> CoreRes.string.entry_play_track
+}
+
+/** "S2 E5", "Vol. 2 Ch. 5", "E5" or "S2" by what the source gave and what the series calls its parts; null when it gave neither. */
+@Composable
+fun entryLabel(terms: Terms, section: Int?, number: Double?): String? {
+    val s = section?.let { stringResource(terms.section.short(), it) }
+    val e = number?.let { stringResource(terms.entry.short(), entryNumberText(it)) }
+    return when {
+        s != null && e != null -> stringResource(CoreRes.string.entry_label_join, s, e)
+        else -> s ?: e
+    }
+}
+
+/** "Series title · S2 E5" for an entry of [ref]. */
+@Composable
+fun entryMeta(ref: EntryRef, terms: Terms): String = listOfNotNull(ref.seriesTitle, entryLabel(terms, ref.section, ref.number)).joinToString(" · ")
+
+/** "Series title · S2 E5" for a playing entry, else null. */
+@Composable
+fun nowPlayingEntryLine(n: NowPlaying): String? = n.entryRef?.let { entryMeta(it, Terms.of(n.item.type)) }?.ifEmpty { null }
+
+/** The line under an item's title: an entry names its series and place, anything else its creator(s). */
+@Composable
+fun creatorLine(item: PlayItem, copies: List<FeedItem> = emptyList()): String? = item.entry?.let { entryMeta(it, Terms.of(item.type)) } ?: item.channelTargets(copies).map { it.creator }.channelLabel().ifEmpty { null }
+
+/** "p. 8/20" for a comic chapter read part way, from its history row (docs/reader.md); null for anything else. */
+@Composable
+fun pageProgress(e: HistoryEntry?): String? {
+    val label = e?.progress?.pageLabel ?: return null
+    return stringResource(CoreRes.string.reader_page_progress, label.page, label.count)
+}
+
+/** The counts a source shows for an entry, as one line: "1.2K views · 34 likes · 12 comments"; null when it shows none (API 1.29.0). */
+@Composable
+fun entryStats(stats: ItemStats?): String? {
+    if (stats == null) return null
+    return listOfNotNull(
+        stats.views?.let { stringResource(CoreRes.string.series_views, compactCount(it)) },
+        stats.likes?.let { stringResource(CoreRes.string.series_likes, compactCount(it)) },
+        stats.comments?.let { stringResource(CoreRes.string.series_comments, compactCount(it)) },
+    ).joinToString(" · ").ifEmpty { null }
+}
+
+/**
+ * The line under an entry's title: why the source cannot open it, then the counts it shows (API 1.29.0). Null when it has neither.
+ * The item stays listed; the app tells the reason when a tap is refused.
+ */
+@Composable
+fun entryStatus(item: PlayItem): String? = listOfNotNull(
+    item.unavailable?.let { reason ->
+        if (reason.isBlank()) stringResource(CoreRes.string.series_unavailable) else stringResource(CoreRes.string.series_unavailable_reason, reason)
+    },
+    entryStats(item.stats),
+).joinToString(" · ").ifEmpty { null }

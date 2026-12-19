@@ -8,16 +8,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CONTENT_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguageRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageEntryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_titles_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_titles_language
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_titles_language_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_titles_romanized
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_original
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_captions_app
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_titles_original
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_captions_app
 import org.jetbrains.compose.resources.stringResource
 
 private const val ROMANIZED = "-ro"
@@ -29,8 +30,8 @@ private val ROMANIZABLE = listOf("ja", "ko", "zh")
  */
 @Composable
 internal fun TitlesLanguageRow(sourceLanguages: List<String>, own: String, global: String, onSet: (String) -> Unit) {
-    val appLabel = stringResource(Res.string.playback_captions_app, displayLanguage(Locale.current.language))
-    val originalLabel = stringResource(Res.string.lang_titles_original)
+    val appLabel = stringResource(CoreRes.string.playback_captions_app, displayLanguage(Locale.current.language))
+    val originalLabel = stringResource(CoreRes.string.lang_titles_original)
     val tags = (sourceLanguages + CONTENT_LANGUAGES).distinct().let { base -> (base + ROMANIZABLE.filter { it in base }.map { "$it$ROMANIZED" }).distinct() }
     val current = own.takeIf { it.isNotEmpty() && it != APP_LANGUAGE && it != ORIGINAL_TEXT }
     val languages = (tags + listOfNotNull(current)).distinct()

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parts_position">Parte %1$d de %2$d</string>
+    <string name="episodes_position">Episódio %1$d de %2$d</string>
+    <string name="chapters_position">Capítulo %1$d de %2$d</string>
+</resources>

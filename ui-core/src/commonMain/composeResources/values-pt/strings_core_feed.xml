@@ -1,0 +1,25 @@
+<resources>
+    <string name="feed_failed">%1$d feeds falharam</string>
+    <string name="feed_no_extension">%1$d inscrições precisam de uma extensão</string>
+    <string name="feed_play_next">Reproduzir a seguir</string>
+    <string name="feed_add_to_queue">Adicionar à fila</string>
+    <string name="feed_open_in_browser">Abrir no navegador</string>
+    <string name="feed_added_to_queue">Adicionado à fila</string>
+    <string name="feed_playing_next">Será reproduzido a seguir</string>
+    <string name="feed_failed_show">Mostrar</string>
+    <string name="item_menu_play_next">A seguir</string>
+    <string name="item_menu_queue">Fila</string>
+    <string name="item_menu_queued">Na fila</string>
+    <string name="item_menu_later">Depois</string>
+    <string name="item_menu_audio_only">Só o áudio</string>
+    <string name="item_menu_more_downloads">Mais opções de download</string>
+    <string name="item_menu_save">Salvar</string>
+    <string name="feed_view">Ver</string>
+    <string name="feed_start">Abrir o Feed em</string>
+    <string name="feed_start_hint">O tipo que o Feed mostra quando o app abre. Um tipo escolhido no Feed vale até o app fechar.</string>
+    <string name="feed_kind_automatic">Automático</string>
+    <string name="feed_kind_all">Todos</string>
+    <string name="feed_kind_videos">Vídeos</string>
+    <string name="feed_kind_comics">Quadrinhos</string>
+    <string name="feed_kind_music">Música</string>
+</resources>

@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapsh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_open
@@ -28,7 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
@@ -55,7 +56,7 @@ class ExtensionWebViewUiTest : UiTest() {
             db.extensions().upsertInstalled(InstalledExtension(id, LOCAL_REPO, name, "1.0.0", manifestJson, "globalThis.extension = {};", "", 0))
         }
         requestedExtensionPage.value = null
-        setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, {}, null, lock = null, onJoinWatch = {}) } }
+        setContent { TestHost(graph) { SettingsScreen(SettingsSection.INSTALLED, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         openInstalledExtension(name)
         block(graph)
     }

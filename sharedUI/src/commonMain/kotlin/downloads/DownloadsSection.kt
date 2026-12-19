@@ -112,6 +112,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Scrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -128,11 +129,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_again
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_audio
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_cancel_count
@@ -166,9 +162,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_archive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_manual
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_downloaded
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_failed
@@ -176,8 +170,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_left
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_tile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unpin
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_open
-import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.downloads_section_archive
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.downloads_section_manual
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_open
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -359,7 +360,7 @@ private fun DownloadDialogs(state: DownloadsUiState, events: DialogEvents) {
         ConfirmDialog(
             title = stringResource(Res.string.downloads_delete_title),
             text = stringResource(Res.string.downloads_delete_body),
-            confirmLabel = stringResource(Res.string.common_delete),
+            confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = { events.onDelete(e) },
             onDismiss = events.onDismissDelete,
@@ -370,7 +371,7 @@ private fun DownloadDialogs(state: DownloadsUiState, events: DialogEvents) {
         ConfirmDialog(
             title = pluralStringResource(Res.plurals.downloads_delete_read_title, read.size, read.size),
             text = stringResource(Res.string.downloads_delete_body),
-            confirmLabel = stringResource(Res.string.common_delete),
+            confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = { events.onDeleteRead(read) },
             onDismiss = events.onDismissRead,
@@ -381,7 +382,7 @@ private fun DownloadDialogs(state: DownloadsUiState, events: DialogEvents) {
         ConfirmDialog(
             title = stringResource(Res.string.downloads_delete_all_title, s.title),
             text = pluralStringResource(Res.plurals.downloads_delete_all_body, s.rows.size, s.rows.size),
-            confirmLabel = stringResource(Res.string.common_delete),
+            confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = { events.onDeleteAll(s.rows) },
             onDismiss = events.onDismissAll,
@@ -399,7 +400,7 @@ private fun FilterChips(filters: List<DownloadFilter>, selected: DownloadFilter,
         FilterChip(f == selected, { onPick(f) }, {
             Text(
                 when (f) {
-                    DownloadFilter.ALL -> stringResource(Res.string.common_all)
+                    DownloadFilter.ALL -> stringResource(CoreRes.string.common_all)
                     DownloadFilter.COMICS -> stringResource(Res.string.downloads_filter_comics)
                     DownloadFilter.VIDEOS -> stringResource(Res.string.downloads_filter_videos)
                     DownloadFilter.IN_PROGRESS -> stringResource(Res.string.downloads_in_progress, inProgress)
@@ -451,7 +452,7 @@ private fun DownloadsGrid(
         }
         if (showVideos) {
             val kept = keptBytes(videos)
-            for ((kind, title) in listOf(DownloadKind.MANUAL to Res.string.downloads_section_manual, DownloadKind.ARCHIVE to Res.string.downloads_section_archive)) {
+            for ((kind, title) in listOf(DownloadKind.MANUAL to CoreRes.string.downloads_section_manual, DownloadKind.ARCHIVE to CoreRes.string.downloads_section_archive)) {
                 val list = videos.filter { it.kind == kind && (!active || it.inProgress) }
                 if (active && list.isEmpty()) continue
                 sectionHeader("section/$kind", layout) {
@@ -529,7 +530,7 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, onPlay: (PlayItem) -> Unit, 
                 close()
                 events.series.onAskAll()
             }
-            OverflowItem(stringResource(Res.string.series_open), Icons.AutoMirrored.Filled.MenuBook) {
+            OverflowItem(stringResource(CoreRes.string.series_open), Icons.AutoMirrored.Filled.MenuBook) {
                 close()
                 shell.nav.openSeries(SeriesRoute(s.source, s.seriesId, s.title, s.cover))
             }
@@ -550,7 +551,7 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, onPlay: (PlayItem) -> Unit, 
                             }
                             if (onBack == null) {
                                 menu()
-                                onClose?.let { IconAction(Icons.Default.Close, stringResource(Res.string.common_close), it) }
+                                onClose?.let { IconAction(Icons.Default.Close, stringResource(CoreRes.string.common_close), it) }
                             }
                         }
                         val bulk = seriesBulkAction(s)
@@ -623,10 +624,10 @@ private fun ChapterRow(e: DownloadEntry, inset: Dp, row: RowEvents, onPlay: (Pla
         }
         val resume = { row.onResume(e) }
         when (chapterAction(e)) {
-            DownloadAction.DELETE -> IconAction(Icons.Default.Delete, stringResource(Res.string.common_delete), { row.onAskDelete(e) }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            DownloadAction.DELETE -> IconAction(Icons.Default.Delete, stringResource(CoreRes.string.common_delete), { row.onAskDelete(e) }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             DownloadAction.RETRY -> IconAction(Icons.Default.Refresh, stringResource(Res.string.downloads_retry), resume)
             DownloadAction.DOWNLOAD_AGAIN -> IconAction(Icons.Default.Refresh, stringResource(Res.string.downloads_again), resume)
-            else -> IconAction(Icons.Default.Close, stringResource(Res.string.common_cancel), { row.onCancel(e) })
+            else -> IconAction(Icons.Default.Close, stringResource(CoreRes.string.common_cancel), { row.onCancel(e) })
         }
     }
 }
@@ -653,7 +654,7 @@ private fun downloadStatus(e: DownloadEntry): String {
             if (e.error == UNAVAILABLE_ERROR) {
                 stringResource(Res.string.downloads_unavailable)
             } else {
-                stringResource(Res.string.common_failed, e.error.orEmpty())
+                stringResource(CoreRes.string.common_failed, e.error.orEmpty())
             }
 
         DownloadStatus.MISSING -> stringResource(Res.string.downloads_missing)
@@ -684,8 +685,8 @@ private fun DownloadEntryItem(e: DownloadEntry, shown: MediaItemUi?, layout: Gri
         DownloadAction.RESUME -> ItemAction(stringResource(Res.string.downloads_resume), Icons.Default.PlayArrow, onClick = resume)
         DownloadAction.RETRY -> ItemAction(stringResource(Res.string.downloads_retry), Icons.Default.Refresh, onClick = resume)
         DownloadAction.DOWNLOAD_AGAIN -> ItemAction(stringResource(Res.string.downloads_again), Icons.Default.Download, onClick = resume)
-        DownloadAction.CANCEL -> ItemAction(stringResource(Res.string.common_cancel), Icons.Default.Close) { events.onCancel(e) }
-        DownloadAction.DELETE -> ItemAction(stringResource(Res.string.common_delete), Icons.Default.Delete) { events.onAskDelete(e) }
+        DownloadAction.CANCEL -> ItemAction(stringResource(CoreRes.string.common_cancel), Icons.Default.Close) { events.onCancel(e) }
+        DownloadAction.DELETE -> ItemAction(stringResource(CoreRes.string.common_delete), Icons.Default.Delete) { events.onAskDelete(e) }
         DownloadAction.PIN -> ItemAction(stringResource(Res.string.downloads_pin), Icons.Default.PushPin) { events.onPin(e, true) }
         DownloadAction.UNPIN -> ItemAction(stringResource(Res.string.downloads_unpin), Icons.Outlined.PushPin) { events.onPin(e, false) }
     }

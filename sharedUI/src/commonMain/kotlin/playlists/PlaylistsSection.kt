@@ -77,7 +77,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -89,7 +88,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
@@ -98,13 +96,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.FolderSummary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SYNC_ON_OPEN_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
@@ -122,12 +120,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
@@ -142,14 +141,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete_body
@@ -163,18 +159,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_pick_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_clone
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_clone_name
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_count
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_create
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_disliked
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_liked
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_name
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_new_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_remove
@@ -184,45 +173,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_sync_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_sync_now
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_synced
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_edit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_remove
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_count
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_create
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_new
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.random.Random
-
-@Composable
-internal fun playlistLabel(p: Playlist): String = when (p.builtin) {
-    BuiltinPlaylist.LIKED -> stringResource(Res.string.playlists_liked)
-    BuiltinPlaylist.DISLIKED -> stringResource(Res.string.playlists_disliked)
-    BuiltinPlaylist.WATCH_LATER -> stringResource(Res.string.playlists_watch_later)
-    null -> p.name
-}
-
-@Composable
-internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: String, icon: ImageVector, onConfirm: (String) -> Unit, onDismiss: () -> Unit, label: String = stringResource(Res.string.playlists_name)) {
-    var name by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true)
-        },
-        confirmButton = {
-            ConfirmButton(confirmLabel, icon, {
-                onDismiss()
-                onConfirm(name.trim())
-            }, enabled = name.isNotBlank())
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
-    )
-}
 
 /**
  * Library › Playlists (docs/ui.md): the playlists grid with its folders, an open playlist, the dialogs over them and the smart playlist editor. Its state is [viewModel]'s;
@@ -290,7 +257,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
             CreateFabMenu(
                 stringResource(Res.string.playlists_new_menu),
                 listOf(
-                    FabItem(stringResource(Res.string.playlists_new), Icons.AutoMirrored.Filled.PlaylistPlay) { viewModel.showDialog(PlaylistDialog.Create) },
+                    FabItem(stringResource(CoreRes.string.playlists_new), Icons.AutoMirrored.Filled.PlaylistPlay) { viewModel.showDialog(PlaylistDialog.Create) },
                     FabItem(stringResource(Res.string.smart_new), Icons.Default.AutoAwesome) { viewModel.editSmart(SmartTarget.New) },
                     FabItem(stringResource(Res.string.folders_new), Icons.Default.Folder) { viewModel.showDialog(PlaylistDialog.CreateFolder) },
                     FabItem(stringResource(Res.string.playlists_import), Icons.Default.Link) { viewModel.showDialog(PlaylistDialog.Import) },
@@ -328,7 +295,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
                     if (summary != null) {
                         item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                             val p = summary.playlist
-                            val lines = listOf(stringResource(Res.string.playlists_count, summary.count))
+                            val lines = listOf(stringResource(CoreRes.string.playlists_count, summary.count))
                             val origin = PlaylistOrigin(
                                 if (p.synced) OriginKind.SYNCED else OriginKind.LOCAL,
                                 p.remoteSource,
@@ -409,7 +376,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         is PlaylistDialog.Clone -> PlaylistNameDialog(
             stringResource(Res.string.playlists_clone),
             stringResource(Res.string.playlists_clone_name, playlistLabel(dialog.playlist)),
-            stringResource(Res.string.playlists_create),
+            stringResource(CoreRes.string.playlists_create),
             Icons.Default.Add,
             { name -> viewModel.clone(dialog.playlist, name) },
             close,
@@ -418,9 +385,9 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         PlaylistDialog.Import -> ImportPlaylistDialog(viewModel::importLink, onAdded = viewModel::open, onDismiss = close)
 
         PlaylistDialog.Create -> PlaylistNameDialog(
-            stringResource(Res.string.playlists_new),
+            stringResource(CoreRes.string.playlists_new),
             "",
-            stringResource(Res.string.playlists_create),
+            stringResource(CoreRes.string.playlists_create),
             Icons.Default.Add,
             viewModel::create,
             close,
@@ -446,7 +413,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         PlaylistDialog.CreateFolder -> PlaylistNameDialog(
             stringResource(Res.string.folders_new),
             "",
-            stringResource(Res.string.playlists_create),
+            stringResource(CoreRes.string.playlists_create),
             Icons.Default.Add,
             viewModel::createFolder,
             close,
@@ -464,7 +431,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         is PlaylistDialog.DeleteFolder -> ConfirmDialog(
             title = stringResource(Res.string.folders_delete_title, dialog.folder.name),
             text = stringResource(Res.string.folders_delete_body),
-            confirmLabel = stringResource(Res.string.common_delete),
+            confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = { viewModel.deleteFolder(dialog.folder) },
             onDismiss = close,
@@ -473,7 +440,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         is PlaylistDialog.Delete -> ConfirmDialog(
             title = stringResource(Res.string.playlists_delete_title, dialog.playlist.name),
             text = stringResource(Res.string.playlists_delete_body),
-            confirmLabel = stringResource(Res.string.common_delete),
+            confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = { viewModel.delete(dialog.playlist) },
             onDismiss = close,
@@ -586,12 +553,12 @@ private fun Modifier.collectionSemantics(description: String): Modifier = semant
 }
 
 @Composable
-private fun playlistDescription(s: PlaylistSummary): String = "${playlistLabel(s.playlist)}, ${stringResource(Res.string.playlists_count, s.count)}"
+private fun playlistDescription(s: PlaylistSummary): String = "${playlistLabel(s.playlist)}, ${stringResource(CoreRes.string.playlists_count, s.count)}"
 
 @Composable
 private fun playlistLine(s: PlaylistSummary): String {
     val creators = s.previews.mapNotNull { it.creatorName }.distinct()
-    val line = if (creators.isEmpty()) stringResource(Res.string.playlists_count, s.count) else creators.joinToString(" · ")
+    val line = if (creators.isEmpty()) stringResource(CoreRes.string.playlists_count, s.count) else creators.joinToString(" · ")
     return when {
         s.playlist.synced -> stringResource(Res.string.playlists_synced) + " · " + line
         s.playlist.smart -> stringResource(Res.string.smart_badge) + " · " + line
@@ -604,7 +571,7 @@ private class PlaylistMenuActions(val folders: () -> Unit, val rename: () -> Uni
 @Composable
 private fun PlaylistMenu(p: Playlist, actions: PlaylistMenuActions, modifier: Modifier = Modifier) {
     var menu by remember { mutableStateOf(false) }
-    IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, modifier, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more), { menu = true }, modifier, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     DropdownMenu(menu, { menu = false }) { PlaylistMenuItems(p, actions) { menu = false } }
 }
 
@@ -680,14 +647,14 @@ private fun FoldersDialog(p: Playlist, folders: List<FolderSummary>, onToggle: (
                 }
                 Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(name, { name = it }, Modifier.weight(1f), label = { Text(stringResource(Res.string.folders_new)) }, singleLine = true)
-                    IconAction(Icons.Default.Add, stringResource(Res.string.playlists_create), {
+                    IconAction(Icons.Default.Add, stringResource(CoreRes.string.playlists_create), {
                         onCreate(name.trim())
                         name = ""
                     }, enabled = name.isNotBlank())
                 }
             }
         },
-        confirmButton = { ConfirmButton(stringResource(Res.string.playlists_done), Icons.Default.Check, onDismiss) },
+        confirmButton = { ConfirmButton(stringResource(CoreRes.string.playlists_done), Icons.Default.Check, onDismiss) },
     )
 }
 
@@ -722,30 +689,6 @@ private fun PlaylistArt(s: PlaylistSummary, sources: InstalledSources, modifier:
     }
 }
 
-/** One image fills the art; from three on, the first takes two thirds and the next two stack beside it. Empty: [emptyIcon] on a plain surface. */
-@Composable
-internal fun Mosaic(thumbnails: List<String?>, emptyIcon: ImageVector, modifier: Modifier = Modifier) {
-    val p = thumbnails
-    val gap = 2.dp
-    Box(modifier) {
-        when {
-            p.isEmpty() -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-                Icon(emptyIcon, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
-            }
-
-            p.size < PREVIEW_COUNT -> MosaicTile(p[0], Modifier.fillMaxSize())
-
-            else -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                MosaicTile(p[0], Modifier.weight(2f).fillMaxHeight())
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
-                    MosaicTile(p[1], Modifier.weight(1f).fillMaxWidth())
-                    MosaicTile(p[2], Modifier.weight(1f).fillMaxWidth())
-                }
-            }
-        }
-    }
-}
-
 private fun playlistIcon(b: BuiltinPlaylist?): ImageVector = when (b) {
     BuiltinPlaylist.LIKED -> Icons.Default.ThumbUp
     BuiltinPlaylist.DISLIKED -> Icons.Default.ThumbDown
@@ -759,12 +702,3 @@ private fun PlaylistMosaic(s: PlaylistSummary) = Mosaic(
     playlistIcon(s.playlist.builtin),
     Modifier.fillMaxSize(),
 )
-
-@Composable
-private fun MosaicTile(thumbnail: String?, modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-    if (thumbnail != null) {
-        AsyncImage(thumbnail, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
-    } else {
-        Icon(Icons.Default.PlayArrow, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
-    }
-}

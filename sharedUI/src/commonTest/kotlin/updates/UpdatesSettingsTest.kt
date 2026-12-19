@@ -27,20 +27,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WeeklySlot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_refresh
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channels
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_rate_limit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_tuesday
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_channels
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_rate_limit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -58,7 +60,7 @@ private const val DAY = 24 * 3_600_000L
 class UpdatesSettingsTest : UiTest() {
     private fun str(r: StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(graph: TestGraph, section: SettingsSection) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(section, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph, section: SettingsSection) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(section, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
 
     @Test
     fun categoryHoldsNotificationsSmartUpdatesAndAutoload() = assertEquals(listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD), SettingsCategory.LIBRARY.sections.filter { it in listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD) })
@@ -109,8 +111,8 @@ class UpdatesSettingsTest : UiTest() {
         show(graph, SettingsSection.UPDATES_SMART)
         waitUntil { onAllNodesWithTag("source-stats-yt").fetchSemanticsNodes().isNotEmpty() }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasAnyAncestor(hasTestTag("source-stats-yt")) and hasText("40", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText(str(Res.string.updates_rate_limit)).assertExists()
-        onNodeWithText(str(Res.string.updates_channels)).performScrollTo().performClick()
+        onNodeWithText(str(CoreRes.string.updates_rate_limit)).assertExists()
+        onNodeWithText(str(CoreRes.string.updates_channels)).performScrollTo().performClick()
         waitUntil { onAllNodesWithTag("channel-cadences").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("A").assertExists()
     }

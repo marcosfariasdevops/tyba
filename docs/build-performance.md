@@ -2,6 +2,42 @@
 
 What the build does with each recommendation of Gradle's [performance guide](https://docs.gradle.org/current/userguide/performance.html), and why. Memory settings are under [Memory](#memory).
 
+## Incremental build scenarios
+
+`config/gradle-profiler/build.scenarios` holds the Gradle Profiler scenarios of the feature-module evaluation (#1015), run on `ubuntu-24.04`:
+
+| Scenarios | Change | Tasks |
+|---|---|---|
+| `ui_abi`, `ui_non_abi` | ABI or non-ABI edit in `feature-reader/src/commonMain/kotlin/reader/CropBorders.kt` | `:sharedUI:compileKotlinJvm` |
+| `ui_android_abi`, `ui_android_non_abi` | the same edits | `:sharedUI:compileAndroidMain` |
+| `core_abi`, `core_non_abi` | ABI or non-ABI edit in `ui-core/src/commonMain/kotlin/core/BrowsePlace.kt` | `:sharedUI:compileKotlinJvm` |
+| `shell_abi`, `shell_non_abi` | ABI or non-ABI edit in `sharedUI/src/commonMain/kotlin/browse/BrowseWhere.kt` | `:sharedUI:compileKotlinJvm` |
+| `logic_abi`, `logic_non_abi` | ABI or non-ABI edit in `sharedLogic/src/commonMain/kotlin/history/WatchStatsReport.kt` | `:sharedLogic:compileKotlinJvm`, `:desktopApp:compileKotlin` |
+| `logic_android_abi`, `logic_android_non_abi` | the same edits | `:sharedLogic:compileAndroidMain` |
+| `journey_config` | none: configuration time of a dry run that reuses the configuration cache | `:desktopApp:journey --dry-run` |
+| `clean_ui` | none: clean compile without the build cache | `clean`, then `:sharedUI:compileKotlinJvm` |
+
+Run it with `gh workflow run build-perf.yml --ref <branch>`, optionally `-f scenarios="ui_abi logic_abi"`. A run that includes a journey scenario also runs the journey's dry run twice with two different requests, as `journey.sh` writes per run (`build/verify/journey-request.properties`; `-P` values would key the configuration cache), and says in the summary whether the second reused the configuration cache. The step summary lists each scenario's mean and median, and the `build-perf` artifact holds `profile-out/` (CSV, HTML, JSON and log) and the Kotlin build reports (`build/reports/kotlin-build/`), which say per compilation whether it ran incrementally and why not.
+
+## Incremental compilation in the shared modules
+
+The Kotlin build reports of `build-perf` (#1241) show why a non-ABI edit in a `commonMain` file of `sharedUI` or `sharedLogic` costs as much as an ABI one (an edit only in `jvmMain` or `androidMain` stays incremental): every such compilation ends in "Non-incremental compilation will be performed: Incremental compilation might be incorrect (KT-62686)". Kotlin 2.4's incremental runner (`IncrementalCompilerRunner`) throws `RequireRebuildForCorrectnessInKMPException` and rebuilds the whole compilation when the dirty set touches a non-leaf fragment, which in a multiplatform compilation is any `commonMain` (or `jvmSharedMain`) file; the safe path for a common edit is a full rebuild, and the only switch off it is the plugin's internal unsafe multiplatform option (`enableUnsafeIncrementalCompilationForMultiplatform` in the runner), which brings back the stale-resolution bug KT-62686 fixed. So the cost of an edit in shared code is the size of its module's compilation (`:sharedUI:compileKotlinJvm` about 33 s of compiler time on CI, `:sharedLogic:compileKotlinJvm` about 20 s), which is what Gradle feature modules reduce.
+
+## Feature modules
+
+Medians of `build-perf` on `ubuntu-24.04` with Kotlin 2.4.21, before the split (run 50154854331, one `sharedUI`) and after `ui-core` and `feature-reader` (run 50198754213):
+
+| Scenario | One `sharedUI` | Split |
+|---|---|---|
+| `ui_abi`, `ui_non_abi` (reader edit) | 40.8 s, 40.2 s | 6.7 s, 7.7 s |
+| `ui_android_abi`, `ui_android_non_abi` | 38.9 s, 39.7 s | 6.5 s, 8.6 s |
+| `core_abi`, `core_non_abi` (`ui-core` edit) | not measured (one module, as `ui_*`) | 11.9 s, 11.6 s |
+| `shell_abi`, `shell_non_abi` (edit in a feature left in `sharedUI`) | not measured (one module, as `ui_*`) | 24.0 s, 24.0 s |
+| `clean_ui` | 75.1 s | 65.6 s |
+| `logic_*` (`sharedLogic` edit, unchanged) | 25.3 s to 27.7 s | 21.9 s to 26.4 s |
+
+An edit rebuilds its own module whole (see above); a module that depends on it stays incremental while the change reaches none of its own sources, which is why an ABI edit in `ui-core` that `sharedUI` does not call costs 12 s. With `feature-player` out too (run 50284941417), an edit in the shell costs 21.3 s (`shell_abi`) and 22.4 s (`shell_non_abi`); with `feature-subscriptions` out as well (run 50295364681), 19.5 s and 20.4 s, against 21.6 s and 22.3 s for the shell with only `feature-player` out measured in the same hour (run 50295371253). Runs of the same code vary by a few seconds (another run of it gave 24.3 s and 26.0 s), so compare runs made together. With Settings in `feature-settings` (run 50305543674), the shell medians are 12.9 s (`shell_abi`) and 14.3 s (`shell_non_abi`). A feature moves out once an edit in the shell costs over 15 s. `sharedLogic` stays one module: every domain shares one Room `TybaDatabase` ([ADR 0002](adr/0002-module-layout-and-di.md)).
+
 ## Measured
 
 `./gradlew check` with a warm build cache (2026-11-27, 10 cores, 12 GB):
@@ -40,7 +76,7 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 
 `gradle.properties` turns it on for every build, local and CI. A build script, convention plugin or plugin that reads or changes another project's state (`rootProject.file`, `project(":x").version`, `subprojects {}`) fails the build with "Project ':a' cannot access ... on another project ':b'"; read repo files through `layout.settingsDirectory` or `isolated.rootProject.projectDirectory` instead.
 
-On a configuration cache miss, [Gradle 9.9.1 configures all projects in parallel](https://docs.gradle.org/9.9.1/userguide/isolated_projects.html#current_limitations). The `configure` job in `ci.yml` runs `./gradlew --dry-run check coverageRatchet` on pushes and on pull requests for which `affected.sh` selects Gradle tasks. The dry run configures the full `check` task graph and skips its task actions. Violations in lazy task configuration can surface when Gradle adds those tasks to the graph. These graphs configure with no problem (`--dry-run`, 2026-12-13, Gradle 9.9.1): `spotlessCheck`, `detektChecks`, `check coverageRatchet -x detektChecks -x lint`, `lint`, `koverXmlReport`, a single module's `check`, `assemble`; the nightly's `:sharedLogic:jvmTest -Pfuzz`, `:sharedLogic:pitest`, `:androidApp:assembleRelease` and `:desktopApp:proguardReleaseJars`; the release and packaging `:androidApp:releaseApks`, `:desktopApp:createDistributable`, `:desktopApp:createReleaseDistributable` and `:desktopApp:packageReleaseDistributionForCurrentOS`; `:androidApp:generateBaselineProfile`, `:baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest` and `:desktopApp:hotRun`. None needed a fix.
+On a configuration cache miss, [Gradle 9.9.1 configures all projects in parallel](https://docs.gradle.org/9.9.1/userguide/isolated_projects.html#current_limitations). The `configure` job in `ci.yml` runs `./gradlew --dry-run check coverageRatchet` on pushes and pull requests for which `affected.sh` selects Gradle tasks. The dry run configures the full `check` task graph and skips its task actions. Violations in lazy task configuration can surface when Gradle adds those tasks to the graph. These graphs configure with no problem (`--dry-run`, 2026-12-13, Gradle 9.9.1): `spotlessCheck`, `detektChecks`, `check coverageRatchet -x detektChecks -x lint`, `lint`, `koverXmlReport`, a single module's `check`, `assemble`; the nightly's `:sharedLogic:jvmTest -Pfuzz`, `:sharedLogic:pitest`, `:androidApp:assembleRelease` and `:desktopApp:proguardReleaseJars`; the release and packaging `:androidApp:releaseApks`, `:desktopApp:createDistributable`, `:desktopApp:createReleaseDistributable` and `:desktopApp:packageReleaseDistributionForCurrentOS`; `:androidApp:generateBaselineProfile`, `:baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest` and `:desktopApp:hotRun`. None needed a fix.
 
 What cannot comply: GitHub's dependency graph plugin (the `dependency-submission` job). Its `ForceDependencyResolutionPlugin` makes a root task depend on every subproject's (gradle/github-dependency-graph-gradle-plugin#109, open), so that job passes `-Dorg.gradle.isolated-projects=false`. It only reads the dependency graph and is outside the gate. Compose Multiplatform's Windows MSI packaging (the Windows job of `.github/workflows/desktop.yml`): its `WixToolset.kt` (Compose 1.12.2) registers the `downloadWix` and `unzipWix` tasks in the root project and reads the root project's `layout.buildDirectory` while `:desktopApp` configures, so that job passes `-Dorg.gradle.isolated-projects=false`. It builds the release MSI only and is outside the gate.
 
@@ -82,7 +118,7 @@ They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolved
 
 The `ci` workflow runs on GitHub's `ubuntu-24.04` runners (4 cores, 16 GB each), with the settings of `gradle.properties` ([ADR 0017](adr/0017-github-forge.md)). The jobs, what each runs and the gate are in [testing.md](testing.md) and [ADR 0016](adr/0016-ci-pipeline.md); this section keeps what the caches and timings add.
 
-A push to `dev` or `master` runs every module and fills the Gradle cache a new pull request starts from; each pull request then writes its own build-cache entries, which only its later pushes restore. A newer push to a pull request cancels its running jobs (`concurrency` in `ci.yml`); a push to `dev` or `master` runs to the end, since the release waits for `master`'s run. Each Gradle job pays its own setup (about 40 s: the JDK, the Android SDK and Gradle from the cache, then configuration) and compiles what its tasks need, so the `static`, `tests` and `lint` jobs compile `sharedLogic` and `sharedUI` each; the wall time is the longest job instead of the sum.
+A push to `master` runs every module; a push to `dev` skips Gradle when nothing Gradle reads changed since the previous `dev` commit and runs every module otherwise, filling the Gradle cache a new pull request starts from; each pull request then writes its own build-cache entries, which only its later pushes restore. A newer push to a pull request cancels its running jobs (`concurrency` in `ci.yml`); a push to `dev` or `master` runs to the end, since the release waits for `master`'s run. Each Gradle job pays its own setup (about 40 s: the JDK, the Android SDK and Gradle from the cache, then configuration) and compiles what its tasks need, so the `static`, `tests` and `lint` jobs compile `sharedLogic` and `sharedUI` each; the wall time is the longest job instead of the sum.
 
 ### CI details
 

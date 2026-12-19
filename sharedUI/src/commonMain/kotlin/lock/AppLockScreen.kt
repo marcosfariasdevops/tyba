@@ -63,8 +63,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Wordmark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.duration
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_code_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_code_saved
@@ -88,6 +86,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_wait
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_wrong_code
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_wrong_password
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_wrong_pin
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -286,7 +287,7 @@ internal fun ColumnScope.SecretSetup(secrets: LockSecrets, title: String, onCanc
             isError = mismatch, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = keyboard,
         )
         Row(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.End) {
-            if (onCancel != null) TextButton(onCancel) { Text(stringResource(Res.string.common_cancel)) }
+            if (onCancel != null) TextButton(onCancel) { Text(stringResource(CoreRes.string.common_cancel)) }
             Button(
                 {
                     busy = true
@@ -312,7 +313,7 @@ internal fun ColumnScope.SecretSetup(secrets: LockSecrets, title: String, onCanc
             Text(stringResource(Res.string.lock_code_saved), Modifier.padding(start = Spacing.md))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Button(onDone, enabled = saved) { Text(stringResource(Res.string.common_done)) }
+            Button(onDone, enabled = saved) { Text(stringResource(CoreRes.string.common_done)) }
         }
     }
 }

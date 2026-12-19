@@ -12,9 +12,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -38,7 +39,7 @@ class ScoreScaleUiTest : UiTest() {
 
     @Test fun historySettingsShowOneScaleRowPerType() = runComposeUiTest(1300, 900) {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SectionContent(testSettingsModel(graph), SettingsSection.TRACKERS, SettingsSection.TRACKERS) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SectionContent(testSettingsModel(graph), SettingsSection.TRACKERS, SettingsSection.TRACKERS, rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitForIdle()
         listOf("Series and videos", "Podcasts", "Music", "Comics", "Books").forEach { onNodeWithText(it).assertExists() }
         onAllNodesWithText("5 stars").assertCountEquals(2)

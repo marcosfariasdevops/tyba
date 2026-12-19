@@ -18,6 +18,11 @@ import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_category_channels
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_category_copy
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_delete
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
@@ -31,15 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_pick
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_channels
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_copy
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_delete
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -50,6 +47,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.label
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_edit
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -113,8 +115,8 @@ class ContextMenusTest : UiTest() {
         // why: the playlist list loads on its own
         { waitUntilAtLeastOneExists(hasTestTag(tag), 10_000) },
         { onNode(hasTestTag(tag) and hasContentDescription("Road trip", substring = true)) },
-        { onNode(hasContentDescription(s(Res.string.common_more)) and hasAnyAncestor(hasTestTag(tag) and hasContentDescription("Road trip", substring = true))) },
-        clicked = { onAllNodes(hasContentDescription(s(Res.string.feed_view))).fetchSemanticsNodes().isNotEmpty() },
+        { onNode(hasContentDescription(s(CoreRes.string.common_more)) and hasAnyAncestor(hasTestTag(tag) and hasContentDescription("Road trip", substring = true))) },
+        clicked = { onAllNodes(hasContentDescription(s(CoreRes.string.feed_view))).fetchSemanticsNodes().isNotEmpty() },
     )
 
     @Test fun aPlaylistCardOpensItsMenuOnARightClick() = playlist("playlist-card", FeedDensity.AUTO)
@@ -134,14 +136,14 @@ class ContextMenusTest : UiTest() {
         { lib, _ -> GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(lib)) },
         { waitUntilAtLeastOneExists(rows) },
         { onAllNodes(rows).let { if (last) it.onLast() else it.onFirst() } },
-        { onAllNodes(hasContentDescription(s(Res.string.common_more))).let { if (last) it.onLast() else it.onFirst() } },
+        { onAllNodes(hasContentDescription(s(CoreRes.string.common_more))).let { if (last) it.onLast() else it.onFirst() } },
         width = 400,
         clicked = { onAllNodes(hasTestTag("group-editor-list") or isDialog()).fetchSemanticsNodes().isNotEmpty() },
     )
 
-    @Test fun aGroupEntryOpensItsMenuOnARightClick() = groups(listOf(s(Res.string.groups_edit), s(Res.string.groups_view_channels), s(Res.string.groups_delete)), last = false)
+    @Test fun aGroupEntryOpensItsMenuOnARightClick() = groups(listOf(s(CoreRes.string.groups_edit), s(SubscriptionsRes.string.groups_view_channels), s(SubscriptionsRes.string.groups_delete)), last = false)
 
-    @Test fun aCategoryEntryOpensItsMenuOnARightClick() = groups(listOf(s(Res.string.groups_category_copy), s(Res.string.groups_category_channels)), last = true)
+    @Test fun aCategoryEntryOpensItsMenuOnARightClick() = groups(listOf(s(SubscriptionsRes.string.groups_category_copy), s(SubscriptionsRes.string.groups_category_channels)), last = true)
 
     @Test fun aTrackedWorkCardOpensItsStatusMenuOnARightClick() = check(
         TrackStatus.entries.map { s(it.label(ContentType.VIDEO)) },
@@ -150,7 +152,7 @@ class ContextMenusTest : UiTest() {
         // why: the tracked list loads on its own
         { waitUntilAtLeastOneExists(hasTestTag("tracked-card"), 10_000) },
         { onNodeWithTag("tracked-card") },
-        { onAllNodes(hasContentDescription(s(Res.string.common_more_options))).onFirst() },
+        { onAllNodes(hasContentDescription(s(CoreRes.string.common_more_options))).onFirst() },
         clicked = { it.shown.size > 1 },
     )
 }

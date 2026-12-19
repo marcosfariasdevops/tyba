@@ -19,6 +19,15 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.sharedLogic)
+            // why: #1016, the shared UI the features and the apps build on (PlayerUi, PlayerPlatform, BookReadAloud reach the apps through it)
+            api(projects.uiCore)
+            // why: #1016, the comic and book readers App draws as overlays
+            implementation(projects.featureReader)
+            // why: the player and watch together screens App draws
+            implementation(projects.featurePlayer)
+            // why: the subscriptions and media link screens App draws
+            implementation(projects.featureSubscriptions)
+            implementation(projects.featureSettings)
             implementation(libs.compose.runtime)
             // why: :androidApp and :desktopApp draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
             api(libs.compose.foundation)
@@ -38,7 +47,6 @@ kotlin {
             implementation(libs.room.runtime)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
-            implementation(libs.zoomimage.compose.coil3)
             implementation(libs.navigationevent.compose)
             implementation(libs.aboutlibraries.compose.m3)
             // why: docs/sync.md, draws the pairing QR code; only its encoder is used
@@ -82,6 +90,8 @@ kotlin {
             }
         }
         jvmTest.dependencies {
+            // why: the reader tests that stay here (AnimatedPageRequestsTest, PagePreloadLayoutTest) drive zoomimage, which :feature-reader keeps to itself
+            implementation(libs.zoomimage.compose.coil3)
             implementation(libs.roborazzi.compose.desktop)
             implementation(libs.roborazzi.core)
             implementation(compose.desktop.currentOs)
@@ -97,6 +107,8 @@ kotlin {
 kotlin.sourceSets.matching { it.name == "androidHostTest" }.configureEach {
     // why: the plugin registers the copy task (an internal class) once the Android variant exists, so it is matched lazily by name; the device test has a copy of its own
     resources.srcDir(tasks.named { it.startsWith("copy") && it.endsWith("ComposeResourcesToAndroidAssets") && "Test" !in it })
+    // why: the strings and fonts of ui-core and the feature modules live in the same layout (tyba.ui.library); list each module the shell builds on
+    resources.srcDir(hostTestComposeResourcesOf(projects.uiCore, projects.featureReader, projects.featurePlayer, projects.featureSubscriptions, projects.featureSettings))
 }
 
 // why: testDatabase() (:testing) opens an in-memory Room without a Context and the bundled SQLite of the host, which only the JVM variants

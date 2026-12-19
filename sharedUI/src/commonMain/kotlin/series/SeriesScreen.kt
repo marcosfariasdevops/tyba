@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -33,28 +32,20 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,22 +64,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -97,102 +82,83 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.opensIn
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesSections
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesShelf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.Volume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChapterSelectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CoverViewer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButtonStyle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderDescription
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyBellAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PushedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesItemsUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfPanes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfWords
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.emptyRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCoverPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguageChipState
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.seriesBody
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shelfLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberBookFilePicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_not_here
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_open_file
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove_confirm
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue_plain
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_change
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_view
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_all_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_nothing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_pick
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_play_first
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read_first
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.title_language_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_anilist
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_anilist
@@ -200,32 +166,31 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagChips
-import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.span
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_change
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_view
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
-import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
-
-/** A series page (ADR 0019); [title] and [poster] fill the header while the series loads. */
-@Serializable
-internal data class SeriesRoute(val source: String, val seriesId: String, val title: String? = null, val poster: String? = null) : PushedRoute
 
 /** A series page (ADR 0019): everything it shows and does is [viewModel]'s; an entry's tap goes to [onPlay]. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -314,7 +279,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                     bellAction?.let { s -> NotifyBellAction(s.notify, viewModel::setNotify) }
                     OverflowAction { close ->
                         if (titleLanguage.visible && titleLanguage.moreLanguages.isNotEmpty() && !chipMoreInline) {
-                            OverflowItem(stringResource(Res.string.title_language_more), Icons.Default.Translate) {
+                            OverflowItem(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate) {
                                 close()
                                 chipState.pickerOpen = true
                             }
@@ -338,7 +303,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                             }
                         }
                         if (body.shelved) {
-                            OverflowItem(stringResource(Res.string.series_organize), Icons.Default.Tune, enabled = series != null) {
+                            OverflowItem(stringResource(CoreRes.string.series_organize), Icons.Default.Tune, enabled = series != null) {
                                 close()
                                 volumeDialog = VolumeDialog.Organize
                             }
@@ -349,11 +314,11 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                                 volumeDialog = VolumeDialog.Restore
                             }
                         }
-                        OverflowItem(stringResource(Res.string.series_cover_change), Icons.Default.Image) {
+                        OverflowItem(stringResource(CoreRes.string.series_cover_change), Icons.Default.Image) {
                             close()
                             pickCover()
                         }
-                        OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) {
+                        OverflowItem(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) {
                             close()
                             viewModel.show(SeriesDialog.LINK)
                         }
@@ -378,7 +343,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                     Row {
                         Box(
                             Modifier.width(if (compact) 96.dp else 120.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .clickable(onClickLabel = stringResource(Res.string.series_cover_view), role = Role.Button) { viewModel.show(SeriesDialog.COVER) }.testTag("series-cover"),
+                                .clickable(onClickLabel = stringResource(CoreRes.string.series_cover_view), role = Role.Button) { viewModel.show(SeriesDialog.COVER) }.testTag("series-cover"),
                         ) {
                             cover?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
                         }
@@ -397,7 +362,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                                 if (comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow,
                                 when {
                                     label == null && resume -> stringResource(Res.string.series_continue_plain)
-                                    label == null -> stringResource(if (comic) Res.string.series_read else Res.string.player_play)
+                                    label == null -> stringResource(if (comic) Res.string.series_read else CoreRes.string.player_play)
                                     resume -> stringResource(Res.string.series_continue, label)
                                     else -> stringResource(if (comic) Res.string.series_read_first else Res.string.series_play_first, label)
                                 },
@@ -410,7 +375,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                     }
                     TagChips(seriesTags, state.browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
                     shownDescription?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay, startExpanded = beside) }
-                    info?.error?.let { Text(stringResource(Res.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
+                    info?.error?.let { Text(stringResource(CoreRes.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 }
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
@@ -507,204 +472,13 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
     }
     if (state.shows(SeriesDialog.UNFOLLOW)) {
         ConfirmDialog(
-            title = stringResource(Res.string.subs_unsub_title),
-            text = stringResource(Res.string.subs_unsub_body, series?.title ?: route.title.orEmpty()),
-            confirmLabel = stringResource(Res.string.subs_unsubscribe),
+            title = stringResource(CoreRes.string.subs_unsub_title),
+            text = stringResource(CoreRes.string.subs_unsub_body, series?.title ?: route.title.orEmpty()),
+            confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
             destructive = true,
             onConfirm = { viewModel.unfollow() },
             onDismiss = { viewModel.hide(SeriesDialog.UNFOLLOW) },
         )
-    }
-}
-
-/** A series' sections and entries as the series page lists them; the series page and a media link's series tab both use it. */
-internal class SeriesBody(
-    val source: String,
-    val info: SeriesInfo?,
-    /** The series opens in the reader (a comic). */
-    val comic: Boolean,
-    /** Its sections are a shelf: a comic's volumes (docs/library.md) or a video series' seasons (docs/library.md). */
-    val shelved: Boolean,
-    val sections: List<Section>,
-    val section: Section?,
-    val terms: Terms,
-    private val pages: Map<String, SectionPage>,
-    val progress: Map<String, HistoryEntry>,
-    val select: (String) -> Unit,
-    /** Loads section [String]'s next page; a failure keeps what was loaded and shows its error. */
-    val more: (String) -> Unit,
-    /** The shelf (docs/library.md); null for a series that is not shelved, and until the series is known. */
-    val shelf: SeriesShelf? = null,
-    val shelfState: ShelfState? = null,
-    /** The page can act on picked chapters (a media link's series tab cannot). */
-    val selectable: Boolean = false,
-    /** What [LocalContentGate] hides is dropped from the entries before they reach the lazy grid. */
-    val gate: ContentGate = ContentGate(),
-    /** What the entries and the shelf's own covers are drawn from, and what their menus do. */
-    val items: SeriesItemsUi,
-) {
-    /** What the shelf calls its volumes and entries. */
-    val words: ShelfWords get() = ShelfWords.of(comic)
-
-    /** The open section's entries so far; null until they first load. */
-    internal val page: SectionPage? get() = section?.let { pages[it.id] }
-
-    /** The first openable entry of the shelf or of the first section, what Play starts with nothing to continue (unavailable entries are passed over). */
-    val first: PlayItem? get() =
-        if (shelved) shelfState?.first?.toPlayItem(source) else sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull { it.unavailable == null }
-}
-
-/** Makes the sections holder of a series in the caller's scope: `SeriesRepository.sections`, handed down from a destination's ViewModel. */
-internal fun interface SectionsFactory {
-    fun sections(scope: CoroutineScope, source: String, seriesId: String, chosenSection: String?, chosenVolume: String?, selectable: Boolean): SeriesSections
-}
-
-/**
- * The [SeriesBody] of series [seriesId] on [source] once [info] is known, its holder made by [sections] and its entries drawn from [items]: the open
- * section's entries are fetched again whenever [reload] changes, then [onSettled] runs. [fallbackType] names the entries while the series is unknown.
- */
-// why: the holder lives in the composition's scope, as long as the page shows this series: a media link's tab shows one member's series at a time
-@Composable
-internal fun rememberSeriesBody(
-    sections: SectionsFactory,
-    items: SeriesItemsUi,
-    source: String,
-    seriesId: String,
-    info: SeriesInfo?,
-    reload: Int,
-    fallbackType: ContentType?,
-    selectable: Boolean = false,
-    onSettled: () -> Unit = {},
-): SeriesBody {
-    var savedSection by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
-    var savedVolume by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    val holder = remember(source, seriesId) { sections.sections(scope, source, seriesId, savedSection, savedVolume, selectable) }
-    DisposableEffect(holder) { onDispose { holder.close() } }
-    val st by holder.state.collectAsStateWithLifecycle()
-    val series = info?.series
-    DisposableEffect(holder, series) {
-        holder.show(series)
-        onDispose {}
-    }
-    DisposableEffect(st.chosenSection) {
-        st.chosenSection?.let { savedSection = it }
-        onDispose {}
-    }
-    DisposableEffect(st.chosenVolume) {
-        st.chosenVolume?.let { savedVolume = it }
-        onDispose {}
-    }
-    val settled by rememberUpdatedState(onSettled)
-    val firstReload = remember(source, seriesId) { reload }
-    LaunchedEffect(reload) {
-        try {
-            if (reload != firstReload) holder.reload()
-        } finally {
-            settled()
-        }
-    }
-    val shelfState = st.shelf?.state?.collectAsStateWithLifecycle()?.value
-    val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
-    val type = series?.type ?: fallbackType
-    val comic = type?.readable == true
-    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable, LocalContentGate.current, items)
-}
-
-/**
- * How a series' entries are drawn: each from [statuses] with its menu doing what [menu] says, [onSfwOff] the way out of a section the gate
- * empties, and an own volume's cover from [covers] (by source and ref, `ArtworkRepository.customCovers`), changed through [setCover].
- */
-@Stable
-internal class SeriesItemsUi(
-    val statuses: ItemStatuses,
-    val menu: ItemMenuEvents,
-    val onSfwOff: () -> Unit,
-    val covers: Map<Pair<String, String>, ByteArray>,
-    val setCover: suspend (source: String, refId: String, image: ByteArray) -> Unit,
-)
-
-/** [b]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a volume. */
-internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) {
-    if (b.shelved) return shelfVolumes(b, layout, open, volumeActions)
-    val sections = b.sections
-    val section = b.section
-    val page = b.page
-    val terms = b.terms
-    if (sections.size > 1) {
-        item(key = "sections", span = { GridItemSpan(maxLineSpan) }, contentType = "sections") {
-            PrimaryScrollableTabRow(
-                sections.indexOf(section).coerceAtLeast(0),
-                minTabWidth = 0.dp,
-                edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
-            ) {
-                sections.forEach { s ->
-                    Tab(
-                        s == section,
-                        { b.select(s.id) },
-                        Modifier.height(48.dp),
-                        selectedContentColor = MaterialTheme.colorScheme.primary,
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ) {
-                        Text(
-                            s.title.ifBlank { sectionName(terms.section, s.number ?: sections.indexOf(s) + 1) },
-                            Modifier.padding(horizontal = Spacing.md),
-                            maxLines = 1,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    }
-                }
-            }
-        }
-    }
-    page?.error?.let { msg ->
-        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(Res.string.series_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
-        }
-    }
-    // why: entries the gate hides all of are not an empty section; say what hides them instead of an empty grid
-    val hiddenBy = page?.items?.let { b.gate.emptiedBy(it, { e -> e.source }, { e -> e.contentRating }) }
-    when {
-        b.info == null || (section != null && page == null) -> loadingSkeletons(layout, 6)
-
-        hiddenBy != null -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-            GateOrEmpty(hiddenBy, b.items.onSfwOff) {}
-        }
-
-        section == null || page?.items?.isEmpty() == true -> if (page?.error == null) {
-            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                EmptyState(Icons.Outlined.VideoLibrary, stringResource(terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
-            }
-        }
-
-        else -> {
-            items(checkNotNull(page).items.filter { b.gate.shows(it.source, it.contentRating) }, key = { it.itemId }, contentType = { "entry" }) { play ->
-                val seen = b.progress[play.itemId]
-                MediaEntry(
-                    b.items.statuses.of(play),
-                    b.items.menu,
-                    { open(play) },
-                    layout,
-                    meta = listOfNotNull(play.entry?.let { entryLabel(terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
-                    status = entryStatus(play),
-                    statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    progress = seen?.let { it.progress.fraction },
-                    creatorLink = false,
-                    badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
-                )
-            }
-            val more = page.next
-            if (more != null) {
-                item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-                    // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                    DisposableEffect(more) {
-                        b.more(section.id)
-                        onDispose {}
-                    }
-                    Box(Modifier.fillMaxWidth().height(48.dp))
-                }
-            }
-        }
     }
 }
 
@@ -735,7 +509,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
         Column(Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl).testTag("series-download-sheet")) {
             Text(stringResource(words.pickTitle), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             label(stringResource(words.pickWhich))
-            val sets = listOf(ChapterSet.UNREAD to words.pickUnfinished, ChapterSet.READ to words.pickFinished, ChapterSet.ALL to Res.string.common_all)
+            val sets = listOf(ChapterSet.UNREAD to words.pickUnfinished, ChapterSet.READ to words.pickFinished, ChapterSet.ALL to CoreRes.string.common_all)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 sets.forEachIndexed { i, (v, name) ->
                     SegmentedButton(set == v, { set = v }, SegmentedButtonDefaults.itemShape(i, sets.size)) { Text(stringResource(name), maxLines = 1) }
@@ -746,7 +520,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 limits.forEachIndexed { i, v ->
                     SegmentedButton(limit == v, { limit = v }, SegmentedButtonDefaults.itemShape(i, limits.size)) {
-                        Text(v.takeIf { it > 0 }?.toString() ?: pool?.let { stringResource(Res.string.series_download_all_count, it.size) } ?: stringResource(Res.string.common_all), maxLines = 1)
+                        Text(v.takeIf { it > 0 }?.toString() ?: pool?.let { stringResource(Res.string.series_download_all_count, it.size) } ?: stringResource(CoreRes.string.common_all), maxLines = 1)
                     }
                 }
             }
@@ -773,7 +547,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
-                TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
+                TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) }
                 Button({
                     onDownload(picked)
                     onDismiss()

@@ -1,0 +1,4 @@
+<resources>
+    <string name="links_trusted_empty">Nenhum ainda. Os sites para os quais você escolheu não ser mais perguntado aparecem aqui.</string>
+    <string name="links_remove">Voltar a perguntar para %1$s</string>
+</resources>

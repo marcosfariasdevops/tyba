@@ -1,0 +1,4 @@
+<resources>
+    <string name="links_trusted_empty">暂无。你选择不再询问的网站会显示在这里。</string>
+    <string name="links_remove">重新询问 %1$s</string>
+</resources>

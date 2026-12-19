@@ -11,14 +11,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_unreachable
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_repos_title
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -39,7 +40,7 @@ class ExtensionErrorNoteTest : UiTest() {
         val graph = testGraph(db)
         runBlocking { db.extensions().insertRepos(listOf(Repo("https://r.invalid/index.json", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="))) }
         setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettingsScreen() } } }
-        onNodeWithText(runBlocking { getString(Res.string.ext_repos_title) }).performClick()
+        onNodeWithText(runBlocking { getString(CoreRes.string.ext_repos_title) }).performClick()
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("ext-repo-error")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(runBlocking { getString(Res.string.ext_repo_unreachable) }).assertExists()
         onNodeWithTag("ext-repo-error-retry").assertExists()

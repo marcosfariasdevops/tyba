@@ -59,27 +59,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedMonthYear
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortDayName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.shortMonthName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
-import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_today
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_average_line
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_busiest_day
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_channel_line
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_daily_average
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_hm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_items_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_label_value
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_min
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_no_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_other
@@ -91,7 +88,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_month
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_week
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_year
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_watched
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_today
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_open
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.StringResource
@@ -106,16 +106,6 @@ internal val StatsPeriod.label: StringResource
         StatsPeriod.YEAR -> Res.string.stats_period_year
         StatsPeriod.ALL -> Res.string.stats_period_all
     }
-
-@Composable
-internal fun watchTime(millis: Long): String {
-    val minutes = millis / 60_000
-    return if (minutes < 60) {
-        stringResource(Res.string.stats_min, minutes.toInt())
-    } else {
-        stringResource(Res.string.stats_hm, (minutes / 60).toInt(), (minutes % 60).toInt())
-    }
-}
 
 // why: fixed hues, not theme roles, so five channels stay apart
 private val darkChannelColors = listOf(Color(0xFFB9ADFF), Color(0xFFFFB1C8), Color(0xFF7FD1AE), Color(0xFFF2B872), Color(0xFF8CC8F0))
@@ -306,7 +296,7 @@ private fun Donut(slices: List<Slice>, size: Dp, stroke: Dp, modifier: Modifier,
 private fun Timeline(report: StatsReport, wide: Boolean) {
     val daily = report.daily
     val average = report.averageMillis
-    val todayLabel = stringResource(Res.string.history_today)
+    val todayLabel = stringResource(CoreRes.string.history_today)
     val bars = remember(report) {
         report.buckets.map { b ->
             val label = when (b.label) {
@@ -368,7 +358,7 @@ private fun ChannelRow(c: ChannelStats, color: Color, percent: Int, top: Long, o
         Modifier
     } else {
         Modifier.clip(MaterialTheme.shapes.small).clickable(
-            onClickLabel = stringResource(if (c.mediaLinkId != null) Res.string.media_link_open else Res.string.channel_open),
+            onClickLabel = stringResource(if (c.mediaLinkId != null) CoreRes.string.media_link_open else CoreRes.string.channel_open),
             role = Role.Button,
             onClick = onClick,
         )

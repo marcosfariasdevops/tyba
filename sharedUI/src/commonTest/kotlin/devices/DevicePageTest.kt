@@ -15,18 +15,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PROTOCOL
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_app
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_last_counts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relays_yes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_type_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_subscriptions
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -54,7 +56,7 @@ class DevicePageTest : UiTest() {
         }
     }
 
-    private fun ComposeUiTest.show(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, lock = null, onJoinWatch = {}) } }
+    private fun ComposeUiTest.show(graph: TestGraph) = setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
 
     @Test fun aDeviceOpensItsPageAndTheTrailLeadsBack() = runComposeUiTest {
         val graph = paired()
@@ -65,7 +67,7 @@ class DevicePageTest : UiTest() {
         onNodeWithText(str(Res.string.devices_app, "0.14.2", SYNC_PROTOCOL.toString())).assertExists()
         onNodeWithText(str(Res.string.devices_last_counts, "14", "231")).assertExists()
         onNodeWithText(str(Res.string.devices_relays_yes)).assertExists()
-        onNodeWithText(str(Res.string.sync_type_subscriptions)).assertExists()
+        onNodeWithText(str(CoreRes.string.sync_type_subscriptions)).assertExists()
         onNodeWithTag("copy-192.168.1.42:47110").assertExists()
         onNodeWithTag("device-trail").performClick()
         onNodeWithTag("device-page").assertDoesNotExist()

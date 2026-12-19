@@ -78,4 +78,11 @@ gh_rule 0 'pr checks 8 *' "echo '$pass'"
 sh "$ci" > /dev/null 2>&1 && code=0 || code=$?
 expect "the current branch's pull request is found" [ "$code" = 0 ]
 
+# The review gate runs in parallel with CI and stays failing until a review is posted: ci.sh ignores review and review-gate
+new_repo
+gh_rule 0 'pr checks 7 *' "echo '[{\"name\":\"checks\",\"bucket\":\"pass\",\"link\":\"https://github.com/o/r/actions/runs/1/job/11\"},{\"name\":\"check\",\"bucket\":\"pass\",\"link\":\"https://github.com/o/r/actions/runs/1/job/12\"},{\"name\":\"review\",\"bucket\":\"fail\",\"link\":\"\"},{\"name\":\"review-gate\",\"bucket\":\"pending\",\"link\":\"https://github.com/o/r/actions/runs/1/job/13\"}]'"
+out=$(timeout 5 sh "$ci" 7 2>&1) && code=0 || code=$?
+expect "failing review status and pending review-gate do not fail ci.sh" [ "$code" = 0 ]
+expect "ci.sh still reports passed" has "$out" passed
+
 finish_tests

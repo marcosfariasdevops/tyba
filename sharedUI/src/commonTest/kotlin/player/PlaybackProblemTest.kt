@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.extension.host
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

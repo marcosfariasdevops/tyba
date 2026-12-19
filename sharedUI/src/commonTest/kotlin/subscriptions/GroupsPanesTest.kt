@@ -21,19 +21,20 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_category_channels_title
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_category_remove_hint
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_discard_confirm
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_discard_title
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_view_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_channels_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_remove_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_confirm
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -76,7 +77,7 @@ class GroupsPanesTest : UiTest() {
         waitUntilDoesNotExist(hasTestTag("group-editor-list"))
         onAllNodes(rows).onFirst().performClick()
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
-        onNodeWithContentDescription(s(Res.string.nav_back)).performClick()
+        onNodeWithContentDescription(s(CoreRes.string.nav_back)).performClick()
         waitUntilAtLeastOneExists(rows)
     }
 
@@ -89,8 +90,8 @@ class GroupsPanesTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("group-editor-list"))
         onNode(hasSetTextAction() and hasText("Retro")).performTextInput(" draft")
         runOnIdle { systemBack() }
-        waitUntilAtLeastOneExists(hasText(s(Res.string.groups_discard_title)))
-        onNodeWithText(s(Res.string.groups_discard_confirm)).performClick()
+        waitUntilAtLeastOneExists(hasText(s(SubscriptionsRes.string.groups_discard_title)))
+        onNodeWithText(s(SubscriptionsRes.string.groups_discard_confirm)).performClick()
         waitUntilAtLeastOneExists(rows)
     }
 
@@ -115,9 +116,9 @@ class GroupsPanesTest : UiTest() {
         runBlocking { graph.groups.create("Retro") }
         setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { GroupsScreen(onBack = {}, viewModel = testGroupsViewModel(graph)) } }
         waitUntilAtLeastOneExists(rows)
-        onAllNodesWithContentDescription(s(Res.string.common_more)).onFirst().performClick()
-        onNodeWithText(s(Res.string.groups_view_channels)).performClick()
-        waitUntilAtLeastOneExists(hasText(s(Res.string.groups_category_channels_title, "Retro")))
-        onNodeWithText(s(Res.string.groups_category_remove_hint)).assertDoesNotExist()
+        onAllNodesWithContentDescription(s(CoreRes.string.common_more)).onFirst().performClick()
+        onNodeWithText(s(SubscriptionsRes.string.groups_view_channels)).performClick()
+        waitUntilAtLeastOneExists(hasText(s(SubscriptionsRes.string.groups_category_channels_title, "Retro")))
+        onNodeWithText(s(SubscriptionsRes.string.groups_category_remove_hint)).assertDoesNotExist()
     }
 }

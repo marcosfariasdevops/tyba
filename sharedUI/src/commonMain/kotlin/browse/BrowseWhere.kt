@@ -11,12 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searchScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 
-/** Where Browse's content and search are: a type's home, or one source's page (docs/library.md). */
-internal sealed interface BrowsePlace {
-    data object Home : BrowsePlace
-    data class Source(val key: String) : BrowsePlace
-}
-
 /** The type Browse shows: the [stored] one when a source still offers it, else the first of [types]. */
 internal fun pickedType(types: List<ContentType>, stored: ContentType?): ContentType? = stored?.takeIf { it in types } ?: types.firstOrNull()
 
@@ -52,9 +46,6 @@ internal fun CatalogState.pinsOfType(type: ContentType): List<ShelfPin> = source
  * is judged by the types its sections show, one that only searches by what it declares.
  */
 internal fun homeScope(type: ContentType?, searchable: List<BrowseSource>, state: CatalogState?): List<String> = searchScope(type, searchable.map { s -> s.key to (state?.sources?.firstOrNull { it.key == s.key }?.types?.takeIf { it.isNotEmpty() } ?: s.types) })
-
-/** The keys the search asks: the one a typed key prefix chose ([only]), else every searchable source after "Search everywhere" ([widened]), else the place's own. */
-internal fun searchedKeys(only: String?, widened: Boolean, place: List<String>, everything: List<String>): List<String> = only?.let(::listOf) ?: if (widened) everything else place
 
 /** How many rows of each source the grouped results show: all of them when one source is in scope, else the first few. */
 internal fun rowsPerSource(sources: Int): Int = if (sources <= 1) Int.MAX_VALUE else 3

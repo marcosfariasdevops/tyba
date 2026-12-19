@@ -91,19 +91,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_current
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_dropped
@@ -122,11 +119,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_relistening
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeating
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_rereading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_rewatching
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_10
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_100
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_10d
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_3
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_5
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_added
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_score
@@ -140,14 +132,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tags
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_podcasts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_series
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watching
-import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -209,14 +205,6 @@ private fun ContentType.kindLabel(): StringResource = when (this) {
     else -> Res.string.tracking_type_series
 }
 
-internal val ScoreScale.label: StringResource get() = when (this) {
-    ScoreScale.POINT_10 -> Res.string.tracking_scale_10
-    ScoreScale.POINT_10_DECIMAL -> Res.string.tracking_scale_10d
-    ScoreScale.POINT_100 -> Res.string.tracking_scale_100
-    ScoreScale.STARS_5 -> Res.string.tracking_scale_5
-    ScoreScale.FACES_3 -> Res.string.tracking_scale_3
-}
-
 /** "3/12", or "3" while the total is not known. */
 internal fun TrackedWork.progressText(): String = total?.let { "$progress/$it" } ?: progress.toString()
 
@@ -239,7 +227,7 @@ internal fun ColumnScope.TrackingListItems(
     onTag: (String) -> Unit,
 ) {
     val type = rows.oneType()
-    ListHeading(stringResource(Res.string.tracking_title))
+    ListHeading(stringResource(CoreRes.string.tracking_title))
     TrackStatus.entries.forEach { s ->
         NavigationDrawerItem(
             label = { Text(trackStatusLabel(s, type)) },
@@ -317,12 +305,12 @@ internal fun TrackingScreen(status: TrackStatus, tag: String?, width: Dp, bar: S
         {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = margin, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (statuses.size >= 2) {
-                    FilterChip(tagStatus == null, { viewModel.pickTagStatus(checkNotNull(tag), null) }, { Text(stringResource(Res.string.common_all)) })
+                    FilterChip(tagStatus == null, { viewModel.pickTagStatus(checkNotNull(tag), null) }, { Text(stringResource(CoreRes.string.common_all)) })
                     statuses.forEach { s ->
                         FilterChip(s == tagStatus, { viewModel.pickTagStatus(checkNotNull(tag), if (s == tagStatus) null else s) }, { Text(trackStatusLabel(s, all.oneType())) }, leadingIcon = { Icon(s.icon, null, Modifier.size(18.dp)) })
                     }
                 }
-                if (types.size >= 2) FilterChip(type == null, { viewModel.pickType(null) }, { Text(stringResource(Res.string.common_all)) })
+                if (types.size >= 2) FilterChip(type == null, { viewModel.pickType(null) }, { Text(stringResource(CoreRes.string.common_all)) })
                 if (types.size >= 2) {
                     types.forEach { t ->
                         val sample = all.first { it.type.kindLabel() == t }.type
@@ -350,7 +338,7 @@ internal fun TrackingScreen(status: TrackStatus, tag: String?, width: Dp, bar: S
             if (tag != null) {
                 var more by remember { mutableStateOf(false) }
                 Box {
-                    IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more_options), { more = true })
+                    IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { more = true })
                     DropdownMenu(more, { more = false }) {
                         DropdownMenuItem({ Text(stringResource(Res.string.tracking_tag_rename)) }, {
                             more = false
@@ -390,7 +378,7 @@ internal fun TrackingScreen(status: TrackStatus, tag: String?, width: Dp, bar: S
         PlaylistNameDialog(
             stringResource(Res.string.tracking_tag_rename),
             tag,
-            stringResource(Res.string.common_save),
+            stringResource(CoreRes.string.common_save),
             Icons.Default.Check,
             { name ->
                 scope.launch {
@@ -406,7 +394,7 @@ internal fun TrackingScreen(status: TrackStatus, tag: String?, width: Dp, bar: S
         ConfirmDialog(
             title = stringResource(Res.string.tracking_tag_delete_title, tag),
             text = pluralStringResource(Res.plurals.tracking_tag_delete_body, all.size, all.size),
-            confirmLabel = stringResource(Res.string.common_delete),
+            confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = {
                 scope.launch {
@@ -423,7 +411,7 @@ internal fun TrackingScreen(status: TrackStatus, tag: String?, width: Dp, bar: S
 private fun TrackedCard(w: TrackedWork, scale: ScoreScale, custom: ByteArray?, onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
-    val more = stringResource(Res.string.common_more_options)
+    val more = stringResource(CoreRes.string.common_more_options)
     val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
         TrackStatus.entries.forEach { s ->
             DropdownMenuItem(

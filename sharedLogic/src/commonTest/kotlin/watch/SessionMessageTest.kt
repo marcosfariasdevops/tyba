@@ -12,7 +12,7 @@ class SessionMessageTest {
     @Test
     fun roundTripsSessionFramesAndUsesSessionDiscriminators() {
         val position = ReaderPosition(1, 2)
-        val readiness = listOf(Readiness.Loading, Readiness.Ready, Readiness.Buffering, Readiness.Failed(LoadFailure.EXTENSION_MISSING))
+        val readiness = listOf(Readiness.Loading, Readiness.Ready, Readiness.Buffering, Readiness.Paused, Readiness.Failed(LoadFailure.EXTENSION_MISSING))
         val commands = listOf(
             Command.Play,
             Command.Pause,
@@ -26,6 +26,19 @@ class SessionMessageTest {
             Command.RequestControl,
             Command.ResolveControlRequest("host", ControlRequestResolution.DENY),
             Command.RemoveGuest("host"),
+            Command.StartNow,
+            Command.SetPauseMakesGuestNotReady(true),
+            Command.SetLive(1_500, 30_000),
+            Command.SeekLive(0),
+            Command.AddToQueue(watchItem),
+            Command.SuggestToQueue(watchItem),
+            Command.ResolveSuggestion(1, accept = true),
+            Command.RemoveQueueEntry(1),
+            Command.SetQueueOrder(listOf(1)),
+            Command.SetRepeat(SessionRepeat.ITEM),
+            Command.SetAutoplay(false),
+            Command.PlayEntry(1, autoplay = true),
+            Command.Open(watchItem, 100, position, autoplay = true),
         )
         val state = SessionState(
             revision = 2,
@@ -39,9 +52,21 @@ class SessionMessageTest {
             speed = 1.5,
             reader = position,
             controlRequests = setOf("host"),
+            pauseMakesGuestNotReady = true,
+            countdownEndsAtMillis = 8_000,
+            bypassed = setOf("guest"),
+            live = true,
+            liveEdgeDistanceMillis = 1_500,
+            liveWindowMillis = 30_000,
+            queue = listOf(SessionQueueEntry(1, watchItem, "host", mapOf("guest" to LoadFailure.NOT_FOUND))),
+            currentQueueId = 1,
+            suggestions = listOf(QueueSuggestion(2, watchItem.copy(itemId = "next"), "guest", mapOf("host" to null))),
+            nextQueueId = 3,
+            repeat = SessionRepeat.QUEUE,
+            autoplay = false,
             participants = listOf(
                 Participant("host", "Host", Readiness.Ready, GuestPermissions(changeItem = true)),
-                Participant("guest", "Guest", Readiness.Ready),
+                Participant("guest", "Guest", Readiness.Ready, liveLimited = true),
             ),
         )
         val messages = listOf(
@@ -50,6 +75,9 @@ class SessionMessageTest {
             "s-reject" to SessionMessage.Reject(RejectReason.PERMISSION_DENIED, 2),
             "s-clock-ping" to SessionMessage.ClockPing(10),
             "s-clock-pong" to SessionMessage.ClockPong(10, 20, 21),
+            "s-live-status" to SessionMessage.LiveStatus(false),
+            "s-probe" to SessionMessage.ProbeResult(1, LoadFailure.NOT_FOUND),
+            "s-probe" to SessionMessage.ProbeResult(2, null),
         ) + commands.map { "s-command" to SessionMessage.Propose(it) } +
             readiness.map { "s-ready" to SessionMessage.Ready(it) }
         messages.forEach { (type, message) ->

@@ -32,17 +32,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_install
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_code
@@ -54,14 +55,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_paste
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_paste_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_review
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_warning
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_no_domains
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ActionRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Section
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.label
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_manual_title
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -92,7 +91,7 @@ internal fun ManualInstallSection(shown: SettingsSection?, onInstall: suspend (U
     Section(SettingsSection.MANUAL_INSTALL, shown) {
         SettingNote(stringResource(Res.string.ext_manual_hint))
         ActionRow(
-            stringResource(Res.string.ext_manual_title),
+            stringResource(CoreRes.string.ext_manual_title),
             stringResource(Res.string.ext_manual_formats),
             action = stringResource(Res.string.ext_manual_file),
             enabled = !r.busy,
@@ -102,8 +101,8 @@ internal fun ManualInstallSection(shown: SettingsSection?, onInstall: suspend (U
                 pasting = true
             },
         ) { picker.launch() }
-        r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
-        rejected.forEach { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), tag = "ext-rejected") }
+        r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+        rejected.forEach { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), tag = "ext-rejected") }
         if (done.isNotEmpty()) SettingNote(stringResource(Res.string.ext_manual_done, done.joinToString(", ")))
     }
 
@@ -135,7 +134,7 @@ internal fun ManualInstallSection(shown: SettingsSection?, onInstall: suspend (U
                     }
                 })
             },
-            dismissButton = { TextButton({ pending = pending.drop(1) }) { Text(stringResource(Res.string.common_cancel)) } },
+            dismissButton = { TextButton({ pending = pending.drop(1) }) { Text(stringResource(CoreRes.string.common_cancel)) } },
         )
     }
 }
@@ -155,6 +154,6 @@ private fun PasteDialog(onDismiss: () -> Unit, onSubmit: (manifest: String, code
             }
         },
         confirmButton = { ConfirmButton(stringResource(Res.string.ext_manual_review), Icons.Default.Check, { onSubmit(manifest, code) }, enabled = manifest.isNotBlank() && code.isNotBlank()) },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
     )
 }

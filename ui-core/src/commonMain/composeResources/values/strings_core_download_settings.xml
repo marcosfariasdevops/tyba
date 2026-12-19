@@ -1,0 +1,20 @@
+<resources>
+    <string name="dlset_archive">Archive as you go</string>
+    <string name="dlset_archive_hint">Keep a copy of anything you watch for 30 seconds, at the quality you watched.</string>
+    <string name="dlset_cap">Archive space</string>
+    <string name="dlset_cap_hint">The oldest-watched archived items are removed first. Pinned items and manual downloads are never removed.</string>
+    <string name="dlset_wifi">Archive on Wi-Fi only</string>
+    <string name="dlset_quality">Download quality</string>
+    <string name="dlset_quality_hint">For downloads you start yourself.</string>
+    <string name="dlset_location">Location</string>
+    <string name="dlset_removed_title">Removed from archive</string>
+    <string name="dlset_removed_hint">Archiving skips these until you restore them. Downloading one yourself restores it too.</string>
+    <string name="dlset_rules">Archive rules</string>
+    <string name="dlset_rules_hint">Checked in order; the first that matches decides. Manual downloads ignore them.</string>
+    <string name="dlset_chapters">Comic chapters</string>
+    <string name="dlset_ahead">Download ahead</string>
+    <string name="dlset_ahead_hint">While you read, keep this many of the next chapters downloaded. They are archived: they wait for Wi-Fi when the archive does and count toward the archive space.</string>
+    <string name="dlset_delete_read">Delete chapters once read</string>
+    <string name="dlset_delete_read_hint">A read chapter's download is deleted when you open another chapter of the same work. Pinned chapters stay.</string>
+    <string name="pickers_auto">Auto</string>
+</resources>

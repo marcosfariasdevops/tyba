@@ -1,0 +1,16 @@
+<resources>
+    <string name="history_title">History</string>
+    <string name="playback_pause_history">Pause history</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_mark_watched">Mark as watched</string>
+    <string name="history_mark_unwatched">Mark as unwatched</string>
+    <string name="history_keep">Keep history for</string>
+    <string name="history_keep_hint">Older entries are deleted when the app starts and once a day. Watch time in Stats stays.</string>
+    <string name="history_per_source">Per source</string>
+    <string name="history_per_source_hint">Record history, keep for and clear, for each source</string>
+    <string name="history_source_record">Record history</string>
+    <string name="history_source_record_hint">Off stops new entries for this source. Existing ones stay.</string>
+    <string name="history_source_keep">Keep for</string>
+    <string name="history_source_clear">Clear this source's history</string>
+</resources>

@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +33,7 @@ public class WatchTogether internal constructor(
     /** The platform's TLS sockets, for each session's host or guest. */
     private val sockets: SyncSockets,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val probe: WatchProbe? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lifecycle = Mutex()
@@ -43,6 +45,27 @@ public class WatchTogether internal constructor(
 
     /** The session this device takes part in: set once hosting, or once a guest is admitted; null otherwise. */
     public val session: StateFlow<SessionControl?> = control.asStateFlow()
+
+    init {
+        if (probe != null) {
+            scope.launch {
+                control.collectLatest { session ->
+                    if (session == null) return@collectLatest
+                    session.state.collect { state ->
+                        val snapshot = state ?: return@collect
+                        val pending = buildList {
+                            snapshot.queue.forEach { entry -> if (!entry.availability.containsKey(session.selfId)) add(entry.id to entry.item) }
+                            snapshot.suggestions.forEach { suggestion -> if (!suggestion.availability.containsKey(session.selfId)) add(suggestion.id to suggestion.item) }
+                        }
+                        for ((id, item) in pending) {
+                            if (control.value !== session) return@collect
+                            session.probe(id, probe.probe(item))
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /** Ends any previous session and opens a new host. */
     public suspend fun host(): WatchHost = withContext(NonCancellable + ioDispatcher) {

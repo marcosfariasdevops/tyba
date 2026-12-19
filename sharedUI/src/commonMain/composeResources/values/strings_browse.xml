@@ -4,8 +4,6 @@
     <string name="browse_hint_all">Search all sources</string>
     <string name="browse_channels">Channels</string>
     <string name="browse_no_results">No results</string>
-    <string name="browse_failed">Search failed: %1$s</string>
-    <string name="browse_load_more">Load more</string>
     <string name="browse_subscribe">Subscribe to %1$s</string>
     <string name="browse_subscribed">Subscribed to %1$s</string>
     <string name="browse_open_extensions">Open Extensions</string>

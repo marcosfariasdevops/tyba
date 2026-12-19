@@ -33,6 +33,7 @@ packaging/flatpak/x.yml
 .github/workflows/nightly.yml
 .github/workflows/release.yml
 .github/workflows/pr-agent.yml
+.github/workflows/review.yml
 .pr_agent.toml
 .antigravityignore
 .agents/skills/a/SKILL.md
@@ -72,7 +73,13 @@ expect "sharedUI/src/commonMain/kotlin/App.kt" "$ui"
 expect "CHANGELOG.md" "$ui"
 expect "LICENSE" "$ui"
 expect "scripts/release/changelog.sh" "$ui"
-logic=":sharedLogic:check :testing:check :architecture:check :sharedUI:check :androidApp:check :desktopApp:check :harness:check :baselineprofile:check coverageRatchet"
+core=":architecture:check :ui-core:check :feature-reader:check :feature-player:check :feature-subscriptions:check :feature-settings:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
+expect "ui-core/src/commonMain/kotlin/core/Theme.kt" "$core"
+expect "feature-reader/src/commonMain/kotlin/reader/ReaderScreen.kt" ":architecture:check :feature-reader:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
+expect "feature-player/src/commonMain/kotlin/player/PlayerScreen.kt" ":architecture:check :feature-player:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
+expect "feature-subscriptions/src/commonMain/kotlin/subscriptions/SubscriptionsScreen.kt" ":architecture:check :feature-subscriptions:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
+expect "feature-settings/src/commonMain/kotlin/settings/SettingsScreen.kt" ":architecture:check :feature-settings:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
+logic=":sharedLogic:check :testing:check :architecture:check :ui-core:check :feature-reader:check :feature-player:check :feature-subscriptions:check :feature-settings:check :sharedUI:check :androidApp:check :desktopApp:check :harness:check :baselineprofile:check coverageRatchet"
 expect "sharedLogic/src/commonMain/kotlin/A.kt" "$logic"
 expect "testing/src/jvmMain/kotlin/Fakes.kt" "$logic"
 expect "extension-api/src/commonMain/kotlin/A.kt" ":extension-api:check $logic"
@@ -92,7 +99,7 @@ out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | s
 out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=:architecture:check :desktopApp:check coverageRatchet|lint=|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
 
-# A push to dev or master
+# Unconditional --all (push to master, or fallback when dev's base commit is unavailable)
 out=$(sh scripts/ci/affected.sh --all | grep -v '^compile=' | tr '\n' '|')
 [ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=check coverageRatchet :build-logic:convention:test|lint=lint|" ] || { echo "FAIL --all: $out"; failed=1; }
 
@@ -118,9 +125,9 @@ out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | grep -v '^compile=' |
 
 # Android lint only for the affected modules that have it (the Android library and app conventions)
 out=$(printf 'sharedLogic/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^lint=//p')
-[ "$out" = ":sharedLogic:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint logic: $out"; failed=1; }
+[ "$out" = ":sharedLogic:lint :ui-core:lint :feature-reader:lint :feature-player:lint :feature-subscriptions:lint :feature-settings:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint logic: $out"; failed=1; }
 out=$(printf 'extension-api/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^lint=//p')
-[ "$out" = ":extension-api:lint :sharedLogic:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint api: $out"; failed=1; }
+[ "$out" = ":extension-api:lint :sharedLogic:lint :ui-core:lint :feature-reader:lint :feature-player:lint :feature-subscriptions:lint :feature-settings:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint api: $out"; failed=1; }
 
 # The light gate's compile tasks (#964): the affected modules' main and test compilations, by each module's convention plugin
 out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^compile=//p')
@@ -142,6 +149,20 @@ for m in $(sed -n 's/^include(\(.*\))/\1/p' settings.gradle.kts | tr -d '": ' | 
     case " $out " in *" :$m:compile"*) ;; *) echo "FAIL compile --all misses $m"; failed=1 ;; esac
 done
 case " $out " in *" :build-logic:convention:compileTestKotlin "*) ;; *) echo "FAIL compile --all misses build-logic"; failed=1 ;; esac
+
+# A push to dev (--all-if-affected): non-Gradle paths or empty diff skip Gradle (including compile=); any Gradle-relevant path expands to --all (#1265)
+all_out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
+empty_out="spotless=|static=|check=|lint=|compile=|"
+out=$(printf '' | sh scripts/ci/affected.sh --all-if-affected - | tr '\n' '|')
+[ "$out" = "$empty_out" ] || { echo "FAIL --all-if-affected empty: $out"; failed=1; }
+out=$(printf 'docs/testing.md\n.github/workflows/review.yml\nscripts/check/scopes.py\n' | sh scripts/ci/affected.sh --all-if-affected - | tr '\n' '|')
+[ "$out" = "$empty_out" ] || { echo "FAIL --all-if-affected none: $out"; failed=1; }
+out=$(printf 'docs/testing.md\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh --all-if-affected - | tr '\n' '|')
+[ "$out" = "$all_out" ] || { echo "FAIL --all-if-affected mixed: $out"; failed=1; }
+for p in "desktopApp/x.kt" "config/coverage/floors.properties" "config/detekt/detekt.yml" ".github/workflows/ci.yml"; do
+    out=$(printf '%s\n' "$p" | sh scripts/ci/affected.sh --all-if-affected - | tr '\n' '|')
+    [ "$out" = "$all_out" ] || { echo "FAIL --all-if-affected $p: $out"; failed=1; }
+done
 
 [ $failed = 0 ] && echo "affected.sh: all cases pass"
 exit $failed

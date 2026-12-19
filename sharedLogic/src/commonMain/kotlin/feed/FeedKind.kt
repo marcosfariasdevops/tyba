@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 /**
  * What the Feed shows: [AUTOMATIC], which shows the kind it resolves to (the family holding at least [AUTOMATIC_CONSUMED_SHARE] of the history
  * opened in the last [AUTOMATIC_WINDOW_MILLIS], else the family that holds at least [AUTOMATIC_SHARE] of the subscriptions, else [DYNAMIC]);
- * [DYNAMIC], every type with the feed's highlights; or one media family ([VIDEOS] for videos and lives, [COMICS], [MUSIC]).
+ * [DYNAMIC] (shown as All), every type with the feed's highlights; or one media family ([VIDEOS] for videos and lives, [COMICS], [MUSIC]).
  * The other types (podcasts, books, audiobooks) have no family of their own and show only in [DYNAMIC].
  */
 public enum class FeedKind {

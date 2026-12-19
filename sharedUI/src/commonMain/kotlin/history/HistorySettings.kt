@@ -21,12 +21,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.historyRecordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListFilterField
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_30
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_7
@@ -35,7 +45,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_forever
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_year
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_no_sources
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_per_source
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_clear_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_on
@@ -43,17 +52,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_changed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_default
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_search
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ActionRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ChoiceRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.ListFilterField
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.NavRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.Setting
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingNote
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SubPage
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SwitchRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.rememberInstalledExtensions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_per_source
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -103,7 +104,7 @@ internal fun HistorySourcesPage(model: SettingsModel, openId: String?, onOpen: (
         return
     }
     var query by rememberSaveable { mutableStateOf("") }
-    SubPage(stringResource(Res.string.history_per_source), onBack) {
+    SubPage(stringResource(CoreRes.string.history_per_source), onBack) {
         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
             // why: a filter only earns its place once the list is longer than a screen
             if (installed.size > FILTER_FROM) ListFilterField(query, { query = it }, stringResource(Res.string.history_sources_search))
@@ -145,12 +146,12 @@ private fun HistorySourceRows(model: SettingsModel, ext: InstalledExtension) {
     Box(Modifier.testTag("history-keep-${ext.id}")) {
         ChoiceRow(Setting.historySourceKeep, options, keep.value) { keep.set(it) }
     }
-    Box(Modifier.testTag("history-clear-${ext.id}")) { ActionRow(Setting.historySourceClear, stringResource(Res.string.common_clear)) { confirm = true } }
+    Box(Modifier.testTag("history-clear-${ext.id}")) { ActionRow(Setting.historySourceClear, stringResource(CoreRes.string.common_clear)) { confirm = true } }
     if (confirm) {
         ConfirmDialog(
             title = stringResource(Res.string.history_source_clear_title, ext.name),
             text = stringResource(Res.string.history_clear_body),
-            confirmLabel = stringResource(Res.string.common_clear),
+            confirmLabel = stringResource(CoreRes.string.common_clear),
             destructive = true,
             onConfirm = { scope.launch { model.clearHistory(ext.id) } },
             onDismiss = { confirm = false },

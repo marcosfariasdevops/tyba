@@ -1,0 +1,14 @@
+<resources>
+    <string name="notify_section">Notifications</string>
+    <string name="notify_uploads">New uploads</string>
+        <string name="notify_uploads_hint">Check your subscriptions in the background and notify you about new videos, lives and episodes. Set a channel's bell from its menu in Subscriptions or on its page.</string>
+    <string name="notify_every">Check every</string>
+    <string name="notify_channel">Notify about uploads</string>
+    <string name="notify_for">Notify for</string>
+    <string name="notify_for_hint">Which channels notify unless their own bell says otherwise. A channel's bell is in its menu in Subscriptions and on its page.</string>
+    <string name="notify_mode_default">Default</string>
+    <string name="notify_mode_always">Always</string>
+    <string name="notify_mode_never">Never</string>
+    <string name="notify_channel_mode">Notify: %1$s</string>
+    <string name="updates_tab">Updates</string>
+</resources>

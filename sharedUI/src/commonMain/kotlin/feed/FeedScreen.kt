@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Refresh
@@ -40,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
@@ -62,6 +66,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -80,14 +87,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UpdatesState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.LibraryScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeTag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipBarSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipChannelsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
@@ -97,7 +109,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FeedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HelpButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -109,18 +123,29 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneMainOnly
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.chipInspectable
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dayLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryRangesText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
@@ -131,6 +156,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
@@ -162,25 +189,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_search_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_search_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_show_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_content_types
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_back
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_audiobook
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_book
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_comic
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_live
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_music
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_podcast
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_video
-import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.sourceLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.count
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_excluded
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_included
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_off
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_hide
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_show
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_categories
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_content_types
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_audiobook
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_book
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_comic
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_live
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_music
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_podcast
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.type_video
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -229,6 +258,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val archiveOffer = state.archiveOffer
     val refreshing = state.running
     val gridState = rememberLazyGridState()
+    var expandedGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
     ScrollToTopOnReselect(FeedRoute, gridState)
     // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
     var followNewest by remember { mutableStateOf(gridState.firstVisibleItemIndex == 0) }
@@ -280,8 +310,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     }
     fun refresh() = refresh(RefreshMode.SMART)
 
-    val sources = subs.orEmpty().map { it.source }.distinct()
-
     val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
 
     // why: a Music shelf's See all grid draws its items like this
@@ -315,7 +343,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             val toSources = stringResource(Res.string.feed_search_sources)
             AppBar(
-                stringResource(Res.string.nav_feed),
+                stringResource(CoreRes.string.nav_feed),
                 scroll = scroll,
                 filters = {
                     Column {
@@ -327,7 +355,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         } else if (!subs.isNullOrEmpty()) {
                             FilterBar(
                                 filter,
-                                FeedNarrowing(sources, installed, filter.selection.sources, { viewModel.select(filter.toggleSource(it)) }, state.hideWatched, viewModel::hideWatched),
+                                FeedNarrowing(state.offeredSources, installed, filter.selection.sources, { viewModel.select(filter.toggleSource(it)) }, state.hideWatched, viewModel::hideWatched),
                                 state.effective,
                                 state.frequencies,
                                 onInspect = viewModel::inspect,
@@ -341,7 +369,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 ),
             ) {
                 SfwAction(state.sfw, viewModel::setSfw)
-                BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
+                BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
                 // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
                 if (refreshing) {
                     BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
@@ -436,7 +464,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             FeedView.ITEMS -> if (current != null) {
                                 val zone = remember { TimeZone.currentSystemDefault() }
                                 val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
-                                val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
                                 if (cards) {
                                     val works = remember(state.works, channelFilter) { channelFilter?.let { key -> state.works.filter { "${it.key.source}/${it.key.creatorId}" == key } } ?: state.works }
                                     // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with nothing unread says so
@@ -449,35 +476,103 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                         }
                                     }
                                 } else {
-                                    val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
-                                    MediaGrid(layout, gridState, margin) {
-                                        days.forEach { (day, dayItems) ->
-                                            sectionHeader("day/$day", layout) { dayLabel(day) }
-                                            items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
-                                                val play = remember(item) { item.toPlayItem() }
-                                                // why: the Comics feed's rows show the work's cover, not the chapter's thumbnail; a tap and the menu still act on the chapter itself
-                                                val cover = if (comics) avatars[item.source to item.creatorId] else null
-                                                val ui = remember(play, cover, state.statuses) { state.statuses.of(if (cover == null) play else play.copy(thumbnail = cover, thumbnails = emptyList(), thumbnailVariants = emptyList())) }
-                                                val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
-                                                val creator = creatorLine(play, extras.copies)
-                                                val open = remember(play, onPlay) { { onPlay(play) } }
-                                                val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
-                                                MediaEntry(
-                                                    ui,
-                                                    viewModel.menu,
-                                                    open,
-                                                    layout,
-                                                    meta = metaLine(if (comics) item.entry?.seriesTitle ?: creator else creator, item.publishedAtMillis),
-                                                    compactMeta = creator,
-                                                    actions = extras.actions,
-                                                    source = extras.source,
-                                                    creatorAvatar = if (comics) null else avatar,
-                                                    portrait = comics,
-                                                    copies = extras.copies,
-                                                )
+                                    val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
+                                    val itemCard: @Composable (FeedItem) -> Unit = { item ->
+                                        val play = remember(item) { item.toPlayItem() }
+                                        // why: the Comics feed's rows show the work's cover, not the chapter's thumbnail; a tap and the menu still act on the chapter itself
+                                        val cover = if (comics) avatars[item.source to item.creatorId] else null
+                                        val ui = remember(play, cover, state.statuses) { state.statuses.of(if (cover == null) play else play.copy(thumbnail = cover, thumbnails = emptyList(), thumbnailVariants = emptyList())) }
+                                        val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
+                                        val creator = creatorLine(play, extras.copies)
+                                        val open = remember(play, onPlay) { { onPlay(play) } }
+                                        val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
+                                        MediaEntry(
+                                            ui,
+                                            viewModel.menu,
+                                            open,
+                                            layout,
+                                            meta = metaLine(if (comics) item.entry?.seriesTitle ?: creator else creator, item.publishedAtMillis),
+                                            compactMeta = creator,
+                                            actions = extras.actions,
+                                            source = extras.source,
+                                            creatorAvatar = if (comics) null else avatar,
+                                            portrait = comics,
+                                            copies = extras.copies,
+                                        )
+                                    }
+                                    if (comics) {
+                                        val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                                        MediaGrid(layout, gridState, margin) {
+                                            days.forEach { (day, dayItems) ->
+                                                sectionHeader("day/$day", layout) { dayLabel(day) }
+                                                items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> itemCard(item) }
                                             }
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
                                         }
-                                        pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                    } else {
+                                        val buckets = state.workGroups
+                                        val days = remember(buckets, today) { groupByDay(buckets, today, zone) { bucket -> bucket.entries.first().let { it.publishedAtMillis ?: it.fetchedAtMillis } } }
+                                        MediaGrid(layout, gridState, margin) {
+                                            days.forEach { (day, dayBuckets) ->
+                                                sectionHeader("day/$day", layout) { dayLabel(day) }
+                                                val shown = dayBuckets.flatMap { bucket ->
+                                                    when (bucket) {
+                                                        is WorkBucket.Single -> listOf(FeedCell.One(bucket.item))
+
+                                                        is WorkBucket.Group -> {
+                                                            val key = feedGroupKey(bucket)
+                                                            if (key in expandedGroups) listOf(FeedCell.Many(bucket)) + bucket.entries.map { FeedCell.One(it) } else listOf(FeedCell.Many(bucket))
+                                                        }
+                                                    }
+                                                }
+                                                items(shown, key = { it.key }, contentType = { "item" }) { cell ->
+                                                    when (cell) {
+                                                        is FeedCell.One -> itemCard(cell.item)
+
+                                                        is FeedCell.Many -> {
+                                                            val entries = cell.bucket.entries
+                                                            val first = entries.first()
+                                                            val firstPlay = remember(first) { first.toPlayItem() }
+                                                            val firstUi = remember(firstPlay, state.statuses) { state.statuses.of(firstPlay) }
+                                                            val terms = Terms.of(first.type)
+                                                            val term = stringResource(terms.entry.titleRes())
+                                                            val seriesId = first.entry?.seriesId.orEmpty()
+                                                            val groupMenu = remember(viewModel.menu, entries) {
+                                                                ItemMenuEvents(
+                                                                    offered = { _, ctx -> viewModel.menu.offered(firstPlay, ctx) },
+                                                                    offeredNow = { _, ctx -> viewModel.menu.offeredNow(firstPlay, ctx) },
+                                                                    perform = { _, offer ->
+                                                                        var feedback: ItemFeedback? = null
+                                                                        for (entry in entries) feedback = viewModel.menu.perform(entry.toPlayItem(), offer) ?: feedback
+                                                                        feedback
+                                                                    },
+                                                                )
+                                                            }
+                                                            WorkGroupCard(
+                                                                WorkGroupUi(
+                                                                    key = cell.key,
+                                                                    title = first.entry?.seriesTitle?.takeIf { it.isNotBlank() } ?: first.title,
+                                                                    contentType = first.type,
+                                                                    primary = firstUi,
+                                                                    countLine = entryCountText(terms.entry, entries.size),
+                                                                    numbersLine = entryRangesText(terms, entries.map { it.entry?.number }),
+                                                                    expandLabel = stringResource(CoreRes.string.entries_show, term),
+                                                                    collapseLabel = stringResource(CoreRes.string.entries_hide, term),
+                                                                    poster = state.art.poster(first.source, seriesId),
+                                                                    cover = state.art.cover(first.source, seriesId),
+                                                                ),
+                                                                groupMenu,
+                                                                layout,
+                                                                { onPlay(entries.minWith(feedReadingOrder).toPlayItem()) },
+                                                                cell.key in expandedGroups,
+                                                                { expandedGroups = if (cell.key in expandedGroups) expandedGroups - cell.key else expandedGroups + cell.key },
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                        }
                                     }
                                 }
                             }
@@ -503,14 +598,34 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         }
     }
     state.inspecting?.let { target ->
+        val tag = target.toScopeTag()
+        val excluded = state.scope.tagState(tag) == TagState.EXCLUDED
+        val titleOverride = when (target) {
+            is ChipInspect.Frequency -> stringResource(target.frequency.label)
+            else -> null
+        }
         ChipChannelsDialog(
             grouped = state.grouped,
             categoriesOf = state.categoriesOf,
             target = target,
             onDismiss = { viewModel.inspect(null) },
             onManage = { shell.nav.openGroups(it) },
+            excluded = excluded,
+            onSetExcluded = { exclude ->
+                viewModel.select(state.scope.withTag(tag, if (exclude) TagState.EXCLUDED else TagState.INCLUDED))
+            },
+            typesOf = state.typesOf,
+            frequenciesOf = state.frequenciesOf,
+            titleOverride = titleOverride,
         )
     }
+}
+
+private fun ChipInspect.toScopeTag(): ScopeTag = when (this) {
+    is ChipInspect.UserGroup -> ScopeTag.Group(group.id)
+    is ChipInspect.AutoCategory -> ScopeTag.Category(category)
+    is ChipInspect.Type -> ScopeTag.Type(type)
+    is ChipInspect.Frequency -> ScopeTag.Frequency(frequency)
 }
 
 @Composable
@@ -603,54 +718,67 @@ private fun narrowingSegment(n: FeedNarrowing) = ChipSegment(
 private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedKind, frequencies: List<UploadFrequency>, onInspect: (ChipInspect) -> Unit, onChange: (FeedFilter) -> Unit) {
     val filter = scope.selection
     val groups = scope.groups.orEmpty()
+    val inspectLabel = stringResource(CoreRes.string.groups_channels)
     val types = ChipSegment(
         ContentType.entries.map { t ->
-            val on = t in filter.types
-            RowChip("type/$t", on) {
-                FilterChip(
-                    on,
-                    { onChange(scope.toggleType(t)) },
-                    { Text(stringResource(typeLabel(t))) },
-                    leadingIcon = if (on) {
-                        { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
-                    } else {
-                        null
-                    },
-                )
+            val tag = ScopeTag.Type(t)
+            val state = scope.tagState(tag)
+            RowChip("type/$t", state != TagState.OFF) {
+                TagFilterChip(
+                    stringResource(typeLabel(t)),
+                    state,
+                    Modifier.chipInspectable("type/$t", inspectLabel) { onInspect(ChipInspect.Type(t)) }.testTag("feed-chip-type-${t.name}"),
+                ) { onChange(scope.tapTag(tag)) }
             }
         },
         // why: types collapse only when nothing else is left to, so the filter icon chip stays on screen on the narrowest phone
         collapseRank = 2,
-        title = stringResource(Res.string.groups_content_types),
+        title = stringResource(CoreRes.string.groups_content_types),
         divider = true,
     )
     OverflowChipRow(
         listOfNotNull(
-            if (groups.isEmpty()) null else groupSegment(groups, filter.groupId, stringResource(Res.string.groups_title), onInspect = { onInspect(ChipInspect.UserGroup(it)) }) { onChange(scope.selectGroup(it)) },
+            if (groups.isEmpty()) {
+                null
+            } else {
+                groupSegment(
+                    groups,
+                    filter.groupId,
+                    stringResource(CoreRes.string.groups_title),
+                    onInspect = { onInspect(ChipInspect.UserGroup(it)) },
+                    stateOf = { scope.tagState(ScopeTag.Group(it.id)) },
+                    onTap = { onChange(scope.tapTag(ScopeTag.Group(it.id))) },
+                ) { onChange(scope.selectGroup(it)) }
+            },
             // why: a type feed already narrows the types, so its chips would only repeat the switcher
             if (kind.types.isEmpty()) types else null,
             narrowingSegment(narrowing),
-            frequencySegment(frequencies, filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
-            categorySegment(scope.categories, filter.categories, stringResource(Res.string.groups_categories), onInspect = { onInspect(ChipInspect.AutoCategory(it)) }) { c -> onChange(scope.toggleCategory(c)) },
+            frequencySegment(frequencies, scope, onInspect) { tag -> onChange(scope.tapTag(tag)) },
+            categorySegment(
+                scope.categories,
+                filter.categories,
+                stringResource(CoreRes.string.groups_categories),
+                onInspect = { onInspect(ChipInspect.AutoCategory(it)) },
+                stateOf = { scope.tagState(ScopeTag.Category(it)) },
+                onTap = { onChange(scope.tapTag(ScopeTag.Category(it))) },
+            ) { c -> onChange(scope.toggleCategory(c)) },
         ),
+        overflow = { FeedFilterPanel(scope, narrowing, kind, frequencies, onChange) },
     )
 }
 
 @Composable
-private fun frequencySegment(offered: List<UploadFrequency>, picked: Set<UploadFrequency>, onToggle: (UploadFrequency) -> Unit) = ChipSegment(
+private fun frequencySegment(offered: List<UploadFrequency>, scope: LibraryScope, onInspect: (ChipInspect) -> Unit, onTap: (ScopeTag.Frequency) -> Unit) = ChipSegment(
     offered.map { f ->
-        val on = f in picked
-        RowChip("frequency/$f", on) {
-            FilterChip(
-                on,
-                { onToggle(f) },
-                { Text(stringResource(f.label)) },
-                leadingIcon = if (on) {
-                    { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
-                } else {
-                    null
-                },
-            )
+        val tag = ScopeTag.Frequency(f)
+        val state = scope.tagState(tag)
+        RowChip("frequency/$f", state != TagState.OFF) {
+            val inspectLabel = stringResource(CoreRes.string.groups_channels)
+            TagFilterChip(
+                stringResource(f.label),
+                state,
+                Modifier.chipInspectable("frequency/$f", inspectLabel) { onInspect(ChipInspect.Frequency(f)) }.testTag("feed-chip-frequency-${f.name}"),
+            ) { onTap(tag) }
         }
     },
     collapseRank = 0,
@@ -658,6 +786,128 @@ private fun frequencySegment(offered: List<UploadFrequency>, picked: Set<UploadF
     divider = true,
     help = stringResource(Res.string.feed_frequency_help),
 )
+
+@Composable
+private fun TagFilterChip(label: String, state: TagState, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val excluded = state == TagState.EXCLUDED
+    val on = state != TagState.OFF
+    val stateLabel = tagStateLabel(state)
+    val described = stateLabel?.let { labelText -> modifier.semantics { stateDescription = labelText } } ?: modifier
+    FilterChip(
+        on,
+        onClick,
+        { Text(label, textDecoration = if (excluded) TextDecoration.LineThrough else null) },
+        modifier = described,
+        leadingIcon = when {
+            excluded -> {
+                { Icon(Icons.Default.Block, null, Modifier.size(FilterChipDefaults.IconSize)) }
+            }
+
+            on -> {
+                { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+            }
+
+            else -> null
+        },
+    )
+}
+
+@Composable
+private fun tagStateLabel(state: TagState): String? = when (state) {
+    TagState.INCLUDED -> stringResource(CoreRes.string.common_included)
+    TagState.EXCLUDED -> stringResource(CoreRes.string.common_excluded)
+    TagState.OFF -> null
+}
+
+@Composable
+private fun PanelHeader(title: String, help: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        if (help != null) HelpButton(title, help, Modifier.padding(start = Spacing.xs))
+    }
+}
+
+@Composable
+private fun TagRow(label: String, state: TagState, testTag: String, onSet: (TagState) -> Unit) {
+    val next = when (state) {
+        TagState.OFF -> TagState.INCLUDED
+        TagState.INCLUDED -> TagState.EXCLUDED
+        TagState.EXCLUDED -> TagState.OFF
+    }
+    val checked = when (state) {
+        TagState.OFF -> ToggleableState.Off
+        TagState.INCLUDED -> ToggleableState.On
+        TagState.EXCLUDED -> ToggleableState.Indeterminate
+    }
+    val described = tagStateLabel(state) ?: stringResource(CoreRes.string.common_off)
+    Row(
+        Modifier.fillMaxWidth().triStateToggleable(state = checked, role = Role.Checkbox) { onSet(next) }
+            .semantics { stateDescription = described }
+            .testTag(testTag)
+            .padding(vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TriStateCheckbox(checked, null)
+        Text(
+            label,
+            Modifier.padding(start = Spacing.sm),
+            style = MaterialTheme.typography.bodyLarge,
+            textDecoration = if (state == TagState.EXCLUDED) TextDecoration.LineThrough else null,
+        )
+    }
+}
+
+@Composable
+private fun SourceRow(narrowing: FeedNarrowing, source: String) {
+    val on = source in narrowing.picked
+    Row(
+        Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { narrowing.onToggleSource(source) }
+            .testTag("feed-filter-source-$source")
+            .padding(vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(on, null)
+        Text(sourceLabel(source, narrowing.installed), Modifier.padding(start = Spacing.sm), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun FeedFilterPanel(scope: LibraryScope, narrowing: FeedNarrowing, kind: FeedKind, frequencies: List<UploadFrequency>, onChange: (FeedFilter) -> Unit) {
+    val groups = scope.groups.orEmpty()
+    if (groups.isNotEmpty()) {
+        PanelHeader(stringResource(CoreRes.string.groups_title))
+        groups.forEach { g ->
+            val tag = ScopeTag.Group(g.id)
+            TagRow(g.name, scope.tagState(tag), "feed-filter-group-${g.id}") { onChange(scope.withTag(tag, it)) }
+        }
+    }
+    if (kind.types.isEmpty()) {
+        PanelHeader(stringResource(CoreRes.string.groups_content_types))
+        ContentType.entries.forEach { t ->
+            val tag = ScopeTag.Type(t)
+            TagRow(stringResource(typeLabel(t)), scope.tagState(tag), "feed-filter-type-${t.name}") { onChange(scope.withTag(tag, it)) }
+        }
+    }
+    PanelHeader(stringResource(Res.string.feed_filter))
+    if (narrowing.sources.size > 1) {
+        narrowing.sources.forEach { s -> SourceRow(narrowing, s) }
+    }
+    Box(Modifier.testTag("feed-filter-hide-watched")) {
+        SwitchRow(stringResource(Res.string.feed_hide_watched), checked = narrowing.hideWatched, onChange = narrowing.onHideWatched)
+    }
+    PanelHeader(stringResource(Res.string.feed_frequency), stringResource(Res.string.feed_frequency_help))
+    frequencies.forEach { f ->
+        val tag = ScopeTag.Frequency(f)
+        TagRow(stringResource(f.label), scope.tagState(tag), "feed-filter-frequency-${f.name}") { onChange(scope.withTag(tag, it)) }
+    }
+    if (scope.categories.isNotEmpty()) {
+        PanelHeader(stringResource(CoreRes.string.groups_categories))
+        scope.categories.forEach { c ->
+            val tag = ScopeTag.Category(c)
+            TagRow(categoryLabelOrSourceName(c), scope.tagState(tag), "feed-filter-category-$c") { onChange(scope.withTag(tag, it)) }
+        }
+    }
+}
 
 // why: a quiet line, not a banner: heavy load is the app pacing itself, nothing for the user to fix
 @Composable
@@ -703,3 +953,24 @@ private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
 /** Why the gate emptied the stored rows of [list] (the ViewModel's [hiddenBy]), live; read only where the empty state asks. */
 @Composable
 private fun rememberHiddenBy(list: StoredList, hiddenBy: (StoredList) -> Flow<HiddenBy?>): HiddenBy? = remember(list) { hiddenBy(list) }.collectAsStateWithLifecycle(null).value
+
+private sealed interface FeedCell {
+    val key: String
+
+    data class One(val item: FeedItem) : FeedCell {
+        override val key: String get() = "${item.source}/${item.itemId}"
+    }
+
+    data class Many(val bucket: WorkBucket.Group<FeedItem>) : FeedCell {
+        override val key: String get() = feedGroupKey(bucket)
+    }
+}
+
+private fun feedGroupKey(bucket: WorkBucket.Group<FeedItem>): String = bucket.entries.first().let { "group/${it.source}/${it.itemId}" }
+
+private val feedReadingOrder: Comparator<FeedItem> = compareBy<FeedItem>(
+    { it.entry?.section ?: Int.MAX_VALUE },
+    { it.entry?.number ?: Double.MAX_VALUE },
+    { it.publishedAtMillis ?: Long.MAX_VALUE },
+    { it.itemId },
+)

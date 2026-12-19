@@ -8,6 +8,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.a11y_cc_deutan
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.a11y_cc_os_off
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.a11y_cc_os_on
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.a11y_cc_os_open
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionType
@@ -15,18 +20,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.corrected
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.simulationMatrix
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_cc_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_deutan
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_off
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_on
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_cc_cc_hint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -109,7 +111,7 @@ class ColorCorrectionSettingsTest : UiTest() {
     @Test
     fun plateIsNamedByTypeNeverTheDigit() = runComposeUiTest {
         setContent { ColorPlate(CorrectionType.DEUTERANOPIA, null) }
-        onNodeWithContentDescription(str(Res.string.a11y_cc_deutan)).assertExists()
+        onNodeWithContentDescription(str(SettingsRes.string.a11y_cc_deutan)).assertExists()
         onNodeWithContentDescription("3").assertDoesNotExist()
     }
 
@@ -169,15 +171,15 @@ class ColorCorrectionSettingsTest : UiTest() {
     @Test
     fun osNoteNamesTheType() = runComposeUiTest {
         show(testGraph(), os = OsCorrection.Known(true, OsCorrectionType.DEUTERANOPIA))
-        val text = str(Res.string.a11y_cc_os_on, str(Res.string.a11y_cc_deutan))
+        val text = str(SettingsRes.string.a11y_cc_os_on, str(SettingsRes.string.a11y_cc_deutan))
         waitUntil { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText(str(Res.string.a11y_cc_os_open)).assertExists()
+        onNodeWithText(str(SettingsRes.string.a11y_cc_os_open)).assertExists()
     }
 
     @Test
     fun osOffNote() = runComposeUiTest {
         show(testGraph(), os = OsCorrection.Known(false, null))
-        onNodeWithText(str(Res.string.a11y_cc_os_off)).assertExists()
+        onNodeWithText(str(SettingsRes.string.a11y_cc_os_off)).assertExists()
     }
 
     @Test
@@ -209,7 +211,7 @@ class ColorCorrectionSettingsTest : UiTest() {
         val graph = testGraph()
         show(graph)
         onNodeWithTag("cc-type").performClick()
-        onNodeWithText(str(Res.string.a11y_cc_cc_hint)).assertExists()
+        onNodeWithText(str(CoreRes.string.a11y_cc_cc_hint)).assertExists()
         types.forEach { onNodeWithTag("cc-option-${it.name}").assertExists() }
         onNodeWithTag("cc-option-DEUTERANOPIA").performClick()
         waitUntil { runBlocking { graph.prefs.pref(ColorCorrectionPref).first() } == CorrectionType.DEUTERANOPIA }
