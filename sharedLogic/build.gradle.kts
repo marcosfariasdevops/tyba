@@ -54,6 +54,8 @@ kotlin {
             implementation(libs.turbine)
             implementation(libs.kotest.property)
             implementation(libs.ktor.client.mock)
+        }
+        getByName("jvmSharedTest").dependencies {
             // why: the extension fixtures sign with Ed25519 the way the repo tooling does
             implementation(libs.bouncycastle)
         }
