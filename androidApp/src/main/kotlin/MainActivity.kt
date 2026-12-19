@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.reach.AndroidBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.scan.ScanActivity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
@@ -38,8 +39,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.watch.WatchSessionService
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -90,8 +91,8 @@ class MainActivity : FragmentActivity() {
         val p = player ?: get<PlayerUi>().also { ui ->
             val downloads = AndroidDownloads.start(applicationContext, get())
             platform.media3.watchController = { ui.controller.takeIf { watch.session.value != null } }
-            downloads.watchPlayback(ui.controller, MainScope(), clock)
-            Diagnostics.watchPlayback(ui.controller.nowPlaying, MainScope())
+            downloads.watchPlayback(ui.controller, get<CoroutineScope>(AppScope), clock)
+            Diagnostics.watchPlayback(ui.controller.nowPlaying, get<CoroutineScope>(AppScope))
         }.also { player = it }
         platform.attach(this)
         // without the permission downloads still run; only the notification is hidden
@@ -99,7 +100,7 @@ class MainActivity : FragmentActivity() {
             get<DownloadManager>().busy.first { it }
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        val l = lock ?: AppLock.following(prefs, clock, MainScope(), needsSecret = false).also { lock = it }
+        val l = lock ?: AppLock.following(prefs, clock, get<CoroutineScope>(AppScope), needsSecret = false).also { lock = it }
         val auth = AndroidOsAuth(this)
         val reach = AndroidBackgroundReach(this).also { backgroundReach = it }
         // why: the ongoing notification of the keep-alive service shows only with the permission, asked when the user turns the switch on
@@ -192,7 +193,7 @@ class MainActivity : FragmentActivity() {
         syncHost.onScreen.value = false
         // why: a quick switch to another app keeps the connections; Doze cuts them a while after the app leaves the screen anyway
         syncOff?.cancel()
-        syncOff = MainScope().launch {
+        syncOff = get<CoroutineScope>(AppScope).launch {
             delay(SYNC_GRACE_MILLIS)
             syncHost.deviceSyncAllowed.value = false
         }
