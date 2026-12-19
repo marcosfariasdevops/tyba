@@ -1,9 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipBytes
 import kotlinx.datetime.TimeZone
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -70,9 +69,7 @@ class MihonBackupTest {
 
     @Test fun notAGzipOrNotAProtobufIsRejected() {
         assertFailsWith<BackupRejected> { decodeMihonBackup("plain".encodeToByteArray()) }
-        val out = ByteArrayOutputStream()
-        GZIPOutputStream(out).use { it.write(ByteArray(64) { 0xFF.toByte() }) }
-        assertFailsWith<BackupRejected> { decodeMihonBackup(out.toByteArray()) }
+        assertFailsWith<BackupRejected> { decodeMihonBackup(gzipBytes(ByteArray(64) { 0xFF.toByte() })) }
     }
 
     @Test fun aTruncatedGzipHeaderIsRejected() {

@@ -59,12 +59,12 @@ class PairingSessionTest {
         jobs.forEach { it.join() }
         assertEquals(PairingState.Paired("B"), sa.state.value)
         assertEquals(PairingState.Paired("A"), sb.state.value)
-        assertEquals(Base64.encode(b.certificate.der), la.db.sync().device(b.id)!!.certificate)
+        assertEquals(Base64.encode(b.certificate.der), checkNotNull(la.db.sync().device(b.id)).certificate)
         assertNotNull(la.db.sync().device(a.id))
         assertNotNull(lb.db.sync().device(a.id))
         assertNotNull(lb.db.sync().device(b.id))
-        assertEquals("10.0.0.2:4100", la.db.sync().peer(b.id)!!.lastAddress)
-        assertNull(lb.db.sync().peer(a.id)!!.lastAddress)
+        assertEquals("10.0.0.2:4100", checkNotNull(la.db.sync().peer(b.id)).lastAddress)
+        assertNull(checkNotNull(lb.db.sync().peer(a.id)).lastAddress)
         assertEquals(true, la.prefs.prefValue(SyncOnPref))
         assertEquals(true, lb.prefs.prefValue(SyncOnPref))
     }

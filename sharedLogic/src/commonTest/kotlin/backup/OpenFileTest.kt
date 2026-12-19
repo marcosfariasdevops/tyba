@@ -2,13 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.testZipBytes
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -23,7 +21,7 @@ class OpenFileTest {
         "UC2,http://www.youtube.com/channel/UC2,\"Two, \"\"the\"\" best\"\r\n" +
         "UC3,http://www.youtube.com/channel/UC3,Three\r\n\r\n"
 
-    private fun gzip(text: String): ByteArray = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.encodeToByteArray()) } }.toByteArray()
+    private fun gzip(text: String): ByteArray = gzipOf(text)
 
     @Test
     fun aTybaBackupOpensItsRestorePreview() = runTest {
@@ -77,12 +75,7 @@ class OpenFileTest {
 
     @Test
     fun aBrokenSubscriptionFileIsRejected() = runTest {
-        val emptyZip = ByteArrayOutputStream().also {
-            ZipOutputStream(it).use { z ->
-                z.putNextEntry(ZipEntry("x"))
-                z.closeEntry()
-            }
-        }.toByteArray()
+        val emptyZip = testZipBytes(listOf("x" to ByteArray(0)))
         assertIs<ImportOutcome.Rejected>(testGraph().backup.openFile("np.zip", emptyZip))
     }
 

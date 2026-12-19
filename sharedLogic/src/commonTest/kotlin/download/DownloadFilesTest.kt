@@ -1,13 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.testZipBytes
 import okio.IOException
 import okio.Path
-import okio.Path.Companion.toOkioPath
 import okio.Path.Companion.toPath
-import java.io.ByteArrayOutputStream
-import java.nio.file.Files
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -15,20 +12,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private fun zipOf(vararg entries: Pair<String, String>): ByteArray {
-    val out = ByteArrayOutputStream()
-    ZipOutputStream(out).use { z ->
-        entries.forEach { (name, text) ->
-            z.putNextEntry(ZipEntry(name))
-            z.write(text.encodeToByteArray())
-            z.closeEntry()
-        }
-    }
-    return out.toByteArray()
-}
+private fun zipOf(vararg entries: Pair<String, String>): ByteArray = testZipBytes(entries.map { it.first to it.second.encodeToByteArray() })
 
 class DownloadFilesTest {
-    private val root: Path = Files.createTempDirectory("dlfiles").toFile().also { it.deleteOnExit() }.toOkioPath()
+    private val root: Path = tempDirectory("dlfiles").toOkioPath()
 
     @Test fun writeBytesReplacesAndLastModifiedIsZeroWhenMissing() {
         val p = root / "w.bin"
@@ -132,7 +119,7 @@ class DownloadFilesTest {
     @Test fun canonicalKeepsAMissingTailAndResolvesDotDot() {
         (root / "real").mkdirs()
         val p = (root.toString() + "/real/../real/missing/file").toPath()
-        assertEquals(root.toFile().canonicalFile.toOkioPath() / "real" / "missing" / "file", p.canonical())
+        assertEquals(root.canonical() / "real" / "missing" / "file", p.canonical())
     }
 
     @Test fun canonicalOfAMissingRelativeNameIsItself() {

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.WRITE_BATCH
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
@@ -223,7 +224,7 @@ class FeedTest {
     }
 
     @Test fun refreshReportsProgress() = runBlocking<Unit> {
-        val seen = java.util.Collections.synchronizedList(mutableListOf<RefreshProgress>())
+        val seen = copyOnWriteList<RefreshProgress>()
         mixedGraph().feed.refresh { seen += it }
         val all = seen.toList()
         assertEquals(RefreshProgress(0, 4), all.first())

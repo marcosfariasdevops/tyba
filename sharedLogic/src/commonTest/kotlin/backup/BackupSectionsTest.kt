@@ -10,17 +10,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class BackupSectionsTest {
-    private fun gzip(text: String): ByteArray = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.encodeToByteArray()) } }.toByteArray()
+    private fun gzip(text: String): ByteArray = gzipOf(text)
 
     private val sub = Subscription(RSS_SOURCE, "http://a", "A", url = "http://a")
     private fun hist(id: String, at: Long, pos: Long = 0) = HistoryEntry("rss", id, ContentType.VIDEO, id, "http://$id", positionMillis = pos, lastWatchedAtMillis = at)

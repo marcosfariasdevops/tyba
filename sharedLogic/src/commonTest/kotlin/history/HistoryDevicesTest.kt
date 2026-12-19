@@ -4,13 +4,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -81,18 +80,15 @@ class HistoryDevicesTest {
     }
 
     @Test fun aBackupWithoutDevicesRestoresWithNoDevice() = runTest {
-        val out = ByteArrayOutputStream()
-        GZIPOutputStream(out).use {
-            it.write(
-                (
-                    """{"version":5,"createdAtMillis":0,"sections":["HISTORY"],"tables":{""" +
-                        """"history":[{"source":"rss","itemId":"i","type":"VIDEO","title":"t","url":"u","lastWatchedAtMillis":5}],""" +
-                        """"watchSessions":[{"source":"rss","itemId":"i","type":"VIDEO","title":"t","startedAtMillis":1,"endedAtMillis":2,"watchedMillis":20000}]}}"""
-                    ).encodeToByteArray(),
-            )
-        }
+        val out = gzipBytes(
+            (
+                """{"version":5,"createdAtMillis":0,"sections":["HISTORY"],"tables":{""" +
+                    """"history":[{"source":"rss","itemId":"i","type":"VIDEO","title":"t","url":"u","lastWatchedAtMillis":5}],""" +
+                    """"watchSessions":[{"source":"rss","itemId":"i","type":"VIDEO","title":"t","startedAtMillis":1,"endedAtMillis":2,"watchedMillis":20000}]}}"""
+                ).encodeToByteArray(),
+        )
         val lib = testGraph()
-        lib.backup.restore(out.toByteArray())
+        lib.backup.restore(out)
         assertEquals(listOf<String?>(null), lib.db.history().list().map { it.deviceId })
         assertEquals(listOf<String?>(null), lib.db.watchSessions().list().map { it.deviceId })
         assertTrue(lib.history.entries(device = DeviceFilter.Unknown).first().isNotEmpty())

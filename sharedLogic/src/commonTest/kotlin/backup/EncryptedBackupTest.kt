@@ -5,14 +5,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -26,7 +25,7 @@ class EncryptedBackupTest {
     private val pw = "correct horse"
     private val sub = Subscription(RSS_SOURCE, "http://a", "A", url = "http://a")
 
-    private fun gzip(text: String): ByteArray = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.encodeToByteArray()) } }.toByteArray()
+    private fun gzip(text: String): ByteArray = gzipOf(text)
 
     private suspend fun TestGraph.withSecrets() {
         db.settings().put(Setting("device.net.proxy", "SOCKS:127.0.0.1:9050"))
@@ -60,7 +59,7 @@ class EncryptedBackupTest {
 
     @Test fun aHeaderAskingForTooMuchMemoryIsRejectedBeforeDerivingAKey() = runTest {
         val bytes = (testGraph().backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast)
-        val greedy = bytes.copyOf().also { java.nio.ByteBuffer.wrap(it).putInt(14, Int.MAX_VALUE) }
+        val greedy = bytes.copyOf().also { b -> for (i in 0..3) b[14 + i] = (Int.MAX_VALUE ushr (24 - 8 * i)).toByte() }
         assertEquals("Key derivation settings out of bounds", assertFailsWith<BackupRejected> { testGraph().backup.previewRestore(greedy, pw) }.message)
     }
 

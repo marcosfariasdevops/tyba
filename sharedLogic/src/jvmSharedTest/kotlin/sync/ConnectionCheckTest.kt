@@ -146,6 +146,6 @@ class ConnectionCheckTest {
         assertEquals(TypedProbe("8.8.8.8:1"), check.state.value.typed)
         gate("8.8.8.8:1").complete(ok("8.8.8.8:1"))
         until { it.typed?.result != null }
-        assertEquals("8.8.8.8:1", check.state.value.typed!!.address)
+        assertEquals("8.8.8.8:1", checkNotNull(check.state.value.typed).address)
     }
 }

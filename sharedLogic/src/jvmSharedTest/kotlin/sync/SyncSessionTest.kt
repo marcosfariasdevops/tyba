@@ -68,9 +68,11 @@ private class Side(
     }
 
     suspend fun awaitCaughtUp() = withTimeout(5_000) { caughtUp.receive() }
-    suspend fun cursor() = library.db.sync().peer(peer)!!.cursor
+    suspend fun cursor() = checkNotNull(library.db.sync().peer(peer)).cursor
     suspend fun subscriptions() = library.db.subscriptions().list().map { it.creatorId }.sorted()
-    suspend fun add(vararg ids: String) = ids.forEach { library.db.subscriptions().upsert(Subscription("yt", it, it)) }
+    suspend fun add(id: String) = add(listOf(id))
+    suspend fun add(first: String, second: String) = add(listOf(first, second))
+    suspend fun add(ids: Iterable<String>) = ids.forEach { library.db.subscriptions().upsert(Subscription("yt", it, it)) }
     suspend fun watch(id: String, at: Long = 1_000) = library.db.history().upsert(HistoryEntry("yt", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = at))
     suspend fun watched() = library.db.history().list().map { it.itemId }.sorted()
 }
@@ -91,7 +93,7 @@ private fun CoroutineScope.connect(a: Side, b: Side, pipe: Pipe = Pipe()): Pair<
 
 private fun List<Message>.pages() = filterIsInstance<Message.Changes>()
 
-private fun ids(n: Int) = Array(n) { "s$it" }
+private fun ids(n: Int) = List(n) { "s$it" }
 
 private fun video(id: String) = PlayItem("yt", id, ContentType.VIDEO, "Title $id", "https://x/$id")
 
@@ -213,7 +215,7 @@ class SyncSessionTest {
 
     @Test fun aBatchTravelsInPagesAndAppliesOnceTheLastArrives() = runTest {
         val (a, b) = pair()
-        a.add(*ids(8))
+        a.add(ids(8))
         val pipe = Pipe()
         connect(a, b, pipe)
         b.awaitCaughtUp()
@@ -366,7 +368,7 @@ class SyncSessionTest {
 
     @Test fun aDroppedConnectionResumesFromTheLastStoredPage() = runTest {
         val (a, b) = pair()
-        a.add(*ids(10))
+        a.add(ids(10))
         val cutting = Pipe()
         cutting.cutAtPage(3)
         val (endA, endB) = connect(a, b, cutting)
@@ -388,7 +390,7 @@ class SyncSessionTest {
 
     @Test fun eachPageIsCommittedOnItsOwn() = runTest {
         val (a, b) = pair()
-        a.add(*ids(10))
+        a.add(ids(10))
         val pipe = Pipe()
         val stash = java.util.concurrent.CopyOnWriteArrayList<Message>()
         var pages = 0
@@ -476,7 +478,7 @@ class SyncSessionTest {
 
     @Test fun aDuplicatedPageChangesNothing() = runTest {
         val (a, b) = pair()
-        a.add(*ids(8))
+        a.add(ids(8))
         b.add("mine")
         val pipe = Pipe()
         pipe.relayFromA = { m -> if (m is Message.Changes) listOf(m, m) else listOf(m) }
@@ -636,8 +638,8 @@ class SyncSessionTest {
         assertEquals(listOf("both", "mine", "old"), b.watched())
         assertEquals(listOf("both", "mine", "old"), a.watched())
         // why: B's edit of "both" came later, so last writer wins keeps it on both sides
-        assertEquals(9_000, a.library.db.history().get("yt", "both")!!.lastWatchedAtMillis)
-        assertEquals(9_000, b.library.db.history().get("yt", "both")!!.lastWatchedAtMillis)
+        assertEquals(9_000, checkNotNull(a.library.db.history().get("yt", "both")).lastWatchedAtMillis)
+        assertEquals(9_000, checkNotNull(b.library.db.history().get("yt", "both")).lastWatchedAtMillis)
         again.cut()
     }
 

@@ -32,11 +32,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SmartChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.SmartRules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.TitleCondition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.TitleOp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -49,7 +49,7 @@ private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toBy
 class BackupMappingTest {
     @Test fun roundTripEveryColumn() = runTest {
         val src = testGraph()
-        val file = File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }
+        val file = tempFile("tyba-dl", ".mp4")
         val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat", uploadGapMillis = 5_000, family = "MUSIC", description = "about", tags = "x\ny")
         val b = Subscription("youtube", "cb", "B", addedAtMillis = 13)
         src.db.subscriptions().insertIgnore(listOf(a, b))
@@ -69,7 +69,7 @@ class BackupMappingTest {
         src.db.partProgress().upsert(PartProgress("rss", "h", "p", 31, 32, true, 33))
         src.db.downloads().upsert(
             DownloadEntry(
-                "rss", "d", ContentType.MUSIC, "D", "http://d", "dc", "dn", "dt", 41, DownloadKind.ARCHIVE, DownloadStatus.DONE, true, 720, true, file.path, 42,
+                "rss", "d", ContentType.MUSIC, "D", "http://d", "dc", "dn", "dt", 41, DownloadKind.ARCHIVE, DownloadStatus.DONE, true, 720, true, file.toString(), 42,
                 downloadedBytes = 43, totalBytes = 44, attempts = 3, retryAtMillis = 45, error = "e", detailJson = "{1}", subtitlesJson = "[2]", createdAtMillis = 46, completedAtMillis = 47, thumbnails = SIZES,
             ),
         )

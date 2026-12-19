@@ -43,14 +43,14 @@ private suspend fun SyncSql.texts(sql: String, vararg args: String): List<List<S
 
 private suspend fun SyncSql.columns(table: String): Columns = prepared("PRAGMA table_info(${quoted(table)})") { st ->
     val all = mutableListOf<String>()
-    val pk = sortedMapOf<Int, String>()
+    val pk = mutableListOf<Pair<Int, String>>()
     while (st.step()) {
         val name = st.getText(1)
         all += name
-        st.getLong(5).toInt().takeIf { it > 0 }?.let { pk[it] = name }
+        st.getLong(5).toInt().takeIf { it > 0 }?.let { pk += it to name }
     }
     check(all.isNotEmpty()) { "No table $table" }
-    Columns(all, pk.values.toList().ifEmpty { listOf("rowid") })
+    Columns(all, pk.sortedBy { it.first }.map { it.second }.ifEmpty { listOf("rowid") })
 }
 
 private val logJson = Json { ignoreUnknownKeys = true }

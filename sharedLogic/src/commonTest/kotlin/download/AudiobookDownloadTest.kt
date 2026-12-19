@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
@@ -26,10 +27,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import okio.Path.Companion.toOkioPath
-import java.io.File
-import java.io.IOException
-import java.nio.file.Files
+import okio.IOException
+import okio.Path
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -65,8 +64,8 @@ private class BookEnv {
         },
         clock = { now },
     )
-    val dir: File = Files.createTempDirectory("audiobook").toFile().also { it.deleteOnExit() }
-    val host = FakeDownloadHost(dir)
+    val dir: Path = tempDirectory("audiobook")
+    val host = fakeHost(dir)
     val requests = mutableListOf<String>()
     val failing = mutableSetOf<String>()
     val http = HttpClient(
@@ -84,7 +83,7 @@ private class BookEnv {
     val m = DownloadManager(lib, host, http, lib.scope, { "en" })
     val m0 = manifest()
     val book = PlayItem(m0.id, "b", ContentType.AUDIOBOOK, "Book", "https://example.org/b")
-    val a = File(dir, "a")
+    val a = testFile(dir, "a")
 
     init {
         val keys = Keys()
@@ -123,16 +122,16 @@ class AudiobookDownloadTest {
         assertFalse(r.audioOnly)
         assertEquals(3 to 3, r.pagesDone to r.pageCount)
         assertEquals(listOf("c1", "c2", "c3").map(t::audio), t.requests)
-        val folder = File(r.path!!)
-        assertEquals(t.a.path, folder.parent)
-        assertEquals(setOf("001.mp3", "002.mp3", "003.mp3", "parts.json"), folder.list()!!.toSet())
+        val folder = testFile(r.path!!)
+        assertEquals(t.a.path, folder.parent.toString())
+        assertEquals(setOf("001.mp3", "002.mp3", "003.mp3", "parts.json"), folder.list().toSet())
         val index = readAudiobookIndex(folder.toOkioPath())!!
         assertEquals(listOf("c1", "c2", "c3"), index.parts.map { it.id })
         assertEquals(listOf("001.mp3", "002.mp3", "003.mp3"), index.parts.map { it.file })
         assertEquals(listOf(60L, 120L, 180L), index.parts.map { it.durationSeconds })
-        assertEquals(listOf("c1", "c2", "c3").sumOf { t.audio(it).length.toLong() } + File(folder, "parts.json").length(), r.sizeBytes)
+        assertEquals(listOf("c1", "c2", "c3").sumOf { t.audio(it).length.toLong() } + testFile(folder, "parts.json").length(), r.sizeBytes)
         assertEquals(listOf("Reader"), decodeDetail(r.detailJson)!!.narrators)
-        assertTrue(t.a.list()!!.none { it.endsWith(".part") })
+        assertTrue(t.a.list().none { it.endsWith(".part") })
     }
 
     @Test fun aFailingChapterLeavesTheRowFailedAndResumeFetchesOnlyTheRest() = runBlocking<Unit> {
@@ -154,7 +153,7 @@ class AudiobookDownloadTest {
         val r = t.row()
         assertEquals(DownloadStatus.DONE, r.status)
         assertEquals(3 to 3, r.pagesDone to r.pageCount)
-        assertEquals(4, File(r.path!!).list()!!.size)
+        assertEquals(4, testFile(r.path!!).list().size)
     }
 
     @Test fun anotherChapterListRestartsFromTheFirstChapter() = runBlocking<Unit> {
@@ -167,12 +166,12 @@ class AudiobookDownloadTest {
         t.parts = """["x1","c2"]"""
         assertTrue(t.runAgain())
         assertEquals(listOf("x1", "c2").map(t::audio), t.requests)
-        assertEquals(listOf("x1", "c2"), readAudiobookIndex(File(t.row().path!!).toOkioPath())!!.parts.map { it.id })
+        assertEquals(listOf("x1", "c2"), readAudiobookIndex(testFile(t.row().path!!).toOkioPath())!!.parts.map { it.id })
     }
 
     @Test fun deleteRemovesTheBookAsOne() = runBlocking<Unit> {
         val t = BookEnv()
-        val folder = File(t.downloaded().path!!)
+        val folder = testFile(t.downloaded().path!!)
         t.m.delete(t.book.source, t.book.itemId)
         assertNull(t.dao.get(t.book.source, t.book.itemId))
         assertFalse(folder.exists())
@@ -180,25 +179,25 @@ class AudiobookDownloadTest {
 
     @Test fun deleteLeavesAFolderWithoutTheIndexOrOutsideTheLocations() = runBlocking<Unit> {
         val t = BookEnv()
-        val noIndex = File(t.a, "plain").apply { mkdirs() }.also { File(it, "001.mp3").writeText("x") }
-        val outside = Files.createTempDirectory("abouter").toFile().also { it.deleteOnExit() }.also { File(it, "parts.json").writeText("{}") }
+        val noIndex = testFile(t.a, "plain").apply { mkdirs() }.also { testFile(it, "001.mp3").writeText("x") }
+        val outside = tempDirectory("abouter").also { testFile(it, "parts.json").writeText("{}") }
         for (path in listOf(noIndex, outside, t.a)) {
-            if (path == t.a) File(t.a, "parts.json").writeText("{}")
+            if (path == t.a) testFile(t.a, "parts.json").writeText("{}")
             t.dao.upsert(t.book.toRow(path.path))
             t.m.delete(t.book.source, t.book.itemId)
-            assertTrue(path.isDirectory, path.path)
+            assertTrue(path.isDirectory(), path.path)
         }
-        assertTrue(File(noIndex, "001.mp3").isFile)
+        assertTrue(testFile(noIndex, "001.mp3").isFile())
     }
 
     @Test fun moveCopiesTheFolderAndRemovesTheOldOne() = runBlocking<Unit> {
         val t = BookEnv()
-        val old = File(t.downloaded().path!!)
+        val old = testFile(t.downloaded().path!!)
         t.m.moveTo(t.m.locations()[1])
-        val moved = File(t.row().path!!)
-        assertEquals(File(t.dir, "b").path, moved.parent)
+        val moved = testFile(t.row().path!!)
+        assertEquals(testFile(t.dir, "b").path, moved.parent.toString())
         assertTrue(moved.toOkioPath().isAudiobookDir())
-        assertEquals(4, moved.list()!!.size)
+        assertEquals(4, moved.list().size)
         assertFalse(old.exists())
     }
 
@@ -209,23 +208,23 @@ class AudiobookDownloadTest {
         val here = testGraph().apply { backup.restore(bytes) }.db.downloads().get(r.source, r.itemId)!!
         assertEquals(DownloadStatus.DONE, here.status)
         assertEquals(3 to 3, here.pagesDone to here.pageCount)
-        File(r.path!!).deleteRecursively()
+        testFile(r.path!!).deleteRecursively()
         val gone = testGraph().apply { backup.restore(bytes) }.db.downloads().get(r.source, r.itemId)!!
         assertEquals(DownloadStatus.MISSING, gone.status)
     }
 
     @Test fun aDownloadedBookPlaysEachChapterFromItsFileOffline() = runBlocking<Unit> {
         val t = BookEnv()
-        val folder = File(t.downloaded().path!!)
+        val folder = testFile(t.downloaded().path!!)
         t.offline = true
         val first = t.lib.streams.resolveMedia(t.book)
         assertNotNull(first.local)
         assertEquals(0, first.partIndex)
-        assertEquals(File(folder, "001.mp3").path, first.streams.streams.single().url)
+        assertEquals(testFile(folder, "001.mp3").path, first.streams.streams.single().url)
         assertEquals(listOf("c1", "c2", "c3"), first.detail!!.parts.map { it.id })
         assertEquals(listOf("Reader"), first.detail.narrators)
         val third = t.lib.streams.resolveMedia(t.book, part = 2, reuse = first.detail)
-        assertEquals(File(folder, "003.mp3").path, third.streams.streams.single().url)
+        assertEquals(testFile(folder, "003.mp3").path, third.streams.streams.single().url)
         t.lib.history.recordPartProgress(t.book, PartRef("c2", 2, 3, "parts"), 30_000, 120_000)
         assertEquals(1, t.lib.streams.resolveMedia(t.book).partIndex)
         assertNull(t.lib.streams.localMedia(t.book.source, t.book.itemId), "a folder is not one media file")
@@ -242,7 +241,7 @@ class AudiobookDownloadTest {
 
     @Test fun aBookWithAMissingChapterFilePlaysFromTheSource() = runBlocking<Unit> {
         val t = BookEnv()
-        File(t.downloaded().path!!, "002.mp3").delete()
+        testFile(t.downloaded().path!!, "002.mp3").delete()
         val r = t.lib.streams.resolveMedia(t.book)
         assertNull(r.local)
         assertEquals(t.audio("c1"), r.streams.streams.single().url)

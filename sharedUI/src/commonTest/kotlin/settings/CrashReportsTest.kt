@@ -16,12 +16,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.runBlocking
-import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
-import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,7 +30,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class CrashReportsTest : UiTest() {
     private fun str(r: StringResource) = runBlocking { getString(r) }
-    private val store = CrashReports.open(createTempDirectory("reports").toFile().toOkioPath()) { CrashEnvironment("1", "Linux", "pc") }
+    private val store = CrashReports.open(tempDirectory("reports")) { CrashEnvironment("1", "Linux", "pc") }
 
     @AfterTest fun reset() {
         CrashReports.store = null

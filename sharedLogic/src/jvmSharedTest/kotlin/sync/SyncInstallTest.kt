@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -56,7 +57,41 @@ private class Installed {
     val store = SyncStore(library.db)
 }
 
+private suspend fun customDb(table: String, ddl: String): TybaDatabase = testDatabase().also { db ->
+    db.useWriterConnection { c ->
+        c.execSQL("DROP TABLE ${quoted(table)}")
+        c.execSQL(ddl)
+    }
+}
+
 class SyncInstallTest {
+    @Test fun compositePrimaryKeyUsesDeclaredKeyOrderForTriggers() = runBlocking<Unit> {
+        val db = customDb("grants", "CREATE TABLE grants (a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY (b, a))")
+        val store = SyncStore(db).also { it.start("a") }
+        db.exec("INSERT INTO grants (a, b) VALUES ('one', 'two')")
+
+        val inserted = assertNotNull(store.logged("grants", """["two","one"]"""))
+        assertEquals("""{"a":"one","b":"two"}""", inserted.row)
+        assertEquals("""["two","one"]""", store.after(0, "b", tables = setOf("grants")).single().pk)
+        assertEquals(inserted.row, store.after(0, "b", tables = setOf("grants")).single().row)
+
+        db.exec("UPDATE grants SET a = 'uno' WHERE b = 'two'")
+        val updated = assertNotNull(store.logged("grants", """["two","uno"]"""))
+        assertEquals("""{"a":"uno","b":"two"}""", updated.row)
+        assertEquals(updated.row, store.after(0, "b", tables = setOf("grants")).single { it.pk == """["two","uno"]""" }.row)
+    }
+
+    @Test fun keylessTableFallsBackToRowidInTriggersAndLookup() = runBlocking<Unit> {
+        val db = customDb("grants", "CREATE TABLE grants (a TEXT, b TEXT)")
+        val store = SyncStore(db).also { it.start("a") }
+        db.exec("INSERT INTO grants (a, b) VALUES ('x', 'y')")
+
+        val change = store.after(0, "b", tables = setOf("grants")).single()
+        assertEquals("[1]", change.pk)
+        assertEquals("""{"a":"x","b":"y"}""", change.row)
+        assertEquals(change.row, assertNotNull(store.logged("grants", "[1]")).row)
+    }
+
     @Test fun triggersComeBackWhenTheDatabaseOpens() = runBlocking<Unit> {
         val file = File.createTempFile("tyba-sync", ".db").also { it.delete() }
         val first = open(file)

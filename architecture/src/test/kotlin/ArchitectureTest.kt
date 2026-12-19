@@ -243,7 +243,7 @@ class ArchitectureTest {
 
     /** ADR 0002: the root of sharedUI holds only the app entry, and sharedLogic has no `library` package. */
     @Test fun codeLivesInAFeaturePackage() {
-        val appEntry = setOf("App", "AppModule", "AppViewModel", "UiModule", "AppViewModelTest", "KoinModulesTest", "StringResourcesTest", "TestHost", "TestHost.jvm", "TestHost.android")
+        val appEntry = setOf("App", "AppModule", "AppViewModel", "UiModule", "AppViewModelTest", "KoinModulesTest", "StringResourcesTest", "TestHost", "TestHost.jvm", "TestHost.android", "TestHost.jvmShared")
         val found = project.files.filter { f ->
             val pkg = f.packagee?.name
             (pkg == "$base.sharedui" && f.name !in appEntry) || pkg == "$base.sharedlogic.library" || pkg?.startsWith("$base.sharedlogic.library.") == true
