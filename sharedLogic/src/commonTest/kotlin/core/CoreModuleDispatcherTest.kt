@@ -27,9 +27,11 @@ private class CountingDispatcher(private val delegate: CoroutineDispatcher) : Co
     val count: Int get() = dispatches.load()
 }
 
+private fun countingIoDispatcher(delegate: CoroutineDispatcher = Dispatchers.IO): CountingDispatcher = CountingDispatcher(delegate)
+
 class CoreModuleDispatcherTest {
     @Test fun tybaDatabaseUsesInjectedIoDispatcher() = runTest {
-        val io = CountingDispatcher(Dispatchers.IO)
+        val io = countingIoDispatcher()
         val koin = koinApplication {
             modules(
                 coreModule(ioDispatcher = io),
