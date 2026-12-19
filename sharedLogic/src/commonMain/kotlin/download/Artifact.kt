@@ -5,7 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.explicitRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.STORED_AS_IS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.forEngine
 import io.ktor.client.HttpClient
@@ -60,7 +59,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
             }
 
             is DownloadChoice.Manifest -> {
-                checkNotNull(host.manifests) { "manifest download needs a host that fetches manifests" }.fetch(choice.stream.url, explicitRequestHeaders(streams.playerHeaders), choice.maxHeight, audioOnly, part) { onProgress(it, null) }
+                checkNotNull(host.manifests) { "manifest download needs a host that fetches manifests" }.fetch(choice.stream.url, streams.playerHeaders, choice.maxHeight, audioOnly, part) { onProgress(it, null) }
                 host.muxExtension
             }
 
