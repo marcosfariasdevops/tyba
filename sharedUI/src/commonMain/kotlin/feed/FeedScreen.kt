@@ -476,8 +476,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                         }
                                     }
                                 } else {
-                                    val buckets = state.workGroups
-                                    val days = remember(buckets, today) { groupByDay(buckets, today, zone) { bucket -> bucket.entries.first().let { it.publishedAtMillis ?: it.fetchedAtMillis } } }
+                                    val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
                                     val itemCard: @Composable (FeedItem) -> Unit = { item ->
                                         val play = remember(item) { item.toPlayItem() }
                                         // why: the Comics feed's rows show the work's cover, not the chapter's thumbnail; a tap and the menu still act on the chapter itself
@@ -501,66 +500,79 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                             copies = extras.copies,
                                         )
                                     }
-                                    MediaGrid(layout, gridState, margin) {
-                                        days.forEach { (day, dayBuckets) ->
-                                            sectionHeader("day/$day", layout) { dayLabel(day) }
-                                            val shown = dayBuckets.flatMap { bucket ->
-                                                when (bucket) {
-                                                    is WorkBucket.Single -> listOf(FeedCell.One(bucket.item))
+                                    if (comics) {
+                                        val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                                        MediaGrid(layout, gridState, margin) {
+                                            days.forEach { (day, dayItems) ->
+                                                sectionHeader("day/$day", layout) { dayLabel(day) }
+                                                items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> itemCard(item) }
+                                            }
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                        }
+                                    } else {
+                                        val buckets = state.workGroups
+                                        val days = remember(buckets, today) { groupByDay(buckets, today, zone) { bucket -> bucket.entries.first().let { it.publishedAtMillis ?: it.fetchedAtMillis } } }
+                                        MediaGrid(layout, gridState, margin) {
+                                            days.forEach { (day, dayBuckets) ->
+                                                sectionHeader("day/$day", layout) { dayLabel(day) }
+                                                val shown = dayBuckets.flatMap { bucket ->
+                                                    when (bucket) {
+                                                        is WorkBucket.Single -> listOf(FeedCell.One(bucket.item))
 
-                                                    is WorkBucket.Group -> {
-                                                        val key = feedGroupKey(bucket)
-                                                        if (key in expandedGroups) listOf(FeedCell.Many(bucket)) + bucket.entries.map { FeedCell.One(it) } else listOf(FeedCell.Many(bucket))
+                                                        is WorkBucket.Group -> {
+                                                            val key = feedGroupKey(bucket)
+                                                            if (key in expandedGroups) listOf(FeedCell.Many(bucket)) + bucket.entries.map { FeedCell.One(it) } else listOf(FeedCell.Many(bucket))
+                                                        }
                                                     }
                                                 }
-                                            }
-                                            items(shown, key = { it.key }, contentType = { "item" }) { cell ->
-                                                when (cell) {
-                                                    is FeedCell.One -> itemCard(cell.item)
+                                                items(shown, key = { it.key }, contentType = { "item" }) { cell ->
+                                                    when (cell) {
+                                                        is FeedCell.One -> itemCard(cell.item)
 
-                                                    is FeedCell.Many -> {
-                                                        val entries = cell.bucket.entries
-                                                        val first = entries.first()
-                                                        val firstPlay = remember(first) { first.toPlayItem() }
-                                                        val firstUi = remember(firstPlay, state.statuses) { state.statuses.of(firstPlay) }
-                                                        val terms = Terms.of(first.type)
-                                                        val term = stringResource(terms.entry.titleRes())
-                                                        val seriesId = first.entry?.seriesId.orEmpty()
-                                                        val groupMenu = remember(viewModel.menu, entries) {
-                                                            ItemMenuEvents(
-                                                                offered = { _, ctx -> viewModel.menu.offered(firstPlay, ctx) },
-                                                                offeredNow = { _, ctx -> viewModel.menu.offeredNow(firstPlay, ctx) },
-                                                                perform = { _, offer ->
-                                                                    var feedback: ItemFeedback? = null
-                                                                    for (entry in entries) feedback = viewModel.menu.perform(entry.toPlayItem(), offer) ?: feedback
-                                                                    feedback
-                                                                },
+                                                        is FeedCell.Many -> {
+                                                            val entries = cell.bucket.entries
+                                                            val first = entries.first()
+                                                            val firstPlay = remember(first) { first.toPlayItem() }
+                                                            val firstUi = remember(firstPlay, state.statuses) { state.statuses.of(firstPlay) }
+                                                            val terms = Terms.of(first.type)
+                                                            val term = stringResource(terms.entry.titleRes())
+                                                            val seriesId = first.entry?.seriesId.orEmpty()
+                                                            val groupMenu = remember(viewModel.menu, entries) {
+                                                                ItemMenuEvents(
+                                                                    offered = { _, ctx -> viewModel.menu.offered(firstPlay, ctx) },
+                                                                    offeredNow = { _, ctx -> viewModel.menu.offeredNow(firstPlay, ctx) },
+                                                                    perform = { _, offer ->
+                                                                        var feedback: ItemFeedback? = null
+                                                                        for (entry in entries) feedback = viewModel.menu.perform(entry.toPlayItem(), offer) ?: feedback
+                                                                        feedback
+                                                                    },
+                                                                )
+                                                            }
+                                                            WorkGroupCard(
+                                                                WorkGroupUi(
+                                                                    key = cell.key,
+                                                                    title = first.entry?.seriesTitle?.takeIf { it.isNotBlank() } ?: first.title,
+                                                                    contentType = first.type,
+                                                                    primary = firstUi,
+                                                                    countLine = entryCountText(terms.entry, entries.size),
+                                                                    numbersLine = entryRangesText(terms, entries.map { it.entry?.number }),
+                                                                    expandLabel = stringResource(CoreRes.string.entries_show, term),
+                                                                    collapseLabel = stringResource(CoreRes.string.entries_hide, term),
+                                                                    poster = state.art.poster(first.source, seriesId),
+                                                                    cover = state.art.cover(first.source, seriesId),
+                                                                ),
+                                                                groupMenu,
+                                                                layout,
+                                                                { onPlay(entries.minWith(feedReadingOrder).toPlayItem()) },
+                                                                cell.key in expandedGroups,
+                                                                { expandedGroups = if (cell.key in expandedGroups) expandedGroups - cell.key else expandedGroups + cell.key },
                                                             )
                                                         }
-                                                        WorkGroupCard(
-                                                            WorkGroupUi(
-                                                                key = cell.key,
-                                                                title = first.entry?.seriesTitle?.takeIf { it.isNotBlank() } ?: first.title,
-                                                                contentType = first.type,
-                                                                primary = firstUi,
-                                                                countLine = entryCountText(terms.entry, entries.size),
-                                                                numbersLine = entryRangesText(terms, entries.map { it.entry?.number }),
-                                                                expandLabel = stringResource(CoreRes.string.entries_show, term),
-                                                                collapseLabel = stringResource(CoreRes.string.entries_hide, term),
-                                                                poster = state.art.poster(first.source, seriesId),
-                                                                cover = state.art.cover(first.source, seriesId),
-                                                            ),
-                                                            groupMenu,
-                                                            layout,
-                                                            { onPlay(entries.minWith(feedReadingOrder).toPlayItem()) },
-                                                            cell.key in expandedGroups,
-                                                            { expandedGroups = if (cell.key in expandedGroups) expandedGroups - cell.key else expandedGroups + cell.key },
-                                                        )
                                                     }
                                                 }
                                             }
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
                                         }
-                                        pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
                                     }
                                 }
                             }
