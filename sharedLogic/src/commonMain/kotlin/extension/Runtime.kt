@@ -34,9 +34,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.http.Url
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
@@ -171,12 +171,9 @@ private class HostFailures {
         last = null
     }
 
-    inline fun <T> tracked(block: () -> T): T = try {
-        block()
-    } catch (e: Throwable) {
-        last = e.takeIf { it is CancellationException || diagnoseSourceError(it) != SourceErrorKind.OTHER }
-        throw e
-    }
+    inline fun <T> tracked(block: () -> T): T = runCatchingExceptions(block).onFailure {
+        last = it.takeIf { diagnoseSourceError(it) != SourceErrorKind.OTHER }
+    }.getOrThrow()
 
     fun originalFor(e: QuickJsException): Throwable? {
         val original = last ?: return null

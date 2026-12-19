@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionChallengeException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
@@ -39,7 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_recovery_tunnel_do
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_recovery_verify
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_recovery_verify_action
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_recovery_webview_unavailable
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.jetbrains.compose.resources.StringResource
@@ -101,14 +101,14 @@ public fun SourceRecovery(
         if (request == 0) return@LaunchedEffect
         val current = challenge ?: return@LaunchedEffect
         try {
-            val snapshot = extensions.openInteractiveWebView(current.extensionId, current.url)
+            val snapshot = runCatchingExceptions {
+                extensions.openInteractiveWebView(current.extensionId, current.url)
+            }.onFailure {
+                // why: an open failure leaves the diagnostic in place and enables the action again; it never retries on its own
+                openFailed = true
+            }.getOrNull()
             currentCoroutineContext().ensureActive()
-            if (!snapshot.cancelled) retryNow()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Throwable) {
-            // why: an open failure leaves the diagnostic in place and enables the action again; it never retries on its own
-            openFailed = true
+            if (snapshot != null && !snapshot.cancelled) retryNow()
         } finally {
             opening = false
         }
