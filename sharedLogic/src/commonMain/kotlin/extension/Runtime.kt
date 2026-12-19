@@ -171,14 +171,11 @@ private class HostFailures {
         last = null
     }
 
-    inline fun <T> tracked(block: () -> T): T {
-        clear()
-        return try {
-            block()
-        } catch (e: Throwable) {
-            last = e.takeIf { it is CancellationException || diagnoseSourceError(it) != SourceErrorKind.OTHER }
-            throw e
-        }
+    inline fun <T> tracked(block: () -> T): T = try {
+        block()
+    } catch (e: Throwable) {
+        last = e.takeIf { it is CancellationException || diagnoseSourceError(it) != SourceErrorKind.OTHER }
+        throw e
     }
 
     fun originalFor(e: QuickJsException): Throwable? {
@@ -396,24 +393,27 @@ public class ExtensionRuntime private constructor(
         // why: runs on the runtime's dispatcher so the timeout uses real time, also under runTest's virtual clock
         val out = withContext(dispatcher) {
             hostFailures.clear()
-            withTimeoutOrNull(callTimeoutMillis) {
-                try {
-                    this@ExtensionRuntime.languages.current = languages
-                    js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
-                } catch (e: QuickJsInterruptedException) {
-                    // why: a synchronous loop never suspends, so withTimeoutOrNull cannot end it; the engine's own deadline does
+            try {
+                withTimeoutOrNull(callTimeoutMillis) {
+                    try {
+                        this@ExtensionRuntime.languages.current = languages
+                        js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
+                    } catch (e: QuickJsInterruptedException) {
+                        // why: a synchronous loop never suspends, so withTimeoutOrNull cannot end it; the engine's own deadline does
+                        null
+                    } catch (e: QuickJsException) {
+                        hostFailures.originalFor(e)?.let { throw it }
+                        if (e.message?.contains(QUICKJS_OUT_OF_MEMORY) == true) throw ExtensionRejected("${manifest.id}.$fn ran out of memory")
+                        throw e
+                    } finally {
+                        this@ExtensionRuntime.languages.current = null
+                    }
+                } ?: run {
+                    replaceContext()
                     null
-                } catch (e: QuickJsException) {
-                    hostFailures.originalFor(e)?.let { throw it }
-                    if (e.message?.contains(QUICKJS_OUT_OF_MEMORY) == true) throw ExtensionRejected("${manifest.id}.$fn ran out of memory")
-                    throw e
-                } finally {
-                    this@ExtensionRuntime.languages.current = null
-                    hostFailures.clear()
                 }
-            } ?: run {
-                replaceContext()
-                null
+            } finally {
+                hostFailures.clear()
             }
         } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
         return runCatching {
@@ -425,18 +425,12 @@ public class ExtensionRuntime private constructor(
     }
 
     private suspend fun replaceContext() {
-        hostFailures.clear()
         val old = js
-        try {
-            js = fresh()
-        } finally {
-            hostFailures.clear()
-        }
+        js = fresh()
         old.close()
     }
 
     override fun close() {
-        hostFailures.clear()
         js.close()
     }
 
@@ -532,17 +526,17 @@ public class ExtensionRuntime private constructor(
                             responses.put(lenientJson.encodeToString(response))
                         }
                     }
-                    function("takeResponse") { args -> hostFailures.tracked { responses.take(args[0] as String) } }
-                    function("select") { args -> hostFailures.tracked { lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) } }
-                    function("grants") { hostFailures.tracked { lenientJson.encodeToString(grants) } }
-                    function("settings") { hostFailures.tracked { lenientJson.encodeToString(picked) } }
-                    function("contentLanguage") { hostFailures.tracked { contentLanguage } }
-                    function("keptLanguages") { hostFailures.tracked { keptLanguagesJson } }
-                    function("readingLanguages") { hostFailures.tracked { lenientJson.encodeToString(languages.now()) } }
-                    function("contentRatings") { hostFailures.tracked { lenientJson.encodeToString(filter.maxRating.andBelow().map { it.name.lowercase() }) } }
-                    function("storeGet") { args -> hostFailures.tracked { store.get(args[0] as String) } }
-                    function("storeSet") { args -> hostFailures.tracked { store.set(args[0] as String, args[1] as String?) } }
-                    function("hasWebView") { hostFailures.tracked { hasWebView } }
+                    function("takeResponse") { args -> responses.take(args[0] as String) }
+                    function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
+                    function("grants") { lenientJson.encodeToString(grants) }
+                    function("settings") { lenientJson.encodeToString(picked) }
+                    function("contentLanguage") { contentLanguage }
+                    function("keptLanguages") { keptLanguagesJson }
+                    function("readingLanguages") { lenientJson.encodeToString(languages.now()) }
+                    function("contentRatings") { lenientJson.encodeToString(filter.maxRating.andBelow().map { it.name.lowercase() }) }
+                    function("storeGet") { args -> store.get(args[0] as String) }
+                    function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
+                    function("hasWebView") { hasWebView }
                     asyncFunction("webViewLoad") { args ->
                         hostFailures.tracked {
                             if (!hasWebView) throw ExtensionRejected("${ext.manifest.id} does not declare webview capability")
@@ -587,12 +581,8 @@ public class ExtensionRuntime private constructor(
                             lenientJson.encodeToString(matching)
                         }
                     }
-                    function("webViewUserAgent") {
-                        hostFailures.tracked { if (!hasWebView) null else session.snapshot().userAgent }
-                    }
-                    function("webViewClearCookies") {
-                        hostFailures.tracked { if (hasWebView) session.clear() }
-                    }
+                    function("webViewUserAgent") { if (!hasWebView) null else session.snapshot().userAgent }
+                    function("webViewClearCookies") { if (hasWebView) session.clear() }
                 }
                 js.evaluate<Any?>(PRELUDE, "prelude.js")
                 try {
