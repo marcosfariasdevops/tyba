@@ -36,7 +36,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
  * A series page's header (ADR 0019). [followed]: a SERIES subscription exists for it. [error]: series() failed and [series] is the
  * cached copy or, failing that, what the subscription knows (no sections).
  */
-public data class SeriesInfo(val source: String, val series: Series, val followed: Boolean, val error: String? = null)
+public data class SeriesInfo(
+    val source: String,
+    val series: Series,
+    val followed: Boolean,
+    val error: String? = null,
+    /** Typed cause of [error] while in memory; cleared on success and retry. */
+    val errorCause: Throwable? = null,
+)
 
 // why: cached section pages written before inheritance can still hold unrated entries
 internal fun Page<Item>.withCachedSeriesRating(rating: ContentRating?, max: ContentRating): Page<Item> {

@@ -31,6 +31,8 @@ public data class FeedState(
     val error: String? = null,
     /** Items fetched so far, before Distractions hide any; the Load more footer counts these. */
     val loaded: Int = items.size,
+    /** Typed cause of [error] while in memory; cleared on success and retry. */
+    val errorCause: Throwable? = null,
 )
 
 /** One section of a source: [type] is what its items are, or null while it cannot be told yet. */
@@ -54,6 +56,8 @@ public data class CatalogSource(
     val sections: List<CatalogSection>?,
     val error: String?,
     val needsSetup: Boolean = false,
+    /** Typed cause of [error] while in memory; cleared on success and retry. */
+    val errorCause: Throwable? = null,
 )
 
 /**
@@ -359,7 +363,7 @@ public class BrowseCatalog internal constructor(
             val items = page.items.map { SourcedItem(ext, it, sid) }.distinctBy { it.item.id }
             FeedState(items, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
         }.getOrElse { e ->
-            FeedState(loading = false, error = e.errorText())
+            FeedState(loading = false, error = e.errorText(), errorCause = e)
         }
         publish(key)
     }
@@ -406,10 +410,11 @@ public class BrowseCatalog internal constructor(
                 val page = loads(ShelfKey(s.key, sec.id)).first?.takeIf { !it.loading && it.error == null }?.items?.map { it.item }
                 CatalogSection(sec.id, sec.title, sectionType(sec.type, s.types, page))
             }
-            val err = res?.exceptionOrNull()?.errorText()
+            val failedCause = res?.exceptionOrNull()
+            val err = failedCause?.errorText()
             val extId = parseSourceKey(s.key).first
             val needsSetup = err != null && (extId in unconfigured || looksLikeSetupError(err))
-            CatalogSource(s.key, sourceTypes(s.types, list.orEmpty().map { it.type }), list, err, needsSetup = needsSetup)
+            CatalogSource(s.key, sourceTypes(s.types, list.orEmpty().map { it.type }), list, err, needsSetup = needsSetup, errorCause = failedCause)
         }
         val byKey = catalog.associateBy { it.key }
         val pins = (stored ?: defaults()).filter { p ->
@@ -478,7 +483,7 @@ public class BrowseCatalog internal constructor(
             }
             if (r.loading || r.cursor == null) return
             paged = true
-            raw = r.copy(loading = true, error = null)
+            raw = r.copy(loading = true, error = null, errorCause = null)
             publish()
             val (source, section) = key
             val (ext, sid) = parseSourceKey(source)
@@ -488,7 +493,7 @@ public class BrowseCatalog internal constructor(
                     val items = page.items.map { SourcedItem(ext, it, sid) }
                     FeedState((r.items + items).distinctBy { it.item.id }, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
                 }.getOrElse { e ->
-                    r.copy(loading = false, error = e.errorText())
+                    r.copy(loading = false, error = e.errorText(), errorCause = e)
                 }
                 publish()
             }

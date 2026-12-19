@@ -73,6 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
@@ -82,7 +83,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -113,6 +117,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfPanes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfWords
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
@@ -183,12 +188,14 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
 
@@ -197,11 +204,13 @@ import kotlin.time.Clock
 @Composable
 internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: SeriesViewModel = koinViewModel(parameters = seriesParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
     val info = state.info
     val sub = state.subscription
     val followed = state.followed
     val settings = state.settings
-    val extensions = settings.sources.installed.orEmpty()
+    val installedExtensions = settings.sources.installed.orEmpty()
     val scope = rememberCoroutineScope()
     val tracked = state.tracked
     val refreshing = state.refreshing
@@ -351,7 +360,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                             series?.year?.toString()?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(sourceLabel(route.source, extensions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(sourceLabel(route.source, installedExtensions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -375,19 +384,50 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                     }
                     TagChips(seriesTags, state.browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
                     shownDescription?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay, startExpanded = beside) }
-                    info?.error?.let { Text(stringResource(CoreRes.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
+                    info?.error?.let { msg ->
+                        val cause = info.errorCause
+                        if (cause != null && diagnoseSourceError(cause) != SourceErrorKind.OTHER) {
+                            SourceRecovery(cause, viewModel::refresh, extensions, device, Modifier.padding(top = Spacing.sm))
+                        } else {
+                            Text(stringResource(CoreRes.string.series_failed, msg), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
                 val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity, mainWidth)
                 // why: ADR 0019 and docs/library.md, from a medium pane the shelf and the chosen volume's entries sit side by side, for one volume or several
                 val volumePanes = body.shelved && shelfState != null && !shelfState.noEntries && paneSizeClass(mainWidth).atLeastMedium
+                val loadCause = listOfNotNull(body.page?.errorCause, shelfState?.open?.errorCause, shelfState?.walkErrorCause)
+                    .firstOrNull { diagnoseSourceError(it) != SourceErrorKind.OTHER }
+                val retryLoad: () -> Unit = {
+                    val id = shelfState?.open?.id
+                    if (id != null && (shelfState.open?.errorCause != null || shelfState.walkErrorCause != null)) {
+                        scope.launch { body.shelf?.retry(id) }
+                    } else {
+                        viewModel.refresh()
+                    }
+                }
                 RefreshBox(refreshing, { viewModel.refresh() }) {
                     if (volumePanes) {
-                        ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), onPlay, volumeActions)
+                        if (loadCause != null) {
+                            Column(Modifier.fillMaxSize()) {
+                                SourceRecovery(loadCause, retryLoad, extensions, device, Modifier.padding(horizontal = Spacing.md))
+                                Box(Modifier.weight(1f)) {
+                                    ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), onPlay, volumeActions)
+                                }
+                            }
+                        } else {
+                            ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), onPlay, volumeActions)
+                        }
                     } else {
                         MediaGrid(layout) {
                             if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
+                            if (loadCause != null) {
+                                item(key = "load-recovery", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
+                                    SourceRecovery(loadCause, retryLoad, extensions, device, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm))
+                                }
+                            }
                             if (isLocal && !hasCopy) {
                                 item(key = "not-here", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
                                     EmptyState(
