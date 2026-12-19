@@ -1,3 +1,5 @@
+@file:JvmName("QrImagePlatform")
+
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import com.google.zxing.BarcodeFormat

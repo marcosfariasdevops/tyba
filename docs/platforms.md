@@ -33,7 +33,7 @@ What Tyba runs on, how each build is made, and how the interface differs between
 
 ## Data directories
 
-The desktop app keeps `tyba.db` (with its `-wal` and `-shm`), the books, the downloads and the diagnostics in the data dir, and rebuildable files in the cache dir (`sharedLogic/src/jvmMain/kotlin/core/Platform.kt`). Downloads live in `<data dir>/downloads` by default (`desktopApp/src/main/kotlin/download/DesktopDownloadHost.kt`), so a move carries them with the library.
+The desktop app keeps `tyba.db` (with its `-wal` and `-shm`), the books, the downloads and the diagnostics in the data dir, and rebuildable files in the cache dir (`sharedLogic/src/jvmMain/kotlin/core/Platform.jvm.kt`). Downloads live in `<data dir>/downloads` by default (`desktopApp/src/main/kotlin/download/DesktopDownloadHost.kt`), so a move carries them with the library.
 
 | System | Data | Cache |
 |---|---|---|
