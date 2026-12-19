@@ -23,6 +23,25 @@ import kotlin.test.assertTrue
 
 class SessionMediaBridgeTest {
     @Test
+    fun `rewrites complete ranged playlists and unquoted audio routes`() {
+        val master = "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,URI=https://example.org/audio.m3u8"
+        LocalServer { ex ->
+            ex.respond(206, master, mapOf("Content-Range" to "bytes 0-${master.lastIndex}/${master.length}"))
+        }.use { upstream ->
+            SessionMediaBridge(OkHttpClient()) { emptyMap() }.use { bridge ->
+                val url = bridge.url(upstream.url("/master.m3u8"))
+                val request = Request.Builder().url(url).header("Range", "bytes=0-").build()
+                OkHttpClient().newCall(request).execute().use { response ->
+                    assertEquals(200, response.code)
+                    assertNull(response.header("Content-Range"))
+                    val audio = response.body.string().substringAfter("URI=").trim('"')
+                    assertEquals(originOf(url), originOf(audio))
+                }
+            }
+        }
+    }
+
+    @Test
     fun `preserves HEAD length and routes unlabelled manifests`() {
         LocalServer { ex ->
             if (ex.requestMethod == "HEAD") {
