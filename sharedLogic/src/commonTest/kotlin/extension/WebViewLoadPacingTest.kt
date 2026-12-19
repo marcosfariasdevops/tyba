@@ -16,8 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -100,7 +98,6 @@ private fun testGraph(
 ): TestGraph = TestGraph(
     db = testDatabase(),
     extensionHttp = extensionHttp,
-    scope = CoroutineScope(Dispatchers.Unconfined),
     clock = { 1_000_000L },
     pacers = pacers,
     relayPeers = FakePeers(),
@@ -235,11 +232,11 @@ class WebViewLoadPacingTest {
         )
         lib.install(webViewManifest(EXT) to SERIAL_CODE, webViewManifest(OTHER) to SERIAL_CODE)
 
-        val first = async(Dispatchers.Default) { lib.sourceCalls.callSource(EXT) { it.search("first") } }
+        val first = async { lib.sourceCalls.callSource(EXT) { it.search("first") } }
         try {
             withTimeout(5_000) { firstStarted.await() }
-            val second = async(Dispatchers.Default) { lib.sourceCalls.callSource(EXT) { it.search("second") } }
-            val other = async(Dispatchers.Default) { lib.sourceCalls.callSource(OTHER) { it.search("other") } }
+            val second = async { lib.sourceCalls.callSource(EXT) { it.search("second") } }
+            val other = async { lib.sourceCalls.callSource(OTHER) { it.search("other") } }
             try {
                 withTimeout(5_000) { secondHttpReached.await() }
                 assertNull(withTimeoutOrNull(400) { secondStarted.await() })
@@ -296,10 +293,10 @@ class WebViewLoadPacingTest {
         )
         lib.install(webViewManifest() to SERIAL_CODE)
 
-        val first = async(Dispatchers.Default) { runCatching { lib.sourceCalls.callSource(EXT) { it.search("fail") } } }
+        val first = async { runCatching { lib.sourceCalls.callSource(EXT) { it.search("fail") } } }
         try {
             withTimeout(5_000) { firstStarted.await() }
-            val second = async(Dispatchers.Default) { lib.sourceCalls.callSource(EXT) { it.search("ok") } }
+            val second = async { lib.sourceCalls.callSource(EXT) { it.search("ok") } }
             try {
                 withTimeout(5_000) { secondHttpReached.await() }
                 assertNull(withTimeoutOrNull(400) { secondStarted.await() })
