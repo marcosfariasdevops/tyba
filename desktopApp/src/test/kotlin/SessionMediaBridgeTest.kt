@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.gitlab.marcosfariasdev.tyba.desktop.player.edlOf
+import io.gitlab.marcosfariasdev.tyba.desktop.player.hlsOpenPath
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -24,7 +26,7 @@ import kotlin.test.assertTrue
 class SessionMediaBridgeTest {
     @Test
     fun `rewrites complete ranged playlists and unquoted audio routes`() {
-        val master = "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,URI=https://example.org/audio.m3u8"
+        val master = "#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=main,URI=https://example.org/audio.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=100,AUDIO=main\nvideo.m3u8"
         LocalServer { ex ->
             ex.respond(206, master, mapOf("Content-Range" to "bytes 0-${master.lastIndex}/${master.length}"))
         }.use { upstream ->
@@ -34,8 +36,16 @@ class SessionMediaBridgeTest {
                 OkHttpClient().newCall(request).execute().use { response ->
                     assertEquals(200, response.code)
                     assertNull(response.header("Content-Range"))
-                    val audio = response.body.string().substringAfter("URI=").trim('"')
-                    assertEquals(originOf(url), originOf(audio))
+                    val playlist = response.body.string()
+                    val audio = attribute(playlist, "URI")
+                    val video = playlist.lines().last()
+                    fun select(text: String) = hlsOpenPath(text, url, "max", null, false, bridge::owns)
+                    assertTrue(bridge.owns(video))
+                    assertTrue(bridge.owns(audio))
+                    assertEquals(edlOf(video, audio), select(playlist))
+                    val unknown = "${originOf(url)}/r/unregistered"
+                    assertNull(select(playlist.replace(video, unknown)))
+                    assertNull(select(playlist.replace(audio, unknown)))
                 }
             }
         }
