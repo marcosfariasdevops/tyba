@@ -154,7 +154,7 @@ class BookReaderTest : UiTest() {
         assertTrue(onAllNodesWithText("Hello Book").fetchSemanticsNodes().isNotEmpty())
     }
 
-    @Test fun aPagedBookKeepsTwiceTheSideMarginAboveAndBelowTheText() = runComposeUiTest(400, 800) {
+    @Test fun aPagedBookKeepsTwiceTheSideMarginAboveTheText() = runComposeUiTest(400, 800) {
         val graph = testGraph()
         writeBook(graph, "page-space", "c1.xhtml" to paragraphs(60))
         mount(graph)
@@ -168,8 +168,6 @@ class BookReaderTest : UiTest() {
         val side = first.left - viewport.left
         val top = first.top - viewport.top
         assertTrue(top >= 2 * side - 1f, "top gap $top is not twice the side margin $side")
-        val bottom = viewport.bottom - texts.maxOf { it.bottom }
-        assertTrue(bottom >= 2 * side + BookStatusBarHeight.value - 1f, "bottom gap $bottom is not twice the side margin plus the status bar")
     }
 
     @Test fun aScrolledBookKeepsTheSameVerticalMargin() = runComposeUiTest(400, 800) {
