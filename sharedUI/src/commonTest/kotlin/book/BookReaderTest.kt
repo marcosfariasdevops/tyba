@@ -154,6 +154,36 @@ class BookReaderTest : UiTest() {
         assertTrue(onAllNodesWithText("Hello Book").fetchSemanticsNodes().isNotEmpty())
     }
 
+    @Test fun aPagedBookKeepsTwiceTheSideMarginAboveTheText() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        writeBook(graph, "page-space", "c1.xhtml" to paragraphs(60))
+        mount(graph)
+        open(item("page-space"))
+        waitForText("P001")
+        val viewport = onNodeWithTag("book-pager").fetchSemanticsNode().boundsInRoot
+        val texts = onAllNodesWithText("P0", substring = true).fetchSemanticsNodes()
+            .map { it.boundsInRoot }
+            .filter { it.left >= viewport.left && it.right <= viewport.right }
+        val first = texts.minBy { it.top }
+        val side = first.left - viewport.left
+        val top = first.top - viewport.top
+        assertTrue(top >= 2 * side - 1f, "top gap $top is not twice the side margin $side")
+    }
+
+    @Test fun aScrolledBookKeepsTheSameVerticalMargin() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(BookFlowPref, BookFlow.SCROLL) }
+        writeBook(graph, "scroll-space", "c1.xhtml" to paragraphs(60))
+        mount(graph)
+        open(item("scroll-space"))
+        waitForText("P001")
+        val viewport = onNodeWithTag("book-scroll").fetchSemanticsNode().boundsInRoot
+        val first = onNodeWithText("P001", substring = true).fetchSemanticsNode().boundsInRoot
+        val side = first.left - viewport.left
+        val top = first.top - viewport.top
+        assertTrue(top >= 2 * side - 1f, "top gap $top is not twice the side margin $side")
+    }
+
     @Test fun findJumpsToAnotherChapterAndJumpBackRestoresTheOriginalPage() = runComposeUiTest(400, 800) {
         val graph = testGraph()
         writeBook(graph, "find", "a.xhtml" to "<p>Starting passage</p>", "b.xhtml" to "<p>Destination needle</p>")
