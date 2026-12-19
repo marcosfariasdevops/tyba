@@ -7,11 +7,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,7 +36,7 @@ public class WatchTogether internal constructor(
     private val sockets: SyncSockets,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val probe: WatchProbe? = null,
-) {
+) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lifecycle = Mutex()
     private val current = MutableStateFlow<ActiveWatch?>(null)
@@ -69,6 +71,7 @@ public class WatchTogether internal constructor(
 
     /** Ends any previous session and opens a new host. */
     public suspend fun host(): WatchHost = withContext(NonCancellable + ioDispatcher) {
+        check(scope.isActive) { "WatchTogether is closed" }
         lifecycle.withLock {
             endActive()
             val host = WatchHost(name, sockets, clock = clock, ioDispatcher = ioDispatcher)
@@ -82,6 +85,7 @@ public class WatchTogether internal constructor(
 
     /** Ends any previous session and starts joining the invitation. */
     public suspend fun join(invite: WatchInvite, name: String): WatchGuest = withContext(NonCancellable + ioDispatcher) {
+        check(scope.isActive) { "WatchTogether is closed" }
         lifecycle.withLock {
             endActive()
             val guest = WatchGuest(sockets, ioDispatcher = ioDispatcher)
@@ -107,6 +111,11 @@ public class WatchTogether internal constructor(
     /** Ends the expected session if it is still active. */
     public suspend fun end(expected: ActiveWatch) {
         lifecycle.withLock { if (current.value === expected) endActive() }
+    }
+
+    /** Cancels this instance's scope permanently; [end] keeps it reusable for future sessions. */
+    public override fun close() {
+        scope.cancel()
     }
 
     private suspend fun endActive() {

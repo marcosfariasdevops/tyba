@@ -111,6 +111,23 @@ class SyncServiceTest {
         threads.close()
     }
 
+    @Test fun closeCancelsTheScopeWhileStopKeepsItReusable() = runBlocking<Unit> {
+        val service = node("A").sync
+        service.start()
+        assertTrue(service.isRunning)
+        service.stop()
+        assertFalse(service.isRunning)
+        service.start()
+        assertTrue(service.isRunning)
+        service.close()
+        assertFalse(service.isRunning)
+        assertNull(service.boundPort.value)
+        assertFalse(service.discovering.value)
+        // why: only close() permanently cancels the scope; stop() must leave later starts working
+        service.start()
+        assertFalse(service.isRunning)
+    }
+
     @Test fun aStartCancelledWhileItBindsLeavesNothingBound() = runBlocking<Unit> {
         // why: UploadsWorker and the keep-alive service cancel a start that is under way; what it opened must not outlive it
         var cancelOnce = true

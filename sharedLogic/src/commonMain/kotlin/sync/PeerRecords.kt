@@ -96,6 +96,11 @@ internal class PeerRecords(
     private val counts = MutableStateFlow<Map<String, Pair<Long, Long>>>(emptyMap())
     private val sent = MutableStateFlow<Map<String, Pair<Long, Set<String>>>>(emptyMap())
 
+    /** Cancels the background writes permanently. */
+    fun close() {
+        writesJob.cancel()
+    }
+
     /** Waits until the writes started by [pulled] and [offered] are stored. */
     suspend fun idle() {
         writesJob.children.toList().joinAll()
