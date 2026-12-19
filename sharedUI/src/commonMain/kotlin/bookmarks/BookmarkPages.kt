@@ -112,7 +112,7 @@ internal fun BookmarkChannelCard(c: BookmarkChannel, list: Boolean, onClick: () 
     val line = channelLine(c)
     val art = @Composable { m: Modifier ->
         Box(m) {
-            Mosaic(c.items.take(3).map { it.item.thumbnail }, Icons.Default.Flag, Modifier.fillMaxSize())
+            Mosaic(c.items.take(3).map { it.item.thumbnail }, Icons.Default.Flag, Modifier.fillMaxSize(), c.items.take(3).map { it.item.source })
             Badge(Alignment.BottomEnd) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     BadgeIcon(Icons.Default.Flag, null)
@@ -207,7 +207,7 @@ private fun BookmarkItemsList(
         ) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                 val link = c.items.first().item.let { creatorLink(it) }
-                PlaylistHeader(name, c.items.take(3).map { it.item.thumbnail }, listOf(channelLine(c)), layout.inset, width, Icons.Default.Flag) {
+                PlaylistHeader(name, c.items.take(3).map { it.item.thumbnail }, listOf(channelLine(c)), layout.inset, width, Icons.Default.Flag, sources = c.items.take(3).map { it.item.source }) {
                     HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY)
                     HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL)
                     if (link != null) HeaderButton(Icons.Default.AccountCircle, stringResource(CoreRes.string.channel_open), link)

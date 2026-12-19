@@ -123,6 +123,23 @@ public interface ExtensionRepository {
     /** Clears saved cookies, `User-Agent`, and native WebView storage for [extensionId]. */
     public suspend fun clearWebViewSession(extensionId: String)
 
+    /**
+     * [extensionId]'s installed allowlisted WebView session context for resolving missing session headers per request URL, or null when the
+     * extension is not installed, lacks [Capability.WEBVIEW], or its session cannot be read; never throws.
+     */
+    public suspend fun webViewSessionFor(extensionId: String): WebViewSessionRequest?
+
+    /**
+     * Allowlisted WebView session headers (`Cookie`, `User-Agent`) to add to requests for [extensionId] to every URL in [urls], skipping any
+     * header named in [existingHeaders] (case-insensitively). Empty when [extensionId] is not installed, lacks [Capability.WEBVIEW], any URL is
+     * outside its policy, or nothing applies; never fails image or media loading.
+     */
+    public suspend fun webViewSessionHeaders(
+        extensionId: String,
+        urls: Collection<String>,
+        existingHeaders: Collection<String> = emptyList(),
+    ): Map<String, String>
+
     /** The installed extensions a source can go to, by name; local ones too. */
     public suspend fun importExtensions(): List<ImportExtension>
 
@@ -411,6 +428,19 @@ public class RoomExtensionRepository(
         storageDir.deleteTree()
     }
 
+    override suspend fun webViewSessionFor(extensionId: String): WebViewSessionRequest? = runCatchingExceptions {
+        storeWrites.await()
+        val dao = db.extensions()
+        val ext = dao.installed(extensionId) ?: return@runCatchingExceptions null
+        val manifest = ext.manifestOrNull() ?: return@runCatchingExceptions null
+        if (Capability.WEBVIEW !in manifest.capabilities) return@runCatchingExceptions null
+        val policy = buildWebViewPolicy(manifest, dao.grantsOf(extensionId), settings(manifest))
+        val session = storedWebViewSessionSnapshot(extensionId, prefs, storeWrites)
+        WebViewSessionRequest(extensionId, policy, session.cookies, session.userAgent, clock())
+    }.getOrNull()
+
+    override suspend fun webViewSessionHeaders(extensionId: String, urls: Collection<String>, existingHeaders: Collection<String>): Map<String, String> = webViewSessionFor(extensionId)?.headersFor(urls, existingHeaders).orEmpty()
+
     override suspend fun importExtensions(): List<ImportExtension> = db.extensions().list().map { ImportExtension(it.id, it.name) }.sortedBy { it.name.lowercase() }
 
     override suspend fun fetchMihonSourceHosts(repos: List<MihonRepo>): SourceHosts {
@@ -432,12 +462,7 @@ public class RoomExtensionRepository(
         manifest: Manifest,
         grantedDomains: List<String>,
         settings: Map<String, String>,
-    ): WebViewPolicy {
-        val grants = usableGrants(manifest, grantedDomains)
-        val picked = normalizedSettings(manifest, settings)
-        val server = serverGrants(manifest, picked)
-        return WebViewPolicy(manifest.id, manifest.domains + grants + server.domains, server.exact)
-    }
+    ): WebViewPolicy = webViewPolicyFor(manifest, grantedDomains, settings)
 }
 
 /**

@@ -66,7 +66,7 @@ internal fun OriginChips(origin: PlaylistOrigin, sources: InstalledSources) {
                 { shell.nav.openChannel(c) },
                 { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 Modifier.semantics { contentDescription = open },
-                leadingIcon = { Avatar(name, c.avatar, 20.dp) },
+                leadingIcon = { Avatar(name, c.avatar, 20.dp, source = c.source) },
             )
         }
         val ext = origin.extensionId

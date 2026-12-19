@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
@@ -35,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PORTRAIT_ASPECT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_biweekly
@@ -116,7 +118,10 @@ private fun HighlightCard(group: HighlightGroup, selected: Boolean, modifier: Mo
 // why: the covers lean on one another from the left, the first on top, so up to three read as a stack; a group with none keeps the stack's height, so the cards match
 @Composable
 private fun CoverStack(group: HighlightGroup) {
-    val art = group.entries.mapNotNull { if (group.kind == HighlightKind.VIDEOS) it.avatar ?: it.cover else it.cover }.take(3)
+    val context = LocalPlatformContext.current
+    val art = group.entries.mapNotNull { e ->
+        (if (group.kind == HighlightKind.VIDEOS) e.avatar ?: e.cover else e.cover)?.let { it to e.key.source }
+    }.take(3)
     Box(Modifier.fillMaxWidth().height(COVER_HEIGHT)) {
         // why: later children draw on top, so the covers are laid down from the last to the first
         art.indices.reversed().forEach { i ->
@@ -128,7 +133,7 @@ private fun CoverStack(group: HighlightGroup) {
                 HighlightKind.SERIES -> Modifier.width(WIDE_WIDTH).aspectRatio(WIDE_ASPECT)
             }
             AsyncImage(
-                art[i],
+                sourceImageModel(context, art[i].first, art[i].second),
                 null,
                 Modifier.offset(COVER_OVERLAP * i).then(sizing).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant).mediaCorrection(),
                 contentScale = ContentScale.Crop,

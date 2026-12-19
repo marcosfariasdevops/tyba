@@ -248,7 +248,8 @@ internal class RoomLocalBookRepository(
         val epubUrl = content.epub
         if (epubUrl != null) {
             val epub = dir / "$key.epub"
-            fetchBookEpub(source, epubUrl, content.headers, epub)
+            val headers = sourceCalls.webViewHeaders(source, content.headers, listOf(epubUrl))
+            fetchBookEpub(source, epubUrl, headers, epub)
             return try {
                 openEpubFile(epub)
             } catch (e: BookRejected) {

@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.ReaderRes
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_player_show
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_player_toolbar
@@ -64,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_loading
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_next
@@ -90,15 +92,15 @@ fun BoxScope.ReaderPlayer(player: PlayerUi, tuckPref: PrefState<ReaderPlayerTuck
     val align = if (tuck == ReaderPlayerTuck.START) Alignment.BottomStart else Alignment.BottomEnd
     Box(Modifier.matchParentSize().windowInsetsPadding(WindowInsets.systemBars)) {
         if (tuck == ReaderPlayerTuck.SHOWN) {
-            Toolbar(player, branded.thumbnail, label, { tuckPref.set(it) }, Modifier.align(Alignment.BottomEnd).padding(end = Spacing.lg, bottom = lift))
+            Toolbar(player, branded.thumbnail, np.item.source, label, { tuckPref.set(it) }, Modifier.align(Alignment.BottomEnd).padding(end = Spacing.lg, bottom = lift))
         } else {
-            TuckedHandle(player, branded.thumbnail, tuck, { tuckPref.set(ReaderPlayerTuck.SHOWN) }, Modifier.align(align).padding(bottom = lift))
+            TuckedHandle(player, branded.thumbnail, np.item.source, tuck, { tuckPref.set(ReaderPlayerTuck.SHOWN) }, Modifier.align(align).padding(bottom = lift))
         }
     }
 }
 
 @Composable
-private fun Toolbar(player: PlayerUi, cover: String?, label: String, onTuck: (ReaderPlayerTuck) -> Unit, modifier: Modifier) {
+private fun Toolbar(player: PlayerUi, cover: String?, source: String?, label: String, onTuck: (ReaderPlayerTuck) -> Unit, modifier: Modifier) {
     var dx by remember { mutableFloatStateOf(0f) }
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val tuckLabel = stringResource(ReaderRes.string.reader_player_tuck)
@@ -135,7 +137,7 @@ private fun Toolbar(player: PlayerUi, cover: String?, label: String, onTuck: (Re
     ) {
         Row(Modifier.padding(Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Tip(label) {
-                CoverRing(player, cover, COVER_RING, Modifier.clip(CircleShape).clickable(onClickLabel = open) { player.expanded = true }.semantics { contentDescription = label })
+                CoverRing(player, cover, source, COVER_RING, Modifier.clip(CircleShape).clickable(onClickLabel = open) { player.expanded = true }.semantics { contentDescription = label })
             }
             PlayToggle(player)
             IconAction(Icons.Default.SkipNext, stringResource(CoreRes.string.miniplayer_next), { player.controller.perform(PlayerAction.Next) })
@@ -144,7 +146,7 @@ private fun Toolbar(player: PlayerUi, cover: String?, label: String, onTuck: (Re
 }
 
 @Composable
-private fun TuckedHandle(player: PlayerUi, cover: String?, tuck: ReaderPlayerTuck, onShow: () -> Unit, modifier: Modifier) {
+private fun TuckedHandle(player: PlayerUi, cover: String?, source: String?, tuck: ReaderPlayerTuck, onShow: () -> Unit, modifier: Modifier) {
     val show = stringResource(ReaderRes.string.reader_player_show)
     // why: half the bubble hangs past the edge, so it marks where the toolbar went and covers as little of the page as a handle can
     val past = if (tuck == ReaderPlayerTuck.START) -COVER_RING / 2 else COVER_RING / 2
@@ -157,7 +159,7 @@ private fun TuckedHandle(player: PlayerUi, cover: String?, tuck: ReaderPlayerTuc
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 shadowElevation = 6.dp,
             ) {
-                CoverRing(player, cover, COVER_RING + Spacing.sm, Modifier.padding(Spacing.xs))
+                CoverRing(player, cover, source, COVER_RING + Spacing.sm, Modifier.padding(Spacing.xs))
             }
         }
     }
@@ -165,12 +167,12 @@ private fun TuckedHandle(player: PlayerUi, cover: String?, tuck: ReaderPlayerTuc
 
 /** The cover inside a ring that fills with the position; only this reads the position, which ticks several times a second. */
 @Composable
-private fun CoverRing(player: PlayerUi, cover: String?, size: Dp, modifier: Modifier = Modifier) {
+private fun CoverRing(player: PlayerUi, cover: String?, source: String? = null, size: Dp, modifier: Modifier = Modifier) {
     val st by player.platform.engine.state.collectAsStateWithLifecycle()
     val duration = st.durationMillis ?: 0L
     val progress = if (duration > 0) (st.positionMillis.toFloat() / duration).coerceIn(0f, 1f) else 0f
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        AsyncImage(cover, null, Modifier.size(size - RING_GAP).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).mediaCorrection(), contentScale = ContentScale.Crop)
+        AsyncImage(sourceImageModel(LocalPlatformContext.current, cover.orEmpty(), source), null, Modifier.size(size - RING_GAP).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).mediaCorrection(), contentScale = ContentScale.Crop)
         CircularProgressIndicator({ progress }, Modifier.size(size), strokeWidth = 3.dp, gapSize = 0.dp, trackColor = MaterialTheme.colorScheme.surfaceVariant)
     }
 }

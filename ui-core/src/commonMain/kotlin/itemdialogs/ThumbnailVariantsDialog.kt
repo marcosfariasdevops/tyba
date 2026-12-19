@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
@@ -37,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dearrow_title
@@ -69,9 +71,6 @@ private class ThumbnailChoice(
 
     /** The variant's largest image URL, fetched when no [localBytes] are on disk. */
     val best: String? get() = images.maxByOrNull { (it.width ?: 0).toLong() * (it.height ?: 0) }?.url
-
-    /** Prefer locally persisted bytes so losing A/B variants remain viewable and pinnable offline. */
-    val model: Any? get() = localBytes ?: best
 }
 
 private fun buildThumbnailChoices(
@@ -194,9 +193,8 @@ fun ThumbnailVariantsDialog(item: PlayItem, state: ThumbnailVariantsUiState, eve
                             }
                         },
                     ) {
-                        choice.model?.let { model ->
-                            AsyncImage(model, null, thumbMod, contentScale = ContentScale.Crop)
-                        }
+                        val shown = choice.localBytes ?: choice.best?.let { sourceImageModel(LocalPlatformContext.current, it, item.source) }
+                        if (shown != null) AsyncImage(shown, null, thumbMod, contentScale = ContentScale.Crop)
                         Text(
                             if (isPinned) stringResource(CoreRes.string.thumbnails_pinned) else choice.label ?: stringResource(CoreRes.string.thumbnails_pin),
                             Modifier.padding(top = Spacing.xs),

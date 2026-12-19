@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MediaHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
@@ -126,7 +127,19 @@ public val repositoryModule: Module get() = module {
         )
     }
     single<BookmarkRepository> { RoomBookmarkRepository(get(), get(), get(), get(Clock)) }
-    single<LocalBookRepository> { RoomLocalBookRepository(get(), get(), get(), get(), get(), get(BooksDir), get(CacheDir), get(IoDispatcher), get(Clock)) }
+    single<LocalBookRepository> {
+        RoomLocalBookRepository(
+            tracked = get(),
+            streams = get(),
+            sourceCalls = get(),
+            relay = get(),
+            http = get(MediaHttpClient),
+            booksDir = get(BooksDir),
+            cacheDir = get(CacheDir),
+            ioDispatcher = get(IoDispatcher),
+            clock = get(Clock),
+        )
+    }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
     single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock)) }
     single<UpdatesRepository> { RoomUpdatesRepository(get(), get(), get(), get(), get(Clock)) }
@@ -212,7 +225,7 @@ public val downloadModule: Module get() = module {
             clock = get(Clock),
             host = get(),
             scope = get(BackgroundScope),
-            http = get<AppNetwork>().httpClient(),
+            http = get(MediaHttpClient),
         )
     }
 }
@@ -221,7 +234,23 @@ public val downloadModule: Module get() = module {
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance in the module's definition, and the test graphs
 // (`testGraph`) each build one that is never closed, so a shared module handed one test's instances to the next
 public val playerModule: Module get() = module {
-    single { PlayerParts(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(IoDispatcher), get(CacheDir), get(Clock)) }
+    single {
+        PlayerParts(
+            prefs = get(),
+            device = get(),
+            history = get(),
+            streams = get(),
+            queue = get(),
+            series = get(),
+            sourceRelay = get(),
+            tunnelControl = get(),
+            watchTogether = get(),
+            http = get(MediaHttpClient),
+            ioDispatcher = get(IoDispatcher),
+            cacheDir = get(CacheDir),
+            clock = get(Clock),
+        )
+    }
     single { PlayerController(get(), get(), get(AppScope)) }
 }
 

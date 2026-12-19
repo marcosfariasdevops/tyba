@@ -573,6 +573,7 @@ private fun HudSeekRow(
             preview = preview.takeIf { !c.live },
             loopStartMillis = abLoop.startMillis,
             loopEndMillis = abLoop.endMillis,
+            source = n.item.source,
         )
         if (!c.live) {
             val endsAt = if (showRemainingTime) formatEndsAt(es.positionMillis, es.durationMillis, es.speed) else null

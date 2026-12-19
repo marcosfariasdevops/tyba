@@ -1,8 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.followRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requestHeadersFor
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -49,14 +50,15 @@ public suspend fun fetchTo(
             reset()
             have = 0
         }
-        val r = http.prepareGet(url) {
-            headers.forEach { (k, v) -> header(k, v) }
-            if (have > 0) header(HttpHeaders.Range, "bytes=$have-")
-        }.execute { resp ->
+        val r = http.followRedirects(
+            url,
+            headersFor = { hop -> requestHeadersFor(hop, headers) },
+            onRequest = { if (have > 0) header(HttpHeaders.Range, "bytes=$have-") },
+        ) { resp ->
             if (resp.status == HttpStatusCode.RequestedRangeNotSatisfiable && have > 0) {
-                if (have == known) return@execute have
+                if (have == known) return@followRedirects have
                 reset()
-                return@execute RESTART
+                return@followRedirects RESTART
             }
             if (!resp.status.isSuccess()) throw IOException("HTTP ${resp.status.value} for $url")
             val append = resp.status == HttpStatusCode.PartialContent
@@ -64,7 +66,7 @@ public suspend fun fetchTo(
                 val m = Regex("""bytes (\d+)-\d+/(\d+)""").matchEntire(resp.headers[HttpHeaders.ContentRange]?.trim() ?: "")
                 if (m == null || m.groupValues[1].toLong() != have || m.groupValues[2].toLong() != known) {
                     reset()
-                    return@execute RESTART
+                    return@followRedirects RESTART
                 }
             } else {
                 val len = resp.contentLength()

@@ -386,7 +386,7 @@ private fun LinkHeader(
     var picking by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar, Sizes.avatarLarge) }
+            Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar, Sizes.avatarLarge, source = link.avatarMember?.source) }
             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                 Text(link.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(SubscriptionsRes.string.media_link), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -417,7 +417,7 @@ private fun LinkHeader(
                                 picking = false
                                 events.onAvatar(m.key)
                             },
-                            leadingIcon = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar, 24.dp) } },
+                            leadingIcon = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar, 24.dp, source = m.key.source) } },
                             trailingIcon = if (m.key == link.avatarMember) ({ Icon(Icons.Default.Check, null) }) else null,
                         )
                     }
@@ -594,7 +594,7 @@ private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, st
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         DragGrip(reorder)
-                        Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar) }
+                        Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar, source = m.key.source) }
                         Column(Modifier.weight(1f).padding(horizontal = Spacing.sm).semantics(mergeDescendants = true) { contentDescription = description }) {
                             Text(m.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {

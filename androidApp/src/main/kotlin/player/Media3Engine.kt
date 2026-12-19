@@ -36,6 +36,9 @@ import com.google.common.util.concurrent.ListenableFuture
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRequestHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionRequest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.explicitRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
@@ -54,6 +57,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Response
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -61,10 +67,56 @@ private const val NORMALIZE_GAIN_MILLIBELS = 600
 private const val MAX_BOOST_GAIN_MILLIBELS = 1200
 private const val MAX_TOTAL_GAIN_MILLIBELS = 1500
 private const val PREVIEW_CACHE_BYTES = 200L * 1024 * 1024
+private const val MAX_MEDIA_REDIRECTS = 20
+private val MEDIA_REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
+
+/**
+ * Follows redirects by hand for Media3's OkHttp calls, resolving the owning extension's allowlisted session Cookie/User-Agent per hop so
+ * they never reach a host the extension's policy does not allow; explicit extension headers stay on every hop.
+ */
+private class WebViewSessionRedirectInterceptor(
+    private val explicit: Map<String, String>,
+    private val session: WebViewSessionRequest,
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val original = chain.request()
+        var url = original.url
+        var method = original.method
+        var redirects = 0
+        while (true) {
+            val builder = original.newBuilder().url(url)
+            if (method != original.method) builder.method(method, null)
+            session.headersFor(url.toString(), explicit.keys).forEach { (name, value) -> builder.header(name, value) }
+            val response = chain.proceed(builder.build())
+            val location = response.header("Location")
+            if (response.code in MEDIA_REDIRECT_STATUSES && location != null) {
+                val status = response.code
+                val next = url.resolve(location)
+                response.close()
+                if (next == null) throw java.io.IOException("bad redirect from ${original.url}")
+                if (++redirects > MAX_MEDIA_REDIRECTS) throw java.io.IOException("too many redirects from ${original.url}")
+                url = next
+                method = if (status == 307 || status == 308) original.method else "GET"
+                continue
+            }
+            return response
+        }
+    }
+}
 
 /** The Android engine on Media3, fetching through [network] or the stream's relay. */
 @OptIn(UnstableApi::class)
 class Media3Engine(private val context: Context, private val network: AppNetwork) : PlayerEngine {
+    private fun sessionMediaClient(base: OkHttpClient, headers: Map<String, String>): OkHttpClient {
+        val owned = headers as? ExtensionRequestHeaders ?: return base
+        val session = owned.request ?: return base.newBuilder().followRedirects(false).followSslRedirects(false).build()
+        return base.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .addInterceptor(WebViewSessionRedirectInterceptor(owned.explicit, session))
+            .build()
+    }
+
     val exo: ExoPlayer = ExoPlayer.Builder(context)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true)
@@ -262,8 +314,9 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         rendered = false
         cueGeneration++
         _cues.value = emptyList()
-        val http = OkHttpDataSource.Factory(network.okHttp(source.relay)).setDefaultRequestProperties(source.headers)
-        source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
+        val explicit = explicitRequestHeaders(source.headers)
+        val http = OkHttpDataSource.Factory(sessionMediaClient(network.okHttp(source.relay), source.headers)).setDefaultRequestProperties(explicit)
+        explicit.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
         val upstream = DefaultDataSource.Factory(context, http)
         val factory = DefaultMediaSourceFactory(upstream)
         val video = !source.live && !source.audioOnly
