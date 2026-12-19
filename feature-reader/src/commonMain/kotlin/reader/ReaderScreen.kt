@@ -121,7 +121,11 @@ import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_previous_ch
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_retry
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_settings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
@@ -156,6 +160,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
@@ -174,6 +179,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_progress
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.ParametersDefinition
 import org.koin.core.parameter.parametersOf
@@ -203,6 +209,8 @@ private fun ReaderChapterScreen(
     viewModel: ReaderViewModel = koinViewModel(key = "reader-$opening", parameters = readerParameters(ReaderOpen(chapter, player.readingStartPage))),
 ) {
     val prefs = viewModel.prefs
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
     val current by rememberUpdatedState(viewModel)
     // why: the screen stays on while any chapter is open; one flag for the whole reader, so turning to the next chapter does not drop it
     DisposableEffect(Unit) {
@@ -242,6 +250,8 @@ private fun ReaderChapterScreen(
                 session,
                 events,
                 chapter,
+                extensions,
+                device,
                 onOpen = { item, startPage ->
                     player.readingStartPage = startPage
                     player.reading = item
@@ -275,6 +285,8 @@ private fun ReaderChapter(
     session: SessionControl?,
     events: ChapterEvents,
     chapter: PlayItem,
+    extensions: ExtensionRepository,
+    device: DeviceState,
     onOpen: (PlayItem, Int?) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -342,9 +354,13 @@ private fun ReaderChapter(
 
             load is ChapterLoad.Unsupported -> Centered { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(ReaderRes.string.reader_cannot_open)) }
 
-            load is ChapterLoad.Failed -> Centered {
-                Text(stringResource(ReaderRes.string.reader_chapter_failed, load.message), textAlign = TextAlign.Center)
-                Button(events.retry, Modifier.padding(top = Spacing.md)) { Text(stringResource(ReaderRes.string.reader_retry)) }
+            load is ChapterLoad.Failed -> if (diagnoseSourceError(load.error) != SourceErrorKind.OTHER) {
+                Centered { SourceRecovery(load.error, events.retry, extensions, device) }
+            } else {
+                Centered {
+                    Text(stringResource(ReaderRes.string.reader_chapter_failed, load.message), textAlign = TextAlign.Center)
+                    Button(events.retry, Modifier.padding(top = Spacing.md)) { Text(stringResource(ReaderRes.string.reader_retry)) }
+                }
             }
 
             else -> Centered { LoadingIndicator() }

@@ -95,6 +95,8 @@ public data class NowPlaying(
     val item: PlayItem,
     val loading: Boolean = true,
     val error: String? = null,
+    /** The typed cause of a failed start, kept only in memory for recovery; never the widget error text or a recovery URL. */
+    val errorCause: Throwable? = null,
     val detail: Detail? = null,
     val streams: Streams? = null,
     val segments: List<Segment> = emptyList(),
@@ -194,6 +196,15 @@ public class PlayerController internal constructor(
     internal var actions: Map<SegmentCategory, SegmentAction> = emptyMap()
         private set
     private var session: PlaybackSession? = null
+    private class FailedStart(
+        val item: PlayItem,
+        val partIndex: Int?,
+        val reuse: Detail?,
+        val startMillis: Long?,
+        val autoplay: Boolean,
+        val error: Throwable,
+    )
+    private var failedStart: FailedStart? = null
     private var loadJob: Job? = null
     private var segmentsJob: Job? = null
     private val _loop = MutableStateFlow(false)
@@ -404,8 +415,21 @@ public class PlayerController internal constructor(
         load(item, partIndex, reuse, startMillis, autoplay)
     }
 
+    /** Retries the current failed start with its original arguments, without moving the queue or saving history again; [error] rejects a stale callback. */
+    public fun retry(error: Throwable? = null) {
+        val failed = failedStart ?: return
+        if (error != null && failed.error !== error) return
+        val np = _nowPlaying.value ?: return
+        if (np.error == null || np.errorCause !== failed.error || !sameItem(np.item, failed.item)) return
+        failedStart = null
+        launchLoad {
+            start(failed.item, push = false, partIndex = failed.partIndex, reuse = failed.reuse, startMillis = failed.startMillis, autoplay = failed.autoplay)
+        }
+    }
+
     /** The part of a start that changes what is playing: saves the previous item, then makes [item] the playing one (loading). */
     private suspend fun prelude(item: PlayItem, push: Boolean) {
+        failedStart = null
         segmentsJob?.cancel()
         val current = _nowPlaying.value
         // why: a failed save must not stop the next item from loading
@@ -449,8 +473,9 @@ public class PlayerController internal constructor(
             entry = if (r.partIndex == null && r.detail?.parts.isNullOrEmpty()) r.detail?.item?.entry ?: item.entry else null
             // why: history rows store the entry of the item; a source may name it in detail() only
             val shown = if (entry != null && item.entry == null) item.copy(entry = entry) else item
+            failedStart = null
             _nowPlaying.value = NowPlaying(
-                item = shown, loading = false, error = null, detail = r.detail, streams = streams, live = p.live,
+                item = shown, loading = false, error = null, errorCause = null, detail = r.detail, streams = streams, live = p.live,
                 quality = p.quality, audioLanguage = p.audioLanguage, audioOnly = p.audioOnly, offline = r.local != null,
                 subtitleTranslation = translation?.language, partIndex = index, audioQuality = p.audioQuality, transcript = r.transcript, relay = relay, entryRef = entry,
             )
@@ -460,7 +485,9 @@ public class PlayerController internal constructor(
             if (p.live) history.recordProgress(item, 0, null, true)
         }.onFailure { e ->
             val msg = e.errorText()
-            _nowPlaying.update { it?.copy(loading = false, error = msg) }
+            failedStart = FailedStart(item, partIndex, reuse, startMillis, autoplay, e)
+            session = null
+            _nowPlaying.update { it?.copy(loading = false, error = msg, errorCause = e) }
             _notices.emit(PlayerNotice.Failed(msg))
         }
     }
@@ -488,7 +515,7 @@ public class PlayerController internal constructor(
 
     private suspend fun saveProgress() {
         val np = _nowPlaying.value ?: return
-        if (np.loading || np.live) return
+        if (np.loading || np.live || np.error != null) return
         val s = engine.state.value
         if (s.loaded) record(np, s.positionMillis, s.durationMillis)
     }
@@ -892,6 +919,7 @@ public class PlayerController internal constructor(
         sleepTimer.cancel()
         saveProgress()
         saveSession()
+        failedStart = null
         session = null
         _abLoop.value = AbLoop()
         abLoopWaitingForReturn = false
@@ -906,7 +934,7 @@ public class PlayerController internal constructor(
         val failure = es.error
         if (failure != null && es.loaded) {
             if (es.started) record(np, es.positionMillis, es.durationMillis)
-            _nowPlaying.value = np.copy(error = failure)
+            _nowPlaying.value = np.copy(error = failure, errorCause = null)
             _notices.emit(PlayerNotice.Failed(failure))
             return
         }
@@ -956,7 +984,7 @@ public class PlayerController internal constructor(
                 if (!np.live && total != null && total - cur.positionMillis > margin) {
                     record(np, cur.positionMillis, total)
                     val message = "The stream stopped before the end"
-                    _nowPlaying.value = np.copy(error = message)
+                    _nowPlaying.value = np.copy(error = message, errorCause = null)
                     _notices.emit(PlayerNotice.Failed(message))
                     return
                 }
