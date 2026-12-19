@@ -4,6 +4,7 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.annotation.ExperimentalCoilApi
 import coil3.decode.DataSource
+import coil3.disk.DiskCache
 import coil3.getExtra
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
@@ -35,6 +36,8 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import okio.Path.Companion.toOkioPath
+import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -66,6 +69,7 @@ private fun ImageRequest.header(name: String): List<String>? = httpHeaders.asMap
 
 @OptIn(ExperimentalCoilApi::class)
 private fun cachingLoader(
+    disk: DiskCache,
     scope: CoroutineScope,
     captured: MutableList<ImageRequest>,
     fetches: MutableList<String>,
@@ -93,7 +97,7 @@ private fun cachingLoader(
         )
         addPlatformDecoders(scope)
     }.memoryCache(MemoryCache.Builder().maxSizeBytes(1_000_000).build())
-        .diskCache(null)
+        .diskCache(disk)
         .build()
 }
 
@@ -162,7 +166,9 @@ class ExtensionImageHeadersTest {
     fun cacheKeysIsolateOwnersForSameUrlEvenWithEmptyLookupAndExplicitDiskKeys() = runTest {
         val captured = mutableListOf<ImageRequest>()
         val fetches = mutableListOf<String>()
-        val loader = cachingLoader(backgroundScope, captured, fetches) { _, _, _ -> emptyMap() }
+        val directory = createTempDirectory("tyba-coil").toFile()
+        val disk = DiskCache.Builder().directory(directory.toOkioPath()).maxSizeBytes(1_000_000).build()
+        val loader = cachingLoader(disk, backgroundScope, captured, fetches) { _, _, _ -> emptyMap() }
         try {
             assertIs<SuccessResult>(loader.execute(request(page.url, source = "a.ext")))
             val firstB = assertIs<SuccessResult>(loader.execute(request(page.url, source = "b.ext")))
@@ -184,7 +190,7 @@ class ExtensionImageHeadersTest {
             assertEquals(firstADisk, secondADisk)
 
             captured.clear()
-            fun explicitDisk(source: String, key: String) = request(page.url, source = source).newBuilder().diskCacheKey(key).build()
+            fun explicitDisk(source: String, key: String) = request(page.url, source = source).newBuilder().memoryCacheKey("same").diskCacheKey(key).build()
             listOf(
                 explicitDisk("a.ext", "disk-a"),
                 explicitDisk("b.ext", "disk-a"),
@@ -200,8 +206,14 @@ class ExtensionImageHeadersTest {
             assertNotEquals(diskAKey, diskBKey)
             assertNotEquals(diskAKey, diskOtherKey)
             assertEquals(diskAKey, diskAAgainKey)
+            assertNotEquals(diskA.memoryCacheKey, diskB.memoryCacheKey)
+            loader.memoryCache?.clear()
+            val fromDisk = assertIs<SuccessResult>(loader.execute(explicitDisk("a.ext", "disk-a")))
+            assertEquals(DataSource.DISK, fromDisk.dataSource)
         } finally {
             loader.shutdown()
+            disk.shutdown()
+            directory.deleteRecursively()
         }
     }
 
