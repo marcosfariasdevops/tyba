@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.shell
 
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import kotlinx.coroutines.test.runTest
 import java.io.File
@@ -8,7 +9,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class AboutResourcesTest {
+// why: the Android host reads Compose resources through its instrumentation, which UiTest provides with Robolectric
+class AboutResourcesTest : UiTest() {
     private suspend fun about(name: String): String = Res.readBytes("files/about/$name").decodeToString()
 
     @Test
