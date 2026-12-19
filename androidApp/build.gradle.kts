@@ -167,8 +167,6 @@ dependencies {
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.koin.test)
-    // why: AndroidModuleTest names the HttpClient's engine, which the core module's client takes from AppNetwork.httpClient
-    testImplementation(libs.ktor.client.core)
     testRuntimeOnly(libs.junit.platform.launcher)
     // why: #767, AndroidRoomTest opens the database with Android Room and the Android bundled driver on Robolectric
     testImplementation(libs.robolectric)

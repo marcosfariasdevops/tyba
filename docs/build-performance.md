@@ -108,7 +108,7 @@ A dependency from a Google group outside the three patterns (an `android.arch` a
 
 ## Compose Hot Reload
 
-`desktopApp` applies `org.jetbrains.compose.hot-reload` without a version of its own: the Compose Gradle plugin on the root classpath brings it (1.2.0 with Compose 1.12.2), so a `compose` bump moves both. It adds only the `hot*` and `reload` tasks and changes nothing in `run`, packaging or the Flatpak. It configures with the configuration cache on (`./gradlew :desktopApp:tasks --all` lists `hotRun`).
+`desktopApp` applies `org.jetbrains.compose.hot-reload`, pinned as `compose-hot-reload` in `gradle/libs.versions.toml` to the 1.2.0 release that Compose 1.12.2 ships; keep the two in step on a `compose` bump. It adds only the `hot*` and `reload` tasks and changes nothing in `run`, packaging or the Flatpak. It configures with the configuration cache on (`./gradlew :desktopApp:tasks --all` lists `hotRun`).
 
 ## Tasks that run every time
 

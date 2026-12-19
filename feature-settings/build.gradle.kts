@@ -8,30 +8,14 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.uiCore)
-            implementation(libs.compose.runtime)
-            implementation(libs.compose.foundation)
-            implementation(libs.material3)
+            implementation(libs.bundles.ui.compose)
+            implementation(libs.bundles.ui.lifecycle)
+            implementation(libs.bundles.ui.koin)
+            // why: ListDetail takes WindowAdaptiveInfo, LocalShell.window and windowMargin use it, and PaneExpansionAnchor comes from adaptive-layout
             implementation(libs.adaptive)
             implementation(libs.adaptive.layout)
-            implementation(libs.adaptive.navigation)
-            implementation(libs.compose.components.resources)
-            implementation(libs.compose.ui.tooling.preview)
-            implementation(libs.material.icons.core)
-            implementation(libs.material.icons.extended)
-            implementation(libs.coil.compose)
             implementation(libs.filekit.dialogs.compose)
-            // why: SettingsModule passes an HttpClient to TunnelProviders
-            implementation(libs.ktor.client.core)
             implementation(libs.aboutlibraries.compose.m3)
-            implementation(libs.navigationevent.compose)
-            // why: the ui-core routes these screens push are NavKeys
-            implementation(libs.navigation3.ui)
-            implementation(libs.koin.compose)
-            implementation(libs.koin.compose.viewmodel)
-            implementation(libs.lifecycle.viewmodel.compose)
-            implementation(libs.lifecycle.runtime.compose)
-            implementation(libs.lifecycle.viewmodel.savedstate)
-            implementation(libs.savedstate)
         }
         getByName("jvmSharedMain").dependencies {
             // why: QrImage decodes QR codes from the network settings' pictures; only its decoder is used

@@ -2,8 +2,6 @@ plugins { id("tyba.jvm") }
 
 dependencies {
     testImplementation(libs.kotlin.test)
-    // why: the tyba.jvm convention opts in to the coroutines test API, which must resolve
-    testImplementation(libs.coroutines.test)
     testImplementation(libs.konsist)
 }
 

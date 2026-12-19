@@ -6,8 +6,8 @@ plugins {
     id("tyba.kover")
     id("tyba.compose")
     alias(libs.plugins.kotlin.serialization)
-    // why: #715, Compose Hot Reload (:desktopApp:hotRunJvm); the Compose plugin on the root classpath brings it, so its version follows `compose` in the catalog
-    id("org.jetbrains.compose.hot-reload")
+    // why: #715, Compose Hot Reload (:desktopApp:hotRunJvm); the catalog pins the release matching Compose 1.12.2 (docs/build-performance.md)
+    alias(libs.plugins.compose.hot.reload)
 }
 
 dependencies {
@@ -29,15 +29,8 @@ dependencies {
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
     runtimeOnly(libs.slf4j.nop)
     testImplementation(projects.testing)
-    // why: TestApp loads the UI watchModule of the player module, which sharedUI keeps as an implementation dependency
-    testImplementation(projects.featurePlayer)
-    // why: TestApp loads subscriptionsModule, which sharedUI keeps as an implementation dependency
-    testImplementation(projects.featureSubscriptions)
-    testImplementation(projects.featureSettings)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
-    // why: DesktopModuleTest names the HttpClient's engine, which the core module's client takes from AppNetwork.httpClient
-    testImplementation(libs.ktor.client.core)
     testImplementation(libs.koin.compose)
     // why: UiShots (:desktopApp:shots) renders the real App offscreen with an in-memory Room library
     testImplementation(libs.compose.ui.test)
@@ -48,9 +41,9 @@ dependencies {
     testImplementation(libs.sqlite.bundled)
     // why: a journey's heap step reads the size of the app's image memory cache
     testImplementation(libs.coil.compose)
-    // why: the shots seed signs the fake-channel extension with a throwaway Ed25519 key
-    testImplementation(libs.bouncycastle)
 }
+
+optInExperimentalCoroutinesApiInTests()
 
 // why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktopApp:shots` (-Pshots=<glob> for some)
 tasks.test {
