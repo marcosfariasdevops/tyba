@@ -27,6 +27,17 @@ class PeerRecordsTest {
     private suspend fun member(id: String = "p") = library.db.sync().putDevice(SyncDevice(id, "Phone", "cert", 1))
     private suspend fun peer(id: String = "p") = records.overview("me").first().single { it.device.id == id }
 
+    @Test fun closeCancelsTheWritesJobWithoutThrowing() = runBlocking<Unit> {
+        member()
+        records.close()
+        records.pulled("p", Message.Pull(0, listOf("queue"), handoff = true))
+        records.offered("p", Message.Offer(true))
+        records.idle()
+        val p = peer()
+        assertNull(p.details.takes)
+        assertNull(p.details.relays)
+    }
+
     @Test fun aConnectionLeavesWhatItToldAndWhenItEnded() = runBlocking<Unit> {
         member()
         records.connected("p", dialed = true, address = "10.0.0.2:47110", inboundHost = null, hello = Message.Hello("Phone", DB_VERSION, app = "0.14.2", platform = "Android 16"))

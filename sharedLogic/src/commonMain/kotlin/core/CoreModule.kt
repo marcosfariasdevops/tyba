@@ -67,7 +67,7 @@ public val coreModule: Module get() = coreModule()
 public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaultDispatcher: CoroutineDispatcher = Dispatchers.Default): Module = module {
     // why: Room's builder is the platform's entry point (a Context on Android, a file path on the desktop), so the platform module binds it
     // (androidDatabaseModule, desktopDatabaseModule) and the configuration every platform shares is applied here
-    single { get<RoomDatabase.Builder<TybaDatabase>>().tyba() }
+    single { get<RoomDatabase.Builder<TybaDatabase>>().tyba(get(IoDispatcher)) }
     single { get<TybaDatabase>().subscriptions() }
     single { get<TybaDatabase>().groups() }
     single { get<TybaDatabase>().feed() }
