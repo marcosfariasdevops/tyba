@@ -93,7 +93,7 @@ public data class WebViewPolicy(
 /** Deterministic filesystem-safe directory name for [extensionId], preventing path traversal or collisions. */
 public fun sanitizedExtensionStorageName(extensionId: String): String {
     val safe = extensionId.lowercase().replace(Regex("[^a-z0-9_-]"), "_").trim('_').ifEmpty { "ext" }.take(48)
-    val hash = sha256(extensionId.encodeToByteArray()).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(STORAGE_HASH_HEX_CHARS)
+    val hash = sha256(extensionId.encodeToByteArray()).toHexString().take(STORAGE_HASH_HEX_CHARS)
     return "$safe-$hash"
 }
 

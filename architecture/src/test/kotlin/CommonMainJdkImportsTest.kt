@@ -22,6 +22,8 @@ class CommonMainJdkImportsTest {
         Regex("""(?<![A-Za-z0-9_])Charsets\s*\.\s*""") to "JVM Charsets",
         Regex("""(?<![A-Za-z0-9_])platformLocale\b""") to "platformLocale",
         Regex("""(?<![A-Za-z0-9_])(?:StackOverflowError|SecurityException)\b""") to "JVM exception type",
+        Regex("""(?<![A-Za-z0-9_])synchronized\s*\(""") to "JVM synchronized",
+        Regex("""@(?:[A-Za-z_]+:)?Synchronized\b""") to "JVM @Synchronized",
     )
 
     @Test fun commonMainImportsNoJvmApis() {

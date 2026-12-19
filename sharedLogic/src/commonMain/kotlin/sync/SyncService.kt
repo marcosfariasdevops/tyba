@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
@@ -143,11 +144,12 @@ internal class UnadmittedSlots(private val perHost: Int = MAX_UNADMITTED_PER_HOS
     class Slot(val host: String, val close: () -> Unit)
 
     private val held = ArrayList<Slot>()
+    private val lock = newLock()
 
     /** Takes a slot for a connection from [host], closing the holders it evicts. */
     fun hold(host: String, close: () -> Unit): Slot {
         val slot = Slot(host, close)
-        val evicted = synchronized(held) {
+        val evicted = lock.withLock {
             val out = ArrayList<Slot>()
             while (held.count { it.host == host } >= perHost) out += held.removeAt(held.indexOfFirst { it.host == host })
             while (held.size >= overall) out += held.removeAt(0)
@@ -159,7 +161,7 @@ internal class UnadmittedSlots(private val perHost: Int = MAX_UNADMITTED_PER_HOS
     }
 
     fun release(slot: Slot) {
-        synchronized(held) { held.remove(slot) }
+        lock.withLock { held.remove(slot) }
     }
 }
 

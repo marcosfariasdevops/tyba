@@ -57,7 +57,7 @@ public fun externalIdOf(url: String): ExternalRef? {
 
 /** The first 5 lowercase hex digits of SHA-256 over "scheme:id" (ADR 0006): what a lookup sends instead of the id. */
 public fun hashPrefix(scheme: String, id: String): String = sha256Of("$scheme:$id".encodeToByteArray())
-    .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(5)
+    .toHexString().take(5)
 
 // why: an automatic id never beats one the user or the service gave, and the extension's own claim beats a guess from the url
 private fun ExternalIdOrigin.rank(): Int = when (this) {

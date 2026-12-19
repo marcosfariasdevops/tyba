@@ -33,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -140,11 +141,12 @@ private const val QUICKJS_OUT_OF_MEMORY = "out of memory"
 // body crosses through a plain function, whose result is freed.
 private class PendingResponses {
     private val bodies = HashMap<String, String>()
+    private val lock = newLock()
     private var next = 0L
 
-    fun put(body: String): String = synchronized(bodies) { (next++).toString().also { bodies[it] = body } }
+    fun put(body: String): String = lock.withLock { (next++).toString().also { bodies[it] = body } }
 
-    fun take(key: String): String = synchronized(bodies) { checkNotNull(bodies.remove(key)) { "no response $key" } }
+    fun take(key: String): String = lock.withLock { checkNotNull(bodies.remove(key)) { "no response $key" } }
 }
 
 public const val CALL_TIMEOUT_MILLIS: Long = 30_000

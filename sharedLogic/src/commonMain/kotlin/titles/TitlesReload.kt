@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.titles
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
@@ -78,12 +79,13 @@ internal class TitlesQueue(
     }
 
     private val lanes = HashMap<String, Lane>()
+    private val lock = newLock()
 
     /** Works waiting, on screen first, then the rest, per source in the order they will go. */
-    fun pending(): List<SubKey> = synchronized(lanes) { lanes.values.flatMap { it.shown + it.rest } }
+    fun pending(): List<SubKey> = lock.withLock { lanes.values.flatMap { it.shown + it.rest } }
 
     /** Queues [keys] behind the works already waiting. */
-    fun stale(keys: Collection<SubKey>) = synchronized(lanes) {
+    fun stale(keys: Collection<SubKey>) = lock.withLock {
         for (k in keys) {
             val lane = lanes.getOrPut(k.source) { Lane() }
             if (k !in lane.shown) lane.rest.add(k)
@@ -92,7 +94,7 @@ internal class TitlesQueue(
     }
 
     /** Moves those of [keys] that wait ahead of the rest of their source, in the order given. */
-    fun shown(keys: Collection<SubKey>) = synchronized(lanes) {
+    fun shown(keys: Collection<SubKey>) = lock.withLock {
         for (k in keys) {
             val lane = lanes[k.source] ?: continue
             if (!lane.rest.remove(k)) continue
@@ -108,21 +110,22 @@ internal class TitlesQueue(
 
     private suspend fun run(source: String, lane: Lane) {
         while (true) {
-            val (next, gap) = synchronized(lanes) {
+            val nextWork: Pair<SubKey, Long>? = lock.withLock {
                 lane.shown.firstOrNull()?.let { it to shownGapMillis }
                     ?: lane.rest.firstOrNull()?.let { it to restGapMillis }
                     ?: run {
                         lane.job = null
-                        return
+                        null
                     }
             }
+            val (next, gap) = nextWork ?: return
             val wait = maxOf(lane.lastAt?.let { it + gap - now() } ?: 0, blockedFor(source))
             if (wait > 0) {
                 // why: a work coming on screen during a long wait goes on the shorter gap, so the wait starts over for it
                 withTimeoutOrNull(wait) { lane.wake.receive() }
                 continue
             }
-            val taken = synchronized(lanes) { lane.shown.remove(next) || lane.rest.remove(next) }
+            val taken = lock.withLock { lane.shown.remove(next) || lane.rest.remove(next) }
             if (!taken) continue
             runCatchingContained {
                 reload(next)

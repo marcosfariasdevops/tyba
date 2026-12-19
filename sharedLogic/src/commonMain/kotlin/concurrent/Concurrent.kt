@@ -32,3 +32,12 @@ public expect fun <T : Any> concurrentSet(): MutableSet<T>
 
 /** An empty list several threads share, where reads never block and iterating sees a snapshot. */
 public expect fun <T> copyOnWriteList(initial: Collection<T> = emptyList()): MutableList<T>
+
+/** A mutual-exclusion lock for state shared across threads; hold it only around code that does not suspend. */
+public interface Lock {
+    /** Runs [block] while holding the lock and returns its result; reentrant on the same thread. */
+    public fun <T> withLock(block: () -> T): T
+}
+
+/** A new [Lock]. */
+public expect fun newLock(): Lock
