@@ -55,7 +55,7 @@ class SourceRecoveryTest : UiTest() {
             db.extensions().upsertInstalled(InstalledExtension(CHALLENGE_EXT, LOCAL_REPO, CHALLENGE_NAME, "1.0.0", manifest, "globalThis.extension = {};", "", 0))
             graph.extensions.installed().first()
         }
-        setContent { TestHost(graph) { SourceRecovery(error, retry) } }
+        setContent { TestHost(graph) { SourceRecovery(error, retry, graph.extensions, graph.device) } }
         block()
     }
 

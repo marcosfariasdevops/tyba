@@ -43,6 +43,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeWebViewBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderFullscreenPref
@@ -53,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
@@ -60,11 +65,14 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import java.security.KeyPairGenerator
 import java.security.Signature
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.encoding.Base64
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 private const val SOURCE = "test.ext"
 
@@ -72,20 +80,31 @@ private const val HTML_BOOK_BUNDLE = """globalThis.extension = { async book(id) 
 
 private const val NO_BOOK_BUNDLE = """globalThis.extension = { async search() { return { items: [] }; } };"""
 
+private const val CHALLENGE_BOOK_BUNDLE = """
+globalThis.extension = {
+  async book(id) {
+    await http.get("https://example.org/books/" + id);
+    return { html: '<h1>After verification</h1><p>The source content loaded.</p>' };
+  }
+};
+"""
+
 private val BOOK_MANIFEST = """{"id":"$SOURCE","name":"Test","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search"]}"""
 
+private val CHALLENGE_MANIFEST = """{"id":"$SOURCE","name":"Test","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search","webview"]}"""
+
 // why: the library checks a bundle against its repo's key; the JDK signs the same Ed25519 the app verifies
-private fun installSource(db: TybaDatabase, bundle: String) {
+private fun installSource(db: TybaDatabase, bundle: String, manifestJson: String = BOOK_MANIFEST) {
     val keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
     val publicKey = keys.public.encoded.takeLast(32).toByteArray()
     val signer = Signature.getInstance("Ed25519").apply {
         initSign(keys.private)
-        update(signedMessage(BOOK_MANIFEST.encodeToByteArray(), bundle.encodeToByteArray()))
+        update(signedMessage(manifestJson.encodeToByteArray(), bundle.encodeToByteArray()))
     }
     val repo = "https://repo.test/index.json"
     runBlocking {
         db.extensions().insertRepos(listOf(Repo(repo, Base64.encode(publicKey))))
-        db.extensions().upsertInstalled(InstalledExtension(SOURCE, repo, "Test", "1.0.0", BOOK_MANIFEST, bundle, Base64.encode(signer.sign())))
+        db.extensions().upsertInstalled(InstalledExtension(SOURCE, repo, "Test", "1.0.0", manifestJson, bundle, Base64.encode(signer.sign())))
     }
 }
 
@@ -334,6 +353,36 @@ class BookReaderTest : UiTest() {
         mount(graph)
         open(item("b1", SOURCE))
         waitForText("This source cannot open books")
+    }
+
+    @Test fun aSourceChallengeResumesTheOriginalBookRequestOnceAfterVerification() = runComposeUiTest(400, 800) {
+        val db = testDatabase()
+        val requests = CopyOnWriteArrayList<String>()
+        val itemId = "challenge-${Random.nextLong()}"
+        val sourceUrl = "https://example.org/books/$itemId"
+        val fetcher = HttpFetcher { request ->
+            requests += request.url
+            if (requests.size == 1) {
+                HttpResponse(request.url, 403, mapOf("cf-mitigated" to "challenge"), "<html><head><title>Just a moment...</title></head></html>")
+            } else {
+                HttpResponse(request.url, 200, emptyMap(), "<html><body>ok</body></html>")
+            }
+        }
+        val webView = FakeWebViewBackend(onOpenInteractive = { _, _, _, _, _, _ -> WebViewSessionSnapshot(cancelled = false) })
+        val graph = testFixture(db) { d, clock -> coreTestGraph(db = d, clock = clock, extensionHttp = fetcher, webView = webView) }.graph
+        installSource(db, CHALLENGE_BOOK_BUNDLE, CHALLENGE_MANIFEST)
+        mount(graph)
+        open(item(itemId, SOURCE))
+        waitUntil(timeoutMillis = 20_000) { onAllNodesWithText("Verify in browser").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf(sourceUrl), requests)
+        onNodeWithText("Verify in browser").performClick()
+        waitUntil(timeoutMillis = 20_000) { onAllNodesWithText("The source content loaded.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        assertEquals(listOf(sourceUrl, sourceUrl), requests)
+        assertEquals(1, webView.interactiveCalls.size)
+        val call = webView.interactiveCalls.single()
+        assertEquals(SOURCE, call.policy.extensionId)
+        assertEquals(sourceUrl, call.url)
     }
 
     @Test fun anInternalLinkJumpsToItsChapter() = runComposeUiTest(400, 800) {
