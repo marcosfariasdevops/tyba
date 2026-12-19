@@ -391,10 +391,15 @@ public fun webViewInterceptHookScript(
             const origSend = XHR.prototype.send;
             if (typeof origOpen === "function") {
               XHR.prototype.open = function(method, url) {
+                const result = origOpen.apply(this, arguments);
                 try {
-                  if (states) states.set(this, { method: method, url: url, headers: {} });
+                  const state = states ? states.get(this) : null;
+                  if (state && typeof state.detach === "function") {
+                    try { state.detach(); } catch (_) {}
+                  }
+                  if (states) states.set(this, { method: method, url: url, headers: {}, detach: null });
                 } catch (_) {}
-                return origOpen.apply(this, arguments);
+                return result;
               };
             }
             if (typeof origSetHeader === "function") {
@@ -409,15 +414,36 @@ public fun webViewInterceptHookScript(
             if (typeof origSend === "function") {
               XHR.prototype.send = function() {
                 let entry = null;
+                let state = null;
+                let detach = null;
                 try {
-                  const state = states ? states.get(this) : null;
+                  state = states ? states.get(this) : null;
+                  if (state && state.detach) state = null;
                   if (state) entry = record(state.url, state.method, state.headers);
                 } catch (_) {}
-                const result = origSend.apply(this, arguments);
                 if (entry && captureBodies) {
                   try {
                     const xhr = this;
+                    let active = false;
+                    let listener = null;
+                    let previous = null;
+                    let wrapper = null;
+                    detach = () => {
+                      if (!active) return;
+                      active = false;
+                      if (state && state.detach === detach) state.detach = null;
+                      try {
+                        if (listener && typeof xhr.removeEventListener === "function") {
+                          xhr.removeEventListener("loadend", listener);
+                        }
+                      } catch (_) {}
+                      try {
+                        if (wrapper && xhr.onloadend === wrapper) xhr.onloadend = previous;
+                      } catch (_) {}
+                    };
                     const finish = () => {
+                      if (!active) return;
+                      detach();
                       let status = null;
                       let reserved = 0;
                       try {
@@ -446,15 +472,32 @@ public fun webViewInterceptHookScript(
                       }
                     };
                     if (typeof xhr.addEventListener === "function") {
-                      xhr.addEventListener("loadend", finish);
+                      listener = finish;
+                      active = true;
+                      xhr.addEventListener("loadend", listener);
                     } else {
-                      const previous = xhr.onloadend;
-                      xhr.onloadend = function() {
+                      previous = xhr.onloadend;
+                      wrapper = function() {
+                        if (!active) return;
                         try { if (typeof previous === "function") previous.apply(this, arguments); } catch (_) {}
                         finish();
                       };
+                      active = true;
+                      xhr.onloadend = wrapper;
                     }
-                  } catch (_) {}
+                    if (state) state.detach = detach;
+                  } catch (_) {
+                    try { if (detach) detach(); } catch (_) {}
+                    detach = null;
+                  }
+                }
+                let result;
+                try {
+                  result = origSend.apply(this, arguments);
+                } catch (error) {
+                  try { if (detach) detach(); } catch (_) {}
+                  if (state && state.detach === detach) state.detach = null;
+                  throw error;
                 }
                 return result;
               };
