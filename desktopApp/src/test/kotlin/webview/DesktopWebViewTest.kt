@@ -12,7 +12,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import okio.Path.Companion.toOkioPath
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -20,8 +25,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class DesktopWebViewTest {
     private val proxies = AppNetwork(OkHttpNetworkEngine).let { WebViewProxies(it, SocketLoopbackProxies(it)) }
@@ -179,27 +187,161 @@ class DesktopWebViewTest {
         assertFalse(WkWebViewDriver.isAvailable() && DesktopOs.current() == DesktopOs.LINUX)
     }
 
-    @Test fun processRunnerExchangesJsonAndHandlesErrorsAndTimeouts() = runTest {
-        val cmd = HelperCommand("headless", "ext.one", "https://example.org", "Ext", "127.0.0.1", 8080, "tyba", "pw", storageDir = "/tmp")
+    @Test fun processRunnerExchangesJsonLinesAndReportsStderr() = runTest(timeout = 10.seconds) {
+        val cmd = helperLoad()
         val okRunner = ProcessDesktopWebViewRunner(
-            commandLine = { listOf("sh", "-c", "cat >/dev/null; printf '%s\\n' '{\"ok\":true,\"url\":\"https://example.org\",\"html\":\"<b>ok</b>\"}'") },
+            commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; printf '%s\\n' '{\"ok\":true,\"url\":\"https://example.org\",\"html\":\"<b>ok</b>\"}'") },
         )
         val ok = okRunner.run(cmd, 5_000L)
         assertTrue(ok.ok)
         assertEquals("<b>ok</b>", ok.html)
 
         val errRunner = ProcessDesktopWebViewRunner(
-            commandLine = { listOf("sh", "-c", "cat >/dev/null; echo 'boom' >&2; exit 2") },
+            commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; echo 'boom' >&2; exit 2") },
         )
         val err = assertFailsWith<ExtensionRejected> { errRunner.run(cmd, 5_000L) }
         assertTrue("boom" in err.message.orEmpty())
 
         // A page larger than the pipe buffer still comes back instead of stalling the helper
         val bigRunner = ProcessDesktopWebViewRunner(
-            commandLine = { listOf("sh", "-c", "cat >/dev/null; printf '{\"ok\":true,\"html\":\"'; head -c 300000 /dev/zero | tr '\\0' a; printf '\"}'") },
+            commandLine = {
+                listOf(
+                    "sh",
+                    "-c",
+                    """
+                    IFS= read -r line || exit 1
+                    printf '{"ok":true,"html":"'
+                    head -c 300000 /dev/zero | tr '\0' a
+                    printf '"}\n'
+                    """.trimIndent(),
+                )
+            },
         )
         assertEquals(300_000, bigRunner.run(cmd, 5_000L).html.length)
     }
+
+    @Test fun processRunnerReusesWorkerWithFreshRequestFields() = withHelperWorker { runner ->
+        val first = helperLoad().copy(
+            headers = mapOf("X-Request" to "first"),
+            cookies = listOf(WebViewCookie("sid", "first", "example.org")),
+            script = "document.title\n",
+        )
+        val second = first.copy(
+            url = "https://example.org/next",
+            proxyPort = 8081,
+            proxyUser = "next-user",
+            proxyPassword = "next-password",
+            headers = mapOf("X-Request" to "second"),
+            cookies = emptyList(),
+            script = null,
+        )
+
+        val worker = runner.echo(first)
+        assertEquals(worker, runner.echo(second))
+    }
+
+    @Test fun processRunnerIsolatesConcurrentExtensions() = withHelperWorker { runner ->
+        // Each worker waits for the other request to arrive before replying.
+        val left = helperLoad().copy(url = "https://example.org/overlap-left")
+        val right = helperLoad("ext.two").copy(url = "https://example.org/overlap-right", proxyPassword = "right-password")
+        coroutineScope {
+            val leftLoad = async { runner.echo(left) }
+            val rightLoad = async { runner.echo(right) }
+            val leftWorker = leftLoad.await()
+            val rightWorker = rightLoad.await()
+            assertNotEquals(leftWorker, rightWorker)
+            assertEquals(leftWorker, runner.echo(helperLoad()))
+            assertEquals(rightWorker, runner.echo(helperLoad("ext.two")))
+        }
+    }
+
+    @Test fun processRunnerRestartsAfterWorkerCrash() = withHelperWorker { runner ->
+        val command = helperLoad()
+        val worker = runner.echo(command)
+        assertFailsWith<ExtensionRejected> {
+            runner.run(command.copy(url = "https://example.org/crash-worker"), 5_000L)
+        }
+        awaitWorkerExit(worker)
+        assertNotEquals(worker, runner.echo(command))
+    }
+
+    @Test fun processRunnerStopsIdleWorkerAndRestartsOnDemand() = withHelperWorker(idleMillis = 1_000L) { runner ->
+        val command = helperLoad()
+        val worker = runner.echo(command)
+        awaitWorkerExit(worker)
+        assertNotEquals(worker, runner.echo(command))
+    }
+
+    @Test fun processRunnerClearStopsOnlyTheRequestedExtension() = withHelperWorker { runner ->
+        val first = helperLoad()
+        val second = helperLoad("ext.two")
+        val firstWorker = runner.echo(first)
+        val secondWorker = runner.echo(second)
+
+        runner.clear(first.extensionId)
+
+        awaitWorkerExit(firstWorker)
+        assertEquals(secondWorker, runner.echo(second))
+        assertNotEquals(firstWorker, runner.echo(first))
+    }
+
+    private fun helperLoad(extensionId: String = "ext.one") = HelperCommand(
+        "headless", extensionId, "https://example.org", "Ext", "127.0.0.1", 8080, "tyba", "pw", storageDir = "/tmp",
+    )
+
+    private suspend fun DesktopWebViewRunner.echo(command: HelperCommand): Long {
+        val result = run(command, 5_000L)
+        assertTrue(result.ok, result.error)
+        assertEquals(command, helperJson.decodeFromString(HelperCommand.serializer(), result.html))
+        return assertNotNull(result.userAgent).toLong()
+    }
+
+    private suspend fun awaitWorkerExit(pid: Long) = withTimeout(5_000L) {
+        val worker = ProcessHandle.of(pid).orElse(null)
+        while (worker?.isAlive == true) delay(20L)
+    }
+
+    private fun withHelperWorker(
+        idleMillis: Long = 60_000L,
+        verify: suspend (ProcessDesktopWebViewRunner) -> Unit,
+    ): Unit = runBlocking {
+        val stateDir = createTempDirectory("tyba-webview-worker").toFile()
+        try {
+            val runner = ProcessDesktopWebViewRunner(
+                commandLine = { listOf("sh", "-c", workerScript, "fake-webview", stateDir.path) },
+                idleMillis = idleMillis,
+            )
+            withTimeout(10_000L) { verify(runner) }
+        } finally {
+            stateDir.listFiles().orEmpty().mapNotNull { it.name.toLongOrNull() }.forEach { pid ->
+                ProcessHandle.of(pid).ifPresent { it.destroyForcibly() }
+            }
+            stateDir.deleteRecursively()
+        }
+    }
+
+    private val workerScript = """
+        : > "${'$'}1/${'$'}${'$'}"
+        while IFS= read -r line; do
+            case "${'$'}line" in
+                *https://example.org/crash-worker*) exit 23 ;;
+                *https://example.org/overlap-left*) own=left; peer=right ;;
+                *https://example.org/overlap-right*) own=right; peer=left ;;
+                *) own= ;;
+            esac
+            if [ -n "${'$'}own" ]; then
+                : > "${'$'}1/${'$'}own"
+                attempts=0
+                while [ ! -f "${'$'}1/${'$'}peer" ]; do
+                    [ "${'$'}attempts" -lt 250 ] || exit 24
+                    attempts=${'$'}((attempts + 1))
+                    sleep 0.02
+                done
+            fi
+            escaped=${'$'}(printf '%s' "${'$'}line" | sed 's/[\\"]/\\&/g')
+            printf '{"ok":true,"userAgent":"%s","html":"%s"}\n' "${'$'}${'$'}" "${'$'}escaped"
+        done
+    """.trimIndent()
 
     @Test fun desktopBackendFiltersAllowlistAndPropagatesCookiesAndCancellations() = runTest {
         val root = createTempDirectory("tyba-desktop-wv").toFile()
