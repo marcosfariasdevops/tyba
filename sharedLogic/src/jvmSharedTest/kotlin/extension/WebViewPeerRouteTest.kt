@@ -244,10 +244,9 @@ class WebViewPeerRouteTest {
         lib.installWebView()
         lib.routeThroughPeer()
 
-        assertFailsWith<Exception> {
-            val runtime = lib.extensions.openRuntime(EXT) ?: error("not installed")
-            runtime.use { withTimeout(5_000) { it.search("q") } }
-        }
+        val runtime = lib.extensions.openRuntime(EXT) ?: error("not installed")
+        val failure = runtime.use { withTimeout(5_000) { assertFailsWith<Exception> { it.search("q") } } }
+        assertTrue("Desktop is not connected" in failure.message.orEmpty(), failure.message)
         assertTrue(webView.headlessCalls.isEmpty(), "headless load ran without a connected peer")
         assertTrue(networkEngine.dialed.isEmpty(), "unavailable peer fell back to direct: ${networkEngine.dialed}")
     }
