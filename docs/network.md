@@ -19,11 +19,11 @@ flowchart TD
     A -- "could not be read" --> X0["IOException<br/>no direct fallback"]
     A -- yes --> T{"Tunnel on and Route.APP?<br/>NetworkSettings.tunnel"}
     T -- yes --> U{"Tunnel up?<br/>ensureTunnel, waits up to 20 s"}
-    U -- no --> X1["TunnelDownException<br/>no direct fallback"]
+    U -- no --> X1["TunnelDownException<br/>no direct fallback<br/>typed through the extension runtime"]
     U -- yes --> S["wireproxy local SOCKS5<br/>name unresolved, resolved inside the tunnel"]
     T -- "no, or Route.OUTSIDE_TUNNEL" --> P{"Proxy on?<br/>device.net.proxy"}
     P -- yes --> PX["HTTP or SOCKS5 proxy<br/>SOCKS5 gets the name unresolved<br/>DoH not used"]
-    PX -- "407 or rejected SOCKS5 login" --> X2["ProxyAuthException<br/>no retry without credentials"]
+    PX -- "407 or rejected SOCKS5 login" --> X2["ProxyAuthException<br/>no retry without credentials<br/>typed through the extension runtime"]
     P -- no --> D{"Name"}
     D -- "IP literal, no dot or local suffix" --> SYS["System resolver"]
     D -- "public name" --> R{"net.doh preset or custom URL?"}
@@ -79,6 +79,7 @@ flowchart LR
 Sync and watch frames use a four-byte big-endian length followed by UTF-8 JSON. The reader checks the size before reading the payload. When a peer accepts a relay request, the relay continues reading from the same buffered source so it keeps any tunnel bytes received with the final frame.
 
 - Extension WebView sessions resolve `SourceRelay.proxyFor(extensionId)` once when the session opens. Direct sessions dial through `AppNetwork.dialWebViewUpstream` (stored settings, tunnel, proxy and public-only DNS checks); relayed sessions pass the allowlist-checked `WebViewProxy` dial to the retained `RelayProxy.dial`, and an unavailable peer fails closed with no direct fallback. `webview.load` uses the source's `Pacers` slot keyed by extension id, lowercase canonical host and peer device id, shares the source's rate limit with `http.fetch`, serializes per extension through a `Mutex` in `Pacers` (including the session update), and bounds the backend wait at 30 s.
+- Extension challenges and sign-in walls become typed `ExtensionChallengeException`s after the allowlisted final response, and `diagnoseSourceError` classifies wrapped `VERIFY`, `SIGN_IN`, `ALLOWLIST`, `RATE_LIMIT`, `TUNNEL_DOWN`, `PROXY_AUTH`, `WEBVIEW_UNAVAILABLE` and `OTHER` failures. `ProxyAuthException` and `TunnelDownException` stay typed through the QuickJS host fetch, so the shared `SourceRecovery` component can show the localized diagnostic and the matching action (the extension's allowlisted interactive WebView for a challenge, or Try again); opening reuses `WebViewPolicy` validation. `SourceRelay.looksBlocked` treats a typed challenge as block-like for the automatic peer route and does not treat policy rejections as blocks.
 
 ## Proxy
 

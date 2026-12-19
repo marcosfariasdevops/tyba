@@ -34,6 +34,8 @@ public class SectionPage(
     /** The reload generation this was fetched at; -1 for a copy from the cache. */
     public val generation: Int = -1,
     public val error: String? = null,
+    /** Typed cause of [error] while in memory; cleared on success and retry. */
+    public val errorCause: Throwable? = null,
 ) {
     public val items: List<PlayItem> = walk.items.map { it.toPlayItem(walk.source) }.distinctBy { it.itemId }
     public val next: String? get() = walk.cursor
@@ -143,6 +145,19 @@ public class SeriesSections internal constructor(
         listOfNotNull(s.section, s.sections.firstOrNull()).distinctBy { it.id }.forEach { begin(series, it) }
     }
 
+    /** Retries loading the failed section [sectionId] from its first page; a stale error clears and loaded items stay until the answer. */
+    public fun retry(sectionId: String) {
+        val s = mutable.value
+        if (s.shelved) return
+        val series = s.series ?: return
+        val section = series.sections.firstOrNull { it.id == sectionId } ?: return
+        if (inFlight[sectionId] != null) return
+        s.pages[sectionId]?.let { cur ->
+            publish { it.copy(pages = it.pages + (sectionId to SectionPage(cur.walk, cur.generation))) }
+        }
+        begin(series, section, retry = true)
+    }
+
     /** Opens section [sectionId] and loads it. */
     public fun select(sectionId: String) {
         publish { it.copy(chosenSection = sectionId) }
@@ -153,8 +168,8 @@ public class SeriesSections internal constructor(
     }
 
     // why: the cached first page shows at once and the fetch replaces it; one fetch per section and reload, however many ask
-    private fun begin(series: Series, section: Section): Deferred<Unit>? {
-        if (mutable.value.pages[section.id]?.generation == generation) return null
+    private fun begin(series: Series, section: Section, retry: Boolean = false): Deferred<Unit>? {
+        if (!retry && mutable.value.pages[section.id]?.generation == generation) return null
         inFlight[section.id]?.let { return it }
         val generation = generation
         val run = own.async(start = CoroutineStart.LAZY) {
@@ -163,7 +178,7 @@ public class SeriesSections internal constructor(
             val page = runCatchingExceptions {
                 SectionPage(load(empty), generation)
             }.getOrElse { e ->
-                SectionPage(mutable.value.pages[section.id]?.walk ?: empty, generation, e.errorText())
+                SectionPage(mutable.value.pages[section.id]?.walk ?: empty, generation, e.errorText(), e)
             }
             putPage(section.id, page)
         }
@@ -182,7 +197,7 @@ public class SeriesSections internal constructor(
                 runCatchingExceptions {
                     putPage(sectionId, SectionPage(next(cur.walk), cur.generation))
                 }.onFailure { e ->
-                    putPage(sectionId, SectionPage(SectionWalk(entries, source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText()))
+                    putPage(sectionId, SectionPage(SectionWalk(entries, source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText(), e))
                 }
             } finally {
                 paging.remove(sectionId)

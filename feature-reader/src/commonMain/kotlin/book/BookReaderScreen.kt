@@ -126,8 +126,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.positionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.screenOfPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.stepBookTextSize
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
@@ -153,6 +157,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PrefState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
@@ -176,6 +181,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.random.Random
 import kotlin.time.TimeSource
@@ -269,11 +275,21 @@ private fun BookEntryScreen(
     }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val actions = remember(viewModel) { viewModel.actions() }
-    BookReaderEntry(player, together, item, state, actions)
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
+    BookReaderEntry(player, together, item, state, actions, extensions, device)
 }
 
 @Composable
-private fun BookReaderEntry(player: PlayerUi, together: WatchControls, item: PlayItem, uiState: BookReaderUiState, actions: BookReaderActions) {
+private fun BookReaderEntry(
+    player: PlayerUi,
+    together: WatchControls,
+    item: PlayItem,
+    uiState: BookReaderUiState,
+    actions: BookReaderActions,
+    extensions: ExtensionRepository,
+    device: DeviceState,
+) {
     val prefStore = actions.prefs
     val watch = rememberWatchBook(uiState.session, item)
     val preferredFlow = rememberReaderPref(prefStore, BookFlowPref, item).value
@@ -337,10 +353,18 @@ private fun BookReaderEntry(player: PlayerUi, together: WatchControls, item: Pla
                 BackHandler { close() }
                 when (state) {
                     BookReaderLoad.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+
                     BookReaderLoad.Unsupported -> BookReaderMessage(stringResource(ReaderRes.string.book_reader_unsupported), close)
+
                     BookReaderLoad.NotOnDevice -> BookReaderMessage(stringResource(ReaderRes.string.book_reader_not_on_device), close)
+
                     is BookReaderLoad.Refused -> BookReaderMessage(stringResource(state.reason.message()), close)
-                    is BookReaderLoad.Failed -> BookReaderMessage(state.message, close) { attempt++ }
+
+                    is BookReaderLoad.Failed -> if (diagnoseSourceError(state.error) != SourceErrorKind.OTHER) {
+                        BookReaderRecovery(state.error, { attempt++ }, close, extensions, device)
+                    } else {
+                        BookReaderMessage(state.message, close) { attempt++ }
+                    }
                 }
             }
         }
@@ -351,6 +375,19 @@ private fun BookRejection.message() = when (this) {
     BookRejection.DRM -> ReaderRes.string.book_reader_drm
     BookRejection.FIXED_LAYOUT -> ReaderRes.string.book_reader_fixed_layout
     BookRejection.TOO_LARGE, BookRejection.BROKEN, BookRejection.NOT_EPUB -> ReaderRes.string.book_reader_broken
+}
+
+/** A recognized failed open with the shared source diagnostic and action, Retry for the same open, and Close. */
+@Composable
+private fun BookReaderRecovery(error: Throwable, retry: () -> Unit, close: () -> Unit, extensions: ExtensionRepository, device: DeviceState) {
+    Column(
+        Modifier.fillMaxSize().padding(Spacing.xl).testTag("book-message"),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        SourceRecovery(error, retry, extensions, device)
+        OutlinedButton(close) { Text(stringResource(ReaderRes.string.reader_close)) }
+    }
 }
 
 /** A centred message with Close and, when there is [retry], Retry. */

@@ -209,7 +209,7 @@ internal class RoomSeriesRepository(
             if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) db.rememberSeriesIds(clock, source, s, seriesId)
             SeriesInfo(source, s, sub != null)
         }.getOrElse { e ->
-            SeriesInfo(source, cached?.value ?: sub?.toSeries() ?: Series(seriesId, seriesId, ""), sub != null, e.errorText())
+            SeriesInfo(source, cached?.value ?: sub?.toSeries() ?: Series(seriesId, seriesId, ""), sub != null, e.errorText(), e)
         }
     }
 

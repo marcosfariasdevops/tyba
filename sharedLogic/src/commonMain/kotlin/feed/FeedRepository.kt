@@ -88,6 +88,12 @@ public interface FeedRepository {
     /** Refreshes one subscription like [refresh] does; returns the error message or null on success (which clears lastError). */
     public suspend fun refreshSubscription(source: String, creatorId: String): String?
 
+    /**
+     * Typed causes of the last failed refresh per subscription that recovery can act on, in memory only and pruned when a subscription or its error is gone.
+     * The persisted `lastError` stays the string shown by ordinary failures.
+     */
+    public val failureCauses: Flow<Map<SubKey, Throwable>>
+
     /** Whether any subscription is in the Frequent watch tier now. */
     public fun hasFrequentChannels(): Flow<Boolean>
 
@@ -177,6 +183,16 @@ internal class RoomFeedRepository(
     override fun stopRefresh(): Unit = refreshing.stop()
 
     override suspend fun refreshSubscription(source: String, creatorId: String): String? = refreshing.one(source, creatorId)
+
+    override val failureCauses: Flow<Map<SubKey, Throwable>> =
+        combine(refreshing.failureCauses, db.subscriptions().observe()) { causes, subs ->
+            if (causes.isEmpty()) {
+                emptyMap()
+            } else {
+                val keys = subs.filter { it.lastError != null }.mapTo(HashSet()) { it.key }
+                causes.filterKeys { it in keys }
+            }
+        }.distinctUntilChanged()
 
     override fun hasFrequentChannels(): Flow<Boolean> = combine(db.subscriptions().observe(), db.history().observeChannelWatches()) { subs, watches ->
         val now = clock()

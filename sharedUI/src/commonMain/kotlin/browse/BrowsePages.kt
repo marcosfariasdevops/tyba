@@ -30,6 +30,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.portraitArt
@@ -75,6 +77,7 @@ import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 /** The Subscribe flow of a card's action: returns what opens it, and draws its dialog over [ui]'s groups; confirming runs [subscribe]. */
 @Composable
@@ -118,6 +121,8 @@ private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, 
 @Composable
 internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val ui by session.uiState.collectAsStateWithLifecycle()
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
     val browse = ui.sources.browseSources.orEmpty()
     val source = browse.firstOrNull { it.key == route.source }
     val view = rememberCatalogView(session, browse.feedable())
@@ -144,12 +149,14 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
         title = name,
         onPlay = onPlay,
         header = { SourcePageHeader(name, icons[route.source], subtitle, onBack) },
+        extensions = extensions,
+        device = device,
     ) { env ->
         if (cat == null) {
             LoadingBar(true)
         } else {
             LoadingBar(view.provisional || (cat.sections == null && cat.error == null))
-            SourcePageBody(view, cat, grid, env) { id -> shell.nav.openBrowseSection(BrowseSectionRoute(route.source, id)) }
+            SourcePageBody(view, cat, grid, env, extensions, device) { id -> shell.nav.openBrowseSection(BrowseSectionRoute(route.source, id)) }
         }
     }
 }
@@ -158,6 +165,8 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
 @Composable
 internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val ui by session.uiState.collectAsStateWithLifecycle()
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
     val browse = ui.sources.browseSources.orEmpty()
     val view = rememberCatalogView(session, browse.feedable())
     val texts = LocalExtensionTexts.current
@@ -188,6 +197,9 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
                     onOpenSettings = { openExtensionSettings(shell, route.source) },
                     onRetry = { feed.loadMore() },
                     tag = "section-error",
+                    errorCause = st.errorCause,
+                    extensions = extensions,
+                    device = device,
                 )
             }
             val layout = gridLayout(env.density, width)
@@ -217,6 +229,8 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
 @Composable
 internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val ui by session.uiState.collectAsStateWithLifecycle()
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
     val search = session.resultsSearch
     // why: the same page again (back from a card) keeps its results; another source or query starts over
     DisposableEffect(route) {
@@ -237,13 +251,19 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
         Column(Modifier.fillMaxSize()) {
             AppBar(stringResource(Res.string.browse_results_in, route.query, name), onBack = onBack)
             LoadingBar(st.loading)
-            st.error?.let {
+            val failure = st.error ?: st.failed.values.firstOrNull()
+            val failureCause = if (st.error != null) st.errorCause else st.failedCauses.values.firstOrNull()
+            failure?.let { msg ->
+                val retryLoadMore = st.error == null && st.failed.keys.any { it in st.cursors }
                 BrowseInlineError(
-                    it,
+                    msg,
                     sourceName = name,
                     onOpenSettings = { openExtensionSettings(shell, route.source) },
-                    onRetry = { search.submit(route.query) },
+                    onRetry = { if (retryLoadMore) search.loadMore() else search.submit(route.query) },
                     tag = "results-error",
+                    errorCause = failureCause,
+                    extensions = extensions,
+                    device = device,
                 )
             }
             val layout = gridLayout(env.density, width)

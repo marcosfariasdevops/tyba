@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionChallengeException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
@@ -63,8 +65,13 @@ private val BLOCK_WORDS = listOf(
     "geo", "not available in your", "sign in to confirm", "not a bot", "captcha", "unusual traffic",
 )
 
-/** True for an extension error that says the source refused this address: a block, a region lock or a bot check. */
-public fun looksBlocked(e: Throwable): Boolean = e.errorText().lowercase().let { t -> BLOCK_WORDS.any { it in t } }
+/** True for an extension error that says the source refused this address: a typed challenge, a block, a region lock or a bot check; policy rejections are not blocks. */
+public fun looksBlocked(e: Throwable): Boolean {
+    val chain = generateSequence(e) { it.cause?.takeIf { c -> c !== it } }.take(16).toList()
+    if (chain.any { it is ExtensionChallengeException }) return true
+    if (chain.any { it is ExtensionRejected }) return false
+    return e.errorText().lowercase().let { t -> BLOCK_WORDS.any { it in t } }
+}
 
 /** The peers a [SourceRelay] can send a source through; [SyncService] in the app. */
 public interface RelayPeers {

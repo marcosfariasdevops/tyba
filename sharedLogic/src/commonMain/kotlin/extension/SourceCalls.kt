@@ -106,7 +106,7 @@ public class SourceCalls internal constructor(
 
     /**
      * Opens [source] once and runs [each] for every item in order; one item's failure does not stop the rest.
-     * Not installed: every item is [CallOutcome.NotInstalled]. Opening throws: every item is [CallOutcome.Failed] with that text.
+     * Not installed: every item is [CallOutcome.NotInstalled]. Opening throws: every item is [CallOutcome.Failed] with that text and cause.
      * [onOutcome] runs after each item. CancellationException always propagates, and so does a fatal Error ([isFatal]), after its item's outcome; the runtime is closed at the end.
      */
     public suspend fun <K> forEachOfSource(
@@ -119,7 +119,7 @@ public class SourceCalls internal constructor(
         val rt = runCatchingContained { extensions.openRuntime(source) }.getOrElse { e ->
             // why: the failure is reported, never fatal here; a cancellation is not caught
             CrashReports.error("extension", e)
-            val failed = CallOutcome.Failed(e.errorText())
+            val failed = CallOutcome.Failed(e.errorText(), e)
             for (k in items) onOutcome(k, failed)
             if (e.isFatal()) throw e
             return
@@ -139,7 +139,7 @@ public class SourceCalls internal constructor(
                     // why: the item's failure is reported and the rest go on, unless the VM itself failed (isFatal): then the batch ends after this outcome
                     CrashReports.error("extension", e)
                     if (e.isFatal()) fatal = e
-                    CallOutcome.Failed(e.errorText())
+                    CallOutcome.Failed(e.errorText(), e)
                 }
                 onOutcome(k, outcome)
                 fatal?.let { throw it }

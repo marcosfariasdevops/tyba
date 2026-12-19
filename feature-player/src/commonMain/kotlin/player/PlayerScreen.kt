@@ -178,10 +178,14 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost_value
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -210,6 +214,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneAnchors
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
@@ -253,6 +258,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 
@@ -265,6 +271,8 @@ import kotlin.math.roundToInt
 fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = Modifier, titleBar: Boolean = false, together: WatchControls, viewModel: PlayerViewModel = koinViewModel()) {
     val reduce = reduceMotion()
     val controller = player.controller
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
     val platform = player.platform
     val engine = platform.engine
     val np by controller.nowPlaying.collectAsStateWithLifecycle()
@@ -553,7 +561,16 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                         }
                         // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
                         if (n != null && n.error == null && (n.loading || es.buffering)) PlayerLoading()
-                        n?.error?.let { err -> PlaybackError(err, n.item.membersOnly, n.item.url, { controller.open(n.item) }, Modifier.fillMaxSize()) }
+                        n?.error?.let { err ->
+                            val cause = n.errorCause
+                            if (cause != null && diagnoseSourceError(cause) != SourceErrorKind.OTHER) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    SourceRecovery(cause, { controller.retry(cause) }, extensions, device)
+                                }
+                            } else {
+                                PlaybackError(err, n.item.membersOnly, n.item.url, { if (cause != null) controller.retry(cause) else controller.open(n.item) }, Modifier.fillMaxSize())
+                            }
+                        }
                     }
                 }
                 // why: fullscreen and the page are different call sites; movable content moves the one VideoSurface instead of disposing and recreating mpv's view
