@@ -11,7 +11,7 @@ Sources live outside the app: it ships no scraping code. An extension is a sandb
 - **Source audience.** Every manifest declares `audience` as the default for its sources. Each source can override it with its own `audience`. Use `general` for sources with no adult works, `mixed` for general sources that also host adult works and rate works individually, and `adult` for mostly adult sources. Unknown values read as `adult`. When a compatible manifest omits the field, the app reports `<id> declares no audience; update the extension`.
 - **URL claiming.** An extension may implement `resolveUrl(url)` returning `{kind, id, timeSeconds?}` or null. The host calls it lazily on tap, extension by extension, within 3 s in total, cached per session. A throw means "mine, but failed". Ties go to the extension whose `idSpace` (or id) matches the current source, then to installation order. A link cannot be styled as "opens in X" before the tap.
 - **Settings.** Types `region`, `choice`, `toggle`, `text`, `secret` and `server`. `server` is an http(s) URL (IPv4/IPv6 literals and single-label LAN names allowed, matched exactly) that grants its host once the user saves it; only a manifest with `userDomains: true` may declare one, and an extension has one server (several would need a list setting). `secret` values live in the Secrets backup section (encrypted backups only), never in logs, crash reports or plain backups, and the settings screen warns when one would go to a non-private `http` host. Extensions read settings but never write them. The harness records secrets as `{{secret:<key>}}` placeholders.
-- **WebView.** Capability `webview` exposes a frozen `webview` global (`load`, `cookies`, `userAgent`, `clearCookies`) and an interactive sign-in window opened from the extension's settings page. The OS engine is used (Android WebView, WebKitGTK 6.0 or 4.1 on Linux, WebView2 on Windows, WKWebView on macOS), run in a helper process on desktop; outside the Flatpak Linux needs `webkitgtk` installed. Every layer enforces the extension's allowlist: host calls, navigation and sub-resources, and a per-session loopback proxy with a random credential that dials through the app's network (proxy, DNS-over-HTTPS, WireGuard, fail closed, public-only DNS). Cookies and the `User-Agent` are stored per extension in device-only preferences, excluded from sync and unencrypted backups, and wiped on uninstall, repo removal or "Clear browser data".
+- **WebView.** Capability `webview` exposes a frozen `webview` global (`load`, `cookies`, `userAgent`, `clearCookies`) and an interactive sign-in window opened from the extension's settings page. The OS engine is used (Android WebView, WebKitGTK 6.0 or 4.1 on Linux, WebView2 on Windows, WKWebView on macOS), run in a helper process on desktop; outside the Flatpak Linux needs `webkitgtk` installed. Every layer enforces the extension's allowlist: host calls, navigation and sub-resources, and a per-session loopback proxy with a random credential that dials through the app's network (proxy, DNS-over-HTTPS, WireGuard, fail closed, public-only DNS) or through the source's routed peer relay without a direct fallback. Cookies and the `User-Agent` are stored per extension in device-only preferences, excluded from sync and unencrypted backups, and wiped on uninstall, repo removal or "Clear browser data". `webview.load` shares the source's rate limit and `Pacers` slot with `http.fetch` by extension id, lowercase canonical host and peer device id, serializes per extension (including the session update) with a coroutine `Mutex` in `Pacers`, and bounds the backend wait to the requested timeout capped at 30 s. Extension calls default to a 60 s outer budget when the manifest declares `webview` (30 s otherwise), keeping an explicit shorter timeout.
 
 The call path of one extension request, from `SourceCalls` through the QuickJS sandbox to the network and back:
 
@@ -40,25 +40,40 @@ sequenceDiagram
     Q-->>L: plain JSON
 ```
 
-The WebView runtime joins the same call for extensions with the `webview` capability. The engine never reaches the network on its own: it dials a per-session loopback proxy that applies the allowlist and then the app's network.
+The WebView engine connects through a per-session loopback proxy. After URL validation, `webview.load` takes the per-extension lock and resolves `SourceRelay.proxyFor(extensionId)` once. It then acquires the same pacing slot as `http.fetch` for that host and route. The proxy checks the allowlist before dialing through the selected peer or the local app network. An unavailable peer fails closed. A coroutine timeout bounds the backend wait. Interactive sign-in shares the lock and routing logic so each session finishes updating cookies before the next session starts.
 
 ```mermaid
 sequenceDiagram
     participant Q as ExtensionRuntime in QuickJS
+    participant C as Pacers rate limit and Mutex
+    participant R as SourceRelay
     participant B as WebViewBackend
     participant P as WebViewProxy
-    participant N as AppNetwork
+    participant N as AppNetwork or RelayProxy
     participant S as WebViewSessionStore
-    Q->>B: webview.load as loadHeadless with WebViewPolicy
-    B->>P: page and sub-resource requests with the proxy credential
-    P->>P: policy.isHostAllowed
-    Note over P: a disallowed host gets 403 Forbidden
-    P->>N: engine.dial with publicOnly
-    N-->>P: upstream connection or TunnelDownException
-    P-->>B: bytes of the page
+    Q->>Q: webview.load validates URL with WebViewPolicy
+    Q->>C: lock per-extension Mutex
+    Q->>R: proxyFor(extensionId) once per session
+    R-->>Q: RelayProxy or null
+    Note over Q,R: RelayUnavailable fails closed without a direct fallback
+    Q->>C: acquire same extension host route slot with rateLimit
+    Note over C: route is the peer deviceId; wait over 30 s refuses before any backend call
+    Q->>S: snapshot session
+    Q->>B: loadHeadless timeout capped at 30 s, bounded wait
+    B->>P: page and sub-resource requests with proxy credential
+    P->>P: policy.isHostAllowed before dial
+    Note over P: a disallowed host gets 403 Forbidden and no dial
+    alt peer route
+        P->>N: RelayProxy.dial
+    else direct
+        P->>N: dialWebViewUpstream with tunnel, proxy and public-only DNS checks
+    end
+    N-->>P: upstream connection or failure
+    P-->>B: bytes of the page or 502
     B-->>Q: WebViewLoadOutcome with cookies and User-Agent
-    Q->>S: replace cookies and userAgent for this extension
+    Q->>S: replace cookies and userAgent inside the lock
     Note over S: CookieJarHttp reuses them for http.fetch
+    Note over Q,C: failure, timeout or cancellation releases the lock
 ```
 
 ## Repos and signing

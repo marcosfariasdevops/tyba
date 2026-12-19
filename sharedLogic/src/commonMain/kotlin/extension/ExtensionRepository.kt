@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.withLock
 import okio.Path
 
 /**
@@ -315,9 +316,10 @@ public class RoomExtensionRepository(
             prefs.prefValue(sourceTitlesLanguagePref(extensionId)),
             otherLanguagesRule(prefs.prefValue(OtherLanguagesPref), prefs.prefValue(TitlesLanguagePref)),
         )
+        val rateLimit = rateLimitOf(extensionId)
         return ExtensionRuntime.load(
             verified,
-            RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimitOf(extensionId), pacers) { sourceRelay.peerFor(extensionId) },
+            RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimit, pacers) { sourceRelay.peerFor(extensionId) },
             DbExtensionStore(extensionId, dao.storeOf(extensionId), dao, storeWrites),
             if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
             settings(verified.manifest),
@@ -335,6 +337,9 @@ public class RoomExtensionRepository(
             webViewStorageDir = webViewStorageDir(extensionId),
             clock = clock,
             webViewProxies = webViewProxies,
+            pacers = pacers,
+            rateLimit = rateLimit,
+            sourceRelay = sourceRelay,
         )
     }
 
@@ -381,17 +386,20 @@ public class RoomExtensionRepository(
         val startUrl = resolveInteractiveStartUrl(manifest, policy, settings(manifest), url)
         val cookiesPref = webViewCookiesPref(extensionId)
         val uaPref = webViewUserAgentPref(extensionId)
-        val existingCookies = prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
-        val snapshot = webViewProxies.open(policy).use { proxy ->
-            backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
+        return pacers.extensionLock(extensionId).withLock {
+            val relay = sourceRelay.proxyFor(extensionId)
+            val existingCookies = prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
+            val snapshot = webViewProxies.open(policy, relay).use { proxy ->
+                backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
+            }
+            if (!snapshot.cancelled) {
+                // why: replace the full cookie list so deletions or clears made inside the interactive WebView propagate to http.fetch
+                val filtered = snapshot.cookies.filter(policy::isCookieAllowed)
+                prefs.set(cookiesPref, filtered)
+                prefs.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
+            }
+            snapshot
         }
-        if (!snapshot.cancelled) {
-            // why: replace the full cookie list so deletions or clears made inside the interactive WebView propagate to http.fetch
-            val filtered = snapshot.cookies.filter(policy::isCookieAllowed)
-            prefs.set(cookiesPref, filtered)
-            prefs.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
-        }
-        return snapshot
     }
 
     override suspend fun clearWebViewSession(extensionId: String) {

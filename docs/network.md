@@ -78,6 +78,8 @@ flowchart LR
 
 Sync and watch frames use a four-byte big-endian length followed by UTF-8 JSON. The reader checks the size before reading the payload. When a peer accepts a relay request, the relay continues reading from the same buffered source so it keeps any tunnel bytes received with the final frame.
 
+- Extension WebView sessions resolve `SourceRelay.proxyFor(extensionId)` once when the session opens. Direct sessions dial through `AppNetwork.dialWebViewUpstream` (stored settings, tunnel, proxy and public-only DNS checks); relayed sessions pass the allowlist-checked `WebViewProxy` dial to the retained `RelayProxy.dial`, and an unavailable peer fails closed with no direct fallback. `webview.load` uses the source's `Pacers` slot keyed by extension id, lowercase canonical host and peer device id, shares the source's rate limit with `http.fetch`, serializes per extension through a `Mutex` in `Pacers` (including the session update), and bounds the backend wait at 30 s.
+
 ## Proxy
 
 - HTTP or SOCKS5, host and port, optional username and password. Through SOCKS5 the target name goes to the proxy unresolved.

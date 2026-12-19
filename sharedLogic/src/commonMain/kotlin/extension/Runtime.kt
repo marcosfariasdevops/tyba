@@ -34,9 +34,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -150,6 +152,9 @@ private class PendingResponses {
 }
 
 public const val CALL_TIMEOUT_MILLIS: Long = 30_000
+
+/** Outer call budget of an extension that declares `webview`: a paced wait plus one capped WebView load. */
+public const val WEBVIEW_CALL_TIMEOUT_MILLIS: Long = 60_000
 
 // why: the JS awaits between host calls, so two calls at once on one runtime would see each other's override; the per-work calls run
 // alone today (callSource opens a runtime per call and a refresh runs its items in order)
@@ -398,7 +403,7 @@ public class ExtensionRuntime private constructor(
             grantedDomains: List<String> = emptyList(),
             settings: Map<String, String> = emptyMap(),
             dispatcher: CoroutineDispatcher = Dispatchers.Default,
-            callTimeoutMillis: Long = CALL_TIMEOUT_MILLIS,
+            callTimeoutMillis: Long? = null,
             sourceId: String? = null,
             images: ImagePrefs = ImagePrefs(),
             contentLanguage: String = "en",
@@ -409,6 +414,9 @@ public class ExtensionRuntime private constructor(
             clock: () -> Long = System::currentTimeMillis,
             keptLanguages: List<String> = emptyList(),
             webViewProxies: WebViewProxies? = null,
+            pacers: Pacers = Pacers(),
+            rateLimit: RateLimit = RateLimit.Auto,
+            sourceRelay: SourceRelay? = null,
         ): ExtensionRuntime {
             val sources = ext.manifest.sources
             val source = when {
@@ -424,6 +432,7 @@ public class ExtensionRuntime private constructor(
             val server = serverGrants(ext.manifest, picked)
             val allowed = ext.manifest.domains + grants + server.domains
             val hasWebView = Capability.WEBVIEW in ext.manifest.capabilities
+            val timeoutMillis = callTimeoutMillis ?: if (hasWebView) WEBVIEW_CALL_TIMEOUT_MILLIS else CALL_TIMEOUT_MILLIS
             val policy = WebViewPolicy(ext.manifest.id, allowed, server.exact)
             val session = webViewSession ?: MemoryWebViewSessionStore()
             val sessionHttp = if (hasWebView) CookieJarHttp(policy, session, http, clock) else http
@@ -432,11 +441,11 @@ public class ExtensionRuntime private constructor(
             val languages = CallLanguages(filter.readingLanguages)
             val build: suspend () -> QuickJs = {
                 newContext(
-                    ext, guarded, store, grants, picked, contentLanguage, lenientJson.encodeToString(keptLanguages), filter, languages, dispatcher, callTimeoutMillis,
-                    hasWebView, policy, webView, webViewProxies, session, storageDir, clock,
+                    ext, guarded, store, grants, picked, contentLanguage, lenientJson.encodeToString(keptLanguages), filter, languages, dispatcher, timeoutMillis,
+                    hasWebView, policy, webView, webViewProxies, session, storageDir, clock, pacers, rateLimit, sourceRelay,
                 )
             }
-            return ExtensionRuntime(ext.manifest, build(), build, dispatcher, callTimeoutMillis, allowed, source, images, filter, languages)
+            return ExtensionRuntime(ext.manifest, build(), build, dispatcher, timeoutMillis, allowed, source, images, filter, languages)
         }
 
         private suspend fun newContext(
@@ -458,6 +467,9 @@ public class ExtensionRuntime private constructor(
             session: WebViewSessionStore,
             storageDir: Path,
             clock: () -> Long,
+            pacers: Pacers,
+            rateLimit: RateLimit,
+            sourceRelay: SourceRelay?,
         ): QuickJs {
             val js = QuickJs.create(dispatcher)
             val responses = PendingResponses()
@@ -487,19 +499,29 @@ public class ExtensionRuntime private constructor(
                         val proxies = checkNotNull(webViewProxies) { "The extension runtime was loaded with a WebView backend but no WebView proxies" }
                         val rawReq = lenientJson.decodeFromString<WebViewRequest>(args[0] as String)
                         val canonicalUrl = policy.canonicalAllowedUrl(rawReq.url)
-                        val cappedTimeout = (rawReq.timeoutMillis ?: callTimeoutMillis).coerceIn(1L, callTimeoutMillis)
+                        val host = Url(canonicalUrl).host.lowercase()
+                        val loadCap = minOf(callTimeoutMillis, CALL_TIMEOUT_MILLIS)
+                        val cappedTimeout = (rawReq.timeoutMillis ?: loadCap).coerceIn(1L, loadCap)
                         val normalizedReq = rawReq.copy(url = canonicalUrl, timeoutMillis = cappedTimeout)
-                        val outcome = proxies.open(policy).use { proxy ->
-                            backend.loadHeadless(policy, proxy, normalizedReq, session.snapshot().cookies, storageDir)
+                        val outcome = pacers.extensionLock(ext.manifest.id).withLock {
+                            val relay = sourceRelay?.proxyFor(ext.manifest.id)
+                            if (rateLimit != RateLimit.Off) pacers.of(ext.manifest.id, host, relay?.deviceId).acquire(rateLimit, host)
+                            val snap = session.snapshot()
+                            val loaded = withTimeoutOrNull(cappedTimeout) {
+                                proxies.open(policy, relay).use { proxy ->
+                                    backend.loadHeadless(policy, proxy, normalizedReq, snap.cookies, storageDir)
+                                }
+                            } ?: throw ExtensionRejected("${ext.manifest.id}.webViewLoad timed out")
+                            val filteredCookies = loaded.cookies.filter(policy::isCookieAllowed)
+                            val ua = loaded.userAgent?.takeIf { it.isNotBlank() } ?: snap.userAgent
+                            session.replace(filteredCookies, ua)
+                            WebViewLoadOutcome(loaded.result, filteredCookies, ua)
                         }
-                        val filteredCookies = outcome.cookies.filter(policy::isCookieAllowed)
-                        val ua = outcome.userAgent?.takeIf { it.isNotBlank() } ?: session.snapshot().userAgent
-                        session.replace(filteredCookies, ua)
                         val filteredResult = outcome.result.copy(
                             url = runCatching { policy.canonicalAllowedUrl(outcome.result.url) }.getOrDefault(canonicalUrl),
                             html = outcome.result.html.take(MAX_WEBVIEW_HTML_CHARS),
                             intercepted = outcome.result.intercepted.filter { policy.isUrlAllowed(it.url) }.take(MAX_WEBVIEW_INTERCEPTED),
-                            userAgent = ua,
+                            userAgent = outcome.userAgent,
                         )
                         responses.put(lenientJson.encodeToString(filteredResult))
                     }
