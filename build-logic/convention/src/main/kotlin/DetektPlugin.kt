@@ -21,7 +21,7 @@ class DetektPlugin : Plugin<Project> {
             val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
             extensions.configure<DetektExtension> {
                 buildUponDefaultConfig.set(true)
-                config.setFrom(isolated.rootProject.projectDirectory.file("config/detekt/detekt.yml"))
+                config.setFrom(layout.settingsDirectory.file("config/detekt/detekt.yml"))
                 source.setFrom(layout.projectDirectory.dir("src"))
                 parallel.set(true)
             }
@@ -30,8 +30,8 @@ class DetektPlugin : Plugin<Project> {
             // added compiler errors (85 to 81 in sharedLogic, 66 to 51 in sharedUI, #482). The rest are upstream: detekt loads no compiler
             // plugin, so kotlinx.serialization's serializer() never resolves (detekt#7531), and commonMain's own expect/actual pairs
             // collide in one module
-            val generated = layout.buildDirectory.dir("generated").get().asFile
-            tasks.withType(Detekt::class.java).configureEach { exclude { it.file.startsWith(generated) } }
+            val generated = layout.buildDirectory.dir("generated")
+            tasks.withType(Detekt::class.java).configureEach { exclude { it.file.startsWith(generated.get().asFile) } }
             dependencies { add("detektPlugins", libs.findLibrary("compose-rules-detekt").get()) }
             // why: in a multiplatform module the Android main task analysed commonMain a second time, after the JVM main task, and commonMain
             // holds nearly all the code (#547). It keeps the Android sources only, with the Android compilation's classes on its classpath so

@@ -4,11 +4,9 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.attributes.Usage
 import org.gradle.api.file.FileCollection
-import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.tasks.Sync
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
-import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.register
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -27,9 +25,10 @@ class UiLibraryPlugin : Plugin<Project> {
             apply<KmpLibraryPlugin>()
             pluginManager.apply("tyba.kover")
             pluginManager.apply("tyba.compose")
-            val kotlin = extensions.getByType<KotlinMultiplatformExtension>() as ExtensionAware
-            kotlin.extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
-                androidResources { enable = true }
+            extensions.configure<KotlinMultiplatformExtension> {
+                targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
+                    androidResources { enable = true }
+                }
             }
             // why: sharedUI's Android host test reads Compose resources from the classpath, and Isolated Projects keeps it from naming this module's
             // copy task. A consumable configuration hands out a copy of this module's Android main asset copy, which holds the strings under
@@ -56,8 +55,8 @@ fun Project.hostTestComposeResourcesOf(vararg modules: ProjectDependency): FileC
     val declared = configurations.dependencyScope("moduleComposeResourcesForHostTests")
     modules.forEach { dependencies.add(declared.name, it) }
     val resources = configurations.resolvable("moduleComposeResourcesForHostTestsFiles") {
-        extendsFrom(declared.get())
+        extendsFrom(declared)
         attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named<Usage>(HOST_TEST_RESOURCES_USAGE)) }
     }
-    return resources.get().incoming.files
+    return files(resources.map { it.incoming.files })
 }
