@@ -143,12 +143,15 @@ compose.resources {
     packageOfResClass = "io.gitlab.marcosfariasdev.tyba.sharedui.resources"
 }
 
-// Settings > About reads these from composeResources/files (gitignored, rebuilt on every build).
-val aboutDir = layout.projectDirectory.dir("src/commonMain/composeResources/files/about")
+// Settings > About reads these from composeResources/files: the files are generated under buildDirectory and merged with the source
+// resources into the custom Compose resources directory.
+val generatedAboutDir = layout.buildDirectory.dir("generated/about")
+val generatedLibrariesFile = layout.buildDirectory.file("generated/aboutLibraries/files/about/libraries.json")
+val generatedComposeResources = layout.buildDirectory.dir("generated/composeResources/commonMain")
 
 aboutLibraries {
     export {
-        outputFile = aboutDir.file("libraries.json")
+        outputFile.set(generatedLibrariesFile)
         excludeFields.addAll("developers", "funding")
     }
 }
@@ -162,9 +165,18 @@ val aboutFiles = tasks.register<AboutFiles>("aboutFiles") {
     version.set(project.version.toString())
     changelog.set(releaseNotes)
     license.set(layout.settingsDirectory.file("LICENSE"))
-    outputDir.set(aboutDir)
+    outputDir.set(generatedAboutDir)
 }
 
-// why: every Compose resources task reads the whole composeResources dir, so each must run after the two that write into it
-tasks.matching { it.name != "aboutFiles" && it.name != "exportLibraryDefinitions" && ("Resource" in it.name || "ResClass" in it.name) }
-    .configureEach { dependsOn(aboutFiles, "exportLibraryDefinitions") }
+val aboutComposeResources = tasks.register<AboutComposeResources>("aboutComposeResources") {
+    sourceDir.set(layout.projectDirectory.dir("src/commonMain/composeResources"))
+    aboutDir.set(aboutFiles.flatMap { it.outputDir })
+    libraries.set(generatedLibrariesFile)
+    outputDir.set(generatedComposeResources)
+    dependsOn("exportLibraryDefinitions")
+}
+
+// why: the provider carries the producer dependency, so every Compose resources task depends on the task that writes the custom directory
+compose.resources {
+    customDirectory("commonMain", aboutComposeResources.flatMap { it.outputDir })
+}
