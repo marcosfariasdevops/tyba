@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import okio.Path
 import org.koin.dsl.koinApplication
 import kotlin.test.Test
+import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 
 /** The desktop test app module resolves what [io.gitlab.marcosfariasdev.tyba.sharedui.App] takes from Koin (ADR 0002). */
@@ -35,7 +36,7 @@ class TestAppModuleTest {
             koin.get<NetworkPolicy>()
             koin.get<AppNetwork>()
             koin.get<LockSecrets>()
-            koin.get<() -> Long>(Clock)
+            assertNotNull(koin.get<() -> Long>(Clock))
             koin.get<Path>(CacheDir)
             koin.get<CoroutineScope>(BackgroundScope)
             koin.get<CoroutineDispatcher>(IoDispatcher)

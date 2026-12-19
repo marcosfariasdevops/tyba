@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_not_tyba
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -37,6 +38,11 @@ class MihonImportViewModelTest {
     @AfterTest fun reset() = Dispatchers.resetMain()
 
     private fun TestScope.viewModel(graph: TestGraph): MihonImportViewModel = MihonImportViewModel(graph.backup, graph.extensions, graph.tracking).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+
+    // why: the repository check runs off the test scheduler, so the test waits in real time for what it leaves
+    private suspend fun eventually(dispatcher: CoroutineDispatcher = Dispatchers.Default, check: suspend () -> Boolean) = withContext(dispatcher) {
+        withTimeout(5_000) { while (!check()) delay(10) }
+    }
 
     @Test fun hasNoDraftUntilStarted() = runTest {
         assertNull(viewModel(testGraph()).uiState.value.draft)
@@ -83,9 +89,7 @@ class MihonImportViewModelTest {
         val draft = assertNotNull(vm.uiState.first { it.draft != null }.draft)
         val repo = preview.repos.first()
         vm.toggleRepo(repo, true)
-        withContext(Dispatchers.Default) {
-            withTimeout(5_000) { while (draft.repos[repo.url] !is RepoCheck.Refused) delay(10) }
-        }
+        eventually { draft.repos[repo.url] is RepoCheck.Refused }
         val refused = assertIs<RepoCheck.Refused>(draft.repos[repo.url])
         assertEquals(Res.string.mihon_repo_not_tyba, refused.reason)
     }
