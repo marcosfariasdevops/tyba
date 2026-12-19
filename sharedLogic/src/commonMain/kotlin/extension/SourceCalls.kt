@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
@@ -51,7 +52,7 @@ public class SourceCalls internal constructor(
      */
     @PublishedApi
     internal suspend fun prepare(rt: ExtensionRuntime, source: String, sourceId: String?) {
-        val appTag = java.util.Locale.getDefault().toLanguageTag()
+        val appTag = deviceLanguageTag()
         val kept = keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), appTag)
         val key = normalizedSourceKey(source, sourceId)
         rt.onItems = { items -> pickItems(key, kept, items) }

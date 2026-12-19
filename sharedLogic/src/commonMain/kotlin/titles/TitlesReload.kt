@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.titlesLanguagePick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -168,7 +169,7 @@ public class TitlesReload internal constructor(
      * what the runtime gets as `contentLanguage` and the kept list is [keptLanguagesFor]. A change of either pref or the list order changes it.
      */
     private fun languages(): Flow<Map<String, String>> = combine(extensions.installed(), prefs.prefRows.filterNotNull()) { exts, rows ->
-        val appTag = java.util.Locale.getDefault().toLanguageTag()
+        val appTag = deviceLanguageTag()
         val kept = keptLanguagesFor(rows.read(KeptLanguagesPref), appTag)
         val other = rows.read(OtherLanguagesPref)
         val legacy = rows.read(TitlesLanguagePref)

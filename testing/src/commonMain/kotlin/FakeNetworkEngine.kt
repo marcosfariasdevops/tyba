@@ -7,6 +7,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import okio.IOException
+import kotlin.concurrent.Volatile
 
 /**
  * A [NetworkEngine] that opens no socket: it records what its [AppNetwork] asks of it, looks names up in [addresses], refuses every dial

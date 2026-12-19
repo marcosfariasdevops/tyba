@@ -48,6 +48,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlin.concurrent.Volatile
 
 /**
  * The feed (docs/library.md): the subscriptions' uploads, the refresh rounds that fetch them, and the channel avatars and details

@@ -13,6 +13,7 @@ import okio.Path
 import okio.Path.Companion.toPath
 import okio.Source
 import okio.use
+import kotlin.concurrent.Volatile
 
 /** Why an EPUB was refused (docs/reader.md). */
 public enum class BookRejection { NOT_EPUB, DRM, FIXED_LAYOUT, TOO_LARGE, BROKEN }

@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
@@ -166,7 +167,7 @@ public class PlayerController internal constructor(
         parts: PlayerParts,
         engine: PlayerEngine,
         scope: CoroutineScope,
-        systemLanguage: () -> String = { java.util.Locale.getDefault().language },
+        systemLanguage: () -> String = ::deviceLanguage,
         subtitleDir: Path = parts.cacheDir / SUBTITLES_DIR,
     ) : this(parts, engine, scope, systemLanguage, subtitleDir, RepositoryNavigation(parts.queue, parts.series), parts.watchTogether.session)
 

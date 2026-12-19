@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteTree
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.saved
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
@@ -309,7 +310,7 @@ public class RoomExtensionRepository(
         } else {
             null
         }
-        val appTag = java.util.Locale.getDefault().toLanguageTag()
+        val appTag = deviceLanguageTag()
         val rule = titlesLanguagePick(
             prefs.prefValue(sourceTitlesLanguagePref(extensionId)),
             otherLanguagesRule(prefs.prefValue(OtherLanguagesPref), prefs.prefValue(TitlesLanguagePref)),
@@ -327,7 +328,7 @@ public class RoomExtensionRepository(
             filter = ContentFilter(
                 maxRating = prefs.prefValue(MaxContentRatingPref),
                 audience = verified.manifest.audienceOf(sourceId ?: verified.manifest.defaultSource()),
-                readingLanguages = readingLanguagesFor(prefs.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag()),
+                readingLanguages = readingLanguagesFor(prefs.prefValue(ReadingLanguagesPref), appTag),
             ),
             webView = device.webView,
             webViewSession = webViewSession,

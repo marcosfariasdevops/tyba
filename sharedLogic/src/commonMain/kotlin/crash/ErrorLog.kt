@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.isFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import okio.FileSystem
 import okio.Path
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -37,7 +38,7 @@ public class ErrorLog(
         // why: the log is a diagnostic and must never turn a handled error into a crash, so nothing it throws leaves, an Error included; nothing here suspends, so there is no cancellation to pass on
         runCatchingContained {
             val now = clock()
-            val key = "$tag|$message|${e?.javaClass?.name}"
+            val key = "$tag|$message|${e?.let { it::class.simpleName }}"
             if (key == lastKey && now.toEpochMilliseconds() - lastAt < REPEAT_SILENCE_MILLIS) return
             lastKey = key
             lastAt = now.toEpochMilliseconds()
@@ -76,7 +77,7 @@ public object CrashReports {
 
     /** Records an error that was caught and handled, for the user to export if it keeps happening. */
     public fun error(tag: String, e: Throwable) {
-        errors?.log(tag, e.message ?: e.javaClass.simpleName, e)
+        errors?.log(tag, e.message ?: e::class.simpleName.orEmpty(), e)
     }
 
     /** Everything to export: reports and error log files as one zip. */

@@ -40,7 +40,7 @@ private fun Map<String, List<String>>.list(key: String): List<String> = this[key
  * are dropped, so a file can never run a command. Throws [WireGuardConfigException].
  */
 public fun parseWireGuardConfig(name: String, text: String): WireGuardConfig {
-    if (text.toByteArray().size > MAX_CONFIG_BYTES) throw WireGuardConfigException(ConfigProblem.TOO_LARGE)
+    if (text.encodeToByteArray().size > MAX_CONFIG_BYTES) throw WireGuardConfigException(ConfigProblem.TOO_LARGE)
     var seenInterface = false
     var section: String? = null
     val iface = mutableMapOf<String, MutableList<String>>()

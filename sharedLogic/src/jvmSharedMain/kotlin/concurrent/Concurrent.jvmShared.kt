@@ -29,4 +29,5 @@ public actual fun <T : Any> concurrentSet(): MutableSet<T> = ConcurrentHashMap.n
 
 public actual fun <T> copyOnWriteList(initial: Collection<T>): MutableList<T> = CopyOnWriteArrayList(initial)
 
-public actual fun Process.waitForExit(timeout: Duration): Boolean = waitFor(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+/** Waits up to [timeout] for this process to end; true when it ended. */
+internal fun Process.waitForExit(timeout: Duration): Boolean = waitFor(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)

@@ -47,6 +47,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import okio.FileSystem
 import okio.Path
+import kotlin.concurrent.Volatile
 
 public interface ExtensionStore {
     public fun get(key: String): String?

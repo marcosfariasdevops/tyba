@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveWorkLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 
@@ -25,5 +26,5 @@ internal class WorkLanguages(private val prefs: PrefStore, private val sourceCal
     /** See [SeriesRepository.languageOrder]. */
     suspend fun order(source: String, seriesId: String, seriesLanguages: List<String>? = null): List<String> = of(source, seriesId, seriesLanguages) ?: global()
 
-    private suspend fun global(): List<String> = readingLanguagesFor(prefs.prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
+    private suspend fun global(): List<String> = readingLanguagesFor(prefs.prefValue(ReadingLanguagesPref), deviceLanguageTag())
 }

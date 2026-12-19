@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
+import kotlin.concurrent.Volatile
 
 /** [LoopbackRedirects] that bind no socket: each receiver answers [redirect] at once, as if the browser had come back. Records the ports opened. */
 public class FakeLoopbackRedirects(private val redirect: String? = null) : LoopbackRedirects {
