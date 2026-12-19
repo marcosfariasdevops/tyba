@@ -20,14 +20,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteTree
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.exists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isDirectory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.setLastModified
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
-import okio.Path.Companion.toOkioPath
-import java.io.File
-import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -72,21 +76,24 @@ class SourceCacheTest {
     }
 
     @Test fun pruneDropsRowsAndFilesPastTheKeepTime() = runBlocking<Unit> {
-        val dir = Files.createTempDirectory("tyba-cache-test").toFile()
+        val dir = tempDirectory("tyba-cache-test")
         try {
             var now = CACHE_KEEP_MILLIS * 2
-            val l = TestGraph(testDatabase(), clock = { now }, cacheDir = dir.toOkioPath())
+            val l = TestGraph(testDatabase(), clock = { now }, cacheDir = dir)
             l.sourceCalls.write(CacheEntry.channelHeader("s", "old"), Creator("old", "O", "u"))
-            val subs = File(dir, SUBTITLES_DIR).apply { mkdirs() }
-            val oldFile = File(subs, "old.vtt").apply {
-                writeText("x")
-                setLastModified(1_000)
+            val subs = (dir / SUBTITLES_DIR).also { it.mkdirs() }
+            val oldFile = (subs / "old.vtt").also {
+                it.writeText("x")
+                setLastModified(it, 1_000)
             }
-            val nested = File(subs, "nested").apply { mkdirs() }.also { it.setLastModified(1_000) }
+            val nested = (subs / "nested").also {
+                it.mkdirs()
+                setLastModified(it, 1_000)
+            }
             now += CACHE_KEEP_MILLIS + 1
-            val newFile = File(subs, "new.vtt").apply {
-                writeText("x")
-                setLastModified(now)
+            val newFile = (subs / "new.vtt").also {
+                it.writeText("x")
+                setLastModified(it, now)
             }
             l.sourceCalls.write(CacheEntry.channelHeader("s", "new"), Creator("new", "N", "u"))
             pruneCaches(l.db.channelCache(), l.db.textVariants(), l.cacheDir, l.ioDispatcher, l.clock())
@@ -94,9 +101,9 @@ class SourceCacheTest {
             assertNotNull(l.db.channelCache().get("s", "new", "creator"))
             assertFalse(oldFile.exists())
             assertTrue(newFile.exists())
-            assertTrue(nested.isDirectory)
+            assertTrue(nested.isDirectory())
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTree()
         }
     }
 

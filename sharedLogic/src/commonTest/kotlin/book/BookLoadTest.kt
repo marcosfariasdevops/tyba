@@ -9,12 +9,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.BOOK_HTML
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.BookIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.children
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.exists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBookIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -27,10 +33,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
-import okio.Path.Companion.toOkioPath
-import java.io.File
-import java.nio.file.Files
-import java.util.concurrent.atomic.AtomicInteger
+import okio.Path
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -60,28 +65,28 @@ private const val NO_BOOK_BUNDLE = """globalThis.extension = { async search() { 
 
 private class LoadEnv(bundle: String? = null, private val epub: ByteArray = testEpub()) {
     val keys = Keys()
-    val sourceCalls = AtomicInteger()
-    val epubCalls = AtomicInteger()
+    val sourceCalls = AtomicInt(0)
+    val epubCalls = AtomicInt(0)
     val epubHeaders = mutableListOf<String?>()
-    val cache: File = Files.createTempDirectory("book-cache").toFile().also { it.deleteOnExit() }
-    val books: File = Files.createTempDirectory("book-books").toFile().also { it.deleteOnExit() }
-    val dir: File = Files.createTempDirectory("book-downloads").toFile().also { it.deleteOnExit() }
+    val cache: Path = tempDirectory("book-cache")
+    val books: Path = tempDirectory("book-books")
+    val dir: Path = tempDirectory("book-downloads")
     val lib = TestGraph(
         testDatabase(),
         http = HttpClient(
             MockEngine { req ->
-                epubCalls.incrementAndGet()
+                epubCalls.incrementAndFetch()
                 epubHeaders += req.headers["Referer"]
                 respond(epub, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, epub.size.toString()))
             },
         ) { expectSuccess = true },
         extensionHttp = HttpFetcher {
-            sourceCalls.incrementAndGet()
+            sourceCalls.incrementAndFetch()
             HttpResponse(it.url, 200, emptyMap(), "{}")
         },
         scope = CoroutineScope(UnconfinedTestDispatcher()),
-        cacheDir = cache.toOkioPath(),
-        booksDir = books.toOkioPath(),
+        cacheDir = cache,
+        booksDir = books,
     )
 
     init {
@@ -96,8 +101,8 @@ private class LoadEnv(bundle: String? = null, private val epub: ByteArray = test
         }
     }
 
-    suspend fun download(itemId: String, path: File, status: DownloadStatus = DownloadStatus.DONE) = lib.db.downloads().upsert(
-        DownloadEntry(LOAD_SOURCE, itemId, ContentType.BOOK, "Row title", "u", kind = DownloadKind.MANUAL, status = status, path = path.path, createdAtMillis = 1),
+    suspend fun download(itemId: String, path: Path, status: DownloadStatus = DownloadStatus.DONE) = lib.db.downloads().upsert(
+        DownloadEntry(LOAD_SOURCE, itemId, ContentType.BOOK, "Row title", "u", kind = DownloadKind.MANUAL, status = status, path = path.toString(), createdAtMillis = 1),
     )
 }
 
@@ -125,26 +130,26 @@ class BookLoadTest {
     @Test fun aSecondOpenOfAnHtmlBookReadsTheCache() = runBlocking<Unit> {
         val t = LoadEnv(HTML_BUNDLE)
         t.lib.localBooks.open(LOAD_SOURCE, "b1").close()
-        assertEquals(1, t.sourceCalls.get())
+        assertEquals(1, t.sourceCalls.load())
         t.lib.localBooks.open(LOAD_SOURCE, "b1").use { b ->
-            assertEquals(1, t.sourceCalls.get(), "no second call to the source")
+            assertEquals(1, t.sourceCalls.load(), "no second call to the source")
             assertEquals("https://example.org/b/pic.png", b.document.chapters.single().blocks.filterIsInstance<Block.Image>().first().src)
             assertEquals(mapOf("Referer" to "https://example.org/"), (b.image("https://example.org/b/pic.png") as BookImage.Url).headers)
         }
         t.lib.localBooks.open(LOAD_SOURCE, "b2").close()
-        assertEquals(2, t.sourceCalls.get(), "another book is a miss")
+        assertEquals(2, t.sourceCalls.load(), "another book is a miss")
         t.lib.scope.cancel()
     }
 
     @Test fun anEpubBookIsFetchedOnceAndThenReadFromTheCache() = runBlocking<Unit> {
         val t = LoadEnv(EPUB_BUNDLE)
         t.lib.localBooks.open(LOAD_SOURCE, "b1").use { assertEquals("A Test Book", it.document.title) }
-        assertEquals(1, t.epubCalls.get())
+        assertEquals(1, t.epubCalls.load())
         assertEquals(listOf<String?>("https://example.org/"), t.epubHeaders)
         t.lib.localBooks.open(LOAD_SOURCE, "b1").use { assertEquals(2, it.document.chapters.size) }
-        assertEquals(1, t.epubCalls.get())
-        assertEquals(1, t.sourceCalls.get())
-        assertTrue(File(t.cache, "books").listFiles().orEmpty().none { it.name.endsWith(".part") || it.name.endsWith(".total") })
+        assertEquals(1, t.epubCalls.load())
+        assertEquals(1, t.sourceCalls.load())
+        assertTrue((t.cache / "books").children().none { it.name.endsWith(".part") || it.name.endsWith(".total") })
         t.lib.scope.cancel()
     }
 
@@ -158,24 +163,24 @@ class BookLoadTest {
         val t = LoadEnv()
         assertFailsWith<BookNotOnDevice> { t.lib.localBooks.open(LOCAL_SOURCE, "abc") }
         t.books.mkdirs()
-        t.lib.localBooks.file("abc").toFile().writeBytes(testEpub(title = "On device"))
+        t.lib.localBooks.file("abc").writeBytes(testEpub(title = "On device"))
         t.lib.localBooks.open(LOCAL_SOURCE, "abc").use { assertEquals("On device", it.document.title) }
         t.lib.scope.cancel()
     }
 
     @Test fun aDoneDownloadIsReadFirstWithoutCallingTheSource() = runBlocking<Unit> {
         val t = LoadEnv()
-        val file = File(t.dir, "b1.epub").apply { writeBytes(testEpub(title = "Downloaded")) }
+        val file = (t.dir / "b1.epub").also { it.writeBytes(testEpub(title = "Downloaded")) }
         t.download("b1", file)
         t.lib.localBooks.open(LOAD_SOURCE, "b1").use { assertEquals("Downloaded", it.document.title) }
-        assertEquals(0, t.sourceCalls.get())
+        assertEquals(0, t.sourceCalls.load())
         t.lib.scope.cancel()
     }
 
     @Test fun anUnfinishedOrMissingDownloadIsNotUsed() = runBlocking<Unit> {
         val t = LoadEnv(HTML_BUNDLE)
-        t.download("b1", File(t.dir, "b1.epub").apply { writeBytes(testEpub(title = "Half")) }, DownloadStatus.RUNNING)
-        t.download("b2", File(t.dir, "gone.epub"))
+        t.download("b1", (t.dir / "b1.epub").also { it.writeBytes(testEpub(title = "Half")) }, DownloadStatus.RUNNING)
+        t.download("b2", t.dir / "gone.epub")
         assertEquals("Hello", t.lib.localBooks.open(LOAD_SOURCE, "b1").use { it.document.title })
         assertEquals("Hello", t.lib.localBooks.open(LOAD_SOURCE, "b2").use { it.document.title })
         t.lib.scope.cancel()
@@ -183,27 +188,27 @@ class BookLoadTest {
 
     @Test fun aDoneFolderReadsItsLocalImagesAsBytes() = runBlocking<Unit> {
         val t = LoadEnv()
-        val folder = File(t.dir, "b1").apply { mkdirs() }
-        File(folder, BOOK_HTML).writeText("<h1>Folder</h1><img src=\"pic.png\"/><img src=\"far.png\"/>")
-        File(folder, "001.png").writeBytes(TINY_PNG)
-        writeBookIndex(folder.toOkioPath(), BookIndex(baseUrl = "https://example.org/b/", images = mapOf("https://example.org/b/pic.png" to "001.png")))
+        val folder = (t.dir / "b1").also { it.mkdirs() }
+        (folder / BOOK_HTML).writeText("<h1>Folder</h1><img src=\"pic.png\"/><img src=\"far.png\"/>")
+        (folder / "001.png").writeBytes(TINY_PNG)
+        writeBookIndex(folder, BookIndex(baseUrl = "https://example.org/b/", images = mapOf("https://example.org/b/pic.png" to "001.png")))
         t.download("b1", folder)
         t.lib.localBooks.open(LOAD_SOURCE, "b1").use { b ->
             assertEquals("Row title", b.document.title)
             assertContentEquals(TINY_PNG, (b.image("https://example.org/b/pic.png") as BookImage.Bytes).bytes)
             assertEquals(BookImage.Url("https://example.org/b/far.png", emptyMap()), b.image("https://example.org/b/far.png"))
         }
-        assertEquals(0, t.sourceCalls.get())
+        assertEquals(0, t.sourceCalls.load())
         t.lib.scope.cancel()
     }
 
     @Test fun anEpubOverTheCapIsRefusedAndLeavesNothingBehind() = runBlocking<Unit> {
         val t = LoadEnv()
-        val target = File(t.dir, "big.epub")
-        val e = assertFailsWith<BookRejected> { (t.lib.localBooks as RoomLocalBookRepository).fetchBookEpub(LOAD_SOURCE, "https://example.org/big.epub", emptyMap(), target.toOkioPath(), maxBytes = 10) }
+        val target = t.dir / "big.epub"
+        val e = assertFailsWith<BookRejected> { (t.lib.localBooks as RoomLocalBookRepository).fetchBookEpub(LOAD_SOURCE, "https://example.org/big.epub", emptyMap(), target, maxBytes = 10) }
         assertEquals(BookRejection.TOO_LARGE, e.reason)
         assertFalse(target.exists())
-        assertEquals(emptyList(), t.dir.listFiles().orEmpty().toList())
+        assertEquals(emptyList(), t.dir.children())
         t.lib.scope.cancel()
     }
 }

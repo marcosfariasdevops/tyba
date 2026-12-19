@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fakeHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction.Builtin
@@ -28,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.itemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.watchQueueAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.GuestPermissions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Participant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.QueueSuggestion
@@ -39,7 +41,6 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -60,7 +61,7 @@ class ItemActionsTest {
 
     private fun off() = BuiltinPlaylist.entries.map { Builtin(it, false) }
 
-    private fun actions(lib: TestGraph) = ItemActions(lib, DownloadManager(lib, FakeDownloadHost(Files.createTempDirectory("ia").toFile())))
+    private fun actions(lib: TestGraph) = ItemActions(lib, DownloadManager(lib, fakeHost(tempDirectory("ia"))))
 
     @Test fun downloadOfferTable() {
         val single = DownloadChoice.Single(Stream("u", StreamKind.PROGRESSIVE))

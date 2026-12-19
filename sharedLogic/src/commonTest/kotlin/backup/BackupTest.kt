@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.createSymbolicLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
@@ -26,19 +27,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.gunzipBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import java.io.ByteArrayOutputStream
-import java.util.Locale
-import java.util.zip.GZIPOutputStream
+import okio.Buffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -75,14 +80,14 @@ class BackupTest {
         lib.db.partProgress().upsert(PartProgress("rss", "h1", "p2", 20_000, 60_000, false, 9))
         lib.bookmarkRepository.add(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 12_000, "the good part")
         lib.bookmarkRepository.add(PlayItem("rss", "h1", ContentType.VIDEO, "Hist", "http://h", "c1", "Chan", "http://t", 60), 40_000)
-        lib.db.downloads().upsert(download("d1", java.io.File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }.path))
+        lib.db.downloads().upsert(download("d1", tempFile("tyba-dl", ".mp4").toString()))
         val mix = lib.playlistRepository.createPlaylist("Mix")
         lib.playlistRepository.addToPlaylist(mix, PlayItem("rss", "p1", ContentType.VIDEO, "P1", "http://p1", thumbnail = "t"))
         lib.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("youtube", "v1", ContentType.VIDEO, "V1", "http://v1"))
         lib.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 5, remoteSource = "youtube", remoteId = "PL1", syncedAtMillis = 6, remoteCreatorId = "UC1", remoteCreatorName = "Owner", remoteCreatorAvatar = "http://av"))
     }
 
-    private fun gzip(text: String): ByteArray = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.encodeToByteArray()) } }.toByteArray()
+    private fun gzip(text: String): ByteArray = gzipOf(text)
 
     private fun download(id: String, path: String?, status: DownloadStatus = DownloadStatus.DONE) = DownloadEntry(
         "rss", id, ContentType.VIDEO, "T", "http://d", kind = DownloadKind.ARCHIVE, status = status, pinned = true, path = path,
@@ -269,16 +274,7 @@ class BackupTest {
 
     @Test fun aBackupOverTheOldCapEncodes() {
         val backup = Backup(BACKUP_VERSION, 0, setOf(BackupSection.SETTINGS), mapOf("settings" to kotlinx.serialization.json.JsonPrimitive("a".repeat(65 * 1024 * 1024))))
-        var total = 0L
-        java.util.zip.GZIPInputStream(encodeBackup(backup).inputStream()).use { input ->
-            val buf = ByteArray(65536)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                total += n
-            }
-        }
-        assertTrue(total > 64L * 1024 * 1024)
+        assertTrue(gunzipBytes(encodeBackup(backup)).size > 64 * 1024 * 1024)
     }
 
     @Test fun decodeRefusesAboveItsCap() {
@@ -288,13 +284,10 @@ class BackupTest {
     }
 
     @Test fun decodeStreamsAndFailsAtTheBadTokenNotTheCap() {
-        val out = ByteArrayOutputStream()
-        GZIPOutputStream(out).use {
-            it.write("""{"version": $BACKUP_VERSION, ]""".encodeToByteArray())
-            val spaces = ByteArray(1 shl 20) { ' '.code.toByte() }
-            repeat(8) { _ -> it.write(spaces) }
-        }
-        val e = assertFailsWith<BackupRejected> { decode(out.toByteArray(), maxBytes = 1 shl 20) }
+        val payload = Buffer().writeUtf8("""{"version": """ + BACKUP_VERSION + ", ]")
+        val spaces = ByteArray(1 shl 20) { ' '.code.toByte() }
+        repeat(8) { _ -> payload.write(spaces) }
+        val e = assertFailsWith<BackupRejected> { decode(gzipBytes(payload.readByteArray()), maxBytes = 1 shl 20) }
         assertTrue(e.message!!.startsWith("Unreadable backup"), e.message)
     }
 
@@ -306,18 +299,15 @@ class BackupTest {
     }
 
     @Test fun decodeRefusesDeepNesting() {
-        val out = ByteArrayOutputStream()
-        GZIPOutputStream(out).use { it.write(ByteArray(100_000) { '['.code.toByte() }) }
-        assertFailsWith<BackupRejected> { decode(out.toByteArray()) }
+        assertFailsWith<BackupRejected> { decode(gzipBytes(ByteArray(100_000) { '['.code.toByte() })) }
     }
 
     @Test fun rejectsBadInput() = runTest {
         val lib = testGraph()
         fill(lib)
         val before = snapshot(lib)
-        val out = ByteArrayOutputStream()
-        GZIPOutputStream(out).use { it.write("""{"version":99,"createdAtMillis":0,"sections":[],"tables":{}}""".encodeToByteArray()) }
-        assertFailsWith<BackupRejected> { lib.backup.restore(out.toByteArray()) }
+        val out = gzipOf("""{"version":99,"createdAtMillis":0,"sections":[],"tables":{}}""")
+        assertFailsWith<BackupRejected> { lib.backup.restore(out) }
         assertFailsWith<BackupRejected> { lib.backup.restore("not gzip".encodeToByteArray()) }
         assertEquals(before, snapshot(lib))
     }
@@ -326,9 +316,8 @@ class BackupTest {
         val lib = testGraph()
         val notGzip = assertFailsWith<BackupRejected> { lib.backup.restore("not gzip".encodeToByteArray()) }
         assertTrue(notGzip.cause != null)
-        val out = ByteArrayOutputStream()
-        GZIPOutputStream(out).use { it.write("{".encodeToByteArray()) }
-        val notJson = assertFailsWith<BackupRejected> { lib.backup.restore(out.toByteArray()) }
+        val out = gzipOf("{")
+        val notJson = assertFailsWith<BackupRejected> { lib.backup.restore(out) }
         assertTrue(notJson.cause != null)
     }
 
@@ -336,10 +325,9 @@ class BackupTest {
         val src = testGraph()
         src.db.settings().put(Setting("device.a", "1"))
         src.db.settings().put(Setting("a", "1"))
-        val out = ByteArrayOutputStream()
-        GZIPOutputStream(out).use { it.write("""{"version":5,"createdAtMillis":0,"sections":["SETTINGS"],"tables":{"settings":{"device.b":"1","b":"1"}}}""".encodeToByteArray()) }
+        val out = gzipOf("""{"version":5,"createdAtMillis":0,"sections":["SETTINGS"],"tables":{"settings":{"device.b":"1","b":"1"}}}""")
         assertTrue(src.backup.export().let { b -> testGraph().also { it.backup.restore(b) }.db.settings().list().none { PrefScope.of(it.key) == PrefScope.DEVICE } })
-        src.backup.restore(out.toByteArray())
+        src.backup.restore(out)
         assertNull(src.db.settings().get("device.b"))
         assertEquals("1", src.db.settings().get("b"))
     }
@@ -350,7 +338,7 @@ class BackupTest {
         clock = clock,
     )
 
-    private fun oldCopies(n: Int = 12) = (1..n).associate { "tyba-backup-2026-01-%02d-1200.json.gz".format(Locale.ROOT, it) to byteArrayOf(1) }
+    private fun oldCopies(n: Int = 12) = (1..n).associate { ("tyba-backup-2026-01-" + it.toString().padStart(2, '0') + "-1200.json.gz") to byteArrayOf(1) }
 
     @Test fun autoBackupFollowsTheInterval() = runTest {
         var now = 1_000_000L
@@ -482,9 +470,9 @@ class BackupTest {
     )
 
     @Test fun aChapterBackupCarriesItsPageCountsAndIsDoneWhileItsFolderExists() = runTest {
-        val folder = java.nio.file.Files.createTempDirectory("tyba-ch").toFile().also { it.deleteOnExit() }
+        val folder = tempDirectory("tyba-ch")
         val src = testGraph()
-        src.db.downloads().upsert(chapter("here", folder.path))
+        src.db.downloads().upsert(chapter("here", folder.toString()))
         src.db.downloads().upsert(chapter("empty", ""))
         src.db.downloads().upsert(chapter("gone", "/nonexistent/chapter", done = 3, count = 7))
         val dst = testGraph()
@@ -507,8 +495,9 @@ class BackupTest {
     }
 
     @Test fun aDownloadPathThatIsADanglingSymlinkRestoresAsMissing() = runTest {
-        val dir = java.nio.file.Files.createTempDirectory("tyba-link")
-        val link = java.nio.file.Files.createSymbolicLink(dir.resolve("video.mp4"), dir.resolve("gone.mp4"))
+        val dir = tempDirectory("tyba-link")
+        val link = dir / "video.mp4"
+        createSymbolicLink(link, dir / "gone.mp4")
         try {
             val src = testGraph()
             src.db.downloads().upsert(download("dangling", link.toString()))
@@ -516,8 +505,8 @@ class BackupTest {
             dst.backup.restore(src.backup.export())
             assertEquals(DownloadStatus.MISSING, dst.db.downloads().get("rss", "dangling")!!.status)
         } finally {
-            java.nio.file.Files.deleteIfExists(link)
-            java.nio.file.Files.deleteIfExists(dir)
+            link.deleteQuietly()
+            dir.deleteQuietly()
         }
     }
 }

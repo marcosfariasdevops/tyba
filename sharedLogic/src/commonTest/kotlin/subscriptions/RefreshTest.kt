@@ -41,7 +41,8 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -165,10 +166,10 @@ class RefreshTest {
     @Test fun aSourceLimitRetriesTheRoundAtItsTime() = runTest {
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
         val clock = { START + testScheduler.currentTime }
-        val calls = AtomicInteger()
+        val calls = AtomicInt(0)
         var limited = true
         val l = sourceLibrary(scope, clock, Pacers(clock)) {
-            calls.incrementAndGet()
+            calls.incrementAndFetch()
             if (limited) 429 else 200
         }
         l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One")))
@@ -177,13 +178,13 @@ class RefreshTest {
         limited = false
         advanceTimeBy(119_999)
         runCurrent()
-        assertEquals(1, calls.get(), "no call before the retry time")
+        assertEquals(1, calls.load(), "no call before the retry time")
         advanceTimeBy(1)
         // why: the retry's last write clears the stored retry time, and Room's flow tells the test when it is there
         l.sourceCalls.sourceStats(SOURCE).first { it.retryAtMillis == null }
         l.feed.updates.first { !it.running }
         assertNull(l.sub("ch1").lastError)
-        assertEquals(2, calls.get())
+        assertEquals(2, calls.load())
         assertEquals(START + 120_000, l.sub("ch1").lastRefreshMillis)
         scope.cancel()
     }
@@ -203,11 +204,11 @@ class RefreshTest {
     }
 
     @Test fun stoppingARoundKeepsWhatItFetchedAndTheRestKeepsItsSchedule() = runBlocking<Unit> {
-        val calls = AtomicInteger()
+        val calls = AtomicInt(0)
         val reached = CompletableDeferred<Unit>()
         var hang = true
         val l = sourceLibrary {
-            if (hang && calls.incrementAndGet() == 2) {
+            if (hang && calls.incrementAndFetch() == 2) {
                 reached.complete(Unit)
                 awaitCancellation()
             } else {

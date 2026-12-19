@@ -4,12 +4,14 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.children
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sha256
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.sourceName
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -27,12 +29,12 @@ class LocalBooksTest {
         assertEquals(hex(bytes), r.hash)
         assertEquals("A Test Book", r.title)
         assertFalse(r.alreadyThere)
-        assertTrue(lib.localBooks.file(r.hash).toFile().isFile)
+        assertTrue(lib.localBooks.file(r.hash).isFile())
         val row = lib.db.tracked().get(LOCAL_SOURCE, r.hash)!!
         assertEquals(ContentType.BOOK, row.type)
         assertEquals("A Test Book", row.title)
         assertEquals(TrackStatus.PLANNED, row.status)
-        assertEquals(listOf(r.hash + ".epub"), lib.booksDir.toFile().list()!!.toList())
+        assertEquals(listOf(r.hash + ".epub"), lib.booksDir.children().map { it.name })
     }
 
     @Test fun importingTwiceKeepsOneRowAndItsStatus() = runBlocking {
@@ -52,7 +54,7 @@ class LocalBooksTest {
         assertEquals(BookRejection.DRM, e.reason)
         val f = assertFailsWith<BookRejected> { lib.localBooks.importBook(Buffer().write(testEpub(fixedLayout = true))) }
         assertEquals(BookRejection.FIXED_LAYOUT, f.reason)
-        assertEquals(0, lib.booksDir.toFile().list()!!.size)
+        assertEquals(0, lib.booksDir.children().size)
         assertTrue(lib.db.tracked().list().isEmpty())
     }
 
@@ -104,11 +106,11 @@ class LocalBooksTest {
         val kept = lib.localBooks.importBook(Buffer().write(testEpub())).hash
         val orphan = lib.localBooks.importBook(Buffer().write(testEpub(title = "Other"))).hash
         lib.db.tracked().delete(LOCAL_SOURCE, orphan)
-        val unrelated = File(lib.booksDir.toFile(), "notes.txt").apply { writeText("x") }
+        val unrelated = (lib.booksDir / "notes.txt").also { it.writeText("x") }
         lib.localBooks.prune()
         assertTrue(lib.localBooks.hasCopy(kept))
         assertFalse(lib.localBooks.hasCopy(orphan))
-        assertTrue(unrelated.isFile)
+        assertTrue(unrelated.isFile())
     }
 
     @Test fun localSourceHasItsOwnName() {

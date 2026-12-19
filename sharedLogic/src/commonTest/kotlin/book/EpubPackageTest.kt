@@ -1,11 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
-import okio.Path.Companion.toOkioPath
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-import kotlin.io.path.createTempFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.testZipBytes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -13,34 +11,24 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private fun <T> withFile(bytes: ByteArray, block: (File) -> T): T {
-    val f = createTempFile("epub", ".epub").toFile()
+private fun <T> withFile(bytes: ByteArray, block: (okio.Path) -> T): T {
+    val f = tempFile("epub", ".epub")
     try {
         f.writeBytes(bytes)
         return block(f)
     } finally {
-        f.delete()
+        f.deleteQuietly()
     }
 }
 
 private fun reasonOf(bytes: ByteArray): BookRejection {
     val viaBytes = assertFailsWith<BookRejected> { readEpubPackage(bytes) }.reason
-    val viaFile = assertFailsWith<BookRejected> { withFile(bytes) { openEpubPackage(it.toOkioPath()) } }.reason
+    val viaFile = assertFailsWith<BookRejected> { withFile(bytes) { openEpubPackage(it) } }.reason
     assertEquals(viaBytes, viaFile)
     return viaBytes
 }
 
-private fun zipOf(vararg entries: Pair<String, String>): ByteArray {
-    val out = ByteArrayOutputStream()
-    ZipOutputStream(out).use { z ->
-        for ((n, c) in entries) {
-            z.putNextEntry(ZipEntry(n))
-            z.write(c.encodeToByteArray())
-            z.closeEntry()
-        }
-    }
-    return out.toByteArray()
-}
+private fun zipOf(vararg entries: Pair<String, String>): ByteArray = testZipBytes(entries.map { it.first to it.second.encodeToByteArray() })
 
 class EpubPackageTest {
     @Test fun readsEpub3() {
@@ -148,7 +136,7 @@ class EpubPackageTest {
             assertEquals(BookRejection.TOO_LARGE, assertFailsWith<BookRejected> { p.bytes("OEBPS/c1.xhtml", max = 10) }.reason)
         }
         withFile(testEpub()) { f ->
-            openEpubPackage(f.toOkioPath()).use { p ->
+            openEpubPackage(f).use { p ->
                 assertEquals(BookRejection.TOO_LARGE, assertFailsWith<BookRejected> { p.bytes("OEBPS/c1.xhtml", max = 10) }.reason)
                 assertEquals(BookRejection.BROKEN, assertFailsWith<BookRejected> { p.bytes("OEBPS/none.xhtml") }.reason)
             }
@@ -156,20 +144,13 @@ class EpubPackageTest {
     }
 
     @Test fun capsEntryCount() {
-        val out = ByteArrayOutputStream()
-        ZipOutputStream(out).use { z ->
-            repeat(MAX_ENTRIES + 1) {
-                z.putNextEntry(ZipEntry("e$it"))
-                z.closeEntry()
-            }
-        }
-        assertEquals(BookRejection.TOO_LARGE, reasonOf(out.toByteArray()))
+        assertEquals(BookRejection.TOO_LARGE, reasonOf(testZipBytes(List(MAX_ENTRIES + 1) { "e$it" to ByteArray(0) })))
     }
 
     @Test fun implicitDirectoriesDoNotCountAsEntries() {
         val bytes = zipOf(*Array(MAX_ENTRIES) { "implicit/e$it" to "" })
         withFile(bytes) { f ->
-            FileZip(f.toOkioPath()).use { zip -> assertEquals(MAX_ENTRIES, zip.names.size) }
+            FileZip(f).use { zip -> assertEquals(MAX_ENTRIES, zip.names.size) }
         }
     }
 
@@ -188,7 +169,7 @@ class EpubPackageTest {
         val bytes = testEpub(images = mapOf("a.png" to TINY_PNG), cover = "a.png")
         readEpubPackage(bytes).use { a ->
             withFile(bytes) { f ->
-                openEpubPackage(f.toOkioPath()).use { b ->
+                openEpubPackage(f).use { b ->
                     assertEquals(a.spine, b.spine)
                     assertEquals(a.toc, b.toc)
                     assertEquals(a.title, b.title)
@@ -201,7 +182,7 @@ class EpubPackageTest {
 
     @Test fun closeClosesTheFile() {
         withFile(testEpub()) { f ->
-            val p = openEpubPackage(f.toOkioPath())
+            val p = openEpubPackage(f)
             p.bytes("OEBPS/c1.xhtml")
             p.close()
             assertFailsWith<BookRejected> { p.bytes("OEBPS/c1.xhtml") }

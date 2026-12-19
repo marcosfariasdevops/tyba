@@ -29,7 +29,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
-import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.atomics.AtomicLong
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -114,7 +114,7 @@ class StartupTest {
 
     @Test fun startsOncePerLibrary() = runTest {
         val now = AtomicLong(0)
-        val l = testGraph(clock = { now.addAndGet(AutoBackupInterval.HOURS_24.millis) })
+        val l = testGraph(clock = { now.addAndFetch(AutoBackupInterval.HOURS_24.millis) })
         l.prefs.set(AutoBackupFolderPref, "f")
         val written = mutableListOf<String>()
         val folder = RecordingFolder(written)

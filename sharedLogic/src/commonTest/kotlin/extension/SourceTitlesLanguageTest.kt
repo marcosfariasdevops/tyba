@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
@@ -37,7 +38,7 @@ class SourceTitlesLanguageTest {
         assertEquals("ja-ro", item().id)
         lib.prefs.set(OtherLanguagesPref, "")
         lib.prefs.set(TitlesLanguagePref, APP_LANGUAGE)
-        assertEquals(java.util.Locale.getDefault().toLanguageTag(), item().id)
+        assertEquals(deviceLanguageTag(), item().id)
         lib.prefs.set(sourceTitlesLanguagePref("a.ext"), "en")
         assertEquals("en", item().id)
     }

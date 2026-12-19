@@ -4,16 +4,17 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.ImportResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.testZipBytes
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class ImportsTest {
     private val takeout = "Channel Id,Channel Url,Canal\r\n" +
@@ -52,6 +53,24 @@ class ImportsTest {
     }
 
     @Test
+    fun freeTubeKeepsTheFirstDetailsForDuplicateChannels() {
+        val text = listOf(
+            """{"channelId":"UC1","channelName":"First","channelThumbnail":"first.png"}""",
+            """{"channelId":"UC1","channelName":"Second","channelThumbnail":"second.png"}""",
+            """{"name":"One","subscriptions":[{"id":"UC2","name":"Alpha","thumbnail":"a.png"}],"_id":"a"}""",
+            """{"name":"Two","subscriptions":[{"id":"UC2","name":"Beta","thumbnail":"b.png"}],"_id":"b"}""",
+        ).joinToString("\n")
+        val p = parseFreeTube(text)
+        assertEquals(listOf("UC1", "UC2"), p.subs.map { it.creatorId })
+        assertEquals("First", p.subs[0].name)
+        assertEquals("first.png", p.subs[0].avatar)
+        assertEquals("Alpha", p.subs[1].name)
+        assertEquals("a.png", p.subs[1].avatar)
+        assertEquals(listOf("One", "Two"), p.groups.map { it.first })
+        assertTrue(p.groups.all { SubKey(YOUTUBE_SOURCE, "UC2") in it.second })
+    }
+
+    @Test
     fun aByteOrderMarkIsIgnored() = runTest {
         assertEquals(parseTakeout(takeout).subs.map { it.creatorId }, parseTakeout("\uFEFF" + takeout).subs.map { it.creatorId })
         assertEquals(parseFreeTube(freeTube).subs.map { it.creatorId }, parseFreeTube("\uFEFF" + freeTube).subs.map { it.creatorId })
@@ -60,21 +79,15 @@ class ImportsTest {
 
     @Test
     fun newPipeZipWithoutGroups() = runTest {
-        val db = File.createTempFile("fixture", ".db")
+        val db = tempFile("fixture", ".db")
         val bytes = try {
-            val c = BundledSQLiteDriver().open(db.path)
+            val c = BundledSQLiteDriver().open(db.toString())
             c.execSQL("CREATE TABLE subscriptions(uid INTEGER PRIMARY KEY, service_id INTEGER, url TEXT, name TEXT, avatar_url TEXT)")
             c.execSQL("INSERT INTO subscriptions VALUES (1,0,'https://www.youtube.com/channel/UC1','One','a'),(2,0,'https://www.youtube.com/channel/UC2','Two',NULL)")
             c.close()
-            ByteArrayOutputStream().also { o ->
-                ZipOutputStream(o).use { z ->
-                    z.putNextEntry(ZipEntry("newpipe.db"))
-                    z.write(db.readBytes())
-                    z.closeEntry()
-                }
-            }.toByteArray()
+            testZipBytes(listOf("newpipe.db" to db.readBytes()))
         } finally {
-            db.delete()
+            db.deleteQuietly()
         }
         val p = parseNewPipeZip(bytes)
         assertEquals(listOf("UC1", "UC2"), p.subs.map { it.creatorId })
@@ -93,9 +106,9 @@ class ImportsTest {
 
     @Test
     fun newPipeZip() = runTest {
-        val db = File.createTempFile("fixture", ".db")
+        val db = tempFile("fixture", ".db")
         val bytes = try {
-            val c = BundledSQLiteDriver().open(db.path)
+            val c = BundledSQLiteDriver().open(db.toString())
             c.execSQL("CREATE TABLE subscriptions(uid INTEGER PRIMARY KEY, service_id INTEGER, url TEXT, name TEXT, avatar_url TEXT)")
             c.execSQL("CREATE TABLE feed_group(uid INTEGER PRIMARY KEY, name TEXT, icon_id INTEGER, sort_order INTEGER)")
             c.execSQL("CREATE TABLE feed_group_subscription_join(group_id INTEGER, subscription_id INTEGER)")
@@ -103,15 +116,9 @@ class ImportsTest {
             c.execSQL("INSERT INTO feed_group VALUES (10,'B',0,2),(11,'A',0,1)")
             c.execSQL("INSERT INTO feed_group_subscription_join VALUES (10,1),(10,2),(11,2),(11,3)")
             c.close()
-            ByteArrayOutputStream().also { o ->
-                ZipOutputStream(o).use { z ->
-                    z.putNextEntry(ZipEntry("newpipe.db"))
-                    z.write(db.readBytes())
-                    z.closeEntry()
-                }
-            }.toByteArray()
+            testZipBytes(listOf("newpipe.db" to db.readBytes()))
         } finally {
-            db.delete()
+            db.deleteQuietly()
         }
         val p = parseNewPipeZip(bytes)
         assertEquals(listOf("A", "B"), p.groups.map { it.first })
@@ -121,12 +128,7 @@ class ImportsTest {
         assertEquals(ImportResult(0, 2, 2, 1), lib.backup.importNewPipe(bytes))
         assertFailsWith<IllegalArgumentException> {
             parseNewPipeZip(
-                ByteArrayOutputStream().also {
-                    ZipOutputStream(it).use { z ->
-                        z.putNextEntry(ZipEntry("x"))
-                        z.closeEntry()
-                    }
-                }.toByteArray(),
+                testZipBytes(listOf("x" to ByteArray(0))),
             )
         }
     }
@@ -151,12 +153,7 @@ class ImportsTest {
         val opml = """<opml version="2.0"><body><outline type="rss" text="A" xmlUrl="https://a.com/rss"/></body></opml>"""
         assertEquals(1, imported(testGraph().backup.importFile("a.opml", opml.encodeToByteArray())).added)
         assertEquals(1, imported(testGraph().backup.importFile("a.xml", opml.encodeToByteArray())).added)
-        val emptyZip = ByteArrayOutputStream().also {
-            ZipOutputStream(it).use { z ->
-                z.putNextEntry(ZipEntry("x"))
-                z.closeEntry()
-            }
-        }.toByteArray()
+        val emptyZip = testZipBytes(listOf("x" to ByteArray(0)))
         assertFailsWith<IllegalArgumentException> { lib.backup.importFile("np.zip", emptyZip) }
         assertEquals(ImportOutcome.Unknown, lib.backup.importFile("notes.txt", "garbage".encodeToByteArray()))
         assertEquals(ImportOutcome.Unknown, lib.backup.importFile("noext", ByteArray(0)))
@@ -172,13 +169,7 @@ class ImportsTest {
 
     @Test
     fun newPipeZipRefusesAnOversizedDatabase() {
-        val bytes = ByteArrayOutputStream().also { o ->
-            ZipOutputStream(o).use { z ->
-                z.putNextEntry(ZipEntry("newpipe.db"))
-                z.write(ByteArray(2048))
-                z.closeEntry()
-            }
-        }.toByteArray()
+        val bytes = testZipBytes(listOf("newpipe.db" to ByteArray(2048)))
         assertFailsWith<BackupRejected> { parseNewPipeZip(bytes, 1024) }
     }
 }

@@ -5,13 +5,17 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
@@ -25,7 +29,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,7 +73,7 @@ class MediaLinkPageTest {
     private val day = 24L * 60 * 60 * 1000
     private val t0 = 1_700_000_000_000L
 
-    private val calls = CopyOnWriteArrayList<String>()
+    private val calls = copyOnWriteList<String>()
 
     private val yt = Subscription("ch.yt", "UCa", "Alice")
     private val ptKey = MemberKey("ch.pt", SubscriptionKind.CHANNEL, "alice")
@@ -134,6 +137,31 @@ class MediaLinkPageTest {
 
     @Test fun aMissingLinkIsNull() = runBlocking<Unit> {
         assertNull(withTimeout(10_000) { graph().mediaLinkRepository.mediaLinkPage(9_999).first() })
+    }
+
+    @Test fun recentKeepsTheFirstOwnerOfRepeatedItemsAndSeparatesSameIdsFromOtherSources() {
+        val a = Subscription("ch.a", "a", "A", kind = SubscriptionKind.CHANNEL)
+        val b = Subscription("ch.a", "b", "B", kind = SubscriptionKind.CHANNEL)
+        val c = Subscription("ch.b", "x", "X", kind = SubscriptionKind.CHANNEL)
+        fun member(s: Subscription, position: Int) = MemberView(
+            MediaLinkMember(1, s.source, s.kind, s.creatorId, s.name, type = ContentType.VIDEO, position = position),
+            s,
+        )
+        val view = MediaLinkView(MediaLink(1, "L"), listOf(member(a, 0), member(b, 1), member(c, 2)))
+        fun item(s: Subscription, id: String, title: String, at: Long) = FeedItem(s.source, id, s.creatorId, s.name, ContentType.VIDEO, title, "https://e/$id", publishedAtMillis = at)
+        val repeated = item(a, "twice", "Twice", 200)
+        val uploads = listOf(
+            item(a, "same", "Alpha", 100),
+            item(a, "same", "Alpha", 100),
+            item(b, "same", "Beta", 500),
+            item(c, "same", "Gamma", 300),
+            repeated,
+            repeated,
+        )
+        val page = page(view, uploads, emptyMap(), Distractions(), emptyList(), emptyList())
+        assertEquals(listOf("ch.b" to "same", "ch.a" to "twice", "ch.a" to "same"), page.recent.map { it.item.source to it.item.itemId })
+        assertEquals(listOf(c.memberKey, a.memberKey, a.memberKey), page.recent.map { it.member })
+        assertTrue(page.recent.none { it.item.title == "Beta" })
     }
 
     @Test fun recentMergesAFollowedMembersFeedAndAnUnfollowedMembersFirstPageNewestFirst() = runBlocking<Unit> {

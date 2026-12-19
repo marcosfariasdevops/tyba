@@ -43,7 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderFullscreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
@@ -53,13 +53,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.signManifestBundle
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import java.security.KeyPairGenerator
-import java.security.Signature
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,18 +73,13 @@ private const val NO_BOOK_BUNDLE = """globalThis.extension = { async search() { 
 
 private val BOOK_MANIFEST = """{"id":"$SOURCE","name":"Test","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["example.org"],"capabilities":["search"]}"""
 
-// why: the library checks a bundle against its repo's key; the JDK signs the same Ed25519 the app verifies
+// why: the library checks a bundle against its repo's key; the test fixture signs the same Ed25519 the app verifies
 private fun installSource(db: TybaDatabase, bundle: String) {
-    val keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
-    val publicKey = keys.public.encoded.takeLast(32).toByteArray()
-    val signer = Signature.getInstance("Ed25519").apply {
-        initSign(keys.private)
-        update(signedMessage(BOOK_MANIFEST.encodeToByteArray(), bundle.encodeToByteArray()))
-    }
+    val (publicKey, signature) = signManifestBundle(BOOK_MANIFEST.encodeToByteArray(), bundle.encodeToByteArray())
     val repo = "https://repo.test/index.json"
     runBlocking {
         db.extensions().insertRepos(listOf(Repo(repo, Base64.encode(publicKey))))
-        db.extensions().upsertInstalled(InstalledExtension(SOURCE, repo, "Test", "1.0.0", BOOK_MANIFEST, bundle, Base64.encode(signer.sign())))
+        db.extensions().upsertInstalled(InstalledExtension(SOURCE, repo, "Test", "1.0.0", BOOK_MANIFEST, bundle, Base64.encode(signature)))
     }
 }
 
@@ -101,7 +95,8 @@ class BookReaderTest : UiTest() {
     private fun item(hash: String, source: String = LOCAL_SOURCE) = PlayItem(source, hash, ContentType.BOOK, "Row title", "u")
 
     private fun writeBook(graph: TestGraph, hash: String, vararg chapters: Pair<String, String>, drm: EpubDrm = EpubDrm.NONE) {
-        graph.localBooks.file(hash).toFile().writeBytes(testEpub(chapters = chapters.toList(), drm = drm))
+        val bytes = testEpub(chapters = chapters.toList(), drm = drm)
+        systemFileSystem().write(graph.localBooks.file(hash)) { write(bytes) }
     }
 
     /** The reader as the App hosts it, with the pages measured at once and a system back event wired to its Back handler. */

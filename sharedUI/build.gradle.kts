@@ -49,8 +49,6 @@ kotlin {
             implementation(projects.testing)
             // why: MihonImportScreenTest serves a repo index from a MockEngine
             implementation(libs.ktor.client.mock)
-            // why: TybaDatabase extends RoomDatabase, so the tests need the Room API to compile against it
-            implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
             // why: PushedRoutesTest serializes the routes' saved state
             implementation(libs.savedstate)

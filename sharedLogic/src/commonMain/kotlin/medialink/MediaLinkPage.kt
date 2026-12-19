@@ -65,7 +65,15 @@ internal fun page(
 private fun recent(members: List<MemberItems>, order: List<String>, preferredSource: String?): List<RecentItem> {
     val owner = HashMap<ItemKey, MemberKey>()
     val all = ArrayList<FeedItem>()
-    for (m in members) for (i in m.items) if (owner.putIfAbsent(ItemKey(i.source, i.itemId), m.key) == null) all += i
+    for (m in members) {
+        for (i in m.items) {
+            val key = ItemKey(i.source, i.itemId)
+            if (key !in owner) {
+                owner[key] = m.key
+                all += i
+            }
+        }
+    }
     val others = HashMap<ItemKey, MutableList<FeedItem>>()
     val yields = HashSet<ItemKey>()
     for (g in copyGroups(members)) {
