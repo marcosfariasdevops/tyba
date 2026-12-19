@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.parameter.ParametersDefinition
 import org.koin.core.parameter.parametersOf
@@ -12,7 +13,7 @@ val subscriptionsModule: Module = module {
     viewModelOf(::SubscriptionsViewModel)
     viewModelOf(::GroupsViewModel)
     // why: the channel's page takes the route it opens for, a Koin parameter from its destination, beside the SavedStateHandle of its back stack entry
-    viewModelOf(::ChannelViewModel)
+    viewModel { params -> ChannelViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), params.get(), get()) }
     viewModelOf(::FailedSubscriptionsViewModel)
 }
 

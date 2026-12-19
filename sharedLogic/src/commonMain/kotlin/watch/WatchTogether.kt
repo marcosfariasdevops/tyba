@@ -115,6 +115,14 @@ public class WatchTogether internal constructor(
 
     /** Cancels this instance's scope permanently; [end] keeps it reusable for future sessions. */
     public override fun close() {
+        val session = current.value
+        current.value = null
+        control.value = null
+        when (session) {
+            is ActiveWatch.Hosting -> session.host.shutdown()
+            is ActiveWatch.Guesting -> session.guest.shutdown()
+            null -> {}
+        }
         scope.cancel()
     }
 

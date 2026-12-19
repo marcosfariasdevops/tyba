@@ -167,6 +167,24 @@ public class WatchHost internal constructor(
         endSession()
     }
 
+    // why: close() is synchronous; cancel the listener, connections and scope without waiting for goodbyes
+    internal fun shutdown() {
+        val closing = lock.withLock {
+            if (!ending) {
+                ending = true
+                runCatching { server?.close() }
+                server = null
+                boundPort.value = null
+                invites.clear()
+            }
+            connections.toMap()
+        }
+        closing.keys.forEach { runCatching { it.close() } }
+        eventQueue.close()
+        closed.complete(Unit)
+        scope.cancel()
+    }
+
     private suspend fun sendFrame(connection: WatchConnection, frame: JsonObject): Unit = withContext(ioDispatcher) {
         try {
             connection.send(frame)
