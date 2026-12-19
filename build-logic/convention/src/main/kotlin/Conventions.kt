@@ -3,12 +3,12 @@ import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.Lint
 import com.android.build.api.dsl.TestExtension
 import com.android.build.api.variant.KotlinMultiplatformAndroidComponentsExtension
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.attributes.java.TargetJvmEnvironment
-import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.kotlin.dsl.apply
@@ -16,6 +16,7 @@ import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.named
 import org.gradle.kotlin.dsl.withType
+import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
@@ -44,9 +45,16 @@ private fun Project.kotlinToolchain() {
     // whose /tmp is RAM (tmpfs) 4 GB of copies piled up and OOM-killed the CI job (#350),
     // so they go to the task's dir under build/; the tests leave their files behind, so each run first empties what the last one left (#413)
     tasks.withType<Test>().configureEach {
-        val tmp = temporaryDir
-        systemProperty("java.io.tmpdir", tmp.absolutePath)
-        doFirst { tmp.listFiles()?.forEach { it.deleteRecursively() } }
+        val tmp = layout.buildDirectory.dir("tmp/$name")
+        // why: the argument provider reads the build directory lazily, once the task executes
+        jvmArgumentProviders.add(
+            CommandLineArgumentProvider {
+                listOf("-Djava.io.tmpdir=${tmp.get().asFile.absolutePath}")
+            },
+        )
+        doFirst {
+            tmp.get().asFile.apply { mkdirs() }.listFiles()?.forEach { it.deleteRecursively() }
+        }
         // why: the short format names only the exception and the test's first line, which a helper shares between many waits; the message
         // and the stack say which wait timed out, and a flaky failure on a runner is often the only evidence there is (#566)
         testLogging { exceptionFormat = TestExceptionFormat.FULL }
@@ -57,7 +65,7 @@ private fun Project.kotlinToolchain() {
 private fun Lint.strictLint(project: Project) {
     warningsAsErrors = true
     abortOnError = true
-    lintConfig = project.isolated.rootProject.projectDirectory.file("config/lint/lint.xml").asFile
+    lintConfig = project.layout.settingsDirectory.file("config/lint/lint.xml").asFile
 }
 
 // why: runTest and TestScope, the test dispatchers and the Flow test helpers are ExperimentalCoroutinesApi; only a module whose tests use them
@@ -111,12 +119,13 @@ class KmpLibraryPlugin : Plugin<Project> {
             pluginManager.apply("com.android.lint")
             // why: com.android.lint also lints the jvm target, where Room's generated DAOs and the JetBrains AndroidX artifacts read as restricted API; Android Lint is for the Android target (#348)
             tasks.matching { it.name.startsWith("lint") && "Jvm" in it.name }.configureEach { enabled = false }
-            val kotlin = extensions.getByType<KotlinMultiplatformExtension>() as ExtensionAware
-            kotlin.extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
-                namespace = "io.gitlab.marcosfariasdev.tyba." + project.name.lowercase().replace("-", "")
-                compileSdk = catalogVersion("android-compileSdk")
-                minSdk = catalogVersion("android-minSdk")
-                lint { strictLint(project) }
+            extensions.configure<KotlinMultiplatformExtension> {
+                targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
+                    namespace = "io.gitlab.marcosfariasdev.tyba." + project.name.lowercase().replace("-", "")
+                    compileSdk = catalogVersion("android-compileSdk")
+                    minSdk = catalogVersion("android-minSdk")
+                    lint { strictLint(project) }
+                }
             }
         }
     }
@@ -127,8 +136,14 @@ class KmpLibraryPlugin : Plugin<Project> {
  * manifest, resources and assets to the host tests, which Robolectric reads (the Android plugin's `isIncludeAndroidResources`).
  */
 fun KotlinMultiplatformExtension.enableAndroidHostTest(includeAndroidResources: Boolean = false) {
-    (this as ExtensionAware).extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
+    targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
         withHostTest { isIncludeAndroidResources = includeAndroidResources }
+    }
+    // why: the coverage floor uses the JVM run of commonTest; the Android host runs the same suite as a separate verification
+    project.pluginManager.withPlugin("org.jetbrains.kotlinx.kover") {
+        project.extensions.configure<KoverProjectExtension> {
+            currentProject { instrumentation { disabledForTestTasks.add("testAndroidHostTest") } }
+        }
     }
 }
 
@@ -191,7 +206,7 @@ class ComposePlugin : Plugin<Project> {
             // why: only a Kotlin Multiplatform module has Material 3 on its compile classpath (:ui-core, the feature modules, :sharedUI); in an app module the opt-in marker is unresolved, a warning that fails the build
             pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
                 extensions.configure<ComposeCompilerGradlePluginExtension> {
-                    stabilityConfigurationFiles.add(isolated.rootProject.projectDirectory.file("config/compose/stability.conf"))
+                    stabilityConfigurationFiles.add(layout.settingsDirectory.file("config/compose/stability.conf"))
                 }
                 extensions.configure<KotlinMultiplatformExtension> {
                     sourceSets.configureEach {

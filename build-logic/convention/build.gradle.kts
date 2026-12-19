@@ -23,6 +23,8 @@ dependencies {
     detektPlugins(libs.compose.rules.detekt)
 }
 
+val repoRoot = layout.settingsDirectory.dir("..")
+
 spotless {
     lineEndings = LineEnding.UNIX
     kotlin {
@@ -34,7 +36,7 @@ spotless {
 
 detekt {
     buildUponDefaultConfig = true
-    config.setFrom(rootDir.resolve("../config/detekt/detekt.yml"))
+    config.setFrom(repoRoot.file("config/detekt/detekt.yml"))
     source.setFrom(layout.projectDirectory.dir("src"))
 }
 
@@ -50,8 +52,8 @@ tasks.register("detektChecks") {
 tasks.test {
     useJUnitPlatform()
     systemProperty("tyba.gradleHome", gradle.gradleHomeDir!!.absolutePath)
-    systemProperty("tyba.root", rootDir.parentFile.absolutePath)
-    inputs.files(rootDir.resolve("../build.gradle.kts"), rootDir.resolve("../gradle/dependency-floors.txt"))
+    systemProperty("tyba.root", repoRoot.asFile.absolutePath)
+    inputs.files(repoRoot.file("build.gradle.kts"), repoRoot.file("gradle/dependency-floors.txt"))
         .withPropertyName("rootBuildInputs").withPathSensitivity(PathSensitivity.NONE)
 }
 

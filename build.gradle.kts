@@ -29,6 +29,7 @@ plugins {
     alias(libs.plugins.aboutlibraries) apply false
     alias(libs.plugins.kover)
     id("tyba.coverage.ratchet")
+    id("tyba.spotless")
     alias(libs.plugins.spotless) apply false
     alias(libs.plugins.detekt) apply false
 }

@@ -1,4 +1,3 @@
-import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import java.util.Properties
 
 plugins {
@@ -88,11 +87,6 @@ androidHostTestOnJvmVariants(
 )
 // why: the kotest property tests and the other commonTest classes run on JUnit 5 in both test tasks
 androidHostTestOnJUnitPlatform()
-
-extensions.configure<KoverProjectExtension> {
-    // why: the coverage floor uses the JVM run of commonTest; the Android compilation runs the same suite as a separate verification
-    currentProject { instrumentation { disabledForTestTasks.add("testAndroidHostTest") } }
-}
 
 val localProperties = providers.fileContents(layout.settingsDirectory.file("local.properties")).asText.orElse("")
 

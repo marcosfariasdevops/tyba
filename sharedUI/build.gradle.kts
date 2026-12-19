@@ -1,5 +1,3 @@
-import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
-
 plugins {
     id("tyba.kmp.library")
     id("tyba.kover")
@@ -103,11 +101,6 @@ androidHostTestOnJvmVariants(
         libs.quickjs.get().module.toString(),
     ),
 )
-
-extensions.configure<KoverProjectExtension> {
-    // why: the coverage floor uses the JVM run of commonTest; the Android host runs the same suite as a separate verification
-    currentProject { instrumentation { disabledForTestTasks.add("testAndroidHostTest") } }
-}
 
 // why: zoomimage brings coroutines-swing, which makes Swing the Main of every :sharedUI test and breaks the navigation tests' teardown; the desktop App brings its own
 configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-swing") }

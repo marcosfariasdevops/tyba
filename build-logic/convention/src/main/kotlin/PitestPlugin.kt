@@ -8,12 +8,14 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.JavaExec
+import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.register
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
 
 /**
  * Mutation testing with PIT over a Kotlin Multiplatform module's jvm target: `./gradlew :<module>:pitest [-Ppitest.packages=history.*,sync.*]
@@ -25,21 +27,23 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 class PitestPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
-            val pitest = configurations.create("pitest") { isCanBeConsumed = false }
+            val pitestDependencies = configurations.dependencyScope("pitestDependencies")
+            val pitest = configurations.resolvable("pitest") { extendsFrom(pitestDependencies) }
             val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
             for (alias in listOf("pitest-command-line", "pitest-junit5", "junit-jupiter-engine", "junit-platform-launcher")) {
-                dependencies.add(pitest.name, libs.findLibrary(alias).get())
+                dependencies.add(pitestDependencies.name, libs.findLibrary(alias).get())
             }
             val basePackage = "io.gitlab.marcosfariasdev.tyba." + name.lowercase().replace("-", "")
             pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
                 val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
+                val jvm = kotlin.targets.withType(KotlinJvmTarget::class.java).single()
+                val main = jvm.compilations.getByName("main")
+                val test = jvm.compilations.getByName("test")
+                val sources = files(listOf("commonMain", "jvmSharedMain", "jvmMain").mapNotNull { kotlin.sourceSets.findByName(it)?.kotlin?.srcDirs })
                 tasks.register<JavaExec>("pitest") {
                     group = "verification"
                     description = "Mutates :${project.name}'s jvm classes and reports the mutants its jvmTest tests do not kill."
-                    val jvm = kotlin.jvm()
-                    val main = jvm.compilations.getByName("main")
-                    val test = jvm.compilations.getByName("test")
-                    classpath = pitest
+                    classpath = files(pitest)
                     mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
                     dependsOn(test.compileTaskProvider)
                     jvmArgs("-Xmx768m")
@@ -50,7 +54,7 @@ class PitestPlugin : Plugin<Project> {
                         PitestArguments(
                             classpath = files(test.output.allOutputs, main.output.allOutputs, test.runtimeDependencyFiles, pitest),
                             mutable = main.output.classesDirs,
-                            sources = files(listOf("commonMain", "jvmSharedMain", "jvmMain").mapNotNull { kotlin.sourceSets.findByName(it)?.kotlin?.srcDirs }),
+                            sources = sources,
                             packages = providers.gradleProperty("pitest.packages").orElse("*").map { p -> p.split(",").map { "$basePackage.$it" } },
                             tests = providers.gradleProperty("pitest.targetTests").orElse("$basePackage.*"),
                             threshold = providers.gradleProperty("pitest.threshold").orElse("0").map { it.toInt() },
@@ -72,7 +76,7 @@ class PitestArguments(
     @get:Input val packages: Provider<List<String>>,
     @get:Input val tests: Provider<String>,
     @get:Input val threshold: Provider<Int>,
-    @get:Internal val reportDir: Provider<Directory>,
+    @get:OutputDirectory val reportDir: Provider<Directory>,
     @get:Internal val tmpDir: Provider<Directory>,
 ) : CommandLineArgumentProvider {
     override fun asArguments() = listOf(
