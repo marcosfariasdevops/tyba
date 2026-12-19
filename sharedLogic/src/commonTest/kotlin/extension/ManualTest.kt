@@ -5,7 +5,9 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.storeWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.testZipBytes
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
@@ -19,11 +21,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
-import java.io.ByteArrayOutputStream
-import java.util.Locale
-import java.util.zip.GZIPOutputStream
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
+import okio.Buffer
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,22 +43,15 @@ class ManualTest {
 
     private val manifestBytes = lenientJson.encodeToString(manifest()).encodeToByteArray()
 
-    private fun zip(vararg files: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
-        ZipOutputStream(out).use { z ->
-            files.forEach { (n, c) ->
-                z.putNextEntry(ZipEntry(n))
-                z.write(c.encodeToByteArray())
-                z.closeEntry()
-            }
-        }
-    }.toByteArray()
+    private fun zip(vararg files: Pair<String, String>): ByteArray = testZipBytes(files.map { it.first to it.second.encodeToByteArray() })
 
-    private fun tar(vararg files: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
+    private fun tar(vararg files: Pair<String, String>): ByteArray {
+        val out = Buffer()
         files.forEach { (n, c) ->
             val body = c.encodeToByteArray()
             val h = ByteArray(512)
             n.encodeToByteArray().copyInto(h)
-            "%011o\u0000".format(Locale.ROOT, body.size).encodeToByteArray().copyInto(h, 124)
+            (body.size.toString(8).padStart(11, '0') + "\u0000").encodeToByteArray().copyInto(h, 124)
             h[156] = '0'.code.toByte()
             "ustar\u0000".encodeToByteArray().copyInto(h, 257)
             out.write(h)
@@ -68,9 +59,10 @@ class ManualTest {
             out.write(ByteArray((512 - body.size % 512) % 512))
         }
         out.write(ByteArray(1024))
-    }.toByteArray()
+        return out.readByteArray()
+    }
 
-    private fun gzip(b: ByteArray) = ByteArrayOutputStream().also { GZIPOutputStream(it).use { g -> g.write(b) } }.toByteArray()
+    private fun gzip(b: ByteArray) = gzipBytes(b)
 
     private val m = manifestBytes.decodeToString()
 

@@ -143,6 +143,6 @@ public fun trackingStats(rows: List<TrackedWork>, type: ContentType? = null): Tr
         meanScore = if (scored.isEmpty()) null else scored.average(),
         scores = scored.groupingBy { ((it + 9) / 10 * 10).coerceIn(10, 100) }.eachCount(),
         completedByYear = r.mapNotNull { w -> w.finishedOn?.takeIf { w.status == TrackStatus.COMPLETED }?.let { runCatching { LocalDate.parse(it).year }.getOrNull() } }
-            .groupingBy { it }.eachCount().toSortedMap(),
+            .groupingBy { it }.eachCount().toList().sortedBy { it.first }.toMap(),
     )
 }

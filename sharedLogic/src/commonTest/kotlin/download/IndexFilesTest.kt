@@ -1,20 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import okio.Path.Companion.toOkioPath
-import java.io.File
-import java.nio.file.Files
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
+import okio.Path
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class IndexFilesTest {
     private fun folder(index: String, text: String?): okio.Path {
-        val dir = Files.createTempDirectory("index").toFile().also { it.deleteOnExit() }
-        if (text != null) File(dir, index).writeText(text)
+        val dir = tempDirectory("index")
+        if (text != null) testFile(dir, index).writeText(text)
         return dir.toOkioPath()
     }
 
-    private fun folderWithADirectoryAsIndex(index: String): okio.Path = folder(index, null).also { File(it.toFile(), index).mkdirs() }
+    private fun folderWithADirectoryAsIndex(index: String): okio.Path = folder(index, null).also { (it / index).mkdirs() }
 
     @Test fun aChapterIndexThatCannotBeReadOrDecodedIsAbsent() {
         assertNotNull(readChapterIndex(folder(CHAPTER_INDEX, """{"pages":[]}""")))

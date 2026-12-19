@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import okio.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,7 +18,7 @@ class ThumbnailLoadTest {
         assertEquals(LoadFailure.PERMANENT, classify(null, true))
         assertEquals(LoadFailure.TRANSIENT, classify(null as Throwable?))
         assertEquals(LoadFailure.PERMANENT, classify(IllegalStateException("empty")))
-        assertEquals(LoadFailure.TRANSIENT, classify(java.io.IOException("offline")))
+        assertEquals(LoadFailure.TRANSIENT, classify(IOException("offline")))
     }
 
     @Test fun permanentFailureMovesToNextCandidateAndResetsRetries() {

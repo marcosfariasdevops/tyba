@@ -132,7 +132,7 @@ public class Keymap private constructor(public val overrides: Map<Shortcut, List
         val claimed = overrides.values.flatten().toSet()
         effective = Shortcut.entries.associateWith { s -> overrides[s] ?: s.defaults.filter { it !in claimed } }
         val byKey = LinkedHashMap<KeyCombo, Shortcut>()
-        for ((s, keys) in effective) for (k in keys) byKey.putIfAbsent(k, s)
+        for ((s, keys) in effective) for (k in keys) byKey.getOrPut(k) { s }
         holders = byKey
     }
 

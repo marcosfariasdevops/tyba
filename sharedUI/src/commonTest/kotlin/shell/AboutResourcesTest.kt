@@ -1,9 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.shell
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import kotlinx.coroutines.test.runTest
-import java.io.File
+import okio.Path.Companion.toPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,6 +26,6 @@ class AboutResourcesTest : UiTest() {
 
     @Test
     fun noAboutFileIsGeneratedIntoTheSourceTree() {
-        assertFalse(File("src/commonMain/composeResources/files/about").exists(), "remove the generated files from src/commonMain/composeResources/files/about")
+        assertFalse(systemFileSystem().exists("src/commonMain/composeResources/files/about".toPath()), "remove the generated files from src/commonMain/composeResources/files/about")
     }
 }

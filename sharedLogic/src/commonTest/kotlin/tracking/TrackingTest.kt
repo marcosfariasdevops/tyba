@@ -193,6 +193,22 @@ class TrackingTest {
         assertEquals(mapOf(2025 to 1, 2026 to 1), st.completedByYear)
     }
 
+    @Test fun completedYearsAreSortedNumericAndSkipIncompleteOrInvalidWorks() {
+        fun w(id: String, s: TrackStatus, done: String?) = TrackedWork("x", id, ContentType.VIDEO, id, addedAtMillis = 0, updatedAtMillis = 0, status = s, finishedOn = done)
+        val st = trackingStats(
+            listOf(
+                w("new", TrackStatus.COMPLETED, "2026-02-01"),
+                w("bad", TrackStatus.COMPLETED, "not-a-date"),
+                w("repeat", TrackStatus.COMPLETED, "2025-06-01"),
+                w("incomplete", TrackStatus.COMPLETED, null),
+                w("current", TrackStatus.CURRENT, "2024-01-01"),
+                w("older", TrackStatus.COMPLETED, "2025-12-31"),
+            ),
+        )
+        assertEquals(listOf(2025, 2026), st.completedByYear.keys.toList())
+        assertEquals(mapOf(2025 to 2, 2026 to 1), st.completedByYear)
+    }
+
     @Test fun backupCarriesTrackedWorks() = runBlocking {
         val l = lib()
         l.tracking.save(l.tracking.newWork("x", series).copy(status = TrackStatus.PAUSED, score = 70, notes = "n", startedOn = "2026-01-01"))

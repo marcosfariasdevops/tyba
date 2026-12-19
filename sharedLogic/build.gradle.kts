@@ -30,7 +30,8 @@ kotlin {
             // why: gzip and a byte cap wrap the backup JSON as Okio sinks and sources, with no java.io stream in commonMain
             implementation(libs.serialization.json.okio)
             implementation(libs.serialization.protobuf)
-            implementation(libs.room.runtime)
+            // why: TybaDatabase is a public RoomDatabase; consumers that name it need the superclass on their compile classpath
+            api(libs.room.runtime)
             implementation(libs.sqlite.bundled)
             api(libs.okio)
             // why: #725, the Koin modules of this library are its public API, so the apps and sharedUI compile against koin-core

@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ChapterVisit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
@@ -38,8 +39,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
-import java.io.File
-import java.nio.file.Files
+import okio.Path
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -111,7 +111,7 @@ private class SeriesEnv(
         scope = scope,
         clock = { 1_000_000L },
     )
-    val dir: File = Files.createTempDirectory("series").toFile().also { it.deleteOnExit() }
+    val dir: Path = tempDirectory("series")
     val http = HttpClient(MockEngine { respond("", HttpStatusCode.OK) })
     val m: DownloadManager
 
@@ -123,7 +123,7 @@ private class SeriesEnv(
                 InstalledExtension(SRC, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
         }
-        m = downloadManager(lib, FakeDownloadHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) }, seriesRepository = series(lib.seriesRepository))
+        m = downloadManager(lib, fakeHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) }, seriesRepository = series(lib.seriesRepository))
     }
 
     val dao get() = lib.db.downloads()

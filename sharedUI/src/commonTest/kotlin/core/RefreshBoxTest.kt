@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,7 +21,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
-import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
@@ -75,10 +78,10 @@ class RefreshBoxTest : UiTest() {
 
     @Test fun pullingDownOnARoundScreenStartsARefreshRound() = runComposeUiTest {
         // why: `updates` is a conflating StateFlow, so a short running=true can be missed; a round reads the clock, and a counter cannot be conflated
-        val clockReads = AtomicInteger()
+        val clockReads = AtomicInt(0)
         val graph: TestGraph = testFixture(testDatabase()) { d, _ ->
             coreTestGraph(db = d, clock = {
-                clockReads.incrementAndGet()
+                clockReads.incrementAndFetch()
                 System.currentTimeMillis()
             })
         }.graph
@@ -90,9 +93,9 @@ class RefreshBoxTest : UiTest() {
             }
         }
         waitForIdle()
-        val before = clockReads.get()
+        val before = clockReads.load()
         onNodeWithTag("list").performTouchInput { swipeDown() }
-        waitUntil(timeoutMillis = 10_000) { clockReads.get() > before }
+        waitUntil(timeoutMillis = 10_000) { clockReads.load() > before }
         waitUntil(timeoutMillis = 10_000) { !graph.feed.updates.value.running }
     }
 }

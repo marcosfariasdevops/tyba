@@ -1,9 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.children
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,7 +23,7 @@ class LocalBookFormatsTest {
         val md = lib.localBooks.importBook(stream("# Md Book\n\nText."))
         val txt = lib.localBooks.importBook(stream("Txt Book\n\nText."))
         assertEquals(listOf("Fb Book", "Md Book", "Txt Book"), listOf(fb.title, md.title, txt.title))
-        assertEquals(setOf(fb.hash + ".fb2", md.hash + ".md", txt.hash + ".txt"), lib.booksDir.toFile().list()!!.toSet())
+        assertEquals(setOf(fb.hash + ".fb2", md.hash + ".md", txt.hash + ".txt"), lib.booksDir.children().map { it.name }.toSet())
         for (b in listOf(fb, md, txt)) {
             assertTrue(lib.localBooks.hasCopy(b.hash))
             assertEquals(b.title, lib.localBooks.open(LOCAL_SOURCE, b.hash).use { it.document.title })
@@ -32,7 +34,7 @@ class LocalBookFormatsTest {
     @Test fun theFileNameDecidesMarkdownOverText() = runBlocking {
         val lib = testGraph()
         val r = lib.localBooks.importBook(stream("Plain words."), fileName = "notes.md")
-        assertTrue(lib.booksDir.toFile().list()!!.single().endsWith(".md"))
+        assertTrue(lib.booksDir.children().single().name.endsWith(".md"))
         assertEquals("Plain words.", r.title)
     }
 
@@ -40,7 +42,7 @@ class LocalBookFormatsTest {
         val lib = testGraph()
         lib.localBooks.importBook(stream("Same."))
         assertTrue(lib.localBooks.importBook(stream("Same.")).alreadyThere)
-        assertEquals(1, lib.booksDir.toFile().list()!!.size)
+        assertEquals(1, lib.booksDir.children().size)
     }
 
     @Test fun legacyEightBitTextStillReads() = runBlocking {
@@ -60,7 +62,7 @@ class LocalBookFormatsTest {
         val lib = testGraph()
         assertFailsWith<BookRejected> { lib.localBooks.importBook(stream("<FictionBook><description/></FictionBook>")) }
         assertFailsWith<BookRejected> { lib.localBooks.importBook(Buffer().write("%PDF".encodeToByteArray() + byteArrayOf(0, 0))) }
-        assertEquals(0, lib.booksDir.toFile().list()!!.size)
+        assertEquals(0, lib.booksDir.children().size)
         assertTrue(lib.db.tracked().list().isEmpty())
     }
 
@@ -71,11 +73,11 @@ class LocalBookFormatsTest {
         val orphanText = lib.localBooks.importBook(stream("Orphan text")).hash
         lib.db.tracked().delete(LOCAL_SOURCE, orphan)
         lib.db.tracked().delete(LOCAL_SOURCE, orphanText)
-        val unrelated = File(lib.booksDir.toFile(), "notes.txt").apply { writeText("x") }
+        val unrelated = (lib.booksDir / "notes.txt").also { it.writeText("x") }
         lib.localBooks.prune()
         assertTrue(lib.localBooks.hasCopy(kept))
         assertFalse(lib.localBooks.hasCopy(orphan))
         assertFalse(lib.localBooks.hasCopy(orphanText))
-        assertTrue(unrelated.isFile)
+        assertTrue(unrelated.isFile())
     }
 }

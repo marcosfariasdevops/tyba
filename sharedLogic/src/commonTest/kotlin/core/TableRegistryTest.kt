@@ -5,13 +5,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.IdPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncRole
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TABLES_AT_20
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.children
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isDirectory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.testPath
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.File
+import okio.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -26,15 +30,15 @@ private class SchemaTable(val columns: Map<String, String>, val pk: List<String>
 /** Holds [Tables] against the newest Room schema, so a new table or column cannot leave the device by accident or never sync by omission. */
 class TableRegistryTest {
     /** The jvm test task runs in core/. */
-    private val dir: File by lazy {
-        File("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase").also {
-            if (!it.isDirectory) fail("schema folder not found at ${it.absolutePath} (working directory ${System.getProperty("user.dir")}, expected core/)")
+    private val dir: Path by lazy {
+        testPath("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase").also {
+            if (!it.isDirectory()) fail("schema folder not found at " + it + " (expected core/)")
         }
     }
 
-    private val schema: Map<String, SchemaTable> by lazy { schemaOf(dir.listFiles()!!.maxBy { it.nameWithoutExtension.toInt() }) }
+    private val schema: Map<String, SchemaTable> by lazy { schemaOf(dir.children().maxBy { it.name.removeSuffix(".json").toInt() }) }
 
-    private fun schemaOf(file: File): Map<String, SchemaTable> {
+    private fun schemaOf(file: Path): Map<String, SchemaTable> {
         val entities = Json.parseToJsonElement(file.readText()).jsonObject["database"]!!.jsonObject["entities"]!!.jsonArray
         fun JsonObject.strings(key: String) = this[key]!!.jsonArray.map { it.jsonPrimitive.content }
         return entities.associate { e ->
@@ -119,7 +123,7 @@ class TableRegistryTest {
     }
 
     @Test fun migration20TouchesOnlyWhatDatabase20Has() {
-        val at20 = schemaOf(File(dir, "20.json"))
+        val at20 = schemaOf(dir / "20.json")
         assertEquals(at20.keys, TABLES_AT_20, "TABLES_AT_20 must list exactly the tables of schema 20")
         for (r in Tables.renumbered.filter { it.table in TABLES_AT_20 }) {
             val cols = at20.getValue(r.table).columns.keys
