@@ -391,14 +391,22 @@ public fun webViewInterceptHookScript(
             const origSend = XHR.prototype.send;
             if (typeof origOpen === "function") {
               XHR.prototype.open = function(method, url) {
-                const result = origOpen.apply(this, arguments);
+                if (!states) return origOpen.apply(this, arguments);
+                const previous = states.get(this);
+                const state = { method: method, url: url, headers: {}, detach: null };
+                // OPENED can synchronously call page handlers that set headers, send or reopen.
+                states.set(this, state);
+                let result;
                 try {
-                  const state = states ? states.get(this) : null;
-                  if (state && typeof state.detach === "function") {
-                    try { state.detach(); } catch (_) {}
+                  result = origOpen.apply(this, arguments);
+                } catch (error) {
+                  if (states.get(this) === state) {
+                    if (previous) states.set(this, previous);
+                    else states.delete(this);
                   }
-                  if (states) states.set(this, { method: method, url: url, headers: {}, detach: null });
-                } catch (_) {}
+                  throw error;
+                }
+                if (previous && previous.detach) previous.detach();
                 return result;
               };
             }
@@ -442,7 +450,8 @@ public fun webViewInterceptHookScript(
                       } catch (_) {}
                     };
                     const finish = () => {
-                      if (!active) return;
+                      if (!active || states.get(xhr) !== state) return;
+                      if (xhr.readyState !== undefined && xhr.readyState !== 4) return;
                       detach();
                       let status = null;
                       let reserved = 0;
