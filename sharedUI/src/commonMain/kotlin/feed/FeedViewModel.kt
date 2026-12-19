@@ -273,7 +273,7 @@ internal class FeedViewModel(
         FeedKinds(kinds, kind, resolved, offeredFrequencies(effective, subs), offeredSources(effective, subs, types))
     }.stateIn(
         viewModelScope,
-        SharingStarted.Eagerly,
+        SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
         startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, picked.value).let { kind ->
             FeedKinds(emptyList(), kind, FeedKind.DYNAMIC, offeredFrequencies(kind.shown(FeedKind.DYNAMIC), emptyList()), emptyList(), placeholder = true)
         },
@@ -304,7 +304,7 @@ internal class FeedViewModel(
                 groups.onStart { emit(null) }
             }
         }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
 
     private val highlighted = combine(read, highlightPick) { groups, pick -> Highlighted(groups.orEmpty(), pick?.takeIf { k -> groups?.any { it.kind == k } == true }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), Highlighted())

@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -38,7 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeysUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -94,21 +92,14 @@ internal class BrowseViewModel(
     /** What a page's frame does besides searching: the menu, Subscribe and the search results' switches. */
     val frame = BrowseFrameEvents(menu, ::subscribe, { setDensity(LayoutScreen.SEARCH, it) }, ::setHideSubscribed, ::turnSfwOff)
 
-    /** The scope the searches, the catalog and the pin edits run on, so a pin made as a page closes still lands. */
-    val scope: CoroutineScope get() = viewModelScope
-
     /** The search field every Browse page shares: its query, scope, results and suggestions. */
     val field = SearchField(browse, handle, viewModelScope)
-    val homeGrid = LazyGridState()
-
-    /** The type the home grid was last scrolled for, so coming back to it keeps its scroll and picking another type starts at the top. */
-    var homeType: ContentType? = null
 
     /** The search of a "See all N" page: one source's full results, apart from the grouped results. */
     val resultsSearch = browse.searchSession(viewModelScope)
 
     /** The "See all" page [resultsSearch] holds the results of. */
-    var resultsFor: BrowseResultsRoute? = null
+    private var resultsFor: BrowseResultsRoute? = null
     val catalog = browse.catalog(viewModelScope)
 
     private val type = prefs.prefState(BrowseTypePref)
@@ -176,6 +167,28 @@ internal class BrowseViewModel(
 
     /** The empty state's way out when SFW mode hid everything. */
     fun turnSfwOff() = setSfw(false)
+
+    /** Shows the "See all" results page for [route]: the same page again keeps its results, another source or query starts over. */
+    fun showResults(route: BrowseResultsRoute) {
+        if (resultsFor != route) {
+            resultsFor = route
+            resultsSearch.clear()
+            resultsSearch.setScope(listOf(route.source))
+            resultsSearch.submit(route.query)
+        } else {
+            resultsSearch.setScope(listOf(route.source))
+        }
+    }
+
+    /** Pins or unpins [pin] on the catalog, on the session scope so a pin made as a page closes still lands. */
+    fun togglePin(pin: ShelfPin) {
+        viewModelScope.launch { catalog.togglePin(pin) }
+    }
+
+    /** Moves [pin] by [by] places on the catalog, on the session scope so a move made as a page closes still lands. */
+    fun movePin(pin: ShelfPin, by: Int) {
+        viewModelScope.launch { catalog.movePin(pin, by) }
+    }
 
     /** Subscribes to [creator] of [source], into the [ticked] groups and the [pending] new ones. */
     suspend fun subscribe(source: String, creator: CreatorRef, ticked: Set<Long>, pending: List<String>) {

@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
+import org.koin.compose.KoinContext
 
 private var player: PlayerUi? = null
 
@@ -131,7 +132,11 @@ class MainActivity : FragmentActivity() {
         } else {
             null
         }
-        setContent { App(lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, watchLink = watchLink, backgroundReach = reach, watchEnd = watchEnd) }
+        setContent {
+            KoinContext {
+                App(lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, watchLink = watchLink, backgroundReach = reach, watchEnd = watchEnd)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

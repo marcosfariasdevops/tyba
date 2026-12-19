@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs
 
 import org.koin.core.module.Module
-import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
 /**
@@ -10,7 +10,7 @@ import org.koin.dsl.module
  */
 val itemDialogsModule: Module = module {
     factory { httpThumbnailFetcher(get()) }
-    viewModel { params -> ThumbnailVariantsViewModel(params.get(), get(), get(), get()) }
-    viewModel { params -> ChannelListViewModel(params.get(), get(), get(), get(), get()) }
-    viewModel { params -> SaveToPlaylistViewModel(get(), get(), params.get()) }
+    viewModelOf(::ThumbnailVariantsViewModel)
+    viewModelOf(::ChannelListViewModel)
+    viewModelOf(::SaveToPlaylistViewModel)
 }

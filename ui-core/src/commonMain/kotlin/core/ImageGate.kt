@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import coil3.Extras
 import coil3.ImageLoader
@@ -19,9 +20,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
 import okio.Path
 import okio.Path.Companion.toPath
 
@@ -53,10 +53,14 @@ class OnlyAllowedImages(private val roots: () -> List<Path>) : Interceptor {
 @OptIn(DelicateCoilApi::class)
 @Composable
 fun DataSaverImageLoader(network: NetworkPolicy, cacheDir: Path, scope: CoroutineScope, downloads: DownloadManager, appNetwork: AppNetwork) {
-    val blocked = remember(network, scope) { network.networkImagesBlocked().stateIn(scope, SharingStarted.Eagerly, false) }
+    val blocked = remember(network) { MutableStateFlow(false) }
+    // why: the collection belongs to this composition, so leaving it cancels the flow instead of leaving an eager stateIn running on the app scope
+    LaunchedEffect(network, blocked) {
+        network.networkImagesBlocked().collect { blocked.value = it }
+    }
     // why: setSingletonImageLoaderFactory throws once any earlier AsyncImage created the default singleton (process-wide, so in the test JVM); setUnsafe replaces it, and in the app this is the first call anyway; remember and not an effect, so it is set before the first AsyncImage composes
     @Suppress("RememberReturnType")
-    remember(network, cacheDir, scope, downloads, appNetwork) {
+    remember(network, cacheDir, scope, downloads, appNetwork, blocked) {
         SingletonImageLoader.setUnsafe { context ->
             ImageLoader.Builder(context)
                 .components {
