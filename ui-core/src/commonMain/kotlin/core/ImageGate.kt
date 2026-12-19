@@ -55,25 +55,34 @@ fun ImageRequest.Builder.extensionSource(source: String?, url: String): ImageReq
 /** The Coil model for [url] from [source]: an [ImageRequest] carrying [ExtensionImageId] for extension web images, else the plain URL. */
 fun sourceImageModel(context: PlatformContext, url: String, source: String?): Any = imageExtensionId(source, url)?.let { id -> ImageRequest.Builder(context).data(url).apply { extras[ExtensionImageId] = id }.build() } ?: url
 
+private const val EXTENSION_CACHE_OWNER = "extensionId"
+
+private fun extensionCacheKey(extensionId: String, key: String): String = "extension:${extensionId.length}:$extensionId:$key"
+
 /** Applies the owning extension's allowlisted WebView session headers to a tagged image request; explicit headers win case-insensitively. */
 class ExtensionSessionHeaders(
     private val lookup: suspend (extensionId: String, url: String, existingHeaders: Collection<String>) -> Map<String, String>,
 ) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
-        val extensionId = chain.request.getExtra(ExtensionImageId) ?: return chain.proceed()
-        val url = chain.request.data as? String ?: return chain.proceed()
+        val request = chain.request
+        val extensionId = request.getExtra(ExtensionImageId) ?: return chain.proceed()
+        val url = request.data as? String ?: return chain.proceed()
         if (!isRemoteImageUrl(url)) return chain.proceed()
-        val current = chain.request.httpHeaders
+        val current = request.httpHeaders
         val present = current.asMap().keys
         val added = lookup(extensionId, url, present).filterKeys { name -> present.none { it.equals(name, ignoreCase = true) } }
-        if (added.isEmpty()) return chain.proceed()
-        val builder = current.newBuilder()
-        added.forEach { (name, value) -> builder.set(name, value) }
-        val request = chain.request.newBuilder().apply {
-            httpHeaders(builder.build())
-            extras[ExtensionSessionKeys] = (chain.request.getExtra(ExtensionSessionKeys) + added.keys).distinct()
+        val owned = request.newBuilder().apply {
+            diskCacheKey(extensionCacheKey(extensionId, request.diskCacheKey ?: url))
+            request.memoryCacheKey?.let { memoryCacheKey(extensionCacheKey(extensionId, it)) }
+            memoryCacheKeyExtra(EXTENSION_CACHE_OWNER, extensionId)
+            if (added.isNotEmpty()) {
+                val builder = current.newBuilder()
+                added.forEach { (name, value) -> builder.set(name, value) }
+                httpHeaders(builder.build())
+                extras[ExtensionSessionKeys] = (request.getExtra(ExtensionSessionKeys) + added.keys).distinct()
+            }
         }.build()
-        return chain.withRequest(request).proceed()
+        return chain.withRequest(owned).proceed()
     }
 }
 
