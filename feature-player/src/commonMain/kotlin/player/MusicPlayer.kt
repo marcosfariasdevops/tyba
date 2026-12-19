@@ -226,7 +226,7 @@ private fun TrackTitle(n: NowPlaying, large: Boolean) {
 @Composable
 private fun Progress(es: EngineState, n: NowPlaying, controller: PlayerController, timesBeside: Boolean) {
     val dim = LocalContentColor.current.copy(alpha = 0.7f)
-    val bar: @Composable (Modifier) -> Unit = { m -> SeekBar(es.positionMillis, es.durationMillis, es.bufferedMillis, emptyList(), n.segments, controller::seekTo, m, compact = true) }
+    val bar: @Composable (Modifier) -> Unit = { m -> SeekBar(es.positionMillis, es.durationMillis, es.bufferedMillis, emptyList(), n.segments, controller::seekTo, m, compact = true, source = n.item.source) }
     if (timesBeside) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(formatTime(es.positionMillis), style = MaterialTheme.typography.labelMedium, color = dim)

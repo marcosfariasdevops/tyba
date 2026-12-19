@@ -66,7 +66,7 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
     val loading = stringResource(CoreRes.string.a11y_sr_loading)
     Surface(modifier.semantics { isTraversalGroup = true }, tonalElevation = 3.dp) {
         Column {
-            if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), onSeek = {}, compact = true)
+            if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), onSeek = {}, compact = true, source = np.item.source)
             Row(Modifier.fillMaxWidth().height(64.dp).clickable(onClickLabel = stringResource(CoreRes.string.shell_open_player), role = Role.Button) { player.expanded = true }, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(112.dp).aspectRatio(16f / 9f)) {
                     // The desktop renderer needs a composed surface to keep drawing video.

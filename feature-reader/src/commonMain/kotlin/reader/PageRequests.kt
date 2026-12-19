@@ -20,6 +20,7 @@ import coil3.transform.Transformation
 import com.github.panpf.zoomimage.compose.coil.CoilComposeSubsamplingImageGenerator
 import com.github.panpf.zoomimage.subsampling.SubsamplingImageGenerateResult
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.explicitRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StillFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.UnsupportedImageFormat
@@ -32,7 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.extensionSource
 fun pageRequest(context: PlatformContext, page: PageImage, headers: Map<String, String>, attempt: Int = 0, source: String? = null): ImageRequest = ImageRequest.Builder(context)
     .data(page.url)
     .extensionSource(source, page.url)
-    .httpHeaders(NetworkHeaders.Builder().apply { headers.forEach { (k, v) -> set(k, v) } }.build())
+    .httpHeaders(NetworkHeaders.Builder().apply { explicitRequestHeaders(headers).forEach { (k, v) -> set(k, v) } }.build())
     .apply { extras[ContentImage] = true }
     .memoryCacheKeyExtra("attempt", attempt.toString())
     .build()

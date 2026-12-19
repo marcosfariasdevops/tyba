@@ -8,12 +8,13 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
+import coil3.annotation.ExperimentalCoilApi
 import coil3.disk.DiskCache
 import coil3.getExtra
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
+import coil3.network.NetworkFetcher
 import coil3.network.httpHeaders
-import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
@@ -34,6 +35,9 @@ val ContentImage: Extras.Key<Boolean> = Extras.Key(default = false)
 
 /** Coil extra naming the extension that owns an image URL; only that extension's allowlisted WebView session headers are attached. */
 val ExtensionImageId: Extras.Key<String?> = Extras.Key(default = null)
+
+/** Session-derived header names the [ExtensionSessionHeaders] interceptor added, so the network client can re-resolve them per hop. */
+val ExtensionSessionKeys: Extras.Key<List<String>> = Extras.Key(default = emptyList())
 
 private fun isRemoteImageUrl(url: String): Boolean {
     val trimmed = url.trimStart()
@@ -65,7 +69,11 @@ class ExtensionSessionHeaders(
         if (added.isEmpty()) return chain.proceed()
         val builder = current.newBuilder()
         added.forEach { (name, value) -> builder.set(name, value) }
-        return chain.withRequest(chain.request.newBuilder().httpHeaders(builder.build()).build()).proceed()
+        val request = chain.request.newBuilder().apply {
+            httpHeaders(builder.build())
+            extras[ExtensionSessionKeys] = (chain.request.getExtra(ExtensionSessionKeys) + added.keys).distinct()
+        }.build()
+        return chain.withRequest(request).proceed()
     }
 }
 
@@ -91,7 +99,7 @@ class OnlyAllowedImages(private val roots: () -> List<Path>) : Interceptor {
  * Sets the app's image loader, which keeps its disk cache in [cacheDir], decodes on [scope] and fetches through [appNetwork]. Local files load only
  * from the download folders of [downloads] and [cacheDir]; [network] says when the data saver keeps images off the network.
  */
-@OptIn(DelicateCoilApi::class)
+@OptIn(DelicateCoilApi::class, ExperimentalCoilApi::class)
 @Composable
 fun DataSaverImageLoader(network: NetworkPolicy, cacheDir: Path, scope: CoroutineScope, downloads: DownloadManager, appNetwork: AppNetwork, extensions: ExtensionRepository) {
     val blocked = remember(network) { MutableStateFlow(false) }
@@ -109,7 +117,11 @@ fun DataSaverImageLoader(network: NetworkPolicy, cacheDir: Path, scope: Coroutin
                     add(OnlyAllowedImages { downloads.locations().map { it.path.toPath() } + cacheDir })
                     add(ExtensionSessionHeaders { id, url, existing -> extensions.webViewSessionHeaders(id, listOf(url), existing) })
                     add(CacheOnlyWhileBlocked(blocked))
-                    add(KtorNetworkFetcherFactory(httpClient = { appNetwork.httpClient() }))
+                    add(
+                        NetworkFetcher.Factory(networkClient = {
+                            SessionSafeNetworkClient(appNetwork.httpClient()) { id, url, existing -> extensions.webViewSessionHeaders(id, listOf(url), existing) }
+                        }),
+                    )
                     addPlatformDecoders(scope)
                 }
                 .memoryCache { imageMemoryCache(context) }

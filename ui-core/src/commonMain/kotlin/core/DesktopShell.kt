@@ -358,7 +358,8 @@ fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: (MiniPlay
 @Composable
 private fun FloatingSeekBar(player: PlayerUi) {
     val st by player.platform.engine.state.collectAsStateWithLifecycle()
-    SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
+    val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value
+    SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true, source = np?.item?.source)
 }
 
 @Composable
