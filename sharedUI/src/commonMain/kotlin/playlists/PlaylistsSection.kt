@@ -190,6 +190,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.random.Random
+import kotlin.time.Clock
 
 /**
  * Library › Playlists (docs/ui.md): the playlists grid with its folders, an open playlist, the dialogs over them and the smart playlist editor. Its state is [viewModel]'s;
@@ -277,7 +278,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         val unmatchedCount = remember(items) { items.orEmpty().count { it.unmatched } }
         DisposableEffect(id, synced) {
             val at = playlist?.syncedAtMillis
-            if (synced && (at == null || System.currentTimeMillis() - at >= SYNC_ON_OPEN_MILLIS)) viewModel.sync()
+            if (synced && (at == null || Clock.System.now().toEpochMilliseconds() - at >= SYNC_ON_OPEN_MILLIS)) viewModel.sync()
             onDispose {}
         }
         val play: (Boolean) -> Unit = { shuffle ->
