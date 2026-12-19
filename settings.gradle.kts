@@ -47,9 +47,9 @@ include(":extension-api", ":sharedLogic", ":testing", ":architecture", ":ui-core
 
 // why: AGP adds the release unit-test tasks to androidApp's test task, which Compose Preview needs configured; the debug unit tests cover
 // the app's own logic, so check does not compile the release variants for nothing
-gradle.lifecycle.afterProject { project ->
-    if (project.path == ":androidApp") {
-        project.tasks.named("test") {
+gradle.lifecycle.afterProject {
+    if (path == ":androidApp") {
+        tasks.named("test") {
             setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name.endsWith("ReleaseUnitTest") })
         }
     }
