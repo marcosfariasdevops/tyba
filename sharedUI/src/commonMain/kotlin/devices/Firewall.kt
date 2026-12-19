@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PORT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -48,7 +47,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_os_windows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_port_moved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_port_tcp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_port_udp
-import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -82,15 +80,8 @@ internal fun hostFirewall(osName: String, vmName: String, osRelease: String?): H
     }
 }
 
-// why: inside the Flatpak /etc is the runtime's, and the host's os-release is mounted at /run/host
-private fun readOsRelease(): String? {
-    val fs = systemFileSystem()
-    return listOf("/run/host/os-release", "/etc/os-release").map { it.toPath() }
-        .firstOrNull { fs.metadataOrNull(it)?.isRegularFile == true }
-        ?.let { runCatching { fs.read(it) { readUtf8() } }.getOrNull() }
-}
-
-private fun thisHostFirewall(): HostFirewall = hostFirewall(System.getProperty("os.name").orEmpty(), System.getProperty("java.vm.name").orEmpty(), readOsRelease())
+// why: the platform's os.name and vm name pick Android and the desktop OS, which common code cannot read
+internal expect fun thisHostFirewall(): HostFirewall
 
 /**
  * The commands that let other devices in on [port] and mDNS. firewalld and ufw get a named "tyba" service or app profile,

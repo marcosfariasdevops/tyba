@@ -262,11 +262,12 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
 /** "5m ago", "3h ago", "2d ago", "3w ago", then a date. */
 @Composable
-fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()): String {
+fun relativeTime(millis: Long, now: Long = Clock.System.now().toEpochMilliseconds()): String {
     val minutes = ((now - millis).coerceAtLeast(0) / 60_000).toInt()
     val hours = minutes / 60
     val days = hours / 24
