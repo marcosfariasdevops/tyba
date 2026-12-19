@@ -33,6 +33,11 @@ class AndroidModuleTest {
     @Test
     fun thePlatformModuleSealsSecretsWithTheKeystore() {
         // why: ADR 0023, wiring the vault is what turns sealing on; building it must not touch the Keystore, which only a device has
-        assertIs<KeystoreVault>(koinApplication { modules(androidModule) }.koin.get<SecretVault>())
+        val application = koinApplication { modules(androidModule) }
+        try {
+            assertIs<KeystoreVault>(application.koin.get<SecretVault>())
+        } finally {
+            application.close()
+        }
     }
 }
