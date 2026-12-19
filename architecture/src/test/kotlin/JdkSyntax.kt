@@ -202,7 +202,7 @@ private fun callParenAfter(code: String, from: Int): Int? {
         if (depth != 0) return null
         while (i < code.length && code[i].isWhitespace()) i++
     }
-    return if (i < code.length && code[i] == '(') i else null
+    return if (i < code.length && (code[i] == '(' || code[i] == '{')) i else null
 }
 
 private fun scanCalls(

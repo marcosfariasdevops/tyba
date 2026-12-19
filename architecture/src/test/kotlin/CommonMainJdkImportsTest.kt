@@ -79,6 +79,7 @@ class CommonMainJdkImportsTest {
                     .toSortedMap(compareBy { it })
                 val f = list.toSortedAlias()
                 val k = map.toSortedMap<String, List<Int>>()
+                val l = list.toSortedMap { a, b -> a.compareTo(b) }
                 map.putIfAbsent("k", 1)
                 map
                     .putIfAbsent("x", 2)
@@ -86,10 +87,10 @@ class CommonMainJdkImportsTest {
             }
         """.trimIndent()
         val found = jvmCollectionCallViolations(path, positive)
-        assertEquals(13, found.size, found.joinToString("\n"))
+        assertEquals(14, found.size, found.joinToString("\n"))
         assertTrue(found.all { Regex("""sharedLogic/src/commonMain/kotlin/Sample\.kt:\d+: """).containsMatchIn(it) }, found.toString())
         assertEquals(6, found.count { ": JVM sortedMapOf call" in it }, found.toString())
-        assertEquals(4, found.count { ": JVM toSortedMap call" in it }, found.toString())
+        assertEquals(5, found.count { ": JVM toSortedMap call" in it }, found.toString())
         assertEquals(2, found.count { ": JVM Map.putIfAbsent call" in it }, found.toString())
         assertEquals(1, found.count { ": fully qualified JVM sortedMapOf call" in it }, found.toString())
 
