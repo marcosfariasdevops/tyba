@@ -333,7 +333,8 @@ fun Thumbnail(
     aspect: Float = 16f / 9f,
     pinned: ByteArray? = null,
     blurred: Boolean = false,
-) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, progress, watched, downloaded, shape, indeterminate, badge, source, membersOnly, series, aspect, pinned = pinned, blurred = blurred)
+    itemSource: String? = null,
+) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, progress, watched, downloaded, shape, indeterminate, badge, source, membersOnly, series, aspect, pinned = pinned, blurred = blurred, itemSource = itemSource)
 
 /** [candidates] are tried in order: a permanent failure moves to the next, a transient one retries the same on a backoff, and when all failed the broken-image icon is a button that tries again now. [decorative] hides everything but that button from accessibility; [itemSource] is the source whose load may pause the automatic retries. */
 @Composable
@@ -360,6 +361,7 @@ fun Thumbnail(
     /** The content-type badge on square art; a list of one type (the Music feed) leaves it off. */
     typeBadge: Boolean = true,
 ) {
+    val context = LocalPlatformContext.current
     var attempt by remember(candidates) { mutableStateOf(ThumbnailAttempt(candidates)) }
     var loadKey by remember(candidates) { mutableIntStateOf(0) }
     val policy = LocalRetryPolicy.current
@@ -397,7 +399,7 @@ fun Thumbnail(
                 key(url, loadKey) {
                     // why: a blur hides the detail, so the art is decoded at a thumbnail size and blurred once there, not on every frame (#486)
                     AsyncImage(
-                        ImageRequest.Builder(LocalPlatformContext.current).data(url).size(BLUR_BACKDROP_PX).transformations(BACKDROP_BLUR).build(),
+                        ImageRequest.Builder(context).data(url).size(BLUR_BACKDROP_PX).transformations(BACKDROP_BLUR).extensionSource(itemSource, url).build(),
                         null,
                         Modifier.fillMaxSize().mediaCorrection(),
                         contentScale = ContentScale.Crop,
@@ -409,8 +411,8 @@ fun Thumbnail(
             if (pinned == null && url != null && !broken) {
                 key(url, loadKey) {
                     when (type) {
-                        ContentType.PODCAST -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f))
-                        else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
+                        ContentType.PODCAST -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), source = itemSource)
+                        else -> AsyncImage(sourceImageModel(context, url, itemSource), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
                     }
                 }
             }
@@ -738,6 +740,7 @@ private fun ItemMenuBody(
     onThumbnails: () -> Unit,
 ) {
     val shown = rememberBranded(item)
+    val context = LocalPlatformContext.current
     val title = rememberCardTitle(item, shown.title)
     val quick = listOfNotNull(
         offered.firstOrNull { it is ItemOffer.PlayNext },
@@ -748,7 +751,7 @@ private fun ItemMenuBody(
     Column(modifier) {
         Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Box(Modifier.size(if (item.type.readable) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                shown.thumbnail?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                shown.thumbnail?.let { AsyncImage(sourceImageModel(context, it, item.source), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.weight(1f)) {
                 Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
@@ -1139,7 +1142,7 @@ fun MediaCard(
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card has no room beside its title for a picture
-                    if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp)
+                    if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source)
                     Column(Modifier.weight(1f)) {
                         TitleRow(displayTitle)
                         if (meta != null) Text(if (blurred) meta.masked() else meta, Modifier.padding(top = 2.dp).channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1268,7 +1271,7 @@ fun MediaRow(
                 // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
                 val creatorName = item.creatorName
                 val avatarShown = creatorAvatar != null && creatorName != null
-                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
+                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs), source = item.source)
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
                     Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (meta != null) {
@@ -1295,7 +1298,7 @@ fun MediaRow(
 }
 
 @Composable
-private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, size) } } }
+private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, size, source = source) } } }
 
 class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false) {
     val list = density.list

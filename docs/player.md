@@ -19,17 +19,27 @@ sequenceDiagram
     PC->>Lib: resolveMedia(item, partIndex)
     Note over Lib: finished download or archive first, then RSS enclosure, else the extension
     Lib->>Ext: detail(itemId) and streams(itemId)
-    Lib-->>PC: ResolvedMedia
-    PC->>HR: resumePosition(item)
-    PC->>Eng: load(MediaSource) then play()
-    Note over Eng: Media3 uses AppNetwork.okHttp with the relay, mpv sets http-proxy to the relay URL, else ProxyBridge while AppNetwork.settings.routed
-    Eng-->>PC: EngineState ticks (onState) and EngineEvent.Ended
-    PC->>HR: recordProgress(item, positionMillis, durationMillis, live)
-    HR->>HR: upsert row in history (part_progress for parts)
-    Note over HR,Sync: SQLite triggers write sync_log, peers pull by seq
+    alt start fails
+        Lib-->>PC: typed failure
+        PC-->>UI: NowPlaying.error, transient errorCause, failed start args
+        Note over UI,PC: SourceRecovery opens the allowlisted WebView for VERIFY or SIGN_IN, or shows the localized diagnostic and action
+        UI->>PC: retry() runs the same start with push = false
+    else resolved
+        Lib-->>PC: ResolvedMedia
+        PC->>HR: resumePosition(item)
+        PC->>Eng: load(MediaSource) then play()
+        Note over Eng: Media3 uses AppNetwork.okHttp with the relay; mpv resolves ExtensionRequestHeaders media through the direct loopback SessionMediaBridge (no external proxy args), else sets http-proxy to the relay URL or ProxyBridge while AppNetwork.settings.routed
+        Eng-->>PC: EngineState ticks (onState) and EngineEvent.Ended
+        PC->>HR: recordProgress(item, positionMillis, durationMillis, live)
+        HR->>HR: upsert row in history (part_progress for parts)
+        Note over HR,Sync: SQLite triggers write sync_log, peers pull by seq
+    end
 ```
 
 `resolveMedia` tries a finished download (an archived item is one), then an RSS enclosure (`RSS_SOURCE`), then the extension. A stream that is not a web address is rejected (`ExtensionRejected`). With a paired device's relay on, `MediaSource.relay` carries it to the engine. `recordProgress` returns without a write when `recordsHistory(item.source)` is false.
+
+- **Desktop session media bridge.** When `MediaSource` carries `ExtensionRequestHeaders` (an extension `webview` session merged into `Streams.playerHeaders`), `MpvEngine` opens `SessionMediaBridge` for that load: source, extra audio, subtitles and HLS/DASH resources use high-entropy opaque loopback routes, mpv connects to 127.0.0.1 directly with `http-proxy` cleared and no header args, and the bridge resolves headers per redirect hop over `AppNetwork.okHttp(relay)`, forwards Range/HEAD, streams bodies and rewrites HLS/DASH manifests (bounded size, safe XML, fail-closed routing). It closes the bridge and cancels calls on stop, release or the next source load; non-session media keeps the existing headers, relay and `ProxyBridge` path. The desktop ffprobe/ffmpeg manifest downloader uses the same bridge for `ExtensionRequestHeaders` and closes it after the fetch or on cancellation.
+- **Start failures and recovery.** A failed start keeps its item, part index, reused detail, start position and autoplay flag, and sets `NowPlaying.error` plus the transient `NowPlaying.errorCause` in memory only; no recovery URL is persisted or logged. `PlayerScreen` shows `SourceRecovery` when `diagnoseSourceError` recognizes the cause: a browser verification or sign-in challenge opens the extension's allowlisted interactive WebView and retries once after a completed, non-cancelled session; allowlist, rate-limit, tunnel-down, proxy-auth and unavailable-browser causes show their localized diagnostic and Try again. `PlayerController.retry()` launches the same failed start with `push = false`, part and reused detail intact, without moving the queue again or saving failed-item progress or watch history; success and opening another item clear the stale error. Cancelled sessions, browser open failures and stale results never retry. Other failures and engine errors keep `PlaybackError` with its normal retry, and optional metadata failures (detail, podcast extras, segments) keep their existing fallback.
 
 The controller owns the queue and talks to the engine only through `PlayerEngine`; each platform and the tests supply one.
 

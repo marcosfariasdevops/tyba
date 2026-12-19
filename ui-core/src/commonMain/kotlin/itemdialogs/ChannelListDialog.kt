@@ -123,7 +123,7 @@ private fun ChannelListRow(target: ChannelTarget, subscribed: Boolean, sourceNam
     ListItem(
         headlineContent = { Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = sourceName?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-        leadingContent = { Avatar(channel.name, channel.avatar, Sizes.avatar) },
+        leadingContent = { Avatar(channel.name, channel.avatar, Sizes.avatar, source = target.source) },
         trailingContent = {
             if (subscribed) {
                 OutlinedButton({ confirmUnsub = true }) {

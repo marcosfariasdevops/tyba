@@ -17,9 +17,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBlocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.webTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TRANSCRIPTS_DIR
@@ -239,12 +242,14 @@ public class RoomStreamRepository(
             val d = reuse ?: runCatchingContained { it.detail(item.itemId) }.getOrNull()
             val parts = d?.parts.orEmpty()
             if (forDownload || parts.isEmpty()) {
-                ResolvedMedia(d, it.streams(item.itemId).fromExtension(), null, null)
+                val streams = it.streams(item.itemId).fromExtension()
+                ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), null, null)
             } else {
                 // why: docs/library.md, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
                 if (part == null) pullProgress(it, item, parts)
                 val i = part ?: parts.map { p -> p.id }.let { ids -> history.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
-                ResolvedMedia(d, it.streams(parts[i].id).fromExtension(), i, null)
+                val streams = it.streams(parts[i].id).fromExtension()
+                ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), i, null)
             }
         }
     }
@@ -511,7 +516,22 @@ public class RoomStreamRepository(
         }
     }
 
-    override suspend fun bookContent(source: String, itemId: String): BookContent = sourceCalls.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
+    override suspend fun bookContent(source: String, itemId: String): BookContent {
+        val content = sourceCalls.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
+        // why: session headers are resolved at read time for the URLs the book actually uses, never cached in the returned BookContent consumers
+        val epubUrl = content.epub
+        val urls = if (epubUrl != null) {
+            listOf(epubUrl)
+        } else {
+            htmlBlocks(content.html.orEmpty()) { raw -> webTarget(content.baseUrl, raw) }.blocks
+                .filterIsInstance<Block.Image>()
+                .map { it.src }
+                .filter { it.startsWith("http", ignoreCase = true) }
+                .distinct()
+        }
+        val headers = sourceCalls.webViewHeaders(source, content.headers, urls)
+        return if (headers === content.headers) content else content.copy(headers = headers)
+    }
 
     /** The downloaded audiobook [itemId], or null unless its row is DONE, of type AUDIOBOOK and every chapter's file is there. */
     private suspend fun localAudiobook(source: String, itemId: String): LocalAudiobook? {

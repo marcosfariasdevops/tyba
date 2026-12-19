@@ -121,7 +121,11 @@ import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_previous_ch
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_retry
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_settings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
@@ -156,6 +160,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
@@ -174,6 +179,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_progress
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.ParametersDefinition
 import org.koin.core.parameter.parametersOf
@@ -203,6 +209,8 @@ private fun ReaderChapterScreen(
     viewModel: ReaderViewModel = koinViewModel(key = "reader-$opening", parameters = readerParameters(ReaderOpen(chapter, player.readingStartPage))),
 ) {
     val prefs = viewModel.prefs
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
     val current by rememberUpdatedState(viewModel)
     // why: the screen stays on while any chapter is open; one flag for the whole reader, so turning to the next chapter does not drop it
     DisposableEffect(Unit) {
@@ -242,6 +250,8 @@ private fun ReaderChapterScreen(
                 session,
                 events,
                 chapter,
+                extensions,
+                device,
                 onOpen = { item, startPage ->
                     player.readingStartPage = startPage
                     player.reading = item
@@ -275,6 +285,8 @@ private fun ReaderChapter(
     session: SessionControl?,
     events: ChapterEvents,
     chapter: PlayItem,
+    extensions: ExtensionRepository,
+    device: DeviceState,
     onOpen: (PlayItem, Int?) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -342,9 +354,13 @@ private fun ReaderChapter(
 
             load is ChapterLoad.Unsupported -> Centered { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(ReaderRes.string.reader_cannot_open)) }
 
-            load is ChapterLoad.Failed -> Centered {
-                Text(stringResource(ReaderRes.string.reader_chapter_failed, load.message), textAlign = TextAlign.Center)
-                Button(events.retry, Modifier.padding(top = Spacing.md)) { Text(stringResource(ReaderRes.string.reader_retry)) }
+            load is ChapterLoad.Failed -> if (diagnoseSourceError(load.error) != SourceErrorKind.OTHER) {
+                Centered { SourceRecovery(load.error, events.retry, extensions, device) }
+            } else {
+                Centered {
+                    Text(stringResource(ReaderRes.string.reader_chapter_failed, load.message), textAlign = TextAlign.Center)
+                    Button(events.retry, Modifier.padding(top = Spacing.md)) { Text(stringResource(ReaderRes.string.reader_retry)) }
+                }
             }
 
             else -> Centered { LoadingIndicator() }
@@ -437,7 +453,7 @@ private fun Pages(
     val pageActions = remember(actions) { actions.available() }
     val runAction = { action: PageAction, p: Int ->
         scope.launch {
-            val png = pagePng(loader, context, pages.images[p], pages.headers)
+            val png = pagePng(loader, context, pages.images[p], pages.headers, chapter.source)
             val name = pageFileName(workTitle, chapterLabel, p + 1)
             val failed = getString(ReaderRes.string.reader_page_action_failed)
             val message = when {
@@ -469,7 +485,7 @@ private fun Pages(
     LaunchedEffect(next, page >= count - PRELOAD_AHEAD, imagesBlocked) {
         if (next == null || imagesBlocked || page < count - PRELOAD_AHEAD) return@LaunchedEffect
         val upcoming = events.pagesOf(next) ?: return@LaunchedEffect
-        upcoming.images.take(2).forEach { loader.enqueue(pageRequest(context, it, upcoming.headers)) }
+        upcoming.images.take(2).forEach { loader.enqueue(pageRequest(context, it, upcoming.headers, source = next.source)) }
     }
     val nextNow by rememberUpdatedState(next)
     val watchNow by rememberUpdatedState(watch)
@@ -594,10 +610,10 @@ private fun Pages(
             LaunchedEffect(list, column, shown, drawing, colPx, imagesBlocked) {
                 if (imagesBlocked) return@LaunchedEffect
                 snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull { it.index >= LEAD }?.index?.minus(LEAD) ?: 0 }.collect { last ->
-                    columnPreloads(context, pages, column, last, shown, drawing, colPx).forEach { loader.enqueue(it) }
+                    columnPreloads(context, pages, column, last, shown, drawing, colPx, chapter.source).forEach { loader.enqueue(it) }
                 }
             }
-            VerticalReader(pages, column, shown, drawing, gap, list, zoom, colPx, loader, onTap, onSize, onMenu, canOpen, { ColumnEdge(start) }) { ColumnEdge(end) }
+            VerticalReader(pages, column, shown, drawing, gap, list, zoom, colPx, loader, onTap, onSize, onMenu, canOpen, chapter.source, { ColumnEdge(start) }) { ColumnEdge(end) }
         } else {
             val layoutNow by rememberUpdatedState(layout)
             // why: a page past the end page exists only when a turn may open the next chapter, so a swipe onto it opens it (#253)
@@ -653,13 +669,13 @@ private fun Pages(
                 if (imagesBlocked) return@LaunchedEffect
                 // why: the pager's measured page, not the outer constraints, is the size the drawn request resolves to; nothing is preloaded before it is measured
                 snapshotFlow { (pager.settledPage - LEAD) to pager.pageViewport() }.collect { (settled, viewport) ->
-                    if (viewport.width > 0) pagedPreloads(context, pages, layout, preloadScreens(layout, settled), shown, drawing, rtl, fit, viewport).forEach { loader.enqueue(it) }
+                    if (viewport.width > 0) pagedPreloads(context, pages, layout, preloadScreens(layout, settled), shown, drawing, rtl, fit, viewport, chapter.source).forEach { loader.enqueue(it) }
                 }
             }
             slider = layout.screenOf(page)
             sliderMax = layout.screens.size - 1
             Box(Modifier.fillMaxSize().wheelTurns(pager) { moves.turn(it) }) {
-                PagedReader(pages, layout, sizes, shown, drawing, rtl, fit, zoomStart, pager, loader, { x -> onTap(x, 0.5f) }, onSize, onMenu, start, end)
+                PagedReader(pages, layout, sizes, shown, drawing, rtl, fit, zoomStart, pager, loader, { x -> onTap(x, 0.5f) }, onSize, onMenu, start, end, chapter.source)
             }
         }
 

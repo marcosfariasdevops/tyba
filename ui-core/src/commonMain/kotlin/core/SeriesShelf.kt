@@ -91,6 +91,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
@@ -400,6 +401,7 @@ private fun volumeState(words: ShelfWords, v: ShelfVolume): VolumeState {
 /** One volume on the shelf: its cover (an own volume's, else its first chapter's, else the series poster), its name and how far it is read; the chosen one is outlined. */
 @Composable
 private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp, actions: VolumeActions?) {
+    val context = LocalPlatformContext.current
     val selected = v.id == st.open?.id
     val state = volumeState(b.words, v)
     val own = volumeOwnCover(b, v)
@@ -432,7 +434,7 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
                     AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(coverBlurred, 24.dp), contentScale = ContentScale.Crop)
                 }
             } else {
-                Thumbnail(art, b.info?.series?.type ?: ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done, blurred = coverBlurred)
+                Thumbnail(art, b.info?.series?.type ?: ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done, blurred = coverBlurred, itemSource = b.source)
             }
             if (selected) Box(Modifier.matchParentSize().border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).testTag("volume-outline-${v.id}"))
         }
@@ -449,7 +451,7 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
         )
         state.label?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
-    if (viewing) CoverViewer(own ?: art, volumeTitle(b, v), null, null) { viewing = false }
+    if (viewing) CoverViewer(own ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
 }
 
 /** The chosen volume's heading, then its chapters as rows; a source volume's pull the next page as the end comes into view. */
@@ -491,6 +493,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
 
 @Composable
 private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: Dp, actions: VolumeActions?) {
+    val context = LocalPlatformContext.current
     val line = listOfNotNull(v.numbers, v.count?.let { pluralStringResource(b.words.entries, it, it) }).joinToString(" · ").ifEmpty { null }
     val pickCover = volumeCoverPicker(b, v)
     val own = volumeOwnCover(b, v)
@@ -515,7 +518,8 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
             DropdownMenu(open, { open = false }) { VolumeMenuItems(b, st, v, actions, { open = false }, { viewing = true }, pickCover) }
         }
     }
-    if (viewing) CoverViewer(own ?: v.art ?: b.info?.series?.poster, volumeTitle(b, v), null, null) { viewing = false }
+    val art = v.art ?: b.info?.series?.poster
+    if (viewing) CoverViewer(own ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
 }
 
 /** An own volume's own cover, null for any other volume or until one is picked. */

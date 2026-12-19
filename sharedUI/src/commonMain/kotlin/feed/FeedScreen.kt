@@ -10,13 +10,16 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.triStateToggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -70,14 +73,20 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedView
@@ -130,6 +139,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneMainOnly
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
@@ -219,6 +229,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 // why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
@@ -232,6 +243,9 @@ private const val LOAD_AHEAD = 40
 @Composable
 internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}, viewModel: FeedViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val failures by viewModel.failures.collectAsStateWithLifecycle()
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
     val search = rememberBarSearch(viewModel.query, viewModel::search)
     val filter = state.scope
     val pager = viewModel.list
@@ -389,6 +403,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 }
             }
             RefreshStrips(viewModel.updates, installed) { shell.nav.openSettings(SettingsSection.UPDATES_SMART) }
+            FeedRecoveryNotices(failures, subs.orEmpty(), viewModel::refreshSubscription, extensions, device)
             if (archiveOffer) {
                 ArchiveBanner(
                     onEnable = viewModel::acceptArchiveOffer,
@@ -626,6 +641,39 @@ private fun ChipInspect.toScopeTag(): ScopeTag = when (this) {
     is ChipInspect.AutoCategory -> ScopeTag.Category(category)
     is ChipInspect.Type -> ScopeTag.Type(type)
     is ChipInspect.Frequency -> ScopeTag.Frequency(frequency)
+}
+
+@Composable
+private fun FeedRecoveryNotices(
+    failures: Map<SubKey, Throwable>,
+    subs: List<Subscription>,
+    onRetry: (String, String) -> Unit,
+    extensions: ExtensionRepository,
+    device: DeviceState,
+) {
+    val shown = failures.filterValues { diagnoseSourceError(it) != SourceErrorKind.OTHER }
+    if (shown.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth()
+            .heightIn(max = 240.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        shown.forEach { (key, cause) ->
+            val sub = subs.firstOrNull { it.source == key.source && it.creatorId == key.creatorId }
+            Surface(
+                Modifier.fillMaxWidth().testTag("feed-recovery-${key.source}/${key.creatorId}"),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Column(Modifier.fillMaxWidth().padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(sub?.name ?: key.creatorId, style = MaterialTheme.typography.titleSmall)
+                    SourceRecovery(cause, { onRetry(key.source, key.creatorId) }, extensions, device)
+                }
+            }
+        }
+    }
 }
 
 @Composable

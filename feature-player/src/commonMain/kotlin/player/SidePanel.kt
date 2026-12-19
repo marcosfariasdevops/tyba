@@ -173,7 +173,7 @@ fun SidePanel(
         )
         val content = Modifier.weight(1f, fill = false)
         when (shown) {
-            PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content) else CommentsList(comments.track, positionMillis, onSeek, content)
+            PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content, n.item.source) else CommentsList(comments.track, positionMillis, onSeek, content)
 
             PanelTab.PARTS -> if (showsEntries(n)) {
                 EntriesList(n, done.entries, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)

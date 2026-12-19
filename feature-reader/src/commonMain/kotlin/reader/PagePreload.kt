@@ -23,12 +23,12 @@ fun preloadScreens(layout: ReaderLayout, settled: Int): IntRange = (settled + 2)
  * The requests that preload [screens] of [layout], each the one the pager draws (a single page, a half or trimmed page, or one page of a spread)
  * at the size it draws it in a [viewport], so the preloaded entry is the memory cache entry the screen then hits.
  */
-fun pagedPreloads(context: PlatformContext, pages: Pages, layout: ReaderLayout, screens: IntRange, shown: List<PageSize?>, drawing: PageDrawing, rtl: Boolean, fit: PageFit, viewport: IntSize): List<ImageRequest> = screens.flatMap { s ->
+fun pagedPreloads(context: PlatformContext, pages: Pages, layout: ReaderLayout, screens: IntRange, shown: List<PageSize?>, drawing: PageDrawing, rtl: Boolean, fit: PageFit, viewport: IntSize, source: String? = null): List<ImageRequest> = screens.flatMap { s ->
     val screen = layout.screens.getOrNull(s) ?: return@flatMap emptyList()
     if (screen.size == 1) {
         val page = screen[0]
         val region = PageRegion(drawing.crop, layout.halfOf(s), rtl)
-        listOf(pagedRequest(context, pages.images[page], pages.headers, region) { drawing.scanned(page, it) }.preloadedForFit(region.whole, fit, viewport))
+        listOf(pagedRequest(context, pages.images[page], pages.headers, region, source = source) { drawing.scanned(page, it) }.preloadedForFit(region.whole, fit, viewport))
     } else {
         // why: no fit here, as Spread draws its pages with ContentScale.Fit and applies the fit to the whole row through zoomable
         val ratios = screen.map { p -> shown.getOrNull(p)?.let { it.width.toFloat() / it.height } ?: PORTRAIT_RATIO }
@@ -36,7 +36,7 @@ fun pagedPreloads(context: PlatformContext, pages: Pages, layout: ReaderLayout, 
         val width = minOf(viewport.width.toFloat(), viewport.height * ratios.sum())
         screen.mapIndexed { i, page ->
             val region = PageRegion(drawing.crop, 0, false)
-            pagedRequest(context, pages.images[page], pages.headers, region) { drawing.scanned(page, it) }
+            pagedRequest(context, pages.images[page], pages.headers, region, source = source) { drawing.scanned(page, it) }
                 .preloadedAt(region.whole, (width.toInt() * ratios[i] / ratios.sum()).roundToInt(), (width / ratios.sum()).toInt(), Scale.FIT)
         }
     }
@@ -50,9 +50,9 @@ private fun ImageRequest.preloadedForFit(whole: Boolean, fit: PageFit, viewport:
 }
 
 /** The requests that preload the [PRELOAD_AHEAD] items of [column] after [last], the last one on screen, as [ColumnPiece] draws them [columnPx] wide. */
-fun columnPreloads(context: PlatformContext, pages: Pages, column: ColumnLayout, last: Int, shown: List<PageSize?>, drawing: PageDrawing, columnPx: Int): List<ImageRequest> = column.items.drop(last + 1).take(PRELOAD_AHEAD).map { item ->
+fun columnPreloads(context: PlatformContext, pages: Pages, column: ColumnLayout, last: Int, shown: List<PageSize?>, drawing: PageDrawing, columnPx: Int, source: String? = null): List<ImageRequest> = column.items.drop(last + 1).take(PRELOAD_AHEAD).map { item ->
     val image = pages.images[item.page]
-    val request = columnRequest(context, image, pages.headers, item, columnPx, drawing.crop) { drawing.scanned(item.page, it) }
+    val request = columnRequest(context, image, pages.headers, item, columnPx, drawing.crop, source = source) { drawing.scanned(item.page, it) }
     // why: the piece is as wide as the column and as tall as the page's shape makes it, as in ColumnPiece
     val ratio = shown.getOrNull(item.page)?.let { it.width.toFloat() / (it.height.toFloat() / item.count) } ?: PORTRAIT_RATIO
     request.preloadedAt(item.count == 1 && drawing.crop == null, columnPx, (columnPx / ratio).roundToInt(), Scale.FILL)

@@ -72,6 +72,7 @@ fun PagedReader(
     onMenu: (PageMenuTarget) -> Unit,
     start: @Composable () -> Unit,
     end: @Composable () -> Unit,
+    source: String? = null,
 ) {
     HorizontalPager(
         state = pager,
@@ -108,17 +109,17 @@ fun PagedReader(
                     val region = PageRegion(drawing.crop, half, rtl)
                     // why: a half is half as wide as the page it is cut from
                     val drawn = shown[page]?.let { if (half == 0) it else PageSize(it.width / 2, it.height) }
-                    SinglePage(pages, page, region, drawn, fit, pageAlignment(fit, zoomStart, rtl, drawn, constraints.maxWidth, constraints.maxHeight), loader, drawing, tap, onSize)
+                    SinglePage(pages, page, region, drawn, fit, pageAlignment(fit, zoomStart, rtl, drawn, constraints.maxWidth, constraints.maxHeight), loader, drawing, tap, onSize, source)
                 }
 
-                else -> Spread(pages, screen, shown, fit, loader, drawing, tap, onSize)
+                else -> Spread(pages, screen, shown, fit, loader, drawing, tap, onSize, source)
             }
         }
     }
 }
 
 @Composable
-private fun SinglePage(pages: Pages, page: Int, region: PageRegion, size: PageSize?, fit: PageFit, alignment: Alignment, loader: ImageLoader, drawing: PageDrawing, onTap: (Float) -> Unit, onSize: (Int, PageSize) -> Unit) {
+private fun SinglePage(pages: Pages, page: Int, region: PageRegion, size: PageSize?, fit: PageFit, alignment: Alignment, loader: ImageLoader, drawing: PageDrawing, onTap: (Float) -> Unit, onSize: (Int, PageSize) -> Unit, source: String? = null) {
     val context = LocalPlatformContext.current
     var attempt by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<Throwable?>(null) }
@@ -127,7 +128,7 @@ private fun SinglePage(pages: Pages, page: Int, region: PageRegion, size: PageSi
     val zoom = rememberCoilZoomState(persistentListOf(OnlyStillPagesSubsample))
     Box(Modifier.fillMaxSize().testTag("reader-screen-$page")) {
         CoilZoomAsyncImage(
-            model = remember(image, attempt, region) { pagedRequest(context, image, pages.headers, region, attempt) { drawing.scanned(page, it) } },
+            model = remember(image, attempt, region, source) { pagedRequest(context, image, pages.headers, region, attempt, source) { drawing.scanned(page, it) } },
             contentDescription = stringResource(CoreRes.string.reader_page_n, page + 1),
             imageLoader = loader,
             modifier = Modifier.fillMaxSize(),
@@ -162,7 +163,7 @@ private fun SinglePage(pages: Pages, page: Int, region: PageRegion, size: PageSi
 
 /** Two pages as one zoomable content, so the spread zooms and pans together; [screen] is already in drawing order. */
 @Composable
-private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit: PageFit, loader: ImageLoader, drawing: PageDrawing, onTap: (Float) -> Unit, onSize: (Int, PageSize) -> Unit) {
+private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit: PageFit, loader: ImageLoader, drawing: PageDrawing, onTap: (Float) -> Unit, onSize: (Int, PageSize) -> Unit, source: String? = null) {
     val context = LocalPlatformContext.current
     val ratios = screen.map { p -> sizes[p]?.let { it.width.toFloat() / it.height } ?: PORTRAIT_RATIO }
     val ratio = ratios.sum()
@@ -182,8 +183,8 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
                     var loading by remember(attempt) { mutableStateOf(true) }
                     Box(Modifier.weight(ratios[i]).fillMaxHeight()) {
                         AsyncImage(
-                            model = remember(page, attempt, drawing.crop) {
-                                pagedRequest(context, pages.images[page], pages.headers, PageRegion(drawing.crop, 0, false), attempt) { drawing.scanned(page, it) }
+                            model = remember(page, attempt, drawing.crop, source) {
+                                pagedRequest(context, pages.images[page], pages.headers, PageRegion(drawing.crop, 0, false), attempt, source) { drawing.scanned(page, it) }
                             },
                             contentDescription = if (i == 0) description else null,
                             imageLoader = loader,

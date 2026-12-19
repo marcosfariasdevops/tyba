@@ -112,3 +112,12 @@ internal class DbWebViewSessionStore(
         }
     }
 }
+
+/** The production WebView session snapshot for [extensionId]: the same device-only prefs DbWebViewSessionStore persists, after queued writes. */
+internal suspend fun storedWebViewSessionSnapshot(extensionId: String, prefs: PrefStore, writes: StoreWrites): WebViewSessionSnapshot {
+    writes.await()
+    return WebViewSessionSnapshot(
+        cookies = prefs.prefValue(webViewCookiesPref(extensionId)),
+        userAgent = prefs.prefValue(webViewUserAgentPref(extensionId)),
+    )
+}

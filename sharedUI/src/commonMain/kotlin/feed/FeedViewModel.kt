@@ -342,6 +342,9 @@ internal class FeedViewModel(
     /** The refresh round's progress, apart from [uiState] so a tick does not draw the whole screen again. */
     val updates: StateFlow<UpdatesState> get() = feed.updates
 
+    /** Transient typed causes of the current actionable refresh failures, by subscription. */
+    val failures: StateFlow<Map<SubKey, Throwable>> = feed.failureCauses.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), emptyMap())
+
     private val hidden = prefs.prefState(HideWatchedPref)
 
     // why: the history is read only while the Music feed shows (picked, or Automatic resolved to it), so the other kinds pay nothing for the shelves
@@ -545,6 +548,11 @@ internal class FeedViewModel(
     }
 
     fun stopRefresh() = feed.stopRefresh()
+
+    /** Retries the one subscription whose failure recovery was clicked, clearing its stale failure while it runs. */
+    fun refreshSubscription(source: String, creatorId: String) {
+        viewModelScope.launch { feed.refreshSubscription(source, creatorId) }
+    }
 
     fun acceptArchiveOffer() {
         viewModelScope.launch { archive.accept() }

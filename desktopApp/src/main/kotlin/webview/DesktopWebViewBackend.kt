@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewLoadOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.boundedInterceptedRequests
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sanitizeWebViewRequestHeaders
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -79,10 +81,11 @@ internal class DesktopWebViewBackend(
             proxyPassword = proxy.password,
             domains = policy.domains,
             exactHosts = policy.exactHosts,
-            headers = request.headers,
+            headers = sanitizeWebViewRequestHeaders(request.headers),
             waitForSelector = request.waitForSelector,
             script = request.script,
             intercept = request.intercept,
+            captureResponseBody = request.captureResponseBody,
             timeoutMillis = request.timeoutMillis,
             cookies = cookies.filter(policy::isCookieAllowed),
             storageDir = storageDir.toFile().absolutePath,
@@ -90,7 +93,7 @@ internal class DesktopWebViewBackend(
         val res = runner.run(command, request.timeoutMillis)
         if (!res.ok) throw ExtensionRejected(res.error ?: "WebView load failed")
         val finalUrl = res.url.takeIf { policy.isUrlAllowed(it) } ?: request.url
-        val intercepted = res.intercepted.filter { policy.matchesIntercept(it.url, request.intercept) }
+        val intercepted = boundedInterceptedRequests(res.intercepted, policy, request.intercept, request.captureResponseBody)
         val filteredCookies = helperCookies(res, finalUrl, policy, command.cookies)
         return WebViewLoadOutcome(
             result = WebViewResult(

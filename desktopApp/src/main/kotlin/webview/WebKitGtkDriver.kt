@@ -7,19 +7,38 @@ import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPT_HEADERS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPT_HEADER_NAME_CHARS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPT_HEADER_VALUE_CHARS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPagePayload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.appendInterceptedRequest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.boundedInterceptedRequests
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.formatSetCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.mergeInterceptedRequests
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewScriptStateKey
 import java.io.File
 import java.net.URI
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+internal fun blockedNavigationText(rawUri: String): String {
+    val host = runCatching { URI(rawUri).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: rawUri
+    return "Blocked navigation outside extension domains: $host"
+}
+
 internal object WebKitGtkDriver {
     private const val WEBKIT_PROXY_MODE_CUSTOM = 2
     private const val WEBKIT_POLICY_NEW_WINDOW = 1
     private const val WEBKIT_LOAD_FINISHED = 3
     private const val COOKIE_PERSISTENT_SQLITE = 1
+    private const val WEBKIT_WEBSITE_DATA_ALL_GTK4 = 4095
+    private const val WEBKIT_WEBSITE_DATA_ALL_GTK3 = 16383
+    private const val SCRIPT_POLL_MILLIS = 50
+    private const val WEBKIT_USER_CONTENT_INJECT_TOP_FRAME = 1
+    private const val WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START = 0
 
     internal data class GtkStack(val webkit: String, val gtk: String, val soup: String, val isGtk4: Boolean)
 
@@ -80,22 +99,38 @@ internal object WebKitGtkDriver {
             ?: return HelperResult(ok = false, error = "Failed to create WebKitGTK proxy settings")
         val cookieManager: Pointer?
         val webView: Pointer
+        val dataManager: Pointer
         if (isGtk4) {
             val session = wk.webkit_network_session_new(dataDir, cacheDir)
             wk.webkit_network_session_set_proxy_settings(session, WEBKIT_PROXY_MODE_CUSTOM, proxySettings)
             cookieManager = wk.webkit_network_session_get_cookie_manager(session)
+            dataManager = wk.webkit_network_session_get_website_data_manager(session)
             webView = wk.webkit_web_view_new_with_network_session(session)
         } else {
             val context = wk.webkit_web_context_new()
             val dataMgr = wk.webkit_web_context_get_website_data_manager(context)
             wk.webkit_website_data_manager_set_network_proxy_settings(dataMgr, WEBKIT_PROXY_MODE_CUSTOM, proxySettings)
             cookieManager = wk.webkit_web_context_get_cookie_manager(context)
+            dataManager = dataMgr
             webView = wk.webkit_web_view_new_with_context(context)
         }
         wk.webkit_network_proxy_settings_free(proxySettings)
         if (cookieManager != null) {
             wk.webkit_cookie_manager_set_persistent_storage(cookieManager, File(storage, "cookies.sqlite").absolutePath, COOKIE_PERSISTENT_SQLITE)
             seedSoupCookies(wk, soup, cookieManager, policy, command.cookies)
+        }
+        if (command.intercept.isNotEmpty()) {
+            val contentManager = wk.webkit_web_view_get_user_content_manager(webView)
+            val userScript = wk.webkit_user_script_new(
+                interceptHookScript(command),
+                WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
+                WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START,
+                Pointer.NULL,
+                Pointer.NULL,
+            )
+            if (contentManager != null && userScript != null) {
+                wk.webkit_user_content_manager_add_script(contentManager, userScript)
+            }
         }
 
         val loop = glib.g_main_loop_new(Pointer.NULL, 0)
@@ -112,6 +147,10 @@ internal object WebKitGtkDriver {
 
         // Keep strong references to JNA callbacks so GC never collects them while GTK holds pointers
         val callbacks = mutableListOf<Callback>()
+        val blockedLabelRef = AtomicReference<Pointer?>(null)
+        val reportBlocked: (String) -> Unit = { raw ->
+            blockedLabelRef.get()?.let { label -> gtk.gtk_label_set_text(label, blockedNavigationText(raw)) }
+        }
         val policyCb = PolicyCallback { _, decision, decisionType ->
             if (decisionType == WEBKIT_POLICY_NEW_WINDOW) {
                 wk.webkit_policy_decision_ignore(decision)
@@ -122,6 +161,7 @@ internal object WebKitGtkDriver {
             val uri = if (req != null) wk.webkit_uri_request_get_uri(req) else null
             if (uri != null && !policy.isBlankUrl(uri) && !policy.isUrlAllowed(uri)) {
                 wk.webkit_policy_decision_ignore(decision)
+                reportBlocked(uri)
                 return@PolicyCallback 1
             }
             if (uri != null) runCatching { URI(uri).host }.getOrNull()?.takeIf { it.isNotBlank() }?.let { visitedHosts += it }
@@ -131,30 +171,46 @@ internal object WebKitGtkDriver {
 
         val resourceCb = ResourceLoadCallback { _, _, request ->
             val uri = wk.webkit_uri_request_get_uri(request) ?: return@ResourceLoadCallback
-            if (policy.matchesIntercept(uri, command.intercept)) {
-                intercepted += InterceptedRequest(uri)
+            val method = runCatching { wk.webkit_uri_request_get_http_method(request) }.getOrNull()
+            appendInterceptedRequest(intercepted, policy, command.intercept, uri, method) {
+                readRequestHeaders(wk, soup, request)
             }
         }.also { callbacks += it }
         gobj.g_signal_connect_data(webView, "resource-load-started", resourceCb, Pointer.NULL, Pointer.NULL, 0)
 
         val extracted = AtomicBoolean(false)
+        val extractScript = extractPageScript(command.script, webViewScriptStateKey())
         val finishExtraction: () -> Unit = {
             if (extracted.compareAndSet(false, true)) {
-                evalJs(wk, webView, extractPageScript(command.script), callbacks) { jsonStr ->
-                    val parsed = runCatching { helperJson.decodeFromString(JsPagePayload.serializer(), jsonStr.orEmpty()) }.getOrNull()
-                    val cookies = readSoupCookies(wk, soup, glib, cookieManager, policy, visitedHosts)
-                    finishWith(
-                        HelperResult(
-                            ok = true,
-                            url = parsed?.url?.takeIf { policy.isUrlAllowed(it) } ?: command.url,
-                            html = parsed?.html.orEmpty(),
-                            scriptResult = parsed?.scriptResult,
-                            intercepted = intercepted.toList(),
-                            cookies = cookies,
-                            userAgent = parsed?.userAgent,
-                        ),
-                    )
+                fun evaluateExtraction() {
+                    if (resultRef.get() != null) return
+                    evalJs(wk, webView, extractScript, callbacks) { jsonStr ->
+                        if (resultRef.get() != null) return@evalJs
+                        if (jsonStr == WEBVIEW_SCRIPT_PENDING) {
+                            val pollCb = TimeoutCallback { _ ->
+                                if (resultRef.get() == null) evaluateExtraction()
+                                if (resultRef.get() == null) 1 else 0
+                            }.also { callbacks += it }
+                            glib.g_timeout_add(SCRIPT_POLL_MILLIS, pollCb, Pointer.NULL)
+                            return@evalJs
+                        }
+                        val parsed = runCatching { helperJson.decodeFromString(WebViewPagePayload.serializer(), jsonStr.orEmpty()) }.getOrNull()
+                        val cookies = readSoupCookies(wk, soup, glib, cookieManager, policy, visitedHosts)
+                        val merged = mergeInterceptedRequests(intercepted.toList(), parsed?.intercepted.orEmpty())
+                        finishWith(
+                            HelperResult(
+                                ok = true,
+                                url = parsed?.url?.takeIf { policy.isUrlAllowed(it) } ?: command.url,
+                                html = parsed?.html.orEmpty(),
+                                scriptResult = parsed?.scriptResult,
+                                intercepted = boundedInterceptedRequests(merged, policy, command.intercept, command.captureResponseBody),
+                                cookies = cookies,
+                                userAgent = parsed?.userAgent,
+                            ),
+                        )
+                    }
                 }
+                evaluateExtraction()
             }
         }
 
@@ -180,21 +236,46 @@ internal object WebKitGtkDriver {
             val window = gtk.gtk_window_new(0)
             gtk.gtk_window_set_title(window, command.title)
             gtk.gtk_window_set_default_size(window, 1024, 720)
+            val box = gtk.gtk_box_new(1, 0)
+            val bar = gtk.gtk_box_new(0, 6)
+            val statusLabel = gtk.gtk_label_new("")
+            blockedLabelRef.set(statusLabel)
+            fun addChild(parent: Pointer, child: Pointer, hExpand: Boolean, vExpand: Boolean) {
+                if (isGtk4) {
+                    if (hExpand) gtk.gtk_widget_set_hexpand(child, 1)
+                    if (vExpand) gtk.gtk_widget_set_vexpand(child, 1)
+                    gtk.gtk_box_append(parent, child)
+                } else {
+                    val expand = if (hExpand || vExpand) 1 else 0
+                    gtk.gtk_box_pack_start(parent, child, expand, expand, 0)
+                }
+            }
+            fun addButton(label: String, action: () -> Unit) {
+                val button = gtk.gtk_button_new_with_label(label)
+                val cb = ClickedCallback { _, _ -> action() }.also { callbacks += it }
+                gobj.g_signal_connect_data(button, "clicked", cb, Pointer.NULL, Pointer.NULL, 0)
+                addChild(bar, button, hExpand = false, vExpand = false)
+            }
+            val finishInteractive: () -> Unit = {
+                evalJs(wk, webView, "navigator.userAgent || ''", callbacks) { ua ->
+                    val cookies = readSoupCookies(wk, soup, glib, cookieManager, policy, visitedHosts)
+                    finishWith(HelperResult(ok = true, url = command.url, cookies = cookies, userAgent = ua, cancelled = false))
+                }
+            }
+            val clearFinishedCb = AsyncReadyCallback { _, _, _ ->
+                if (resultRef.get() == null) wk.webkit_web_view_reload(webView)
+            }.also { callbacks += it }
+            addChild(bar, statusLabel, hExpand = true, vExpand = false)
+            addButton("Back") { wk.webkit_web_view_go_back(webView) }
+            addButton("Reload") { wk.webkit_web_view_reload(webView) }
+            addButton("Clear cookies") {
+                val allTypes = if (isGtk4) WEBKIT_WEBSITE_DATA_ALL_GTK4 else WEBKIT_WEBSITE_DATA_ALL_GTK3
+                wk.webkit_website_data_manager_clear(dataManager, allTypes, 0L, Pointer.NULL, clearFinishedCb, Pointer.NULL)
+            }
+            addButton("Done") { finishInteractive() }
+            addChild(box, bar, hExpand = false, vExpand = false)
+            addChild(box, webView, hExpand = true, vExpand = true)
             if (isGtk4) {
-                val box = gtk.gtk_box_new(1, 0)
-                val bar = gtk.gtk_box_new(0, 6)
-                val doneBtn = gtk.gtk_button_new_with_label("Done")
-                val doneCb = ClickedCallback { _, _ ->
-                    evalJs(wk, webView, "navigator.userAgent || ''", callbacks) { ua ->
-                        val cookies = readSoupCookies(wk, soup, glib, cookieManager, policy, visitedHosts)
-                        finishWith(HelperResult(ok = true, url = command.url, cookies = cookies, userAgent = ua, cancelled = false))
-                    }
-                }.also { callbacks += it }
-                gobj.g_signal_connect_data(doneBtn, "clicked", doneCb, Pointer.NULL, Pointer.NULL, 0)
-                gtk.gtk_box_append(bar, doneBtn)
-                gtk.gtk_box_append(box, bar)
-                gtk.gtk_widget_set_vexpand(webView, 1)
-                gtk.gtk_box_append(box, webView)
                 gtk.gtk_window_set_child(window, box)
                 val closeCb = CloseRequestCallback { _, _ ->
                     finishWith(HelperResult(ok = true, cancelled = true))
@@ -203,10 +284,9 @@ internal object WebKitGtkDriver {
                 gobj.g_signal_connect_data(window, "close-request", closeCb, Pointer.NULL, Pointer.NULL, 0)
                 gtk.gtk_window_present(window)
             } else {
-                gtk.gtk_container_add(window, webView)
+                gtk.gtk_container_add(window, box)
                 val deleteCb = DeleteEventCallback { _, _ ->
-                    val cookies = readSoupCookies(wk, soup, glib, cookieManager, policy, visitedHosts)
-                    finishWith(HelperResult(ok = true, url = command.url, cookies = cookies, cancelled = false))
+                    finishWith(HelperResult(ok = true, cancelled = true))
                     0
                 }.also { callbacks += it }
                 gobj.g_signal_connect_data(window, "delete-event", deleteCb, Pointer.NULL, Pointer.NULL, 0)
@@ -223,7 +303,16 @@ internal object WebKitGtkDriver {
             glib.g_timeout_add(timeoutMs.toInt().coerceAtLeast(1), timeoutCb, Pointer.NULL)
         }
 
-        wk.webkit_web_view_load_uri(webView, command.url)
+        val request = wk.webkit_uri_request_new(command.url)
+        if (request == null) return HelperResult(ok = false, error = "WebKitGTK failed to create the request")
+        if (command.headers.isNotEmpty()) {
+            val headers = wk.webkit_uri_request_get_http_headers(request)
+            if (soup == null || headers == null) {
+                return HelperResult(ok = false, error = "WebKitGTK cannot apply request headers without libsoup")
+            }
+            for ((name, value) in command.headers) soup.soup_message_headers_replace(headers, name, value)
+        }
+        wk.webkit_web_view_load_request(webView, request)
         glib.g_main_loop_run(loop)
         glib.g_main_loop_unref(loop)
         return resultRef.get() ?: HelperResult(ok = false, error = "WebKitGTK exited without a result")
@@ -292,13 +381,25 @@ internal object WebKitGtkDriver {
         return result.values.toList()
     }
 
-    @kotlinx.serialization.Serializable
-    private data class JsPagePayload(
-        val url: String = "",
-        val html: String = "",
-        val scriptResult: String? = null,
-        val userAgent: String? = null,
-    )
+    private fun readRequestHeaders(wk: WebKitLib, soup: SoupLib?, request: Pointer?): Map<String, String> {
+        if (soup == null || request == null) return emptyMap()
+        val headers = runCatching { wk.webkit_uri_request_get_http_headers(request) }.getOrNull() ?: return emptyMap()
+        val result = LinkedHashMap<String, String>()
+        val callback = SoupHeaderCallback { name, value, _ ->
+            if (result.size >= MAX_WEBVIEW_INTERCEPT_HEADERS) return@SoupHeaderCallback
+            val headerName = name?.takeIf { it != Pointer.NULL }?.getString(0)?.trim()
+            if (headerName.isNullOrEmpty() || headerName.length > MAX_WEBVIEW_INTERCEPT_HEADER_NAME_CHARS) return@SoupHeaderCallback
+            val headerValue = value?.takeIf { it != Pointer.NULL }?.getString(0).orEmpty()
+            if (headerValue.length > MAX_WEBVIEW_INTERCEPT_HEADER_VALUE_CHARS) return@SoupHeaderCallback
+            result[headerName] = headerValue
+        }
+        runCatching { soup.soup_message_headers_foreach(headers, callback, Pointer.NULL) }
+        return result
+    }
+
+    internal fun interface SoupHeaderCallback : Callback {
+        fun invoke(name: Pointer?, value: Pointer?, userData: Pointer?)
+    }
 
     internal fun interface PolicyCallback : Callback {
         fun invoke(webView: Pointer?, decision: Pointer?, decisionType: Int): Int
@@ -343,8 +444,12 @@ internal object WebKitGtkDriver {
         fun gtk_window_present(window: Pointer)
         fun gtk_box_new(orientation: Int, spacing: Int): Pointer
         fun gtk_box_append(box: Pointer, child: Pointer)
+        fun gtk_box_pack_start(box: Pointer, child: Pointer, expand: Int, fill: Int, padding: Int)
         fun gtk_button_new_with_label(label: String): Pointer
+        fun gtk_label_new(text: String): Pointer
+        fun gtk_label_set_text(label: Pointer, text: String)
         fun gtk_widget_set_vexpand(widget: Pointer, expand: Int)
+        fun gtk_widget_set_hexpand(widget: Pointer, expand: Int)
         fun gtk_container_add(container: Pointer, widget: Pointer)
         fun gtk_widget_show_all(widget: Pointer)
     }
@@ -375,6 +480,8 @@ internal object WebKitGtkDriver {
         fun soup_cookie_get_path(cookie: Pointer): String?
         fun soup_cookie_get_secure(cookie: Pointer): Int
         fun soup_cookie_get_http_only(cookie: Pointer): Int
+        fun soup_message_headers_replace(headers: Pointer, name: String, value: String)
+        fun soup_message_headers_foreach(headers: Pointer, callback: SoupHeaderCallback, userData: Pointer?)
     }
 
     @Suppress("FunctionName", "LongParameterList")
@@ -384,6 +491,8 @@ internal object WebKitGtkDriver {
         fun webkit_network_session_new(dataDir: String, cacheDir: String): Pointer
         fun webkit_network_session_set_proxy_settings(session: Pointer, mode: Int, settings: Pointer)
         fun webkit_network_session_get_cookie_manager(session: Pointer): Pointer?
+        fun webkit_network_session_get_website_data_manager(session: Pointer): Pointer
+        fun webkit_website_data_manager_clear(manager: Pointer, types: Int, timespan: Long, cancellable: Pointer?, callback: AsyncReadyCallback?, userData: Pointer?)
         fun webkit_web_view_new_with_network_session(session: Pointer): Pointer
         fun webkit_web_context_new(): Pointer
         fun webkit_web_context_get_website_data_manager(context: Pointer): Pointer
@@ -391,14 +500,23 @@ internal object WebKitGtkDriver {
         fun webkit_web_context_get_cookie_manager(context: Pointer): Pointer?
         fun webkit_web_view_new_with_context(context: Pointer): Pointer
         fun webkit_web_view_load_uri(webView: Pointer, uri: String)
+        fun webkit_web_view_load_request(webView: Pointer, request: Pointer)
+        fun webkit_uri_request_new(uri: String): Pointer?
+        fun webkit_web_view_get_user_content_manager(webView: Pointer): Pointer?
+        fun webkit_user_script_new(source: String, injectedFrames: Int, injectionTime: Int, allowList: Pointer?, blockList: Pointer?): Pointer?
+        fun webkit_user_content_manager_add_script(manager: Pointer, script: Pointer)
         fun webkit_policy_decision_ignore(decision: Pointer?)
         fun webkit_navigation_policy_decision_get_navigation_action(decision: Pointer?): Pointer?
         fun webkit_navigation_action_get_request(action: Pointer?): Pointer?
         fun webkit_uri_request_get_uri(request: Pointer?): String?
+        fun webkit_uri_request_get_http_method(request: Pointer?): String?
+        fun webkit_uri_request_get_http_headers(request: Pointer?): Pointer?
         fun webkit_cookie_manager_set_persistent_storage(manager: Pointer, filename: String, storage: Int)
         fun webkit_cookie_manager_add_cookie(manager: Pointer, cookie: Pointer, cancellable: Pointer?, callback: Pointer?, userData: Pointer?)
         fun webkit_cookie_manager_get_cookies(manager: Pointer, uri: String, cancellable: Pointer?, callback: AsyncReadyCallback, userData: Pointer?)
         fun webkit_cookie_manager_get_cookies_finish(manager: Pointer, result: Pointer?, error: Pointer?): Pointer?
+        fun webkit_web_view_go_back(webView: Pointer)
+        fun webkit_web_view_reload(webView: Pointer)
         fun webkit_web_view_evaluate_javascript(webView: Pointer, script: String, length: Long, worldName: Pointer?, sourceUri: Pointer?, cancellable: Pointer?, callback: AsyncReadyCallback, userData: Pointer?)
         fun webkit_web_view_evaluate_javascript_finish(webView: Pointer, result: Pointer?, error: Pointer?): Pointer?
         fun jsc_value_to_string(value: Pointer): String?
