@@ -120,4 +120,11 @@ class Fb2Test {
         val rejected = assertFailsWith<BookRejected> { readFb2(fb2(body = body).encodeToByteArray()) }
         assertEquals(BookRejection.BROKEN, rejected.reason)
     }
+
+    @Test fun aParserStackOverflowIsRejectedAsNestedTooDeep() {
+        val rejected = assertFailsWith<BookRejected> {
+            readFb2Protected { throw StackOverflowError() }
+        }
+        assertEquals(BookRejection.BROKEN, rejected.reason)
+    }
 }
