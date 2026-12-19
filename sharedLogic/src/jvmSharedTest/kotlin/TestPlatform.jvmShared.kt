@@ -5,6 +5,7 @@ import okio.Path.Companion.toOkioPath
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.attribute.FileTime
+import java.util.zip.GZIPInputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -41,4 +42,17 @@ internal actual fun createSymbolicLink(link: Path, target: Path) {
 
 internal actual fun setLastModified(path: Path, millis: Long) {
     Files.setLastModifiedTime(path.toFile().toPath(), FileTime.fromMillis(millis))
+}
+
+internal actual fun independentGunzipSize(bytes: ByteArray): Long {
+    var total = 0L
+    GZIPInputStream(bytes.inputStream()).use { input ->
+        val buf = ByteArray(65_536)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            total += n
+        }
+    }
+    return total
 }

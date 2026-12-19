@@ -1,15 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
-import okio.Path.Companion.toPath
-import kotlin.io.path.createTempDirectory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DiagnosticsEnvironmentTest {
-    private val dir = createTempDirectory("diagnostics-env").toString()
+    private val dir = tempDirectory("diagnostics-env")
+
+    @AfterTest fun resetSingleton() = Diagnostics.resetForTest()
 
     @Test fun setupOrderIsKeptAndFactsAreSortedAfterIt() {
-        Diagnostics.open(dir.toPath()) { linkedMapOf("z" to "setup-z", "a" to "setup-a", "shared" to "setup") }
+        Diagnostics.open(dir) { linkedMapOf("z" to "setup-z", "a" to "setup-a", "shared" to "setup") }
         Diagnostics.fact("y", "fact-y")
         Diagnostics.fact("x", "fact-x")
         Diagnostics.fact("shared", "fact-shared")

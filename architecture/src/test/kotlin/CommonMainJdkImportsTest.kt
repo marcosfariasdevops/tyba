@@ -71,10 +71,14 @@ class CommonMainJdkImportsTest {
                 val b = sortedMapOf<Int,
                     String>(1 to "one")
                 val c = sortedAlias<Int, String>()
+                val h = sortedMapOf<String, List<Int>>()
+                val i = sortedMapOf<String, () -> Unit>()
+                val j = sortedAlias<String, Map<String, List<Int>>>()
                 val d = list.toSortedMap()
                 val e = list
                     .toSortedMap(compareBy { it })
                 val f = list.toSortedAlias()
+                val k = map.toSortedMap<String, List<Int>>()
                 map.putIfAbsent("k", 1)
                 map
                     .putIfAbsent("x", 2)
@@ -82,10 +86,10 @@ class CommonMainJdkImportsTest {
             }
         """.trimIndent()
         val found = jvmCollectionCallViolations(path, positive)
-        assertEquals(9, found.size, found.joinToString("\n"))
+        assertEquals(13, found.size, found.joinToString("\n"))
         assertTrue(found.all { Regex("""sharedLogic/src/commonMain/kotlin/Sample\.kt:\d+: """).containsMatchIn(it) }, found.toString())
-        assertEquals(3, found.count { ": JVM sortedMapOf call" in it }, found.toString())
-        assertEquals(3, found.count { ": JVM toSortedMap call" in it }, found.toString())
+        assertEquals(6, found.count { ": JVM sortedMapOf call" in it }, found.toString())
+        assertEquals(4, found.count { ": JVM toSortedMap call" in it }, found.toString())
         assertEquals(2, found.count { ": JVM Map.putIfAbsent call" in it }, found.toString())
         assertEquals(1, found.count { ": fully qualified JVM sortedMapOf call" in it }, found.toString())
 

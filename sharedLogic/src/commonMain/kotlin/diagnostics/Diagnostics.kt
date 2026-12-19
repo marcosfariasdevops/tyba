@@ -104,4 +104,12 @@ public object Diagnostics {
                 }
             }
         }
+
+    // why: commonTest proves environment() through this process-wide singleton; reset its state between tests
+    internal fun resetForTest() {
+        facts.clear()
+        setup = { emptyMap() }
+        dir = null
+        memory = null
+    }
 }

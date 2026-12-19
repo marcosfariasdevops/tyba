@@ -174,6 +174,53 @@ private fun lineAt(text: String, index: Int): Int = 1 + text.substring(0, index.
 
 private fun snippet(match: MatchResult): String = match.value.replace(Regex("\\s+"), " ").trim().take(80)
 
+/** Skips whitespace and optionally a balanced generic argument list before the call's `(`, handling nested generics and function types. */
+private fun callParenAfter(code: String, from: Int): Int? {
+    var i = from
+    while (i < code.length && code[i].isWhitespace()) i++
+    if (i < code.length && code[i] == '<') {
+        var depth = 0
+        while (i < code.length) {
+            val c = code[i]
+            when {
+                c == '-' && i + 1 < code.length && code[i + 1] == '>' -> i += 2
+
+                c == '<' -> {
+                    depth++
+                    i++
+                }
+
+                c == '>' -> {
+                    depth--
+                    i++
+                    if (depth == 0) break
+                }
+
+                else -> i++
+            }
+        }
+        if (depth != 0) return null
+        while (i < code.length && code[i].isWhitespace()) i++
+    }
+    return if (i < code.length && code[i] == '(') i else null
+}
+
+private fun scanCalls(
+    path: String,
+    code: String,
+    pattern: Regex,
+    nameGroup: Int,
+    label: String,
+    out: MutableList<String>,
+) {
+    for (m in pattern.findAll(code)) {
+        val open = callParenAfter(code, m.range.last + 1) ?: continue
+        val nameRange = m.groups[nameGroup]?.range ?: m.range
+        val snippetText = code.substring(m.range.first, open + 1).replace(Regex("\\s+"), " ").trim().take(80)
+        out += "$path:${lineAt(code, nameRange.first)}: $label ($snippetText)"
+    }
+}
+
 /**
  * Kotlin collection calls that resolve only on the JVM: sortedMapOf, toSortedMap and Java Map.putIfAbsent.
  * Detection is a source convention: comments and literals are ignored, explicit import aliases are resolved, and a
@@ -200,26 +247,22 @@ internal fun jvmCollectionCallViolations(path: String, text: String): List<Strin
         declarations += m.groupValues[1]
     }
     val violations = mutableListOf<String>()
-    fun report(match: MatchResult, label: String) {
-        val index = match.range.first + match.value.indexOfFirst { it.isLetter() }.coerceAtLeast(0)
-        violations += "$path:${lineAt(code, index)}: $label (${snippet(match)})"
-    }
     val sortedNames = importedSortedMap - declarations
     if (sortedNames.isNotEmpty()) {
-        val calls = Regex("""(?<![\w.])(?:${sortedNames.joinToString("|") { Regex.escape(it) }})\s*(?:<[^<>()]*>\s*)?\(""")
-        calls.findAll(code).forEach { report(it, "JVM sortedMapOf call") }
+        val calls = Regex("""(?<![\w.])(${sortedNames.joinToString("|") { Regex.escape(it) }})\b""")
+        scanCalls(path, code, calls, 1, "JVM sortedMapOf call", violations)
     }
     val toSortedNames = importedToSorted - declarations
     if (toSortedNames.isNotEmpty()) {
-        val calls = Regex("""\.\s*(?:${toSortedNames.joinToString("|") { Regex.escape(it) }})\s*(?:<[^<>()]*>\s*)?\(""")
-        calls.findAll(code).forEach { report(it, "JVM toSortedMap call") }
+        val calls = Regex("""\.\s*(${toSortedNames.joinToString("|") { Regex.escape(it) }})\b""")
+        scanCalls(path, code, calls, 1, "JVM toSortedMap call", violations)
     }
     if ("putIfAbsent" !in declarations) {
-        val calls = Regex("""\.\s*putIfAbsent\s*(?:<[^<>()]*>\s*)?\(""")
-        calls.findAll(code).forEach { report(it, "JVM Map.putIfAbsent call") }
+        val calls = Regex("""\.\s*(putIfAbsent)\b""")
+        scanCalls(path, code, calls, 1, "JVM Map.putIfAbsent call", violations)
     }
-    Regex("""\bkotlin\s*\.\s*collections\s*\.\s*(sortedMapOf|toSortedMap)\s*(?:<[^<>()]*>\s*)?\(""").findAll(code)
-        .forEach { report(it, "fully qualified JVM ${it.groupValues[1]} call") }
+    scanCalls(path, code, Regex("""\bkotlin\s*\.\s*collections\s*\.\s*(sortedMapOf)\b"""), 1, "fully qualified JVM sortedMapOf call", violations)
+    scanCalls(path, code, Regex("""\bkotlin\s*\.\s*collections\s*\.\s*(toSortedMap)\b"""), 1, "fully qualified JVM toSortedMap call", violations)
     return violations.sortedBy { Regex(""":(\d+):""").find(it)?.groupValues?.get(1)?.toIntOrNull() ?: 0 }
 }
 

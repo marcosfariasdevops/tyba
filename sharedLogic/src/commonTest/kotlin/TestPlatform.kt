@@ -26,6 +26,9 @@ internal expect fun createSymbolicLink(link: Path, target: Path)
 
 internal expect fun setLastModified(path: Path, millis: Long)
 
+/** Decoded bytes of a gzip stream by the JDK decoder, independent of the Okio one production uses. */
+internal expect fun independentGunzipSize(bytes: ByteArray): Long
+
 internal fun zipOf(vararg entries: Pair<String, String>): ByteArray = testZipBytes(entries.map { it.first to it.second.encodeToByteArray() })
 
 internal fun gzipOf(text: String): ByteArray = gzipBytes(text.encodeToByteArray())

@@ -28,9 +28,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.gunzipBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.independentGunzipSize
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
@@ -274,7 +274,7 @@ class BackupTest {
 
     @Test fun aBackupOverTheOldCapEncodes() {
         val backup = Backup(BACKUP_VERSION, 0, setOf(BackupSection.SETTINGS), mapOf("settings" to kotlinx.serialization.json.JsonPrimitive("a".repeat(65 * 1024 * 1024))))
-        assertTrue(gunzipBytes(encodeBackup(backup)).size > 64 * 1024 * 1024)
+        assertTrue(independentGunzipSize(encodeBackup(backup)) > 64L * 1024 * 1024)
     }
 
     @Test fun decodeRefusesAboveItsCap() {
