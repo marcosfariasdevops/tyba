@@ -2,8 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import coil3.ImageLoader
 import coil3.PlatformContext
+import coil3.annotation.ExperimentalCoilApi
 import coil3.getExtra
 import coil3.intercept.Interceptor
+import coil3.network.ConnectivityChecker
+import coil3.network.NetworkFetcher
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ErrorResult
@@ -15,13 +18,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionImageId
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionSessionHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SessionSafeNetworkClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.extensionSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private val context = PlatformContext.INSTANCE
 private val page = PageImage("https://example.org/c1/1.png")
@@ -117,5 +128,60 @@ class ExtensionImageHeadersTest {
         assertIs<ErrorResult>(loader.execute(local))
         assertEquals(emptyList(), calls)
         assertNull(captured.first().header("Cookie"))
+    }
+
+    @OptIn(ExperimentalCoilApi::class)
+    @Test
+    fun networkClientReResolvesSessionHeadersOnEveryRedirectHop() = runBlocking<Unit> {
+        val seen = mutableMapOf<String, Map<String, String?>>()
+        val http = HttpClient(
+            MockEngine { req ->
+                val url = req.url.toString()
+                seen[url] = mapOf(
+                    "Cookie" to req.headers[HttpHeaders.Cookie],
+                    "User-Agent" to req.headers[HttpHeaders.UserAgent],
+                    "Referer" to req.headers[HttpHeaders.Referrer],
+                )
+                when (url) {
+                    "https://example.org/a.png" -> respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://cdn.example.org/b.png"))
+                    "https://cdn.example.org/b.png" -> respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://evil.org/c.png"))
+                    else -> respond(byteArrayOf(1, 2, 3), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+                }
+            },
+        )
+        val lookups = mutableListOf<Collection<String>>()
+        val lookup: suspend (String, String, Collection<String>) -> Map<String, String> = { _, url, existing ->
+            lookups += existing.toList()
+            when {
+                url.startsWith("https://example.org/") -> mapOf("Cookie" to "sid=a", "User-Agent" to "Agent/1")
+                url.startsWith("https://cdn.example.org/") -> mapOf("Cookie" to "sid=b", "User-Agent" to "Agent/1")
+                else -> emptyMap()
+            }
+        }
+        val imageLoader = ImageLoader.Builder(context).components {
+            add(ExtensionSessionHeaders(lookup))
+            add(
+                NetworkFetcher.Factory(
+                    networkClient = { SessionSafeNetworkClient(http, lookup) },
+                    connectivityChecker = { ConnectivityChecker.ONLINE },
+                ),
+            )
+        }.build()
+        val result = imageLoader.execute(
+            request(
+                "https://example.org/a.png",
+                source = "test.ext",
+                headers = NetworkHeaders.Builder().set("Referer", "https://example.org/").build(),
+            ),
+        )
+        assertIs<ErrorResult>(result)
+        assertEquals("sid=a", seen.getValue("https://example.org/a.png")["Cookie"])
+        assertEquals("sid=b", seen.getValue("https://cdn.example.org/b.png")["Cookie"])
+        assertEquals("https://example.org/", seen.getValue("https://cdn.example.org/b.png")["Referer"])
+        assertNull(seen.getValue("https://evil.org/c.png")["Cookie"])
+        assertNull(seen.getValue("https://evil.org/c.png")["User-Agent"])
+        assertEquals("https://example.org/", seen.getValue("https://evil.org/c.png")["Referer"])
+        assertTrue(lookups.isNotEmpty())
+        assertTrue(lookups.none { names -> names.any { it.equals("Cookie", true) || it.equals("User-Agent", true) } })
     }
 }

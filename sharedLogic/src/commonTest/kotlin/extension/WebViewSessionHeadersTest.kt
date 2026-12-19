@@ -5,21 +5,35 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.cacheKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fetchTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import kotlin.io.encoding.Base64
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -53,6 +67,30 @@ globalThis.extension = {
   },
   async detail(id) {
     return { item: { id, type: "video", title: "t", url: "https://example.org/" + id } };
+  },
+};
+""".trimIndent()
+
+private val BOOK_SESSION = """
+globalThis.extension = {
+  async book(id) {
+    return { epub: "https://example.org/" + id + ".epub", headers: { Referer: "https://example.org/" } };
+  },
+};
+""".trimIndent()
+
+private val BOOK_EXPLICIT_HEADERS = """
+globalThis.extension = {
+  async book(id) {
+    return { epub: "https://example.org/" + id + ".epub", headers: { Referer: "https://example.org/", cookie: "ext=1", "user-agent": "ExtUA" } };
+  },
+};
+""".trimIndent()
+
+private val HTML_BOOK_SESSION = """
+globalThis.extension = {
+  async book(id) {
+    return { html: '<h1>Hello</h1><img src="pic.png"/>', baseUrl: "https://example.org/b/", headers: { Referer: "https://example.org/" } };
   },
 };
 """.trimIndent()
@@ -180,7 +218,10 @@ class WebViewSessionHeadersTest {
             lib.install(keys, webViewManifest() to "globalThis.extension = {};")
             lib.prefs.set(webViewCookiesPref("test.ext"), listOf(WebViewCookie("sid", "a", "example.org", "/")))
             lib.prefs.set(webViewUserAgentPref("test.ext"), "AgentA/1")
-            assertTrue(lib.extensions.webViewSessionHeaders("test.ext", listOf("https://example.org/x"), listOf("Cookie")).none { it.key.equals("Cookie", true) })
+            assertEquals(
+                mapOf("User-Agent" to "AgentA/1"),
+                lib.extensions.webViewSessionHeaders("test.ext", listOf("https://example.org/x"), listOf("Cookie")),
+            )
             assertEquals(
                 mapOf("User-Agent" to "AgentA/1"),
                 lib.extensions.webViewSessionHeaders("test.ext", listOf("https://example.org/x"), listOf("cookie")),
@@ -275,8 +316,8 @@ class WebViewSessionHeadersTest {
             lib.install(
                 keys,
                 webViewManifest(id = "test.ext") to PAGES_AND_STREAMS,
-                webViewManifest(id = "explicit.ext", domains = listOf("explicit.org")) to EXPLICIT_HEADERS,
-                webViewManifest(id = "plain.ext", domains = listOf("plain.org"), capabilities = setOf(Capability.SEARCH)) to PAGES_AND_STREAMS,
+                webViewManifest(id = "explicit.ext", domains = listOf("example.org")) to EXPLICIT_HEADERS,
+                webViewManifest(id = "plain.ext", domains = listOf("example.org"), capabilities = setOf(Capability.SEARCH)) to PAGES_AND_STREAMS,
             )
             fun item(source: String, id: String) = PlayItem(source, id, ContentType.VIDEO, "t", "https://example.org/$id")
 
@@ -288,7 +329,7 @@ class WebViewSessionHeadersTest {
             val afterClear = lib.streams.resolveMedia(item("test.ext", "c1"), forDownload = true)
             assertEquals(mapOf("Referer" to "https://example.org/"), afterClear.streams.playerHeaders)
 
-            lib.prefs.set(webViewCookiesPref("explicit.ext"), listOf(WebViewCookie("sid", "a", "explicit.org", "/")))
+            lib.prefs.set(webViewCookiesPref("explicit.ext"), listOf(WebViewCookie("sid", "a", "example.org", "/")))
             lib.prefs.set(webViewUserAgentPref("explicit.ext"), "AgentA/1")
             val explicit = lib.streams.resolveMedia(item("explicit.ext", "c1"), forDownload = true)
             assertEquals(mapOf("Referer" to "https://example.org/", "cookie" to "ext=1", "user-agent" to "ExtUA"), explicit.streams.playerHeaders)
@@ -302,6 +343,153 @@ class WebViewSessionHeadersTest {
             assertEquals(mapOf("Referer" to "https://example.org/"), plainStreams.streams.playerHeaders)
         } finally {
             lib.scope.cancel()
+        }
+    }
+
+    @Test fun redirectsReResolveSessionHeadersPerHopAndPreserveExplicitOnes() = runTest {
+        val keys = Keys()
+        val lib = graph()
+        try {
+            lib.install(keys, webViewManifest(domains = listOf("example.org", "cdn.example.org")) to "globalThis.extension = {};")
+            lib.prefs.set(
+                webViewCookiesPref("test.ext"),
+                listOf(
+                    WebViewCookie("a", "1", "example.org", "/a"),
+                    WebViewCookie("cdn", "2", "cdn.example.org", "/"),
+                ),
+            )
+            lib.prefs.set(webViewUserAgentPref("test.ext"), "AgentA/1")
+            val headers = lib.extensions.mergeWebViewSessionHeaders(
+                "test.ext",
+                mapOf("Referer" to "https://example.org/"),
+                listOf("https://example.org/a/1"),
+            )
+            assertTrue(headers is ExtensionRequestHeaders)
+            val seen = mutableMapOf<String, Map<String, String?>>()
+            val http = HttpClient(
+                MockEngine { req ->
+                    val url = req.url.toString()
+                    seen[url] = mapOf(
+                        "Cookie" to req.headers[HttpHeaders.Cookie],
+                        "User-Agent" to req.headers[HttpHeaders.UserAgent],
+                        "Referer" to req.headers[HttpHeaders.Referrer],
+                    )
+                    when (url) {
+                        "https://example.org/a/1" -> respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://cdn.example.org/b"))
+                        "https://cdn.example.org/b" -> respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://evil.org/c"))
+                        else -> respond("ok", HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, "2"))
+                    }
+                },
+            )
+            val part = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "webview-fetch-${Random.nextLong()}.part"
+            try {
+                assertEquals(2L, fetchTo(http, "https://example.org/a/1", headers, part))
+                assertEquals("a=1", seen.getValue("https://example.org/a/1")["Cookie"])
+                assertEquals("AgentA/1", seen.getValue("https://example.org/a/1")["User-Agent"])
+                assertEquals("https://example.org/", seen.getValue("https://example.org/a/1")["Referer"])
+                assertEquals("cdn=2", seen.getValue("https://cdn.example.org/b")["Cookie"])
+                assertEquals("AgentA/1", seen.getValue("https://cdn.example.org/b")["User-Agent"])
+                assertEquals("https://example.org/", seen.getValue("https://cdn.example.org/b")["Referer"])
+                assertNull(seen.getValue("https://evil.org/c")["Cookie"])
+                assertNull(seen.getValue("https://evil.org/c")["User-Agent"])
+                assertEquals("https://example.org/", seen.getValue("https://evil.org/c")["Referer"])
+                assertFalse(seen.keys.any { it.contains("evil.org") && seen.getValue(it)["Cookie"] != null })
+            } finally {
+                FileSystem.SYSTEM.delete(part, mustExist = false)
+                FileSystem.SYSTEM.delete((part.toString() + ".total").toPath(), mustExist = false)
+            }
+        } finally {
+            lib.scope.cancel()
+        }
+    }
+
+    @Test fun bookContentMergesSessionHeadersAtReadTimeAndExplicitWins() = runTest {
+        val keys = Keys()
+        val lib = graph()
+        try {
+            lib.install(
+                keys,
+                webViewManifest(id = "book.ext") to BOOK_SESSION,
+                webViewManifest(id = "bookx.ext") to BOOK_EXPLICIT_HEADERS,
+            )
+            lib.prefs.set(webViewCookiesPref("book.ext"), listOf(WebViewCookie("sid", "b", "example.org", "/")))
+            lib.prefs.set(webViewUserAgentPref("book.ext"), "AgentBook/1")
+            assertEquals(
+                mapOf("Referer" to "https://example.org/", "Cookie" to "sid=b", "User-Agent" to "AgentBook/1"),
+                lib.streams.bookContent("book.ext", "e1").headers,
+            )
+            lib.extensions.clearWebViewSession("book.ext")
+            assertEquals(mapOf("Referer" to "https://example.org/"), lib.streams.bookContent("book.ext", "e1").headers)
+            lib.prefs.set(webViewCookiesPref("bookx.ext"), listOf(WebViewCookie("sid", "b", "example.org", "/")))
+            lib.prefs.set(webViewUserAgentPref("bookx.ext"), "AgentBook/1")
+            assertEquals(
+                mapOf("Referer" to "https://example.org/", "cookie" to "ext=1", "user-agent" to "ExtUA"),
+                lib.streams.bookContent("bookx.ext", "e1").headers,
+            )
+        } finally {
+            lib.scope.cancel()
+        }
+    }
+
+    @Test fun openingAnHtmlBookDoesNotPersistSessionHeadersAndEpubFetchesUseThem() = runTest {
+        val keys = Keys()
+        val lib = graph()
+        try {
+            lib.install(keys, webViewManifest(id = "html.ext") to HTML_BOOK_SESSION)
+            lib.prefs.set(webViewCookiesPref("html.ext"), listOf(WebViewCookie("sid", "h", "example.org", "/")))
+            lib.prefs.set(webViewUserAgentPref("html.ext"), "AgentHtml/1")
+            lib.localBooks.open("html.ext", "h1").use { book ->
+                val image = book.image("https://example.org/b/pic.png") as BookImage.Url
+                assertEquals(mapOf("Referer" to "https://example.org/"), image.headers)
+            }
+            val cacheMeta = lib.cacheDir / "books" / "${cacheKey("html.ext", "h1")}.json"
+            val stored = FileSystem.SYSTEM.read(cacheMeta) { readUtf8() }
+            assertFalse(stored.contains("Cookie", ignoreCase = true))
+            assertFalse(stored.contains("User-Agent", ignoreCase = true))
+            assertFalse(stored.contains("sid=h"))
+            assertFalse(stored.contains("AgentHtml"))
+            lib.extensions.clearWebViewSession("html.ext")
+            lib.localBooks.open("html.ext", "h1").use { book ->
+                val image = book.image("https://example.org/b/pic.png") as BookImage.Url
+                assertEquals(mapOf("Referer" to "https://example.org/"), image.headers)
+            }
+        } finally {
+            lib.scope.cancel()
+        }
+
+        val epubKeys = Keys()
+        val seen = mutableListOf<Map<String, String?>>()
+        val http = HttpClient(
+            MockEngine { req ->
+                seen += mapOf(
+                    "Cookie" to req.headers[HttpHeaders.Cookie],
+                    "User-Agent" to req.headers[HttpHeaders.UserAgent],
+                    "Referer" to req.headers[HttpHeaders.Referrer],
+                )
+                val bytes = testEpub()
+                respond(bytes, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, bytes.size.toString()))
+            },
+        )
+        val epubLib = testGraph(
+            db = testDatabase(),
+            http = http,
+            extensionHttp = HttpFetcher { req -> HttpResponse(req.url, 200, emptyMap(), "{}") },
+            clock = { NOW },
+        )
+        try {
+            epubLib.install(
+                epubKeys,
+                webViewManifest(id = "epub.ext") to BOOK_SESSION,
+            )
+            epubLib.prefs.set(webViewCookiesPref("epub.ext"), listOf(WebViewCookie("sid", "e", "example.org", "/")))
+            epubLib.prefs.set(webViewUserAgentPref("epub.ext"), "AgentEpub/1")
+            epubLib.localBooks.open("epub.ext", "e1").close()
+            assertEquals(1, seen.size)
+            assertEquals("sid=e", seen.single()["Cookie"])
+            assertEquals("AgentEpub/1", seen.single()["User-Agent"])
+            assertEquals("https://example.org/", seen.single()["Referer"])
+        } finally {
+            epubLib.scope.cancel()
         }
     }
 }
