@@ -9,6 +9,7 @@ import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -277,7 +278,6 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single<ExtensionRepository> { graph.extensions }
     single<FeedRepository> { graph.feed }
     single<FeedHighlights> { graph.get() }
-    single<StreamRepository> { graph.streams }
     single<ChannelRepository> { graph.channels }
     single<SubscriptionRepository> { graph.subscriptions }
     single<BackupRepository> { graph.backup }
@@ -285,9 +285,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { graph.tunnelControl }
     single { graph.trackerLogin }
     single { graph.device }
-    single(BackgroundScope) { graph.scope }
     single<() -> Long>(Clock) { graph.clock }
-    single(IoDispatcher) { graph.ioDispatcher }
     single<GroupRepository> { graph.groups }
     single<MediaLinkRepository> { graph.mediaLinkRepository }
     single<UpdatesRepository> { graph.updates }
@@ -310,7 +308,6 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { graph.sourceCalls }
     single { graph.db.textVariants() }
     single { graph.watchTogether }
-    single { graph.device }
     single { graph.workReader }
     single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
     single<CoroutineScope>(BackgroundScope) { graph.scope }
@@ -320,7 +317,6 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { player }
     single { player.platform }
     single { player.controller }
-    single(Clock) { graph.clock }
     single { player.downloads }
     single { graph.startup }
     single { graph.linkResolver }
@@ -332,6 +328,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
 @Composable
 internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null) {
     val koin = remember(graph, player) { koinApplication { modules(testAppModule(graph, player)) } }
+    DisposableEffect(koin) { onDispose { koin.close() } }
     KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock) }
 }
 
@@ -389,6 +386,7 @@ internal fun TestHost(
     val ui = remember(graph, player) { player ?: testPlayerUi(graph, levels) }
     // why: a destination under test takes its ViewModel with koinViewModel, so it needs the graph App would have
     val koin = remember(graph, ui) { koinApplication { modules(testAppModule(graph, ui)) } }
+    DisposableEffect(koin) { onDispose { koin.close() } }
     val titleLanguages = remember(koin) { koin.koin.get<TitleLanguagesUseCase>() }
     KoinIsolatedContext(koin) {
         CompositionLocalProvider(
