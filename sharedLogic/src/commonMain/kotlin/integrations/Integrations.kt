@@ -73,7 +73,7 @@ public fun youtubeVideoId(url: String): String? {
     return id?.takeIf { YOUTUBE_ID.matches(it) }
 }
 
-internal fun hashPrefix(videoId: String): String = sha256(videoId.encodeToByteArray()).take(2).toHexString()
+internal fun hashPrefix(videoId: String): String = sha256(videoId.encodeToByteArray()).take(2).toByteArray().toHexString()
 
 private val json = Json { ignoreUnknownKeys = true }
 

@@ -66,7 +66,7 @@ internal fun sha256(bytes: ByteArray): ByteArray = sha256Of(bytes)
 // why: hashing each file first gives a fixed-length message, so no split point between the two files is ambiguous
 public fun signedMessage(manifest: ByteArray, bundle: ByteArray): ByteArray = sha256(manifest) + sha256(bundle)
 
-public fun fingerprint(key: ByteArray): String = sha256(key).take(16).toHexString().chunked(4).joinToString(":")
+public fun fingerprint(key: ByteArray): String = sha256(key).take(16).toByteArray().toHexString().chunked(4).joinToString(":")
 
 // why: the signature covers raw bytes but the database keeps text; lossy decoding would store text that never verifies again
 internal fun strictUtf8(bytes: ByteArray): String = try {
