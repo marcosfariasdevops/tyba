@@ -1,8 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
 import com.android.build.api.variant.SigningConfigInfo
-import org.gradle.api.file.FileTreeElement
-import org.gradle.api.specs.Spec
 import org.gradle.api.tasks.TaskProvider
 import java.io.File
 import java.security.KeyStore
@@ -215,14 +213,9 @@ val hostSqliteDir = providers.systemProperty("os.name").zip(providers.systemProp
 }
 val unpackHostSqlite = tasks.register<Sync>("unpackHostSqlite") {
     description = "Unpacks the host's bundled SQLite natives for the unit tests."
+    // why: the provider is read when the lazy task is configured, so the pattern is stored without a script-capturing filter
+    include("natives/${hostSqliteDir.get()}/*")
     from({ hostSqlite.get().files.map { zipTree(it) } }) {
-        include(
-            Spec<FileTreeElement> { element ->
-                val dir = "natives/${hostSqliteDir.get()}"
-                val path = element.relativePath.pathString
-                path == "natives" || path == dir || path.startsWith("$dir/")
-            },
-        )
         eachFile { path = name }
     }
     includeEmptyDirs = false
