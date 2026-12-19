@@ -23,6 +23,25 @@ import kotlin.test.assertTrue
 
 class SessionMediaBridgeTest {
     @Test
+    fun `preserves HEAD length and routes unlabelled manifests`() {
+        LocalServer { ex ->
+            if (ex.requestMethod == "HEAD") {
+                ex.responseHeaders.set("Content-Length", "1234")
+                ex.sendResponseHeaders(200, -1)
+            } else {
+                ex.respond(200, "#EXTM3U\nhttps://example.org/video.ts", mapOf("Content-Type" to "text/plain"))
+            }
+        }.use { upstream ->
+            SessionMediaBridge(OkHttpClient()) { emptyMap() }.use { bridge ->
+                val url = bridge.url(upstream.url("/watch"))
+                val head = Request.Builder().url(url).head().build()
+                OkHttpClient().newCall(head).execute().use { assertEquals("1234", it.header("Content-Length")) }
+                assertEquals(originOf(url), originOf(getText(url).substringAfter('\n')))
+            }
+        }
+    }
+
+    @Test
     fun `forwards Range and streams the 206 response`() {
         val payload = ByteArray(100) { it.toByte() }
         val upstream = LocalServer { ex ->
