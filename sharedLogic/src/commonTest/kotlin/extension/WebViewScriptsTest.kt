@@ -524,10 +524,14 @@ class WebViewScriptsTest {
                     await (async () => {
                       const xhr = new XMLHttpRequest();
                       xhr.syncLoadend = true;
+                      let sent;
+                      xhr.onreadystatechange = () => {
+                        if (xhr.readyState !== 1) return;
+                        xhr.setRequestHeader("X-Sync", "yes");
+                        globalThis.__xhrBody = "sync-body";
+                        sent = xhr.send();
+                      };
                       xhr.open("POST", "https://cdn.example.org/sync.m3u8");
-                      xhr.setRequestHeader("X-Sync", "yes");
-                      globalThis.__xhrBody = "sync-body";
-                      const sent = xhr.send();
                       const entries = __tybaTakeIntercepted();
                       return JSON.stringify({
                         sent: sent,
@@ -587,6 +591,8 @@ class WebViewScriptsTest {
                       xhr.open("POST", "https://cdn.example.org/new.m3u8");
                       xhr.setRequestHeader("X-New", "yes");
                       xhr.send();
+                      // The previous loadend arrives after its onload handler opens and sends the new request.
+                      xhr.__fireLoadend();
                       xhr.complete(202, "new-body");
                       await __settle();
                       const entries = __tybaTakeIntercepted();
@@ -784,6 +790,8 @@ private val HOOK_PRELUDE = """
     FakeXHR.prototype.open = function(method, url) {
       this.openMethod = method;
       this.openUrl = url;
+      this.readyState = 1;
+      if (this.onreadystatechange) this.onreadystatechange();
     };
     FakeXHR.prototype.setRequestHeader = function(name, value) {
       this.headers[name] = value;
@@ -808,6 +816,7 @@ private val HOOK_PRELUDE = """
       }
     };
     FakeXHR.prototype.complete = function(status, body) {
+      this.readyState = 4;
       this.status = status;
       this.responseText = body === undefined || body === null ? "" : String(body);
       this.__fireLoadend();
@@ -818,6 +827,7 @@ private val HOOK_PRELUDE = """
       this.status = this.holdLoadend ? 0 : 200;
       this.responseText = this.holdLoadend ? "" : (globalThis.__xhrBody || "");
       if (!this.failListeners && !this.holdLoadend) {
+        this.readyState = 4;
         if (this.syncLoadend) {
           this.__fireLoadend();
         } else {
