@@ -24,8 +24,15 @@ internal object WkWebViewDriver {
 
     internal fun macProxyEndpoint(command: HelperCommand): String = "${command.proxyHost}:${command.proxyPort}"
 
+    internal fun isMacOS14OrLater(osVersion: String): Boolean {
+        // Darwin 23 is the macOS 14 kernel; older releases lack the Network.framework proxy APIs this driver requires.
+        val major = osVersion.trim().substringBefore('.').toIntOrNull() ?: return false
+        return major >= 23
+    }
+
     fun isAvailable(): Boolean {
         if (DesktopOs.current() != DesktopOs.MACOS) return false
+        if (!isMacOS14OrLater(System.getProperty("os.version").orEmpty())) return false
         return File("/usr/bin/osascript").canExecute() &&
             canLoad("/System/Library/Frameworks/WebKit.framework/WebKit") &&
             canLoad("/System/Library/Frameworks/Network.framework/Network")
@@ -273,7 +280,7 @@ internal object WkWebViewDriver {
             return HelperResult(ok = false, error = "WkWebViewDriver runs on macOS only")
         }
         if (!isAvailable()) {
-            return HelperResult(ok = false, error = "macOS WebKit.framework / Network.framework / osascript is unavailable")
+            return HelperResult(ok = false, error = "macOS 14+ WebKit.framework / Network.framework / osascript is unavailable")
         }
         val script = buildWkWebViewScript(command)
         val process = ProcessBuilder("/usr/bin/osascript", "-l", "JavaScript", "-")

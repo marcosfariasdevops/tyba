@@ -11,10 +11,18 @@ public const val MAX_WEBVIEW_INTERCEPT_BODY_CHARS: Int = 256 * 1024
 /** Total response-body cap across every intercepted entry in one load result (1 MiB). */
 public const val MAX_WEBVIEW_INTERCEPT_BODY_TOTAL_CHARS: Int = 4 * MAX_WEBVIEW_INTERCEPT_BODY_CHARS
 
-private const val MAX_WEBVIEW_HEADERS: Int = 64
-private const val MAX_WEBVIEW_HEADER_NAME_CHARS: Int = 128
-private const val MAX_WEBVIEW_HEADER_VALUE_CHARS: Int = 4 * 1024
-private const val MAX_INTERCEPT_URL_CHARS: Int = 8 * 1024
+/** Most request headers captured for one intercepted entry. */
+public const val MAX_WEBVIEW_INTERCEPT_HEADERS: Int = 64
+
+/** Longest accepted request header name on a WebView capture. */
+public const val MAX_WEBVIEW_INTERCEPT_HEADER_NAME_CHARS: Int = 128
+
+/** Longest accepted request header value on a WebView capture. */
+public const val MAX_WEBVIEW_INTERCEPT_HEADER_VALUE_CHARS: Int = 4 * 1024
+
+/** Longest accepted intercepted URL. */
+public const val MAX_WEBVIEW_INTERCEPT_URL_CHARS: Int = 8 * 1024
+
 private const val MAX_INTERCEPT_METHOD_CHARS: Int = 16
 
 /** Keeps only syntactically valid, bounded request headers so a CR/LF or oversized value cannot reach an engine. */
@@ -22,21 +30,44 @@ public fun sanitizeWebViewRequestHeaders(headers: Map<String, String>): Map<Stri
     if (headers.isEmpty()) return emptyMap()
     val out = LinkedHashMap<String, String>()
     for ((rawName, rawValue) in headers) {
-        if (out.size >= MAX_WEBVIEW_HEADERS) break
+        if (out.size >= MAX_WEBVIEW_INTERCEPT_HEADERS) break
         val name = rawName.trim()
         if (!isHeaderName(name)) continue
-        if (rawValue.length > MAX_WEBVIEW_HEADER_VALUE_CHARS) continue
-        if (rawValue.any { it == '\r' || it == '\n' || it == '\u0000' }) continue
+        if (rawValue.length > MAX_WEBVIEW_INTERCEPT_HEADER_VALUE_CHARS) continue
+        if (rawValue.any { it.code < 0x20 && it != '\t' }) continue
         out[name] = rawValue.trim()
     }
     return out
 }
 
-private fun isHeaderName(name: String): Boolean = name.isNotEmpty() && name.length <= MAX_WEBVIEW_HEADER_NAME_CHARS && name.all(::isHeaderTokenChar)
+private fun isHeaderName(name: String): Boolean = name.isNotEmpty() && name.length <= MAX_WEBVIEW_INTERCEPT_HEADER_NAME_CHARS && name.all(::isHeaderTokenChar)
 
 private fun isHeaderTokenChar(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' ||
     c == '!' || c == '#' || c == '$' || c == '%' || c == '&' || c == '\'' || c == '*' || c == '+' ||
     c == '-' || c == '.' || c == '^' || c == '_' || c == '`' || c == '|' || c == '~'
+
+/**
+ * Adds one native capture only while [intercepted] has room, after the allowlist and intercept patterns match,
+ * calling [headers] lazily so a full or non-matching capture does not retain header maps. The stored entry has a
+ * bounded URL, normalized method and sanitized headers.
+ */
+public fun appendInterceptedRequest(
+    intercepted: MutableList<InterceptedRequest>,
+    policy: WebViewPolicy,
+    patterns: List<String>,
+    url: String,
+    method: String?,
+    headers: () -> Map<String, String>,
+) {
+    if (intercepted.size >= MAX_WEBVIEW_INTERCEPTED) return
+    val target = url.trim()
+    if (target.isEmpty() || target.length > MAX_WEBVIEW_INTERCEPT_URL_CHARS) return
+    if (!policy.matchesIntercept(target, patterns)) return
+    val normalizedMethod = method?.trim().orEmpty().uppercase().take(MAX_INTERCEPT_METHOD_CHARS).ifEmpty { "GET" }
+    val boundedHeaders = sanitizeWebViewRequestHeaders(headers())
+    if (intercepted.size >= MAX_WEBVIEW_INTERCEPTED) return
+    intercepted += InterceptedRequest(target, normalizedMethod, boundedHeaders)
+}
 
 /**
  * Re-applies the allowlist and intercept patterns to driver-captured entries, bounds headers/URLs/methods,
@@ -54,7 +85,7 @@ public fun boundedInterceptedRequests(
     for (raw in requests) {
         if (out.size >= MAX_WEBVIEW_INTERCEPTED) break
         val url = raw.url.trim()
-        if (url.length > MAX_INTERCEPT_URL_CHARS) continue
+        if (url.length > MAX_WEBVIEW_INTERCEPT_URL_CHARS) continue
         if (!policy.matchesIntercept(url, patterns)) continue
         val method = raw.method.trim().uppercase().take(MAX_INTERCEPT_METHOD_CHARS).ifEmpty { "GET" }
         val headers = sanitizeWebViewRequestHeaders(raw.headers)

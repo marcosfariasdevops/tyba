@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPagePayload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.appendInterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.boundedInterceptedRequests
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.formatSetCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.mergeInterceptedRequests
@@ -430,12 +431,10 @@ internal fun createPolicyClient(
             return WebResourceResponse("text/plain", "utf-8", HTTP_FORBIDDEN, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
         }
         runCatching { URI(target).host }.getOrNull()?.takeIf { it.isNotBlank() }?.let { visitedHosts?.add(it) }
-        if (intercepted != null && policy.matchesIntercept(target, interceptPatterns)) {
-            intercepted += InterceptedRequest(
-                url = target,
-                method = request.method ?: "GET",
-                headers = request.requestHeaders.orEmpty(),
-            )
+        if (intercepted != null) {
+            appendInterceptedRequest(intercepted, policy, interceptPatterns, target, request.method) {
+                request.requestHeaders.orEmpty()
+            }
         }
         return null
     }

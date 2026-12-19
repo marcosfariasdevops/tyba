@@ -43,34 +43,31 @@ public fun webViewExtractPageScript(userScript: String?, stateKey: String = WEBV
           try { state.value = take(r); } catch (_) { state.value = null; }
           state.done = true;
         };
-        let result;
         try {
-          result = (
-$userScript
-          );
+          Object.defineProperty(globalThis, key, { value: state, configurable: true, enumerable: false, writable: false });
         } catch (_) {
-          state.done = true;
-          state.value = null;
+          try { globalThis[key] = state; } catch (_) {}
         }
-        if (!state.done) {
-          if (result && (typeof result === "object" || typeof result === "function") && typeof result.then === "function") {
-            try {
-              Object.defineProperty(globalThis, key, { value: state, configurable: true, enumerable: false, writable: false });
-            } catch (_) {
-              try { globalThis[key] = state; } catch (_) {}
-            }
-            try {
-              result.then((v) => finish(v), () => { state.value = null; state.done = true; });
-            } catch (_) {
-              state.value = null;
-              state.done = true;
-            }
-            if (!state.done) return pending;
-          } else {
-            try { state.value = take(result); } catch (_) { state.value = null; }
+        let run = null;
+        try {
+          run = (async () => (
+$userScript
+          ))();
+        } catch (_) {
+          state.value = null;
+          state.done = true;
+        }
+        if (run && (typeof run === "object" || typeof run === "function") && typeof run.then === "function") {
+          try {
+            run.then((v) => finish(v), () => { state.value = null; state.done = true; });
+          } catch (_) {
+            state.value = null;
             state.done = true;
           }
+        } else if (!state.done) {
+          finish(run);
         }
+        if (!state.done) return pending;
         const value = state.value;
         try { delete globalThis[key]; } catch (_) {}
         return payload(value);
@@ -221,8 +218,9 @@ public fun webViewInterceptHookScript(
             for (const k of Object.keys(b || {})) out[k] = b[k];
             return out;
           };
-          const readBounded = async (response) => {
+          const readBounded = async (response, limit) => {
             try {
+              if (!(limit > 0)) return { body: "", truncated: true };
               const clone = response;
               if (clone.body && typeof clone.body.getReader === "function" && typeof TextDecoder === "function") {
                 const reader = clone.body.getReader();
@@ -234,7 +232,7 @@ public fun webViewInterceptHookScript(
                   if (step.done) break;
                   const value = step.value;
                   if (!value || value.length === 0) continue;
-                  const remaining = MAX_BODY - total;
+                  const remaining = limit - total;
                   if (remaining <= 0) {
                     truncated = true;
                     try { await reader.cancel(); } catch (_) {}
@@ -256,12 +254,17 @@ public fun webViewInterceptHookScript(
                   bytes.set(chunk, offset);
                   offset += chunk.length;
                 }
-                return { body: new TextDecoder("utf-8").decode(bytes), truncated: truncated };
+                let text = new TextDecoder("utf-8").decode(bytes);
+                if (text.length > limit) {
+                  text = text.slice(0, limit);
+                  truncated = true;
+                }
+                return { body: text, truncated: truncated };
               }
               if (typeof clone.text !== "function") return { body: null, truncated: false };
               const text = await clone.text();
               if (typeof text !== "string") return { body: null, truncated: false };
-              if (text.length > MAX_BODY) return { body: text.slice(0, MAX_BODY), truncated: true };
+              if (text.length > limit) return { body: text.slice(0, limit), truncated: true };
               return { body: text, truncated: false };
             } catch (_) {
               return { body: null, truncated: false };
@@ -284,32 +287,42 @@ public fun webViewInterceptHookScript(
               return entry;
             } catch (_) { return null; }
           };
-          const capture = (entry, read) => {
-            if (!entry || !captureBodies) return;
+          const reserveBody = () => {
+            if (!captureBodies) return 0;
+            const limit = Math.min(MAX_BODY, bodyBudget);
+            if (limit > 0) bodyBudget -= limit;
+            return limit;
+          };
+          const refundBody = (amount) => {
+            if (amount > 0 && bodyBudget < $maxTotalBodyChars) {
+              bodyBudget = Math.min($maxTotalBodyChars, bodyBudget + amount);
+            }
+          };
+          const commitBody = (entry, status, text, truncated, reserved) => {
             try {
-              Promise.resolve().then(read).then((result) => {
-                try {
-                  if (!result) return;
-                  if (typeof result.status === "number" && result.status > 0) entry.responseStatus = result.status;
-                  if (result.body === undefined || result.body === null) return;
-                  let text = String(result.body);
-                  let truncated = Boolean(result.truncated);
-                  const remaining = bodyBudget;
-                  if (remaining <= 0) {
-                    entry.responseBody = "";
-                    entry.responseBodyTruncated = true;
-                    return;
-                  }
-                  const limit = Math.min(MAX_BODY, remaining);
-                  if (text.length > limit) {
-                    text = text.slice(0, limit);
-                    truncated = true;
-                  }
-                  bodyBudget -= text.length;
-                  entry.responseBody = text;
-                  entry.responseBodyTruncated = truncated;
-                } catch (_) {}
-              }, () => {});
+              if (!entry) {
+                refundBody(reserved);
+                return;
+              }
+              if (typeof status === "number" && status > 0) entry.responseStatus = status;
+              if (text === undefined || text === null) {
+                refundBody(reserved);
+                return;
+              }
+              if (!(reserved > 0)) {
+                entry.responseBody = "";
+                entry.responseBodyTruncated = true;
+                return;
+              }
+              let value = String(text);
+              let cut = Boolean(truncated);
+              if (value.length > reserved) {
+                value = value.slice(0, reserved);
+                cut = true;
+              }
+              if (value.length < reserved) refundBody(reserved - value.length);
+              entry.responseBody = value;
+              entry.responseBodyTruncated = cut;
             } catch (_) {}
           };
           try {
@@ -336,19 +349,30 @@ public fun webViewInterceptHookScript(
               if (entry && captureBodies) {
                 try {
                   Promise.resolve(promise).then((response) => {
+                    let status = null;
+                    let reserved = 0;
                     try {
                       if (!response) return;
-                      entry.responseStatus = response.status;
+                      status = response.status;
+                      reserved = reserveBody();
+                      if (!(reserved > 0)) {
+                        commitBody(entry, status, "", true, 0);
+                        return;
+                      }
                       let clone = null;
                       try { clone = response.clone(); } catch (_) {}
-                      if (clone) {
-                        capture(entry, () => readBounded(clone).then((bounded) => ({
-                          status: response.status,
-                          body: bounded.body,
-                          truncated: bounded.truncated
-                        })));
+                      if (!clone) {
+                        commitBody(entry, status, null, false, reserved);
+                        return;
                       }
-                    } catch (_) {}
+                      readBounded(clone, reserved).then((bounded) => {
+                        commitBody(entry, status, bounded.body, bounded.truncated, reserved);
+                      }, () => {
+                        commitBody(entry, status, null, false, reserved);
+                      });
+                    } catch (_) {
+                      try { commitBody(entry, status, null, false, reserved); } catch (_) {}
+                    }
                   }, () => {});
                 } catch (_) {}
               }
@@ -390,36 +414,32 @@ public fun webViewInterceptHookScript(
                   try {
                     const xhr = this;
                     const finish = () => {
+                      let status = null;
+                      let reserved = 0;
                       try {
-                        if (!xhr || !xhr.status) return;
+                        if (!xhr) return;
+                        status = xhr.status;
+                        if (!status) return;
+                        reserved = reserveBody();
+                        if (!(reserved > 0)) {
+                          commitBody(entry, status, "", true, 0);
+                          return;
+                        }
                         const responseType = xhr.responseType || "";
                         let body = null;
-                        let truncated = false;
                         if (responseType === "" || responseType === "text") {
                           const text = xhr.responseText;
-                          if (typeof text === "string") {
-                            if (text.length > MAX_BODY) {
-                              body = text.slice(0, MAX_BODY);
-                              truncated = true;
-                            } else {
-                              body = text;
-                            }
-                          }
+                          if (typeof text === "string") body = text;
                         } else if (responseType === "json" && xhr.response !== undefined && xhr.response !== null) {
                           try {
                             const text = JSON.stringify(xhr.response);
-                            if (typeof text === "string") {
-                              if (text.length > MAX_BODY) {
-                                body = text.slice(0, MAX_BODY);
-                                truncated = true;
-                              } else {
-                                body = text;
-                              }
-                            }
+                            if (typeof text === "string") body = text;
                           } catch (_) {}
                         }
-                        capture(entry, () => ({ status: xhr.status, body: body, truncated: truncated }));
-                      } catch (_) {}
+                        commitBody(entry, status, body, false, reserved);
+                      } catch (_) {
+                        try { commitBody(entry, status, null, false, reserved); } catch (_) {}
+                      }
                     };
                     if (typeof xhr.addEventListener === "function") {
                       xhr.addEventListener("loadend", finish);
