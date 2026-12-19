@@ -45,7 +45,7 @@ class DetektPlugin : Plugin<Project> {
             }
             // why: on the Android app, detektMain, detektTest and the release variants would make `check` build a release variant (ADR 0015);
             // the baseline profile module has only release variants, and `check` already compiles nonMinifiedRelease, so only that one runs;
-            // androidApp has no test sources, so its test components' tasks only resolve and compile empty variants
+            // androidApp keeps detektDebugUnitTest (#1294), and its AndroidTest variant has no sources to analyse
             val androidApp = pluginManager.hasPlugin("com.android.application")
             val androidTest = pluginManager.hasPlugin("com.android.test")
             val typeResolved =
@@ -55,7 +55,7 @@ class DetektPlugin : Plugin<Project> {
                         !(
                             androidApp && (
                                 it.name.contains("Release") || it.name == "detektMain" || it.name == "detektTest" ||
-                                    it.name.endsWith("UnitTest") || it.name.endsWith("AndroidTest")
+                                    it.name.endsWith("AndroidTest")
                                 )
                             ) &&
                         !(androidTest && it.name != "detektNonMinifiedRelease")
