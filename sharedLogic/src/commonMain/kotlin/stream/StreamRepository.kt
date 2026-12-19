@@ -530,7 +530,7 @@ public class RoomStreamRepository(
                 .distinct()
         }
         val headers = sourceCalls.webViewHeaders(source, content.headers, urls)
-        return if (headers == content.headers) content else content.copy(headers = headers)
+        return if (headers === content.headers) content else content.copy(headers = headers)
     }
 
     /** The downloaded audiobook [itemId], or null unless its row is DONE, of type AUDIOBOOK and every chapter's file is there. */

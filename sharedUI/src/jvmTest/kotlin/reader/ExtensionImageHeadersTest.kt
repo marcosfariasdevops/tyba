@@ -3,8 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.annotation.ExperimentalCoilApi
+import coil3.decode.DataSource
+import coil3.disk.DiskCache
 import coil3.getExtra
 import coil3.intercept.Interceptor
+import coil3.memory.MemoryCache
 import coil3.network.ConnectivityChecker
 import coil3.network.NetworkFetcher
 import coil3.network.NetworkHeaders
@@ -12,6 +15,7 @@ import coil3.network.httpHeaders
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.ImageResult
+import coil3.request.SuccessResult
 import coil3.size.Scale
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
@@ -19,7 +23,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionImageId
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionSessionHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SessionSafeNetworkClient
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.extensionSource
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.fixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -27,10 +33,16 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import okio.Path.Companion.toOkioPath
+import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -54,6 +66,40 @@ private fun loader(captured: MutableList<ImageRequest>, lookup: suspend (String,
 }.build()
 
 private fun ImageRequest.header(name: String): List<String>? = httpHeaders.asMap().entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+
+@OptIn(ExperimentalCoilApi::class)
+private fun cachingLoader(
+    disk: DiskCache,
+    scope: CoroutineScope,
+    captured: MutableList<ImageRequest>,
+    fetches: MutableList<String>,
+    lookup: suspend (String, String, Collection<String>) -> Map<String, String>,
+): ImageLoader {
+    val http = HttpClient(
+        MockEngine { req ->
+            fetches += req.url.toString()
+            respond(fixture("still.gif"), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/gif"))
+        },
+    )
+    return ImageLoader.Builder(context).components {
+        add(ExtensionSessionHeaders(lookup))
+        add(object : Interceptor {
+            override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+                captured += chain.request
+                return chain.proceed()
+            }
+        })
+        add(
+            NetworkFetcher.Factory(
+                networkClient = { SessionSafeNetworkClient(http, lookup) },
+                connectivityChecker = { ConnectivityChecker.ONLINE },
+            ),
+        )
+        addPlatformDecoders(scope)
+    }.memoryCache(MemoryCache.Builder().maxSizeBytes(1_000_000).build())
+        .diskCache(disk)
+        .build()
+}
 
 class ExtensionImageHeadersTest {
     @Test fun pageRequestsCarryOwningExtensionOnlyForExtensionWebImages() {
@@ -113,6 +159,62 @@ class ExtensionImageHeadersTest {
         assertEquals(listOf("explicit=1"), explicit.header("Cookie"))
         assertEquals(listOf("Agent/1"), explicit.header("User-Agent"))
         assertEquals(1, explicit.httpHeaders.asMap().keys.count { it.equals("Cookie", ignoreCase = true) })
+    }
+
+    @OptIn(ExperimentalCoilApi::class)
+    @Test
+    fun cacheKeysIsolateOwnersForSameUrlEvenWithEmptyLookupAndExplicitDiskKeys() = runTest {
+        val captured = mutableListOf<ImageRequest>()
+        val fetches = mutableListOf<String>()
+        val directory = createTempDirectory("tyba-coil").toFile()
+        val disk = DiskCache.Builder().directory(directory.toOkioPath()).maxSizeBytes(1_000_000).build()
+        val loader = cachingLoader(disk, backgroundScope, captured, fetches) { _, _, _ -> emptyMap() }
+        try {
+            assertIs<SuccessResult>(loader.execute(request(page.url, source = "a.ext")))
+            val firstB = assertIs<SuccessResult>(loader.execute(request(page.url, source = "b.ext")))
+            val againA = assertIs<SuccessResult>(loader.execute(request(page.url, source = "a.ext")))
+            assertEquals(DataSource.MEMORY_CACHE, againA.dataSource)
+            assertNotEquals(DataSource.MEMORY_CACHE, firstB.dataSource)
+            assertEquals(2, fetches.size)
+
+            val (firstA, otherB, secondA) = captured
+            val firstAMemory = firstA.memoryCacheKey ?: firstA.memoryCacheKeyExtras
+            val otherBMemory = otherB.memoryCacheKey ?: otherB.memoryCacheKeyExtras
+            val secondAMemory = secondA.memoryCacheKey ?: secondA.memoryCacheKeyExtras
+            assertNotEquals(firstAMemory, otherBMemory)
+            assertEquals(firstAMemory, secondAMemory)
+            val firstADisk = assertNotNull(firstA.diskCacheKey)
+            val otherBDisk = assertNotNull(otherB.diskCacheKey)
+            val secondADisk = assertNotNull(secondA.diskCacheKey)
+            assertNotEquals(firstADisk, otherBDisk)
+            assertEquals(firstADisk, secondADisk)
+
+            captured.clear()
+            fun explicitDisk(source: String, key: String) = request(page.url, source = source).newBuilder().memoryCacheKey("same").diskCacheKey(key).build()
+            listOf(
+                explicitDisk("a.ext", "disk-a"),
+                explicitDisk("b.ext", "disk-a"),
+                explicitDisk("a.ext", "disk-b"),
+                explicitDisk("a.ext", "disk-a"),
+            ).forEach { assertIs<SuccessResult>(loader.execute(it)) }
+            val (diskA, diskB, diskOther, diskAAgain) = captured
+            val diskAKey = assertNotNull(diskA.diskCacheKey)
+            val diskBKey = assertNotNull(diskB.diskCacheKey)
+            val diskOtherKey = assertNotNull(diskOther.diskCacheKey)
+            val diskAAgainKey = assertNotNull(diskAAgain.diskCacheKey)
+            assertNotEquals("disk-a", diskAKey)
+            assertNotEquals(diskAKey, diskBKey)
+            assertNotEquals(diskAKey, diskOtherKey)
+            assertEquals(diskAKey, diskAAgainKey)
+            assertNotEquals(diskA.memoryCacheKey, diskB.memoryCacheKey)
+            loader.memoryCache?.clear()
+            val fromDisk = assertIs<SuccessResult>(loader.execute(explicitDisk("a.ext", "disk-a")))
+            assertEquals(DataSource.DISK, fromDisk.dataSource)
+        } finally {
+            loader.shutdown()
+            disk.shutdown()
+            directory.deleteRecursively()
+        }
     }
 
     @Test fun interceptorSkipsUntaggedAndLocalRequests() = runBlocking<Unit> {
