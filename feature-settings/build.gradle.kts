@@ -11,6 +11,8 @@ kotlin {
             implementation(libs.bundles.ui.compose)
             implementation(libs.bundles.ui.lifecycle)
             implementation(libs.bundles.ui.koin)
+            // why: ListDetail takes WindowAdaptiveInfo, LocalShell.window and windowMargin use it, and PaneExpansionAnchor comes from adaptive-layout
+            implementation(libs.adaptive)
             implementation(libs.adaptive.layout)
             implementation(libs.filekit.dialogs.compose)
             implementation(libs.aboutlibraries.compose.m3)

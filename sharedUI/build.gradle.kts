@@ -37,7 +37,6 @@ kotlin {
             implementation(libs.material3.navigation.suite)
             implementation(libs.adaptive)
             implementation(libs.adaptive.layout)
-            implementation(libs.navigation3.ui)
             implementation(libs.filekit.dialogs.compose)
             implementation(libs.coil.compose)
             implementation(libs.navigationevent.compose)

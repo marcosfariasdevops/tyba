@@ -11,6 +11,8 @@ kotlin {
             implementation(libs.bundles.ui.compose)
             implementation(libs.bundles.ui.lifecycle)
             implementation(libs.bundles.ui.koin)
+            // why: paneSizeClass returns WindowSizeClass and LocalShell.window is WindowAdaptiveInfo, from the adaptive and window-core artifacts
+            implementation(libs.adaptive)
             implementation(libs.filekit.dialogs.compose)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
