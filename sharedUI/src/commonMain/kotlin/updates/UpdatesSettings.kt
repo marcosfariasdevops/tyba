@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,6 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
@@ -351,7 +351,7 @@ private fun pace(o: SourceOverview): String = when (val l = o.limit) {
     RateLimit.Auto -> if (o.autoGapMillis == 0L) {
         stringResource(Res.string.updates_pace_full)
     } else {
-        stringResource(Res.string.updates_pace_gap, "%.1f".format(Locale.current.platformLocale, o.autoGapMillis / 1000.0))
+        stringResource(Res.string.updates_pace_gap, localized("%.1f", o.autoGapMillis / 1000.0))
     }
 }
 

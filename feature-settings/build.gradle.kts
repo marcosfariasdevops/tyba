@@ -20,7 +20,6 @@ kotlin {
             implementation(libs.material.icons.extended)
             implementation(libs.coil.compose)
             implementation(libs.filekit.dialogs.compose)
-            implementation(libs.zxing.core)
             // why: SettingsModule passes an HttpClient to TunnelProviders
             implementation(libs.ktor.client.core)
             implementation(libs.aboutlibraries.compose.m3)
@@ -33,6 +32,10 @@ kotlin {
             implementation(libs.lifecycle.runtime.compose)
             implementation(libs.lifecycle.viewmodel.savedstate)
             implementation(libs.savedstate)
+        }
+        getByName("jvmSharedMain").dependencies {
+            // why: QrImage decodes QR codes from the network settings' pictures; only its decoder is used
+            implementation(libs.zxing.core)
         }
     }
 }

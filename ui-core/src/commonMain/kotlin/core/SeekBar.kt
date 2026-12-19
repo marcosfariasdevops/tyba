@@ -78,11 +78,15 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_recap
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_selfpromo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_sponsor
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.offsetAt
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 private val HEAT_HEIGHT = 38.dp
 private val HEAT_REACH = 12.dp
@@ -170,8 +174,8 @@ fun formatEndsAt(
     positionMillis: Long,
     durationMillis: Long?,
     speed: Float,
-    nowWallClockMillis: Long = System.currentTimeMillis(),
-    offsetMillis: Int = java.util.TimeZone.getDefault().getOffset(nowWallClockMillis),
+    nowWallClockMillis: Long = Clock.System.now().toEpochMilliseconds(),
+    offsetMillis: Int = TimeZone.currentSystemDefault().offsetAt(Instant.fromEpochMilliseconds(nowWallClockMillis)).totalSeconds * 1000,
 ): String? {
     if (durationMillis == null || durationMillis <= 0L) return null
     val remainingMediaMs = (durationMillis - positionMillis).coerceAtLeast(0L)
