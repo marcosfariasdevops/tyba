@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_poll_votes
@@ -67,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.membersOnlyOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -79,6 +81,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalPlatformContext.current
     val uri = LocalUriHandler.current
     val shell = LocalShell.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -98,7 +101,7 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val name = post.creator?.name.orEmpty()
                 Row(Modifier.weight(1f).clickable(enabled = channels.isNotEmpty(), onClick = openChannels), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(name, post.creator?.avatar, Sizes.avatar)
+                    Avatar(name, post.creator?.avatar, Sizes.avatar, source = source)
                     Text(channels.channelLabel().ifEmpty { name }, Modifier.padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 post.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.bodySmall, color = muted) }
@@ -127,10 +130,10 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
             when (post.images.size) {
                 0 -> {}
 
-                1 -> AsyncImage(post.images[0], image, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop)
+                1 -> AsyncImage(sourceImageModel(context, post.images[0], source), image, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop)
 
                 else -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    post.images.forEach { AsyncImage(it, image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Fit) }
+                    post.images.forEach { AsyncImage(sourceImageModel(context, it, source), image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Fit) }
                 }
             }
             post.video?.let { v ->

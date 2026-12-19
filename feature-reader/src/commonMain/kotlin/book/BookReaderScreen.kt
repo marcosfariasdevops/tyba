@@ -659,7 +659,7 @@ private fun BookReaderReady(
         ) {
             CompositionLocalProvider(LocalBookTextInteraction provides textInteraction) {
                 if (prefs.flow == BookFlow.SCROLL) {
-                    BookScrollMode(book, prefs.style, prefs.statusBar, offset, moves, onLink, onRead, endPage)
+                    BookScrollMode(book, prefs.style, prefs.statusBar, offset, moves, onLink, onRead, endPage, item.source)
                 } else {
                     key(watch) {
                         BookPagedMode(
@@ -669,6 +669,7 @@ private fun BookReaderReady(
                             endPage = endPage,
                             watch = watch,
                             readNext = readNext,
+                            source = item.source,
                         )
                     }
                 }
@@ -866,6 +867,7 @@ private fun BookPagedMode(
     endPage: @Composable (Modifier) -> Unit,
     watch: WatchBook?,
     readNext: () -> Unit,
+    source: String? = null,
     measureDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     val doc = book.document
@@ -942,6 +944,7 @@ private fun BookPagedMode(
                             readNext()
                         }
                     },
+                    source = source,
                 )
             }
         }
@@ -965,6 +968,7 @@ private fun BookPager(
     target: BookPosition?,
     onPlace: (Int, Int) -> Unit,
     onLeave: (Boolean) -> Unit,
+    source: String? = null,
 ) {
     val doc = book.document
     val chapter = layout.chapter
@@ -1047,9 +1051,10 @@ private fun BookPager(
                         layout.style,
                         { run -> onLink(chapter, run) },
                         pagePadding,
+                        source = source,
                     )
                 } else {
-                    BookPage(book, doc.chapters[chapter], layout.measured, pages[screen.firstPage], layout.style, { run -> onLink(chapter, run) }, pagePadding)
+                    BookPage(book, doc.chapters[chapter], layout.measured, pages[screen.firstPage], layout.style, { run -> onLink(chapter, run) }, pagePadding, source = source)
                 }
             }
 
@@ -1088,6 +1093,7 @@ private fun BookScrollMode(
     onLink: (Int, Run) -> Unit,
     onRead: (Int, Boolean) -> Unit,
     endPage: @Composable (Modifier) -> Unit,
+    source: String? = null,
 ) {
     val doc = book.document
     val starts = remember(doc) { doc.blockStarts() }
@@ -1177,6 +1183,7 @@ private fun BookScrollMode(
                     Modifier.padding(top = gap),
                     blockStart = doc.offsetOf(BookPosition(chapter, block)),
                     onTextLayout = { layouts[i] = it },
+                    source = source,
                 )
             }
             item(key = -1L) { endPage(Modifier.fillMaxWidth().heightIn(min = BookEndMinHeight)) }

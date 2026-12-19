@@ -571,7 +571,7 @@ private fun AvatarStack(avatars: List<Subscription>, total: Int, size: Dp, ring:
     val shown = if (total > max) max - 1 else avatars.size.coerceAtMost(max)
     // why: initials and the "+n" are pictures; the card's channel count says it
     Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(-size / 4)) {
-        avatars.take(shown).forEach { Box(Modifier.border(2.dp, ring, CircleShape)) { Avatar(it.name, it.avatar, size) } }
+        avatars.take(shown).forEach { Box(Modifier.border(2.dp, ring, CircleShape)) { Avatar(it.name, it.avatar, size, source = it.source) } }
         if (total > max) {
             Box(
                 Modifier.size(size).border(2.dp, ring, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
@@ -659,7 +659,7 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
                 items(members, key = { "${it.source}/${it.creatorId}" }) { sub ->
                     ListItem(
                         headlineContent = { Text(sub.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) } },
+                        leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar, source = sub.source) } },
                         trailingContent = onRemove?.let { remove -> { IconAction(Icons.Default.Close, stringResource(SubscriptionsRes.string.groups_category_remove, sub.name), { remove(sub) }) } },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
@@ -828,7 +828,7 @@ fun GroupEditor(
                             Modifier.testTag("banned-row").fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
+                            Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar, source = sub.source) }
                             Text(sub.name, Modifier.weight(1f).padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val label = stringResource(SubscriptionsRes.string.groups_unban_a11y, sub.name)
                             TextButton({ draft.unban(sub.key) }, Modifier.semantics { contentDescription = label }) { Text(stringResource(SubscriptionsRes.string.groups_unban)) }
@@ -988,7 +988,7 @@ private fun ChannelRow(
                 if (leftOutIn.isNotEmpty()) Text(stringResource(SubscriptionsRes.string.groups_left_out_in, leftOutIn.joinToString()), Modifier.testTag("left-out"), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
-        leadingContent = { Box(Modifier.clearAndSetSemantics {}.then(fade)) { Avatar(sub.name, sub.avatar) } },
+        leadingContent = { Box(Modifier.clearAndSetSemantics {}.then(fade)) { Avatar(sub.name, sub.avatar, source = sub.source) } },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(fade) { Row(verticalAlignment = Alignment.CenterVertically) { ReasonIcons(matched, added) } }
@@ -1007,7 +1007,7 @@ private fun MediaLinkTickRow(sources: InstalledSources, link: MediaLinkView, che
         headlineContent = { Text(link.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = Modifier.testTag("media-link-row").fillMaxWidth().toggleable(checked, role = Role.Checkbox) { onToggle() },
         supportingContent = { MemberIcons(link.members.map { it.key to it.member.type }, sources, 14.dp) },
-        leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar) } },
+        leadingContent = { Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar, source = link.avatarMember?.source) } },
         trailingContent = { Checkbox(checked, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )

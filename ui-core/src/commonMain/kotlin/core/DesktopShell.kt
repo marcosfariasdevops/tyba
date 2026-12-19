@@ -106,6 +106,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerArea
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerSpot
@@ -331,7 +332,7 @@ fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: (MiniPlay
                     if (!np.audioOnly) {
                         player.platform.VideoSurface(Modifier.matchParentSize().mediaCorrection())
                     } else {
-                        AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                        AsyncImage(rememberBranded(np.item).thumbnail?.let { sourceImageModel(LocalPlatformContext.current, it, np.item.source) }, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
                     }
                     // fixed scrim so the white controls read on bright frames; the audio badge has its own Scrim background
                     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(56.dp).testTag("floating-player-scrim").background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))

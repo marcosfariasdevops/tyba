@@ -239,12 +239,14 @@ public class RoomStreamRepository(
             val d = reuse ?: runCatchingContained { it.detail(item.itemId) }.getOrNull()
             val parts = d?.parts.orEmpty()
             if (forDownload || parts.isEmpty()) {
-                ResolvedMedia(d, it.streams(item.itemId).fromExtension(), null, null)
+                val streams = it.streams(item.itemId).fromExtension()
+                ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), null, null)
             } else {
                 // why: docs/library.md, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
                 if (part == null) pullProgress(it, item, parts)
                 val i = part ?: parts.map { p -> p.id }.let { ids -> history.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
-                ResolvedMedia(d, it.streams(parts[i].id).fromExtension(), i, null)
+                val streams = it.streams(parts[i].id).fromExtension()
+                ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), i, null)
             }
         }
     }

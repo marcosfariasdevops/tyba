@@ -29,11 +29,12 @@ fun BookBlock(
     imageMaxHeight: Dp = 560.dp,
     blockStart: Int = 0,
     onTextLayout: (TextLayoutResult) -> Unit = {},
+    source: String? = null,
 ) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         BoxWithConstraints(Modifier.widthIn(max = style.maxColumn).fillMaxWidth().padding(horizontal = style.margin).padding(top = style.gapBefore(block))) {
             when (block) {
-                is Block.Image -> BookImage(book, block, maxWidth, imageMaxHeight)
+                is Block.Image -> BookImage(book, block, maxWidth, imageMaxHeight, source = source)
 
                 Block.Rule -> Box(Modifier.fillMaxWidth().height(style.paragraphGap)) { HorizontalDivider(Modifier.align(Alignment.Center)) }
 

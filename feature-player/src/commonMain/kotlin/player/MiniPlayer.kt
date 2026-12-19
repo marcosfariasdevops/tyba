@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AudioOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -43,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_loading
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_close
@@ -58,6 +60,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
     val np = player.controller.nowPlaying.collectAsStateWithLifecycle().value ?: return
+    val context = LocalPlatformContext.current
     val st by player.platform.engine.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val loading = stringResource(CoreRes.string.a11y_sr_loading)
@@ -70,7 +73,7 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                     if (!np.audioOnly) {
                         player.platform.VideoSurface(Modifier.matchParentSize().mediaCorrection())
                     } else {
-                        AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                        AsyncImage(rememberBranded(np.item).thumbnail?.let { sourceImageModel(context, it, np.item.source) }, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
                     }
                     if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(4.dp), label = false)
                 }

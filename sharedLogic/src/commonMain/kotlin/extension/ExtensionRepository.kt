@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
+import io.ktor.http.Url
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -122,6 +123,17 @@ public interface ExtensionRepository {
 
     /** Clears saved cookies, `User-Agent`, and native WebView storage for [extensionId]. */
     public suspend fun clearWebViewSession(extensionId: String)
+
+    /**
+     * Allowlisted WebView session headers (`Cookie`, `User-Agent`) to add to requests for [extensionId] to every URL in [urls], skipping any
+     * header named in [existingHeaders] (case-insensitively). Empty when [extensionId] is not installed, lacks [Capability.WEBVIEW], any URL is
+     * outside its policy, or nothing applies; never fails image or media loading.
+     */
+    public suspend fun webViewSessionHeaders(
+        extensionId: String,
+        urls: Collection<String>,
+        existingHeaders: Collection<String> = emptyList(),
+    ): Map<String, String>
 
     /** The installed extensions a source can go to, by name; local ones too. */
     public suspend fun importExtensions(): List<ImportExtension>
@@ -411,6 +423,34 @@ public class RoomExtensionRepository(
         storageDir.deleteTree()
     }
 
+    override suspend fun webViewSessionHeaders(extensionId: String, urls: Collection<String>, existingHeaders: Collection<String>): Map<String, String> {
+        if (urls.isEmpty()) return emptyMap()
+        val hasCookie = existingHeaders.any { it.equals("Cookie", ignoreCase = true) }
+        val hasUserAgent = existingHeaders.any { it.equals("User-Agent", ignoreCase = true) }
+        if (hasCookie && hasUserAgent) return emptyMap()
+        return runCatchingExceptions {
+            storeWrites.await()
+            val dao = db.extensions()
+            val ext = dao.installed(extensionId) ?: return@runCatchingExceptions emptyMap()
+            val manifest = ext.manifestOrNull() ?: return@runCatchingExceptions emptyMap()
+            if (Capability.WEBVIEW !in manifest.capabilities) return@runCatchingExceptions emptyMap()
+            val policy = buildWebViewPolicy(manifest, dao.grantsOf(extensionId), settings(manifest))
+            val targets = urls.map { raw ->
+                if (!policy.isUrlAllowed(raw)) return@runCatchingExceptions emptyMap()
+                Url(raw.trim())
+            }
+            val session = storedWebViewSessionSnapshot(extensionId, prefs, storeWrites)
+            val now = clock()
+            buildMap {
+                if (!hasCookie) {
+                    val matching = session.cookies.filter { cookie -> policy.isCookieAllowed(cookie) && targets.all { url -> cookieMatchesUrl(cookie, url, now) } }
+                    mergeCookieHeader(null, matching)?.let { put("Cookie", it) }
+                }
+                if (!hasUserAgent) session.userAgent?.takeIf { it.isNotBlank() }?.let { put("User-Agent", it) }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
     override suspend fun importExtensions(): List<ImportExtension> = db.extensions().list().map { ImportExtension(it.id, it.name) }.sortedBy { it.name.lowercase() }
 
     override suspend fun fetchMihonSourceHosts(repos: List<MihonRepo>): SourceHosts {
@@ -432,12 +472,7 @@ public class RoomExtensionRepository(
         manifest: Manifest,
         grantedDomains: List<String>,
         settings: Map<String, String>,
-    ): WebViewPolicy {
-        val grants = usableGrants(manifest, grantedDomains)
-        val picked = normalizedSettings(manifest, settings)
-        val server = serverGrants(manifest, picked)
-        return WebViewPolicy(manifest.id, manifest.domains + grants + server.domains, server.exact)
-    }
+    ): WebViewPolicy = webViewPolicyFor(manifest, grantedDomains, settings)
 }
 
 /**

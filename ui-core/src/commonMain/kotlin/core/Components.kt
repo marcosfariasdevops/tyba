@@ -125,6 +125,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
@@ -533,7 +534,7 @@ fun SectionHeader(text: String, inset: Dp = Spacing.gutter, help: String? = null
 
 /** The image when there is one that loads, otherwise the name's initial. */
 @Composable
-fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.avatar) {
+fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.avatar, source: String? = null) {
     Box(
         Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
@@ -548,7 +549,7 @@ fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.avatar) {
             },
             color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
-        if (imageUrl != null) AsyncImage(imageUrl, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+        if (imageUrl != null) AsyncImage(sourceImageModel(LocalPlatformContext.current, imageUrl, source), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
     }
 }
 

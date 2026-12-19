@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheWindow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
@@ -228,6 +229,12 @@ public class SourceCalls internal constructor(
 
     /** What this device knows about refreshing [source] ([SourceStats]), live. */
     public fun sourceStats(source: String): Flow<SourceStats> = prefs.pref(sourceStatsPref(source))
+
+    /** [headers] plus the missing allowlisted WebView session headers for [source]'s requests to [urls]; explicit values win. */
+    internal suspend fun webViewHeaders(source: String?, headers: Map<String, String>, urls: Collection<String>): Map<String, String> = extensions.mergeWebViewSessionHeaders(source, headers, urls)
+
+    /** [streams] with the missing allowlisted WebView session player headers for [source]'s stream and subtitle URLs. */
+    internal suspend fun streamsWithWebViewHeaders(source: String?, streams: Streams): Streams = extensions.streamsWithWebViewSessionHeaders(source, streams)
 
     private fun normalizedSourceKey(source: String, sourceId: String?): String {
         val (extensionId, keySourceId) = parseSourceKey(source)

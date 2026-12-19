@@ -68,10 +68,11 @@ fun BookPage(
     style: BookStyle,
     onLink: (Run) -> Unit,
     modifier: Modifier = Modifier,
+    source: String? = null,
 ) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         BoxWithConstraints(Modifier.widthIn(max = style.maxColumn).fillMaxWidth().padding(horizontal = style.margin)) {
-            BookSliceColumn(book, chapter, measured, slice, style, onLink, maxWidth)
+            BookSliceColumn(book, chapter, measured, slice, style, onLink, maxWidth, source)
         }
     }
 }
@@ -90,17 +91,18 @@ fun BookSpreadPage(
     style: BookStyle,
     onLink: (Run) -> Unit,
     modifier: Modifier = Modifier,
+    source: String? = null,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Row(Modifier.widthIn(max = style.maxColumn * 2 + BookSpreadGutter).fillMaxWidth().fillMaxHeight()) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().padding(horizontal = style.margin)) {
-                if (leftSlice != null) BookSliceColumn(book, chapter, measured, leftSlice, style, onLink, maxWidth)
+                if (leftSlice != null) BookSliceColumn(book, chapter, measured, leftSlice, style, onLink, maxWidth, source)
             }
             Box(Modifier.width(BookSpreadGutter).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 VerticalDivider(Modifier.fillMaxHeight(), thickness = 1.dp, color = style.content.copy(alpha = SPINE_DIVIDER_ALPHA))
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().padding(horizontal = style.margin)) {
-                if (rightSlice != null) BookSliceColumn(book, chapter, measured, rightSlice, style, onLink, maxWidth)
+                if (rightSlice != null) BookSliceColumn(book, chapter, measured, rightSlice, style, onLink, maxWidth, source)
             }
         }
     }
@@ -115,6 +117,7 @@ private fun BookSliceColumn(
     style: BookStyle,
     onLink: (Run) -> Unit,
     columnWidth: Dp,
+    source: String? = null,
 ) {
     val density = LocalDensity.current
     val lines = remember(slice, measured) { linesOn(slice, measured) }
@@ -125,7 +128,7 @@ private fun BookSliceColumn(
             val block = chapter.blocks[part.index]
             val gap = if (part.index == slice.from.block) 0.dp else density.toDpOf(measured[part.index].spaceBefore)
             val start = doc.offsetOf(BookPosition(chapterIndex, part.index))
-            PageBlock(book, block, measured[part.index], part, style, onLink, columnWidth, density, start, Modifier.padding(top = gap))
+            PageBlock(book, block, measured[part.index], part, style, onLink, columnWidth, density, start, Modifier.padding(top = gap), source)
         }
     }
 }
@@ -142,10 +145,11 @@ private fun PageBlock(
     density: Density,
     blockStart: Int,
     modifier: Modifier,
+    source: String? = null,
 ) {
     val height = density.toDpOf(measured.lineBottoms.last())
     when (block) {
-        is Block.Image -> BookImage(book, block, columnWidth, density.toDpOf(measured.lineBottoms[0]), modifier)
+        is Block.Image -> BookImage(book, block, columnWidth, density.toDpOf(measured.lineBottoms[0]), modifier, source = source)
 
         Block.Rule -> Box(modifier.fillMaxWidth().height(height)) { HorizontalDivider(Modifier.align(Alignment.Center)) }
 
