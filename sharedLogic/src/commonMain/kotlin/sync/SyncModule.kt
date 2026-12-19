@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -16,7 +17,7 @@ public val syncModule: Module get() = module {
     single {
         // why: lazy, so building device sync does not build the media links' copies and the tracking under them; a peer's changes come later
         val copies = inject<Copies>()
-        SyncService(get(), get(), get(), get(Clock), get(), get(), get(), onApplied = { copies.value.rematchAfterSync(it) })
+        SyncService(get(), get(), get(), get(Clock), get(), get(), get(), ioDispatcher = get(IoDispatcher), onApplied = { copies.value.rematchAfterSync(it) })
     } onClose { it?.close() }
     single { ThisDevice(get()) }
     single {

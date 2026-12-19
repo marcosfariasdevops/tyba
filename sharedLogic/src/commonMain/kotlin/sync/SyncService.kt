@@ -246,7 +246,8 @@ public class SyncService(
     @Volatile private var running: Job? = null
 
     @Volatile private var runScope: CoroutineScope? = null
-    private var server: TlsListener? = null
+
+    @Volatile private var server: TlsListener? = null
     private var identity: DeviceIdentity? = null
     private val sessions = concurrentMap<String, Connection>()
     private val dialing = concurrentSet<String>()
@@ -336,6 +337,8 @@ public class SyncService(
                 // why: handlers run under the job stop() cancels, so none outlives it; set before the loops start so none sees it missing
                 runScope = CoroutineScope(scope.coroutineContext + job)
                 job.start()
+                // why: close() may cancel the scope while start() binds; leave cleanup to finally instead of running a dead job with an open socket
+                if (!scope.isActive) return
                 launched = true
             } finally {
                 // why: a start that leaves before its loops run (a cancellation from the discovery, the worker stopped) must not keep the socket or offer its port, since stop() has no job to stop
@@ -346,6 +349,7 @@ public class SyncService(
                     runScope = null
                     server = null
                     _boundPort.value = null
+                    runCatching { discovery.stop() }
                     _discovering.value = false
                 }
             }
@@ -372,6 +376,16 @@ public class SyncService(
     /** Cancels the service's scope and background writes permanently; [stop] keeps it reusable across restarts. */
     public override fun close() {
         scope.cancel()
+        runCatching { server?.close() }
+        server = null
+        sessions.values.forEach { it.close() }
+        closeTunnels { true }
+        relayProxies.values.forEach { runCatching { it.close() } }
+        runCatching { discovery.stop() }
+        running = null
+        runScope = null
+        _boundPort.value = null
+        _discovering.value = false
         records.close()
     }
 

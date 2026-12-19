@@ -121,10 +121,11 @@ class SyncServiceTest {
         assertTrue(service.isRunning)
         service.close()
         assertFalse(service.isRunning)
+        assertNull(service.boundPort.value)
+        assertFalse(service.discovering.value)
         // why: only close() permanently cancels the scope; stop() must leave later starts working
         service.start()
         assertFalse(service.isRunning)
-        service.stop()
     }
 
     @Test fun aStartCancelledWhileItBindsLeavesNothingBound() = runBlocking<Unit> {

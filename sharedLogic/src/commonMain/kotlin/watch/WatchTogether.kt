@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -70,6 +71,7 @@ public class WatchTogether internal constructor(
 
     /** Ends any previous session and opens a new host. */
     public suspend fun host(): WatchHost = withContext(NonCancellable + ioDispatcher) {
+        check(scope.isActive) { "WatchTogether is closed" }
         lifecycle.withLock {
             endActive()
             val host = WatchHost(name, sockets, clock = clock, ioDispatcher = ioDispatcher)
@@ -83,6 +85,7 @@ public class WatchTogether internal constructor(
 
     /** Ends any previous session and starts joining the invitation. */
     public suspend fun join(invite: WatchInvite, name: String): WatchGuest = withContext(NonCancellable + ioDispatcher) {
+        check(scope.isActive) { "WatchTogether is closed" }
         lifecycle.withLock {
             endActive()
             val guest = WatchGuest(sockets, ioDispatcher = ioDispatcher)
