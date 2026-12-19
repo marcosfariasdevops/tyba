@@ -2,10 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.mihon
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.sampleMihonBackup
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_not_tyba
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -13,10 +16,13 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -67,5 +73,20 @@ class MihonImportViewModelTest {
         assertEquals(0, done?.second)
         assertEquals(false, vm.uiState.value.importing)
         assertNull(vm.uiState.value.error)
+    }
+
+    @Test fun aRepoThatCannotBePreviewedIsRefusedWithItsStringResource() = runTest {
+        val graph = testGraph()
+        val preview = graph.backup.previewMihon(sampleMihonBackup())
+        val vm = viewModel(graph)
+        vm.start(preview)
+        val draft = assertNotNull(vm.uiState.first { it.draft != null }.draft)
+        val repo = preview.repos.first()
+        vm.toggleRepo(repo, true)
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) { while (draft.repos[repo.url] !is RepoCheck.Refused) delay(10) }
+        }
+        val refused = assertIs<RepoCheck.Refused>(draft.repos[repo.url])
+        assertEquals(Res.string.mihon_repo_not_tyba, refused.reason)
     }
 }
