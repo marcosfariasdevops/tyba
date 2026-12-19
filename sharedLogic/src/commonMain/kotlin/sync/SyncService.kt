@@ -49,6 +49,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
 
 public const val SYNC_PORT: Int = 47110

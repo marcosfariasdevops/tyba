@@ -68,6 +68,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 
 /** [skipped]: subscriptions smart updates left for a later round. [leftToPeer]: another device holds the feed lease or the group refreshed recently, so this round did not run. */
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int, val skipped: Int = 0, val leftToPeer: Boolean = false)

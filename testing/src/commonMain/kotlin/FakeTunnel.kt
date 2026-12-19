@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
+import kotlin.concurrent.Volatile
 
 /** A [Tunnel] that starts no process: it records the servers it was asked to start and answers with [port]. */
 public class FakeTunnel(override val available: Boolean = true, private val port: Int = 1080) : Tunnel {

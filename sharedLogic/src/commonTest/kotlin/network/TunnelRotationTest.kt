@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.concurrent.Volatile
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 import okio.Path
 import org.koin.core.module.Module
 import org.koin.dsl.module
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -99,7 +100,7 @@ public class AppStartup internal constructor(
     private val deviceSync: SyncService,
     private val titles: TitlesReload,
 ) {
-    private val started = java.util.concurrent.atomic.AtomicBoolean()
+    private val started = AtomicBoolean(false)
     private val channel = Channel<StartupNotice>(Channel.UNLIMITED)
 
     /** The notices [start] and [refreshAndReport] report; they wait in a buffer until collected, each reaching one collector. */

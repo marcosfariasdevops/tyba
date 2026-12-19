@@ -6,6 +6,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlin.concurrent.Volatile
 
 /**
  * [LoopbackProxies] that bind no socket: each proxy keeps the dial and the host rule it was given, and the clients through one answer

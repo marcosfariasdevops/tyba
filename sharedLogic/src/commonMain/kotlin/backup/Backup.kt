@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.maxMemoryBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Converters
@@ -606,7 +607,7 @@ private class LimitedSink(delegate: Sink, private val maxBytes: Int) : Forwardin
 }
 
 // why: an Android heap of 256-512 MB cannot hold a 512 MB backup plus its tree, so the decode cap follows the heap
-internal val backupDecodeCap: Int = minOf(MAX_BACKUP_BYTES.toLong(), Runtime.getRuntime().maxMemory() / 4).toInt()
+internal val backupDecodeCap: Int = minOf(MAX_BACKUP_BYTES.toLong(), maxMemoryBytes() / 4).toInt()
 
 // why: the inflated JSON is counted as it streams, so a bomb is refused at the cap without ever being held whole
 private class CappedSource(delegate: Source, private val maxBytes: Int) : ForwardingSource(delegate) {

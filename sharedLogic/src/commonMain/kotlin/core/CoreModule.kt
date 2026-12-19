@@ -23,6 +23,7 @@ import org.koin.core.module.Module
 import org.koin.core.qualifier.Qualifier
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import kotlin.time.Clock as TimeClock
 
 /** The app's process-wide `CoroutineScope` on the main thread. The entry point's platform module binds it, since the desktop's `main` makes it before the graph (ADR 0002). */
 public val AppScope: Qualifier = named("appScope")
@@ -104,7 +105,7 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single(DefaultDispatcher) { defaultDispatcher }
     // why: process-wide, so nothing cancels it; tests that build a graph cancel it themselves
     single<CoroutineScope>(BackgroundScope) { CoroutineScope(SupervisorJob() + get<CoroutineDispatcher>(IoDispatcher)) }
-    single<() -> Long>(Clock) { { System.currentTimeMillis() } }
+    single<() -> Long>(Clock) { { TimeClock.System.now().toEpochMilliseconds() } }
     single { Pacers() }
     single<ChatConnector> { KtorChatConnector(get<AppNetwork>()) }
     single { WebViewProxies(get(), get()) }

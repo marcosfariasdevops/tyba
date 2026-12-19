@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crash
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.maxMemoryBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.isFile
@@ -53,7 +54,7 @@ public class CrashStore(
     public val directory: Path get() = dir
 
     /** Writes [e] as a new report and marks it as not yet shown to the user. Returns its name, or null when the disk refuses. Never throws. */
-    public fun record(thread: String, e: Throwable, heapCapMb: Long = Runtime.getRuntime().maxMemory() / (1024 * 1024)): String? = runCatchingContained {
+    public fun record(thread: String, e: Throwable, heapCapMb: Long = maxMemoryBytes() / (1024 * 1024)): String? = runCatchingContained {
         // why: saving a report must never throw out of the handler that is reporting a crash, an Error included (the crash may be an out of memory); nothing here suspends, so there is no cancellation to pass on
         fs.createDirectories(dir)
         val now = clock()

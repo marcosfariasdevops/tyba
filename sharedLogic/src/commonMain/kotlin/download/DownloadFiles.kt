@@ -25,7 +25,7 @@ internal fun Path.readBytes(): ByteArray = disk.read(this) { readByteArray() }
 /** Writes [bytes], replacing what is there. */
 internal fun Path.writeBytes(bytes: ByteArray) = disk.write(this) { write(bytes) }
 
-/** When the file last changed, in epoch milliseconds; 0 when it is not there or the platform does not say, like java.io.File.lastModified. */
+/** When the file last changed, in epoch milliseconds; 0 when it is not there or the platform does not say, like File.lastModified. */
 internal fun Path.lastModifiedMillis(): Long = disk.metadataOrNull(this)?.lastModifiedAtMillis ?: 0L
 
 /** The zip file at this path as a read-only file system; throws IOException when it is not one. */
@@ -34,12 +34,12 @@ internal fun Path.openZip(): FileSystem = disk.openZip(this)
 /** Writes [text] as UTF-8, replacing what is there. */
 internal fun Path.writeText(text: String) = disk.write(this) { writeUtf8(text) }
 
-/** Creates this folder and the missing ones above it; true when it is a folder afterwards, false (never throws) when a file is in the way, like java.io.File.mkdirs. */
+/** Creates this folder and the missing ones above it; true when it is a folder afterwards, false (never throws) when a file is in the way, like File.mkdirs. */
 internal fun Path.mkdirs(): Boolean {
     try {
         disk.createDirectories(this, mustCreate = false)
     } catch (_: IOException) {
-        // why: a file in the way is reported by the result below, as java.io.File.mkdirs does
+        // why: a file in the way is reported by the result below, as File.mkdirs does
     }
     return isDirectory()
 }
@@ -111,7 +111,7 @@ internal fun Path.copyTreeTo(target: Path) {
     }
 }
 
-/** This path with symlinks resolved; a part that does not exist stays as written (like java.io.File.getCanonicalFile). */
+/** This path with symlinks resolved; a part that does not exist stays as written (like File.getCanonicalFile). */
 internal fun Path.canonical(): Path = try {
     disk.canonicalize(this)
 } catch (_: IOException) {
