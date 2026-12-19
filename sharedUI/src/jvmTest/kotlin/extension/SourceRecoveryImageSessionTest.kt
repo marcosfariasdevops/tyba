@@ -134,6 +134,11 @@ class SourceRecoveryImageSessionTest : UiTest() {
             }
             waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodesWithText("Verify in browser").fetchSemanticsNodes().isNotEmpty() }
             assertTrue(fake.interactiveCalls.isEmpty())
+            assertIs<ErrorResult>(loader.execute(imageRequest(IMAGE_URL, CHALLENGE_EXT)))
+            val before = captured.single()
+            assertNull(before.header("Cookie"))
+            assertNull(before.header("User-Agent"))
+            captured.clear()
             assertEquals(emptyMap(), runBlocking { graph.extensions.webViewSessionHeaders(CHALLENGE_EXT, listOf(IMAGE_URL)) })
 
             onNodeWithText("Verify in browser").performClick()
