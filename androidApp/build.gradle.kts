@@ -3,6 +3,7 @@ import com.android.build.api.variant.HostTestBuilder
 import com.android.build.api.variant.SigningConfigInfo
 import org.gradle.api.file.FileTreeElement
 import org.gradle.api.specs.Spec
+import org.gradle.api.tasks.TaskProvider
 import java.io.File
 import java.security.KeyStore
 
@@ -111,6 +112,16 @@ androidComponents {
     onVariants { variant ->
         if (variant.buildType == "release") {
             variant.signingConfig.from(releaseSigning)
+            // why: the release unit tests exist only for Compose Preview's resource validation; disable the task and clear its inputs
+            // and dependencies so test and check do not compile the release variants for nothing
+            variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.withTestTaskProvider { testTask ->
+                testTask.configure {
+                    enabled = false
+                    setDependsOn(emptyList<Any>())
+                    classpath = files()
+                    testClassesDirs = files()
+                }
+            }
         }
         fetchWireproxy.forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, FetchArchive::into) }
         // why: each split APK needs its own code, and a device-specific APK may replace the universal one of the same release
@@ -127,8 +138,11 @@ androidComponents {
     }
 }
 
-// why: the release unit tests only exist for Compose Preview (above); the debug unit tests cover the app's own logic, so `check` keeps
-// only them and does not compile the three release variants for nothing (filtered in settings.gradle.kts through GradleLifecycle)
+// why: the release unit tests exist only for Compose Preview (above); the debug unit tests cover the app's own logic, so `test` keeps
+// only them and does not compile the three release variants for nothing
+tasks.matching { it.name == "test" }.configureEach {
+    setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name.endsWith("ReleaseUnitTest") })
+}
 
 // why: generation is manual (an emulator is needed), so release builds never run it; the profile is committed under src/release
 baselineProfile {

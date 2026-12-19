@@ -1,5 +1,3 @@
-import org.gradle.api.tasks.TaskProvider
-
 pluginManagement {
     includeBuild("build-logic")
     repositories {
@@ -44,11 +42,3 @@ dependencyResolutionManagement {
 rootProject.name = "tyba"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 include(":extension-api", ":sharedLogic", ":testing", ":architecture", ":ui-core", ":feature-reader", ":feature-player", ":feature-subscriptions", ":feature-settings", ":sharedUI", ":androidApp", ":desktopApp", ":harness", ":baselineprofile")
-
-// why: AGP adds the release unit-test tasks to androidApp's test task during project evaluation, which Compose Preview needs configured;
-// the debug unit tests cover the app's own logic, so check does not compile the release variants for nothing
-gradle.projectsEvaluated {
-    rootProject.project(":androidApp").tasks.named("test") {
-        setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name.endsWith("ReleaseUnitTest") })
-    }
-}
