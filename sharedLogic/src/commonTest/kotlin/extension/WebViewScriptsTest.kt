@@ -436,6 +436,199 @@ class WebViewScriptsTest {
             js.close()
         }
     }
+
+    @Test fun hookXhrReuseCapturesEachSendResponseInQuickJs() = runTest {
+        val js = quickJs()
+        try {
+            js.evaluate<Any?>(HOOK_PRELUDE, "prelude.js")
+            js.evaluate<Any?>(
+                webViewInterceptHookScript(
+                    domains = listOf("example.org"),
+                    exactHosts = emptyList(),
+                    patterns = listOf(".m3u8"),
+                    captureResponseBody = true,
+                    maxEntries = 10,
+                    maxBodyChars = 10,
+                    maxTotalBodyChars = 12,
+                ),
+                "hook.js",
+            )
+            val result = lenientJson.parseToJsonElement(
+                js.evalString(
+                    """
+                    await (async () => {
+                      const xhr = new XMLHttpRequest();
+                      xhr.open("GET", "https://cdn.example.org/first.m3u8");
+                      globalThis.__xhrBody = "first";
+                      xhr.send();
+                      await __settle();
+                      xhr.open("POST", "https://cdn.example.org/second.m3u8");
+                      xhr.setRequestHeader("X-Second", "yes");
+                      globalThis.__xhrBody = "second";
+                      xhr.send();
+                      await __settle();
+                      const entries = __tybaTakeIntercepted();
+                      return JSON.stringify({
+                        entries: entries.map(function(e) {
+                          return {
+                            url: e.url,
+                            method: e.method,
+                            headers: e.headers,
+                            status: e.responseStatus === undefined ? null : e.responseStatus,
+                            body: e.responseBody === undefined || e.responseBody === null ? null : e.responseBody,
+                            truncated: e.responseBodyTruncated === true
+                          };
+                        })
+                      });
+                    })()
+                    """.trimIndent(),
+                ),
+            ).jsonObject
+            val entries = result.getValue("entries").jsonArray.map { it.jsonObject }
+            assertEquals(2, entries.size)
+            assertEquals("https://cdn.example.org/first.m3u8", entries[0].getValue("url").jsonPrimitive.content)
+            assertEquals("GET", entries[0].getValue("method").jsonPrimitive.content)
+            assertEquals(200, entries[0].getValue("status").jsonPrimitive.int)
+            assertEquals("first", entries[0].getValue("body").jsonPrimitive.content)
+            assertFalse(entries[0].getValue("truncated").jsonPrimitive.boolean)
+            assertEquals("https://cdn.example.org/second.m3u8", entries[1].getValue("url").jsonPrimitive.content)
+            assertEquals("POST", entries[1].getValue("method").jsonPrimitive.content)
+            assertEquals("yes", entries[1].getValue("headers").jsonObject.getValue("X-Second").jsonPrimitive.content)
+            assertEquals(200, entries[1].getValue("status").jsonPrimitive.int)
+            assertEquals("second", entries[1].getValue("body").jsonPrimitive.content)
+            assertFalse(entries[1].getValue("truncated").jsonPrimitive.boolean)
+        } finally {
+            js.close()
+        }
+    }
+
+    @Test fun hookCapturesSynchronousXhrLoadendInsideSendInQuickJs() = runTest {
+        val js = quickJs()
+        try {
+            js.evaluate<Any?>(HOOK_PRELUDE, "prelude.js")
+            js.evaluate<Any?>(
+                webViewInterceptHookScript(
+                    domains = listOf("example.org"),
+                    exactHosts = emptyList(),
+                    patterns = listOf(".m3u8"),
+                    captureResponseBody = true,
+                    maxEntries = 10,
+                    maxBodyChars = 32,
+                    maxTotalBodyChars = 32,
+                ),
+                "hook.js",
+            )
+            val result = lenientJson.parseToJsonElement(
+                js.evalString(
+                    """
+                    await (async () => {
+                      const xhr = new XMLHttpRequest();
+                      xhr.syncLoadend = true;
+                      let sent;
+                      xhr.onreadystatechange = () => {
+                        if (xhr.readyState !== 1) return;
+                        xhr.setRequestHeader("X-Sync", "yes");
+                        globalThis.__xhrBody = "sync-body";
+                        sent = xhr.send();
+                      };
+                      xhr.open("POST", "https://cdn.example.org/sync.m3u8");
+                      const entries = __tybaTakeIntercepted();
+                      return JSON.stringify({
+                        sent: sent,
+                        entries: entries.map(function(e) {
+                          return {
+                            url: e.url,
+                            method: e.method,
+                            headers: e.headers,
+                            status: e.responseStatus === undefined ? null : e.responseStatus,
+                            body: e.responseBody === undefined || e.responseBody === null ? null : e.responseBody,
+                            truncated: e.responseBodyTruncated === true
+                          };
+                        })
+                      });
+                    })()
+                    """.trimIndent(),
+                ),
+            ).jsonObject
+            assertEquals("sent", result.getValue("sent").jsonPrimitive.content)
+            val entries = result.getValue("entries").jsonArray.map { it.jsonObject }
+            assertEquals(1, entries.size)
+            assertEquals("https://cdn.example.org/sync.m3u8", entries[0].getValue("url").jsonPrimitive.content)
+            assertEquals("POST", entries[0].getValue("method").jsonPrimitive.content)
+            assertEquals("yes", entries[0].getValue("headers").jsonObject.getValue("X-Sync").jsonPrimitive.content)
+            assertEquals(200, entries[0].getValue("status").jsonPrimitive.int)
+            assertEquals("sync-body", entries[0].getValue("body").jsonPrimitive.content)
+            assertFalse(entries[0].getValue("truncated").jsonPrimitive.boolean)
+        } finally {
+            js.close()
+        }
+    }
+
+    @Test fun hookDetachesXhrCaptureOnReopenBeforeCompletionInQuickJs() = runTest {
+        val js = quickJs()
+        try {
+            js.evaluate<Any?>(HOOK_PRELUDE, "prelude.js")
+            js.evaluate<Any?>(
+                webViewInterceptHookScript(
+                    domains = listOf("example.org"),
+                    exactHosts = emptyList(),
+                    patterns = listOf(".m3u8"),
+                    captureResponseBody = true,
+                    maxEntries = 10,
+                    maxBodyChars = 32,
+                    maxTotalBodyChars = 32,
+                ),
+                "hook.js",
+            )
+            val result = lenientJson.parseToJsonElement(
+                js.evalString(
+                    """
+                    await (async () => {
+                      const xhr = new XMLHttpRequest();
+                      xhr.holdLoadend = true;
+                      xhr.open("GET", "https://cdn.example.org/old.m3u8");
+                      xhr.send();
+                      xhr.open("POST", "https://cdn.example.org/new.m3u8");
+                      xhr.setRequestHeader("X-New", "yes");
+                      xhr.send();
+                      // The previous loadend arrives after its onload handler opens and sends the new request.
+                      xhr.__fireLoadend();
+                      xhr.complete(202, "new-body");
+                      await __settle();
+                      const entries = __tybaTakeIntercepted();
+                      return JSON.stringify({
+                        entries: entries.map(function(e) {
+                          return {
+                            url: e.url,
+                            method: e.method,
+                            headers: e.headers,
+                            status: e.responseStatus === undefined ? null : e.responseStatus,
+                            body: e.responseBody === undefined || e.responseBody === null ? null : e.responseBody,
+                            truncated: e.responseBodyTruncated === true
+                          };
+                        })
+                      });
+                    })()
+                    """.trimIndent(),
+                ),
+            ).jsonObject
+            val entries = result.getValue("entries").jsonArray.map { it.jsonObject }
+            assertEquals(2, entries.size)
+            assertEquals("https://cdn.example.org/old.m3u8", entries[0].getValue("url").jsonPrimitive.content)
+            assertEquals("GET", entries[0].getValue("method").jsonPrimitive.content)
+            assertEquals(JsonNull, entries[0].getValue("status"))
+            assertEquals(JsonNull, entries[0].getValue("body"))
+            assertFalse(entries[0].getValue("truncated").jsonPrimitive.boolean)
+            assertEquals("https://cdn.example.org/new.m3u8", entries[1].getValue("url").jsonPrimitive.content)
+            assertEquals("POST", entries[1].getValue("method").jsonPrimitive.content)
+            assertEquals("yes", entries[1].getValue("headers").jsonObject.getValue("X-New").jsonPrimitive.content)
+            assertEquals(202, entries[1].getValue("status").jsonPrimitive.int)
+            assertEquals("new-body", entries[1].getValue("body").jsonPrimitive.content)
+            assertFalse(entries[1].getValue("truncated").jsonPrimitive.boolean)
+        } finally {
+            js.close()
+        }
+    }
 }
 
 // why: a default parameter keeps detekt's InjectDispatcher from flagging Dispatchers.Unconfined used in a test body
@@ -591,28 +784,57 @@ private val HOOK_PRELUDE = """
       this.responseType = "";
       this.responseText = "";
       this.failListeners = false;
+      this.syncLoadend = false;
+      this.holdLoadend = false;
     }
     FakeXHR.prototype.open = function(method, url) {
       this.openMethod = method;
       this.openUrl = url;
+      this.readyState = 1;
+      if (this.onreadystatechange) this.onreadystatechange();
     };
     FakeXHR.prototype.setRequestHeader = function(name, value) {
       this.headers[name] = value;
     };
-    FakeXHR.prototype.addEventListener = function(name, fn) {
+    FakeXHR.prototype.addEventListener = function(name, fn, options) {
       if (this.failListeners) throw new Error("listener failed");
-      (this.listeners[name] = this.listeners[name] || []).push(fn);
+      const once = Boolean(options && typeof options === "object" && options.once);
+      (this.listeners[name] = this.listeners[name] || []).push({ fn: fn, once: once });
+    };
+    FakeXHR.prototype.removeEventListener = function(name, fn) {
+      const list = this.listeners[name];
+      if (!list) return;
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].fn === fn) list.splice(i, 1);
+      }
+    };
+    FakeXHR.prototype.__fireLoadend = function() {
+      const list = (this.listeners.loadend || []).slice();
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].once) this.removeEventListener("loadend", list[i].fn);
+        list[i].fn.call(this, { type: "loadend" });
+      }
+    };
+    FakeXHR.prototype.complete = function(status, body) {
+      this.readyState = 4;
+      this.status = status;
+      this.responseText = body === undefined || body === null ? "" : String(body);
+      this.__fireLoadend();
     };
     FakeXHR.prototype.send = function() {
       const self = this;
       globalThis.__wv.xhrCalls.push({ url: this.openUrl, method: this.openMethod, headers: this.headers });
-      this.status = 200;
-      this.responseText = globalThis.__xhrBody || "";
-      if (!this.failListeners) {
-        Promise.resolve().then(function() {
-          const list = (self.listeners.loadend || []).slice();
-          for (let i = 0; i < list.length; i++) list[i]();
-        });
+      this.status = this.holdLoadend ? 0 : 200;
+      this.responseText = this.holdLoadend ? "" : (globalThis.__xhrBody || "");
+      if (!this.failListeners && !this.holdLoadend) {
+        this.readyState = 4;
+        if (this.syncLoadend) {
+          this.__fireLoadend();
+        } else {
+          Promise.resolve().then(function() {
+            self.__fireLoadend();
+          });
+        }
       }
       return "sent";
     };
