@@ -28,7 +28,7 @@ class PairingTest {
     }
 
     @Test fun anIdentityRoundTrips() {
-        val back = DeviceIdentity.decode(a.encode())!!
+        val back = checkNotNull(DeviceIdentity.decode(a.encode()))
         assertEquals(a.id, back.id)
         assertEquals(a.id, deviceIdOf(certificateOf(a.certificateText)))
     }
