@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 
 /** Most intercepted sub-resource entries a WebView load returns to an extension. */
 public const val MAX_WEBVIEW_INTERCEPTED: Int = 500
@@ -24,6 +25,9 @@ public const val MAX_WEBVIEW_INTERCEPT_HEADER_VALUE_CHARS: Int = 4 * 1024
 public const val MAX_WEBVIEW_INTERCEPT_URL_CHARS: Int = 8 * 1024
 
 private const val MAX_INTERCEPT_METHOD_CHARS: Int = 16
+
+// why: Android reports resource-load-started/shouldInterceptRequest from several threads, so the cap check and add must be one atomic step
+private val interceptedAppendLock = newLock()
 
 /** Keeps only syntactically valid, bounded request headers so a CR/LF or oversized value cannot reach an engine. */
 public fun sanitizeWebViewRequestHeaders(headers: Map<String, String>): Map<String, String> {
@@ -59,14 +63,15 @@ public fun appendInterceptedRequest(
     method: String?,
     headers: () -> Map<String, String>,
 ) {
-    if (intercepted.size >= MAX_WEBVIEW_INTERCEPTED) return
-    val target = url.trim()
-    if (target.isEmpty() || target.length > MAX_WEBVIEW_INTERCEPT_URL_CHARS) return
-    if (!policy.matchesIntercept(target, patterns)) return
-    val normalizedMethod = method?.trim().orEmpty().uppercase().take(MAX_INTERCEPT_METHOD_CHARS).ifEmpty { "GET" }
-    val boundedHeaders = sanitizeWebViewRequestHeaders(headers())
-    if (intercepted.size >= MAX_WEBVIEW_INTERCEPTED) return
-    intercepted += InterceptedRequest(target, normalizedMethod, boundedHeaders)
+    interceptedAppendLock.withLock {
+        if (intercepted.size >= MAX_WEBVIEW_INTERCEPTED) return@withLock
+        val target = url.trim()
+        if (target.isEmpty() || target.length > MAX_WEBVIEW_INTERCEPT_URL_CHARS) return@withLock
+        if (!policy.matchesIntercept(target, patterns)) return@withLock
+        val normalizedMethod = method?.trim().orEmpty().uppercase().take(MAX_INTERCEPT_METHOD_CHARS).ifEmpty { "GET" }
+        val boundedHeaders = sanitizeWebViewRequestHeaders(headers())
+        intercepted += InterceptedRequest(target, normalizedMethod, boundedHeaders)
+    }
 }
 
 /**

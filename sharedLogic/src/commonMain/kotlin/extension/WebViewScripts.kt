@@ -218,54 +218,54 @@ public fun webViewInterceptHookScript(
             for (const k of Object.keys(b || {})) out[k] = b[k];
             return out;
           };
+          const canReadBounded = (response) => {
+            try {
+              return Boolean(response && response.body && typeof response.body.getReader === "function" && typeof TextDecoder === "function");
+            } catch (_) {
+              return false;
+            }
+          };
           const readBounded = async (response, limit) => {
             try {
               if (!(limit > 0)) return { body: "", truncated: true };
-              const clone = response;
-              if (clone.body && typeof clone.body.getReader === "function" && typeof TextDecoder === "function") {
-                const reader = clone.body.getReader();
-                const chunks = [];
-                let total = 0;
-                let truncated = false;
-                while (true) {
-                  const step = await reader.read();
-                  if (step.done) break;
-                  const value = step.value;
-                  if (!value || value.length === 0) continue;
-                  const remaining = limit - total;
-                  if (remaining <= 0) {
-                    truncated = true;
-                    try { await reader.cancel(); } catch (_) {}
-                    break;
-                  }
-                  if (value.length > remaining) {
-                    chunks.push(value.subarray(0, remaining));
-                    total += remaining;
-                    truncated = true;
-                    try { await reader.cancel(); } catch (_) {}
-                    break;
-                  }
-                  chunks.push(value);
-                  total += value.length;
-                }
-                const bytes = new Uint8Array(total);
-                let offset = 0;
-                for (const chunk of chunks) {
-                  bytes.set(chunk, offset);
-                  offset += chunk.length;
-                }
-                let text = new TextDecoder("utf-8").decode(bytes);
-                if (text.length > limit) {
-                  text = text.slice(0, limit);
+              if (!canReadBounded(response)) return { body: null, truncated: false };
+              const reader = response.body.getReader();
+              const chunks = [];
+              let total = 0;
+              let truncated = false;
+              while (true) {
+                const step = await reader.read();
+                if (step.done) break;
+                const value = step.value;
+                if (!value || value.length === 0) continue;
+                const remaining = limit - total;
+                if (remaining <= 0) {
                   truncated = true;
+                  try { await reader.cancel(); } catch (_) {}
+                  break;
                 }
-                return { body: text, truncated: truncated };
+                if (value.length > remaining) {
+                  chunks.push(value.subarray(0, remaining));
+                  total += remaining;
+                  truncated = true;
+                  try { await reader.cancel(); } catch (_) {}
+                  break;
+                }
+                chunks.push(value);
+                total += value.length;
               }
-              if (typeof clone.text !== "function") return { body: null, truncated: false };
-              const text = await clone.text();
-              if (typeof text !== "string") return { body: null, truncated: false };
-              if (text.length > limit) return { body: text.slice(0, limit), truncated: true };
-              return { body: text, truncated: false };
+              const bytes = new Uint8Array(total);
+              let offset = 0;
+              for (const chunk of chunks) {
+                bytes.set(chunk, offset);
+                offset += chunk.length;
+              }
+              let text = new TextDecoder("utf-8").decode(bytes);
+              if (text.length > limit) {
+                text = text.slice(0, limit);
+                truncated = true;
+              }
+              return { body: text, truncated: truncated };
             } catch (_) {
               return { body: null, truncated: false };
             }
@@ -354,6 +354,10 @@ public fun webViewInterceptHookScript(
                     try {
                       if (!response) return;
                       status = response.status;
+                      if (!canReadBounded(response)) {
+                        commitBody(entry, status, null, false, 0);
+                        return;
+                      }
                       reserved = reserveBody();
                       if (!(reserved > 0)) {
                         commitBody(entry, status, "", true, 0);

@@ -25,9 +25,11 @@ internal object WkWebViewDriver {
     internal fun macProxyEndpoint(command: HelperCommand): String = "${command.proxyHost}:${command.proxyPort}"
 
     internal fun isMacOS14OrLater(osVersion: String): Boolean {
-        // Darwin 23 is the macOS 14 kernel; older releases lack the Network.framework proxy APIs this driver requires.
-        val major = osVersion.trim().substringBefore('.').toIntOrNull() ?: return false
-        return major >= 23
+        // OpenJDK on macOS reports NSProcessInfo.operatingSystemVersion (e.g. 14.6.1), not the uname -r Darwin kernel.
+        val parts = osVersion.trim().split('.')
+        if (parts.isEmpty() || parts.any { it.isEmpty() || it.toIntOrNull() == null }) return false
+        val major = parts.first().toIntOrNull() ?: return false
+        return major >= 14
     }
 
     fun isAvailable(): Boolean {
