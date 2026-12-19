@@ -53,4 +53,4 @@ internal expect fun ecPrivateKeyPkcs8(pkcs8: ByteArray): ByteArray
 public fun certificateOf(base64: String): DeviceCertificate = DeviceCertificate(Base64.decode(base64))
 
 /** 32 hex characters: the first half of the SHA-256 of the public key. */
-public fun deviceIdOf(cert: DeviceCertificate): String = sha256Of(cert.publicKey).take(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+public fun deviceIdOf(cert: DeviceCertificate): String = sha256Of(cert.publicKey).take(16).toHexString()

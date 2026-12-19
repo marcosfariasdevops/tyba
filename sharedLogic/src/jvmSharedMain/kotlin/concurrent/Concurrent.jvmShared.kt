@@ -5,6 +5,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.time.Duration
 
 private class JvmConcurrentMap<K : Any, V : Any>(private val map: ConcurrentHashMap<K, V> = ConcurrentHashMap()) :
@@ -28,6 +29,21 @@ public actual fun <K : Any, V : Any> concurrentMap(): ConcurrentMap<K, V> = JvmC
 public actual fun <T : Any> concurrentSet(): MutableSet<T> = ConcurrentHashMap.newKeySet()
 
 public actual fun <T> copyOnWriteList(initial: Collection<T>): MutableList<T> = CopyOnWriteArrayList(initial)
+
+private class JvmLock : Lock {
+    private val lock = ReentrantLock()
+
+    override fun <T> withLock(block: () -> T): T {
+        lock.lock()
+        try {
+            return block()
+        } finally {
+            lock.unlock()
+        }
+    }
+}
+
+public actual fun newLock(): Lock = JvmLock()
 
 /** Waits up to [timeout] for this process to end; true when it ended. */
 internal fun Process.waitForExit(timeout: Duration): Boolean = waitFor(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
