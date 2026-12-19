@@ -112,11 +112,9 @@ class FeedComicsTest : UiTest() {
         waitUntilAtLeastOneExists(hasText("Work one"))
         onNodeWithContentDescription("View").performClick()
         onNodeWithText("List").performClick()
-        waitUntilAtLeastOneExists(hasText("2 chapters"))
+        waitUntilAtLeastOneExists(hasContentDescription("Chapter 5.0", substring = true))
         onNodeWithTag("comic-work-rss/w1").assertDoesNotExist()
-        onNodeWithText("Ch. 4–5").assertExists()
-        onNodeWithContentDescription("Show Chapters").performClick()
-        waitUntilAtLeastOneExists(hasContentDescription("Chapter 4.0", substring = true))
+        onNodeWithContentDescription("Chapter 4.0", substring = true).assertExists()
     }
 
     // why: four adult-rated comic works and a video channel, so Automatic resolves to Comics (at least 80%) and the switcher offers Comics; SFW hides what is adult
