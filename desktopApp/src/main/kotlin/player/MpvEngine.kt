@@ -210,7 +210,7 @@ class MpvEngine internal constructor(
             if (sessionBridge == null || !isWebUrl(url)) return url
             return try {
                 sessionBridge.url(url)
-            } catch (error: Exception) {
+            } catch (error: IllegalArgumentException) {
                 sessionBridge.close()
                 throw error
             }

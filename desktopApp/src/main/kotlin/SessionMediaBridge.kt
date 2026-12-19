@@ -198,6 +198,7 @@ internal class SessionMediaBridge(
             }
             val call = http.newCall(request)
             activeCalls += call
+            var complete = false
             var response: Response? = null
             var nextUrl: String? = null
             try {
@@ -217,10 +218,9 @@ internal class SessionMediaBridge(
                 } else {
                     deliverResponse(exchange, method, response, currentUrl)
                 }
-            } catch (e: Throwable) {
-                call.cancel()
-                throw e
+                complete = true
             } finally {
+                if (!complete) call.cancel()
                 runCatching { response?.close() }
                 activeCalls.remove(call)
             }
