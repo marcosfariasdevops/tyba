@@ -12,6 +12,7 @@ Sources live outside the app: it ships no scraping code. An extension is a sandb
 - **URL claiming.** An extension may implement `resolveUrl(url)` returning `{kind, id, timeSeconds?}` or null. The host calls it lazily on tap, extension by extension, within 3 s in total, cached per session. A throw means "mine, but failed". Ties go to the extension whose `idSpace` (or id) matches the current source, then to installation order. A link cannot be styled as "opens in X" before the tap.
 - **Settings.** Types `region`, `choice`, `toggle`, `text`, `secret` and `server`. `server` is an http(s) URL (IPv4/IPv6 literals and single-label LAN names allowed, matched exactly) that grants its host once the user saves it; only a manifest with `userDomains: true` may declare one, and an extension has one server (several would need a list setting). `secret` values live in the Secrets backup section (encrypted backups only), never in logs, crash reports or plain backups, and the settings screen warns when one would go to a non-private `http` host. Extensions read settings but never write them. The harness records secrets as `{{secret:<key>}}` placeholders.
 - **WebView.** Capability `webview` exposes a frozen `webview` global (`load`, `cookies`, `userAgent`, `clearCookies`) and an interactive sign-in window opened from the extension's settings page. The OS engine is used (Android WebView, WebKitGTK 6.0 or 4.1 on Linux, WebView2 on Windows, WKWebView on macOS), run in a helper process on desktop; outside the Flatpak Linux needs `webkitgtk` installed. Every layer enforces the extension's allowlist: host calls, navigation and sub-resources, and a per-session loopback proxy with a random credential that dials through the app's network (proxy, DNS-over-HTTPS, WireGuard, fail closed, public-only DNS) or through the source's routed peer relay without a direct fallback. Cookies and the `User-Agent` are stored per extension in device-only preferences, excluded from sync and unencrypted backups, and wiped on uninstall, repo removal or "Clear browser data". `webview.load` shares the source's rate limit and `Pacers` slot with `http.fetch` by extension id, lowercase canonical host and peer device id, serializes per extension (including the session update) with a coroutine `Mutex` in `Pacers`, and bounds the backend wait to the requested timeout capped at 30 s. Extension calls default to a 60 s outer budget when the manifest declares `webview` (30 s otherwise), keeping an explicit shorter timeout.
+- **Challenges and recovery.** `ChallengeDetector` checks an extension's HTTP response using its allowlisted final URL. A case-insensitive `cf-mitigated: challenge` header, a Cloudflare interstitial marker on 403 or 503, or an explicit sign-in requirement (a password form with login context, or 401 with `WWW-Authenticate`) throws `ExtensionChallengeException` with `kind` `VERIFY` or `SIGN_IN`, the extension id and the final URL; its message never contains the URL, query or credentials. Generic 403/429 responses, normal HTML, incidental sign-in links and binary bodies are ignored. The runtime host fetch throws the typed challenge and typed network failures (`ProxyAuthException`, `TunnelDownException`, policy `ExtensionRejected`) directly; QuickJS propagates the Kotlin exception without reconstructing URLs or identities from JS error text, and a JS handler may catch it and succeed. `diagnoseSourceError` classifies typed failures through wrapped causes (`SourceErrorKind`), and `SourceRelay.looksBlocked` recognizes typed challenges while ignoring policy rejections. The shared `SourceRecovery` composable shows a localized diagnostic and Material action: for `VERIFY`/`SIGN_IN` it uses the installed extension's `WEBVIEW` capability and an available device backend to call `ExtensionRepository.openInteractiveWebView(extensionId, url)`, which revalidates the URL against the extension policy; a completed, non-cancelled session retries once. An unavailable device WebView backend shows the localized missing-browser diagnostic, and an open failure shows a localized browser error. Cancelled sessions, open errors and stale results never retry, and no challenge state or raw URL is persisted. Generic errors stay on the existing UI.
 
 The call path of one extension request, from `SourceCalls` through the QuickJS sandbox to the network and back:
 
@@ -24,6 +25,7 @@ sequenceDiagram
     participant R as RateLimitedHttp
     participant K as KtorFetcher
     participant H as Remote host
+    participant D as ChallengeDetector
     L->>X: openRuntime re-verifies the signature for repo installs
     L->>Q: callSource runs search, detail or streams
     Q->>A: http.fetch with a request
@@ -36,8 +38,15 @@ sequenceDiagram
     H-->>K: response up to 20 MB
     K-->>A: HttpResponse back through RateLimitedHttp
     Note over A: a redirect repeats the check, 5 hops at most
-    A-->>Q: HttpResponse text or base64
-    Q-->>L: plain JSON
+    A-->>Q: HttpResponse from the guarded fetch
+    Q->>D: detect(extensionId, response) on the allowlisted final URL
+    alt challenge
+        D-->>Q: ExtensionChallengeException
+        Q-->>L: typed failure (JS may handle it and succeed instead)
+    else ordinary response
+        Note over Q: typed network and policy failures stay typed through the host fetch
+        Q-->>L: plain JSON
+    end
 ```
 
 The WebView engine connects through a per-session loopback proxy. After URL validation, `webview.load` takes the per-extension lock and resolves `SourceRelay.proxyFor(extensionId)` once. It then acquires the same pacing slot as `http.fetch` for that host and route. The proxy checks the allowlist before dialing through the selected peer or the local app network. An unavailable peer fails closed. A coroutine timeout bounds the backend wait. Interactive sign-in shares the lock and routing logic so each session finishes updating cookies before the next session starts.

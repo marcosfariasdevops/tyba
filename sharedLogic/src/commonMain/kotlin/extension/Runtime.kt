@@ -479,7 +479,9 @@ public class ExtensionRuntime private constructor(
                 js.evaluationTimeoutMillis = callTimeoutMillis
                 js.define("__host") {
                     asyncFunction("fetch") { args ->
-                        responses.put(lenientJson.encodeToString(guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String))))
+                        val response = guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String))
+                        ChallengeDetector.detect(ext.manifest.id, response)?.let { throw it }
+                        responses.put(lenientJson.encodeToString(response))
                     }
                     function("takeResponse") { args -> responses.take(args[0] as String) }
                     function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
