@@ -1,6 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.webview
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPT_BODY_CHARS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPT_BODY_TOTAL_CHARS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPagePayload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,5 +50,51 @@ class AndroidWebViewHelpersTest {
             listOf("https://example.org", "https://nas", "http://nas", "https://sub.example.org"),
             allowedCookieOrigins(policy, listOf("sub.example.org", "evil.com")),
         )
+    }
+
+    @Test fun pageExtractScriptAwaitsPromiseResultsAndUsesStateKey() {
+        val script = pageExtractScript("await Promise.resolve('ok')", "android-state")
+        assertTrue("android-state" in script)
+        assertTrue("await Promise.resolve('ok')" in script)
+        assertTrue("typeof result.then" in script)
+        assertTrue("delete globalThis" in script)
+        assertTrue(WEBVIEW_SCRIPT_PENDING in script)
+        assertTrue("document.documentElement" in script)
+        assertTrue("__tybaTakeIntercepted" in script)
+        assertTrue("__tybaHooked" !in script)
+        val none = pageExtractScript(null)
+        assertTrue("navigator.userAgent" in none)
+        assertTrue("Promise.resolve('ok')" !in none)
+    }
+
+    @Test fun interceptHookScriptEmbedsAllowlistPatternsAndBodyCaptureCaps() {
+        val policy = WebViewPolicy("ext", listOf("example.org"), exactHosts = listOf("nas"))
+        val on = interceptHookScript(policy, listOf(".m3u8"), captureResponseBody = true)
+        assertTrue("example.org" in on && "nas" in on && ".m3u8" in on)
+        assertTrue("captureBodies = true" in on)
+        assertTrue("${MAX_WEBVIEW_INTERCEPT_BODY_CHARS}" in on)
+        assertTrue("${MAX_WEBVIEW_INTERCEPT_BODY_TOTAL_CHARS}" in on)
+        assertTrue("XMLHttpRequest" in on && "setRequestHeader" in on && "response.clone" in on)
+        assertTrue("isHostAllowed" in on && "matchesPattern" in on)
+        assertTrue("__tybaHooked" in on && "__tybaTakeIntercepted" in on)
+        val off = interceptHookScript(policy, listOf(".m3u8"), captureResponseBody = false)
+        assertTrue("captureBodies = false" in off)
+    }
+
+    @Test fun parsePagePayloadReadsInterceptedAndDefaults() {
+        val raw = """{"url":"https://example.org/p","html":"<html/>","scriptResult":"ok","userAgent":"UA","intercepted":[{"url":"https://cdn.example.org/a.m3u8","method":"POST","headers":{"X-Test":"1"},"responseStatus":201,"responseBody":"body","responseBodyTruncated":true}]}"""
+        val parsed = parsePagePayload(raw)
+        assertEquals(
+            WebViewPagePayload(
+                url = "https://example.org/p",
+                html = "<html/>",
+                scriptResult = "ok",
+                userAgent = "UA",
+                intercepted = listOf(InterceptedRequest("https://cdn.example.org/a.m3u8", "POST", mapOf("X-Test" to "1"), 201, "body", true)),
+            ),
+            parsed,
+        )
+        assertEquals(WebViewPagePayload(), parsePagePayload("""{}"""))
+        assertNull(parsePagePayload("{not json"))
     }
 }

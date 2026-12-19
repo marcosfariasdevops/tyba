@@ -5,6 +5,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPT_BODY_CHARS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
@@ -48,6 +50,7 @@ class DesktopWebViewTest {
             waitForSelector = "#player",
             script = "document.title",
             intercept = listOf(".m3u8"),
+            captureResponseBody = true,
             timeoutMillis = 5_000L,
             cookies = listOf(WebViewCookie("sid", "123", "example.org")),
             storageDir = "/tmp/wv",
@@ -55,6 +58,7 @@ class DesktopWebViewTest {
         val encoded = helperJson.encodeToString(HelperCommand.serializer(), cmd)
         val decoded = helperJson.decodeFromString(HelperCommand.serializer(), encoded)
         assertEquals(cmd, decoded)
+        assertTrue(decoded.captureResponseBody)
         val policy = decoded.toPolicy()
         assertTrue(policy.isUrlAllowed("https://sub.example.org/a"))
         assertTrue(policy.isHostAllowed("nas"))
@@ -62,10 +66,22 @@ class DesktopWebViewTest {
 
         assertEquals("Boolean(document.querySelector(\"#player\"))", selectorPollScript("#player"))
         assertTrue("navigator.userAgent" in extractPageScript("document.title"))
-        assertTrue("null" in extractPageScript(null))
+        assertTrue("document.title" in extractPageScript("document.title"))
+        assertTrue("typeof result.then" in extractPageScript("Promise.resolve(1)"))
+        assertTrue("navigator.userAgent" in extractPageScript(null))
         assertTrue("__tybaTakeIntercepted" in extractPageScript(null))
         assertTrue("document.cookie" in extractPageScript(null))
+        assertTrue("delete globalThis" in extractPageScript("Promise.resolve(1)"))
+        assertTrue(WEBVIEW_SCRIPT_PENDING in extractPageScript("Promise.resolve(1)"))
         assertTrue("__tybaHooked" in interceptHookScript())
+        val configured = interceptHookScript(
+            domains = listOf("example.org"),
+            exactHosts = listOf("nas"),
+            patterns = listOf(".m3u8"),
+            captureResponseBody = true,
+        )
+        assertTrue("example.org" in configured && "nas" in configured && ".m3u8" in configured)
+        assertTrue("captureBodies = true" in configured && "XMLHttpRequest" in configured && "response.clone" in configured)
         assertTrue(helperProcessCommand("/bin/java", "app.jar").contains("io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewHelperKt"))
         assertEquals(
             listOf(WebViewCookie("a", "1", "example.org"), WebViewCookie("b", "2=3", "example.org")),
@@ -103,19 +119,51 @@ class DesktopWebViewTest {
         assertTrue(WebView2Driver.isWindowsLoopbackAuth("http://127.0.0.1:9999", "127.0.0.1", 9999))
         assertFalse(WebView2Driver.isWindowsLoopbackAuth("https://example.org:9999", "127.0.0.1", 9999))
         assertFalse(WebView2Driver.isWindowsLoopbackAuth(null, "127.0.0.1", 9999))
-        val winScript = WebView2Driver.buildWebView2Script(cmd.copy(waitForSelector = "#ready", script = "1+1"))
+        val winScript = WebView2Driver.buildWebView2Script(
+            cmd.copy(
+                domains = listOf("example.org"),
+                headers = mapOf("X-Test" to "1"),
+                waitForSelector = "#ready",
+                script = "1+1",
+                intercept = listOf(".m3u8"),
+                captureResponseBody = true,
+            ),
+        )
         assertTrue("CreateCoreWebView2EnvironmentWithOptions" in winScript)
         assertTrue("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS" in winScript)
         assertTrue("--proxy-server=http://127.0.0.1:9999" in winScript)
+        assertTrue("NavigateWithWebResourceRequest" in winScript)
+        assertTrue("CreateWebResourceRequest" in winScript)
+        assertTrue("'headers'" in winScript)
+        assertTrue("BasicAuthenticationRequested" in winScript)
+        assertTrue("__tybaScriptPending" in winScript)
+        assertTrue("XMLHttpRequest" in winScript && "setRequestHeader" in winScript && "response.clone" in winScript)
+        assertTrue("captureBodies = true" in winScript && "example.org" in winScript && ".m3u8" in winScript)
         assertFalse("pw" in winScript)
+        assertFalse("X-Test" in winScript)
 
         assertEquals(WkWebViewDriver.macDataStoreUuid("ext.id"), WkWebViewDriver.macDataStoreUuid("ext.id"))
         assertEquals("127.0.0.1:9999", WkWebViewDriver.macProxyEndpoint(cmd))
-        val macScript = WkWebViewDriver.buildWkWebViewScript(cmd.copy(mode = "interactive", waitForSelector = "#ready"))
+        val macScript = WkWebViewDriver.buildWkWebViewScript(
+            cmd.copy(
+                mode = "interactive",
+                domains = listOf("example.org"),
+                headers = mapOf("X-Test" to "1"),
+                waitForSelector = "#ready",
+                intercept = listOf(".m3u8"),
+                captureResponseBody = true,
+            ),
+        )
         assertTrue("nw_proxy_config_create_http_connect" in macScript)
         assertTrue("WKWebsiteDataStore" in macScript)
         assertTrue("decidePolicyForNavigationAction" in macScript)
+        assertTrue("allHTTPHeaderFields" in macScript)
+        assertTrue("cmd.headers" in macScript)
+        assertTrue("__tybaScriptPending" in macScript)
+        assertTrue("XMLHttpRequest" in macScript && "setRequestHeader" in macScript && "response.clone" in macScript)
+        assertTrue("captureBodies = true" in macScript && "example.org" in macScript && ".m3u8" in macScript)
         assertFalse("pw" in macScript)
+        assertFalse("X-Test" in macScript)
         assertFalse(WebView2Driver.isAvailable() && DesktopOs.current() == DesktopOs.LINUX)
         assertFalse(WkWebViewDriver.isAvailable() && DesktopOs.current() == DesktopOs.LINUX)
     }
@@ -276,6 +324,70 @@ class DesktopWebViewTest {
                 }
                 assertTrue("boom" in e.message.orEmpty())
             }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun desktopBackendForwardsHeadersAndCapsOptInResponseBodies() = runTest {
+        val root = createTempDirectory("tyba-desktop-wv-bodies").toFile()
+        try {
+            val policy = WebViewPolicy("ext.one", listOf("example.org"))
+            var seen: HelperCommand? = null
+            val huge = "x".repeat(MAX_WEBVIEW_INTERCEPT_BODY_CHARS + 20)
+            val backend = DesktopWebViewBackend(root, { DesktopOs.LINUX }, { true }) { cmd, _ ->
+                seen = cmd
+                HelperResult(
+                    ok = true,
+                    url = "https://example.org/watch",
+                    intercepted = listOf(
+                        InterceptedRequest("https://cdn.example.org/a.m3u8", "POST", mapOf("X-Test" to "1"), 200, huge, false),
+                        InterceptedRequest("https://cdn.example.org/other.js", "GET", emptyMap(), 200, "drop", false),
+                        InterceptedRequest("https://evil.org/a.m3u8", "GET", emptyMap(), 200, "leak", false),
+                    ),
+                )
+            }
+            val outcome = proxies.open(policy).use { proxy ->
+                backend.loadHeadless(
+                    policy = policy,
+                    proxy = proxy,
+                    request = WebViewRequest(
+                        "https://example.org/watch",
+                        headers = mapOf("X-Test" to "1"),
+                        intercept = listOf(".m3u8"),
+                        captureResponseBody = true,
+                    ),
+                    cookies = emptyList(),
+                    storageDir = root.toOkioPath(),
+                )
+            }
+            assertEquals(mapOf("X-Test" to "1"), seen?.headers)
+            assertTrue(seen?.captureResponseBody == true)
+            val entry = outcome.result.intercepted.single()
+            assertEquals("https://cdn.example.org/a.m3u8", entry.url)
+            assertEquals("POST", entry.method)
+            assertEquals(mapOf("X-Test" to "1"), entry.headers)
+            assertEquals(MAX_WEBVIEW_INTERCEPT_BODY_CHARS, entry.responseBody?.length)
+            assertTrue(entry.responseBodyTruncated)
+
+            val offBackend = DesktopWebViewBackend(root, { DesktopOs.LINUX }, { true }) { _, _ ->
+                HelperResult(
+                    ok = true,
+                    url = "https://example.org/watch",
+                    intercepted = listOf(InterceptedRequest("https://cdn.example.org/a.m3u8", "GET", emptyMap(), 200, "secret", false)),
+                )
+            }
+            val off = proxies.open(policy).use { proxy ->
+                offBackend.loadHeadless(
+                    policy = policy,
+                    proxy = proxy,
+                    request = WebViewRequest("https://example.org/watch", intercept = listOf(".m3u8")),
+                    cookies = emptyList(),
+                    storageDir = root.toOkioPath(),
+                )
+            }
+            assertNull(off.result.intercepted.single().responseBody)
+            assertFalse(off.result.intercepted.single().responseBodyTruncated)
         } finally {
             root.deleteRecursively()
         }
