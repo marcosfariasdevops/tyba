@@ -1,3 +1,5 @@
+@file:JvmName("MemoryProbesPlatform")
+
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
 public actual fun heapProbe(): MemoryProbe = MemoryProbe {

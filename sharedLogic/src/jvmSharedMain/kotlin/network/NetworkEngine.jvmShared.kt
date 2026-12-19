@@ -1,3 +1,5 @@
+@file:JvmName("NetworkEnginePlatform")
+
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.PublicOnlyDns

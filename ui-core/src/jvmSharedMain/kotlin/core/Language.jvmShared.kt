@@ -1,3 +1,5 @@
+@file:JvmName("LanguagePlatform")
+
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import java.util.Locale

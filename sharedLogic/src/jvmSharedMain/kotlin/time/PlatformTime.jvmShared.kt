@@ -1,3 +1,5 @@
+@file:JvmName("PlatformTimePlatform")
+
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.time
 
 import kotlinx.datetime.DayOfWeek

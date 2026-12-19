@@ -1,3 +1,5 @@
+@file:JvmName("LoopbackProxyPlatform")
+
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.OkHttpRelayClients

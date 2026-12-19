@@ -109,11 +109,6 @@ internal class FileZip(path: Path) : ZipSource {
     }
 }
 
-internal expect fun fileZipEntryCount(path: Path): Int
-
-/** An EPUB held in memory, read entry by entry; [BookRejected] for a file it refuses. */
-internal expect fun bytesZip(bytes: ByteArray): ZipSource
-
 public data class EpubTocEntry(val title: String, val href: String, val depth: Int)
 
 /** A parsed EPUB: its metadata, reading order and table of contents, with access to the bytes of each resource. */

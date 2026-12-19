@@ -1,3 +1,5 @@
+@file:JvmName("WireproxyTunnelPlatform")
+
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.waitForExit
