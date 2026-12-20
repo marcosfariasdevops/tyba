@@ -5,7 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEP
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPT_URL_CHARS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.boundedInterceptedRequests
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.mergeInterceptedRequests
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -60,7 +62,7 @@ class WebView2DriverTest {
             InterceptedRequest(
                 url = "https://cdn.example.org/overlap.m3u8",
                 method = "post",
-                headers = mapOf("X-Native" to "1", "X-Drop" to "y".repeat(5_000)),
+                headers = mapOf("X-Native" to "1", "X-Drop" to "y".repeat(5_000), "Proxy-Authorization" to "local only"),
             ),
             InterceptedRequest(
                 url = "https://cdn.example.org/native.m3u8",
@@ -94,8 +96,14 @@ class WebView2DriverTest {
             ),
         )
 
+        val requests = ListSerializer(InterceptedRequest.serializer())
+        val payload = buildJsonObject {
+            put("ok", true)
+            put("nativeIntercepted", helperJson.encodeToJsonElement(requests, native))
+            put("intercepted", helperJson.encodeToJsonElement(requests, hook))
+        }
         val merged = boundedInterceptedRequests(
-            mergeInterceptedRequests(native, hook),
+            WebView2Driver.decodeResult(payload.toString()).intercepted,
             policy,
             patterns,
             captureResponseBody = true,
