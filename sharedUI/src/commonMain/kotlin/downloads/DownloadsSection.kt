@@ -363,7 +363,7 @@ private fun DownloadsLoading(filter: DownloadFilter, layout: GridLayout) {
     MediaGrid(layout) {
         if (filter != DownloadFilter.VIDEOS) {
             val perRow = ((layout.width - (margin - Spacing.sm) * 2) / ComicTile).toInt().coerceAtLeast(3)
-            items(2, key = { "comics-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton") {
+            items(2, key = { "comics-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) {
                 if (skeletonShown.value) {
                     Row(Modifier.fillMaxWidth()) {
                         repeat(perRow) { Box(Modifier.weight(1f)) { SkeletonCard(shape = CardShape.PORTRAIT) } }
