@@ -85,7 +85,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
@@ -345,11 +347,13 @@ private const val LIST_SHELF_ROWS = 4
 /**
  * The card width of a grid shelf. Auto (or a View not read yet) keeps the fixed widths; a chosen column count `n` makes `n` cards fit across [width], within 120 to 480dp.
  */
-// why: comics are portrait covers and music squares, so both are narrower than a video's 16:9 card
-private fun shelfCardWidth(type: ContentType?, density: FeedDensity?, width: Dp): Dp {
-    val n = density?.columns ?: return when (type) {
-        ContentType.COMIC, ContentType.BOOK, ContentType.MUSIC -> if (paneSizeClass(width).atLeastMedium) 160.dp else 132.dp
-        else -> if (paneSizeClass(width).atLeastMedium) 300.dp else 260.dp
+// why: portrait and square covers (comics, books, series, music, podcasts, audiobooks) are narrower than a video's 16:9 card
+private fun shelfCardWidth(shape: CardShape, density: FeedDensity?, width: Dp): Dp {
+    val narrow = shape != CardShape.LANDSCAPE
+    val n = density?.columns ?: return if (narrow) {
+        if (paneSizeClass(width).atLeastMedium) 160.dp else 132.dp
+    } else {
+        if (paneSizeClass(width).atLeastMedium) 300.dp else 260.dp
     }
     return (width / n).coerceIn(120.dp, 480.dp) - Spacing.sm * 2
 }
@@ -364,7 +368,9 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
     }
     val margin = LocalGridMargin.current
     val shown = feed.items.withoutHiddenSourced()
-    val cardW = shelfCardWidth(type, density, env.width)
+    // why: the shelf's width follows what its cards are, so a video shelf of series gets cover widths; the section type stands in until items arrive
+    val shape = shown.groupingBy { it.item.cardShape }.eachCount().maxByOrNull { it.value }?.key ?: type?.let { cardShape(it) } ?: CardShape.LANDSCAPE
+    val cardW = shelfCardWidth(shape, density, env.width)
     val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), cardW + Spacing.sm * 2, fixedColumns = 1) }
     val rowState = rememberLazyListState()
     HorizontalScrollFrame(rowState) {
@@ -381,12 +387,12 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
             } else if (rows == 2) {
                 items(shown.chunked(2), key = { "${it.first().key}/${it.first().item.id}" }) { pair ->
                     Column(Modifier.width(colW)) {
-                        pair.forEach { sourced -> SourcedEntry(sourced, layout, env, portrait = portrait, showSource = false) }
+                        pair.forEach { sourced -> SourcedEntry(sourced, layout, env, showSource = false) }
                     }
                 }
             } else {
                 items(shown, key = { "${it.key}/${it.item.id}" }) { sourced ->
-                    Box(Modifier.width(colW)) { SourcedEntry(sourced, layout, env, portrait = portrait, showSource = false) }
+                    Box(Modifier.width(colW)) { SourcedEntry(sourced, layout, env, showSource = false) }
                 }
             }
         }
@@ -406,7 +412,7 @@ private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, densit
             feed.items.withoutHiddenSourced().take(LIST_SHELF_ROWS * layout.columns).chunked(layout.columns).forEach { chunk ->
                 Row(Modifier.fillMaxWidth()) {
                     chunk.forEach { sourced ->
-                        Box(Modifier.weight(1f)) { SourcedEntry(sourced, layout, env, portrait = portrait, showSource = false) }
+                        Box(Modifier.weight(1f)) { SourcedEntry(sourced, layout, env, showSource = false) }
                     }
                     repeat(layout.columns - chunk.size) { Spacer(Modifier.weight(1f)) }
                 }

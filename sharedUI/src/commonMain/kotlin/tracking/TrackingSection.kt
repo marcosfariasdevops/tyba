@@ -80,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackingStats
@@ -433,7 +434,7 @@ private fun TrackedCard(w: TrackedWork, scale: ScoreScale, custom: ByteArray?, o
             right.testTag("tracked-card").clip(MaterialTheme.shapes.medium).clickable { nav.openSeries(SeriesRoute(w.source, w.seriesId, w.title, w.poster)) }
                 .padding(Spacing.xs).semantics(mergeDescendants = true) { contentDescription = w.title },
         ) {
-            Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(CardShape.PORTRAIT.aspect).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                 (custom ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
                 w.score?.let { s ->
                     Row(

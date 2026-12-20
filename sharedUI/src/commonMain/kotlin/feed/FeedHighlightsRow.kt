@@ -32,8 +32,8 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PORTRAIT_ASPECT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
@@ -66,7 +66,6 @@ private val PORTRAIT_WIDTH = 40.dp
 private val SQUARE_SIZE = 48.dp
 private val VIDEO_SIZE = 44.dp
 private val WIDE_WIDTH = 64.dp
-private const val WIDE_ASPECT = 16f / 9f
 
 /**
  * The Feed's highlights row (docs/ui.md): a carousel of one card per [HighlightGroup], each with up to three stacked covers, the group's label and its
@@ -127,10 +126,10 @@ private fun CoverStack(group: HighlightGroup) {
         art.indices.reversed().forEach { i ->
             val shape = if (group.kind == HighlightKind.VIDEOS) CircleShape else MaterialTheme.shapes.small
             val sizing = when (group.kind) {
-                HighlightKind.COMICS, HighlightKind.BOOKS -> Modifier.width(PORTRAIT_WIDTH).aspectRatio(PORTRAIT_ASPECT)
+                HighlightKind.COMICS, HighlightKind.BOOKS -> Modifier.width(PORTRAIT_WIDTH).aspectRatio(CardShape.PORTRAIT.aspect)
                 HighlightKind.MUSIC, HighlightKind.PODCASTS -> Modifier.size(SQUARE_SIZE)
                 HighlightKind.VIDEOS -> Modifier.size(VIDEO_SIZE)
-                HighlightKind.SERIES -> Modifier.width(WIDE_WIDTH).aspectRatio(WIDE_ASPECT)
+                HighlightKind.SERIES -> Modifier.width(WIDE_WIDTH).aspectRatio(CardShape.LANDSCAPE.aspect)
             }
             AsyncImage(
                 sourceImageModel(context, art[i].first, art[i].second),

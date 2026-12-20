@@ -79,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.keptBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.rowActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
@@ -107,7 +108,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PORTRAIT_ASPECT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Scrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
@@ -479,7 +479,7 @@ internal fun SeriesTile(s: SeriesDownloads, selected: Boolean, modifier: Modifie
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(Spacing.sm).testTag("downloads-series-tile"),
     ) {
         Box {
-            Thumbnail(s.cover, ContentType.COMIC, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, aspect = PORTRAIT_ASPECT, itemSource = s.source)
+            Thumbnail(s.cover, ContentType.COMIC, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, aspect = CardShape.PORTRAIT.aspect, itemSource = s.source)
             if (s.done > 0) {
                 Badge(Alignment.TopEnd) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -544,7 +544,7 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, onPlay: (PlayItem) -> Unit, 
                 item(key = "header", contentType = "header") {
                     Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
                         Row {
-                            Thumbnail(s.cover, ContentType.COMIC, Modifier.width(72.dp), shape = MaterialTheme.shapes.medium, aspect = PORTRAIT_ASPECT, itemSource = s.source)
+                            Thumbnail(s.cover, ContentType.COMIC, Modifier.width(72.dp), shape = MaterialTheme.shapes.medium, aspect = CardShape.PORTRAIT.aspect, itemSource = s.source)
                             Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                                 if (onBack == null) Text(s.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(seriesSummary(s, seriesWords(s)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -32,6 +32,7 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
@@ -173,7 +174,7 @@ fun ThumbnailVariantsDialog(item: PlayItem, state: ThumbnailVariantsUiState, eve
                     val shape = MaterialTheme.shapes.small
                     val thumbMod = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
+                        .aspectRatio(CardShape.LANDSCAPE.aspect)
                         .clip(shape)
                         .let { m -> if (isPinned) m.border(2.dp, MaterialTheme.colorScheme.primary, shape) else m }
                     Column(

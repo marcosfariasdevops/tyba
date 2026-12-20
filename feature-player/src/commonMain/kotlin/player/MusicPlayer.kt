@@ -106,6 +106,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_unmute
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
@@ -195,7 +196,7 @@ private fun TopBar(n: NowPlaying, controller: PlayerController, onCollapse: () -
 
 @Composable
 private fun Cover(n: NowPlaying, modifier: Modifier) {
-    Surface(modifier.aspectRatio(1f), shape = MaterialTheme.shapes.large, color = ArtPlaceholder, shadowElevation = 12.dp) {
+    Surface(modifier.aspectRatio(CardShape.SQUARE.aspect), shape = MaterialTheme.shapes.large, color = ArtPlaceholder, shadowElevation = 12.dp) {
         val context = LocalPlatformContext.current
         AsyncImage(rememberBranded(n.item).thumbnail?.let { sourceImageModel(context, it, n.item.source) }, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
     }
