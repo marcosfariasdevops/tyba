@@ -689,6 +689,7 @@ internal object WebView2Driver {
         val merged = mergeInterceptedRequests(
             native.map(::withoutProxyCredentials),
             decoded.intercepted.map(::withoutProxyCredentials),
+            preferScript = true,
         )
         return decoded.copy(intercepted = merged)
     }
