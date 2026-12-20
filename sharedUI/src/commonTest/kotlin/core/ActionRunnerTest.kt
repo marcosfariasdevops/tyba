@@ -145,8 +145,7 @@ class ActionRunnerTest {
         advanceUntilIdle()
         assertEquals(1, calls)
         assertNotNull(runner.error)
-        val retry = runner.retry
-        assertNotNull(retry)
+        val retry = assertNotNull(runner.retry)
         retry()
         advanceUntilIdle()
         assertEquals(2, calls)
