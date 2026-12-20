@@ -1353,7 +1353,7 @@ class FeedViewModelTest : UiTest() {
         vm.uiState.first {
             it.kind == FeedKind.DYNAMIC && it.offeredSources.toSet() == setOf("comicA", "comicB", "vid") &&
                 it.frequencies == listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY) &&
-                it.choices?.groups?.any { g -> g.id == groupId } == true && it.choices?.categories?.contains("Story") == true
+                it.choices?.groups?.any { g -> g.id == groupId } == true && it.choices.categories.contains("Story")
         }
         val picked = FeedFilter(
             groupId = groupId,
