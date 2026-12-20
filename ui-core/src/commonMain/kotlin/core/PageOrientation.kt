@@ -24,8 +24,8 @@ internal fun pageOrientation(bytes: ByteArray): Int = when {
 
 private val JPEG_SIGNATURE = byteArrayOf(0xFF.toByte(), 0xD8.toByte())
 private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
-private val WEBP_RIFF = "RIFF".toByteArray(Charsets.US_ASCII)
-private val EXIF_PREFIX = "Exif\u0000\u0000".toByteArray(Charsets.US_ASCII)
+private val WEBP_RIFF = "RIFF".encodeToByteArray()
+private val EXIF_PREFIX = "Exif\u0000\u0000".encodeToByteArray()
 
 private fun jpegOrientation(bytes: ByteArray): Int {
     var at = 2
