@@ -50,6 +50,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -218,6 +224,14 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val refreshing = state.running
     val gridState = rememberLazyGridState()
     var expandedGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // why: the open state is hoisted out of FilterBar so the sheet and the scaffold's side pane both see it and keep it across a resize
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
+    val filterFocus = remember { FocusRequester() }
+    var filterWasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(filtersOpen) {
+        if (filterWasOpen && !filtersOpen) filterFocus.requestFocus()
+        filterWasOpen = filtersOpen
+    }
     ScrollToTopOnReselect(FeedRoute, gridState)
     // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
     var followNewest by remember { mutableStateOf(gridState.firstVisibleItemIndex == 0) }
@@ -295,8 +309,27 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     }
     val strip = remember(items, avatars) { stripChannels(items.orEmpty(), avatars) }
     val channelFilter = state.channel
+    val narrowing = FeedNarrowing(
+        state.offeredSources,
+        installed,
+        filter.selection.sources,
+        { viewModel.select(filter.toggleSource(it)) },
+        state.hideWatched,
+        viewModel::hideWatched,
+        icons,
+    )
     val margin = LocalShell.current.window.windowMargin
-    BoxWithConstraints(modifier.fillMaxSize().testTag("feed-main-pane")) {
+    BoxWithConstraints(
+        modifier.fillMaxSize().testTag("feed-main-pane").onPreviewKeyEvent { e ->
+            val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
+            if (escape && expandedWindow && filtersOpen) {
+                filtersOpen = false
+                true
+            } else {
+                false
+            }
+        },
+    ) {
         val width = maxWidth
         val scroll = rememberBarScroll(BarKind.Search)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
@@ -313,12 +346,16 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             ChipBarSkeleton()
                         } else if (!subs.isNullOrEmpty()) {
                             FilterBar(
-                                filter,
-                                FeedNarrowing(state.offeredSources, installed, filter.selection.sources, { viewModel.select(filter.toggleSource(it)) }, state.hideWatched, viewModel::hideWatched),
-                                state.effective,
-                                state.frequencies,
+                                scope = filter,
+                                narrowing = narrowing,
+                                kind = state.effective,
+                                frequencies = state.frequencies,
+                                filtersOpen = filtersOpen,
+                                onToggleFilters = { filtersOpen = !filtersOpen },
                                 onInspect = viewModel::inspect,
-                            ) { viewModel.select(it) }
+                                onChange = { viewModel.select(it) },
+                                focusRequester = filterFocus,
+                            )
                         }
                     }
                 },
@@ -542,20 +579,29 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             }
             if (expandedWindow) {
                 // why: the highlights show as Material's supporting pane from the expanded width class, the grid in the main pane, resized on the same anchors as every side pane;
-                // the scaffold stays when the groups come and go (the pane hides in the Unified layout), so the grid and its pull-to-refresh keep their state
+                // the scaffold stays when the groups come and go (the pane hides in the Unified layout) and while the filter panel takes the side pane, so the grid keeps its state
                 SidePaneScaffold(
                     calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2),
-                    if (highlighted) SidePaneBeside else SidePaneMainOnly,
+                    if (filtersOpen || highlighted) SidePaneBeside else SidePaneMainOnly,
                     "feed-grid",
-                    "feed-highlights-pane",
+                    if (filtersOpen) "feed-filter-pane" else "feed-highlights-pane",
                     Modifier.fillMaxSize(),
                     main = { BoxWithConstraints(Modifier.fillMaxSize()) { body(maxWidth) } },
-                    side = { FeedHighlightsPane(state.highlights, state.highlight, viewModel::pickHighlight, alsoNew = alsoNew) },
+                    side = {
+                        if (filtersOpen) {
+                            FeedFilterPane(filter, narrowing, state.effective, state.frequencies, viewModel::inspect, { viewModel.select(it) }) { filtersOpen = false }
+                        } else {
+                            FeedHighlightsPane(state.highlights, state.highlight, viewModel::pickHighlight, alsoNew = alsoNew)
+                        }
+                    },
                 )
             } else {
                 body(width)
             }
         }
+    }
+    if (!expandedWindow && filtersOpen) {
+        FeedFilterSheet(filter, narrowing, state.effective, state.frequencies, viewModel::inspect, { viewModel.select(it) }, onDismiss = { filtersOpen = false })
     }
     state.inspecting?.let { target ->
         val tag = target.toScopeTag()
