@@ -141,8 +141,8 @@ class DesktopWebViewTest {
     }
 
     @Test fun driverHelpersBuildFailClosedProxyConfigsAndValidateLoopbackAuth() {
-        val cmd = HelperCommand("headless", "ext.id", "https://example.org", "Ext", "127.0.0.1", 9999, "tyba", "pw", storageDir = "/tmp")
-        assertEquals("http://tyba:pw@127.0.0.1:9999", WebKitGtkDriver.webKitProxyUri(cmd))
+        val cmd = HelperCommand("headless", "ext.id", "https://example.org", "Ext", "127.0.0.1", 9999, "tyba", "proxy-secret", storageDir = "/tmp")
+        assertEquals("http://tyba:proxy-secret@127.0.0.1:9999", WebKitGtkDriver.webKitProxyUri(cmd))
         assertEquals(listOf("webkitgtk-6.0", "webkit2gtk-4.1"), WebKitGtkDriver.webKitLibraryCandidates().map { it.webkit })
 
         assertEquals("--proxy-server=http://127.0.0.1:9999 --proxy-bypass-list=<-loopback>", WebView2Driver.webView2BrowserArgs("127.0.0.1", 9999))
@@ -172,7 +172,7 @@ class DesktopWebViewTest {
         assertTrue("BasicAuthenticationRequested" in winScript)
         assertTrue("__tybaScriptPending" in winScript)
         assertFalse("?? 'WebView2" in winScript)
-        for (requestValue in listOf("pw", "X-Test", "#ready", "1+1", "example.org", ".m3u8")) {
+        for (requestValue in listOf("proxy-secret", "X-Test", "#ready", "1+1", "example.org", ".m3u8")) {
             assertFalse(requestValue in winScript, requestValue)
         }
         assertEquals(windowsCommand, winData.command)
@@ -202,7 +202,7 @@ class DesktopWebViewTest {
         assertTrue("__tybaScriptPending" in macScript)
         assertTrue("XMLHttpRequest" in macScript && "setRequestHeader" in macScript && "response.clone" in macScript)
         assertTrue("captureBodies = true" in macScript && "example.org" in macScript && ".m3u8" in macScript)
-        assertFalse("pw" in macScript)
+        assertFalse("proxy-secret" in macScript)
         assertFalse("X-Test" in macScript)
         assertFalse(WebView2Driver.isAvailable() && DesktopOs.current() == DesktopOs.LINUX)
         assertFalse(WkWebViewDriver.isAvailable() && DesktopOs.current() == DesktopOs.LINUX)
