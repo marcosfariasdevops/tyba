@@ -12,6 +12,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
@@ -34,6 +36,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -61,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filters_applied
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
@@ -74,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_categories
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_content_types
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** What narrows the feed besides the chips of [LibraryScope]: the sources it comes from, their icons, and Hide finished (docs/ui.md). */
@@ -97,12 +102,14 @@ internal fun FilterBar(
     narrowing: FeedNarrowing,
     kind: FeedKind,
     frequencies: List<UploadFrequency>,
+    applied: Int,
     filtersOpen: Boolean,
     onToggleFilters: () -> Unit,
     onInspect: (ChipInspect) -> Unit,
     onChange: (FeedFilter) -> Unit,
 ) {
     val filterLabel = stringResource(Res.string.feed_filter)
+    val appliedLabel = if (applied > 0) pluralStringResource(Res.plurals.feed_filters_applied, applied, applied) else null
     val labelled = LocalShell.current.window.atLeastMedium
     val focus = remember { FocusRequester() }
     var wasOpen by remember { mutableStateOf(filtersOpen) }
@@ -115,7 +122,10 @@ internal fun FilterBar(
         onInspect,
         onChange,
         filterAction = {
-            val modifier = Modifier.testTag("feed-filter-action").semantics { selected = filtersOpen }.focusRequester(focus)
+            val modifier = Modifier.testTag("feed-filter-action").semantics {
+                selected = filtersOpen
+                if (appliedLabel != null) contentDescription = appliedLabel
+            }.focusRequester(focus)
             if (labelled) {
                 FilledTonalButton(
                     onClick = onToggleFilters,
@@ -128,6 +138,10 @@ internal fun FilterBar(
                     Icon(Icons.Default.FilterList, null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(filterLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (applied > 0) {
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Badge { Text("$applied") }
+                    }
                 }
             } else {
                 FilledTonalIconButton(
@@ -137,7 +151,15 @@ internal fun FilterBar(
                         containerColor = if (filtersOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = if (filtersOpen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
                     ),
-                ) { Icon(Icons.Default.FilterList, filterLabel) }
+                ) {
+                    if (applied > 0) {
+                        BadgedBox(badge = { Badge { Text("$applied") } }) {
+                            Icon(Icons.Default.FilterList, null)
+                        }
+                    } else {
+                        Icon(Icons.Default.FilterList, filterLabel)
+                    }
+                }
             }
         },
     )

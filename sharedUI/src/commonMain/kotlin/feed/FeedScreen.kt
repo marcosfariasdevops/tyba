@@ -188,6 +188,7 @@ private const val LOAD_AHEAD = 40
 @Composable
 internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}, viewModel: FeedViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val applied = state.applied
     val failures by viewModel.failures.collectAsStateWithLifecycle()
     val extensions = koinInject<ExtensionRepository>()
     val device = koinInject<DeviceState>()
@@ -330,12 +331,19 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 narrowing = narrowing,
                                 kind = state.effective,
                                 frequencies = state.frequencies,
+                                applied = applied.size,
                                 filtersOpen = filtersOpen,
                                 onToggleFilters = { filtersOpen = !filtersOpen },
                                 onInspect = viewModel::inspect,
                                 onChange = { viewModel.select(it) },
                             )
                         }
+                        FeedActiveFilters(
+                            applied = applied,
+                            installed = installed,
+                            onRemove = viewModel::removeApplied,
+                            onClear = viewModel::clearApplied,
+                        )
                     }
                 },
                 search = search.spec(
@@ -568,7 +576,17 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     main = { BoxWithConstraints(Modifier.fillMaxSize()) { body(maxWidth) } },
                     side = {
                         if (filtersOpen) {
-                            FeedFilterPane(filter, narrowing, state.effective, state.frequencies, viewModel::inspect, { viewModel.select(it) }) { filtersOpen = false }
+                            FeedFilterPane(
+                                filter,
+                                narrowing,
+                                state.effective,
+                                state.frequencies,
+                                appliedCount = applied.size,
+                                onInspect = viewModel::inspect,
+                                onChange = { viewModel.select(it) },
+                                onClearApplied = viewModel::clearApplied,
+                                onClose = { filtersOpen = false },
+                            )
                         } else {
                             FeedHighlightsPane(state.highlights, state.highlight, viewModel::pickHighlight, alsoNew = alsoNew)
                         }
@@ -580,7 +598,17 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         }
     }
     if (!expandedWindow && filtersOpen) {
-        FeedFilterSheet(filter, narrowing, state.effective, state.frequencies, viewModel::inspect, { viewModel.select(it) }, onDismiss = { filtersOpen = false })
+        FeedFilterSheet(
+            filter,
+            narrowing,
+            state.effective,
+            state.frequencies,
+            appliedCount = applied.size,
+            onInspect = viewModel::inspect,
+            onChange = { viewModel.select(it) },
+            onClearApplied = viewModel::clearApplied,
+            onDismiss = { filtersOpen = false },
+        )
     }
     state.inspecting?.let { target ->
         val tag = target.toScopeTag()
