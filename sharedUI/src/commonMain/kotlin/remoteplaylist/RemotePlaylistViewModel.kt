@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -25,6 +26,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -135,17 +138,23 @@ internal class RemotePlaylistViewModel(
         if (paging.value.loading) return
         paging.update { it.copy(loading = true, loadError = null) }
         viewModelScope.launch {
+            var firstPage: List<Item>? = null
             try {
                 runCatchingExceptions {
                     val page = channels.remotePlaylist(route.source, route.playlistId, if (more) paging.value.cursor else null)
+                    if (!more) firstPage = page.items
                     paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
                 }.onFailure { e ->
                     // why: a failed page is shown, never fatal
                     paging.update { it.copy(loadError = e.errorText()) }
                 }
             } finally {
-                // why: a first page that failed still leaves the skeleton, for the error and the empty state
+                // why: a first page that failed still leaves the error state with an empty list, never the skeleton
                 paging.update { s -> s.copy(loading = false, items = s.items ?: emptyList()) }
+            }
+            val arrived = firstPage
+            if (!more && arrived != null && arrived.isNotEmpty()) {
+                majorityCardShape(arrived.map { it.cardShape })?.let { shape -> prefs.set(lastCardShapePref("remoteplaylist/${route.source}"), shape) }
             }
         }
     }

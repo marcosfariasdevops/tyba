@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onLast
@@ -16,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.FakeHistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
@@ -23,9 +25,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The History section drawn from HistoryViewModel over FakeHistoryRepository (docs/ui.md): its events reach the ViewModel and the repository. */
 @OptIn(ExperimentalTestApi::class)
@@ -59,6 +65,18 @@ class HistoryScreenTest : UiTest() {
         onNode(hasText("Laptop")).performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Watched here")).fetchSemanticsNodes().isEmpty() }
         onNode(card("Watched on the laptop")).assertExists()
+    }
+
+    @Test fun loadingShowsNoSkeletonBefore200Ms() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        val never = object : HistoryRepository by FakeHistoryRepository() {
+            override fun entries(query: String, device: DeviceFilter): Flow<List<HistoryEntry>> = flow<List<HistoryEntry>> { awaitCancellation() }
+        }
+        mainClock.autoAdvance = false
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), sectionHistoryViewModel(graph, history = never, paused = { paused })) } }
+        assertTrue(onAllNodes(hasTestTag("skeleton-thumb"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        mainClock.advanceTimeBy(250)
+        assertTrue(onAllNodes(hasTestTag("skeleton-thumb"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test fun clearAsksFirstThenEmptiesTheRepository() = runComposeUiTest {

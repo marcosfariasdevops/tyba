@@ -80,6 +80,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -425,16 +426,23 @@ fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: Float) {
     }
 }
 
-/** Composes nothing for [delayMillis], then [content], so a fast load never flashes a skeleton of the wrong shape. */
+/** Whether a skeleton has waited [delayMillis]; one state per list, read by every skeleton slot so scrolling a slot off and back does not wait again. */
 @Composable
-fun DelayedSkeleton(delayMillis: Long = 200, content: @Composable () -> Unit) {
-    var shown by remember(delayMillis) { mutableStateOf(delayMillis <= 0) }
+fun rememberSkeletonDelay(delayMillis: Long = 200): State<Boolean> {
+    val shown = remember(delayMillis) { mutableStateOf(delayMillis <= 0) }
     if (delayMillis > 0) {
         LaunchedEffect(delayMillis) {
             delay(delayMillis)
-            shown = true
+            shown.value = true
         }
     }
+    return shown
+}
+
+/** Composes nothing for [delayMillis], then [content], so a fast load never flashes a skeleton of the wrong shape. */
+@Composable
+fun DelayedSkeleton(delayMillis: Long = 200, content: @Composable () -> Unit) {
+    val shown by rememberSkeletonDelay(delayMillis)
     if (shown) content()
 }
 

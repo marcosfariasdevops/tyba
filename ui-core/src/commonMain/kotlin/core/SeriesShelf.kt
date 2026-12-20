@@ -288,7 +288,7 @@ fun VolumeShelfSkeleton(modifier: Modifier = Modifier, cover: Dp = SHELF_COVER) 
     val type = MaterialTheme.typography
     val margin = LocalGridMargin.current
     LazyRow(
-        modifier.fillMaxWidth().clearAndSetSemantics {},
+        modifier.testTag("volume-shelf-skeleton").fillMaxWidth().clearAndSetSemantics {},
         contentPadding = PaddingValues(horizontal = (margin - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm),
         userScrollEnabled = false,
     ) {
@@ -307,7 +307,7 @@ fun VolumeShelfSkeleton(modifier: Modifier = Modifier, cover: Dp = SHELF_COVER) 
 fun ChapterRowSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
     Row(
-        modifier.fillMaxWidth().clearAndSetSemantics {}.padding(start = LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+        modifier.testTag("chapter-row-skeleton").fillMaxWidth().clearAndSetSemantics {}.padding(start = LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) { SkeletonBlock(Modifier.size(width = 24.dp, height = 20.dp)) }
@@ -325,7 +325,7 @@ fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayIte
     if (b.info == null || st == null) {
         item(key = "shelf-skeleton", span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton") { VolumeShelfSkeleton() }
         // why: only comic and book chapters are number-led rows; a video series lists episodes with a 16:9 thumbnail
-        items(4, key = { "chapter-skeleton$it" }, contentType = { "skeleton" }) { if (b.comic) ChapterRowSkeleton() else SkeletonRow(layout.thumbnail) }
+        items(4, key = { "chapter-skeleton$it" }, contentType = { "skeleton" }) { if (b.comic) ChapterRowSkeleton() else SkeletonRow(layout.thumbnail, shape = b.entryShape) }
         return
     }
     if (st.noEntries) {
@@ -509,7 +509,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
         }
     }
     when {
-        v.complete == null -> items(6, key = { "chapter-skeleton$it" }, contentType = { "skeleton" }) { if (b.comic) ChapterRowSkeleton() else SkeletonRow(layout.thumbnail) }
+        v.complete == null -> items(6, key = { "chapter-skeleton$it" }, contentType = { "skeleton" }) { if (b.comic) ChapterRowSkeleton() else SkeletonRow(layout.thumbnail, shape = b.entryShape) }
 
         v.entries.isEmpty() -> if (failure.isEmpty()) {
             item(key = "empty/${v.id}", span = { GridItemSpan(maxLineSpan) }) {

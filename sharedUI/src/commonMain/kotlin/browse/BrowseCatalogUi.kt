@@ -88,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DragGrip
@@ -117,7 +118,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
@@ -218,6 +222,8 @@ internal class ShelfEnv(
     /** The cards' watch status and pinned thumbnails. */
     val statuses: ItemStatuses,
     val onSubscribe: (Pair<String, CreatorRef>) -> Unit,
+    /** The device prefs, for a shelf's last-shape memory when its type is not known. */
+    val prefs: PrefStore? = null,
 )
 
 internal fun typeIcon(t: ContentType): ImageVector = when (t) {
@@ -359,16 +365,16 @@ private fun shelfCardWidth(shape: CardShape, density: FeedDensity?, width: Dp): 
 
 /** A shelf's items: a scrolling row of cards, or a few list rows when Browse's View is a list. */
 @Composable
-private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: Int = 1) {
+private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: Int = 1, fallbackShape: CardShape = CardShape.LANDSCAPE) {
     val density = env.density
     if (density.list) {
-        ListShelf(feed, type, env, density)
+        ListShelf(feed, type, env, density, fallbackShape)
         return
     }
     val margin = LocalGridMargin.current
     val shown = feed.items.withoutHiddenSourced()
     // why: the shelf's width follows what its cards are, so a video shelf of series gets cover widths; the section type stands in until items arrive
-    val shape = shown.groupingBy { it.item.cardShape }.eachCount().maxByOrNull { it.value }?.key ?: type?.let { cardShape(it) } ?: CardShape.LANDSCAPE
+    val shape = majorityCardShape(shown.map { it.item.cardShape }) ?: type?.let { cardShape(it) } ?: fallbackShape
     val cardW = shelfCardWidth(shape, density, env.width)
     val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), cardW + Spacing.sm * 2, fixedColumns = 1) }
     val rowState = rememberLazyListState()
@@ -377,10 +383,11 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
             val colW = cardW + Spacing.sm * 2
             // why: a LazyHorizontalGrid inside the page's vertical lazy grid needs a fixed height, and a card's height depends on its text; columns of two cards in a row give the same two-row grid without one
             if (feed.items.isEmpty() && feed.loading) {
+                val skeletonShape = type?.let { cardShape(it) } ?: fallbackShape
                 if (rows == 2) {
-                    items(6) { Column(Modifier.width(colW)) { repeat(2) { SkeletonCard(shape = shape) } } }
+                    items(6) { Column(Modifier.width(colW)) { repeat(2) { SkeletonCard(shape = skeletonShape) } } }
                 } else {
-                    items(6) { Box(Modifier.width(colW)) { SkeletonCard(shape = shape) } }
+                    items(6) { Box(Modifier.width(colW)) { SkeletonCard(shape = skeletonShape) } }
                 }
             } else if (rows == 2) {
                 items(shown.chunked(2), key = { "${it.first().key}/${it.first().item.id}" }) { pair ->
@@ -399,13 +406,17 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
 
 /** A shelf in list form: the first [LIST_SHELF_ROWS] rows of the Browse list layout, loading rows while the feed is empty. */
 @Composable
-private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, density: FeedDensity) {
+private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, density: FeedDensity, fallbackShape: CardShape = CardShape.LANDSCAPE) {
     val layout = gridLayout(density, env.width)
-    val shape = type?.let { cardShape(it) } ?: CardShape.LANDSCAPE
+    val shape = type?.let { cardShape(it) } ?: fallbackShape
     val pad = if (layout.cardRows) maxOf(0.dp, LocalGridMargin.current - Spacing.sm) else 0.dp
     Column(Modifier.fillMaxWidth().padding(horizontal = pad)) {
         if (feed.items.isEmpty() && feed.loading) {
-            repeat(LIST_SHELF_ROWS) { SkeletonRow(layout.thumbnail, layout.cardRows, shape) }
+            repeat(LIST_SHELF_ROWS) {
+                Row(Modifier.fillMaxWidth()) {
+                    repeat(layout.columns) { Box(Modifier.weight(1f)) { SkeletonRow(layout.thumbnail, layout.cardRows, shape) } }
+                }
+            }
         } else {
             feed.items.withoutHiddenSourced().take(LIST_SHELF_ROWS * layout.columns).chunked(layout.columns).forEach { chunk ->
                 Row(Modifier.fillMaxWidth()) {
@@ -441,6 +452,22 @@ internal fun Shelf(
     val section = view.state.sectionOf(pin)
     val feed by remember(view, pin) { view.shelf(pin) }.collectAsStateWithLifecycle()
     val title = (section?.title ?: view.labels[pin]?.title)?.let { texts.of(parseSourceKey(pin.sourceKey).first, it) }
+    val type = view.state.shelfType(pin, view.labels)
+    val shapeKey = "shelf/${pin.sourceKey}/${pin.sectionId}"
+    val lastShape = if (env.prefs != null) rememberPref(env.prefs, lastCardShapePref(shapeKey)) else null
+    val fallbackShape = type?.let { cardShape(it) } ?: lastShape?.value ?: CardShape.LANDSCAPE
+    // why: the home's loading shelves have no section yet, so an untyped shelf also keeps the home's last shape
+    val homeShape = if (env.prefs != null) rememberPref(env.prefs, lastCardShapePref(HOME_SHAPE_KEY)) else null
+    val written = remember(pin) { mutableStateOf(false) }
+    LaunchedEffect(feed.items, feed.loading) {
+        val list = feed.items
+        // why: a typed shelf already knows its shape, so only an untyped one is remembered
+        if (type != null || feed.loading || list.isEmpty() || lastShape == null || written.value) return@LaunchedEffect
+        val majority = majorityCardShape(list.map { it.item.cardShape }) ?: return@LaunchedEffect
+        written.value = true
+        if (lastShape.value != majority) lastShape.set(majority)
+        if (homeShape != null && homeShape.value != majority) homeShape.set(majority)
+    }
     Column(Modifier.fillMaxWidth()) {
         ShelfHeader(
             title,
@@ -469,16 +496,23 @@ internal fun Shelf(
         } else if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
             Text(stringResource(Res.string.explore_empty), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            ShelfRow(feed, view.state.shelfType(pin, view.labels), env, rows)
+            ShelfRow(feed, type, env, rows, fallbackShape)
         }
     }
 }
 
-/** A shelf before its section is known: a bar where the title goes and a row of skeleton cards, as a loading shelf shows them; [type] shapes the cards when the page's type is known. */
+/** The last-shape key of Browse home shelves whose section is not known yet. */
+private const val HOME_SHAPE_KEY = "browse"
+
+/** A shelf before its section is known: a bar where the title goes and a row of skeleton cards, as a loading shelf shows them; [type] shapes the cards when the page's type is known, else [key]'s last shape. */
 @Composable
-internal fun SkeletonShelf(env: ShelfEnv, type: ContentType? = null, rows: Int = 1) = Column(Modifier.fillMaxWidth()) {
-    SkeletonBlock(Modifier.padding(start = LocalGridMargin.current, top = Spacing.lg, bottom = Spacing.sm).size(width = 160.dp, height = 20.dp))
-    ShelfRow(FeedState(), type, env, rows)
+internal fun SkeletonShelf(env: ShelfEnv, type: ContentType? = null, rows: Int = 1, key: String = HOME_SHAPE_KEY) {
+    val lastShape = if (env.prefs != null) rememberPref(env.prefs, lastCardShapePref(key)) else null
+    val shape = type?.let { cardShape(it) } ?: lastShape?.value ?: CardShape.LANDSCAPE
+    Column(Modifier.fillMaxWidth()) {
+        SkeletonBlock(Modifier.padding(start = LocalGridMargin.current, top = Spacing.lg, bottom = Spacing.sm).size(width = 160.dp, height = 20.dp))
+        ShelfRow(FeedState(), type, env, rows, shape)
+    }
 }
 
 /** The sources whose sections could not be listed, shown as compact setup/error cards. */

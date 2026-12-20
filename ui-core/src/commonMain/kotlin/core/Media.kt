@@ -98,9 +98,11 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -1335,6 +1337,9 @@ fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolean = true)
 
 // why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
 // why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
+// why: one delay per grid, hoisted above the skeleton slots, so a slot scrolled off and back does not wait again
+private val LocalSkeletonDelay = compositionLocalOf<State<Boolean>?> { null }
+
 @Composable
 fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, content: LazyGridScope.() -> Unit) {
     val edge = maxOf(0.dp, margin - Spacing.sm)
@@ -1345,9 +1350,12 @@ fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState()
         layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
         else -> PaddingValues(start = edge, end = edge, bottom = Spacing.lg)
     }
-    Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
-        ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    val skeletonDelay = rememberSkeletonDelay()
+    CompositionLocalProvider(LocalSkeletonDelay provides skeletonDelay) {
+        Box(Modifier.fillMaxSize()) {
+            LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
+            ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+        }
     }
 }
 
@@ -1357,13 +1365,20 @@ fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @Composable
     Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12, shape: CardShape = CardShape.LANDSCAPE, delayed: Boolean = false) = items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) {
+fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12, shape: CardShape = CardShape.LANDSCAPE, delayed: Boolean = false, delay: State<Boolean>? = null) = items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) {
     val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape) }
-    if (delayed) DelayedSkeleton { slot() } else slot()
+    val shown = delay ?: LocalSkeletonDelay.current
+    if (!delayed && delay == null) {
+        slot()
+    } else if (shown != null) {
+        if (shown.value) slot()
+    } else {
+        DelayedSkeleton { slot() }
+    }
 }
 
 /** Two rows of skeletons under a page that is loading more. */
-fun LazyGridScope.moreSkeletons(layout: GridLayout, shape: CardShape = CardShape.LANDSCAPE, delayed: Boolean = false) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, shape, delayed)
+fun LazyGridScope.moreSkeletons(layout: GridLayout, shape: CardShape = CardShape.LANDSCAPE, delayed: Boolean = false, delay: State<Boolean>? = null) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, shape, delayed, delay)
 
 /** How many placeholder slots follow a paged list: at least a viewport's worth, whole rows of [layout]'s columns. */
 fun trailingSlotCount(layout: GridLayout): Int = layout.columns * if (layout.list) 12 else 6

@@ -203,7 +203,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
         }
         val layout = gridLayout(density, width)
         when {
-            entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
+            entries == null -> MediaGrid(layout) { loadingSkeletons(layout, delayed = true) }
 
             entries.isEmpty() && query.isBlank() -> GateOrEmpty(state.hiddenBy, events.onSfwOff) { EmptyState(Icons.Default.History, stringResource(Res.string.history_empty)) }
 

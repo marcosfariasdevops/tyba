@@ -109,7 +109,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CreateFabMenu
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.DelayedSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FabClearance
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FabItem
@@ -149,6 +148,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete
@@ -236,10 +236,13 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
                     FolderChips(folders, picked, viewModel::pickFolder, { viewModel.showDialog(PlaylistDialog.RenameFolder(it)) }, { viewModel.showDialog(PlaylistDialog.DeleteFolder(it)) })
                 }
                 val list = summaries?.let { all -> picked?.let { f -> all.filter { it.playlist.id in f.playlistIds } } ?: all }
+                val skeletonShown = rememberSkeletonDelay()
                 PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)) {
                     if (list == null) {
                         items(6, key = { "skeleton$it" }, contentType = { "skeleton" }) {
-                            DelayedSkeleton { if (d.list) CollectionRowSkeleton() else CollectionCardSkeleton() }
+                            if (skeletonShown.value) {
+                                if (d.list) CollectionRowSkeleton() else CollectionCardSkeleton()
+                            }
                         }
                     } else if (list.isEmpty() && picked != null) {
                         item(key = "empty-folder", span = { GridItemSpan(maxLineSpan) }) {
@@ -335,7 +338,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
                         }
                     }
                     when {
-                        current == null -> loadingSkeletons(layout)
+                        current == null -> loadingSkeletons(layout, delayed = true)
 
                         current.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                             GateOrEmpty(state.hiddenBy, viewModel::turnSfwOff) {
@@ -533,7 +536,7 @@ internal fun CollectionCard(
 @Composable
 fun CollectionCardSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
-    Column(modifier.clearAndSetSemantics {}.padding(Spacing.sm)) {
+    Column(modifier.testTag("collection-card-skeleton").clearAndSetSemantics {}.padding(Spacing.sm)) {
         ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, CardShape.LANDSCAPE.aspect)
         Row(Modifier.padding(top = Spacing.sm)) {
             Column(Modifier.weight(1f)) {
@@ -553,7 +556,7 @@ fun CollectionRowSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
     ListItem(
         headlineContent = { SkeletonLines(type.titleMedium, Modifier, 1f) },
-        modifier = modifier.clearAndSetSemantics {}.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
+        modifier = modifier.testTag("collection-row-skeleton").clearAndSetSemantics {}.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
         supportingContent = { SkeletonLines(type.bodySmall, Modifier, 0.6f) },
         leadingContent = { ThumbnailSkeleton(Modifier.width(Sizes.rowThumbnail), MaterialTheme.shapes.medium, CardShape.LANDSCAPE.aspect) },
         trailingContent = { Box(Modifier.offset(x = Spacing.md)) { SkeletonBlock(Modifier.size(40.dp), CircleShape) } },

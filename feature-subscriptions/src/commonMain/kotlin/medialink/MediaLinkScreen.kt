@@ -109,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.RecentItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
@@ -174,6 +175,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_reference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /** What the media link page asks of its ViewModel; each is one of [MediaLinkViewModel]'s functions or values. */
@@ -209,6 +211,7 @@ class MediaLinkEvents(
 fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: MediaLinkViewModel = koinViewModel(parameters = mediaLinkParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val items by viewModel.items.collectAsStateWithLifecycle()
+    val prefs = koinInject<PrefStore>()
     val events = remember(viewModel) {
         MediaLinkEvents(
             viewModel::selectTab,
@@ -233,11 +236,11 @@ fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: (
             viewModel.sections,
         )
     }
-    MediaLinkContent(state, items, events, route, onPlay, onBack)
+    MediaLinkContent(state, items, events, route, onPlay, onBack, prefs)
 }
 
 @Composable
-private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, events: MediaLinkEvents, route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
+private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, events: MediaLinkEvents, route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, prefs: PrefStore? = null) {
     val page = state.page
     val link = page?.link
     val density = items.density
@@ -256,7 +259,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
         key(memberKey) {
             val scope = rememberCoroutineScope()
             val holder = remember(memberKey) { events.tabs(scope, memberKey.source, memberKey.refId) }
-            rememberChannelBody(holder, content?.local, memberKey.source, memberKey.refId, selected.view.name, selected.view.avatar, content?.channel)
+            rememberChannelBody(holder, content?.local, memberKey.source, memberKey.refId, selected.view.name, selected.view.avatar, content?.channel, prefs)
         }
     } else {
         null

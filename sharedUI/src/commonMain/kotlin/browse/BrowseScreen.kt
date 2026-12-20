@@ -50,6 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowsePlace
@@ -136,6 +137,7 @@ internal fun BrowseFrame(
     header: @Composable () -> Unit = {},
     extensions: ExtensionRepository? = null,
     device: DeviceState? = null,
+    prefs: PrefStore? = null,
     content: @Composable (ShelfEnv) -> Unit,
 ) {
     // why: before the first frame, so a search from somewhere else never shows for a frame; an effect would run after it
@@ -165,7 +167,7 @@ internal fun BrowseFrame(
     CompositionLocalProvider(LocalGridMargin provides margin) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
-            val env = rememberShelfEnv(ui, events.menu, width, onPlay, subscribe)
+            val env = rememberShelfEnv(ui, events.menu, width, onPlay, subscribe, prefs)
             Column(Modifier.fillMaxSize()) {
                 if (installed == null || keys.isEmpty()) {
                     AppBar(title) { actions(width) }
@@ -190,7 +192,7 @@ internal fun BrowseFrame(
                     return@Column
                 }
                 val name = session.only?.let { env.names[it] } ?: if (session.widened) stringResource(Res.string.browse_where_all) else where
-                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, events.setSearchDensity, ui.hideSubscribed, events.setHideSubscribed, events.turnSfwOff, extensions = extensions, device = device) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
+                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, events.setSearchDensity, ui.hideSubscribed, events.setHideSubscribed, events.turnSfwOff, extensions = extensions, device = device, prefs = prefs) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
             }
         }
     }
@@ -202,6 +204,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     val state by session.uiState.collectAsStateWithLifecycle()
     val extensions = koinInject<ExtensionRepository>()
     val device = koinInject<DeviceState>()
+    val prefs = koinInject<PrefStore>()
     val browse = state.sources.browseSources.orEmpty()
     val feedable = browse.feedable()
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }
@@ -246,6 +249,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
         },
         extensions = extensions,
         device = device,
+        prefs = prefs,
     ) { env ->
         when {
             searchable.isEmpty() && feedable.isEmpty() -> EmptyState(

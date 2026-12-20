@@ -115,6 +115,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
@@ -126,6 +127,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -321,7 +323,7 @@ private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, o
             AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(LayoutScreen.DOWNLOADS, d, width, events.onDensity) }
             val rows = state.rows
             when {
-                rows == null -> gridLayout(d, width).let { MediaGrid(it) { loadingSkeletons(it) } }
+                rows == null -> DownloadsLoading(state.filter, gridLayout(d, width))
 
                 rows.isEmpty() -> GateOrEmpty(state.hiddenBy, events.onSfwOff) { EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty)) }
 
@@ -351,6 +353,28 @@ private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, o
         }
     }
     DownloadDialogs(state, events.dialogs)
+}
+
+/** Downloads' loading state in the same shape as its grid: portrait series tiles for comics and media cards for videos. */
+@Composable
+private fun DownloadsLoading(filter: DownloadFilter, layout: GridLayout) {
+    val skeletonShown = rememberSkeletonDelay()
+    val margin = LocalGridMargin.current
+    MediaGrid(layout) {
+        if (filter != DownloadFilter.VIDEOS) {
+            val perRow = ((layout.width - (margin - Spacing.sm) * 2) / ComicTile).toInt().coerceAtLeast(3)
+            items(2, key = { "comics-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) {
+                if (skeletonShown.value) {
+                    Row(Modifier.fillMaxWidth()) {
+                        repeat(perRow) { Box(Modifier.weight(1f)) { SkeletonCard(shape = CardShape.PORTRAIT) } }
+                    }
+                }
+            }
+        }
+        if (filter != DownloadFilter.COMICS) {
+            loadingSkeletons(layout, count = layout.columns * 2, shape = CardShape.LANDSCAPE, delay = skeletonShown)
+        }
+    }
 }
 
 /** The three confirm dialogs, each held in [DownloadsUiState] so an open one survives process death. */
