@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -35,18 +36,23 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class FeedChipsTest : UiTest() {
-    private fun seeded() = testDatabase().let { db ->
+    private fun seeded(extraVideoSource: Boolean = false) = testDatabase().let { db ->
         val lib = testGraph(db)
         val now = System.currentTimeMillis()
         runBlocking {
             lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
             db.subscriptions().upsert(Subscription("rss", "pod", "Pod"))
             db.subscriptions().upsert(Subscription("other", "vid", "Vid"))
+            if (extraVideoSource) db.subscriptions().upsert(Subscription("other2", "vid2", "Vid 2"))
             db.feed().upsertAll(
                 listOf(
                     FeedItem("rss", "p1", "pod", "Pod", ContentType.PODCAST, "Pod upload", "p1", publishedAtMillis = now, fetchedAtMillis = now),
                     FeedItem("other", "v1", "vid", "Vid", ContentType.VIDEO, "Vid upload", "v1", publishedAtMillis = now, fetchedAtMillis = now),
-                ),
+                ) + if (extraVideoSource) {
+                    listOf(FeedItem("other2", "v2", "vid2", "Vid 2", ContentType.VIDEO, "Vid 2 upload", "v2", publishedAtMillis = now, fetchedAtMillis = now))
+                } else {
+                    emptyList()
+                },
             )
         }
         lib
@@ -60,6 +66,9 @@ class FeedChipsTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-other"))
         onNodeWithTag("feed-filter-type-PODCAST").assertExists()
         onNodeWithTag("feed-filter-source-other").performScrollTo().performClick()
+        onNodeWithTag("feed-filter-show-results").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
+        waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
@@ -73,7 +82,7 @@ class FeedChipsTest : UiTest() {
     }
 
     @Test fun videosReplacesTheTypeRows() = runComposeUiTest(1300, 900) {
-        val lib = seeded()
+        val lib = seeded(extraVideoSource = true)
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         val group = hasContentDescription("Feed type") and SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
         waitUntilAtLeastOneExists(group)
@@ -84,13 +93,14 @@ class FeedChipsTest : UiTest() {
 
         waitUntilAtLeastOneExists(videos and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
         onNodeWithText("Podcast").assertDoesNotExist()
-        onNodeWithTag("feed-source-chip").assertDoesNotExist()
-        onNodeWithTag("feed-hide-watched").assertDoesNotExist()
-        ContentType.entries.forEach { onNodeWithTag("feed-chip-type-${it.name}").assertDoesNotExist() }
+        ContentType.entries.forEach { onNodeWithTag("feed-filter-type-${it.name}").assertDoesNotExist() }
+        onNodeWithTag("feed-filter-source-other").assertDoesNotExist()
+        onNodeWithTag("feed-filter-hide-watched").assertDoesNotExist()
         onNodeWithTag("feed-filter-action").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-hide-watched"))
         onNodeWithTag("feed-filter-hide-watched").assertExists()
-        onNodeWithTag("feed-filter-type-PODCAST").assertDoesNotExist()
+        onNodeWithTag("feed-filter-source-other").assertExists()
+        ContentType.entries.forEach { onNodeWithTag("feed-filter-type-${it.name}").assertDoesNotExist() }
     }
 
     @Test fun theSourceMenuOffersOnlySourcesOfTheEffectiveKind() = runComposeUiTest(1300, 900) {
