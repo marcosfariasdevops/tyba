@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
@@ -157,7 +158,11 @@ public data class FeedItem(
     override val contentRating: ContentRating? = null,
     /** The optional release kind supplied by the extension for a music item (API 2.1.0). */
     val releaseKind: ReleaseKind? = null,
-) : ItemRow
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); rows from before database 55 read as [ItemKind.MEDIA]. */
+    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
+) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+}
 
 /**
  * One upload in Settings-independent "Updates" (Library): it notified, or would have under the notification rules.
@@ -182,7 +187,11 @@ public data class UpdateEntry(
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
     /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
     override val contentRating: ContentRating? = null,
-) : ItemRow
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); rows from before database 55 read as [ItemKind.MEDIA]. */
+    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
+) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+}
 
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see channels/Channel.kt). */
 @Entity(tableName = "channel_cache", primaryKeys = ["source", "creatorId", "key"])
@@ -252,7 +261,11 @@ public data class HistoryEntry(
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
     /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
     override val contentRating: ContentRating? = null,
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); rows from before database 55 read as [ItemKind.MEDIA]. */
+    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
 ) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+
     /** For a comic chapter (API 1.26.0, docs/reader.md): the page last seen, 0-based; [positionMillis] holds it, never a time. */
     val pageIndex: Int get() = positionMillis.toInt()
 
@@ -300,7 +313,11 @@ public data class QueueEntry(
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
     /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
     override val contentRating: ContentRating? = null,
-) : ItemRow
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); rows from before database 55 read as [ItemKind.MEDIA]. */
+    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
+) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+}
 
 public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
 
@@ -379,7 +396,11 @@ public data class PlaylistEntry(
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
     /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
     override val contentRating: ContentRating? = null,
-) : ItemRow
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); rows from before database 55 read as [ItemKind.MEDIA]. */
+    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
+) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+}
 
 public enum class DownloadKind { MANUAL, ARCHIVE }
 
@@ -425,6 +446,8 @@ public data class DownloadEntry(
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
     /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
     override val contentRating: ContentRating? = null,
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); [DownloadEntry.kind] is the download kind, so this column is `itemKind`; rows from before database 55 read as [ItemKind.MEDIA]. */
+    @ColumnInfo(defaultValue = "'MEDIA'") override val itemKind: ItemKind = ItemKind.MEDIA,
 ) : ItemRow
 
 public class Converters {
