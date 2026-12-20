@@ -69,6 +69,7 @@ internal fun FeedTagBar(
     val hasTags = groups.isNotEmpty() || categories.isNotEmpty()
     Row(
         modifier.fillMaxWidth().padding(end = LocalGridMargin.current),
+        horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (hasTags) {
