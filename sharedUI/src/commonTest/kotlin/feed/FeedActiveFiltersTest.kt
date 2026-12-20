@@ -206,7 +206,11 @@ class FeedActiveFiltersTest : UiTest() {
 
     @Test fun removingByTapDeleteOrBackspaceRemovesOnlyThatChoice() = runComposeUiTest(1440, 900) {
         val lib = seeded()
-        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        val keyboard = KeyboardMode()
+        setContent {
+            keyboard.Capture()
+            TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) }
+        }
         openPanel()
         selectSource("other")
         includeType(ContentType.VIDEO)
@@ -223,6 +227,7 @@ class FeedActiveFiltersTest : UiTest() {
         onNodeWithTag("feed-active-type-VIDEO").assertExists()
         onNodeWithTag("feed-active-frequency-DAILY").assertExists()
 
+        runOnIdle { keyboard.use() }
         val frequency = onNodeWithTag("feed-active-frequency-DAILY")
         frequency.performSemanticsAction(SemanticsActions.RequestFocus)
         waitForIdle()

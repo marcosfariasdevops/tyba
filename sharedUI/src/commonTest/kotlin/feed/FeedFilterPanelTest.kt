@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
@@ -63,7 +65,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.help_for
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
-import kotlin.test.assertTrue
 
 /** #1321: the Feed's filter panel is a bottom sheet below the expanded width class and a side pane from it. */
 @OptIn(ExperimentalTestApi::class)
@@ -268,11 +269,12 @@ class FeedFilterPanelTest : UiTest() {
         onNodeWithTag("feed-filter-action").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
         onNodeWithTag("feed-filter-close").performClick()
+        // why: the grid's pane handle animates out with the side pane, so it is awaited with the panes, not asserted the frame they empty
         waitUntil {
-            onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().all { it.boundsInRoot.isEmpty } &&
-                onAllNodesWithTag("feed-highlights-pane").fetchSemanticsNodes().all { it.boundsInRoot.isEmpty }
+            listOf("feed-filter-pane", "feed-highlights-pane", "feed-grid-pane-handle").all { tag ->
+                onAllNodesWithTag(tag).fetchSemanticsNodes().all { it.boundsInRoot.isEmpty }
+            }
         }
-        assertTrue(onAllNodesWithTag("feed-grid-pane-handle").fetchSemanticsNodes().all { it.boundsInRoot.isEmpty })
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
@@ -332,12 +334,17 @@ class FeedFilterPanelTest : UiTest() {
 
     @Test fun dismissingTheSheetReturnsFocusToTheFilterAction() = runComposeUiTest(411, 891) {
         val lib = seeded()
-        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        val keyboard = KeyboardMode()
+        setContent {
+            keyboard.Capture()
+            TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) }
+        }
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
         onNodeWithTag("feed-filter-action").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-sheet"))
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-show-results"))
-        onNodeWithTag("feed-filter-show-results").performClick()
+        runOnIdle { keyboard.use() }
+        onNodeWithTag("feed-filter-show-results").performSemanticsAction(SemanticsActions.OnClick)
         waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
         waitUntil { onAllNodes(hasTestTag("feed-filter-action") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("feed-filter-action").assertIsFocused()
@@ -345,11 +352,16 @@ class FeedFilterPanelTest : UiTest() {
 
     @Test fun closingThePaneReturnsFocusToTheFilterAction() = runComposeUiTest(1440, 900) {
         val lib = seeded()
-        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        val keyboard = KeyboardMode()
+        setContent {
+            keyboard.Capture()
+            TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) }
+        }
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
         onNodeWithTag("feed-filter-action").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-close"))
-        onNodeWithTag("feed-filter-close").performClick()
+        runOnIdle { keyboard.use() }
+        onNodeWithTag("feed-filter-close").performSemanticsAction(SemanticsActions.OnClick)
         waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
         waitUntil { onAllNodes(hasTestTag("feed-filter-action") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("feed-filter-action").assertIsFocused()
