@@ -10,8 +10,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewExtractPageSc
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewInterceptHookScript
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.BufferedReader
+import java.io.EOFException
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 internal fun detectDesktopOs(osName: String): DesktopOs = desktopOsOf(osName)
 
@@ -55,34 +56,23 @@ internal data class HelperResult(
     val cookieJarRead: Boolean = true,
 )
 
-/** Runs [builder] with [stdin] and its output sent to temp files, so a page larger than the pipe buffer cannot stall the helper. */
-internal fun runCaptured(builder: ProcessBuilder, stdin: String, timeoutMillis: Long?): CapturedRun {
-    val out = File.createTempFile("tyba-webview", ".out")
-    val err = File.createTempFile("tyba-webview", ".err")
-    try {
-        val process = builder.redirectOutput(out).redirectError(err).start()
-        try {
-            process.outputStream.bufferedWriter().use { it.write(stdin) }
-            val finished = if (timeoutMillis != null) {
-                process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)
-            } else {
-                process.waitFor()
-                true
+internal val helperJson: Json = Json { ignoreUnknownKeys = true }
+
+internal fun BufferedReader.readHelperFrame(): String? {
+    val frame = StringBuilder()
+    while (true) {
+        when (val next = read()) {
+            -1 -> {
+                if (frame.isEmpty()) return null
+                throw EOFException("Incomplete WebView helper frame")
             }
-            if (!finished) return CapturedRun(timedOut = true, exitCode = null, stdout = "", stderr = "")
-            return CapturedRun(timedOut = false, exitCode = process.exitValue(), stdout = out.readText().trim(), stderr = err.readText().trim())
-        } finally {
-            if (process.isAlive) process.destroyForcibly()
+
+            '\n'.code -> return frame.toString()
+
+            else -> frame.append(next.toChar())
         }
-    } finally {
-        out.delete()
-        err.delete()
     }
 }
-
-internal data class CapturedRun(val timedOut: Boolean, val exitCode: Int?, val stdout: String, val stderr: String)
-
-internal val helperJson: Json = Json { ignoreUnknownKeys = true }
 
 internal fun selectorPollScript(selector: String): String {
     val quoted = helperJson.encodeToString(selector)
@@ -100,7 +90,7 @@ internal fun interceptHookScript(
 
 internal fun interceptHookScript(command: HelperCommand): String = interceptHookScript(command.domains, command.exactHosts, command.intercept, command.captureResponseBody)
 
-/** Escapes [value] as a C# string literal for generated WebView2 helper code. */
+/** Escapes [value] as a C# string literal for a constant in the WebView2 helper code. */
 internal fun csharpStringLiteral(value: String): String = buildString {
     append('"')
     for (ch in value) {
