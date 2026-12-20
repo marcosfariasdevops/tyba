@@ -1,20 +1,18 @@
 name: record-screenshots
 
 # Records the screen goldens on a runner, so an intended screen change gets its new PNGs without a local Gradle run (#1408).
-# Dispatch it with the branch to record; download the goldens artifact, look at the changed PNGs and commit them. It never pushes.
+# Dispatch it on the branch to record (gh workflow run record-screenshots.yml --ref <branch>), download the goldens artifact, look at
+# the changed PNGs and commit them. It never pushes.
+# why: no ref input. The job runs the dispatched branch's own code, so its Actions cache writes stay in that branch's scope; an input ref
+# (a fork's refs/pull/<n>/head, say) would run untrusted code that could poison the default branch's caches
 on:
   workflow_dispatch:
-    inputs:
-      ref:
-        description: Branch, tag or commit to record the goldens of
-        required: true
-        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: record-screenshots-${{ inputs.ref }}
+  group: record-screenshots-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -22,13 +20,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      # why: the ref goes to checkout as an input, never into a shell line
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       # why: the same JDK, Gradle and JVM setup as ci.yml's tests job, whose verifyScreenshots must accept what this records
+      # why: no job saves a record Gradle home, so it starts from the tests job's (the same tasks' dependencies)
       - uses: ./.github/actions/gradle
+        with:
+          fallback-job: tests
       # why: the screenshot tests load AWT and Skia, which need these X11 and OpenGL libraries (as in ci.yml's tests job)
       - name: desktop-libs
         env:
