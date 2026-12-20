@@ -79,9 +79,8 @@ public object ChallengeDetector {
 
     private fun looksLikeCloudflareInterstitial(html: String): Boolean = CF_MARKERS.any { html.contains(it, ignoreCase = true) }
 
-    private fun looksLikeSignInWall(status: Int, html: String, contentType: String?): Boolean {
+    private fun looksLikeSignInWall(status: Int, html: String): Boolean {
         if (status != 200 && status != 401 && status != 403) return false
-        if (!isHtml(html, contentType)) return false
         if (!html.contains("password", ignoreCase = true)) return false
         val document = Ksoup.parse(html)
         val password = document.select("input").any { it.attr("type").equals("password", ignoreCase = true) }
@@ -100,12 +99,12 @@ public object ChallengeDetector {
         val html = response.body.take(MAX_SCAN_CHARS)
         val contentType = response.contentType()
         if (response.isBinary(html, contentType)) return null
-        val htmlResponse = isHtml(html, contentType)
         if (cfHeader) return ExtensionChallengeException(extensionId, response.url, ChallengeKind.VERIFY)
-        if (status in CF_STATUSES && htmlResponse && looksLikeCloudflareInterstitial(html)) {
+        if (!isHtml(html, contentType)) return null
+        if (status in CF_STATUSES && looksLikeCloudflareInterstitial(html)) {
             return ExtensionChallengeException(extensionId, response.url, ChallengeKind.VERIFY)
         }
-        if (looksLikeSignInWall(status, html, contentType)) {
+        if (looksLikeSignInWall(status, html)) {
             return ExtensionChallengeException(extensionId, response.url, ChallengeKind.SIGN_IN)
         }
         return null
