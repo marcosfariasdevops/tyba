@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Rect
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageDescramble
 
 internal actual suspend fun decodeDescrambledPage(bytes: ByteArray, spec: PageDescramble, size: Pair<Int, Int>): Bitmap {
@@ -42,7 +43,7 @@ internal actual suspend fun decodeDescrambledPage(bytes: ByteArray, spec: PageDe
     val (width, height) = size
     if (page.width == width && page.height == height) return page
     return try {
-        Bitmap.createScaledBitmap(page, width, height, true)
+        page.scale(width, height, filter = true)
     } finally {
         page.recycle()
     }
