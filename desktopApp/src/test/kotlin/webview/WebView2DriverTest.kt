@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.webview
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPTED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPT_HEADERS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MAX_WEBVIEW_INTERCEPT_URL_CHARS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
@@ -39,11 +40,13 @@ class WebView2DriverTest {
         val addFilter = callPositions("""\.AddWebResourceRequestedFilter\s*\(""")
         val navigate = callPositions("""\.Navigate\s*\(""")
         val navigateWithRequest = callPositions("""\.NavigateWithWebResourceRequest\s*\(""")
-        val firstNavigation = (navigate + navigateWithRequest).minOrNull()
+        val firstNavigation = assertNotNull(
+            (navigate + navigateWithRequest).minOrNull(),
+            "WebView2 script must still navigate",
+        )
 
         assertTrue(addEvent.isNotEmpty(), "WebView2 must install WebResourceRequested")
         assertTrue(addFilter.isNotEmpty(), "WebView2 must filter WebResourceRequested by intercept patterns")
-        assertNotNull(firstNavigation, "WebView2 script must still navigate")
         assertTrue(addEvent.max() < firstNavigation, "WebResourceRequested must be installed before navigation")
         assertTrue(addFilter.max() < firstNavigation, "WebResourceRequested filters must be installed before navigation")
         assertTrue(
@@ -112,8 +115,8 @@ class WebView2DriverTest {
         assertEquals(
             listOf(
                 "https://cdn.example.org/overlap.m3u8",
-                "https://cdn.example.org/native.m3u8",
                 "https://cdn.example.org/hook.m3u8",
+                "https://cdn.example.org/native.m3u8",
             ),
             merged.map { it.url },
         )
@@ -136,6 +139,45 @@ class WebView2DriverTest {
         assertEquals(206, hookOnly.responseStatus)
         assertEquals("hook-body", hookOnly.responseBody)
         assertTrue(hookOnly.responseBodyTruncated)
+    }
+
+    @Test fun webView2HookResponseSurvivesFullNativeInterceptListAfterSharedLimits() {
+        val policy = WebViewPolicy("ext.one", listOf("example.org"))
+        val patterns = listOf(".m3u8")
+        val native = (0 until MAX_WEBVIEW_INTERCEPTED).map { index ->
+            InterceptedRequest(
+                url = "https://cdn.example.org/native-$index.m3u8",
+                method = "GET",
+                headers = mapOf("X-Native" to index.toString()),
+            )
+        }
+        val hook = listOf(
+            InterceptedRequest(
+                url = "https://cdn.example.org/hook-only.m3u8",
+                method = "GET",
+                headers = mapOf("X-Hook" to "1"),
+                responseStatus = 206,
+                responseBody = "hook-only-body",
+                responseBodyTruncated = false,
+            ),
+        )
+
+        val requests = ListSerializer(InterceptedRequest.serializer())
+        val payload = buildJsonObject {
+            put("ok", true)
+            put("nativeIntercepted", helperJson.encodeToJsonElement(requests, native))
+            put("intercepted", helperJson.encodeToJsonElement(requests, hook))
+        }
+        val decoded = WebView2Driver.decodeResult(payload.toString()).intercepted
+        val bounded = boundedInterceptedRequests(decoded, policy, patterns, captureResponseBody = true)
+
+        assertEquals(MAX_WEBVIEW_INTERCEPTED, bounded.size)
+        assertEquals("https://cdn.example.org/hook-only.m3u8", bounded.first().url)
+        val hookOnly = bounded.single { it.url.endsWith("/hook-only.m3u8") }
+        assertEquals(206, hookOnly.responseStatus)
+        assertEquals("hook-only-body", hookOnly.responseBody)
+        assertFalse(hookOnly.responseBodyTruncated)
+        assertEquals(MAX_WEBVIEW_INTERCEPTED - 1, bounded.count { it.url.contains("/native-") })
     }
 
     @Test fun wkWebViewStaysOnFetchAndXhrHookOnly() {
