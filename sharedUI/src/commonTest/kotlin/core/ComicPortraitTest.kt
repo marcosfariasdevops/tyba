@@ -59,7 +59,7 @@ class ComicPortraitTest : UiTest() {
         setContent {
             TestHost(testGraph()) {
                 SkeletonRow(portrait = true)
-                MediaRow(MediaItemUi(comic), NoMenu, {}, portrait = true)
+                MediaRow(MediaItemUi(comic), NoMenu, {})
             }
         }
         val s = onNodeWithTag("skeleton-thumb", useUnmergedTree = true).getBoundsInRoot()
@@ -120,15 +120,15 @@ class ComicPortraitTest : UiTest() {
     // why: the history loads after the first frame, which shows skeletons
     private fun ComposeUiTest.awaitHistoryCards() = waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
 
-    private fun card(title: String, id: String) = PlayItem("test", id, ContentType.COMIC, title, "https://x/$id")
+    private fun card(title: String, id: String, type: ContentType = ContentType.COMIC) = PlayItem("test", id, type, title, "https://x/$id")
 
     // why: the short title fits one line and the long one wraps, so the two-line reserve shows in the cards' bounds (#1164)
-    private fun ComposeUiTest.titleCards(portrait: Boolean) {
+    private fun ComposeUiTest.titleCards(type: ContentType) {
         setContent {
             TestHost(testGraph()) {
                 Row(Modifier.fillMaxWidth()) {
-                    MediaCard(MediaItemUi(card("Short", "s")), NoMenu, {}, Modifier.weight(1f).testTag("card-short"), portrait = portrait)
-                    MediaCard(MediaItemUi(card("A title that is long enough to wrap onto a second line of this card when two of them sit side by side in the row", "l")), NoMenu, {}, Modifier.weight(1f).testTag("card-long"), portrait = portrait)
+                    MediaCard(MediaItemUi(card("Short", "s", type)), NoMenu, {}, Modifier.weight(1f).testTag("card-short"))
+                    MediaCard(MediaItemUi(card("A title that is long enough to wrap onto a second line of this card when two of them sit side by side in the row", "l", type)), NoMenu, {}, Modifier.weight(1f).testTag("card-long"))
                 }
             }
         }
@@ -136,14 +136,14 @@ class ComicPortraitTest : UiTest() {
     }
 
     @Test fun portraitCardsWithShortAndLongTitlesEndAtTheSameHeight() = runComposeUiTest(800, 900) {
-        titleCards(portrait = true)
+        titleCards(ContentType.COMIC)
         val short = onNodeWithTag("card-short").getBoundsInRoot()
         val long = onNodeWithTag("card-long").getBoundsInRoot()
         assertEquals((short.bottom - short.top).value, (long.bottom - long.top).value, 1f)
     }
 
     @Test fun landscapeCardWithAShortTitleIsShorterThanOneWithALongTitle() = runComposeUiTest(800, 900) {
-        titleCards(portrait = false)
+        titleCards(ContentType.VIDEO)
         val short = onNodeWithTag("card-short").getBoundsInRoot()
         val long = onNodeWithTag("card-long").getBoundsInRoot()
         assertTrue((short.bottom - short.top).value < (long.bottom - long.top).value, "a short landscape title leaves its card shorter")
