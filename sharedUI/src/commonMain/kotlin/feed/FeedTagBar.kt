@@ -43,8 +43,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.chipInspectable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_all_tags
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_excluded
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_included
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_has_rule
 import org.jetbrains.compose.resources.stringResource
@@ -182,11 +180,4 @@ private fun CategoryTagChip(category: String, state: TagState, scope: LibrarySco
             }
         },
     )
-}
-
-@Composable
-private fun tagStateLabel(state: TagState): String? = when (state) {
-    TagState.INCLUDED -> stringResource(CoreRes.string.common_included)
-    TagState.EXCLUDED -> stringResource(CoreRes.string.common_excluded)
-    TagState.OFF -> null
 }
