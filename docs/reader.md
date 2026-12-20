@@ -8,7 +8,7 @@ The reader opens comics (`ContentType.COMIC`, a chapter is an ordered list of pa
 - The extension call is `pages(itemId)` (API 1.26.0): `images` in reading order (each `url`, optional `width` and `height`) and `headers` sent with every image request of the chapter. For a `webview` extension, missing `Cookie` and `User-Agent` headers in that map are filled from the extension's allowlisted WebView session at read time (the extension's explicit headers win, cookies must match the chapter's image URLs, and cached pages never store session headers); page requests carry the owning extension id so Coil attaches per-URL cookies when images span hosts, re-resolving them on every redirect hop and keeping explicit headers while dropping session headers for disallowed hosts. Without `pages`, an item shows "This source cannot open chapters". `Series.readingMode` (`vertical`, `paged-ltr`, `paged-rtl`) is a hint.
 - Every place that plays an item (cards, series page, history, queue, links) opens the reader when the item is a comic.
 - History is per chapter. The row's position and duration hold the page index and page count (`pageIndex`, `pageCount`, never read as time). A chapter is finished when its last page has been seen. Rows read "Ch. 12 · p. 8/20". Continue reopens the last chapter at its page or moves to the next one. Finishing a chapter feeds tracking like finishing an episode.
-- Chapters download for offline reading; `SeriesRepository.chapterPages` reads downloaded pages first.
+- Chapters download for offline reading. `StreamRepository.localPages` restores local file URLs and optional reconstruction metadata from `pages.json`. The files contain the original response bytes, and indexes written before API 2.4.0 still open.
 
 ## Comic reader
 
@@ -58,6 +58,26 @@ The zones overlay draws each region over a scrim with its action in words (previ
 - Coil 3 loads images through the proxy and DNS-over-HTTPS, with the chapter's headers and, for an extension source, missing allowlisted WebView session `Cookie` / `User-Agent` headers for each allowed URL and redirect hop. Paged modes use `HorizontalPager` with zoomimage; vertical mode is the app's own code.
 - **Animated GIF and WebP** play on both platforms. Desktop decodes every frame through Skiko's `Codec` into an `AnimatedSkiaImage` (delays of 0 or 10 ms show for 100 ms; an off-screen animation stops; three frames held, about 40 MB for 1500x2200); Android uses `coil-gif`'s `AnimatedImageDecoder`. A half of a split wide page and a slice of a tall strip show their first frame.
 - **AVIF and JPEG XL** decode on the desktop in pure Java (javif `org.glavo:avif`, jxlatte pinned to a commit through a JitPack repository limited to it), one decode at a time (a JPEG XL page needs 160-256 MB of heap against the 768 MB cap), about 0.6-0.9 s a page, hidden by preloading. 10 and 12 bit AVIF keep the top 8 bits; animated AVIF shows its first frame; animated JPEG XL does not decode. On Android, AVIF decodes from Android 12 and JPEG XL is unsupported.
+
+### Pages with reconstruction metadata
+
+A page with [`PageImage.descramble`](extensions.md#comic-page-reconstruction-api-240) uses the same Coil request and network rules as any other page. Coil's disk cache holds the original response bytes. The memory cache keys the decoded bitmap by the reconstruction spec as well as the page, so different layouts of the same URL can coexist.
+
+The reader validates the canvas and tile layout, reads up to 32 MiB of encoded data, and applies any repeating XOR mask before inspecting the format. It checks source bounds before decoding full-size pixels. The source and canvas are each limited to 16,384 pixels per side and 16,777,216 pixels total. At most 1,024 tiles and 64 decoded key bytes are allowed. A failed validation shows the page error. Android Canvas and desktop Skia Canvas copy the tiles at original pixel coordinates before any scaling, border crop, split or strip slicing. Reconstructed pages are still images and source-based subsampling is disabled. Save, Share and Copy use the same request to export the full reconstructed canvas as PNG.
+
+The decoder takes the same path for downloaded pages and cached or fresh responses. Chapter size continues to count the raw page files.
+
+```mermaid
+flowchart LR
+    R["pageRequest with descramble"] --> T["Coil fetch"]
+    A["Raw response<br/>network or Coil disk cache"] --> T
+    B["Downloaded raw page file"] --> T
+    T --> C["Validate spec and apply XOR"]
+    C --> D["Inspect format and check bounds"]
+    D --> E["Decode and copy tiles at original size"]
+    E --> F["Scale, crop, split or slice"]
+    E --> G["Export PNG"]
+```
 
 ## Settings: defaults and per work
 

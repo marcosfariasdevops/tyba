@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "2.3.0"
+public const val API_VERSION: String = "2.4.0"
 
 @Serializable
 public enum class Capability {
@@ -581,7 +581,27 @@ public data class ListeningProgress(
 
 /** One page image of a chapter (API 1.26.0). [width]/[height] in pixels when known, so the host can lay out before the image loads. */
 @Serializable
-public data class PageImage(val url: String, val width: Int? = null, val height: Int? = null)
+public data class PageImage(
+    val url: String,
+    val width: Int? = null,
+    val height: Int? = null,
+    /** Optional declarative image reconstruction (API 2.4.0). */
+    val descramble: PageDescramble? = null,
+)
+
+/** Reconstructs a page on a [width] by [height] pixel canvas. An empty [rects] list keeps the decoded pixels in place. */
+@Serializable
+public data class PageDescramble(
+    val width: Int,
+    val height: Int,
+    val rects: List<DescrambleRect> = emptyList(),
+    /** Repeating byte mask applied before decode, as hex (optional `hex:` prefix) or standard padded `base64:`. */
+    val xorKey: String? = null,
+)
+
+/** Copies a tile of [sw] by [sh] original pixels from ([sx], [sy]) to ([dx], [dy]) without scaling. */
+@Serializable
+public data class DescrambleRect(val sx: Int, val sy: Int, val sw: Int, val sh: Int, val dx: Int, val dy: Int)
 
 /** What `pages(itemId)` returns (API 1.26.0): a chapter's [images] in reading order, and [headers] sent with every image request of that chapter. */
 @Serializable
