@@ -479,6 +479,11 @@ public class Converters {
     // why: a release kind this version does not know reads as a track, as in the extension API
     @TypeConverter public fun toReleaseKind(v: String?): ReleaseKind? = v?.let { s -> ReleaseKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ReleaseKind.TRACK }
 
+    @TypeConverter public fun fromItemKind(v: ItemKind): String = v.name
+
+    // why: ItemKind grows with the extension API and sync copies the raw text, so a kind from a newer peer reads as MEDIA, not a crash
+    @TypeConverter public fun toItemKind(v: String): ItemKind = ItemKind.entries.firstOrNull { it.name.equals(v, ignoreCase = true) } ?: ItemKind.MEDIA
+
     @TypeConverter public fun fromKind(v: SubscriptionKind): String = v.name
 
     // why: a kind from a newer version reads as a channel, not a crash
