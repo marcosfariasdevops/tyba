@@ -1,0 +1,52 @@
+name: record-screenshots
+
+# Records the screen goldens on a runner, so an intended screen change gets its new PNGs without a local Gradle run (#1408).
+# Dispatch it with the branch to record; download the goldens artifact, look at the changed PNGs and commit them. It never pushes.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to record the goldens of
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: record-screenshots-${{ inputs.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # why: the ref goes to checkout as an input, never into a shell line
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # why: the same JDK, Gradle and JVM setup as ci.yml's tests job, whose verifyScreenshots must accept what this records
+      - uses: ./.github/actions/gradle
+      # why: the screenshot tests load AWT and Skia, which need these X11 and OpenGL libraries (as in ci.yml's tests job)
+      - name: desktop-libs
+        env:
+          LIBS: libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6
+        run: |
+          set -- $LIBS
+          if [ "$(dpkg-query -W -f='${db:Status-Status}\n' "$@" 2>/dev/null | grep -cx installed)" = "$#" ]; then
+            echo "desktop-libs: installed in the image"
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends $LIBS >/dev/null
+          fi
+      - name: record
+        run: ./gradlew :sharedUI:recordScreenshots
+      - name: goldens
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screen-goldens
+          path: sharedUI/src/jvmTest/screenshots/golden
+          if-no-files-found: error
+          retention-days: 7
