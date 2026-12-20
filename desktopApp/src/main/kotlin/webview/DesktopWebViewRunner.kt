@@ -23,7 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import java.io.File
 import java.io.IOException
-import java.nio.file.Files
+import java.security.MessageDigest
 
 internal fun interface DesktopWebViewRunner {
     suspend fun run(command: HelperCommand, timeoutMillis: Long?): HelperResult
@@ -52,7 +52,7 @@ internal class ProcessDesktopWebViewRunner(
                         entry.idle?.cancel()
                         entry.idle = null
                         if (entry.worker?.isAlive == false) entry.stop()
-                        (entry.worker ?: start().also { entry.worker = it }).also { worker = it }
+                        (entry.worker ?: start(command.extensionId).also { entry.worker = it }).also { worker = it }
                     }
                     val result = exchange(active, command, timeoutMillis)
                     currentCoroutineContext().ensureActive()
@@ -86,6 +86,7 @@ internal class ProcessDesktopWebViewRunner(
                 try {
                     entry.stop()
                 } finally {
+                    clearWebView2WorkerCache(extensionId)
                     deleteStorage()
                 }
             }
@@ -110,18 +111,14 @@ internal class ProcessDesktopWebViewRunner(
         }
     }
 
-    private fun start(): Worker {
-        var cache: File? = null
-        var started = false
+    private fun start(extensionId: String): Worker {
         try {
-            if (DesktopOs.current() == DesktopOs.WINDOWS) cache = createWebView2WorkerCache()
+            val cache = if (DesktopOs.current() == DesktopOs.WINDOWS) ensureWebView2WorkerCache(extensionId) else null
             val builder = ProcessBuilder(commandLine())
             if (cache != null) builder.environment()[WEBVIEW2_WORKER_CACHE] = cache.absolutePath
-            return Worker(WebViewProcess.start(builder), cache).also { started = true }
+            return Worker(WebViewProcess.start(builder))
         } catch (_: IOException) {
             throw ExtensionRejected("Could not start the WebView helper")
-        } finally {
-            if (!started) cache?.deleteRecursively()
         }
     }
 
@@ -186,7 +183,7 @@ internal class ProcessDesktopWebViewRunner(
         }
     }
 
-    private class Worker(private val child: WebViewProcess, private val cache: File?) {
+    private class Worker(private val child: WebViewProcess) {
         private val input by lazy { child.process.outputStream.bufferedWriter(Charsets.UTF_8) }
         private val output by lazy { child.process.inputStream.bufferedReader(Charsets.UTF_8) }
         val isAlive: Boolean get() = child.process.isAlive
@@ -210,22 +207,32 @@ internal class ProcessDesktopWebViewRunner(
 
         fun stop() {
             stopped.complete(Unit)
-            try {
-                child.close()
-            } finally {
-                cache?.deleteRecursively()
-            }
+            child.close()
         }
     }
 
     private companion object {
         const val PROCESS_GRACE_MILLIS = 3_000L
 
-        fun createWebView2WorkerCache(): File {
+        fun webView2WorkerCache(extensionId: String): File? {
             val localAppData = System.getenv("LOCALAPPDATA")?.let(::File)
                 ?.takeIf { it.isAbsolute && it.isDirectory }
+                ?: return null
+            val digest = MessageDigest.getInstance("SHA-256").digest(extensionId.toByteArray(Charsets.UTF_8))
+            val name = digest.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }.take(32)
+            return File(localAppData, "TybaWebView2-$name")
+        }
+
+        fun ensureWebView2WorkerCache(extensionId: String): File {
+            val cache = webView2WorkerCache(extensionId)
                 ?: throw ExtensionRejected("WebView2 needs a per-user local app data directory")
-            return Files.createTempDirectory(localAppData.toPath(), "TybaWebView2-").toFile()
+            if (!cache.isDirectory && !cache.mkdirs()) throw ExtensionRejected("Could not create the WebView2 worker cache")
+            return cache
+        }
+
+        fun clearWebView2WorkerCache(extensionId: String) {
+            if (DesktopOs.current() != DesktopOs.WINDOWS) return
+            webView2WorkerCache(extensionId)?.deleteRecursively()
         }
     }
 }
