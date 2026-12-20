@@ -6,6 +6,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
@@ -632,6 +633,31 @@ class MigrationTest {
                 }
             }
             assertEquals(emptyList(), old)
+        } finally {
+            db.close()
+            file.deleteQuietly()
+        }
+    }
+
+    @Test fun v54To55GivesExistingRowsMediaKind() = runBlocking<Unit> {
+        val file = fileAt(54) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'f', 'c', 'C', 'VIDEO', 't', 'u', 0)")
+            execSQL("INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis) VALUES ('rss', 'up', 'c', 'C', 'VIDEO', 't', 'u', 1)")
+            execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'h', 'VIDEO', 't', 'u', 0, 1, 0)")
+            execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('rss', 'd', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 0, 0, 0, 0, 1)")
+            execSQL("INSERT INTO queue (position, source, itemId, type, title, url) VALUES (0, 'rss', 'q', 'VIDEO', 't', 'u')")
+            execSQL("INSERT INTO playlists (id, name, createdAtMillis) VALUES (1, 'P', 1)")
+            execSQL("INSERT INTO playlist_items (playlistId, source, itemId, type, title, url, position, addedAtMillis) VALUES (1, 'rss', 'p', 'VIDEO', 't', 'u', 0, 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            assertEquals(ItemKind.MEDIA, db.feed().observe().first().single().kind)
+            assertEquals(ItemKind.MEDIA, db.updates().list().single().kind)
+            assertEquals(ItemKind.MEDIA, db.history().list().single().kind)
+            assertEquals(ItemKind.MEDIA, db.downloads().get("rss", "d")?.itemKind)
+            assertEquals(ItemKind.MEDIA, db.queue().list().single().kind)
+            assertEquals(ItemKind.MEDIA, db.playlists().entries(1).single().kind)
         } finally {
             db.close()
             file.deleteQuietly()
