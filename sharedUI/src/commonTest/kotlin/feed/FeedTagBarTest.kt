@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -37,8 +38,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_excluded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_has_rule
@@ -69,6 +72,24 @@ class FeedTagBarTest : UiTest() {
         onNode(hasScrollAction()).performScrollToNode(hasTestTag("feed-tag-category-Category 30"))
         onNodeWithTag("feed-tag-category-Category 30").assertIsDisplayed()
         onNodeWithTag("feed-filter-action").assertIsDisplayed()
+    }
+
+    @Test fun withNoGroupsOrCategoriesTheFilterActionSitsAtTheTrailingEnd() = runComposeUiTest(1000, 800) {
+        val scope = FeedFilter().within(ScopeChoices(emptyList(), CategoryMode.VIDEO, emptyList()))
+        val margin = testShell().window.windowMargin
+        setContent {
+            TestHost(testGraph()) {
+                Box(Modifier.width(360.dp).testTag("feed-tag-bar")) {
+                    FeedTagBar(scope, {}, {}, filterAction = {
+                        FilledTonalIconButton({}, Modifier.testTag("feed-filter-action")) { Icon(Icons.Default.FilterList, null) }
+                    })
+                }
+            }
+        }
+        val bar = onNodeWithTag("feed-tag-bar").getBoundsInRoot()
+        val action = onNodeWithTag("feed-filter-action").getBoundsInRoot()
+        assertEquals((bar.right - margin).value, action.right.value, 0.5f)
+        onNodeWithTag("feed-tag-all").assertDoesNotExist()
     }
 
     @Test fun allTagsClearsOnlyGroupAndCategoryPicks() = runComposeUiTest(1000, 800) {

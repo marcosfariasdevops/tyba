@@ -52,7 +52,7 @@ class FeedChipsTest : UiTest() {
         lib
     }
 
-    @Test fun theSourceChipsMenuNarrowsTheFeedToTheTickedSource() = runComposeUiTest(1300, 900) {
+    @Test fun theSourcePanelNarrowsTheFeedToTheTickedSource() = runComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
@@ -63,7 +63,7 @@ class FeedChipsTest : UiTest() {
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
-    @Test fun theHideWatchedChipSetsThePref() = runComposeUiTest(1300, 900) {
+    @Test fun theHideWatchedRowSetsThePref() = runComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
@@ -72,7 +72,7 @@ class FeedChipsTest : UiTest() {
         onNodeWithTag("feed-filter-hide-watched").performScrollTo().performClick()
     }
 
-    @Test fun videosReplacesTheTypeChips() = runComposeUiTest(1300, 900) {
+    @Test fun videosReplacesTheTypeRows() = runComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         val group = hasContentDescription("Feed type") and SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
