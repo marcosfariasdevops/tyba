@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Rect
+import androidx.core.graphics.createBitmap
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageDescramble
 
 internal actual suspend fun decodeDescrambledPage(bytes: ByteArray, spec: PageDescramble, size: Pair<Int, Int>): Bitmap {
@@ -26,7 +27,7 @@ internal actual suspend fun decodeDescrambledPage(bytes: ByteArray, spec: PageDe
         source
     } else {
         try {
-            val output = Bitmap.createBitmap(spec.width, spec.height, Bitmap.Config.ARGB_8888)
+            val output = createBitmap(spec.width, spec.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
             spec.rects.forEach { tile ->
                 val from = Rect(tile.sx, tile.sy, tile.sx + tile.sw, tile.sy + tile.sh)
