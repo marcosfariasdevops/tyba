@@ -116,7 +116,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCard
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCardSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
@@ -441,11 +440,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                         loadingSkeletons(layout, shape = CardShape.PORTRAIT, delay = skeletonShown)
                                     }
 
-                                    // why: the highlights layout shows groups before items arrive; the plain grid is mostly media cards
-                                    kind == FeedKind.DYNAMIC && (state.layout == FeedLayout.HIGHLIGHTS || state.workGroups.any { it is WorkBucket.Group }) -> MediaGrid(layout, margin = margin) {
-                                        items(12, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (skeletonShown.value) WorkGroupCardSkeleton() }
-                                    }
-
+                                    // why: groups are only known once items arrive and most cells of the grid are plain media cards, so it loads with them
                                     else -> MediaGrid(layout, margin = margin) {
                                         loadingSkeletons(layout, shape = CardShape.LANDSCAPE, delay = skeletonShown)
                                     }

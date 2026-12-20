@@ -153,8 +153,9 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
                         }
                     }
                     cursor?.let { more ->
-                        if (items != null) {
-                            item(key = "more-trigger", contentType = "more") {
+                        if (items != null && state.error == null) {
+                            // why: full width, so the trigger takes no grid cell and the first skeleton row starts in the first column
+                            item(key = "more-trigger", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                                 // why: coming into view pulls the next page, and again when it lands while the tail is still in view
                                 DisposableEffect(more) {
                                     loadMore()

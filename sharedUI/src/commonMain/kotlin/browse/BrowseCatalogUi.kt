@@ -456,13 +456,17 @@ internal fun Shelf(
     val shapeKey = "shelf/${pin.sourceKey}/${pin.sectionId}"
     val lastShape = if (env.prefs != null) rememberPref(env.prefs, lastCardShapePref(shapeKey)) else null
     val fallbackShape = type?.let { cardShape(it) } ?: lastShape?.value ?: CardShape.LANDSCAPE
+    // why: the home's loading shelves have no section yet, so an untyped shelf also keeps the home's last shape
+    val homeShape = if (env.prefs != null) rememberPref(env.prefs, lastCardShapePref(HOME_SHAPE_KEY)) else null
     val written = remember(pin) { mutableStateOf(false) }
     LaunchedEffect(feed.items, feed.loading) {
         val list = feed.items
-        if (feed.loading || list.isEmpty() || lastShape == null || written.value) return@LaunchedEffect
+        // why: a typed shelf already knows its shape, so only an untyped one is remembered
+        if (type != null || feed.loading || list.isEmpty() || lastShape == null || written.value) return@LaunchedEffect
         val majority = majorityCardShape(list.map { it.item.cardShape }) ?: return@LaunchedEffect
         written.value = true
         if (lastShape.value != majority) lastShape.set(majority)
+        if (homeShape != null && homeShape.value != majority) homeShape.set(majority)
     }
     Column(Modifier.fillMaxWidth()) {
         ShelfHeader(
@@ -497,9 +501,12 @@ internal fun Shelf(
     }
 }
 
+/** The last-shape key of Browse home shelves whose section is not known yet. */
+private const val HOME_SHAPE_KEY = "browse"
+
 /** A shelf before its section is known: a bar where the title goes and a row of skeleton cards, as a loading shelf shows them; [type] shapes the cards when the page's type is known, else [key]'s last shape. */
 @Composable
-internal fun SkeletonShelf(env: ShelfEnv, type: ContentType? = null, rows: Int = 1, key: String = "browse") {
+internal fun SkeletonShelf(env: ShelfEnv, type: ContentType? = null, rows: Int = 1, key: String = HOME_SHAPE_KEY) {
     val lastShape = if (env.prefs != null) rememberPref(env.prefs, lastCardShapePref(key)) else null
     val shape = type?.let { cardShape(it) } ?: lastShape?.value ?: CardShape.LANDSCAPE
     Column(Modifier.fillMaxWidth()) {

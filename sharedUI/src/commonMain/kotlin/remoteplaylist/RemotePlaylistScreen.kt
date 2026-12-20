@@ -191,7 +191,8 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                         }
                         cursor?.let { more ->
                             if (items != null && state.error == null) {
-                                item(key = "more-trigger", contentType = "more") {
+                                // why: full width, so the trigger takes no grid cell and the first skeleton row starts in the first column
+                                item(key = "more-trigger", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                                     DisposableEffect(more) {
                                         events.onMore()
                                         onDispose {}
