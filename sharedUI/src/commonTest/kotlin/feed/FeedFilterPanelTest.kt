@@ -23,7 +23,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -319,7 +318,8 @@ class FeedFilterPanelTest : UiTest() {
         onNodeWithTag("feed-filter-action").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
         waitForIdle()
-        val field = onAllNodes(hasSetTextAction()).onLast()
+        // why: the Feed's search field is the one text field outside the filter pane; a matcher by place, not by order, survives a new field
+        val field = onNode(hasSetTextAction() and !hasAnyAncestor(hasTestTag("feed-filter-pane")))
         field.performClick()
         waitForIdle()
         field.assertIsFocused()
