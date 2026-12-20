@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -50,7 +50,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, resolved: FeedKind, compact: Boolean, onPick: (FeedKind) -> Unit) {
     val groupLabel = stringResource(Res.string.feed_kind_label)
-    val selected = kinds.indexOf(kind)
+    val selected = kinds.indexOf(kind).coerceAtLeast(0)
     val rowModifier = Modifier.fillMaxWidth().padding(vertical = Spacing.xs).selectableGroup().semantics { contentDescription = groupLabel }
     val tab: @Composable (FeedKind) -> Unit = { k ->
         val label = if (k == FeedKind.AUTOMATIC && resolved.types.isNotEmpty()) stringResource(Res.string.feed_kind_automatic_as, stringResource(resolved.label)) else stringResource(k.label)
@@ -64,7 +64,7 @@ internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, resolved: F
             onClick = { onPick(k) },
             text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall) },
             icon = { Icon(k.icon, null) },
-            modifier = Modifier.height(48.dp).semantics {
+            modifier = Modifier.heightIn(min = 48.dp).semantics {
                 contentDescription = label
                 if (description != null) stateDescription = description
             },
