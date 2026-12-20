@@ -16,7 +16,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -123,7 +123,7 @@ class PlayerPanesTest : UiTest() {
         waitForIdle()
         onNodeWithTag("player-panel").assertExists()
         onNodeWithTag("player-panel-sheet-handle", useUnmergedTree = true).assertExists()
-        onNodeWithTag("player-pane-handle").assertIsNotDisplayed()
+        onNodeWithTag("player-pane-handle").assertDoesNotExist()
         runOnIdle { systemBack() }
         waitForIdle()
         onNodeWithTag("player-panel").assertDoesNotExist()
@@ -160,7 +160,7 @@ class PlayerPanesTest : UiTest() {
         }
         theater()
         onNodeWithTag("player-panel").assertDoesNotExist()
-        onNodeWithTag("player-pane-handle").assertIsNotDisplayed()
+        onNodeWithTag("player-pane-handle").assertDoesNotExist()
         theater()
         onNodeWithTag("player-panel").assertExists()
     }
