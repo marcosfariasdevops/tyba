@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -36,9 +37,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.zip.GZIPOutputStream
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,13 +87,13 @@ private const val FAILING_BUNDLE = """globalThis.extension = {
 
 class SeriesTest {
     private val keys = Keys()
-    private val seriesCalls = AtomicInteger()
+    private val seriesCalls = AtomicInt(0)
 
     private fun graph(bundle: String = SERIES_BUNDLE, clock: () -> Long = { 1_000_000L }): TestGraph {
         val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher {
-                seriesCalls.incrementAndGet()
+                seriesCalls.incrementAndFetch()
                 HttpResponse(it.url, 200, emptyMap(), "{}")
             },
             scope = CoroutineScope(UnconfinedTestDispatcher()),
@@ -136,9 +136,9 @@ class SeriesTest {
         assertEquals("https://example.org/p.png", sub.avatar)
         assertEquals("About", sub.description)
         assertEquals(listOf("Drama"), sub.tagList)
-        val calls = seriesCalls.get()
+        val calls = seriesCalls.load()
         assertEquals(listOf("s1", "s3", "s2"), l.seriesRepository.info(SOURCE, "sr").series.sections.map { it.id })
-        assertEquals(calls, seriesCalls.get(), "the series page reads what the refresh cached")
+        assertEquals(calls, seriesCalls.load(), "the series page reads what the refresh cached")
         l.scope.cancel()
     }
 
@@ -185,7 +185,7 @@ class SeriesTest {
         assertEquals(false, first.followed)
         assertNull(first.error)
         l.seriesRepository.info(SOURCE, "sr")
-        assertEquals(1, seriesCalls.get(), "the second read comes from the cache")
+        assertEquals(1, seriesCalls.load(), "the second read comes from the cache")
         l.scope.cancel()
 
         val broken = graph(FAILING_BUNDLE)
@@ -315,8 +315,8 @@ class SeriesTest {
     }
 
     @Test fun continueFollowsTheLastWatchedEntryOfTheSeries() = runBlocking<Unit> {
-        val now = AtomicInteger(1_000)
-        val l = graph(clock = { now.incrementAndGet().toLong() })
+        val now = AtomicInt(1_000)
+        val l = graph(clock = { now.incrementAndFetch().toLong() })
         assertNull(l.seriesRepository.seriesContinue(SOURCE, "sr").first(), "nothing watched: the page plays the first entry")
         val e11 = PlayItem(SOURCE, "e11", ContentType.VIDEO, "S1E1", "u", entry = ref("s1").copy(number = 1.0))
         l.history.recordProgress(e11, 30_000, 60_000, live = false)
@@ -374,7 +374,7 @@ class SeriesTest {
     @Test fun aSubscriptionWithoutKindReadsAsChannel() = runBlocking<Unit> {
         val old = """{"version":5,"createdAtMillis":1,"sections":["TITLES","HISTORY"],"tables":{"subscriptions":[{"source":"$SOURCE","creatorId":"c","name":"Old"}],
             "history":[{"source":"$SOURCE","itemId":"h","type":"VIDEO","title":"H","url":"u","lastWatchedAtMillis":1}]}}"""
-        val bytes = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(old.encodeToByteArray()) } }.toByteArray()
+        val bytes = gzipOf(old)
         val l = graph()
         l.backup.restore(bytes)
         assertEquals(SubscriptionKind.CHANNEL, l.db.subscriptions().get(SOURCE, "c")!!.kind)

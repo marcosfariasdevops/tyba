@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.library
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,6 +25,7 @@ import kotlinx.coroutines.launch
  * detail pane is showing on a one-pane window (false is the list), and [trackStatus] and [trackTag] pick which tracking list the Tracking section shows.
  * [start] is the section Library opens on and [sfw] the quick SFW switch of its bar.
  */
+@Immutable
 internal data class LibraryUiState(
     val picked: LibrarySection? = null,
     val onSection: Boolean = true,

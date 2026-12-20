@@ -78,9 +78,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.FeedState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -153,7 +155,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_move_up
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_age
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.gate_empty_sfw
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -189,8 +190,8 @@ internal fun rememberCatalogView(session: BrowseViewModel, feedable: List<Browse
             CatalogView(
                 state,
                 session.catalog::shelf,
-                { p -> session.scope.launch { session.catalog.togglePin(p) } },
-                { p, by -> session.scope.launch { session.catalog.movePin(p, by) } },
+                session::togglePin,
+                session::movePin,
                 labels,
                 retrySource = session.catalog::retrySource,
                 retryShelf = session.catalog::retryShelf,
@@ -428,6 +429,8 @@ internal fun Shelf(
     showSource: Boolean = true,
     pinToggle: Boolean = false,
     rows: Int = 1,
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
 ) {
     val texts = LocalExtensionTexts.current
     val shell = LocalShell.current
@@ -450,6 +453,9 @@ internal fun Shelf(
                 onOpenSettings = { openExtensionSettings(shell, pin.sourceKey) },
                 onRetry = { view.retryShelf(pin) },
                 tag = "shelf-error-${pin.sourceKey}-${pin.sectionId}",
+                errorCause = feed.errorCause,
+                extensions = extensions,
+                device = device,
             )
         }
         val gateHid = LocalContentGate.current.emptiedBy(feed.items, { it.source }, { it.item.contentRating })
@@ -478,19 +484,23 @@ internal fun SourceErrors(
     env: ShelfEnv,
     onRetry: ((String) -> Unit)? = null,
     expandedByDefault: Boolean = false,
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
 ) {
     val texts = LocalExtensionTexts.current
     val shell = LocalShell.current
     val issues = sources.mapNotNull { s ->
         val msg = s.error ?: return@mapNotNull null
         val name = env.names[s.key] ?: texts.of(parseSourceKey(s.key).first, s.key)
-        BrowseIssue(s.key, name, env.icons[s.key], msg, s.needsSetup)
+        BrowseIssue(s.key, name, env.icons[s.key], msg, s.needsSetup, s.errorCause)
     }
     BrowseSourceNotices(
         issues,
         onOpenSettings = { openExtensionSettings(shell, it) },
         onRetry = onRetry,
         expandedByDefault = expandedByDefault,
+        extensions = extensions,
+        device = device,
     )
 }
 
@@ -500,9 +510,11 @@ internal fun HomeLoading(
     state: CatalogState,
     env: ShelfEnv,
     onRetry: ((String) -> Unit)? = null,
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
     onNone: @Composable () -> Unit,
 ) = Column(Modifier.fillMaxWidth()) {
-    SourceErrors(state.sources, env, onRetry = onRetry, expandedByDefault = true)
+    SourceErrors(state.sources, env, onRetry = onRetry, expandedByDefault = true, extensions = extensions, device = device)
     if (state.loading) repeat(2) { SkeletonShelf(env) } else onNone()
 }
 
@@ -515,6 +527,8 @@ internal fun TypeHome(
     env: ShelfEnv,
     onOpenSource: (String) -> Unit,
     onOpenSection: (ShelfPin) -> Unit,
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
 ) {
     val tiles = typeSources(type, view.state.sources)
     val shelves = view.state.shelvesOf(type, view.labels)
@@ -522,7 +536,7 @@ internal fun TypeHome(
     Box(Modifier.fillMaxWidth()) {
         LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
             if (tiles.isNotEmpty()) item(key = "tiles", contentType = "tiles") { SourceTiles(tiles, env, onOpenSource) }
-            if (failed.isNotEmpty()) item(key = "errors", contentType = "errors") { SourceErrors(failed, env, onRetry = view.retrySource) }
+            if (failed.isNotEmpty()) item(key = "errors", contentType = "errors") { SourceErrors(failed, env, onRetry = view.retrySource, extensions = extensions, device = device) }
             if (view.state.hidden) {
                 item(key = "hidden", contentType = "note") {
                     Text(stringResource(Res.string.distractions_explore_hidden), Modifier.padding(LocalGridMargin.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -530,7 +544,7 @@ internal fun TypeHome(
                 return@LazyVerticalGrid
             }
             items(shelves, key = { "${it.sourceKey}/${it.sectionId}" }, contentType = { "shelf" }) { pin ->
-                Shelf(view, pin, env, { onOpenSection(pin) }, { onOpenSource(pin.sourceKey) })
+                Shelf(view, pin, env, { onOpenSection(pin) }, { onOpenSource(pin.sourceKey) }, extensions = extensions, device = device)
             }
             // why: a pinned section whose type is not known yet has no shelf; until the catalog settles one more may still come
             if (view.state.loading && view.labels.isEmpty()) item(key = "loading", contentType = "shelf") { SkeletonShelf(env, type) }
@@ -546,6 +560,8 @@ internal fun SourcePageBody(
     source: CatalogSource,
     grid: LazyGridState,
     env: ShelfEnv,
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
     onOpenSection: (String) -> Unit,
 ) = Column(Modifier.fillMaxWidth()) {
     val texts = LocalExtensionTexts.current
@@ -566,6 +582,9 @@ internal fun SourcePageBody(
             onOpenSettings = { openExtensionSettings(shell, source.key) },
             onRetry = { view.retrySource(source.key) },
             tag = "source-error-${source.key}",
+            errorCause = source.errorCause,
+            extensions = extensions,
+            device = device,
         )
     }
     if (source.sections == null && source.error == null) {
@@ -607,7 +626,7 @@ internal fun SourcePageBody(
             }
             val rows = shelfRows(pins.size)
             items(pins, key = { it.sectionId }, contentType = { "shelf" }) { pin ->
-                Shelf(view, pin, env, { onOpenSection(pin.sectionId) }, showSource = false, pinToggle = true, rows = rows)
+                Shelf(view, pin, env, { onOpenSection(pin.sectionId) }, showSource = false, pinToggle = true, rows = rows, extensions = extensions, device = device)
             }
         }
         ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())

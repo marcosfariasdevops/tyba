@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
@@ -100,6 +101,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_current
@@ -409,6 +411,7 @@ internal fun TrackingScreen(status: TrackStatus, tag: String?, width: Dp, bar: S
 
 @Composable
 private fun TrackedCard(w: TrackedWork, scale: ScoreScale, custom: ByteArray?, onStatus: (TrackStatus) -> Unit) {
+    val context = LocalPlatformContext.current
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
@@ -431,7 +434,7 @@ private fun TrackedCard(w: TrackedWork, scale: ScoreScale, custom: ByteArray?, o
                 .padding(Spacing.xs).semantics(mergeDescendants = true) { contentDescription = w.title },
         ) {
             Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                (custom ?: w.poster)?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
+                (custom ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
                 w.score?.let { s ->
                     Row(
                         Modifier.align(Alignment.TopEnd).padding(Spacing.xs).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f))

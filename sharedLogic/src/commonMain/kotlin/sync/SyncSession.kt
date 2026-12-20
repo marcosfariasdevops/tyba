@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.coroutineContext
 
 /** Both directions of one connection to a peer, one [Message] at a time. */

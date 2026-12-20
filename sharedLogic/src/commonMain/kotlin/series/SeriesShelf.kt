@@ -74,6 +74,8 @@ public data class ShelfVolume(
     val art: String?,
     /** Its chapters as rows: the translations of one entry together, over every page loaded so far (ADR 0019). */
     val entries: List<EntryTranslations>,
+    /** Typed cause of [error] while in memory; cleared on success and retry. */
+    val errorCause: Throwable? = null,
 ) {
     val id: String get() = volume.id
 }
@@ -99,6 +101,8 @@ public data class ShelfState(
     val grouping: SeriesGrouping? = null,
     /** The global per-group size pref's value, for the Organize dialog's "Default" label. */
     val blockSize: Int = VolumeBlockPref.default,
+    /** Typed cause of [walkError] while in memory; cleared on success and retry. */
+    val walkErrorCause: Throwable? = null,
 ) {
     /** Rows picked: an entry counts once however many of its translations are selected. */
     val selectedEntries: Int get() {
@@ -110,7 +114,13 @@ public data class ShelfState(
     val noEntries: Boolean get() = volumes.isEmpty() || volumes.all { it.complete == true && it.chapters.isEmpty() && !it.more }
 }
 
-private class ShelfPage(val walk: SectionWalk, val generation: Int, val error: String?)
+private class ShelfPage(
+    val walk: SectionWalk,
+    val generation: Int,
+    val error: String?,
+    val errorCause: Throwable? = null,
+    val continuationFailed: Boolean = false,
+)
 
 private data class Raw(
     val custom: List<CustomVolume> = emptyList(),
@@ -123,6 +133,7 @@ private data class Raw(
     val walked: List<Item>? = null,
     val walk: ShelfWalk = ShelfWalk.NOT_NEEDED,
     val walkError: String? = null,
+    val walkErrorCause: Throwable? = null,
     val chosen: String? = null,
     val selected: List<String> = emptyList(),
     val languages: List<String> = emptyList(),
@@ -183,18 +194,44 @@ public class SeriesShelf internal constructor(
     /** Loads the next page of source volume [id]; a failure keeps what was loaded and sets its error. */
     public fun more(id: String) {
         val page = raw.value.pages[id] ?: return
-        if (page.walk.cursor == null || !paging.add(id)) return
+        if (page.walk.cursor == null || page.error != null) return
+        fetchMore(id, page)
+    }
+
+    /** Retries source volume [id]'s failed page, keeping the rest and clearing the stale error. */
+    public fun retry(id: String) {
+        val page = raw.value.pages[id] ?: return
+        if (page.error == null) return
+        val cleared = ShelfPage(page.walk, page.generation, null)
+        raw.update { r -> r.copy(pages = r.pages + (id to cleared)) }
+        if (page.continuationFailed) {
+            fetchMore(id, cleared)
+        } else {
+            series.sections.firstOrNull { it.id == id }?.let { fetch(it, retry = true) }
+        }
+    }
+
+    /** Retries the full walk when volumes need it and it failed, independently of any volume page. */
+    public fun retryWalk() {
+        if (raw.value.walk == ShelfWalk.FAILED && needsWalk(raw.value)) startWalk()
+    }
+
+    // why: a pending page belongs to this page and reload generation; a refresh or replacement must win
+    private fun fetchMore(id: String, page: ShelfPage) {
+        if (!paging.add(id)) return
+        val requestGeneration = generation
         scope.launch {
-            val next = try {
-                runCatchingExceptions {
+            try {
+                val next = runCatchingExceptions {
                     ShelfPage(page.walk.more(), page.generation, null)
                 }.getOrElse { e ->
-                    ShelfPage(SectionWalk(entries, source, page.walk.ref, page.walk.items), page.generation, e.errorText())
+                    ShelfPage(page.walk, page.generation, e.errorText(), e, continuationFailed = true)
                 }
+                val current = raw.value.pages[id]
+                if (current === page && generation == requestGeneration) setPage(id, next)
             } finally {
                 paging -= id
             }
-            setPage(id, next)
         }
     }
 
@@ -255,13 +292,13 @@ public class SeriesShelf internal constructor(
     private fun startWalk(): Job {
         walkJob?.cancel()
         // why: a reload keeps the volumes it already has while the chapters are walked again
-        raw.update { if (it.walked != null) it.copy(walkError = null) else it.copy(walk = ShelfWalk.WALKING, walkError = null) }
+        raw.update { if (it.walked != null) it.copy(walkError = null, walkErrorCause = null) else it.copy(walk = ShelfWalk.WALKING, walkError = null, walkErrorCause = null) }
         val job = scope.launch {
             runCatchingExceptions {
                 val all = entries.allChapters(source, series)
-                raw.update { it.copy(walk = ShelfWalk.DONE, walked = all, walkError = null) }
+                raw.update { it.copy(walk = ShelfWalk.DONE, walked = all, walkError = null, walkErrorCause = null) }
             }.onFailure { e ->
-                raw.update { it.copy(walk = ShelfWalk.FAILED, walked = null, walkError = e.errorText()) }
+                raw.update { it.copy(walk = ShelfWalk.FAILED, walked = null, walkError = e.errorText(), walkErrorCause = e) }
             }
         }
         walkJob = job
@@ -271,15 +308,15 @@ public class SeriesShelf internal constructor(
     private fun stopWalk() {
         walkJob?.cancel()
         walkJob = null
-        raw.update { it.copy(walk = ShelfWalk.NOT_NEEDED, walked = null, walkError = null) }
+        raw.update { it.copy(walk = ShelfWalk.NOT_NEEDED, walked = null, walkError = null, walkErrorCause = null) }
     }
 
     // why: the cached first page shows at once and the fetch replaces it; one fetch per section and reload, however many ask
-    private fun fetch(section: Section): Job {
+    private fun fetch(section: Section, retry: Boolean = false): Job {
         val gen = generation
-        if (raw.value.pages[section.id]?.generation == gen) return Job().also { it.complete() }
+        if (!retry && raw.value.pages[section.id]?.generation == gen) return Job().also { it.complete() }
         val running = fetching[section.id]
-        if (running != null && running.first == gen) return running.second
+        if (!retry && running != null && running.first == gen) return running.second
         running?.second?.cancel()
         val job = scope.launch {
             val empty = SectionWalk(entries, source, refOf(section), series = series)
@@ -293,7 +330,7 @@ public class SeriesShelf internal constructor(
                 runCatchingExceptions {
                     ShelfPage(empty.load(), gen, null)
                 }.getOrElse { e ->
-                    ShelfPage(raw.value.pages[section.id]?.walk ?: empty, gen, e.errorText())
+                    ShelfPage(raw.value.pages[section.id]?.walk ?: empty, gen, e.errorText(), e)
                 },
             )
         }
@@ -321,7 +358,7 @@ public class SeriesShelf internal constructor(
         val firstEntries = { items: List<Item> -> items.byEntry(r.languages).firstNotNullOfOrNull { e -> e.translations.firstOrNull { it.openable } } }
         val first = sections.firstOrNull()?.let { r.pages[it.id]?.walk?.items }.orEmpty().let(firstEntries) ?: walked.orEmpty().let(firstEntries)
         return ShelfState(
-            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, r.blockSize,
+            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, r.blockSize, r.walkErrorCause.takeIf { walk == ShelfWalk.FAILED },
         )
     }
 
@@ -348,9 +385,9 @@ public class SeriesShelf internal constructor(
             entries.count { r.progress[it.shown.id]?.finished == true } to entries.any { r.progress[it.shown.id]?.finished == false }
         }
         return ShelfVolume(
-            v, title, custom, chapters, complete, page?.walk?.cursor != null, page?.error, count,
+            v, title, custom, chapters, complete, page?.error == null && page?.walk?.cursor != null, page?.error, count,
             numbers.takeIf { it.isNotEmpty() && v.kind != VolumeKind.BLOCK && complete == true }?.let { chapterRanges(it) },
-            finished, started, if (isSource) section?.thumbnail else chapters.firstOrNull()?.thumbnail, entries,
+            finished, started, if (isSource) section?.thumbnail else chapters.firstOrNull()?.thumbnail, entries, page?.errorCause,
         )
     }
 }

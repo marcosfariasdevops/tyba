@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheWindow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
@@ -24,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
@@ -51,7 +53,7 @@ public class SourceCalls internal constructor(
      */
     @PublishedApi
     internal suspend fun prepare(rt: ExtensionRuntime, source: String, sourceId: String?) {
-        val appTag = java.util.Locale.getDefault().toLanguageTag()
+        val appTag = deviceLanguageTag()
         val kept = keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), appTag)
         val key = normalizedSourceKey(source, sourceId)
         rt.onItems = { items -> pickItems(key, kept, items) }
@@ -105,7 +107,7 @@ public class SourceCalls internal constructor(
 
     /**
      * Opens [source] once and runs [each] for every item in order; one item's failure does not stop the rest.
-     * Not installed: every item is [CallOutcome.NotInstalled]. Opening throws: every item is [CallOutcome.Failed] with that text.
+     * Not installed: every item is [CallOutcome.NotInstalled]. Opening throws: every item is [CallOutcome.Failed] with that text and cause.
      * [onOutcome] runs after each item. CancellationException always propagates, and so does a fatal Error ([isFatal]), after its item's outcome; the runtime is closed at the end.
      */
     public suspend fun <K> forEachOfSource(
@@ -118,7 +120,7 @@ public class SourceCalls internal constructor(
         val rt = runCatchingContained { extensions.openRuntime(source) }.getOrElse { e ->
             // why: the failure is reported, never fatal here; a cancellation is not caught
             CrashReports.error("extension", e)
-            val failed = CallOutcome.Failed(e.errorText())
+            val failed = CallOutcome.Failed(e.errorText(), e)
             for (k in items) onOutcome(k, failed)
             if (e.isFatal()) throw e
             return
@@ -138,7 +140,7 @@ public class SourceCalls internal constructor(
                     // why: the item's failure is reported and the rest go on, unless the VM itself failed (isFatal): then the batch ends after this outcome
                     CrashReports.error("extension", e)
                     if (e.isFatal()) fatal = e
-                    CallOutcome.Failed(e.errorText())
+                    CallOutcome.Failed(e.errorText(), e)
                 }
                 onOutcome(k, outcome)
                 fatal?.let { throw it }
@@ -227,6 +229,12 @@ public class SourceCalls internal constructor(
 
     /** What this device knows about refreshing [source] ([SourceStats]), live. */
     public fun sourceStats(source: String): Flow<SourceStats> = prefs.pref(sourceStatsPref(source))
+
+    /** [headers] plus the missing allowlisted WebView session headers for [source]'s requests to [urls]; explicit values win. */
+    internal suspend fun webViewHeaders(source: String?, headers: Map<String, String>, urls: Collection<String>): Map<String, String> = extensions.mergeWebViewSessionHeaders(source, headers, urls)
+
+    /** [streams] with the missing allowlisted WebView session player headers for [source]'s stream and subtitle URLs. */
+    internal suspend fun streamsWithWebViewHeaders(source: String?, streams: Streams): Streams = extensions.streamsWithWebViewSessionHeaders(source, streams)
 
     private fun normalizedSourceKey(source: String, sourceId: String?): String {
         val (extensionId, keySourceId) = parseSourceKey(source)

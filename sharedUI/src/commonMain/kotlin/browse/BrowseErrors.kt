@@ -32,12 +32,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.looksLikeSetupError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorDetailsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
@@ -104,7 +109,10 @@ internal class BrowseIssue(
     val icon: ByteArray?,
     val rawError: String,
     val needsSetup: Boolean,
-)
+    val errorCause: Throwable? = null,
+) {
+    val recoveryCause: Throwable? get() = errorCause?.takeIf { diagnoseSourceError(it) != SourceErrorKind.OTHER }
+}
 
 /**
  * Renders unconfigured sources ("Needs setup") and load failures ("Could not load") as compact Material 3 cards.
@@ -116,16 +124,18 @@ internal fun BrowseSourceNotices(
     onOpenSettings: (String) -> Unit,
     onRetry: ((String) -> Unit)? = null,
     expandedByDefault: Boolean = false,
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
 ) {
     if (issues.isEmpty()) return
-    val (setup, errors) = issues.partition { it.needsSetup }
+    val (setup, errors) = issues.partition { it.needsSetup && it.recoveryCause == null }
     var detailsFor by remember { mutableStateOf<BrowseIssue?>(null) }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         if (setup.isNotEmpty()) SetupNoticesCard(setup, onOpenSettings, expandedByDefault)
-        if (errors.isNotEmpty()) ErrorNoticesCard(errors, onRetry, { detailsFor = it }, expandedByDefault)
+        if (errors.isNotEmpty()) ErrorNoticesCard(errors, onRetry, { detailsFor = it }, expandedByDefault, extensions, device)
     }
     detailsFor?.let { issue ->
         ErrorDetailsDialog(issue.rawError, "browse-error") { detailsFor = null }
@@ -227,6 +237,8 @@ private fun ErrorNoticesCard(
     onRetry: ((String) -> Unit)?,
     onDetails: (BrowseIssue) -> Unit,
     expandedByDefault: Boolean,
+    extensions: ExtensionRepository?,
+    device: DeviceState?,
 ) {
     Surface(
         Modifier.fillMaxWidth().testTag("browse-error-card"),
@@ -235,6 +247,7 @@ private fun ErrorNoticesCard(
     ) {
         if (errors.size == 1) {
             val issue = errors.single()
+            val cause = issue.recoveryCause
             Column(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.xs)) {
                 Row(
                     Modifier.fillMaxWidth().padding(end = Spacing.sm),
@@ -250,22 +263,28 @@ private fun ErrorNoticesCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            cleanErrorMessage(issue.rawError, issue.name),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (cause == null || extensions == null || device == null) {
+                            Text(
+                                cleanErrorMessage(issue.rawError, issue.name),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton({ onDetails(issue) }, Modifier.testTag("browse-error-details-${issue.sourceKey}")) {
-                        Text(stringResource(CoreRes.string.error_details), color = MaterialTheme.colorScheme.onErrorContainer)
-                    }
-                    if (onRetry != null) {
-                        TextButton({ onRetry(issue.sourceKey) }, Modifier.testTag("browse-error-retry-${issue.sourceKey}")) {
-                            Text(stringResource(CoreRes.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
+                if (cause != null && extensions != null && device != null) {
+                    SourceRecovery(cause, { onRetry?.invoke(issue.sourceKey) }, extensions, device)
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton({ onDetails(issue) }, Modifier.testTag("browse-error-details-${issue.sourceKey}")) {
+                            Text(stringResource(CoreRes.string.error_details), color = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                        if (onRetry != null) {
+                            TextButton({ onRetry(issue.sourceKey) }, Modifier.testTag("browse-error-retry-${issue.sourceKey}")) {
+                                Text(stringResource(CoreRes.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
+                            }
                         }
                     }
                 }
@@ -309,6 +328,7 @@ private fun ErrorNoticesCard(
                 if (expanded) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.2f))
                     errors.forEach { issue ->
+                        val cause = issue.recoveryCause
                         Column(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.sm, top = Spacing.xs)) {
                             Row(
                                 Modifier.fillMaxWidth().padding(end = Spacing.sm),
@@ -324,22 +344,28 @@ private fun ErrorNoticesCard(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    Text(
-                                        cleanErrorMessage(issue.rawError, issue.name),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    if (cause == null || extensions == null || device == null) {
+                                        Text(
+                                            cleanErrorMessage(issue.rawError, issue.name),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.85f),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                TextButton({ onDetails(issue) }, Modifier.testTag("browse-error-details-${issue.sourceKey}")) {
-                                    Text(stringResource(CoreRes.string.error_details), color = MaterialTheme.colorScheme.onErrorContainer)
-                                }
-                                if (onRetry != null) {
-                                    TextButton({ onRetry(issue.sourceKey) }, Modifier.testTag("browse-error-retry-${issue.sourceKey}")) {
-                                        Text(stringResource(CoreRes.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
+                            if (cause != null && extensions != null && device != null) {
+                                SourceRecovery(cause, { onRetry?.invoke(issue.sourceKey) }, extensions, device)
+                            } else {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    TextButton({ onDetails(issue) }, Modifier.testTag("browse-error-details-${issue.sourceKey}")) {
+                                        Text(stringResource(CoreRes.string.error_details), color = MaterialTheme.colorScheme.onErrorContainer)
+                                    }
+                                    if (onRetry != null) {
+                                        TextButton({ onRetry(issue.sourceKey) }, Modifier.testTag("browse-error-retry-${issue.sourceKey}")) {
+                                            Text(stringResource(CoreRes.string.error_try_again), color = MaterialTheme.colorScheme.onErrorContainer)
+                                        }
                                     }
                                 }
                             }
@@ -360,7 +386,22 @@ internal fun BrowseInlineError(
     onOpenSettings: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
     tag: String = "browse-inline-error",
+    errorCause: Throwable? = null,
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
 ) {
+    val cause = errorCause?.takeIf { diagnoseSourceError(it) != SourceErrorKind.OTHER }
+    if (cause != null && extensions != null && device != null) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm).testTag(tag)) {
+            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Column(Modifier.fillMaxWidth().padding(Spacing.sm)) {
+                    sourceName?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                    SourceRecovery(cause, { onRetry?.invoke() }, extensions, device)
+                }
+            }
+        }
+        return
+    }
     val message = cleanErrorMessage(rawError, sourceName)
     var details by remember(rawError) { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth().padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm)) {

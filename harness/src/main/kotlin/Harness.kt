@@ -234,6 +234,7 @@ private fun WebViewExchange.mapText(f: (String) -> String) = WebViewExchange(
         script = request.script?.let(f),
         intercept = request.intercept.map(f),
         timeoutMillis = request.timeoutMillis,
+        captureResponseBody = request.captureResponseBody,
     ),
     outcome = WebViewLoadOutcome(
         result = WebViewResult(
@@ -241,7 +242,14 @@ private fun WebViewExchange.mapText(f: (String) -> String) = WebViewExchange(
             html = f(outcome.result.html),
             scriptResult = outcome.result.scriptResult?.let(f),
             intercepted = outcome.result.intercepted.map {
-                InterceptedRequest(f(it.url), it.method, it.headers.mapValues { h -> f(h.value) })
+                InterceptedRequest(
+                    f(it.url),
+                    it.method,
+                    it.headers.mapValues { h -> f(h.value) },
+                    it.responseStatus,
+                    it.responseBody?.let(f),
+                    it.responseBodyTruncated,
+                )
             },
             userAgent = outcome.result.userAgent?.let(f),
         ),

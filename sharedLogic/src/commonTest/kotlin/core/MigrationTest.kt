@@ -36,27 +36,31 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.builtinPlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.remotePlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.SeenDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.testPath
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.File
+import okio.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
-    val schema = Json.parseToJsonElement(File("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase/$version.json").readText())
+private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): Path {
+    val schema = Json.parseToJsonElement(testPath("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase/$version.json").readText())
         .jsonObject.getValue("database").jsonObject
-    val file = File.createTempFile("tyba-v$version", ".db").also { it.delete() }
-    BundledSQLiteDriver().open(file.path).apply {
+    val file = tempFile("tyba-v$version", ".db", exists = false)
+    BundledSQLiteDriver().open(file.toString()).apply {
         for (e in schema.getValue("entities").jsonArray) {
             val o = e.jsonObject
             val table = o.getValue("tableName").jsonPrimitive.content
@@ -76,7 +80,7 @@ class MigrationTest {
         val file = fileAt(47) {
             execSQL("INSERT INTO book_highlights (id, source, itemId, startOffset, endOffset, quote, color) VALUES ('id', 'books', 'a', 1, 5, 'text', 'GREEN')")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
             val row = BookHighlight("id", "books", "a", 1, 5, "text", BookHighlightColor.GREEN)
             assertEquals(listOf(row), db.bookHighlights().list())
@@ -84,7 +88,7 @@ class MigrationTest {
             assertEquals(listOf(row.copy(note = "A note")), db.bookHighlights().list())
         } finally {
             db.close()
-            file.delete()
+            file.deleteQuietly()
         }
     }
 
@@ -92,7 +96,7 @@ class MigrationTest {
         val file = fileAt(46) {
             execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('books', 'a', 'BOOK', 'A', 'u', 5, 2, 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
             assertEquals(5L, db.history().list().single().positionMillis)
             val row = BookHighlight("id", "books", "a", 1, 5, "text", BookHighlightColor.GREEN)
@@ -100,7 +104,7 @@ class MigrationTest {
             assertEquals(listOf(row), db.bookHighlights().list())
         } finally {
             db.close()
-            file.delete()
+            file.deleteQuietly()
         }
     }
 
@@ -109,12 +113,12 @@ class MigrationTest {
         val file = fileAt(1) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'https://a/feed', 'A', 1)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf("A"), db.subscriptions().list().map { it.name })
         db.history().upsert(HistoryEntry("rss", "i", ContentType.PODCAST, "t", "u", lastWatchedAtMillis = 2))
         assertEquals(1, db.history().list().size)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v2To3KeepsData() = runBlocking<Unit> {
@@ -122,13 +126,13 @@ class MigrationTest {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'https://a/feed', 'A', 1)")
             execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'i', 'PODCAST', 't', 'u', 5, 2, 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf<Long?>(null), db.subscriptions().list().map { it.alwaysArchiveSinceMillis })
         assertEquals(1, db.history().list().size)
         db.downloads().upsert(DownloadEntry("rss", "i", ContentType.PODCAST, "t", "u", kind = DownloadKind.ARCHIVE, createdAtMillis = 3))
         assertEquals(DownloadStatus.QUEUED, db.downloads().get("rss", "i")?.status)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v4To5KeepsData() = runBlocking<Unit> {
@@ -136,13 +140,13 @@ class MigrationTest {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'https://a/feed', 'A', 1)")
             execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'https://a/feed', 'A', 'PODCAST', 't', 'u', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf(false), db.feed().observe().first().map { it.membersOnly })
         val entry = ChannelCacheEntry("rss", "https://a/feed", "creator", "{}", 7)
         db.channelCache().put(entry)
         assertEquals(entry, db.channelCache().get("rss", "https://a/feed", "creator"))
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v5To6KeepsData() = runBlocking<Unit> {
@@ -150,36 +154,36 @@ class MigrationTest {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('youtube', 'UCa', 'A', 1)")
             execSQL("INSERT INTO user_groups (name, position, types, sources, allChannels) VALUES ('G', 0, '', '', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf(null), db.subscriptions().list().map { it.category })
         assertEquals(listOf(null), db.groups().list().map { it.autoCategory })
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v6To7AddsItemCategories() = runBlocking<Unit> {
         val file = fileAt(6) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, category) VALUES ('youtube', 'UCa', 'A', 1, 'Music')")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf("Music"), db.subscriptions().list().map { it.category })
         db.itemCategories().put(ItemCategory("youtube", "v", "Gaming"))
         assertEquals("Gaming", db.itemCategories().get("youtube", "v"))
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v8To9KeepsHistoryAndAddsPartProgress() = runBlocking<Unit> {
         val file = fileAt(8) {
             execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'i', 'VIDEO', 't', 'u', 5, 2, 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         val row = db.history().get("rss", "i")!!
         assertEquals(listOf(null, null, null, null), listOf(row.partId, row.partIndex, row.partCount, row.partsKind))
         db.partProgress().upsert(PartProgress("rss", "i", "p1", 7, 9, false, 3))
         assertEquals(7L, db.partProgress().get("rss", "i", "p1")?.positionMillis)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v9To10KeepsPlaylists() = runBlocking<Unit> {
@@ -187,7 +191,7 @@ class MigrationTest {
             execSQL("INSERT INTO playlists (id, name, createdAtMillis, remoteSource, remoteId, syncedAtMillis) VALUES (1, 'P', 1, 'yt', 'PL1', 2)")
             execSQL("INSERT INTO playlist_items (playlistId, source, itemId, type, title, url, position, addedAtMillis) VALUES (1, 'yt', 'v', 'VIDEO', 't', 'u', 0, 3)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         // why: database 20 moves ids (ADR 0007); a synced playlist's id comes from its source and remote id
         val p = db.playlists().get(remotePlaylistId("yt", "PL1"))!!
         assertEquals(listOf(null, null, null), listOf(p.remoteCreatorId, p.remoteCreatorName, p.remoteCreatorAvatar))
@@ -195,45 +199,45 @@ class MigrationTest {
         db.playlists().setRemoteCreator(p.id, "UC1", "Chan", "https://a")
         assertEquals("https://a", db.playlists().get(p.id)!!.remoteCreatorAvatar)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v10To11KeepsQueueWithNoPointer() = runBlocking<Unit> {
         val file = fileAt(10) {
             execSQL("INSERT INTO queue (id, position, source, itemId, type, title, url) VALUES (1, 0, 'rss', 'a', 'VIDEO', 't', 'u')")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         val rows = db.queue().list()
         assertEquals(listOf("a"), rows.map { it.itemId })
         assertEquals(false, rows.single().current)
         db.queue().setCurrent(rows.single().id)
         assertEquals(true, db.queue().list().single().current)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v12To13KeepsPlaylistsAsPlainOnes() = runBlocking<Unit> {
         val file = fileAt(12) {
             execSQL("INSERT INTO playlists (id, name, createdAtMillis) VALUES (1, 'Mix', 1)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         val p = db.playlists().list().single()
         assertEquals(false, p.smart)
         val folder = db.playlists().insertFolder(PlaylistFolder(name = "F"))
         db.playlists().insertFolderMembers(listOf(PlaylistFolderMember(folder, p.id)))
         assertEquals(1, db.playlists().listFolderMembers().size)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v20To21KeepsGroupsAsChosenLists() = runBlocking<Unit> {
         val file = fileAt(20) {
             execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels) VALUES (5, 'G', 0, '', '', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals("", db.groups().get(5)!!.ruleText)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v21To22TurnsNameTermsIntoANameRule() = runBlocking<Unit> {
@@ -244,7 +248,7 @@ class MigrationTest {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'd', 'Other', 1)")
             execSQL("INSERT INTO group_members (groupId, source, creatorId) VALUES (6, 'yt', 'd')")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         val lofi = db.groups().get(5)!!
         assertEquals(GroupRule(setOf(RuleField.NAME), "lofi,chill"), lofi.rule)
         assertEquals(null, db.groups().get(6)!!.rule)
@@ -253,7 +257,7 @@ class MigrationTest {
         assertEquals("", db.subscriptions().get("yt", "c")!!.tags)
         assertEquals(emptyList(), db.groups().listBans())
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     // why: Room chains the auto-migrations, so a file from before #90 (22) and one from after it (23) both reach 24
@@ -263,12 +267,12 @@ class MigrationTest {
                 execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'i', 'VIDEO', 't', 'u', 5, 2, 0)")
                 execSQL("INSERT INTO watch_sessions (source, itemId, type, title, startedAtMillis, endedAtMillis, watchedMillis) VALUES ('rss', 'i', 'VIDEO', 't', 1, 2, 20000)")
             }
-            val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+            val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
             assertEquals(null to null, db.history().get("rss", "i")!!.let { it.deviceId to it.deviceName }, "from $version")
             assertEquals(null to null, db.watchSessions().list().single().let { it.deviceId to it.deviceName }, "from $version")
             assertEquals(listOf(SeenDevice(null, null, 2)), db.history().observeDevices().first(), "from $version")
             db.close()
-            file.delete()
+            file.deleteQuietly()
         }
     }
 
@@ -277,14 +281,14 @@ class MigrationTest {
             execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels, ruleFields, ruleText) VALUES (5, 'Chill', 0, '', '', 0, 'NAME', 'lofi')")
             execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels) VALUES (6, 'Study', 1, '', '', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         assertEquals(listOf(5L, 6L), db.groups().list().map { it.id })
         assertEquals(emptyList(), db.groups().listExclusions())
         db.groups().addExclusions(listOf(GroupExclusion(5, 6)))
         db.groups().delete(6)
         assertEquals(emptyList(), db.groups().listExclusions())
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v27To28GivesListRowsTheEpisodeOfTheirItem() = runBlocking<Unit> {
@@ -300,7 +304,7 @@ class MigrationTest {
             execSQL("INSERT INTO playlist_items (playlistId, source, itemId, type, title, url, position, addedAtMillis) VALUES (1, 'pt', 'e24', 'VIDEO', 't', 'u', 0, 1)")
             execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e24', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 0, 0, 0, 0, 1)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         val queue = db.queue().list().associateBy { it.itemId }
         assertEquals(5.0, queue.getValue("e25").entry?.number)
         assertEquals(null, queue.getValue("plain").entry)
@@ -308,7 +312,7 @@ class MigrationTest {
         assertEquals("sr", db.playlists().entries(1).single().entry?.seriesId)
         assertEquals("sr", db.downloads().get("pt", "e24")?.entry?.seriesId)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     // why: the manual part of 29 to 30 reaches the database through the shared builder step, so this opens the file as the app does
@@ -323,11 +327,11 @@ class MigrationTest {
             execSQL("INSERT INTO linked_members (linkId, source, creatorId, position) VALUES (7, 'peertube', 'alice@pt', 1)")
             execSQL("INSERT INTO linked_members (linkId, source, creatorId, position) VALUES (8, 'rss', 'http://b', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         assertEquals(3, db.subscriptions().list().size)
         db.close()
         fun query(sql: String): List<List<String?>> {
-            val c = BundledSQLiteDriver().open(file.path)
+            val c = BundledSQLiteDriver().open(file.toString())
             try {
                 val st = c.prepare(sql)
                 try {
@@ -355,7 +359,7 @@ class MigrationTest {
         )
         assertEquals(emptyList(), query("SELECT name FROM sqlite_master WHERE name IN ('linked_creators', 'linked_members')"))
         assertEquals(listOf(listOf("3")), query("SELECT COUNT(*) FROM subscriptions"))
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v19To20GivesIdsUniqueAcrossDevices() = runBlocking<Unit> {
@@ -370,7 +374,7 @@ class MigrationTest {
             execSQL("INSERT INTO user_groups (id, name, position, types, sources, allChannels, autoCategory) VALUES (1, 'Music', 0, '', '', 0, 'Music')")
             execSQL("INSERT INTO group_members (groupId, source, creatorId) VALUES (1, 'yt', 'c')")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
         val byName = db.playlists().list().associateBy { it.name }
         assertEquals(builtinPlaylistId(BuiltinPlaylist.WATCH_LATER), byName.getValue("Watch later").id)
         assertEquals(remotePlaylistId("yt", "PL1"), byName.getValue("Remote").id)
@@ -382,12 +386,12 @@ class MigrationTest {
         assertEquals(categoryGroupId("Music"), group.id)
         assertEquals(1, db.groups().membersOf(group.id).size)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v34To35AddsTheImportTables() = runBlocking<Unit> {
         val file = fileAt(34) {}
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         val p = PendingProgress("pt", "sr", "/c/1", 1.0, "t", true, 0, 5)
         val r = TrackerRecord("pt", "sr", "mal", "9", null, "t", "u", 1, 8.0, 3.0, 10, null, null, 6)
         db.pendingProgress().insertAll(listOf(p))
@@ -395,31 +399,31 @@ class MigrationTest {
         assertEquals(listOf(p), db.pendingProgress().list())
         assertEquals(listOf(r), db.trackerRecords().list())
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v36To37KeepsSizes() = runBlocking<Unit> {
         val file = fileAt(36) {
             execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss','i','PODCAST','t','u',0,2,0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         assertEquals(emptyList(), db.history().list().single().thumbnails)
         val sizes = listOf(SizedImage("a", 320), SizedImage("b", 1280))
         db.history().upsert(db.history().list().single().copy(thumbnails = sizes))
         assertEquals(sizes, db.history().list().single().thumbnails)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v37To38AddsTheRefreshLease() = runBlocking<Unit> {
         val file = fileAt(37) {}
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         assertEquals(null, db.refreshLease().get())
         val lease = RefreshLease(0, "d", 1, 2, 3)
         db.refreshLease().put(lease)
         assertEquals(lease, db.refreshLease().get())
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v38To39KeepsSyncState() = runBlocking<Unit> {
@@ -430,7 +434,7 @@ class MigrationTest {
                 execSQL("INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('subscriptions', '[\"yt\",\"c$i\"]', 1, 'dev', 0, $i, '{}')")
             }
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         val state = checkNotNull(db.sync().state())
         assertEquals("dev", state.device)
         // why: a log entry that only lacks keys is renumbered at open, never re-stamped, so the clock stays
@@ -442,7 +446,7 @@ class MigrationTest {
         db.subscriptions().upsert(Subscription("yt", "next", "Next"))
         assertEquals(before + 1, store.lastSeq())
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v39To40KeepsTheFeed() = runBlocking<Unit> {
@@ -454,40 +458,40 @@ class MigrationTest {
                 execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis, publishedAtMillis) VALUES ('s${i % 2}', '${p.first}', 'c', 'C', 'VIDEO', 't', 'u', ${10 - i}, $published)")
             }
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         val rows = db.feed().observe().first()
         assertEquals(listOf("b", "c", "d", "a", "e", "f"), rows.map { it.itemId })
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v40To41AddsSyncRemovals() = runBlocking<Unit> {
         val file = fileAt(40) {
             execSQL("INSERT INTO sync_devices (id, name, certificate, addedAtMillis) VALUES ('d', 'Phone', 'c', 1)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         assertEquals(listOf("d"), db.sync().devices().map { it.id })
         assertEquals(emptyList(), db.sync().removals())
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v41To42AddsSeriesGrouping() = runBlocking<Unit> {
         val file = fileAt(41) {
             execSQL("INSERT INTO custom_volumes (source, seriesId, id, title, position, itemIds, updatedAtMillis) VALUES ('rss', 's', 'v', 'Vol', 0, '[]', 1)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         assertEquals(listOf("v"), db.customVolumes().listAll().map { it.id })
         assertEquals(emptyList(), db.seriesGrouping().listAll())
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v31To32GivesDownloadsNoPagesYet() = runBlocking<Unit> {
         val file = fileAt(31) {
             execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e1', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 5, 5, 0, 0, 1)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         val row = db.downloads().get("pt", "e1")!!
         assertEquals(DownloadStatus.DONE, row.status)
         assertEquals(5, row.sizeBytes)
@@ -496,7 +500,7 @@ class MigrationTest {
         db.downloads().upsert(row.copy(itemId = "ch", type = ContentType.COMIC, pagesDone = 2, pageCount = 9))
         assertEquals(2 to 9, db.downloads().get("pt", "ch")!!.let { it.pagesDone to it.pageCount })
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v42To43AddsCreatorsWithAnEmptyDefault() = runBlocking<Unit> {
@@ -504,43 +508,43 @@ class MigrationTest {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
             execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'VIDEO', 't', 'u', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         val item = db.feed().observe().first().single()
         assertEquals("i", item.itemId)
         assertEquals(emptyList(), item.creators)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v45To46AddsStoredThumbnails() = runBlocking<Unit> {
         val file = fileAt(45) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         db.storedThumbnails().upsertAll(listOf(StoredThumbnail("rss", "i", "a", byteArrayOf(1, 2), 3)))
         assertEquals(listOf("a"), db.storedThumbnails().observe("rss", "i").first().map { it.variantId })
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v44To45AddsPinnedThumbnails() = runBlocking<Unit> {
         val file = fileAt(44) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         db.pinnedThumbnails().upsert(PinnedThumbnail("rss", "i", "a", byteArrayOf(1, 2), 3))
         assertEquals("a", db.pinnedThumbnails().observe("rss", "i").first()?.variantId)
         db.pinnedThumbnails().delete("rss", "i")
         assertEquals(null, db.pinnedThumbnails().observe("rss", "i").first())
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v52To53AddsFamilyAndKeepsTheGap() = runBlocking<Unit> {
         val file = fileAt(52) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, uploadGapMillis) VALUES ('rss', 'c', 'C', 1, 86400000)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
             val sub = db.subscriptions().list().single()
             assertEquals("C", sub.name)
@@ -550,7 +554,7 @@ class MigrationTest {
             assertEquals("MUSIC", db.subscriptions().get("rss", "c")?.family)
         } finally {
             db.close()
-            file.delete()
+            file.deleteQuietly()
         }
     }
 
@@ -558,13 +562,13 @@ class MigrationTest {
         val file = fileAt(51) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         assertEquals(listOf("C"), db.subscriptions().list().map { it.name })
         val row = TextVariant("a.ext", "v", "pt-BR", "Original", "Descrição", 5)
         db.textVariants().upsert(row)
         assertEquals(row, db.textVariants().get("a.ext", TextVariantKind.ITEM, "v", "pt-BR"))
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v53To54KeepsTextVariantsAsItems() = runBlocking<Unit> {
@@ -574,7 +578,7 @@ class MigrationTest {
                     "VALUES ('a.ext', 'v', 'pt-BR', 'Original', 'Descrição', 5)",
             )
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
             val row = TextVariant("a.ext", "v", "pt-BR", "Original", "Descrição", 5, TextVariantKind.ITEM)
             assertEquals(row, db.textVariants().get("a.ext", TextVariantKind.ITEM, "v", "pt-BR"))
@@ -591,7 +595,7 @@ class MigrationTest {
             assertNull(db.textVariants().get("a.ext", TextVariantKind.ITEM, "s", "pt-BR"))
         } finally {
             db.close()
-            file.delete()
+            file.deleteQuietly()
         }
     }
 
@@ -600,11 +604,11 @@ class MigrationTest {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
             execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'VIDEO', 't', 'u', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         val item = db.feed().observe().first().single()
         assertEquals(emptyList(), item.thumbnailVariants)
         db.close()
-        file.delete()
+        file.deleteQuietly()
     }
 
     @Test fun v50To51IndexesFeedItemsBySourceCreatorTypeAndTimesAndKeepsTheRows() = runBlocking<Unit> {
@@ -613,7 +617,7 @@ class MigrationTest {
             execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'VIDEO', 't', 'u', 0)")
             execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'j', 'c', 'C', 'MUSIC', 't', 'u', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
             assertEquals(listOf("i", "j"), db.feed().observe().first().map { it.itemId }.sorted())
             val columns = db.useReaderConnection { c ->
@@ -630,7 +634,7 @@ class MigrationTest {
             assertEquals(emptyList(), old)
         } finally {
             db.close()
-            file.delete()
+            file.deleteQuietly()
         }
     }
 
@@ -639,7 +643,7 @@ class MigrationTest {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
             execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'MUSIC', 't', 'u', 0)")
         }
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
             val item = db.feed().observe().first().single()
             assertNull(item.releaseKind)
@@ -647,7 +651,7 @@ class MigrationTest {
             assertEquals(ReleaseKind.ALBUM, db.feed().observe().first().single().releaseKind)
         } finally {
             db.close()
-            file.delete()
+            file.deleteQuietly()
         }
     }
 }

@@ -1,9 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crash
 
-import okio.Path.Companion.toOkioPath
-import java.io.File
-import java.util.zip.ZipInputStream
-import kotlin.io.path.createTempDirectory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.exists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.length
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.testZipEntryNames
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,10 +17,10 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class CrashStoreTest {
-    private val dir = createTempDirectory("crashes").toFile()
+    private val dir = tempDirectory("crashes")
     private var now = Instant.parse("2026-11-21T10:00:00Z")
     private val env = CrashEnvironment("0.7.2", "Linux 6.1", "Test device")
-    private val store = CrashStore(File(dir, "crashes").toOkioPath(), { env }, { now })
+    private val store = CrashStore(dir / "crashes", { env }, { now })
 
     @Test fun aReportHasVersionOsDeviceThreadHeapAndTheStackTrace() {
         val name = checkNotNull(store.record("refresh-1", IllegalStateException("boom"), heapCapMb = 2048))
@@ -68,42 +72,42 @@ class CrashStoreTest {
         val a = checkNotNull(store.record("a", RuntimeException("a")))
         now = now + 1.seconds
         store.record("b", RuntimeException("b"))
-        val extra = File(dir, "errors.log").apply { writeText("[sync] x") }
-        fun names(bytes: ByteArray) = ZipInputStream(bytes.inputStream()).use { z -> generateSequence { z.nextEntry }.map { it.name }.toList() }
-        assertEquals(setOf(a, "errors.log"), names(store.zip(setOf(a), listOf(extra.toOkioPath()))).toSet())
-        assertEquals(3, names(store.zip(null, listOf(extra.toOkioPath()))).size)
+        val extra = (dir / "errors.log").also { it.writeText("[sync] x") }
+        fun names(bytes: ByteArray) = testZipEntryNames(bytes)
+        assertEquals(setOf(a, "errors.log"), names(store.zip(setOf(a), listOf(extra))).toSet())
+        assertEquals(3, names(store.zip(null, listOf(extra))).size)
     }
 
     @Test fun savingToAnUnwritableDirectoryReturnsNullInsteadOfThrowing() {
-        val blocked = CrashStore(File(File(dir, "file").apply { writeText("x") }, "sub").toOkioPath(), { env })
+        val blocked = CrashStore(((dir / "file").also { it.writeText("x") }) / "sub", { env })
         assertNull(blocked.record("t", RuntimeException("x")))
     }
 
     @Test fun errorLogRollsOverToTwoFilesAndSilencesRepeats() {
-        val log = ErrorLog(File(dir, "logs").toOkioPath(), maxBytes = 200, clock = { now })
+        val log = ErrorLog(dir / "logs", maxBytes = 200, clock = { now })
         log.log("sync", "same")
         log.log("sync", "same")
-        assertEquals(1, log.current.toFile().readText().lines().count { it.contains("[sync] same") })
+        assertEquals(1, log.current.readText().lines().count { it.contains("[sync] same") })
         now = now + 61.seconds
         log.log("sync", "same")
-        assertEquals(2, log.current.toFile().readText().lines().count { it.contains("[sync] same") })
+        assertEquals(2, log.current.readText().lines().count { it.contains("[sync] same") })
         repeat(20) { i ->
             now = now + 61.seconds
             log.log("ext", "failure number $i " + "x".repeat(50))
         }
-        assertTrue(log.previous.toFile().isFile)
-        assertTrue(log.current.toFile().length() < 400, "${log.current.toFile().length()}")
+        assertTrue(log.previous.isFile())
+        assertTrue(log.current.length() < 400, "${log.current.length()}")
         assertEquals(2, log.files().size)
-        assertTrue("failure number 19" in log.current.toFile().readText())
+        assertTrue("failure number 19" in log.current.readText())
     }
 
     @Test fun theTunnelLogIsExportedAndDeletedWithTheErrorLog() {
-        val log = ErrorLog(File(dir, "logs").toOkioPath(), clock = { now })
-        assertEquals(File(dir, "logs/wireproxy.log"), log.tunnel.toFile())
-        File(dir, "logs").mkdirs()
-        log.tunnel.toFile().writeText("handshake\n")
+        val log = ErrorLog(dir / "logs", clock = { now })
+        assertEquals(dir / "logs/wireproxy.log", log.tunnel)
+        (dir / "logs").mkdirs()
+        log.tunnel.writeText("handshake\n")
         assertEquals(listOf(log.tunnel), log.files())
         log.deleteAll()
-        assertFalse(log.tunnel.toFile().exists())
+        assertFalse(log.tunnel.exists())
     }
 }

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION
@@ -21,6 +22,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -48,6 +50,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
 
 public const val SYNC_PORT: Int = 47110
@@ -141,11 +144,12 @@ internal class UnadmittedSlots(private val perHost: Int = MAX_UNADMITTED_PER_HOS
     class Slot(val host: String, val close: () -> Unit)
 
     private val held = ArrayList<Slot>()
+    private val lock = newLock()
 
     /** Takes a slot for a connection from [host], closing the holders it evicts. */
     fun hold(host: String, close: () -> Unit): Slot {
         val slot = Slot(host, close)
-        val evicted = synchronized(held) {
+        val evicted = lock.withLock {
             val out = ArrayList<Slot>()
             while (held.count { it.host == host } >= perHost) out += held.removeAt(held.indexOfFirst { it.host == host })
             while (held.size >= overall) out += held.removeAt(0)
@@ -157,7 +161,7 @@ internal class UnadmittedSlots(private val perHost: Int = MAX_UNADMITTED_PER_HOS
     }
 
     fun release(slot: Slot) {
-        synchronized(held) { held.remove(slot) }
+        lock.withLock { held.remove(slot) }
     }
 }
 
@@ -230,7 +234,7 @@ public class SyncService(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Runs after a batch of a peer's changes is applied, with the tables it touched; the library decides what that means for what it derives. */
     onApplied: suspend (Set<String>) -> Unit = {},
-) {
+) : AutoCloseable {
     public val store: SyncStore = SyncStore(db, clock)
     private val dao get() = db.sync()
 
@@ -245,7 +249,8 @@ public class SyncService(
     @Volatile private var running: Job? = null
 
     @Volatile private var runScope: CoroutineScope? = null
-    private var server: TlsListener? = null
+
+    @Volatile private var server: TlsListener? = null
     private var identity: DeviceIdentity? = null
     private val sessions = concurrentMap<String, Connection>()
     private val dialing = concurrentSet<String>()
@@ -308,7 +313,7 @@ public class SyncService(
         // why: read before anything is bound, so a cancellation of this read leaves nothing to undo
         val deviceName = name()
         lifecycle.withLock {
-            if (running?.isActive == true) return
+            if (!scope.isActive || running?.isActive == true) return
             store.start(me.id)
             val tls = sockets.tls(me)
             val s = runCatching { tls.syncServerSocket(port) }.getOrNull() ?: tls.syncServerSocket(0)
@@ -335,6 +340,8 @@ public class SyncService(
                 // why: handlers run under the job stop() cancels, so none outlives it; set before the loops start so none sees it missing
                 runScope = CoroutineScope(scope.coroutineContext + job)
                 job.start()
+                // why: close() may cancel the scope while start() binds; leave cleanup to finally instead of running a dead job with an open socket
+                if (!scope.isActive) return
                 launched = true
             } finally {
                 // why: a start that leaves before its loops run (a cancellation from the discovery, the worker stopped) must not keep the socket or offer its port, since stop() has no job to stop
@@ -345,6 +352,7 @@ public class SyncService(
                     runScope = null
                     server = null
                     _boundPort.value = null
+                    runCatching { discovery.stop() }
                     _discovering.value = false
                 }
             }
@@ -366,6 +374,22 @@ public class SyncService(
             _discovering.value = false
             records.allDisconnected()
         }
+    }
+
+    /** Cancels the service's scope and background writes permanently; [stop] keeps it reusable across restarts. */
+    public override fun close() {
+        scope.cancel()
+        runCatching { server?.close() }
+        server = null
+        sessions.values.forEach { it.close() }
+        closeTunnels { true }
+        relayProxies.values.forEach { runCatching { it.close() } }
+        runCatching { discovery.stop() }
+        running = null
+        runScope = null
+        _boundPort.value = null
+        _discovering.value = false
+        records.close()
     }
 
     /** Waits up to [timeoutMillis] until every member has sent what it had, could not be reached or cannot exchange with this device; false on timeout. */

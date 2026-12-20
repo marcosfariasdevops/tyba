@@ -190,6 +190,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.random.Random
+import kotlin.time.Clock
 
 /**
  * Library › Playlists (docs/ui.md): the playlists grid with its folders, an open playlist, the dialogs over them and the smart playlist editor. Its state is [viewModel]'s;
@@ -277,7 +278,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         val unmatchedCount = remember(items) { items.orEmpty().count { it.unmatched } }
         DisposableEffect(id, synced) {
             val at = playlist?.syncedAtMillis
-            if (synced && (at == null || System.currentTimeMillis() - at >= SYNC_ON_OPEN_MILLIS)) viewModel.sync()
+            if (synced && (at == null || Clock.System.now().toEpochMilliseconds() - at >= SYNC_ON_OPEN_MILLIS)) viewModel.sync()
             onDispose {}
         }
         val play: (Boolean) -> Unit = { shuffle ->
@@ -302,7 +303,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
                                 p.syncedAtMillis,
                                 p.remoteCreatorId?.let { cid -> p.remoteSource?.let { ChannelRoute(it, cid, p.remoteCreatorName, p.remoteCreatorAvatar) } },
                             )
-                            PlaylistHeader(playlistLabel(p), summary.previews.map { it.thumbnail }, lines, layout.inset, width, playlistIcon(p.builtin), chips = { OriginChips(origin, state.sources) }) {
+                            PlaylistHeader(playlistLabel(p), summary.previews.map { it.thumbnail }, lines, layout.inset, width, playlistIcon(p.builtin), sources = summary.previews.map { it.source }, chips = { OriginChips(origin, state.sources) }) {
                                 val any = !current.isNullOrEmpty()
                                 HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, any)
                                 HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, any)
@@ -701,4 +702,5 @@ private fun PlaylistMosaic(s: PlaylistSummary) = Mosaic(
     s.previews.map { it.thumbnail },
     playlistIcon(s.playlist.builtin),
     Modifier.fillMaxSize(),
+    s.previews.map { it.source },
 )

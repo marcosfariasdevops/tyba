@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -108,6 +109,7 @@ internal data class SeriesItems(
  * What the series page draws (docs/ui.md). [info] is null until the series first loads; [reload] counts the loads asked for since (the section lists load again on it);
  * [hasCopy] is true for every source but a book on this device whose file is missing; [trackerLinking] is the tracker whose link dialog is open.
  */
+@Immutable
 internal data class SeriesUiState(
     val info: SeriesInfo? = null,
     val subscription: Subscription? = null,

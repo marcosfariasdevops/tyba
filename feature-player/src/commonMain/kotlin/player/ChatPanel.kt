@@ -35,6 +35,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.chat_connecting
@@ -47,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.appendChat
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -65,7 +67,7 @@ class ChatState {
 }
 
 @Composable
-fun ChatPanel(state: ChatState, modifier: Modifier = Modifier) {
+fun ChatPanel(state: ChatState, modifier: Modifier = Modifier, source: String? = null) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val atBottom by remember {
@@ -97,7 +99,7 @@ fun ChatPanel(state: ChatState, modifier: Modifier = Modifier) {
                 )
             }
             LazyColumn(Modifier.weight(1f), list, contentPadding = PaddingValues(Spacing.sm)) {
-                items(state.messages, key = { it.id }) { ChatRow(it) }
+                items(state.messages, key = { it.id }) { ChatRow(it, source) }
             }
         }
         if (!atBottom) {
@@ -110,14 +112,15 @@ fun ChatPanel(state: ChatState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ChatRow(m: ChatMessage) {
+private fun ChatRow(m: ChatMessage, source: String?) {
+    val context = LocalPlatformContext.current
     val label = MaterialTheme.colorScheme.surfaceContainerHighest
     val badgeSize = MaterialTheme.typography.labelSmall.fontSize
     val fallback = MaterialTheme.colorScheme.primary
     val inline = HashMap<String, InlineTextContent>()
     fun image(id: String, url: String, name: String, size: Float) {
         inline.getOrPut(id) {
-            InlineTextContent(Placeholder(size.em, size.em, PlaceholderVerticalAlign.Center)) { AsyncImage(url, name, Modifier.fillMaxSize().mediaCorrection()) }
+            InlineTextContent(Placeholder(size.em, size.em, PlaceholderVerticalAlign.Center)) { AsyncImage(sourceImageModel(context, url, source), name, Modifier.fillMaxSize().mediaCorrection()) }
         }
     }
     val text = buildAnnotatedString {

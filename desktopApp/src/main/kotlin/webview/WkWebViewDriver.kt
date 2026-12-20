@@ -2,10 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.desktop.webview
 
 import com.sun.jna.NativeLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewScriptStateKey
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 internal object WkWebViewDriver {
     private const val PROCESS_GRACE_MILLIS = 5_000L
@@ -22,8 +23,17 @@ internal object WkWebViewDriver {
 
     internal fun macProxyEndpoint(command: HelperCommand): String = "${command.proxyHost}:${command.proxyPort}"
 
+    internal fun isMacOS14OrLater(osVersion: String): Boolean {
+        // OpenJDK on macOS reports NSProcessInfo.operatingSystemVersion (e.g. 14.6.1), not the uname -r Darwin kernel.
+        val parts = osVersion.trim().split('.')
+        if (parts.isEmpty() || parts.any { it.isEmpty() || it.toIntOrNull() == null }) return false
+        val major = parts.first().toIntOrNull() ?: return false
+        return major >= 14
+    }
+
     fun isAvailable(): Boolean {
         if (DesktopOs.current() != DesktopOs.MACOS) return false
+        if (!isMacOS14OrLater(System.getProperty("os.version").orEmpty())) return false
         return File("/usr/bin/osascript").canExecute() &&
             canLoad("/System/Library/Frameworks/WebKit.framework/WebKit") &&
             canLoad("/System/Library/Frameworks/Network.framework/Network")
@@ -37,8 +47,9 @@ internal object WkWebViewDriver {
     internal fun buildWkWebViewScript(command: HelperCommand): String {
         val storeUuid = macDataStoreUuid(command.extensionId)
         val pollScript = command.waitForSelector?.let(::selectorPollScript)
-        val extractScript = extractPageScript(command.script)
-        val hookScript = interceptHookScript()
+        val extractScript = extractPageScript(command.script, webViewScriptStateKey())
+        val hookScript = interceptHookScript(command)
+        val pendingLiteral = helperJson.encodeToString(WEBVIEW_SCRIPT_PENDING)
         return """
             ObjC.import('Cocoa');
             ObjC.import('WebKit');
@@ -114,6 +125,19 @@ internal object WkWebViewDriver {
                 resultJson = JSON.stringify(obj);
                 app.stop(null);
               };
+              const extractPayload = (target, onPayload) => {
+                if (resultJson !== null) return;
+                target.evaluateJavaScriptCompletionHandler(${helperJson.encodeToString(extractScript)}, (res, err) => {
+                  if (resultJson !== null) return;
+                  if (err) { onPayload(null); return; }
+                  const raw = (res === null || res === undefined) ? "" : ObjC.unwrap(res);
+                  const text = (raw === null || raw === undefined) ? "" : String(raw);
+                  if (text !== $pendingLiteral) { onPayload(text); return; }
+                  $.NSTimer.scheduledTimerWithTimeIntervalRepeatsBlock(0.05, false, (timer) => {
+                    extractPayload(target, onPayload);
+                  });
+                });
+              };
 
               ObjC.registerSubclass({
                 name: 'TybaWkNavDelegate',
@@ -146,8 +170,11 @@ internal object WkWebViewDriver {
                     implementation: function(wv, nav) {
                       if (cmd.mode !== 'headless') return;
                       const runExtract = () => {
-                        wv.evaluateJavaScriptCompletionHandler(${helperJson.encodeToString(extractScript)}, (res, err) => {
-                          const payload = err ? { url: cmd.url, html: '' } : JSON.parse(ObjC.unwrap(res) || '{}');
+                        extractPayload(wv, (text) => {
+                          let payload = { url: cmd.url, html: '' };
+                          if (text) {
+                            try { payload = JSON.parse(text); } catch (_) {}
+                          }
                           cookieStore.getAllCookies((nsCookies) => {
                             const outCookies = [];
                             for (let i = 0; i < nsCookies.count; i++) {
@@ -157,7 +184,7 @@ internal object WkWebViewDriver {
                                 outCookies.push({ name: ObjC.unwrap(c.name), value: ObjC.unwrap(c.value), domain: dom, path: ObjC.unwrap(c.path) || '/', secure: Boolean(c.isSecure), httpOnly: Boolean(c.isHTTPOnly) });
                               }
                             }
-                            finishWith({ ok: true, url: isUrlAllowed(payload.url) ? payload.url : cmd.url, html: payload.html || '', scriptResult: payload.scriptResult || null, intercepted: payload.intercepted || [], cookies: outCookies, userAgent: payload.userAgent || null });
+                            finishWith({ ok: true, url: isUrlAllowed(payload.url) ? payload.url : cmd.url, html: payload.html || '', scriptResult: payload.scriptResult === undefined ? null : payload.scriptResult, intercepted: payload.intercepted || [], cookies: outCookies, userAgent: payload.userAgent || null });
                           });
                         });
                       };
@@ -176,8 +203,11 @@ internal object WkWebViewDriver {
                   'doneClicked:': {
                     types: ['void', ['id']],
                     implementation: function(_) {
-                      webView.evaluateJavaScriptCompletionHandler(${helperJson.encodeToString(extractScript)}, (res, err) => {
-                        const payload = err ? { url: cmd.url, html: '' } : JSON.parse(ObjC.unwrap(res) || '{}');
+                      extractPayload(webView, (text) => {
+                        let payload = { url: cmd.url, html: '' };
+                        if (text) {
+                          try { payload = JSON.parse(text); } catch (_) {}
+                        }
                         cookieStore.getAllCookies((nsCookies) => {
                           const outCookies = [];
                           for (let i = 0; i < nsCookies.count; i++) {
@@ -187,7 +217,7 @@ internal object WkWebViewDriver {
                               outCookies.push({ name: ObjC.unwrap(c.name), value: ObjC.unwrap(c.value), domain: dom, path: ObjC.unwrap(c.path) || '/', secure: Boolean(c.isSecure), httpOnly: Boolean(c.isHTTPOnly) });
                             }
                           }
-                          finishWith({ ok: true, url: isUrlAllowed(payload.url) ? payload.url : cmd.url, html: payload.html || '', scriptResult: payload.scriptResult || null, intercepted: payload.intercepted || [], cookies: outCookies, userAgent: payload.userAgent || null, cancelled: false });
+                          finishWith({ ok: true, url: isUrlAllowed(payload.url) ? payload.url : cmd.url, html: payload.html || '', scriptResult: payload.scriptResult === undefined ? null : payload.scriptResult, intercepted: payload.intercepted || [], cookies: outCookies, userAgent: payload.userAgent || null, cancelled: false });
                         });
                       });
                     }
@@ -228,8 +258,17 @@ internal object WkWebViewDriver {
               }
 
               const req = $.NSMutableURLRequest.requestWithURL($.NSURL.URLWithString(cmd.url));
+              const requestHeaders = cmd.headers || {};
+              const headerKeys = Object.keys(requestHeaders);
+              if (headerKeys.length > 0) {
+                const fields = $.NSMutableDictionary.alloc.init;
+                for (const key of headerKeys) fields.setObjectForKey(String(requestHeaders[key]), String(key));
+                req.allHTTPHeaderFields = fields;
+              }
               webView.loadRequest(req);
               app.run;
+              webView.stopLoading;
+              webView.navigationDelegate = null;
               const outText = resultJson || JSON.stringify({ ok: false, error: 'WKWebView exited without result' });
               const data = $(outText + '\n').dataUsingEncoding($.NSUTF8StringEncoding);
               $.NSFileHandle.fileHandleWithStandardOutput.writeData(data);
@@ -244,33 +283,16 @@ internal object WkWebViewDriver {
             return HelperResult(ok = false, error = "WkWebViewDriver runs on macOS only")
         }
         if (!isAvailable()) {
-            return HelperResult(ok = false, error = "macOS WebKit.framework / Network.framework / osascript is unavailable")
+            return HelperResult(ok = false, error = "macOS 14+ WebKit.framework / Network.framework / osascript is unavailable")
         }
         val script = buildWkWebViewScript(command)
-        val process = ProcessBuilder("/usr/bin/osascript", "-l", "JavaScript", "-")
+        val builder = ProcessBuilder("/usr/bin/osascript", "-l", "JavaScript", "-")
             .apply { environment()["TYBA_WV_CMD"] = helperJson.encodeToString(HelperCommand.serializer(), command) }
-            .redirectErrorStream(false)
-            .start()
-        return try {
-            process.outputStream.bufferedWriter().use { it.write(script) }
-            val timeout = command.timeoutMillis?.plus(PROCESS_GRACE_MILLIS)
-            if (timeout != null) {
-                if (!process.waitFor(timeout, TimeUnit.MILLISECONDS)) {
-                    process.destroyForcibly()
-                    return HelperResult(ok = false, error = "WKWebView timed out after ${command.timeoutMillis}ms")
-                }
-            } else {
-                process.waitFor()
-            }
-            val stdout = process.inputStream.bufferedReader().readText().trim()
-            val stderr = process.errorStream.bufferedReader().readText().trim()
-            if (stdout.isEmpty()) {
-                HelperResult(ok = false, error = stderr.ifEmpty { "WKWebView exited with code ${process.exitValue()}" })
-            } else {
-                helperJson.decodeFromString(HelperResult.serializer(), stdout)
-            }
-        } finally {
-            if (process.isAlive) process.destroyForcibly()
+        val run = runCaptured(builder, script, command.timeoutMillis?.plus(PROCESS_GRACE_MILLIS))
+        return when {
+            run.timedOut -> HelperResult(ok = false, error = "WKWebView timed out after ${command.timeoutMillis}ms")
+            run.exitCode != 0 || run.stdout.isEmpty() -> HelperResult(ok = false, error = "WKWebView exited with code ${run.exitCode}")
+            else -> helperJson.decodeFromString(HelperResult.serializer(), run.stdout)
         }
     }
 }

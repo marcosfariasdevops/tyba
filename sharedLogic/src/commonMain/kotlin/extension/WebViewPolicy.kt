@@ -1,7 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.ktor.http.Url
+import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private const val MAX_INTERCEPT_REGEX_LEN = 256
 private const val INTERCEPT_REGEX_BUDGET_NANOS = 50_000_000L
@@ -77,7 +81,7 @@ public data class WebViewPolicy(
             // why: an extension pattern can backtrack catastrophically; a match past the time budget counts as no match
             if (compiled != null) {
                 return try {
-                    compiled.containsMatchIn(DeadlineChars(url, System.nanoTime() + INTERCEPT_REGEX_BUDGET_NANOS))
+                    compiled.containsMatchIn(DeadlineChars(url, TimeSource.Monotonic.markNow() + INTERCEPT_REGEX_BUDGET_NANOS.nanoseconds))
                 } catch (_: RegexBudgetExceeded) {
                     false
                 }
@@ -87,28 +91,36 @@ public data class WebViewPolicy(
     }
 }
 
+/** Builds the policy ExtensionRepository and ExtensionRuntime enforce: manifest domains, usable user grants and server hosts (ADR 0003). */
+internal fun webViewPolicyFor(manifest: Manifest, grantedDomains: List<String>, settings: Map<String, String>): WebViewPolicy {
+    val grants = usableGrants(manifest, grantedDomains)
+    val picked = normalizedSettings(manifest, settings)
+    val server = serverGrants(manifest, picked)
+    return WebViewPolicy(manifest.id, manifest.domains + grants + server.domains, server.exact)
+}
+
 /** Deterministic filesystem-safe directory name for [extensionId], preventing path traversal or collisions. */
 public fun sanitizedExtensionStorageName(extensionId: String): String {
     val safe = extensionId.lowercase().replace(Regex("[^a-z0-9_-]"), "_").trim('_').ifEmpty { "ext" }.take(48)
-    val hash = sha256(extensionId.encodeToByteArray()).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(STORAGE_HASH_HEX_CHARS)
+    val hash = sha256(extensionId.encodeToByteArray()).toHexString().take(STORAGE_HASH_HEX_CHARS)
     return "$safe-$hash"
 }
 
 private class RegexBudgetExceeded : RuntimeException()
 
 /**
- * A [CharSequence] that throws once [deadlineNanos] passes, so a regex scanning it stops instead of running on.
+ * A [CharSequence] that throws once [deadline] passes, so a regex scanning it stops instead of running on.
  * why: a clock read per character is fine for URL-length input and needs no thread to interrupt the match.
  */
-private class DeadlineChars(private val chars: CharSequence, private val deadlineNanos: Long) : CharSequence {
+private class DeadlineChars(private val chars: CharSequence, private val deadline: TimeMark) : CharSequence {
     override val length: Int get() = chars.length
 
     override fun get(index: Int): Char {
-        if (System.nanoTime() > deadlineNanos) throw RegexBudgetExceeded()
+        if (deadline.hasPassedNow()) throw RegexBudgetExceeded()
         return chars[index]
     }
 
-    override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = DeadlineChars(chars.subSequence(startIndex, endIndex), deadlineNanos)
+    override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = DeadlineChars(chars.subSequence(startIndex, endIndex), deadline)
 
     override fun toString(): String = chars.toString()
 }

@@ -5,6 +5,10 @@ android-minSdk = "29"
 android-targetSdk = "36"
 kotlin = "2.4.21"
 compose = "1.12.2"
+# why: #1300, the Compose Hot Reload plugin release that ships with Compose 1.12.2; keep the two in step
+hot-reload = "1.2.0"
+# why: #1300, the version zoomimage already brings; PagedReader's persistent list needs it declared directly
+kotlinx-collections-immutable = "0.5.0"
 # why: the AndroidX Compose UI that Compose Multiplatform's Android artifacts of the compose version above resolve to
 androidx-compose-ui = "1.12.1"
 roborazzi = "1.79.0"
@@ -126,6 +130,7 @@ okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-doh = { module = "com.squareup.okhttp3:okhttp-dnsoverhttps", version.ref = "okhttp" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
+kotlinx-collections-immutable = { module = "org.jetbrains.kotlinx:kotlinx-collections-immutable", version.ref = "kotlinx-collections-immutable" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 serialization-json-okio = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json-okio", version.ref = "serialization" }
 serialization-protobuf = { module = "org.jetbrains.kotlinx:kotlinx-serialization-protobuf", version.ref = "serialization" }
@@ -143,11 +148,14 @@ camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax"
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
+kotest-framework-engine = { module = "io.kotest:kotest-framework-engine", version.ref = "kotest" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
+# why: #1300, the base artifact whose Android variant the host tests of sharedLogic and sharedUI replace with the JVM one
+sqlite-core = { module = "androidx.sqlite:sqlite", version.ref = "sqlite" }
 # why: #767, its host natives (Linux, macOS, Windows) back the Android bundled driver in androidApp's unit tests
 androidx-sqlite-bundled-jvm = { module = "androidx.sqlite:sqlite-bundled-jvm", version.ref = "sqlite" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
@@ -190,6 +198,7 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+kotlin-test-junit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }
 kotlin-test-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
 kotlin-compose-gradle-plugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -205,12 +214,30 @@ koin-android = { module = "io.insert-koin:koin-android" }
 koin-test = { module = "io.insert-koin:koin-test" }
 android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 
+[bundles]
+# why: #1300, the Compose, Lifecycle and Koin dependencies every UI module shares; each module adds its own adaptive, Coil and shell libraries
+ui-compose = [
+    "compose-runtime",
+    "material3",
+    "compose-components-resources",
+    "material-icons-extended",
+]
+ui-lifecycle = [
+    "lifecycle-viewmodel-compose",
+    "lifecycle-runtime-compose",
+]
+ui-koin = [
+    "koin-compose",
+    "koin-compose-viewmodel",
+]
+
 [plugins]
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 compose = { id = "org.jetbrains.compose", version.ref = "compose" }
+compose-hot-reload = { id = "org.jetbrains.compose.hot-reload", version.ref = "hot-reload" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 baselineprofile = { id = "androidx.baselineprofile", version.ref = "benchmark" }

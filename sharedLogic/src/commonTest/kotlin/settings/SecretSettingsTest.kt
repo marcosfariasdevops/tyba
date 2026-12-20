@@ -12,6 +12,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.exists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
@@ -20,13 +23,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
-import java.io.File
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -178,19 +181,19 @@ class SecretSettingsTest {
     }
 
     @Test fun sealingLeavesNoPlainCopyInTheDatabaseFiles() = runBlocking {
-        val file = File.createTempFile("tyba-secrets", ".db").also { it.delete() }
-        val files = listOf(file, File("${file.path}-wal"), File("${file.path}-shm"))
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val file = tempFile("tyba-secrets", ".db", exists = false)
+        val files = listOf(file, file.parent!! / (file.name + "-wal"), file.parent!! / (file.name + "-shm"))
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
             val marker = "plain-secret-${Random.nextLong().toULong()}"
             testGraph(db = db).prefs.set(ProxyPasswordPref, marker)
             val lib = testGraph(db = db, secretVault = FakeSecretVault())
             assertEquals(1, lib.prefs.sealPlainSecrets())
-            for (f in files.filter { it.exists() }) assertFalse(marker in String(f.readBytes(), Charsets.ISO_8859_1), f.name)
+            for (f in files.filter { it.exists() }) assertFalse(marker in f.readBytes().decodeToString(), f.name)
             assertEquals(marker, lib.prefs.prefValue(ProxyPasswordPref))
         } finally {
             db.close()
-            files.forEach { it.delete() }
+            files.forEach { it.deleteQuietly() }
         }
     }
 
@@ -219,14 +222,14 @@ class SecretSettingsTest {
     }
 
     @Test fun aReaderHoldingTheWalKeepsTheScrubPendingUntilItEnds() = runBlocking {
-        val file = File.createTempFile("tyba-secrets", ".db").also { it.delete() }
-        val files = listOf(file, File("${file.path}-wal"), File("${file.path}-shm"))
-        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val file = tempFile("tyba-secrets", ".db", exists = false)
+        val files = listOf(file, file.parent!! / (file.name + "-wal"), file.parent!! / (file.name + "-shm"))
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
             val marker = "plain-secret-${Random.nextLong().toULong()}"
             testGraph(db = db).prefs.set(ProxyPasswordPref, marker)
             val lib = testGraph(db = db, secretVault = FakeSecretVault())
-            val reader = BundledSQLiteDriver().open(file.path)
+            val reader = BundledSQLiteDriver().open(file.toString())
             try {
                 reader.execSQL("BEGIN")
                 reader.prepare("SELECT count(*) FROM settings").use { it.step() }
@@ -238,10 +241,10 @@ class SecretSettingsTest {
             }
             assertEquals(0, lib.prefs.sealPlainSecrets())
             assertFalse(lib.prefs.prefValue(SecretScrubPendingPref))
-            for (f in files.filter { it.exists() }) assertFalse(marker in String(f.readBytes(), Charsets.ISO_8859_1), f.name)
+            for (f in files.filter { it.exists() }) assertFalse(marker in f.readBytes().decodeToString(), f.name)
         } finally {
             db.close()
-            files.forEach { it.delete() }
+            files.forEach { it.deleteQuietly() }
         }
     }
 

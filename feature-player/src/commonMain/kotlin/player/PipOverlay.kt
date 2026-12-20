@@ -110,7 +110,7 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?, modifier: Modifier = M
                     SeekBar(
                         es.positionMillis, es.durationMillis, es.bufferedMillis, emptyList(), np?.segments.orEmpty(),
                         onSeek = controller::seekTo, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp),
-                        seekableStartMillis = es.seekableStartMillis, compact = true,
+                        seekableStartMillis = es.seekableStartMillis, compact = true, source = np?.item?.source,
                     )
                 }
             }

@@ -42,8 +42,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,18 +71,18 @@ private const val NO_PAGES_BUNDLE = """globalThis.extension = { async series(id)
 
 class ComicTest {
     private val keys = Keys()
-    private val calls = AtomicInteger()
+    private val calls = AtomicInt(0)
     private val now = AtomicLong(1_000_000L)
 
     private fun graph(bundle: String = COMIC_BUNDLE): TestGraph {
         val l = TestGraph(
             testDatabase(),
             extensionHttp = HttpFetcher {
-                calls.incrementAndGet()
+                calls.incrementAndFetch()
                 HttpResponse(it.url, 200, emptyMap(), "{}")
             },
             scope = CoroutineScope(UnconfinedTestDispatcher()),
-            clock = { now.incrementAndGet() },
+            clock = { now.incrementAndFetch() },
         )
         val mb = lenientJson.encodeToString(manifest())
         runBlocking {
@@ -101,23 +102,23 @@ class ComicTest {
     @Test fun chapterPagesAreCachedAndReusedWhileFresh() = runBlocking<Unit> {
         val l = graph()
         assertEquals(expected, l.seriesRepository.chapterPages(SOURCE, "c1"))
-        assertEquals(1, calls.get())
+        assertEquals(1, calls.load())
         assertEquals(expected, l.seriesRepository.chapterPages(SOURCE, "c1"), "a hit")
-        assertEquals(1, calls.get(), "no second call to the source")
+        assertEquals(1, calls.load(), "no second call to the source")
         l.seriesRepository.chapterPages(SOURCE, "c2")
-        assertEquals(2, calls.get(), "another chapter is a miss")
+        assertEquals(2, calls.load(), "another chapter is a miss")
         l.scope.cancel()
     }
 
     @Test fun chapterPagesAreFetchedAgainOnceStale() = runBlocking<Unit> {
         val l = graph()
         l.seriesRepository.chapterPages(SOURCE, "c1")
-        now.addAndGet(ReusePages.MIN_30.minutes * 60_000 + 1)
+        now.addAndFetch(ReusePages.MIN_30.minutes * 60_000 + 1)
         l.seriesRepository.chapterPages(SOURCE, "c1")
-        assertEquals(2, calls.get())
+        assertEquals(2, calls.load())
         l.prefs.set(ReusePagesPref, ReusePages.OFF)
         l.seriesRepository.chapterPages(SOURCE, "c1")
-        assertEquals(3, calls.get(), "reuse off always asks")
+        assertEquals(3, calls.load(), "reuse off always asks")
         l.scope.cancel()
     }
 

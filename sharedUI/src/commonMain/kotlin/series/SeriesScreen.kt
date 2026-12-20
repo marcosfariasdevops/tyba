@@ -68,11 +68,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
@@ -82,7 +84,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -113,6 +118,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfPanes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfWords
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
@@ -138,6 +144,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.seriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shelfLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
@@ -189,6 +196,7 @@ import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
 
@@ -197,11 +205,13 @@ import kotlin.time.Clock
 @Composable
 internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: SeriesViewModel = koinViewModel(parameters = seriesParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
     val info = state.info
     val sub = state.subscription
     val followed = state.followed
     val settings = state.settings
-    val extensions = settings.sources.installed.orEmpty()
+    val installedExtensions = settings.sources.installed.orEmpty()
     val scope = rememberCoroutineScope()
     val tracked = state.tracked
     val refreshing = state.refreshing
@@ -232,7 +242,8 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
     // why: docs/library.md, the source's tags when it gives them (they carry ids it can list), else its genres by name
     val seriesTags = series?.let { s -> s.tags.ifEmpty { s.genres.map { Tag("", it) } } }.orEmpty()
     val customCover = state.customCover?.bytes
-    val cover: Any? = customCover ?: series?.poster ?: route.poster
+    val context = LocalPlatformContext.current
+    val cover: Any? = customCover ?: (series?.poster ?: route.poster)?.let { sourceImageModel(context, it, route.source) }
     val pickCover = rememberCoverPicker(viewModel::setCover, scope, notices)
     // why: the page's scope, not the sheet's, so the queueing outlives the sheet closing
     val queuing = rememberActionRunner(describe = { getString(body.words.queueFailed, it.errorText()) }, report = { notices.show(it) })
@@ -337,7 +348,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                 Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
                     series?.banner?.let {
                         Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().height(bannerHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                            AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                            AsyncImage(sourceImageModel(context, it, route.source), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
                         }
                     }
                     Row {
@@ -351,7 +362,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                             series?.year?.toString()?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(sourceLabel(route.source, extensions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(sourceLabel(route.source, installedExtensions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -375,19 +386,43 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                     }
                     TagChips(seriesTags, state.browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
                     shownDescription?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay, startExpanded = beside) }
-                    info?.error?.let { Text(stringResource(CoreRes.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
+                    info?.error?.let { msg ->
+                        val cause = info.errorCause
+                        if (cause != null && diagnoseSourceError(cause) != SourceErrorKind.OTHER) {
+                            SourceRecovery(cause, viewModel::refresh, extensions, device, Modifier.padding(top = Spacing.sm))
+                        } else {
+                            Text(stringResource(CoreRes.string.series_failed, msg), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
                 val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity, mainWidth)
                 // why: ADR 0019 and docs/library.md, from a medium pane the shelf and the chosen volume's entries sit side by side, for one volume or several
                 val volumePanes = body.shelved && shelfState != null && !shelfState.noEntries && paneSizeClass(mainWidth).atLeastMedium
+                val loadRecovery = sourceRecovery(body.page?.errorCause) { body.section?.id?.let(body.retry) }
+                    ?: sourceRecovery(shelfState?.open?.errorCause) { shelfState?.open?.id?.let { body.shelf?.retry(it) } }
+                    ?: sourceRecovery(shelfState?.walkErrorCause) { body.shelf?.retryWalk() }
                 RefreshBox(refreshing, { viewModel.refresh() }) {
                     if (volumePanes) {
-                        ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), onPlay, volumeActions)
+                        if (loadRecovery != null) {
+                            Column(Modifier.fillMaxSize()) {
+                                SourceRecovery(loadRecovery.first, loadRecovery.second, extensions, device, Modifier.padding(horizontal = Spacing.md))
+                                Box(Modifier.weight(1f)) {
+                                    ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), onPlay, volumeActions)
+                                }
+                            }
+                        } else {
+                            ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), onPlay, volumeActions)
+                        }
                     } else {
                         MediaGrid(layout) {
                             if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
+                            if (loadRecovery != null) {
+                                item(key = "load-recovery", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
+                                    SourceRecovery(loadRecovery.first, loadRecovery.second, extensions, device, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm))
+                                }
+                            }
                             if (isLocal && !hasCopy) {
                                 item(key = "not-here", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
                                     EmptyState(
@@ -562,6 +597,9 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
 }
 
 private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentType.COMIC)
+
+// why: only recognized failures are classified and rendered; each retries the operation that failed
+private fun sourceRecovery(cause: Throwable?, retry: () -> Unit): Pair<Throwable, () -> Unit>? = cause?.takeIf { diagnoseSourceError(it) != SourceErrorKind.OTHER }?.let { it to retry }
 
 // why: linking is the user's choice (docs/library.md), so each tracker the user is [signedIn] to gets an item, worded as a change when the work is already linked.
 @Composable

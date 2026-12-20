@@ -27,7 +27,7 @@ public inline fun <T> runCatchingContained(block: () -> T): Result<T> = runCatch
 
 /**
  * Whether this is an [Error] that leaves the process unable to go on, so a loop that contains the other Errors still lets it leave: on the
- * JVM and Android a `VirtualMachineError` (out of memory, an internal error, an unknown error) except a `StackOverflowError`. Any other
+ * JVM and Android a `VirtualMachineError` (out of memory, an internal error, an unknown error) except a stack overflow. Any other
  * Error (a stack overflow, a class that does not link, an assertion, a `NotImplementedError`, a script engine's own) belongs to the one item
  * that threw it, and an [Exception] is never fatal.
  *

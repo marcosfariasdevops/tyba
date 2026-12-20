@@ -190,7 +190,7 @@ private fun PickerCard(s: PlaylistSummary, on: Boolean, onToggle: () -> Unit) {
             .semantics(mergeDescendants = true) { contentDescription = state }.padding(Spacing.sm),
     ) {
         Box(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium)) {
-            Mosaic(s.previews.map { it.thumbnail }, Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.matchParentSize())
+            Mosaic(s.previews.map { it.thumbnail }, Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.matchParentSize(), s.previews.map { it.source })
             val scale by animateFloatAsState(if (on) 1f else 0f, animationSpec = if (reduceMotion()) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring())
             if (scale > 0f) {
                 Box(

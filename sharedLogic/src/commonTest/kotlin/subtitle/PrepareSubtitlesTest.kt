@@ -1,13 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.children
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.testPath
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
-import okio.Path.Companion.toOkioPath
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -24,10 +30,7 @@ class PrepareSubtitlesTest {
         },
     )
 
-    private fun dir() = File.createTempFile("subs", "").let {
-        it.delete()
-        it.toOkioPath()
-    }
+    private fun dir() = tempFile("subs", "", exists = false)
     private val vtt = setOf(SubtitleFormat.VTT)
 
     @Test fun readableUntouchedNoRequest() = runBlocking {
@@ -44,7 +47,7 @@ class PrepareSubtitlesTest {
         assertEquals("ZH", out.label)
         assertTrue(out.auto)
         assertTrue(out.url.endsWith(".vtt"))
-        assertEquals("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n\n", File(out.url).readText())
+        assertEquals("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n\n", testPath(out.url).readText())
         assertEquals("https://r", requests.single().headers["Referer"])
     }
 
@@ -53,7 +56,7 @@ class PrepareSubtitlesTest {
         val http = client(body = ass)
         assertEquals(s.copy(format = "ass"), prepareSubtitles(listOf(s), emptyMap(), setOf(SubtitleFormat.VTT, SubtitleFormat.SRT, SubtitleFormat.ASS), http, dir()).single())
         val out = prepareSubtitles(listOf(s), emptyMap(), setOf(SubtitleFormat.VTT, SubtitleFormat.SRT, SubtitleFormat.TTML), http, dir()).single()
-        assertTrue(File(out.url).readText().contains("Yo"))
+        assertTrue(testPath(out.url).readText().contains("Yo"))
     }
 
     @Test fun failuresPassThrough() = runBlocking {
@@ -77,42 +80,42 @@ class PrepareSubtitlesTest {
         val s = Subtitle("https://e/sub", "en", format = "bcc")
         val big = "x".repeat(10 * 1024 * 1024 + 1)
         assertEquals(listOf(s), prepareSubtitles(listOf(s), emptyMap(), vtt, client(body = big), d))
-        assertTrue(d.toFile().listFiles().orEmpty().isEmpty())
+        assertTrue(d.children().isEmpty())
     }
 
     @Test fun aLeftoverTempFileIsNotReusedAndIsGone() = runBlocking {
-        val d = dir().also { it.toFile().mkdirs() }
+        val d = dir().also { it.mkdirs() }
         val s = Subtitle("https://e/sub", "en", format = "bcc")
-        val sha = java.security.MessageDigest.getInstance("SHA-1").digest(s.url.encodeToByteArray()).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
-        File(d.toFile(), "$sha.vtt.tmp").writeText("WEBVTT\n\ntruncated")
+        val sha = sha1Of(s.url.encodeToByteArray()).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        (d / "$sha.vtt.tmp").writeText("WEBVTT\n\ntruncated")
         val out = prepareSubtitles(listOf(s), emptyMap(), vtt, client(), d).single()
-        assertEquals("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n\n", File(out.url).readText())
-        assertEquals(listOf("$sha.vtt"), d.toFile().list().orEmpty().toList())
+        assertEquals("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n\n", testPath(out.url).readText())
+        assertEquals(listOf("$sha.vtt"), d.children().map { it.name })
     }
 
-    private fun local(text: String) = File.createTempFile("local", ".sub").also { it.writeText(text) }
+    private fun local(text: String) = tempFile("local", ".sub").also { it.writeText(text) }
 
     @Test fun aLocalPathIsReadWithoutARequest() = runBlocking {
         val f = local(bcc)
-        val out = prepareSubtitles(listOf(Subtitle(f.path, "zh", format = "bcc")), emptyMap(), vtt, client(), dir()).single()
+        val out = prepareSubtitles(listOf(Subtitle(f.toString(), "zh", format = "bcc")), emptyMap(), vtt, client(), dir()).single()
         assertEquals("vtt", out.format)
-        assertTrue(File(out.url).readText().contains("Hi"))
+        assertTrue(testPath(out.url).readText().contains("Hi"))
         assertTrue(requests.isEmpty())
     }
 
     @Test fun aFileUriIsReadWithoutARequest() = runBlocking {
-        val out = prepareSubtitles(listOf(Subtitle(local(bcc).toURI().toString(), "zh", format = "bcc")), emptyMap(), vtt, client(), dir()).single()
-        assertTrue(File(out.url).readText().contains("Hi"))
+        val out = prepareSubtitles(listOf(Subtitle("file:" + local(bcc).toString(), "zh", format = "bcc")), emptyMap(), vtt, client(), dir()).single()
+        assertTrue(testPath(out.url).readText().contains("Hi"))
         assertTrue(requests.isEmpty())
     }
 
     @Test fun aLocalFileOverTheCapPassesThrough() = runBlocking {
-        val s = Subtitle(local("x".repeat(10 * 1024 * 1024 + 1)).path, "zh", format = "bcc")
+        val s = Subtitle(local("x".repeat(10 * 1024 * 1024 + 1)).toString(), "zh", format = "bcc")
         assertEquals(listOf(s), prepareSubtitles(listOf(s), emptyMap(), vtt, client(), dir()))
     }
 
     @Test fun aMissingLocalFilePassesThrough() = runBlocking {
-        val s = Subtitle(File.createTempFile("gone", ".sub").also { it.delete() }.path, "zh", format = "bcc")
+        val s = Subtitle(tempFile("gone", ".sub", exists = false).toString(), "zh", format = "bcc")
         assertEquals(listOf(s), prepareSubtitles(listOf(s), emptyMap(), vtt, client(), dir()))
     }
 }

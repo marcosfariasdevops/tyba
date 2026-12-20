@@ -15,19 +15,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_key_changed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_not_tyba
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
 
 /**
  * What the Mihon import dialog draws (docs/backup.md). [draft] is null until the backup's sources are matched; it is the mapping the user edits, so it holds its own
- * Compose state. [fetching]: the source lists are being fetched; [importing]: the import runs; [error]: the text of the last import failure.
+ * Compose state. [fetching]: the source lists are being fetched; [importing]: the import runs; [error]: the cause of the last import failure.
  */
 internal data class MihonImportUiState(
     val draft: MihonImportDraft? = null,
@@ -93,10 +90,10 @@ internal class MihonImportViewModel(
         viewModelScope.launch {
             val next = runCatchingExceptions {
                 val p = extensions.previewRepo(repo.url)
-                if (p.key == KeyCheck.Mismatch) RepoCheck.Refused(getString(Res.string.mihon_repo_key_changed)) else RepoCheck.Ready(p)
+                if (p.key == KeyCheck.Mismatch) RepoCheck.Refused(Res.string.mihon_repo_key_changed) else RepoCheck.Ready(p)
             }.getOrElse { _ ->
                 // why: a repo that is not Tyba's has no index of ours, or one that does not parse; the reason is the same to the user
-                RepoCheck.Refused(getString(Res.string.mihon_repo_not_tyba))
+                RepoCheck.Refused(Res.string.mihon_repo_not_tyba)
             }
             if (draft.repos[repo.url] == RepoCheck.Checking) draft.repos[repo.url] = next
         }
@@ -123,8 +120,7 @@ internal class MihonImportViewModel(
                     onDone(result, added)
                 }.onFailure { e ->
                     // why: the failure is shown in the dialog, never fatal
-                    val text = getString(CoreRes.string.common_failed, e.errorText())
-                    state.update { it.copy(error = text) }
+                    state.update { it.copy(error = e.errorText()) }
                 }
             } finally {
                 state.update { it.copy(importing = false) }
