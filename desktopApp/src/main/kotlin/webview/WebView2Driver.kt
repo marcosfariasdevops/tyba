@@ -414,10 +414,11 @@ internal object WebView2Driver {
             }
             '@
             ${'$'}assembly = Join-Path ${'$'}PSScriptRoot 'TybaWebView2Host.dll'
-            if (Test-Path -LiteralPath ${'$'}assembly) {
-                Add-Type -LiteralPath ${'$'}assembly
-            } else {
+            if (-not (Test-Path -LiteralPath ${'$'}assembly)) {
                 ${'$'}null = Add-Type -TypeDefinition ${'$'}code -ReferencedAssemblies System.Windows.Forms,System.Drawing -OutputAssembly ${'$'}assembly -PassThru
+            }
+            if (-not ('TybaWebView2Host' -as [type])) {
+                Add-Type -Path ${'$'}assembly
             }
             ${'$'}env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = [string]${'$'}request['browserArgs']
             ${'$'}form = New-Object System.Windows.Forms.Form

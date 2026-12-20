@@ -154,6 +154,9 @@ class DesktopWebViewTest {
         assertTrue("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS" in winScript)
         assertTrue("[Console]::ReadLine()" in winScript)
         assertTrue("-OutputAssembly" in winScript)
+        assertTrue("Add-Type -Path \$assembly" in winScript)
+        assertTrue("Test-Path -LiteralPath \$assembly" in winScript)
+        assertFalse("Add-Type -LiteralPath" in winScript)
         assertTrue("NavigateWithWebResourceRequest" in winScript)
         assertTrue("CreateWebResourceRequest" in winScript)
         assertTrue("'headers'" in winScript)
@@ -319,6 +322,18 @@ class DesktopWebViewTest {
         assertNotEquals(initial, runner.echo(command))
     }
 
+    @Test fun processRunnerTimeoutKillsStalledWorkerChildren() = withHelperWorker { runner, stateDir ->
+        val command = helperLoad()
+        assertFailsWith<ExtensionRejected> {
+            runner.run(command.copy(url = "https://example.org/stall-worker"), 1_000L)
+        }
+        val child = withTimeout(5_000L) {
+            while (!stateDir.resolve("child").isFile) delay(20L)
+            stateDir.resolve("child").readText().trim().toLong()
+        }
+        awaitWorkerExit(child)
+    }
+
     @Test fun processRunnerClearUnblocksAnInteractiveRequestAndDeletesStorageBeforeRecreation() = withHelperWorker { runner, stateDir ->
         val storageDir = stateDir.resolve("storage")
         val command = helperLoad().copy(storageDir = storageDir.absolutePath)
@@ -415,7 +430,13 @@ class DesktopWebViewTest {
                 *https://example.org/crash-worker*) exit 23 ;;
                 *https://example.org/invalid-frame*) printf '%s\n' '{bad json'; continue ;;
                 *https://example.org/failed-result*) printf '%s\n' '{"ok":false}'; continue ;;
-                *https://example.org/stall-worker*) : > "${'$'}1/stalled"; sleep 30; exit 25 ;;
+                *https://example.org/stall-worker*)
+                    : > "${'$'}1/stalled"
+                    sleep 30 &
+                    child=${'$'}!
+                    printf '%s\n' "${'$'}child" > "${'$'}1/child"
+                    wait "${'$'}child"
+                    exit 25 ;;
                 *https://example.org/overlap-left*) own=left; peer=right ;;
                 *https://example.org/overlap-right*) own=right; peer=left ;;
                 *) own= ;;
