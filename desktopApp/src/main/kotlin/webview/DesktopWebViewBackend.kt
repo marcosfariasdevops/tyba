@@ -109,7 +109,7 @@ internal class DesktopWebViewBackend(
     }
 
     override suspend fun clearStorage(extensionId: String, storageDir: Path): Unit = runner.clear(extensionId) {
-        if (!storageDir.toFile().deleteRecursively()) throw ExtensionRejected("Could not clear WebView storage")
+        storageDir.toFile().deleteRecursively()
         // why: remove any legacy cache dir left under the top-level cacheDir/webview as well
         cacheDir.resolve("webview").takeIf { it.isDirectory && it.list().isNullOrEmpty() }?.delete()
     }

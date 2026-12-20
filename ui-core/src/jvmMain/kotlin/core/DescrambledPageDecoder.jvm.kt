@@ -25,9 +25,65 @@ internal actual suspend fun decodeDescrambledPage(bytes: ByteArray, spec: PageDe
 
 private fun decodePageRaster(bytes: ByteArray, spec: PageDescramble): Bitmap = Data.makeFromBytes(bytes).use { data ->
     Codec.makeFromData(data).use { codec ->
-        spec.validateSource(codec.width, codec.height)
+        val orientation = pageOrientation(bytes)
+        val (sourceWidth, sourceHeight) = orientedDimensions(codec.width, codec.height, orientation)
+        spec.validateSource(sourceWidth, sourceHeight)
         val info = codec.imageInfo.withColorType(ColorType.N32).withColorAlphaType(ColorAlphaType.PREMUL)
-        drawPageBitmap(info) { codec.readPixels(it, 0) }
+        val decoded = drawPageBitmap(info) { codec.readPixels(it, 0) }
+        applyOrientation(decoded, orientation)
+    }
+}
+
+private fun applyOrientation(source: Bitmap, orientation: Int): Bitmap {
+    if (orientation == ORIENTATION_NORMAL) return source
+    val (width, height) = orientedDimensions(source.width, source.height, orientation)
+    try {
+        return drawPageBitmap(source.imageInfo.withWidthHeight(width, height)) { output ->
+            Image.makeFromBitmap(source).use { image ->
+                Canvas(output).use { canvas ->
+                    when (orientation) {
+                        ORIENTATION_FLIP_HORIZONTAL -> {
+                            canvas.translate(width.toFloat(), 0f)
+                            canvas.scale(-1f, 1f)
+                        }
+
+                        ORIENTATION_ROTATE_180 -> {
+                            canvas.translate(width.toFloat(), height.toFloat())
+                            canvas.rotate(180f)
+                        }
+
+                        ORIENTATION_FLIP_VERTICAL -> {
+                            canvas.translate(0f, height.toFloat())
+                            canvas.scale(1f, -1f)
+                        }
+
+                        ORIENTATION_TRANSPOSE -> {
+                            canvas.scale(1f, -1f)
+                            canvas.rotate(-90f)
+                        }
+
+                        ORIENTATION_ROTATE_90 -> {
+                            canvas.translate(width.toFloat(), 0f)
+                            canvas.rotate(90f)
+                        }
+
+                        ORIENTATION_TRANSVERSE -> {
+                            canvas.translate(width.toFloat(), height.toFloat())
+                            canvas.scale(1f, -1f)
+                            canvas.rotate(90f)
+                        }
+
+                        ORIENTATION_ROTATE_270 -> {
+                            canvas.translate(0f, height.toFloat())
+                            canvas.rotate(-90f)
+                        }
+                    }
+                    canvas.drawImage(image, 0f, 0f)
+                }
+            }
+        }
+    } finally {
+        source.close()
     }
 }
 

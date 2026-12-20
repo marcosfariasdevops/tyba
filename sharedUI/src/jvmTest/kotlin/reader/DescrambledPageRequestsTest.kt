@@ -121,6 +121,41 @@ class DescrambledPageRequestsTest {
         }
     }
 
+    @Test fun exifOrientationIsAppliedBeforeTilePlacement() = runTest {
+        val file = createTempFile(suffix = ".jpg")
+        val loader = ImageLoader.Builder(context)
+            .components { addPlatformDecoders(backgroundScope) }
+            .memoryCache(null)
+            .diskCache(null)
+            .build()
+        try {
+            file.writeBytes(scrambledOrientedJpeg(6))
+            val page = PageImage(
+                file.toUri().toASCIIString(),
+                descramble = PageDescramble(
+                    4,
+                    8,
+                    listOf(
+                        DescrambleRect(sx = 0, sy = 0, sw = 4, sh = 4, dx = 0, dy = 4),
+                        DescrambleRect(sx = 0, sy = 4, sw = 4, sh = 4, dx = 0, dy = 0),
+                    ),
+                    xorKey = "a5",
+                ),
+            )
+            val result = assertIs<SuccessResult>(loader.execute(pageRequest(context, page, emptyMap())))
+            val image = assertIs<BitmapImage>(result.image)
+            assertEquals(4, image.width)
+            assertEquals(8, image.height)
+            val top = image.bitmap.getColor(2, 1)
+            val bottom = image.bitmap.getColor(2, 6)
+            assertTrue(((top shr 8) and 0xff) > 128 && ((top shr 16) and 0xff) < 64, "top pixel should be green: 0x${Integer.toHexString(top)}")
+            assertTrue(((bottom shr 16) and 0xff) > 128 && ((bottom shr 8) and 0xff) < 64, "bottom pixel should be red: 0x${Integer.toHexString(bottom)}")
+        } finally {
+            loader.shutdown()
+            file.deleteIfExists()
+        }
+    }
+
     @Test fun differentMappingsForTheSameFileHaveDistinctMemoryCacheKeys() = runTest {
         withPage(backgroundScope) { loader, page ->
             val wholeImage = DescrambleRect(sx = 0, sy = 0, sw = 2, sh = 2, dx = 0, dy = 0)
@@ -231,6 +266,26 @@ class DescrambledPageRequestsTest {
         val png = ByteArrayOutputStream()
         assertTrue(ImageIO.write(image, "png", png))
         return png.toByteArray().map { (it.toInt() xor 0xa5).toByte() }.toByteArray()
+    }
+
+    private fun scrambledOrientedJpeg(orientation: Int): ByteArray {
+        val image = BufferedImage(8, 4, BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until 4) for (x in 0 until 8) image.setRGB(x, y, if (x < 4) red else green)
+        val jpeg = ByteArrayOutputStream()
+        assertTrue(ImageIO.write(image, "jpg", jpeg))
+        val bytes = jpeg.toByteArray()
+        val exif = byteArrayOf(
+            'E'.code.toByte(), 'x'.code.toByte(), 'i'.code.toByte(), 'f'.code.toByte(), 0, 0,
+            'I'.code.toByte(), 'I'.code.toByte(), 0x2A, 0, 0x08, 0, 0, 0,
+            0x01, 0, 0x12, 0x01, 0x03, 0, 0x01, 0, 0, 0, orientation.toByte(), 0, 0, 0,
+            0, 0, 0, 0,
+        )
+        val length = exif.size + 2
+        val oriented = bytes.copyOfRange(0, 2) +
+            byteArrayOf(0xFF.toByte(), 0xE1.toByte(), ((length shr 8) and 0xFF).toByte(), (length and 0xFF).toByte()) +
+            exif +
+            bytes.copyOfRange(2, bytes.size)
+        return oriented.map { (it.toInt() xor 0xa5).toByte() }.toByteArray()
     }
 
     private suspend fun withPage(scope: CoroutineScope, test: suspend (ImageLoader, PageImage) -> Unit) {
