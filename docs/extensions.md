@@ -54,6 +54,8 @@ The WebView engine connects through a per-session loopback proxy. After URL vali
 
 Desktop workers accept one JSON line per request and return one JSON line after that request's native session closes. Calls for the same extension run in sequence and different extensions can run independently. Each call sets up a fresh native context with its own proxy endpoint and credentials. A worker stops after 60 seconds idle or after a failed, cancelled or timed-out request. Failed requests return an error without replay. The next call starts a new worker. Clearing browser data or uninstalling an extension stops its worker before deleting its storage.
 
+On Windows, WebView2 also reports allowlisted native HTTP(S) request metadata that matches an intercept pattern. The base resource filter can omit iframe requests and headers added later by the network stack. The helper caps native metadata at 1 MiB of characters, excludes proxy authentication headers and merges overlapping hook entries. WKWebView on macOS reports fetch/XHR through the document hook. Its public custom-scheme handler cannot observe built-in HTTP(S) requests.
+
 ```mermaid
 sequenceDiagram
     participant Q as ExtensionRuntime in QuickJS

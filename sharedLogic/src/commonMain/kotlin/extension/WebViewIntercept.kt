@@ -126,25 +126,28 @@ public fun boundedInterceptedRequests(
 /**
  * Combines native sub-resource captures with the document-start fetch/XHR hook without double-reporting:
  * a script entry matching a native entry by URL and method upgrades that entry (keeping the script's response
- * fields and merging headers); unmatched entries from either side survive in order.
+ * fields and merging headers). [preferScript] keeps script captures first when native entries can fill the result cap.
  */
-public fun mergeInterceptedRequests(native: List<InterceptedRequest>, script: List<InterceptedRequest>): List<InterceptedRequest> {
+public fun mergeInterceptedRequests(
+    native: List<InterceptedRequest>,
+    script: List<InterceptedRequest>,
+    preferScript: Boolean = false,
+): List<InterceptedRequest> {
     if (native.isEmpty()) return script
     if (script.isEmpty()) return native
     val scriptByKey = HashMap<String, ArrayDeque<Int>>()
     script.forEachIndexed { index, entry ->
         scriptByKey.getOrPut(interceptKey(entry)) { ArrayDeque() }.addLast(index)
     }
-    val used = BooleanArray(script.size)
+    val upgraded = arrayOfNulls<InterceptedRequest>(script.size)
     val out = ArrayList<InterceptedRequest>(native.size + script.size)
     for (n in native) {
         val index = scriptByKey[interceptKey(n)]?.removeFirstOrNull()
         if (index == null) {
             out += n
         } else {
-            used[index] = true
             val s = script[index]
-            out += InterceptedRequest(
+            val merged = InterceptedRequest(
                 url = s.url.ifBlank { n.url },
                 method = s.method.trim().ifBlank { n.method }.uppercase().take(MAX_INTERCEPT_METHOD_CHARS).ifEmpty { "GET" },
                 headers = n.headers + s.headers,
@@ -152,13 +155,19 @@ public fun mergeInterceptedRequests(native: List<InterceptedRequest>, script: Li
                 responseBody = s.responseBody,
                 responseBodyTruncated = s.responseBodyTruncated,
             )
+            upgraded[index] = merged
+            if (!preferScript) out += merged
         }
     }
-    script.forEachIndexed { index, s ->
-        if (!used[index]) {
-            out += s.copy(method = s.method.trim().uppercase().take(MAX_INTERCEPT_METHOD_CHARS).ifEmpty { "GET" })
+    val scriptEntries = script.mapIndexedNotNull { index, entry ->
+        val merged = upgraded[index]
+        when {
+            merged == null -> entry.copy(method = entry.method.trim().uppercase().take(MAX_INTERCEPT_METHOD_CHARS).ifEmpty { "GET" })
+            preferScript -> merged
+            else -> null
         }
     }
+    out.addAll(if (preferScript) 0 else out.size, scriptEntries)
     return out
 }
 

@@ -1,10 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.webview
 
 import com.sun.jna.NativeLibrary
+import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.mergeInterceptedRequests
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewScriptStateKey
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.net.URI
 
@@ -87,7 +91,10 @@ internal object WebView2Driver {
             ${'$'}headerText = (${'$'}headers -join ${'$'}sep)
             ${'$'}code = @'
             using System;
+            using System.Collections.Generic;
+            using System.Diagnostics;
             using System.Runtime.InteropServices;
+            using System.Text.RegularExpressions;
             using System.Windows.Forms;
 
             public static class TybaWebView2Host {
@@ -134,7 +141,31 @@ internal object WebView2Driver {
                     [PreserveSig] int put_Method([MarshalAs(UnmanagedType.LPWStr)] string method);
                     [PreserveSig] int get_Content([MarshalAs(UnmanagedType.IUnknown)] out object content);
                     [PreserveSig] int put_Content([MarshalAs(UnmanagedType.IUnknown)] object content);
-                    [PreserveSig] int get_Headers(out IntPtr headers);
+                    [PreserveSig] int get_Headers([MarshalAs(UnmanagedType.Interface)] out ICoreWebView2HttpRequestHeaders headers);
+                }
+
+                [ComImport, Guid("e86cac0e-5523-465c-b536-8fb9fc8c8c60"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                public interface ICoreWebView2HttpRequestHeaders {
+                    void _h1(); void _h2(); void _h3(); void _h4(); void _h5();
+                    [PreserveSig] int get_Iterator([MarshalAs(UnmanagedType.Interface)] out ICoreWebView2HttpHeadersCollectionIterator iterator);
+                }
+
+                [ComImport, Guid("0702fc30-f43b-47bb-ab52-a42cb552ad9f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                public interface ICoreWebView2HttpHeadersCollectionIterator {
+                    [PreserveSig] int GetCurrentHeader([MarshalAs(UnmanagedType.LPWStr)] out string name, [MarshalAs(UnmanagedType.LPWStr)] out string value);
+                    [PreserveSig] int get_HasCurrentHeader([MarshalAs(UnmanagedType.Bool)] out bool hasCurrent);
+                    [PreserveSig] int MoveNext([MarshalAs(UnmanagedType.Bool)] out bool hasNext);
+                }
+
+                [ComImport, Guid("453e667f-12c7-49d4-be6d-ddbe7956f57a"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                public interface ICoreWebView2WebResourceRequestedEventArgs {
+                    [PreserveSig] int get_Request([MarshalAs(UnmanagedType.Interface)] out ICoreWebView2WebResourceRequest request);
+                    void _a1(); void _a2(); void _a3(); void _a4();
+                }
+
+                [ComImport, Guid("ab00b74c-15f1-4646-80e8-e76341d25d71"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                public interface ICoreWebView2WebResourceRequestedEventHandler {
+                    void Invoke([MarshalAs(UnmanagedType.Interface)] ICoreWebView2 sender, [MarshalAs(UnmanagedType.Interface)] ICoreWebView2WebResourceRequestedEventArgs args);
                 }
 
                 [ComImport, Guid("4d00c0d1-9434-4eb6-8078-8697a560334f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -173,7 +204,11 @@ internal object WebView2Driver {
                     void add_NewWindowRequested([MarshalAs(UnmanagedType.IUnknown)] object eventHandler, out long token);
                     void remove_NewWindowRequested(long token);
                     void _w28(); void _w29(); void _w30(); void _w31(); void _w32(); void _w33(); void _w34(); void _w35(); void _w36();
-                    void _w37(); void _w38(); void _w39(); void _w40(); void _w41(); void _w42();
+                    void add_WebResourceRequested([MarshalAs(UnmanagedType.IUnknown)] object eventHandler, out long token);
+                    void remove_WebResourceRequested(long token);
+                    [PreserveSig] int AddWebResourceRequestedFilter([MarshalAs(UnmanagedType.LPWStr)] string uri, int resourceContext);
+                    [PreserveSig] int RemoveWebResourceRequestedFilter([MarshalAs(UnmanagedType.LPWStr)] string uri, int resourceContext);
+                    void _w41(); void _w42();
                 }
 
                 [ComImport, Guid("9e8f0cf8-e670-4b5e-b2bc-73e061e3184c"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -261,7 +296,16 @@ internal object WebView2Driver {
                 public sealed class Runner : ICoreWebView2EnvironmentCompletedHandler, ICoreWebView2ControllerCompletedHandler,
                     ICoreWebView2NavigationStartingEventHandler, ICoreWebView2NavigationCompletedEventHandler,
                     ICoreWebView2NewWindowRequestedEventHandler, ICoreWebView2BasicAuthenticationRequestedEventHandler,
-                    ICoreWebView2ExecuteScriptCompletedHandler {
+                    ICoreWebView2ExecuteScriptCompletedHandler, ICoreWebView2WebResourceRequestedEventHandler {
+                    private const int MAX_INTERCEPTED = 500;
+                    private const int MAX_NATIVE_CAPTURE_CHARS = 1024 * 1024;
+                    private const int MAX_PATTERN_MATCH_MILLIS = 20;
+                    private const int MAX_INTERCEPT_URL = 8192;
+                    private const int MAX_INTERCEPT_METHOD = 16;
+                    private const int MAX_INTERCEPT_HEADERS = 64;
+                    private const int MAX_INTERCEPT_HEADER_NAME = 128;
+                    private const int MAX_INTERCEPT_HEADER_VALUE = 4096;
+                    private const int MAX_PATTERN_REGEX = 256;
                     private readonly Form _form;
                     private readonly string _url;
                     private readonly string _proxyHost;
@@ -270,11 +314,15 @@ internal object WebView2Driver {
                     private readonly string _proxyPass;
                     private readonly string[] _domains;
                     private readonly string[] _exact;
+                    private readonly string[] _intercept;
                     private readonly bool _headless;
                     private readonly string _pollScript;
                     private readonly string _extractScript;
                     private readonly string _hookScript;
                     private readonly string _headers;
+                    private readonly List<Dictionary<string, object>> _intercepted = new List<Dictionary<string, object>>();
+                    private readonly object _interceptLock = new object();
+                    private int _interceptedChars;
                     private ICoreWebView2Environment _env;
                     private ICoreWebView2Controller _ctrl;
                     private ICoreWebView2 _wv;
@@ -283,10 +331,14 @@ internal object WebView2Driver {
                     public bool Cancelled = false;
                     public string Error = null;
                     public string ResultJson = null;
+                    public Dictionary<string, object>[] Intercepted {
+                        get { lock (_interceptLock) { return _intercepted.ToArray(); } }
+                    }
 
-                    public Runner(Form form, string url, string proxyHost, int proxyPort, string proxyUser, string proxyPass, string[] domains, string[] exact, bool headless, string pollScript, string extractScript, string hookScript, string headers) {
+                    public Runner(Form form, string url, string proxyHost, int proxyPort, string proxyUser, string proxyPass, string[] domains, string[] exact, string[] intercept, bool headless, string pollScript, string extractScript, string hookScript, string headers) {
                         _form = form; _url = url; _proxyHost = proxyHost; _proxyPort = proxyPort;
                         _proxyUser = proxyUser; _proxyPass = proxyPass; _domains = domains; _exact = exact;
+                        _intercept = intercept ?? new string[0];
                         _headless = headless; _pollScript = pollScript; _extractScript = extractScript; _hookScript = hookScript;
                         _headers = headers ?? "";
                     }
@@ -300,6 +352,126 @@ internal object WebView2Driver {
                         foreach (var e in _exact) if (h == e) return true;
                         foreach (var d in _domains) if (h == d || h.EndsWith("." + d)) return true;
                         return false;
+                    }
+
+                    private bool MatchesAnyPattern(string url) {
+                        var clock = Stopwatch.StartNew();
+                        for (int i = 0; i < _intercept.Length && clock.ElapsedMilliseconds < MAX_PATTERN_MATCH_MILLIS; i++) {
+                            if (MatchesPattern(url, _intercept[i])) return true;
+                        }
+                        return false;
+                    }
+
+                    private static bool MatchesPattern(string url, string raw) {
+                        string pattern = (raw ?? "").Trim();
+                        if (pattern.Length == 0) return false;
+                        Regex regex = null;
+                        if (pattern.Length > 3 && pattern.StartsWith("/") && pattern.EndsWith("/i")) {
+                            string body = pattern.Substring(1, pattern.Length - 3);
+                            if (body.Length <= MAX_PATTERN_REGEX) {
+                                try { regex = new Regex(body, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(MAX_PATTERN_MATCH_MILLIS)); } catch { regex = null; }
+                            }
+                        } else if (pattern.Length > 2 && pattern.StartsWith("/") && pattern.EndsWith("/")) {
+                            string body = pattern.Substring(1, pattern.Length - 2);
+                            if (body.Length <= MAX_PATTERN_REGEX) {
+                                try { regex = new Regex(body, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(MAX_PATTERN_MATCH_MILLIS)); } catch { regex = null; }
+                            }
+                        }
+                        if (regex != null) {
+                            try { return regex.IsMatch(url); } catch (RegexMatchTimeoutException) { return false; }
+                        }
+                        return url.IndexOf(pattern, StringComparison.OrdinalIgnoreCase) >= 0;
+                    }
+
+                    private static string NormalizeMethod(string method) {
+                        string value = (method ?? "").Trim().ToUpperInvariant();
+                        if (value.Length > MAX_INTERCEPT_METHOD) value = value.Substring(0, MAX_INTERCEPT_METHOD);
+                        return value.Length == 0 ? "GET" : value;
+                    }
+
+                    private static bool IsHeaderName(string name) {
+                        for (int i = 0; i < name.Length; i++) {
+                            char c = name[i];
+                            bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                                c == '!' || c == '#' || c == '$' || c == '%' || c == '&' || c == '\'' || c == '*' || c == '+' ||
+                                c == '-' || c == '.' || c == '^' || c == '_' || c == '`' || c == '|' || c == '~';
+                            if (!ok) return false;
+                        }
+                        return true;
+                    }
+
+                    private static void AddCapturedHeader(Dictionary<string, string> headers, string rawName, string rawValue) {
+                        string name = (rawName ?? "").Trim();
+                        if (name.Length == 0 || name.Length > MAX_INTERCEPT_HEADER_NAME || !IsHeaderName(name)) return;
+                        if (string.Equals(name, "Proxy-Authorization", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(name, "Proxy-Authenticate", StringComparison.OrdinalIgnoreCase)) return;
+                        string value = rawValue ?? "";
+                        if (value.Length > MAX_INTERCEPT_HEADER_VALUE) return;
+                        for (int i = 0; i < value.Length; i++) {
+                            char c = value[i];
+                            if (c < 0x20 && c != '\t') return;
+                        }
+                        headers[name] = value.Trim();
+                    }
+
+                    private Dictionary<string, string> ReadRequestHeaders(ICoreWebView2WebResourceRequest request) {
+                        var result = new Dictionary<string, string>();
+                        ICoreWebView2HttpRequestHeaders headers = null;
+                        ICoreWebView2HttpHeadersCollectionIterator iterator = null;
+                        try {
+                            if (request.get_Headers(out headers) < 0 || headers == null) return result;
+                            if (headers.get_Iterator(out iterator) < 0 || iterator == null) return result;
+                            int examined = 0;
+                            while (result.Count < MAX_INTERCEPT_HEADERS && examined < 1024) {
+                                bool hasCurrent;
+                                if (iterator.get_HasCurrentHeader(out hasCurrent) < 0 || !hasCurrent) break;
+                                string name;
+                                string value;
+                                if (iterator.GetCurrentHeader(out name, out value) < 0) break;
+                                AddCapturedHeader(result, name, value);
+                                examined++;
+                                bool hasNext;
+                                if (iterator.MoveNext(out hasNext) < 0 || !hasNext) break;
+                            }
+                        } catch {
+                        } finally {
+                            if (iterator != null) Marshal.ReleaseComObject(iterator);
+                            if (headers != null) Marshal.ReleaseComObject(headers);
+                        }
+                        return result;
+                    }
+
+                    public void Invoke(ICoreWebView2 sender, ICoreWebView2WebResourceRequestedEventArgs args) {
+                        if (_intercept.Length == 0 || args == null) return;
+                        lock (_interceptLock) {
+                            if (_intercepted.Count >= MAX_INTERCEPTED || _interceptedChars >= MAX_NATIVE_CAPTURE_CHARS) return;
+                        }
+                        try {
+                            ICoreWebView2WebResourceRequest request;
+                            if (args.get_Request(out request) < 0 || request == null) return;
+                            string rawUrl;
+                            if (request.get_Uri(out rawUrl) < 0) return;
+                            string url = (rawUrl ?? "").Trim();
+                            if (url.Length == 0 || url.Length > MAX_INTERCEPT_URL) return;
+                            if (!IsUrlAllowed(url) || !MatchesAnyPattern(url)) return;
+                            string method;
+                            request.get_Method(out method);
+                            method = NormalizeMethod(method);
+                            var headers = ReadRequestHeaders(request);
+                            int chars = url.Length + method.Length;
+                            foreach (var header in headers) chars += header.Key.Length + header.Value.Length;
+                            lock (_interceptLock) {
+                                if (_intercepted.Count >= MAX_INTERCEPTED || chars > MAX_NATIVE_CAPTURE_CHARS - _interceptedChars) return;
+                                var entry = new Dictionary<string, object>();
+                                entry["url"] = url;
+                                entry["method"] = method;
+                                entry["headers"] = headers;
+                                _intercepted.Add(entry);
+                                _interceptedChars += chars;
+                            }
+                        } catch {
+                            // Observation must never break the browser's fetch or navigation.
+                        }
                     }
 
                     public void Start(string storageDir) {
@@ -327,6 +499,14 @@ internal object WebView2Driver {
                         _wv.add_NewWindowRequested(this, out t);
                         var wv10 = _wv as ICoreWebView2_10;
                         if (wv10 != null) wv10.add_BasicAuthenticationRequested(this, out t);
+                        if (_intercept.Length > 0) {
+                            try {
+                                int filterResult = _wv.AddWebResourceRequestedFilter("*", 0);
+                                if (filterResult >= 0) _wv.add_WebResourceRequested(this, out t);
+                            } catch {
+                                // Keep the fetch/XHR hook fallback if native observation cannot be installed.
+                            }
+                        }
                         _wv.AddScriptToExecuteOnDocumentCreated(_hookScript, null);
                         if (!string.IsNullOrEmpty(_headers)) {
                             var env2 = _env as ICoreWebView2Environment2;
@@ -415,7 +595,7 @@ internal object WebView2Driver {
             '@
             ${'$'}assembly = Join-Path ${'$'}PSScriptRoot 'TybaWebView2Host.dll'
             if (-not (Test-Path -LiteralPath ${'$'}assembly)) {
-                ${'$'}null = Add-Type -TypeDefinition ${'$'}code -ReferencedAssemblies System.Windows.Forms,System.Drawing -OutputAssembly ${'$'}assembly -PassThru
+                ${'$'}null = Add-Type -TypeDefinition ${'$'}code -ReferencedAssemblies System.Windows.Forms,System.Drawing,System -OutputAssembly ${'$'}assembly -PassThru
             }
             if (-not ('TybaWebView2Host' -as [type])) {
                 Add-Type -Path ${'$'}assembly
@@ -432,9 +612,10 @@ internal object WebView2Driver {
             }
             [string[]]${'$'}domains = @(${'$'}cmd['domains'] | ForEach-Object { [string]${'$'}_ })
             [string[]]${'$'}exact = @(${'$'}cmd['exactHosts'] | ForEach-Object { [string]${'$'}_ })
+            [string[]]${'$'}intercept = @(${'$'}cmd['intercept'] | ForEach-Object { [string]${'$'}_ })
             ${'$'}runner = [TybaWebView2Host+Runner]::new(
                 ${'$'}form, [string]${'$'}cmd['url'], [string]${'$'}cmd['proxyHost'], [int]${'$'}cmd['proxyPort'],
-                [string]${'$'}cmd['proxyUser'], [string]${'$'}cmd['proxyPassword'], ${'$'}domains, ${'$'}exact,
+                [string]${'$'}cmd['proxyUser'], [string]${'$'}cmd['proxyPassword'], ${'$'}domains, ${'$'}exact, ${'$'}intercept,
                 ${'$'}headless, [string]${'$'}request['pollScript'], [string]${'$'}request['extractScript'], [string]${'$'}request['hookScript'], ${'$'}headerText
             )
             if (-not ${'$'}headless) {
@@ -457,7 +638,8 @@ internal object WebView2Driver {
                 Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; cancelled = ${'$'}true }))
             } elseif (${'$'}runner.Ok -and ${'$'}runner.ResultJson) {
                 ${'$'}payload = ${'$'}ser.DeserializeObject(${'$'}ser.DeserializeObject(${'$'}runner.ResultJson))
-                Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; url = ${'$'}payload['url']; html = ${'$'}payload['html']; scriptResult = ${'$'}payload['scriptResult']; userAgent = ${'$'}payload['userAgent']; pageCookie = ${'$'}payload['pageCookie']; cookieJarRead = ${'$'}false; intercepted = @(${'$'}payload['intercepted']) }))
+                ${'$'}native = @(${'$'}runner.Intercepted)
+                Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; url = ${'$'}payload['url']; html = ${'$'}payload['html']; scriptResult = ${'$'}payload['scriptResult']; userAgent = ${'$'}payload['userAgent']; pageCookie = ${'$'}payload['pageCookie']; cookieJarRead = ${'$'}false; intercepted = @(${'$'}payload['intercepted']); nativeIntercepted = ${'$'}native }))
             } else {
                 ${'$'}message = ${'$'}runner.Error
                 if (-not ${'$'}message) { ${'$'}message = 'WebView2 exited without a result' }
@@ -493,7 +675,29 @@ internal object WebView2Driver {
         return when {
             run.timedOut -> HelperResult(ok = false, error = "WebView2 timed out after ${command.timeoutMillis}ms")
             run.exitCode != 0 || run.stdout.isEmpty() -> HelperResult(ok = false, error = "WebView2 exited with code ${run.exitCode}")
-            else -> helperJson.decodeFromString(HelperResult.serializer(), run.stdout)
+            else -> decodeResult(run.stdout)
         }
+    }
+
+    internal fun decodeResult(json: String): HelperResult {
+        val payload = helperJson.parseToJsonElement(json).jsonObject
+        val decoded = helperJson.decodeFromJsonElement(HelperResult.serializer(), payload)
+        val native = payload["nativeIntercepted"]?.let { element ->
+            runCatching { helperJson.decodeFromJsonElement<List<InterceptedRequest>>(element) }
+                .getOrDefault(emptyList())
+        }.orEmpty()
+        val merged = mergeInterceptedRequests(
+            native.map(::withoutProxyCredentials),
+            decoded.intercepted.map(::withoutProxyCredentials),
+            preferScript = true,
+        )
+        return decoded.copy(intercepted = merged)
+    }
+
+    private fun withoutProxyCredentials(entry: InterceptedRequest): InterceptedRequest {
+        val headers = entry.headers.filterKeys {
+            !it.equals("Proxy-Authorization", ignoreCase = true) && !it.equals("Proxy-Authenticate", ignoreCase = true)
+        }
+        return if (headers.size == entry.headers.size) entry else entry.copy(headers = headers)
     }
 }
