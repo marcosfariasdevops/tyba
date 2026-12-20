@@ -5,18 +5,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.rightClick
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -32,7 +29,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
 /** #736: a tag's chip menu and the filter panel can exclude tags; exclusion wins and an excluded chip clears on tap. */
@@ -61,54 +61,66 @@ class FeedExclusionChipsTest : UiTest() {
         return lib
     }
 
-    @Test fun longPressingATypeChipExcludesItAndTappingTheExcludedChipClearsIt() = runComposeUiTest(1600, 900) {
+    @Test fun theFilterPanelExcludesATypeAndClearingItBringsItBack() = runComposeUiTest(1600, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntil { onAllNodesWithText("Podcast").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Podcast").performTouchInput { longClick() }
-        waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Exclude from Feed").performClick()
-        waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }
-        waitUntil {
-            onAllNodesWithTag("feed-chip-type-PODCAST").fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.StateDescription) == "Excluded" }
+        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-type-PODCAST").fetchSemanticsNodes().isNotEmpty() }
+        fun state(value: String) = waitUntil {
+            onAllNodesWithTag("feed-filter-type-PODCAST").fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.StateDescription) == value }
         }
-        onNodeWithTag("feed-chip-type-PODCAST").performClick()
+        state("Off")
+        onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performClick()
+        state("Included")
+        onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performClick()
+        waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        state("Excluded")
+        onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performClick()
         waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("feed-chip-type-PODCAST").assertIsNotSelected()
+        state("Off")
     }
 
     @Test fun longPressingAGroupChipExcludesItsChannelsAndTappingItClearsTheExclusion() = runComposeUiTest(1600, 900) {
         val lib = seeded()
+        val favorites = runBlocking { lib.db.groups().list() }.first { it.name == "Favorites" }.id
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntil { onAllNodesWithText("Favorites").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Favorites").performTouchInput { longClick() }
+        waitUntil { onAllNodesWithTag("feed-tag-group-$favorites").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-tag-group-$favorites").performTouchInput { longClick() }
         waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Exclude from Feed").performClick()
         waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
-        onNodeWithText("Favorites").performClick()
+        onNodeWithTag("feed-tag-group-$favorites").performClick()
         waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun longPressingACategoryChipExcludesItsChannels() = runComposeUiTest(1600, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntil { onAllNodesWithText("Gaming").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Gaming").performTouchInput { longClick() }
+        waitUntil { onAllNodesWithTag("feed-tag-category-Gaming").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-tag-category-Gaming").performTouchInput { longClick() }
         waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Exclude from Feed").performClick()
         waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
     }
 
-    @Test fun rightClickingAFrequencyChipExcludesIt() = runComposeUiTest(1600, 900) {
+    @Test fun theFilterPanelExcludesAFrequency() = runComposeUiTest(1600, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntil { onAllNodesWithText("Daily").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Daily").performMouseInput { rightClick() }
-        waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Exclude from Feed").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-frequency-DAILY").fetchSemanticsNodes().isNotEmpty() }
+        fun state(value: String) = waitUntil {
+            onAllNodesWithTag("feed-filter-frequency-DAILY").fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.StateDescription) == value }
+        }
+        state("Off")
+        onNodeWithTag("feed-filter-frequency-DAILY").performScrollTo().performClick()
+        state("Included")
+        onNodeWithTag("feed-filter-frequency-DAILY").performScrollTo().performClick()
         waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        state("Excluded")
         onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
     }
 
@@ -122,8 +134,8 @@ class FeedExclusionChipsTest : UiTest() {
                 CompositionLocalProvider(LocalCompactWindow provides true) { FeedScreen({}, onOpenSubscriptions = {}) }
             }
         }
-        waitUntil { onAllNodesWithTag("chips-more").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("chips-more").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").performClick()
         waitUntil { onAllNodesWithTag("feed-filter-type-PODCAST").fetchSemanticsNodes().isNotEmpty() }
         fun state(tag: String, value: String, toggle: ToggleableState) = waitUntil {
             onAllNodesWithTag(tag).fetchSemanticsNodes().any {
@@ -143,5 +155,15 @@ class FeedExclusionChipsTest : UiTest() {
         onNodeWithTag("feed-filter-group-$talk").performScrollTo().performClick()
         state("feed-filter-group-$talk", "Included", ToggleableState.On)
         state("feed-filter-group-$favorites", "Off", ToggleableState.Off)
+    }
+
+    @Test fun theInspectCustomActionOpensTheChannelsDialog() = runComposeUiTest(1600, 900) {
+        val lib = seeded()
+        val favorites = runBlocking { lib.db.groups().list() }.first { it.name == "Favorites" }.id
+        val inspect = runBlocking { getString(CoreRes.string.groups_channels) }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntil { onAllNodesWithTag("feed-tag-group-$favorites").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-tag-group-$favorites").performCustomAccessibilityActionWithLabel(inspect)
+        waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
     }
 }

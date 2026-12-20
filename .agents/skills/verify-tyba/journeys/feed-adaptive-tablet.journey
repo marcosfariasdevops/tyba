@@ -1,6 +1,7 @@
 size tablet
-# Feed on an expanded window: collapsed rail, Source menu chip, overflow with Refresh all
+# Feed on an expanded window: collapsed rail, filter panel with source rows, overflow with Refresh all
 expect Feed
 shot feed
-tag feed-source-chip
+tag feed-filter-action
+tag feed-filter-source-fake-tube
 shot source-menu

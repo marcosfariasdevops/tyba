@@ -114,6 +114,32 @@ class LibraryScopeTest {
         assertEquals(emptySet(), scope.selection.excludedCategories)
     }
 
+    @Test fun clearTagsClearsOnlyGroupAndCategoryPicks() {
+        val choices = ScopeChoices(listOf(news, music), CategoryMode.VIDEO, listOf("Gaming", "Music"))
+        val filter = FeedFilter(
+            groupId = news.id,
+            types = setOf(ContentType.VIDEO),
+            sources = setOf("a"),
+            categories = setOf("Gaming", "Music"),
+            frequencies = setOf(UploadFrequency.DAILY),
+            subscriptions = setOf(SubKey("rss", "v")),
+            excludedGroups = setOf(music.id),
+            excludedTypes = setOf(ContentType.PODCAST),
+            excludedCategories = setOf("Gaming"),
+            excludedFrequencies = setOf(UploadFrequency.WEEKLY),
+        )
+        val scope = filter.within(choices)
+        assertEquals(
+            filter.copy(
+                groupId = null,
+                excludedGroups = emptySet(),
+                categories = emptySet(),
+                excludedCategories = emptySet(),
+            ),
+            scope.clearTags(),
+        )
+    }
+
     @Test fun togglesReturnTheNextSelection() {
         val scope = FeedFilter().within(ScopeChoices(listOf(news)))
         assertFalse(scope.narrowed)

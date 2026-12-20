@@ -7,12 +7,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -52,26 +52,31 @@ class FeedChipsTest : UiTest() {
         lib
     }
 
-    @Test fun theSourceChipsMenuNarrowsTheFeedToTheTickedSource() = runComposeUiTest(1300, 900) {
+    @Test fun theSourcePanelNarrowsTheFeedToTheTickedSource() = runComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        onNodeWithTag("feed-source-chip").performClick()
-        onNodeWithTag("feed-source-other").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-other"))
+        onNodeWithTag("feed-filter-type-PODCAST").assertExists()
+        onNodeWithTag("feed-filter-source-other").performScrollTo().performClick()
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
-    @Test fun theHideWatchedChipSetsThePref() = runComposeUiTest(1300, 900) {
+    @Test fun theHideWatchedRowSetsThePref() = runComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        onNodeWithTag("feed-hide-watched").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-hide-watched"))
+        onNodeWithTag("feed-filter-hide-watched").performScrollTo().performClick()
     }
 
-    @Test fun videosReplacesTheTypeChips() = runComposeUiTest(1300, 900) {
+    @Test fun videosReplacesTheTypeRows() = runComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         val group = hasContentDescription("Feed type") and SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
         waitUntilAtLeastOneExists(group)
-        waitUntilAtLeastOneExists(hasText("Podcast"))
         onNodeWithContentDescription("Automatic").assertIsSelected()
         onNodeWithContentDescription("All").assertExists()
         val videos = hasContentDescription("Videos") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
@@ -80,7 +85,12 @@ class FeedChipsTest : UiTest() {
         waitUntilAtLeastOneExists(videos and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
         onNodeWithText("Podcast").assertDoesNotExist()
         onNodeWithTag("feed-source-chip").assertDoesNotExist()
-        onNodeWithTag("feed-hide-watched").assertExists()
+        onNodeWithTag("feed-hide-watched").assertDoesNotExist()
+        ContentType.entries.forEach { onNodeWithTag("feed-chip-type-${it.name}").assertDoesNotExist() }
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-hide-watched"))
+        onNodeWithTag("feed-filter-hide-watched").assertExists()
+        onNodeWithTag("feed-filter-type-PODCAST").assertDoesNotExist()
     }
 
     @Test fun theSourceMenuOffersOnlySourcesOfTheEffectiveKind() = runComposeUiTest(1300, 900) {
@@ -103,12 +113,13 @@ class FeedChipsTest : UiTest() {
         val videos = hasContentDescription("Videos") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         waitUntilAtLeastOneExists(videos)
         onNode(videos).performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-source-chip"))
-        onNodeWithTag("feed-source-chip").performClick()
+        waitUntilAtLeastOneExists(videos and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-vids1"))
 
-        onNodeWithTag("feed-source-vids1").assertExists()
-        onNodeWithTag("feed-source-vids2").assertExists()
-        onNodeWithTag("feed-source-comics").assertDoesNotExist()
+        onNodeWithTag("feed-filter-source-vids1").assertExists()
+        onNodeWithTag("feed-filter-source-vids2").assertExists()
+        onNodeWithTag("feed-filter-source-comics").assertDoesNotExist()
     }
 
     @Test fun refreshAllIsInTheBarsOverflowMenu() = runComposeUiTest(1300, 900) {
