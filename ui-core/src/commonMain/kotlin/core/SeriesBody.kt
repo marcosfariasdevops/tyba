@@ -66,6 +66,8 @@ class SeriesBody(
     val select: (String) -> Unit,
     /** Loads section [String]'s next page; a failure keeps what was loaded and shows its error. */
     val more: (String) -> Unit,
+    /** Retries section [String]'s failed page, from its first page or failed continuation. */
+    val retry: (String) -> Unit,
     /** The shelf (docs/library.md); null for a series that is not shelved, and until the series is known. */
     val shelf: SeriesShelf? = null,
     val shelfState: ShelfState? = null,
@@ -141,7 +143,7 @@ fun rememberSeriesBody(
     val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
     val type = series?.type ?: fallbackType
     val comic = type?.readable == true
-    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable, LocalContentGate.current, items)
+    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, holder::retry, st.shelf, shelfState, selectable, LocalContentGate.current, items)
 }
 
 /**

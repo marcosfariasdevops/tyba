@@ -190,7 +190,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
-import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.getPluralString
@@ -401,21 +400,14 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                 val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity, mainWidth)
                 // why: ADR 0019 and docs/library.md, from a medium pane the shelf and the chosen volume's entries sit side by side, for one volume or several
                 val volumePanes = body.shelved && shelfState != null && !shelfState.noEntries && paneSizeClass(mainWidth).atLeastMedium
-                val loadCause = listOfNotNull(body.page?.errorCause, shelfState?.open?.errorCause, shelfState?.walkErrorCause)
-                    .firstOrNull { diagnoseSourceError(it) != SourceErrorKind.OTHER }
-                val retryLoad: () -> Unit = {
-                    val id = shelfState?.open?.id
-                    if (id != null && (shelfState.open?.errorCause != null || shelfState.walkErrorCause != null)) {
-                        scope.launch { body.shelf?.retry(id) }
-                    } else {
-                        viewModel.refresh()
-                    }
-                }
+                val loadRecovery = sourceRecovery(body.page?.errorCause) { body.section?.id?.let(body.retry) }
+                    ?: sourceRecovery(shelfState?.open?.errorCause) { shelfState?.open?.id?.let { body.shelf?.retry(it) } }
+                    ?: sourceRecovery(shelfState?.walkErrorCause) { body.shelf?.retryWalk() }
                 RefreshBox(refreshing, { viewModel.refresh() }) {
                     if (volumePanes) {
-                        if (loadCause != null) {
+                        if (loadRecovery != null) {
                             Column(Modifier.fillMaxSize()) {
-                                SourceRecovery(loadCause, retryLoad, extensions, device, Modifier.padding(horizontal = Spacing.md))
+                                SourceRecovery(loadRecovery.first, loadRecovery.second, extensions, device, Modifier.padding(horizontal = Spacing.md))
                                 Box(Modifier.weight(1f)) {
                                     ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), onPlay, volumeActions)
                                 }
@@ -426,9 +418,9 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                     } else {
                         MediaGrid(layout) {
                             if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
-                            if (loadCause != null) {
+                            if (loadRecovery != null) {
                                 item(key = "load-recovery", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
-                                    SourceRecovery(loadCause, retryLoad, extensions, device, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm))
+                                    SourceRecovery(loadRecovery.first, loadRecovery.second, extensions, device, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm))
                                 }
                             }
                             if (isLocal && !hasCopy) {
@@ -605,6 +597,9 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
 }
 
 private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentType.COMIC)
+
+// why: only recognized failures are classified and rendered; each retries the operation that failed
+private fun sourceRecovery(cause: Throwable?, retry: () -> Unit): Pair<Throwable, () -> Unit>? = cause?.takeIf { diagnoseSourceError(it) != SourceErrorKind.OTHER }?.let { it to retry }
 
 // why: linking is the user's choice (docs/library.md), so each tracker the user is [signedIn] to gets an item, worded as a change when the work is already linked.
 @Composable
