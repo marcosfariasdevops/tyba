@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.ExifInterface
 import android.net.Uri
 import coil3.BitmapImage
 import coil3.ImageLoader
@@ -50,6 +51,50 @@ class DescrambledPageAndroidTest : UiTest() {
             val outside = DescrambleRect(sx = 0, sy = 0, sw = 2, sh = 2, dx = Int.MAX_VALUE, dy = 0)
             val invalid = identity.copy(descramble = PageDescramble(2, 2, listOf(outside), xorKey = "a5"))
             assertIs<ErrorResult>(loader.execute(pageRequest(context, invalid, emptyMap())))
+        }
+    }
+
+    @Test fun exifOrientationIsAppliedBeforeTilePlacement() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val source = Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 4) for (x in 0 until 8) source.setPixel(x, y, if (x < 4) Color.RED else Color.GREEN)
+        val original = File.createTempFile("page-exif", ".jpg", context.cacheDir)
+        val scrambled = File.createTempFile("page-exif-scrambled", ".jpg", context.cacheDir)
+        val loader = ImageLoader.Builder(context)
+            .components { addPlatformDecoders(backgroundScope) }
+            .memoryCache(null)
+            .diskCache(null)
+            .build()
+        try {
+            assertTrue(source.compress(Bitmap.CompressFormat.JPEG, 100, original.outputStream()))
+            val exif = ExifInterface(original.absolutePath)
+            exif.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
+            exif.saveAttributes()
+            scrambled.writeBytes(original.readBytes().map { (it.toInt() xor 0xa5).toByte() }.toByteArray())
+            val page = PageImage(
+                Uri.fromFile(scrambled).toString(),
+                descramble = PageDescramble(
+                    4,
+                    8,
+                    listOf(
+                        DescrambleRect(sx = 0, sy = 0, sw = 4, sh = 4, dx = 0, dy = 4),
+                        DescrambleRect(sx = 0, sy = 4, sw = 4, sh = 4, dx = 0, dy = 0),
+                    ),
+                    xorKey = "a5",
+                ),
+            )
+            val result = assertIs<SuccessResult>(loader.execute(pageRequest(context, page, emptyMap())))
+            val image = assertIs<BitmapImage>(result.image)
+            assertEquals(4, image.width)
+            assertEquals(8, image.height)
+            val top = image.bitmap.getPixel(2, 1)
+            val bottom = image.bitmap.getPixel(2, 6)
+            assertTrue(Color.green(top) > 128 && Color.red(top) < 64, "top pixel should be green: 0x${Integer.toHexString(top)}")
+            assertTrue(Color.red(bottom) > 128 && Color.green(bottom) < 64, "bottom pixel should be red: 0x${Integer.toHexString(bottom)}")
+        } finally {
+            loader.shutdown()
+            original.delete()
+            scrambled.delete()
         }
     }
 
