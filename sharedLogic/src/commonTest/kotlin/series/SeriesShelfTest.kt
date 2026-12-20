@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -60,6 +62,19 @@ globalThis.extension = {
     { id: "v1", title: "Volume 1", number: 1, entryCount: 2 },
     { id: "v2", title: "$secondTitle", number: 2, entryCount: 3 } ] }; },
   async section(seriesId, sectionId) { return sectionId === "v1" ? { items: [ch(1, 1), ch(1, 2)] } : { items: [ch(2, 3), ch(2, 4), ch(2, 5)] }; } };"""
+
+    private val pagedSectionsCode = """
+const ch = (v, n) => ({ id: "c" + v + "-" + n, type: "comic", title: "Ch " + v + "-" + n, url: "https://c.test/" + v + "/" + n,
+  entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "v" + v, section: v, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sections: [
+    { id: "v1", title: "Volume 1", number: 1, entryCount: 4 },
+    { id: "v2", title: "Volume 2", number: 2, entryCount: 1 } ] }; },
+  async section(seriesId, sectionId, cursor) {
+    if (sectionId === "v2") return { items: [ch(2, 1)] };
+    if (cursor === "v1:2") return { items: [ch(1, 3), ch(1, 4)] };
+    return { items: [ch(1, 1), ch(1, 2)], nextCursor: "v1:2" };
+  } };"""
 
     // why: chapter 1 and 2 of v1 come in translations over two pages (c2-en and c2-pt arrive on the second), v2 has one; [single] leaves only v1 so the shelf walks
     private fun translationsCode(single: Boolean = false) = """
@@ -268,6 +283,39 @@ globalThis.extension = {
         val open = make(null, false).until { s -> s.open?.entries?.firstOrNull()?.shown?.id == "c1-en" }.open
         assertNotNull(open)
         assertEquals(2, open.entries.size)
+    }
+
+    @Test fun aLaterPageRetryKeepsLoadedChaptersAndRepeatsTheCursor() = run(pagedSectionsCode) { lib, scope, _ ->
+        val calls = mutableListOf<String?>()
+        var fail = false
+        val repo = object : SeriesRepository by lib.seriesRepository {
+            override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> {
+                if (sectionId == "v1") calls += cursor
+                if (fail && sectionId == "v1" && cursor != null) {
+                    fail = false
+                    throw IllegalStateException("down")
+                }
+                return lib.seriesRepository.sectionEntries(source, seriesId, sectionId, cursor, series)
+            }
+        }
+        val series = lib.seriesRepository.info(SRC, "m").series
+        val shelf = SeriesShelf(scope, repo, lib.prefs, SRC, series, null, false)
+        val first = shelf.until { it.open?.chapters?.map { c -> c.id } == listOf("c1-1", "c1-2") }
+        assertEquals(listOf<String?>(null), calls)
+        assertEquals("v1", first.open?.id)
+        fail = true
+        shelf.more("v1")
+        val failed = shelf.until { it.open?.error != null }
+        assertEquals(listOf("c1-1", "c1-2"), failed.open!!.chapters.map { it.id })
+        assertEquals("down", failed.open.error)
+        assertEquals(listOf<String?>(null, "v1:2"), calls)
+        shelf.retry("v1")
+        val done = shelf.until { st ->
+            st.open?.chapters?.lastOrNull()?.id == "c1-4" ||
+                (calls.size == 3 && calls.last() == null && st.open?.error == null)
+        }
+        assertEquals(listOf("c1-1", "c1-2", "c1-3", "c1-4"), done.open!!.chapters.map { it.id })
+        assertEquals(listOf<String?>(null, "v1:2", "v1:2"), calls)
     }
 
     @Test fun aLaterPageJoinsTheEntryAlreadyShown() = run(translationsCode()) { lib, _, make ->
