@@ -200,6 +200,9 @@ internal data class FeedUiState(
         return highlight != null || visible != FeedFilter()
     }
 
+    /** The advanced choices that narrow the Feed now: the filter button's count, the panel and the chips all read this list. */
+    val applied: List<AppliedChoice> get() = appliedChoices(scope.selection, effective, offeredSources, frequencies, hideWatched)
+
     /** The selection within [choices], with its chips and toggles. */
     val scope: LibraryScope get() = selection.within(choices)
 }

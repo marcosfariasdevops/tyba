@@ -1020,4 +1020,169 @@ class FeedViewModelTest : UiTest() {
         val buckets = vm.uiState.first { it.items?.size == 1 }.workGroups
         assertIs<WorkBucket.Single<FeedItem>>(buckets.single())
     }
+
+    @Test fun switchingKindKeepsDormantSourcePickAndRestoresItsAppliedChoice() = runTest {
+        db.subscriptions().upsert(Subscription("vid1", "v1", "Vids one", family = "VIDEO"))
+        db.subscriptions().upsert(Subscription("vid2", "v2", "Vids two", family = "VIDEO"))
+        db.subscriptions().upsert(Subscription("comic1", "c1", "Comics one", family = "COMIC"))
+        db.subscriptions().upsert(Subscription("comic2", "c2", "Comics two", family = "COMIC"))
+        db.feed().upsertAll(
+            listOf(
+                FeedItem("vid1", "v1i", "v1", "Vids one", ContentType.VIDEO, "Video one", "uv1", publishedAtMillis = 4, fetchedAtMillis = 4),
+                FeedItem("vid2", "v2i", "v2", "Vids two", ContentType.VIDEO, "Video two", "uv2", publishedAtMillis = 3, fetchedAtMillis = 3),
+                FeedItem("comic1", "c1i", "c1", "Comics one", ContentType.COMIC, "Comic one", "uc1", publishedAtMillis = 2, fetchedAtMillis = 2),
+                FeedItem("comic2", "c2i", "c2", "Comics two", ContentType.COMIC, "Comic two", "uc2", publishedAtMillis = 1, fetchedAtMillis = 1),
+            ),
+        )
+        graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
+        val vm = viewModel()
+        val offered = vm.uiState.first { it.items != null && it.offeredSources.size == 4 }
+        assertEquals(FeedKind.DYNAMIC, offered.effective)
+        vm.select(FeedFilter(sources = setOf("vid1")))
+        val dynamic = vm.uiState.first { it.selection.sources == setOf("vid1") && it.items?.singleOrNull()?.title == "Video one" }
+        assertEquals(listOf(AppliedChoice.Source("vid1")), dynamic.applied)
+
+        vm.setKind(FeedKind.COMICS)
+
+        val comics = vm.uiState.first { it.kind == FeedKind.COMICS && it.items?.size == 2 }
+        assertEquals(setOf("vid1"), comics.selection.sources)
+        assertEquals(emptyList<AppliedChoice>(), comics.applied)
+
+        vm.setKind(FeedKind.DYNAMIC)
+
+        val restored = vm.uiState.first { it.kind == FeedKind.DYNAMIC && it.items?.singleOrNull()?.title == "Video one" }
+        assertEquals(setOf("vid1"), restored.selection.sources)
+        assertEquals(listOf(AppliedChoice.Source("vid1")), restored.applied)
+    }
+
+    @Test fun automaticResolvedToAFamilyDropsTheTypeEntries() = runTest {
+        repeat(9) { follow("comic$it", ContentType.COMIC) }
+        follow("video", ContentType.VIDEO)
+        val vm = viewModel()
+        val automatic = vm.uiState.first { it.resolved == FeedKind.COMICS && it.kinds.isNotEmpty() }
+        assertEquals(FeedKind.AUTOMATIC, automatic.kind)
+        vm.select(FeedFilter(types = setOf(ContentType.PODCAST), excludedTypes = setOf(ContentType.MUSIC)))
+        val state = vm.uiState.first { it.selection.types == setOf(ContentType.PODCAST) && it.selection.excludedTypes == setOf(ContentType.MUSIC) }
+        assertEquals(FeedKind.COMICS, state.effective)
+        assertEquals(emptyList<AppliedChoice>(), state.applied)
+    }
+
+    @Test fun anExcludedTypeShowsInAppliedChoicesAsExcluded() = runTest {
+        seed(item("a", "A video", 1), item("b", "A podcast", 2, ContentType.PODCAST))
+        graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
+        val vm = viewModel()
+        vm.uiState.first { it.items?.size == 2 }
+        vm.select(FeedFilter(types = setOf(ContentType.VIDEO), excludedTypes = setOf(ContentType.PODCAST)))
+        val state = vm.uiState.first { it.selection.types == setOf(ContentType.VIDEO) && it.selection.excludedTypes == setOf(ContentType.PODCAST) }
+        assertEquals(
+            listOf(
+                AppliedChoice.Type(ContentType.VIDEO, excluded = false),
+                AppliedChoice.Type(ContentType.PODCAST, excluded = true),
+            ),
+            state.applied,
+        )
+    }
+
+    @Test fun hideWatchedAddsHideWatchedToAppliedChoices() = runTest {
+        seed(item("a", "A video", 1))
+        graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
+        val vm = viewModel()
+        val off = vm.uiState.first { it.items != null && !it.hideWatched }
+        assertEquals(emptyList<AppliedChoice>(), off.applied)
+        vm.hideWatched(true)
+        val on = vm.uiState.first { it.hideWatched }
+        assertEquals(listOf(AppliedChoice.HideWatched), on.applied)
+        vm.hideWatched(false)
+        val again = vm.uiState.first { !it.hideWatched }
+        assertEquals(emptyList<AppliedChoice>(), again.applied)
+    }
+
+    @Test fun clearFiltersEmptiesAppliedChoices() = runTest {
+        db.subscriptions().upsert(Subscription("src1", "c1", "One", uploadGapMillis = HOUR, family = "VIDEO"))
+        db.subscriptions().upsert(Subscription("src2", "c2", "Two", uploadGapMillis = HOUR, family = "VIDEO"))
+        db.feed().upsertAll(
+            listOf(
+                FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = 2, fetchedAtMillis = 2),
+                FeedItem("src2", "i2", "c2", "Two", ContentType.VIDEO, "Two item", "u2", publishedAtMillis = 1, fetchedAtMillis = 1),
+            ),
+        )
+        graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
+        val vm = viewModel()
+        vm.uiState.first { it.offeredSources.size == 2 && it.frequencies == listOf(UploadFrequency.DAILY) }
+        vm.select(
+            FeedFilter(
+                sources = setOf("src1"),
+                types = setOf(ContentType.PODCAST),
+                frequencies = setOf(UploadFrequency.DAILY),
+            ),
+        )
+        val picked = vm.uiState.first {
+            it.selection.sources == setOf("src1") && it.selection.types == setOf(ContentType.PODCAST) && it.selection.frequencies == setOf(UploadFrequency.DAILY)
+        }
+        assertEquals(
+            listOf(
+                AppliedChoice.Source("src1"),
+                AppliedChoice.Type(ContentType.PODCAST, excluded = false),
+                AppliedChoice.Frequency(UploadFrequency.DAILY, excluded = false),
+            ),
+            picked.applied,
+        )
+
+        vm.clearFilters()
+
+        val cleared = vm.uiState.first { it.selection == FeedFilter() }
+        assertEquals(emptyList<AppliedChoice>(), cleared.applied)
+    }
+
+    @Test fun pickingAndClearingAHighlightLeavesAppliedChoicesUnchanged() = runTest {
+        seedDrowned()
+        val vm = viewModel()
+        vm.uiState.first { it.highlights.size == 2 && it.items?.size == 3 }
+        vm.select(FeedFilter(types = setOf(ContentType.VIDEO)))
+        val picked = vm.uiState.first { it.selection.types == setOf(ContentType.VIDEO) && it.items?.size == 2 }
+        val expected = listOf(AppliedChoice.Type(ContentType.VIDEO, excluded = false))
+        assertEquals(expected, picked.applied)
+
+        vm.pickHighlight(HighlightKind.VIDEOS)
+
+        val highlighted = vm.uiState.first { it.highlight == HighlightKind.VIDEOS && it.items?.singleOrNull()?.title == "Weekly upload" }
+        assertEquals(expected, highlighted.applied)
+
+        vm.pickHighlight(HighlightKind.VIDEOS)
+
+        val cleared = vm.uiState.first { it.highlight == null && it.items?.size == 2 }
+        assertEquals(expected, cleared.applied)
+    }
+
+    @Test fun aSavedSelectionRestoresAppliedChoices() = runTest {
+        db.subscriptions().upsert(Subscription("src1", "c1", "One", uploadGapMillis = HOUR, family = "VIDEO"))
+        db.subscriptions().upsert(Subscription("src2", "c2", "Two", uploadGapMillis = HOUR, family = "VIDEO"))
+        db.feed().upsertAll(
+            listOf(
+                FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = 2, fetchedAtMillis = 2),
+                FeedItem("src2", "i2", "c2", "Two", ContentType.VIDEO, "Two item", "u2", publishedAtMillis = 1, fetchedAtMillis = 1),
+            ),
+        )
+        graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
+        val handle = SavedStateHandle(
+            mapOf(
+                "sources" to arrayListOf("src1"),
+                "types" to arrayListOf("PODCAST"),
+                "frequencies" to arrayListOf("DAILY"),
+            ),
+        )
+
+        val state = viewModel(handle).uiState.first {
+            it.selection.sources == setOf("src1") && it.offeredSources.size == 2 && it.frequencies == listOf(UploadFrequency.DAILY)
+        }
+
+        assertEquals(
+            listOf(
+                AppliedChoice.Source("src1"),
+                AppliedChoice.Type(ContentType.PODCAST, excluded = false),
+                AppliedChoice.Frequency(UploadFrequency.DAILY, excluded = false),
+            ),
+            state.applied,
+        )
+    }
 }
