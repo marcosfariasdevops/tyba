@@ -83,6 +83,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -281,10 +282,51 @@ class VolumeActions(val download: (Volume) -> Unit, val show: (VolumeDialog) -> 
 
 private fun volumeCoverRef(c: CustomVolume): String = "${c.seriesId}#volume:${c.id}"
 
+/** A shelf's loading state: a horizontal row of portrait volume covers at the real shelf width. */
+@Composable
+fun VolumeShelfSkeleton(modifier: Modifier = Modifier, cover: Dp = SHELF_COVER) {
+    val type = MaterialTheme.typography
+    val margin = LocalGridMargin.current
+    LazyRow(
+        modifier.fillMaxWidth().clearAndSetSemantics {},
+        contentPadding = PaddingValues(horizontal = (margin - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm),
+        userScrollEnabled = false,
+    ) {
+        items(4) {
+            Column(Modifier.width(cover + Spacing.sm * 2).padding(Spacing.sm)) {
+                ThumbnailSkeleton(Modifier.width(cover), MaterialTheme.shapes.small, CardShape.PORTRAIT.aspect)
+                SkeletonLines(type.labelLarge, Modifier.padding(top = Spacing.xs), 1f)
+                SkeletonLines(type.bodySmall, Modifier, 0.6f)
+            }
+        }
+    }
+}
+
+/** Measures like a comic's [ChapterRow]: a 48 dp leading number block, no artwork, and two lines of text. */
+@Composable
+fun ChapterRowSkeleton(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    Row(
+        modifier.fillMaxWidth().clearAndSetSemantics {}.padding(start = LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) { SkeletonBlock(Modifier.size(width = 24.dp, height = 20.dp)) }
+        Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
+            SkeletonLines(type.titleSmall, Modifier, 1f)
+            SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
+        }
+        Spacer(Modifier.size(48.dp))
+    }
+}
+
 /** A shelved series' volumes as one page: the shelf in a row, then the chosen volume's chapters. */
 fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val st = b.shelfState
-    if (b.info == null || st == null) return loadingSkeletons(layout, 6)
+    if (b.info == null || st == null) {
+        item(key = "shelf-skeleton", span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton") { VolumeShelfSkeleton() }
+        items(4, key = { "chapter-skeleton$it" }, contentType = { "skeleton" }) { ChapterRowSkeleton() }
+        return
+    }
     if (st.noEntries) {
         return item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
             EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
@@ -466,7 +508,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
         }
     }
     when {
-        v.complete == null -> loadingSkeletons(layout, 6)
+        v.complete == null -> items(6, key = { "chapter-skeleton$it" }, contentType = { "skeleton" }) { ChapterRowSkeleton() }
 
         v.entries.isEmpty() -> if (failure.isEmpty()) {
             item(key = "empty/${v.id}", span = { GridItemSpan(maxLineSpan) }) {
