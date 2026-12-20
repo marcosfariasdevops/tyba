@@ -66,7 +66,7 @@ public object ChallengeDetector {
         return html.any { ch -> ch == '\u0000' || (ch < ' ' && ch != '\n' && ch != '\r' && ch != '\t') }
     }
 
-    private fun HttpResponse.isHtml(html: String, contentType: String?): Boolean = when (contentType) {
+    private fun isHtml(html: String, contentType: String?): Boolean = when (contentType) {
         null, "" -> html.trimStart().removePrefix("\uFEFF").startsWith("<")
         "text/html", "application/xhtml+xml" -> true
         else -> false
@@ -79,10 +79,8 @@ public object ChallengeDetector {
 
     private fun looksLikeCloudflareInterstitial(html: String): Boolean = CF_MARKERS.any { html.contains(it, ignoreCase = true) }
 
-    private fun looksLikeSignInWall(status: Int, html: String, response: HttpResponse, contentType: String?): Boolean {
-        if (status == 401 && !response.header("www-authenticate").isNullOrBlank()) return true
+    private fun looksLikeSignInWall(status: Int, html: String): Boolean {
         if (status != 200 && status != 401 && status != 403) return false
-        if (!response.isHtml(html, contentType)) return false
         if (!html.contains("password", ignoreCase = true)) return false
         val document = Ksoup.parse(html)
         val password = document.select("input").any { it.attr("type").equals("password", ignoreCase = true) }
@@ -102,10 +100,11 @@ public object ChallengeDetector {
         val contentType = response.contentType()
         if (response.isBinary(html, contentType)) return null
         if (cfHeader) return ExtensionChallengeException(extensionId, response.url, ChallengeKind.VERIFY)
+        if (!isHtml(html, contentType)) return null
         if (status in CF_STATUSES && looksLikeCloudflareInterstitial(html)) {
             return ExtensionChallengeException(extensionId, response.url, ChallengeKind.VERIFY)
         }
-        if (looksLikeSignInWall(status, html, response, contentType)) {
+        if (looksLikeSignInWall(status, html)) {
             return ExtensionChallengeException(extensionId, response.url, ChallengeKind.SIGN_IN)
         }
         return null

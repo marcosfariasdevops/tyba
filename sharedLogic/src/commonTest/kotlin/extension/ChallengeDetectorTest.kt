@@ -88,6 +88,38 @@ class ChallengeDetectorTest {
     }
 
     @Test
+    fun structuredJsonResponsesAreNotChallenges() {
+        val body = """{"error":"unauthorized","message":"Sign in to continue","password":true}"""
+        for (headers in listOf(
+            mapOf("content-type" to "application/json"),
+            mapOf("content-type" to "application/problem+json"),
+            mapOf("content-type" to "application/json", "www-authenticate" to "Bearer realm=\"api\""),
+        )) {
+            assertNull(ChallengeDetector.detect(extensionId, response(401, body, headers)))
+        }
+    }
+
+    @Test
+    fun bearerChallengeOnStructuredJsonIsNotASignInWall() {
+        val headers = mapOf(
+            "content-type" to "application/json",
+            "WWW-Authenticate" to "Bearer realm=\"api\", error=\"invalid_token\"",
+        )
+        assertNull(ChallengeDetector.detect(extensionId, response(401, """{"error":"invalid_token"}""", headers)))
+    }
+
+    @Test
+    fun html401WithWwwAuthenticateIsStillASignInChallenge() {
+        val error = detected(
+            401,
+            "<html><head><title>Sign in</title></head><body><form action=\"/login\"><input type=\"password\"></form></body></html>",
+            mapOf("content-type" to "text/html; charset=utf-8", "WWW-Authenticate" to "Basic realm=\"example\""),
+        )
+        assertEquals(ChallengeKind.SIGN_IN, error.kind)
+        assertSafeMessage(error)
+    }
+
+    @Test
     fun publicCatalogWithOptionalLoginIsNotASignInWall() {
         val html = """<title>Browse</title><nav><form action="/login"><input type="password"><button>Sign in</button></form></nav>
             <main><h1>Browse</h1><article>Public chapter</article></main>"""
