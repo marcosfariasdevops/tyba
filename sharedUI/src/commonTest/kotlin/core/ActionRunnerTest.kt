@@ -1,16 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,122 +14,143 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ActionRunnerTest {
-    private fun withScope(body: suspend (CoroutineScope) -> Unit) = runBlocking {
-        TestThreads().use { threads ->
-            val scope = threads.scope()
-            try {
-                body(scope)
-            } finally {
-                scope.cancel()
-            }
-        }
-    }
-
-    private suspend fun until(cond: () -> Boolean) = withTimeout(5_000) { while (!cond()) delay(10) }
-
     @Test
-    fun busyAtOnceAndUntilTheBlockEnds() = withScope { scope ->
-        val runner = ActionRunner(scope)
+    fun busyAtOnceAndUntilTheBlockEnds() = runTest {
+        val runner = ActionRunner(this)
         val gate = CompletableDeferred<Unit>()
         val job = runner.run { gate.await() }
         assertTrue(runner.busy)
+        advanceUntilIdle()
+        assertTrue(runner.busy)
         gate.complete(Unit)
-        job.join()
+        advanceUntilIdle()
+        assertTrue(job.isCompleted)
         assertFalse(runner.busy)
     }
 
     @Test
-    fun aFailureBecomesTheErrorText() = withScope { scope ->
-        val runner = ActionRunner(scope)
-        runner.run { throw IllegalStateException("boom") }.join()
+    fun aFailureBecomesTheErrorText() = runTest {
+        val runner = ActionRunner(this)
+        runner.run { throw IllegalStateException("boom") }
+        advanceUntilIdle()
         assertEquals("boom", runner.error)
         assertFalse(runner.busy)
     }
 
     @Test
-    fun describeWrapsTheText() = withScope { scope ->
-        val runner = ActionRunner(scope, describe = { "Failed: ${it.errorText()}" })
-        runner.run { throw IllegalStateException("boom") }.join()
+    fun describeWrapsTheText() = runTest {
+        val runner = ActionRunner(this, describe = { "Failed: ${it.errorText()}" })
+        runner.run { throw IllegalStateException("boom") }
+        advanceUntilIdle()
         assertEquals("Failed: boom", runner.error)
     }
 
     @Test
-    fun reportTakesTheTextInsteadOfError() = withScope { scope ->
+    fun reportTakesTheTextInsteadOfError() = runTest {
         val reported = mutableListOf<String>()
-        val runner = ActionRunner(scope, report = { reported += it })
-        runner.run { throw IllegalStateException("boom") }.join()
+        val runner = ActionRunner(this, report = { reported += it })
+        runner.run { throw IllegalStateException("boom") }
+        advanceUntilIdle()
         assertEquals(listOf("boom"), reported)
         assertNull(runner.error)
     }
 
     @Test
-    fun cancellationIsNotAFailure() = withScope { scope ->
-        val runner = ActionRunner(scope)
+    fun cancellationBeforeDispatchCleansUp() = runTest {
+        val runner = ActionRunner(this)
+        var entered = false
+        val job = runner.run { entered = true }
+        assertTrue(runner.busy)
+        job.cancel()
+        advanceUntilIdle()
+        assertFalse(entered)
+        assertFalse(runner.busy)
+        assertNull(runner.error)
+    }
+
+    @Test
+    fun cancellationIsNotAFailure() = runTest {
+        val runner = ActionRunner(this)
         val job = runner.run { awaitCancellation() }
+        advanceUntilIdle()
+        assertTrue(runner.busy)
         job.cancelAndJoin()
+        advanceUntilIdle()
         assertNull(runner.error)
         assertFalse(runner.busy)
     }
 
     @Test
-    fun aNewRunClearsTheLastError() = withScope { scope ->
-        val runner = ActionRunner(scope)
-        runner.run { throw IllegalStateException("boom") }.join()
+    fun aNewRunClearsTheLastError() = runTest {
+        val runner = ActionRunner(this)
+        runner.run { throw IllegalStateException("boom") }
+        advanceUntilIdle()
         assertNotNull(runner.error)
-        runner.run { }.join()
+        runner.run { }
+        advanceUntilIdle()
         assertNull(runner.error)
     }
 
     @Test
-    fun runIfIdleIsIgnoredWhileBusy() = withScope { scope ->
-        val runner = ActionRunner(scope)
+    fun runIfIdleIsIgnoredWhileBusy() = runTest {
+        val runner = ActionRunner(this)
         val gate = CompletableDeferred<Unit>()
         val first = runner.run { gate.await() }
         var called = false
         assertNull(runner.runIfIdle { called = true })
         assertFalse(called)
         gate.complete(Unit)
-        first.join()
-        runner.runIfIdle { called = true }!!.join()
+        advanceUntilIdle()
+        assertTrue(first.isCompleted)
+        val second = runner.runIfIdle { called = true }
+        assertNotNull(second)
+        advanceUntilIdle()
         assertTrue(called)
     }
 
     @Test
-    fun overlappingRunsKeepBusyUntilTheLastEnds() = withScope { scope ->
-        val runner = ActionRunner(scope)
+    fun overlappingRunsKeepBusyUntilTheLastEnds() = runTest {
+        val runner = ActionRunner(this)
         val a = CompletableDeferred<Unit>()
         val b = CompletableDeferred<Unit>()
         runner.run { a.await() }
         runner.run { b.await() }
+        advanceUntilIdle()
         a.complete(Unit)
-        delay(100)
+        advanceUntilIdle()
         assertTrue(runner.busy)
         b.complete(Unit)
-        until { !runner.busy }
+        advanceUntilIdle()
+        assertFalse(runner.busy)
     }
 
     @Test
-    fun theErrorCanBeSetInsideTheBlock() = withScope { scope ->
-        val runner = ActionRunner(scope)
-        runner.run { runner.error = "unknown link" }.join()
+    fun theErrorCanBeSetInsideTheBlock() = runTest {
+        val runner = ActionRunner(this)
+        runner.run { runner.error = "unknown link" }
+        advanceUntilIdle()
         assertEquals("unknown link", runner.error)
     }
 
     @Test
-    fun retryRunsTheFailedBlockAgainAndIsGoneOnceItWorks() = withScope { scope ->
-        val runner = ActionRunner(scope)
+    fun retryRunsTheFailedBlockAgainAndIsGoneOnceItWorks() = runTest {
+        val runner = ActionRunner(this)
         var calls = 0
         runner.run {
             calls++
             if (calls == 1) error("offline")
         }
-        until { runner.error != null }
-        val retry = runner.retry
-        assertTrue(retry != null)
+        advanceUntilIdle()
+        assertEquals(1, calls)
+        assertNotNull(runner.error)
+        val retry = assertNotNull(runner.retry)
         retry()
-        until { calls == 2 && !runner.busy }
-        assertEquals(null, runner.error)
-        assertEquals(null, runner.retry)
+        advanceUntilIdle()
+        assertEquals(2, calls)
+        assertFalse(runner.busy)
+        assertNull(runner.error)
+        assertNull(runner.retry)
     }
 }
