@@ -125,7 +125,9 @@ class FeedKindTabsTest : UiTest() {
                 FeedKindSwitcher(listOf(FeedKind.AUTOMATIC, FeedKind.DYNAMIC, FeedKind.VIDEOS, FeedKind.COMICS), FeedKind.AUTOMATIC, FeedKind.COMICS, compact = false, onPick = {})
             }
         }
-        listOf(automaticAsComics(), all, videos, comics).forEach { label -> onNodeWithContentDescription(label).assertIsDisplayed() }
+        listOf(automaticAsComics(), all, videos, comics).forEach { label ->
+            onNodeWithContentDescription(label).assertIsDisplayed().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+        }
     }
 
     @Test fun fiveKindsScrollAndShowTheSelectedLastTab() = runComposeUiTest(240, 200) {
