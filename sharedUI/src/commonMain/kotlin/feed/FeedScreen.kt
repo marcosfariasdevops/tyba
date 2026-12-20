@@ -325,7 +325,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         }
                         if (subs == null) {
                             ChipBarSkeleton()
-                        } else if (!subs.isNullOrEmpty()) {
+                        } else if (subs.isNotEmpty()) {
                             FilterBar(
                                 scope = filter,
                                 narrowing = narrowing,
@@ -337,13 +337,13 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 onInspect = viewModel::inspect,
                                 onChange = { viewModel.select(it) },
                             )
+                            FeedActiveFilters(
+                                applied = applied,
+                                installed = installed,
+                                onRemove = viewModel::removeApplied,
+                                onClear = viewModel::clearApplied,
+                            )
                         }
-                        FeedActiveFilters(
-                            applied = applied,
-                            installed = installed,
-                            onRemove = viewModel::removeApplied,
-                            onClear = viewModel::clearApplied,
-                        )
                     }
                 },
                 search = search.spec(

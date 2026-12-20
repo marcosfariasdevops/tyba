@@ -1,8 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -16,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -26,7 +25,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -57,8 +56,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.local_source_name
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_rss
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-
-private const val CLOSE_TARGET = 48
 
 /**
  * The Feed's applied advanced filters as removable chips (docs/ui.md): nothing while [applied] is empty, else one
@@ -150,6 +147,7 @@ private fun ActiveFilterChipView(chip: ActiveFilterChip, onRemove: (AppliedChoic
             if (remove) onRemove(chip.choice)
             remove
         }
+        .minimumInteractiveComponentSize()
         .semantics {
             contentDescription = removeLabel
             if (excludedLabel != null) stateDescription = excludedLabel
@@ -160,6 +158,7 @@ private fun ActiveFilterChipView(chip: ActiveFilterChip, onRemove: (AppliedChoic
         label = {
             Text(
                 label,
+                Modifier.clearAndSetSemantics {},
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textDecoration = if (chip.excluded) TextDecoration.LineThrough else null,
@@ -167,17 +166,12 @@ private fun ActiveFilterChipView(chip: ActiveFilterChip, onRemove: (AppliedChoic
         },
         modifier = modifier,
         leadingIcon = if (chip.excluded) {
-            { Icon(Icons.Default.Block, null, Modifier.size(18.dp)) }
+            { Icon(Icons.Default.Block, null, Modifier.size(18.dp).testTag("feed-active-excluded")) }
         } else {
             null
         },
         trailingIcon = {
-            Box(
-                Modifier.size(CLOSE_TARGET.dp).clickable(role = Role.Button) { onRemove(chip.choice) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Default.Close, null, Modifier.size(18.dp))
-            }
+            Icon(Icons.Default.Close, null, Modifier.size(18.dp))
         },
     )
 }

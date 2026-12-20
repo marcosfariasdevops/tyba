@@ -25,7 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,7 +96,7 @@ internal fun FeedFilterSheet(
         }
     }
     BackHandler(onBack = hide)
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    SideEffect(Unit) { focus.requestFocus() }
     ModalBottomSheet(
         onDismissRequest = hide,
         modifier = Modifier.testTag("feed-filter-sheet"),
@@ -165,7 +165,7 @@ internal fun FeedFilterPane(
     val title = filterPanelTitle(appliedCount)
     val closeLabel = stringResource(Res.string.feed_filter_close)
     BackHandler(onBack = onClose)
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    SideEffect(Unit) { focus.requestFocus() }
     Surface(
         Modifier.fillMaxSize().padding(end = LocalGridMargin.current, bottom = Spacing.lg)
             .focusRequester(focus).focusable().onPreviewKeyEvent { e ->
