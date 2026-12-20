@@ -37,7 +37,7 @@ private const val MAX_ENCODED_PAGE_BYTES = 32L * 1024 * 1024
 private val pageDecodePermit = Semaphore(1)
 
 fun ImageRequest.Builder.descramblePage(spec: PageDescramble) {
-    // why: over-limit lists are not copied into the request or cached; the extension runtime already bounds parsed JSON by its 64 MB sandbox
+    // why: rejecting before the copy keeps an over-limit tile list out of the request and Coil's extras
     val bounded = spec.rects.size <= MAX_RECTS && (spec.xorKey?.length ?: 0) <= MAX_ENCODED_KEY_LENGTH
     val requestSpec = if (bounded) spec.copy(rects = spec.rects.toList()) else PageDescramble(0, 0)
     extras[DescrambleSpec] = requestSpec

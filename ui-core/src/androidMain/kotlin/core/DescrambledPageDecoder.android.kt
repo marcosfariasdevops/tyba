@@ -20,7 +20,7 @@ internal actual suspend fun decodeDescrambledPage(bytes: ByteArray, spec: PageDe
     val (sourceWidth, sourceHeight) = orientedSize(bounds.outWidth, bounds.outHeight, orientation)
     spec.validateSource(sourceWidth, sourceHeight)
 
-    // why: BitmapFactory leaves EXIF orientation unapplied, so tiles address the original raster
+    // why: BitmapFactory decodes the raw raster, so EXIF orientation is applied before source validation and tile placement
     val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
     val decoded = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)) { "Cannot decode page source" }
     check(decoded.width == bounds.outWidth && decoded.height == bounds.outHeight) { "Decoded page size differs from its header" }
