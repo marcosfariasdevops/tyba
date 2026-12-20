@@ -263,6 +263,7 @@ import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
@@ -395,8 +396,10 @@ fun Thumbnail(
                 AsyncImage(pinned, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha)
             }
             val squareArt = type.squareArt
+            // why: a square frame holds square art whole, so a podcast cover fills it; only a wider frame puts it beside a waveform
+            val squareFrame = abs(aspect - 1f) < 0.01f
             // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art; full-bleed art needs none
-            val artFills = type != ContentType.PODCAST
+            val artFills = type != ContentType.PODCAST || squareFrame
             if (pinned == null && url != null && !broken && squareArt && !artFills) {
                 key(url, loadKey) {
                     // why: a blur hides the detail, so the art is decoded at a thumbnail size and blurred once there, not on every frame (#486)
@@ -412,8 +415,8 @@ fun Thumbnail(
             // why: keyed by the URL and the retry count so a retry builds a new request; Coil does not cache a failure
             if (pinned == null && url != null && !broken) {
                 key(url, loadKey) {
-                    when (type) {
-                        ContentType.PODCAST -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), source = itemSource)
+                    when {
+                        type == ContentType.PODCAST && !squareFrame -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), source = itemSource)
                         else -> AsyncImage(sourceImageModel(context, url, itemSource), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
                     }
                 }

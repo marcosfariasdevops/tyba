@@ -297,7 +297,7 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onPlay: (
                         rememberThumbnailCandidates(g.item),
                         g.item.type,
                         // why: a cover (portrait or square) is capped narrower than a frame so it does not fill the pane's height
-                        Modifier.widthIn(max = if (g.item.cardShape == CardShape.LANDSCAPE) 560.dp else 240.dp).fillMaxWidth().clip(MaterialTheme.shapes.large)
+                        (if (g.item.cardShape == CardShape.LANDSCAPE) Modifier else Modifier.widthIn(max = 240.dp)).fillMaxWidth().clip(MaterialTheme.shapes.large)
                             .clickable(onClickLabel = stringResource(CoreRes.string.player_play), role = Role.Button) { onPlay(g.item) },
                         g.item.durationSeconds,
                         itemSource = g.item.source,

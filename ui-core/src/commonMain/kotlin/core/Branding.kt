@@ -57,8 +57,8 @@ private fun SizedImage.fits(shape: CardShape): Boolean {
     if (w <= 0 || h <= 0) return false
     val aspect = w.toFloat() / h
     return when (shape) {
-        CardShape.LANDSCAPE -> aspect > 1f
-        CardShape.PORTRAIT -> aspect < 1f
+        CardShape.LANDSCAPE -> aspect > 1.1f
+        CardShape.PORTRAIT -> aspect < 0.9f
         CardShape.SQUARE -> abs(aspect - 1f) <= 0.1f
     }
 }

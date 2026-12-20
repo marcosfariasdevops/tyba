@@ -347,9 +347,9 @@ private const val LIST_SHELF_ROWS = 4
 /**
  * The card width of a grid shelf. Auto (or a View not read yet) keeps the fixed widths; a chosen column count `n` makes `n` cards fit across [width], within 120 to 480dp.
  */
-// why: portrait and square covers (comics, books, music, podcasts, audiobooks) are narrower than a video's 16:9 card
-private fun shelfCardWidth(type: ContentType?, density: FeedDensity?, width: Dp): Dp {
-    val narrow = type != null && cardShape(type) != CardShape.LANDSCAPE
+// why: portrait and square covers (comics, books, series, music, podcasts, audiobooks) are narrower than a video's 16:9 card
+private fun shelfCardWidth(shape: CardShape, density: FeedDensity?, width: Dp): Dp {
+    val narrow = shape != CardShape.LANDSCAPE
     val n = density?.columns ?: return if (narrow) {
         if (paneSizeClass(width).atLeastMedium) 160.dp else 132.dp
     } else {
@@ -368,7 +368,9 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
     }
     val margin = LocalGridMargin.current
     val shown = feed.items.withoutHiddenSourced()
-    val cardW = shelfCardWidth(type, density, env.width)
+    // why: the shelf's width follows what its cards are, so a video shelf of series gets cover widths; the section type stands in until items arrive
+    val shape = shown.groupingBy { it.item.cardShape }.eachCount().maxByOrNull { it.value }?.key ?: type?.let { cardShape(it) } ?: CardShape.LANDSCAPE
+    val cardW = shelfCardWidth(shape, density, env.width)
     val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), cardW + Spacing.sm * 2, fixedColumns = 1) }
     val rowState = rememberLazyListState()
     HorizontalScrollFrame(rowState) {
