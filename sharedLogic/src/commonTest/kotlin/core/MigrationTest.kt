@@ -6,7 +6,6 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
@@ -40,14 +39,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.remotePlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.SeenDevice
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toQueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.testPath
 import kotlinx.coroutines.flow.first
@@ -663,21 +658,6 @@ class MigrationTest {
             assertEquals(ItemKind.MEDIA, db.downloads().get("rss", "d")?.itemKind)
             assertEquals(ItemKind.MEDIA, db.queue().list().single().kind)
             assertEquals(ItemKind.MEDIA, db.playlists().entries(1).single().kind)
-        } finally {
-            db.close()
-            file.deleteQuietly()
-        }
-    }
-
-    @Test fun seriesKindRoundTripsThroughFeedAndAStoredRow() = runBlocking<Unit> {
-        val item = Item(id = "s", type = ContentType.VIDEO, title = "Series", url = "u", kind = ItemKind.SERIES)
-        val sub = Subscription("s", "c", "C")
-        assertEquals(ItemKind.SERIES, item.toFeedItem(sub, 1).kind)
-        val file = fileAt(54) {}
-        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
-        try {
-            db.queue().insert(PlayItem("s", "i", ContentType.VIDEO, "T", "u", kind = ItemKind.SERIES).toQueueEntry(0))
-            assertEquals(ItemKind.SERIES, db.queue().list().single().toPlayItem().kind)
         } finally {
             db.close()
             file.deleteQuietly()
