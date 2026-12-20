@@ -1,8 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,6 +35,12 @@ class CardShapeTest {
         assertEquals(16f / 9f, CardShape.LANDSCAPE.aspect)
         assertEquals(2f / 3f, CardShape.PORTRAIT.aspect)
         assertEquals(1f, CardShape.SQUARE.aspect)
+    }
+
+    @Test
+    fun itemsReadTheRuleWithTheirKind() {
+        assertEquals(CardShape.PORTRAIT, Item("s", ContentType.VIDEO, "Show", "u", kind = ItemKind.SERIES).cardShape)
+        assertEquals(CardShape.SQUARE, PlayItem("src", "s", ContentType.PODCAST, "Show", "u", kind = ItemKind.SERIES).cardShape)
     }
 
     @Test
