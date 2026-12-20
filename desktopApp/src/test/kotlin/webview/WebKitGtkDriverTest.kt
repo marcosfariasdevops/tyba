@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.webview
 import com.sun.jna.Callback
 import com.sun.jna.Memory
 import com.sun.jna.Native
+import com.sun.jna.NativeLong
 import com.sun.jna.Pointer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
@@ -189,6 +190,28 @@ class WebKitGtkDriverTest {
         }
     }
 
+    @Test fun reuseRemovesSignalsAndTimersAndDrainsAnOutstandingInteractiveClear() {
+        for (isGtk4 in listOf(true, false)) {
+            val fake = ScriptedGtk(isGtk4)
+            fake.onRun = {
+                fake.click("Clear cookies")
+                fake.click("Done")
+            }
+            val done = WebKitGtkDriver.run(command(mode = "interactive"), fake.libs)
+            assertTrue(done.ok)
+            assertEquals(0, fake.reloadCalls)
+            assertEquals(0, fake.connectedSignals)
+            assertEquals(1, fake.destroyedWindows)
+
+            fake.onRun = { fake.loadChanged(LOAD_FINISHED) }
+            val next = WebKitGtkDriver.run(command(timeoutMillis = 2_000L).copy(proxyPassword = "fresh"), fake.libs)
+            assertTrue(next.ok)
+            assertEquals("http://tyba:fresh@127.0.0.1:4321", fake.proxyUri)
+            assertEquals(0, fake.connectedSignals)
+            assertEquals(0, fake.scheduledTimers)
+        }
+    }
+
     @Test fun nativeCaptureStopsAt500EntriesAndBoundsCapturedHeaders() {
         val fake = ScriptedGtk(isGtk4 = true)
         val hugeHeaders = (0 until 80).associate { "X-H$it" to "v$it" } + ("X-Long" to "x".repeat(5_000))
@@ -239,7 +262,13 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
     private var next = 100L
     private fun ptr() = Pointer(next++)
     private val handlers = mutableMapOf<Pair<Pointer, String>, Callback>()
-    private val timeouts = mutableListOf<WebKitGtkDriver.TimeoutCallback>()
+    private var nextSignal = 1L
+    private val signals = mutableMapOf<Long, Pair<Pointer, String>>()
+    private var nextTimeout = 0
+    private val timeouts = mutableMapOf<Int, WebKitGtkDriver.TimeoutCallback>()
+    val connectedSignals: Int get() = handlers.size
+    val scheduledTimers: Int get() = timeouts.size
+    var destroyedWindows = 0
     private val uris = mutableMapOf<Pointer, String>()
     private val methods = mutableMapOf<Pointer, String>()
     private val requestHeaders = mutableMapOf<Pointer, MutableMap<String, String>>()
@@ -259,6 +288,7 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
     var requestHeaderReads = 0
     val clearTypes = mutableListOf<Int>()
     private val clearCallbacks = mutableListOf<WebKitGtkDriver.AsyncReadyCallback?>()
+    private var deliverCancelledClear = false
     val seeded = mutableListOf<String>()
     val injectedScripts = mutableListOf<String>()
     val buttonLabels = mutableListOf<String>()
@@ -296,7 +326,9 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
 
     fun loadChanged(event: Int) = signal<WebKitGtkDriver.LoadChangedCallback>("load-changed").invoke(null, event)
 
-    fun fireTimeout(index: Int): Int = timeouts[index].invoke(null)
+    fun fireTimeout(index: Int): Int = timeouts.getValue(index).invoke(null).also {
+        if (it == 0) timeouts.remove(index)
+    }
 
     fun finishClear() {
         val callback = clearCallbacks.removeFirstOrNull() ?: return
@@ -324,7 +356,14 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
     val gtk = object : WebKitGtkDriver.GtkLib {
         override fun gtk_init() = Unit
         override fun gtk_init_check(argc: Int, argv: Pointer?): Int = 1
+        override fun gtk_window_new(): Pointer = ptr()
         override fun gtk_window_new(type: Int): Pointer = ptr()
+        override fun gtk_window_destroy(window: Pointer) {
+            destroyedWindows++
+        }
+        override fun gtk_widget_destroy(widget: Pointer) {
+            destroyedWindows++
+        }
         override fun gtk_window_set_title(window: Pointer, title: String) = Unit
         override fun gtk_window_set_default_size(window: Pointer, width: Int, height: Int) = Unit
         override fun gtk_window_set_child(window: Pointer, child: Pointer) = Unit
@@ -348,7 +387,10 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
 
     val glib = object : WebKitGtkDriver.GLib {
         private var quit = false
-        override fun g_main_loop_new(context: Pointer?, isRunning: Int): Pointer = ptr()
+        override fun g_main_loop_new(context: Pointer?, isRunning: Int): Pointer {
+            quit = false
+            return ptr()
+        }
         override fun g_main_loop_run(loop: Pointer) {
             if (!quit) onRun()
         }
@@ -356,18 +398,43 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
             quit = true
         }
         override fun g_main_loop_unref(loop: Pointer) = Unit
-        override fun g_main_context_iteration(context: Pointer?, mayBlock: Int): Int = 0
-        override fun g_timeout_add(interval: Int, function: WebKitGtkDriver.TimeoutCallback, data: Pointer?): Int {
-            timeouts += function
-            return timeouts.size
+        override fun g_main_context_iteration(context: Pointer?, mayBlock: Int): Int {
+            if (!deliverCancelledClear) return 0
+            finishClear()
+            deliverCancelledClear = clearCallbacks.isNotEmpty()
+            return 1
         }
+        override fun g_timeout_add(interval: Int, function: WebKitGtkDriver.TimeoutCallback, data: Pointer?): Int {
+            val id = nextTimeout++
+            timeouts[id] = function
+            return id
+        }
+        override fun g_source_remove(id: Int): Int = if (timeouts.remove(id) != null) 1 else 0
         override fun g_list_free(list: Pointer) = Unit
+        override fun g_free(pointer: Pointer) = Unit
     }
 
     val gobj = object : WebKitGtkDriver.GObjectLib {
+        override fun g_object_new(type: NativeLong, firstProperty: String, vararg properties: Any?): Pointer = ptr()
+        override fun g_object_ref_sink(instance: Pointer): Pointer = instance
+        override fun g_object_unref(instance: Pointer) = Unit
+        override fun g_signal_handler_is_connected(instance: Pointer, id: Long): Int = if (id in signals) 1 else 0
+        override fun g_signal_handler_disconnect(instance: Pointer, id: Long) {
+            handlers.remove(signals.getValue(id))
+            signals.remove(id)
+        }
         override fun g_signal_connect_data(instance: Pointer, detailedSignal: String, handler: Callback, data: Pointer?, destroyData: Pointer?, connectFlags: Int): Long {
             handlers[instance to detailedSignal] = handler
-            return handlers.size.toLong()
+            val id = nextSignal++
+            signals[id] = instance to detailedSignal
+            return id
+        }
+    }
+
+    val gio = object : WebKitGtkDriver.Gio {
+        override fun g_cancellable_new(): Pointer = ptr()
+        override fun g_cancellable_cancel(cancellable: Pointer) {
+            deliverCancelledClear = clearCallbacks.isNotEmpty()
         }
     }
 
@@ -409,15 +476,14 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
             clearTypes += types
             clearCallbacks += callback
         }
-        override fun webkit_web_view_new_with_network_session(session: Pointer): Pointer = ptr()
-        override fun webkit_web_context_new(): Pointer = ptr()
-        override fun webkit_web_context_get_website_data_manager(context: Pointer): Pointer = ptr()
+        override fun webkit_website_data_manager_clear_finish(manager: Pointer, result: Pointer?, error: Pointer?): Int = 1
+        override fun webkit_web_view_get_type(): NativeLong = NativeLong(1)
+        override fun webkit_website_data_manager_new(firstOption: String, vararg options: Any?): Pointer = ptr()
+        override fun webkit_web_context_new_with_website_data_manager(manager: Pointer): Pointer = ptr()
         override fun webkit_website_data_manager_set_network_proxy_settings(manager: Pointer, mode: Int, settings: Pointer) = Unit
         override fun webkit_web_context_get_cookie_manager(context: Pointer): Pointer = ptr()
         override fun webkit_web_view_new_with_context(context: Pointer): Pointer = ptr()
-        override fun webkit_web_view_load_uri(webView: Pointer, uri: String) {
-            loaded = uri
-        }
+        override fun webkit_web_view_stop_loading(webView: Pointer) = Unit
         override fun webkit_web_view_load_request(webView: Pointer, request: Pointer) {
             loaded = uris[request]
             loadedHeaders = requestHeaders[request]?.toMap().orEmpty()
@@ -436,11 +502,15 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
         override fun webkit_user_content_manager_add_script(manager: Pointer, script: Pointer) {
             injectedScripts += scriptSources[script].orEmpty()
         }
+        override fun webkit_user_script_unref(script: Pointer) = Unit
         override fun webkit_policy_decision_ignore(decision: Pointer?) = Unit
         override fun webkit_navigation_policy_decision_get_navigation_action(decision: Pointer?): Pointer? = decision
         override fun webkit_navigation_action_get_request(action: Pointer?): Pointer? = action
         override fun webkit_cookie_manager_set_persistent_storage(manager: Pointer, filename: String, storage: Int) = Unit
-        override fun webkit_cookie_manager_add_cookie(manager: Pointer, cookie: Pointer, cancellable: Pointer?, callback: Pointer?, userData: Pointer?) = Unit
+        override fun webkit_cookie_manager_add_cookie(manager: Pointer, cookie: Pointer, cancellable: Pointer?, callback: WebKitGtkDriver.AsyncReadyCallback, userData: Pointer?) {
+            callback.invoke(manager, ptr(), null)
+        }
+        override fun webkit_cookie_manager_add_cookie_finish(manager: Pointer, result: Pointer?, error: Pointer?): Int = 1
         override fun webkit_cookie_manager_get_cookies(manager: Pointer, uri: String, cancellable: Pointer?, callback: WebKitGtkDriver.AsyncReadyCallback, userData: Pointer?) {
             callback.invoke(manager, ptr(), null)
         }
@@ -456,7 +526,9 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
             callback.invoke(webView, result, null)
         }
         override fun webkit_web_view_evaluate_javascript_finish(webView: Pointer, result: Pointer?, error: Pointer?): Pointer? = result
-        override fun jsc_value_to_string(value: Pointer): String? = jsResults[value]
+        override fun jsc_value_to_string(value: Pointer): Pointer? = jsResults[value]?.let {
+            Memory(it.toByteArray(Charsets.UTF_8).size + 1L).apply { setString(0, it, "UTF-8") }
+        }
         override fun webkit_web_view_go_back(webView: Pointer) {
             goBackCalls++
         }
@@ -465,5 +537,5 @@ private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean =
         }
     }
 
-    val libs = WebKitGtkDriver.GtkLibs(gtk, wk, glib, gobj, if (withSoup) soup else null, isGtk4)
+    val libs = WebKitGtkDriver.GtkLibs(gtk, wk, glib, gobj, gio, if (withSoup) soup else null, isGtk4)
 }

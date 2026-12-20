@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewScriptStateKe
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 internal object WkWebViewDriver {
     private const val PROCESS_GRACE_MILLIS = 5_000L
@@ -268,6 +267,8 @@ internal object WkWebViewDriver {
               }
               webView.loadRequest(req);
               app.run;
+              webView.stopLoading;
+              webView.navigationDelegate = null;
               const outText = resultJson || JSON.stringify({ ok: false, error: 'WKWebView exited without result' });
               const data = $(outText + '\n').dataUsingEncoding($.NSUTF8StringEncoding);
               $.NSFileHandle.fileHandleWithStandardOutput.writeData(data);
@@ -285,30 +286,13 @@ internal object WkWebViewDriver {
             return HelperResult(ok = false, error = "macOS 14+ WebKit.framework / Network.framework / osascript is unavailable")
         }
         val script = buildWkWebViewScript(command)
-        val process = ProcessBuilder("/usr/bin/osascript", "-l", "JavaScript", "-")
+        val builder = ProcessBuilder("/usr/bin/osascript", "-l", "JavaScript", "-")
             .apply { environment()["TYBA_WV_CMD"] = helperJson.encodeToString(HelperCommand.serializer(), command) }
-            .redirectErrorStream(false)
-            .start()
-        return try {
-            process.outputStream.bufferedWriter().use { it.write(script) }
-            val timeout = command.timeoutMillis?.plus(PROCESS_GRACE_MILLIS)
-            if (timeout != null) {
-                if (!process.waitFor(timeout, TimeUnit.MILLISECONDS)) {
-                    process.destroyForcibly()
-                    return HelperResult(ok = false, error = "WKWebView timed out after ${command.timeoutMillis}ms")
-                }
-            } else {
-                process.waitFor()
-            }
-            val stdout = process.inputStream.bufferedReader().readText().trim()
-            val stderr = process.errorStream.bufferedReader().readText().trim()
-            if (stdout.isEmpty()) {
-                HelperResult(ok = false, error = stderr.ifEmpty { "WKWebView exited with code ${process.exitValue()}" })
-            } else {
-                helperJson.decodeFromString(HelperResult.serializer(), stdout)
-            }
-        } finally {
-            if (process.isAlive) process.destroyForcibly()
+        val run = runCaptured(builder, script, command.timeoutMillis?.plus(PROCESS_GRACE_MILLIS))
+        return when {
+            run.timedOut -> HelperResult(ok = false, error = "WKWebView timed out after ${command.timeoutMillis}ms")
+            run.exitCode != 0 || run.stdout.isEmpty() -> HelperResult(ok = false, error = "WKWebView exited with code ${run.exitCode}")
+            else -> helperJson.decodeFromString(HelperResult.serializer(), run.stdout)
         }
     }
 }
