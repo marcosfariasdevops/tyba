@@ -1,27 +1,43 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.unit.dp
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -55,6 +71,19 @@ import kotlin.test.assertTrue
 class FeedFilterPanelTest : UiTest() {
     private val hour = 3_600_000L
     private val day = 24 * hour
+    private var systemBack: () -> Unit = {}
+
+    @Composable
+    private fun SystemBack(content: @Composable () -> Unit) {
+        val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+        val input = remember { DirectNavigationEventInput() }
+        DisposableEffect(dispatcher) {
+            dispatcher?.addInput(input)
+            onDispose { dispatcher?.removeInput(input) }
+        }
+        systemBack = { input.backCompleted() }
+        content()
+    }
 
     private fun seeded() = testDatabase().let { db ->
         val lib = testGraph(db)
@@ -246,6 +275,84 @@ class FeedFilterPanelTest : UiTest() {
         }
         assertTrue(onAllNodesWithTag("feed-grid-pane-handle").fetchSemanticsNodes().all { it.boundsInRoot.isEmpty })
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
+    }
+
+    @Test fun everyTappablePanelRowIsAtLeast48DpTall() = runComposeUiTest(1440, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-rss"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-hide-watched"))
+        listOf("feed-filter-type-PODCAST", "feed-filter-source-rss", "feed-filter-hide-watched").forEach { tag ->
+            onNodeWithTag(tag).performScrollTo().assertHeightIsAtLeast(48.dp)
+        }
+    }
+
+    @Test fun escapingTheOpenPaneClosesItAndRestoresTheHighlightsPane() = runComposeUiTest(1440, 900) {
+        val lib = highlights()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlights-pane"))
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
+        waitForIdle()
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+        waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlights-pane"))
+    }
+
+    @Test fun backClosesTheOpenPane() = runComposeUiTest(1440, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { SystemBack { FeedScreen({}, onOpenSubscriptions = {}) } } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
+        runOnIdle { systemBack() }
+        waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun escapeInTheSearchFieldLeavesTheOpenPaneAlone() = runComposeUiTest(1440, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
+        waitForIdle()
+        val field = onAllNodes(hasSetTextAction()).onLast()
+        field.performClick()
+        waitForIdle()
+        field.assertIsFocused()
+        field.performTextInput("pod")
+        waitForIdle()
+        field.performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        onNodeWithTag("feed-filter-pane").assertExists()
+    }
+
+    @Test fun dismissingTheSheetReturnsFocusToTheFilterAction() = runComposeUiTest(411, 891) {
+        val lib = seeded()
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-sheet"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-show-results"))
+        onNodeWithTag("feed-filter-show-results").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
+        waitUntil { onAllNodes(hasTestTag("feed-filter-action") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").assertIsFocused()
+    }
+
+    @Test fun closingThePaneReturnsFocusToTheFilterAction() = runComposeUiTest(1440, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-close"))
+        onNodeWithTag("feed-filter-close").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
+        waitUntil { onAllNodes(hasTestTag("feed-filter-action") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").assertIsFocused()
     }
 
     @Test fun resizingFromExpandedToCompactWhileOpenShowsTheSheetWithTheSameSelection() = runComposeUiTest(1440, 900) {
