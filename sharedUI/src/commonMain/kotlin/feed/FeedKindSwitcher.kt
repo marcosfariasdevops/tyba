@@ -84,9 +84,9 @@ internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, resolved: F
         val style = MaterialTheme.typography.titleSmall
         val density = LocalDensity.current
         val share = (maxWidth - margin * 2) / kinds.size.coerceAtLeast(1)
-        val fits = remember(labels, style, share, compact, density) {
+        val fits = remember(labels, style, share, compact, density, measurer) {
             kinds.size <= 4 && !compact && labels.all { label ->
-                with(density) { measurer.measure(label, style, maxLines = 1, softWrap = false).size.width.toDp() } + LeadingIconTabChrome <= share
+                with(density) { measurer.measure(label, style, maxLines = 1, softWrap = false).size.width.toDp() } + LeadingIconTabChrome + FitSlack <= share
             }
         }
         if (fits) {
@@ -108,6 +108,9 @@ internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, resolved: F
 
 // why: LeadingIconTab pads its content 16 dp on each side and puts 8 dp between the 24 dp icon and the label (Material 3 Tab.kt)
 private val LeadingIconTabChrome = 16.dp + 24.dp + 8.dp + 16.dp
+
+// why: the measured label and the row's integer share can round apart by a pixel, which would ellipsize a label that just fits
+private val FitSlack = 1.dp
 
 private val FeedKind.icon: ImageVector
     get() = when (this) {
