@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
@@ -40,10 +41,13 @@ public interface ItemRow {
 
     /** The item's age rating when the source gave one; null for rows that do not store it (docs/library.md). */
     public val contentRating: ContentRating? get() = null
+
+    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); [ItemKind.MEDIA] for rows that do not store it. */
+    public val itemKind: ItemKind get() = ItemKind.MEDIA
 }
 
 /** The one conversion from a stored row to what the player and the cards take. */
-public fun ItemRow.toPlayItem(): PlayItem = this as? PlayItem ?: PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating)
+public fun ItemRow.toPlayItem(): PlayItem = this as? PlayItem ?: PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating, kind = itemKind)
 
 /** The playlist row for this item at [position]. */
-public fun ItemRow.toPlaylistEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry = PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails, contentRating)
+public fun ItemRow.toPlaylistEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry = PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails, contentRating, kind = itemKind)
