@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PageDescramble
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.ktor.client.HttpClient
@@ -13,7 +14,12 @@ internal const val CHAPTER_INDEX = "pages.json"
 private const val IMAGE_EXTENSIONS = "jpg jpeg png webp gif avif jxl bmp heic heif"
 
 @Serializable
-internal data class ChapterPage(val file: String, val width: Int? = null, val height: Int? = null)
+internal data class ChapterPage(
+    val file: String,
+    val width: Int? = null,
+    val height: Int? = null,
+    val descramble: PageDescramble? = null,
+)
 
 @Serializable
 internal data class ChapterIndex(val pages: List<ChapterPage>)
@@ -35,7 +41,7 @@ internal fun pageFileName(index: Int, count: Int, url: String): String {
 }
 
 internal fun writeChapterIndex(dir: Path, images: List<PageImage>, names: List<String>) {
-    val index = ChapterIndex(images.mapIndexed { i, p -> ChapterPage(names[i], p.width, p.height) })
+    val index = ChapterIndex(images.mapIndexed { i, p -> ChapterPage(names[i], p.width, p.height, p.descramble) })
     (dir / CHAPTER_INDEX).writeText(indexJson.encodeToString(ChapterIndex.serializer(), index))
 }
 

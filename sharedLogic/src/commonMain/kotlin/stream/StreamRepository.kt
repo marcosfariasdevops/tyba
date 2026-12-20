@@ -498,9 +498,12 @@ public class RoomStreamRepository(
         val dir = e.path?.toPath() ?: return null
         if (!e.type.paged || e.status != DownloadStatus.DONE || !dir.isChapterDir()) return null
         val index = readChapterIndex(dir)?.takeIf { it.pages.isNotEmpty() } ?: return null
-        val files = index.pages.map { dir / it.file }
-        if (files.any { !it.isFile() }) return null
-        return Pages(files.mapIndexed { i, f -> PageImage(fileUri(f), index.pages[i].width, index.pages[i].height) })
+        val images = index.pages.map { page ->
+            val file = dir / page.file
+            if (!file.isFile()) return null
+            PageImage(fileUri(file), page.width, page.height, page.descramble)
+        }
+        return Pages(images)
     }
 
     override suspend fun localBook(source: String, itemId: String): OpenedBook? {

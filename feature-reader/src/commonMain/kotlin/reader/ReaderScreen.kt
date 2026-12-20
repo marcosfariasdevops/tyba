@@ -420,11 +420,7 @@ private fun Pages(
     val scope = rememberCoroutineScope()
     val sizes = remember(pages) {
         mutableStateListOf<PageSize?>().apply {
-            pages.images.forEach {
-                val w = it.width
-                val h = it.height
-                add(if (w != null && h != null) PageSize(w, h) else null)
-            }
+            pages.images.forEach { add(it.layoutSize()) }
         }
     }
     val onSize = { i: Int, s: PageSize -> if (sizes.getOrNull(i) == null) sizes[i] = s }

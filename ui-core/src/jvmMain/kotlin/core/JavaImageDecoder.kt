@@ -9,19 +9,30 @@ import coil3.fetch.SourceFetchResult
 import coil3.request.Options
 import com.traneptora.jxlatte.JXLDecoder
 import com.traneptora.jxlatte.JXLOptions
+import com.traneptora.jxlatte.bundle.ImageHeader
 import com.traneptora.jxlatte.color.ColorFlags
 import com.traneptora.jxlatte.color.ColorManagement
+import com.traneptora.jxlatte.io.Bitreader
+import com.traneptora.jxlatte.io.Demuxer
+import com.traneptora.jxlatte.io.Loggers
+import com.traneptora.jxlatte.io.PushbackInputStream
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PageDescramble
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.glavo.avif.AvifImageReader
+import org.glavo.avif.AvifImageReaderFactory
 import org.glavo.avif.AvifPixelFormat
+import org.glavo.avif.av1.Av1DecoderConfig
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 import java.io.ByteArrayInputStream
+import java.io.PrintWriter
+import java.io.Writer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.function.Supplier
 
 /**
  * Decodes AVIF (javif) and JPEG XL (jxlatte), which Skia cannot, in pure Java at the image's own size (docs/reader.md). One decode runs at a time:
@@ -44,9 +55,21 @@ class JavaImageDecoder(private val source: ImageSource, private val format: Imag
 
 private val oneAtATime = Semaphore(1)
 
+internal suspend fun decodeDescrambledJavaImage(bytes: ByteArray, format: ImageFormat, spec: PageDescramble): Bitmap = oneAtATime.withPermit {
+    if (format == ImageFormat.AVIF) decodeAvif(bytes, spec) else decodeJxl(bytes, spec)
+}
+
+private val boundedAvif = AvifImageReaderFactory.DEFAULT
+    .withAv1DecoderConfig(Av1DecoderConfig.DEFAULT.withFrameSizeLimit(MAX_DESCRAMBLE_PIXELS))
+
 /** The first frame of an AVIF image. */
-fun decodeAvif(bytes: ByteArray): Bitmap = AvifImageReader.open(bytes).use { reader ->
+fun decodeAvif(bytes: ByteArray, spec: PageDescramble? = null): Bitmap = openAvif(bytes, spec).use { reader ->
+    if (spec != null) {
+        val info = reader.info()
+        spec.validateSource(info.width(), info.height())
+    }
     val frame = checkNotNull(reader.readFrame()) { "the AVIF image has no frame" }
+    spec?.validateSource(frame.width(), frame.height())
     val argb = if (frame.pixelFormat() == AvifPixelFormat.ARGB_8888) {
         frame.intPixels()
     } else {
@@ -56,11 +79,21 @@ fun decodeAvif(bytes: ByteArray): Bitmap = AvifImageReader.open(bytes).use { rea
     argbBitmap(frame.width(), frame.height(), argb, premultiplied = false)
 }
 
+private fun openAvif(bytes: ByteArray, spec: PageDescramble?): AvifImageReader = if (spec == null) AvifImageReader.open(bytes) else boundedAvif.open(bytes)
+
 /** A JPEG XL image in sRGB at 8 bits, converted as jxlatte's own PNG writer does; one with an ICC profile keeps its values. */
-fun decodeJxl(bytes: ByteArray): Bitmap {
+fun decodeJxl(bytes: ByteArray, spec: PageDescramble? = null): Bitmap {
+    if (spec != null) {
+        val header = jxlHeader(bytes)
+        require(boundedDimensions(header.size.width, header.size.height)) { "JPEG XL source exceeds the descramble dimension or pixel limit" }
+        spec.validateSource(header.orientedSize.width, header.orientedSize.height)
+    }
     // why: more threads did not decode a page faster (875 ms on one, 1087 ms on ten) and would take the CPU from the reader
     val options = JXLOptions().apply { threads = 1 }
-    val decoded = JXLDecoder(ByteArrayInputStream(bytes), options).use { it.decode() }
+    val decoded = JXLDecoder(ByteArrayInputStream(bytes), options).use { decoder ->
+        decoder.decode()
+    }
+    spec?.validateSource(decoded.width, decoded.height)
     val image = if (decoded.hasICCProfile()) decoded else decoded.transform(ColorManagement.PRI_SRGB, ColorManagement.WP_D65, ColorFlags.TF_SRGB, JXLOptions.PEAK_DETECT_AUTO)
     val colors = image.colorChannelCount
     val buffers = image.getBuffer(false)
@@ -81,6 +114,19 @@ fun decodeJxl(bytes: ByteArray): Bitmap {
         ((alpha?.get(y)?.get(x) ?: MAX_8_BIT) shl 24) or (r[y][x] shl 16) or (g[y][x] shl 8) or b[y][x]
     }
     return argbBitmap(width, image.height, argb, premultiplied = image.isAlphaPremultiplied)
+}
+
+private fun jxlHeader(bytes: ByteArray): ImageHeader {
+    val options = JXLOptions()
+    val demuxer = Demuxer(ByteArrayInputStream(bytes))
+    try {
+        val bitreader = Bitreader(PushbackInputStream(Supplier { demuxer.supplyExceptionally() }))
+        val loggers = Loggers(options, PrintWriter(Writer.nullWriter()))
+        bitreader.showBits(16)
+        return ImageHeader.read(loggers, bitreader, demuxer.getLevel())
+    } finally {
+        demuxer.close()
+    }
 }
 
 /** A Skia bitmap of [argb] pixels (alpha in the top byte), premultiplied as Skia draws them. */
