@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -131,7 +132,9 @@ class SourceRecoveryTest : UiTest() {
             waitForIdle()
             onNodeWithText("Verify in browser").assertDoesNotExist()
             onNodeWithText("Sign in").assertDoesNotExist()
-            assertEquals(0, retries)
+            onNodeWithText("Try again").assertIsEnabled().performClick()
+            waitForIdle()
+            assertEquals(1, retries)
             assertTrue(fake.interactiveCalls.isEmpty())
         }
     }
@@ -149,7 +152,9 @@ class SourceRecoveryTest : UiTest() {
             if (onAllNodesWithText("Verify in browser").fetchSemanticsNodes().isNotEmpty()) {
                 onNodeWithText("Verify in browser").assertIsNotEnabled()
             }
-            assertEquals(0, retries)
+            onNodeWithText("Try again").assertIsEnabled().performClick()
+            waitForIdle()
+            assertEquals(1, retries)
             assertTrue(fake.interactiveCalls.isEmpty())
         }
     }

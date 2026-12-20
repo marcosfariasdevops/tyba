@@ -36,9 +36,10 @@ public class SectionPage(
     public val error: String? = null,
     /** Typed cause of [error] while in memory; cleared on success and retry. */
     public val errorCause: Throwable? = null,
+    internal val continuationFailed: Boolean = false,
 ) {
     public val items: List<PlayItem> = walk.items.map { it.toPlayItem(walk.source) }.distinctBy { it.itemId }
-    public val next: String? get() = walk.cursor
+    public val next: String? get() = walk.cursor.takeIf { error == null }
 }
 
 /** What a series page draws: the sections, the open one with its pages, the progress of the loaded entries and a shelf (comics and video). */
@@ -145,15 +146,22 @@ public class SeriesSections internal constructor(
         listOfNotNull(s.section, s.sections.firstOrNull()).distinctBy { it.id }.forEach { begin(series, it) }
     }
 
-    /** Retries loading the failed section [sectionId] from its first page; a stale error clears and loaded items stay until the answer. */
+    /** Retries loading the failed part of section [sectionId]: its failed first page, or its failed continuation from the same cursor. */
     public fun retry(sectionId: String) {
         val s = mutable.value
         if (s.shelved) return
         val series = s.series ?: return
         val section = series.sections.firstOrNull { it.id == sectionId } ?: return
         if (inFlight[sectionId] != null) return
-        s.pages[sectionId]?.let { cur ->
-            publish { it.copy(pages = it.pages + (sectionId to SectionPage(cur.walk, cur.generation))) }
+        val cur = s.pages[sectionId]
+        if (cur != null && cur.continuationFailed) {
+            val cleared = SectionPage(cur.walk, cur.generation)
+            publish { it.copy(pages = it.pages + (sectionId to cleared)) }
+            fetchMore(sectionId, cleared)
+            return
+        }
+        cur?.let { page ->
+            publish { state -> state.copy(pages = state.pages + (sectionId to SectionPage(page.walk, page.generation))) }
         }
         begin(series, section, retry = true)
     }
@@ -191,14 +199,23 @@ public class SeriesSections internal constructor(
     /** Loads section [sectionId]'s next page; a failure keeps what was loaded, shows the error and stops paging. */
     public fun more(sectionId: String) {
         val cur = mutable.value.pages[sectionId] ?: return
+        if (cur.error != null) return
+        fetchMore(sectionId, cur)
+    }
+
+    // why: a pending page belongs to this page and reload generation; a refresh or replacement must win
+    private fun fetchMore(sectionId: String, cur: SectionPage) {
         if (!paging.add(sectionId)) return
+        val requestGeneration = generation
         own.launch {
             try {
-                runCatchingExceptions {
-                    putPage(sectionId, SectionPage(next(cur.walk), cur.generation))
-                }.onFailure { e ->
-                    putPage(sectionId, SectionPage(SectionWalk(entries, source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText(), e))
+                val page = runCatchingExceptions {
+                    SectionPage(next(cur.walk), cur.generation)
+                }.getOrElse { e ->
+                    SectionPage(cur.walk, cur.generation, e.errorText(), e, continuationFailed = true)
                 }
+                val current = mutable.value.pages[sectionId]
+                if (current === cur && generation == requestGeneration) putPage(sectionId, page)
             } finally {
                 paging.remove(sectionId)
             }

@@ -118,22 +118,21 @@ public fun SourceRecovery(
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Text(stringResource(diagnostic), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-        if (isBrowserAction) {
-            if (browserAction) {
-                FilledTonalButton(
-                    onClick = {
-                        if (!opening) {
-                            openFailed = false
-                            opening = true
-                            request += 1
-                        }
-                    },
-                    enabled = backendAvailable && !opening,
-                ) {
-                    Text(stringResource(if (kind == SourceErrorKind.VERIFY) CoreRes.string.source_recovery_verify_action else CoreRes.string.source_recovery_sign_in_action))
-                }
+        if (browserAction) {
+            FilledTonalButton(
+                onClick = {
+                    if (!opening) {
+                        openFailed = false
+                        opening = true
+                        request += 1
+                    }
+                },
+                enabled = backendAvailable && !opening,
+            ) {
+                Text(stringResource(if (kind == SourceErrorKind.VERIFY) CoreRes.string.source_recovery_verify_action else CoreRes.string.source_recovery_sign_in_action))
             }
-        } else {
+        }
+        if (!browserAction || !backendAvailable) {
             FilledTonalButton(onClick = retry) { Text(stringResource(CoreRes.string.error_try_again)) }
         }
     }

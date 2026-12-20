@@ -4,14 +4,19 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import coil3.BitmapImage
 import coil3.ImageLoader
 import coil3.PlatformContext
+import coil3.annotation.ExperimentalCoilApi
 import coil3.getExtra
 import coil3.intercept.Interceptor
+import coil3.network.ConnectivityChecker
+import coil3.network.NetworkFetcher
 import coil3.network.httpHeaders
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.ImageResult
+import coil3.request.SuccessResult
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
@@ -25,10 +30,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionImageId
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionSessionHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SessionSafeNetworkClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.extensionSource
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.fixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -66,7 +80,7 @@ private fun imageRequest(url: String, source: String): ImageRequest = ImageReque
 
 private fun ImageRequest.header(name: String): List<String>? = httpHeaders.asMap().entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoilApi::class)
 class SourceRecoveryImageSessionTest : UiTest() {
     @Test
     fun verificationCompletesSessionForOwnedImageAndKeepsAnotherOwnerIsolated() = runComposeUiTest(400, 800) {
@@ -93,23 +107,43 @@ class SourceRecoveryImageSessionTest : UiTest() {
             assertEquals(emptyMap(), graph.extensions.webViewSessionHeaders(CHALLENGE_EXT, listOf(IMAGE_URL)))
         }
         val captured = CopyOnWriteArrayList<ImageRequest>()
+        val http = HttpClient(
+            MockEngine { req ->
+                val authenticated = req.url.toString() == IMAGE_URL &&
+                    req.headers[HttpHeaders.Cookie] == "$COOKIE_NAME=$COOKIE_VALUE" &&
+                    req.headers[HttpHeaders.UserAgent] == USER_AGENT
+                if (authenticated) {
+                    respond(fixture("still.gif"), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/gif"))
+                } else {
+                    respond("", HttpStatusCode.Unauthorized)
+                }
+            },
+        )
+        val lookup: suspend (String, String, Collection<String>) -> Map<String, String> = { id, url, existing ->
+            graph.extensions.webViewSessionHeaders(id, listOf(url), existing)
+        }
+        val scope = CoroutineScope(SupervisorJob())
         val loader = ImageLoader.Builder(context).components {
-            add(
-                ExtensionSessionHeaders { id, url, existing ->
-                    graph.extensions.webViewSessionHeaders(id, listOf(url), existing)
-                },
-            )
+            add(ExtensionSessionHeaders(lookup))
             add(
                 object : Interceptor {
                     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
                         captured += chain.request
-                        return ErrorResult(null, chain.request, IllegalStateException("captured"))
+                        return chain.proceed()
                     }
                 },
             )
-        }.build()
-        val issued = CompletableDeferred<Unit>()
-        val scope = CoroutineScope(SupervisorJob())
+            add(
+                NetworkFetcher.Factory(
+                    networkClient = { SessionSafeNetworkClient(http, lookup) },
+                    connectivityChecker = { ConnectivityChecker.ONLINE },
+                ),
+            )
+            addPlatformDecoders(scope)
+        }.memoryCache(null)
+            .diskCache(null)
+            .build()
+        val issued = CompletableDeferred<ImageResult>()
         var retries = 0
         try {
             setContent {
@@ -120,8 +154,7 @@ class SourceRecoveryImageSessionTest : UiTest() {
                             retries++
                             scope.launch {
                                 try {
-                                    loader.execute(imageRequest(IMAGE_URL, CHALLENGE_EXT))
-                                    issued.complete(Unit)
+                                    issued.complete(loader.execute(imageRequest(IMAGE_URL, CHALLENGE_EXT)))
                                 } catch (t: Throwable) {
                                     issued.completeExceptionally(t)
                                 }
@@ -134,7 +167,8 @@ class SourceRecoveryImageSessionTest : UiTest() {
             }
             waitUntil(timeoutMillis = WAIT_MILLIS) { onAllNodesWithText("Verify in browser").fetchSemanticsNodes().isNotEmpty() }
             assertTrue(fake.interactiveCalls.isEmpty())
-            assertIs<ErrorResult>(loader.execute(imageRequest(IMAGE_URL, CHALLENGE_EXT)))
+            val initial = loader.execute(imageRequest(IMAGE_URL, CHALLENGE_EXT))
+            assertIs<ErrorResult>(initial)
             val before = captured.single()
             assertNull(before.header("Cookie"))
             assertNull(before.header("User-Agent"))
@@ -143,7 +177,10 @@ class SourceRecoveryImageSessionTest : UiTest() {
 
             onNodeWithText("Verify in browser").performClick()
             waitUntil(timeoutMillis = WAIT_MILLIS) { fake.interactiveCalls.isNotEmpty() && retries >= 1 && issued.isCompleted }
-            issued.await()
+            val retried = assertIs<SuccessResult>(issued.await())
+            val image = assertIs<BitmapImage>(retried.image)
+            assertEquals(8, image.width)
+            assertEquals(8, image.height)
             waitForIdle()
 
             assertEquals(1, retries)
@@ -157,15 +194,17 @@ class SourceRecoveryImageSessionTest : UiTest() {
             assertEquals(listOf("$COOKIE_NAME=$COOKIE_VALUE"), owned.header("Cookie"))
             assertEquals(listOf(USER_AGENT), owned.header("User-Agent"))
 
-            assertIs<ErrorResult>(loader.execute(imageRequest(IMAGE_URL, OTHER_EXT)))
+            val other = loader.execute(imageRequest(IMAGE_URL, OTHER_EXT))
+            assertIs<ErrorResult>(other)
             assertEquals(2, captured.size)
-            val other = captured.last()
-            assertEquals(OTHER_EXT, other.getExtra(ExtensionImageId))
-            assertNull(other.header("Cookie"))
-            assertNull(other.header("User-Agent"))
+            val otherRequest = captured.last()
+            assertEquals(OTHER_EXT, otherRequest.getExtra(ExtensionImageId))
+            assertNull(otherRequest.header("Cookie"))
+            assertNull(otherRequest.header("User-Agent"))
         } finally {
             scope.cancel()
             loader.shutdown()
+            http.close()
         }
     }
 }

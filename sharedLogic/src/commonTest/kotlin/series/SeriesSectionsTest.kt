@@ -204,6 +204,42 @@ class SeriesSectionsTest {
     }
 
     @Test
+    fun retryingALaterPageKeepsLoadedItemsAndRepeatsTheCursor() {
+        val cursors = mutableListOf<String?>()
+        var fail = true
+        lateinit var rig: Rig
+        rig = Rig(
+            cursor = "p2",
+            paging = { w ->
+                cursors += w.cursor
+                if (fail) {
+                    fail = false
+                    throw IllegalStateException("down")
+                }
+                SectionWalk(rig.library.seriesRepository, SECTIONS_SRC, w.ref, w.items + entry("c3"), "p3")
+            },
+        )
+        rig.run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.more("s1")
+            until { it.pages["s1"]?.error != null }
+            assertEquals(listOf("c1"), page("s1")!!.items.map { it.itemId })
+            assertEquals("down", page("s1")!!.error)
+            assertEquals(listOf<String?>("p2"), cursors)
+            holder.retry("s1")
+            until { state ->
+                state.pages["s1"]?.error == null &&
+                    (state.pages["s1"]?.items?.lastOrNull()?.itemId == "c3" || rig.loadsOf("s1") > 1)
+            }
+            assertEquals(listOf("c1", "c3"), page("s1")!!.items.map { it.itemId })
+            assertEquals("p3", page("s1")!!.next)
+            assertEquals(listOf<String?>("p2", "p2"), cursors)
+            assertEquals(1, loadsOf("s1"))
+        }
+    }
+
+    @Test
     fun progressFollowsTheLoadedIds() {
         Rig(chosenSection = "s2", loader = { id, _ -> listOf(entry("$id-a"), entry("$id-b")) }).run {
             holder.show(show)
