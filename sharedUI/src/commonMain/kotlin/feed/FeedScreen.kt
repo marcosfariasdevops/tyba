@@ -50,12 +50,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -226,12 +220,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     var expandedGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // why: the open state is hoisted out of FilterBar so the sheet and the scaffold's side pane both see it and keep it across a resize
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
-    val filterFocus = remember { FocusRequester() }
-    var filterWasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(filtersOpen) {
-        if (filterWasOpen && !filtersOpen) filterFocus.requestFocus()
-        filterWasOpen = filtersOpen
-    }
     ScrollToTopOnReselect(FeedRoute, gridState)
     // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
     var followNewest by remember { mutableStateOf(gridState.firstVisibleItemIndex == 0) }
@@ -320,15 +308,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     )
     val margin = LocalShell.current.window.windowMargin
     BoxWithConstraints(
-        modifier.fillMaxSize().testTag("feed-main-pane").onPreviewKeyEvent { e ->
-            val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
-            if (escape && expandedWindow && filtersOpen) {
-                filtersOpen = false
-                true
-            } else {
-                false
-            }
-        },
+        modifier.fillMaxSize().testTag("feed-main-pane"),
     ) {
         val width = maxWidth
         val scroll = rememberBarScroll(BarKind.Search)
@@ -354,7 +334,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 onToggleFilters = { filtersOpen = !filtersOpen },
                                 onInspect = viewModel::inspect,
                                 onChange = { viewModel.select(it) },
-                                focusRequester = filterFocus,
                             )
                         }
                     }

@@ -90,6 +90,7 @@ internal fun FeedFilterSheet(
             }
         }
     }
+    BackHandler(onBack = hide)
     LaunchedEffect(Unit) { focus.requestFocus() }
     ModalBottomSheet(
         onDismissRequest = hide,

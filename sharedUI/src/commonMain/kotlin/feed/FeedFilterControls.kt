@@ -23,6 +23,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -70,7 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_content_types
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
 import org.jetbrains.compose.resources.stringResource
 
-/** What narrows the feed besides the chips of [LibraryScope]: the sources it comes from, their icons, and hide watched (docs/ui.md). */
+/** What narrows the feed besides the chips of [LibraryScope]: the sources it comes from, their icons, and Hide finished (docs/ui.md). */
 internal class FeedNarrowing(
     val sources: List<String>,
     val installed: List<InstalledExtension>,
@@ -95,16 +100,21 @@ internal fun FilterBar(
     onToggleFilters: () -> Unit,
     onInspect: (ChipInspect) -> Unit,
     onChange: (FeedFilter) -> Unit,
-    focusRequester: FocusRequester,
 ) {
     val filterLabel = stringResource(Res.string.feed_filter)
     val labelled = LocalShell.current.window.atLeastMedium
+    val focus = remember { FocusRequester() }
+    var wasOpen by remember { mutableStateOf(filtersOpen) }
+    LaunchedEffect(filtersOpen) {
+        if (wasOpen && !filtersOpen) focus.requestFocus()
+        wasOpen = filtersOpen
+    }
     FeedTagBar(
         scope,
         onInspect,
         onChange,
         filterAction = {
-            val modifier = Modifier.testTag("feed-filter-action").semantics { selected = filtersOpen }.focusRequester(focusRequester)
+            val modifier = Modifier.testTag("feed-filter-action").semantics { selected = filtersOpen }.focusRequester(focus)
             if (labelled) {
                 FilledTonalButton(
                     onClick = onToggleFilters,
@@ -163,6 +173,7 @@ private fun TagRow(label: String, state: TagState, testTag: String, inspect: Chi
     val inspectLabel = stringResource(CoreRes.string.groups_channels)
     Row(
         Modifier.fillMaxWidth()
+            .heightIn(min = 48.dp)
             .chipInspectable(inspect, inspectLabel) { onInspect(inspect) }
             .triStateToggleable(state = checked, role = Role.Checkbox) { onSet(next) }
             .semantics { stateDescription = described }
@@ -185,7 +196,7 @@ private fun SourceRow(narrowing: FeedNarrowing, source: String) {
     val on = source in narrowing.picked
     val label = sourceLabel(source, narrowing.installed)
     Row(
-        Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { narrowing.onToggleSource(source) }
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Checkbox) { narrowing.onToggleSource(source) }
             .testTag("feed-filter-source-$source")
             .padding(vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -223,13 +234,14 @@ internal fun FeedFilterPanel(
             TagRow(stringResource(typeLabel(t)), scope.tagState(tag), "feed-filter-type-${t.name}", ChipInspect.Type(t), onInspect) { onChange(scope.withTag(tag, it)) }
         }
     }
+    PanelHeader(stringResource(Res.string.feed_filter))
     if (narrowing.sources.size > 1) {
         narrowing.sources.forEach { s -> SourceRow(narrowing, s) }
     }
     val hideLabel = stringResource(Res.string.feed_hide_watched)
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).toggleable(narrowing.hideWatched, role = Role.Switch) { narrowing.onHideWatched(it) }
+            Modifier.weight(1f).heightIn(min = 48.dp).toggleable(narrowing.hideWatched, role = Role.Switch) { narrowing.onHideWatched(it) }
                 .testTag("feed-filter-hide-watched")
                 .padding(vertical = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
