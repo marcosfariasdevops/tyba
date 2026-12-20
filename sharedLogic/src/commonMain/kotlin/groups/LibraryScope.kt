@@ -100,6 +100,14 @@ public class LibraryScope internal constructor(public val selection: FeedFilter,
     /** What tapping [tag]'s chip does: off includes it, an included or excluded tag clears to off. */
     public fun tapTag(tag: ScopeTag): FeedFilter = withTag(tag, if (tagState(tag) == TagState.OFF) TagState.INCLUDED else TagState.OFF)
 
+    /** The selection with every group and category pick cleared (included and excluded); types, sources, frequencies and subscriptions stay. */
+    public fun clearTags(): FeedFilter = selection.copy(
+        groupId = null,
+        excludedGroups = emptySet(),
+        categories = emptySet(),
+        excludedCategories = emptySet(),
+    )
+
     /** [subscriptions] in the selected group (by [grouped]'s members) with one of the picked categories ([categoriesOf]), without excluded groups or categories. */
     public fun shown(subscriptions: List<Subscription>, grouped: GroupedSubscriptions?, categoriesOf: Map<SubKey, Set<String>>): List<Subscription> {
         val g = group
