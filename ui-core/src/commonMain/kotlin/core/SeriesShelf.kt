@@ -81,6 +81,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -306,11 +307,12 @@ fun VolumeShelfSkeleton(modifier: Modifier = Modifier, cover: Dp = SHELF_COVER) 
 @Composable
 fun ChapterRowSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
+    val numberHeight = with(LocalDensity.current) { type.titleMedium.lineHeight.toDp() }
     Row(
         modifier.testTag("chapter-row-skeleton").fillMaxWidth().clearAndSetSemantics {}.padding(start = LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) { SkeletonBlock(Modifier.size(width = 24.dp, height = 20.dp)) }
+        Box(Modifier.width(48.dp).height(numberHeight).testTag("chapter-number-skeleton"), contentAlignment = Alignment.Center) { SkeletonBlock(Modifier.size(width = 24.dp, height = 20.dp)) }
         Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
             SkeletonLines(type.titleSmall, Modifier, 1f)
             SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
@@ -638,7 +640,7 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         progress = null,
         creatorLink = false,
         leading = {
-            Column(Modifier.width(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(48.dp).testTag("chapter-number"), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(play.entry?.number?.let { entryNumberText(it) }.orEmpty(), style = MaterialTheme.typography.titleMedium, color = tone, maxLines = 1)
                 if (read) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = tone)
             }

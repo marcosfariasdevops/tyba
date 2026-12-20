@@ -515,7 +515,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                 sectionHeader("day/$day", layout) { dayLabel(day) }
                                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> itemCard(item) }
                                             }
-                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = if (state.effective == FeedKind.COMICS) CardShape.PORTRAIT else CardShape.LANDSCAPE)
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = CardShape.PORTRAIT)
                                         }
                                     } else {
                                         val buckets = state.workGroups
@@ -579,7 +579,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                     }
                                                 }
                                             }
-                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = if (state.effective == FeedKind.COMICS) CardShape.PORTRAIT else CardShape.LANDSCAPE)
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = CardShape.LANDSCAPE)
                                         }
                                     }
                                 }

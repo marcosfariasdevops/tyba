@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -161,6 +162,8 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
                                     loadMore()
                                     onDispose {}
                                 }
+                                // why: a lazy item with no layout node misbehaves on the Android host; one pixel row keeps the trigger a real line
+                                Box(Modifier.fillMaxWidth().height(1.dp))
                             }
                             moreSkeletons(layout, shape = shape)
                         }

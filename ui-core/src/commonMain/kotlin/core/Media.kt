@@ -1335,11 +1335,11 @@ val LocalCompactWindow = compositionLocalOf { false }
 @Composable
 fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolean = true) = GridLayout(density, width, multiColumnList, LocalGridMargin.current, compactWindow = LocalCompactWindow.current)
 
-// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
-// why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
 // why: one delay per grid, hoisted above the skeleton slots, so a slot scrolled off and back does not wait again
 private val LocalSkeletonDelay = compositionLocalOf<State<Boolean>?> { null }
 
+// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
+// why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
 @Composable
 fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, content: LazyGridScope.() -> Unit) {
     val edge = maxOf(0.dp, margin - Spacing.sm)

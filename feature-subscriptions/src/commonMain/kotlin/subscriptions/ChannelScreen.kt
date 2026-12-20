@@ -390,7 +390,7 @@ class ChannelBody(
     /** What [LocalContentGate] hides is dropped from the remote tabs before they reach the lazy grid. */
     val gate: ContentGate,
     val select: (CreatorTab) -> Unit,
-    /** The last shape shown for the open tab (its source, channel and tab), landscape on the first visit. */
+    /** The last shape shown for the open tab (its source and tab), landscape on the first visit. */
     val lastShape: CardShape = CardShape.LANDSCAPE,
 ) {
     val uploads: ChannelUploads get() = info.uploads
@@ -420,7 +420,7 @@ fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: 
     }
     val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsStateWithLifecycle().value
     val state = tab?.let { holder.state(it).collectAsStateWithLifecycle().value }
-    val shapeKey = tab?.let { "channel/$source/$creatorId/${it.name.lowercase()}" }
+    val shapeKey = tab?.let { "channel/$source/${it.name.lowercase()}" }
     val lastShape = if (prefs != null && shapeKey != null) rememberPref(prefs, lastCardShapePref(shapeKey)) else null
     val written = remember(shapeKey) { mutableStateOf(false) }
     LaunchedEffect(shapeKey, state?.page, state?.loading) {
@@ -430,7 +430,7 @@ fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: 
         if (shapes.isEmpty()) return@LaunchedEffect
         val majority = majorityCardShape(shapes) ?: return@LaunchedEffect
         written.value = true
-        if (lastShape.value != majority) lastShape.set(majority)
+        if (lastShape.value != majority && prefs != null && shapeKey != null) prefs.set(lastCardShapePref(shapeKey), majority)
     }
     return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more, LocalContentGate.current, { t ->
         savedTab = t.name
