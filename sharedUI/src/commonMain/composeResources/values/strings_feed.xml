@@ -15,6 +15,7 @@
     <string name="feed_frequency_monthly">Monthly</string>
     <string name="feed_frequency_rarely">Rarely</string>
     <string name="feed_hide_watched">Hide finished</string>
+    <string name="feed_sources">Sources</string>
     <string name="feed_hide_watched_help">Hides items you finished: a video or episode watched to the end or marked watched, a comic chapter or book read to the end, an audiobook's last part. Live streams never count as finished.</string>
     <string name="feed_show_watched">Show watched</string>
     <string name="feed_empty_all_watched">You've watched everything here</string>

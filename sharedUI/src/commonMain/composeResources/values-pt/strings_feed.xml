@@ -15,6 +15,7 @@
     <string name="feed_frequency_monthly">Mensal</string>
     <string name="feed_frequency_rarely">Raro</string>
     <string name="feed_hide_watched">Ocultar concluídos</string>
+    <string name="feed_sources">Fontes</string>
     <string name="feed_hide_watched_help">Oculta itens que você concluiu: um vídeo ou episódio assistido até o fim ou marcado como assistido, um capítulo de quadrinho ou livro lido até o fim, a última parte de um audiolivro. Transmissões ao vivo nunca contam como concluídas.</string>
     <string name="feed_show_watched">Mostrar assistidos</string>
     <string name="feed_empty_all_watched">Você já assistiu a tudo aqui</string>

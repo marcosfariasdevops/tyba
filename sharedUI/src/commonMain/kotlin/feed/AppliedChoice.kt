@@ -14,7 +14,7 @@ internal sealed interface AppliedChoice {
 }
 
 /**
- * The advanced choices that narrow the Feed now, in panel order: sources, types, frequencies, then hide watched.
+ * The advanced choices that narrow the Feed now, in panel order: sources, types, frequencies, then Hide finished.
  * Picks the effective kind no longer offers are dormant and not listed; group, category, subscription, search query and channel picks never appear.
  */
 internal fun appliedChoices(

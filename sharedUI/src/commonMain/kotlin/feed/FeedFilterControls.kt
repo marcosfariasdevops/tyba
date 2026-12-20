@@ -65,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_sources
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_excluded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_included
@@ -234,8 +235,8 @@ internal fun FeedFilterPanel(
             TagRow(stringResource(typeLabel(t)), scope.tagState(tag), "feed-filter-type-${t.name}", ChipInspect.Type(t), onInspect) { onChange(scope.withTag(tag, it)) }
         }
     }
-    PanelHeader(stringResource(Res.string.feed_filter))
     if (narrowing.sources.size > 1) {
+        PanelHeader(stringResource(Res.string.feed_sources))
         narrowing.sources.forEach { s -> SourceRow(narrowing, s) }
     }
     val hideLabel = stringResource(Res.string.feed_hide_watched)
