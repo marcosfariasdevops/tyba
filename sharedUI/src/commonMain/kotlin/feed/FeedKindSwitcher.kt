@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,11 +18,14 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
@@ -43,7 +47,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Feed's most prominent control (docs/ui.md): Material 3 primary tabs above the chips, one tab per kind. Up to four kinds from medium width use a
- * fixed row (each label on one line, ellipsized when long); five kinds or a compact width use a scrollable row that keeps the selected tab in view.
+ * fixed row while every label fits its equal share on one line; five kinds, a compact width or a label that does not fit use a scrollable row that
+ * keeps the selected tab in view (M3: "When a set of tabs cannot fit on screen, use scrollable tabs").
  * Every tab shows the kind's icon beside its label. The Automatic tab names what it resolved to ("Automatic · Comics", [resolved]) in its label,
  * and plain "Automatic" while that is All. The caller hides it while [kinds] is empty.
  */
@@ -52,8 +57,9 @@ internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, resolved: F
     val groupLabel = stringResource(Res.string.feed_kind_label)
     val selected = kinds.indexOf(kind).coerceAtLeast(0)
     val rowModifier = Modifier.fillMaxWidth().padding(vertical = Spacing.xs).selectableGroup().semantics { contentDescription = groupLabel }
-    val tab: @Composable (FeedKind) -> Unit = { k ->
-        val label = if (k == FeedKind.AUTOMATIC && resolved.types.isNotEmpty()) stringResource(Res.string.feed_kind_automatic_as, stringResource(resolved.label)) else stringResource(k.label)
+    val labels = kinds.map { k -> if (k == FeedKind.AUTOMATIC && resolved.types.isNotEmpty()) stringResource(Res.string.feed_kind_automatic_as, stringResource(resolved.label)) else stringResource(k.label) }
+    val tab: @Composable (Int, FeedKind) -> Unit = { i, k ->
+        val label = labels[i]
         val description = when (k) {
             FeedKind.AUTOMATIC -> stringResource(Res.string.feed_kind_automatic_description)
             FeedKind.DYNAMIC -> stringResource(Res.string.feed_kind_all_description)
@@ -72,21 +78,39 @@ internal fun FeedKindSwitcher(kinds: List<FeedKind>, kind: FeedKind, resolved: F
             unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    if (kinds.size <= 4 && !compact) {
-        PrimaryTabRow(selected, rowModifier.padding(horizontal = LocalGridMargin.current)) {
-            kinds.forEach { tab(it) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val margin = LocalGridMargin.current
+        val measurer = rememberTextMeasurer()
+        val style = MaterialTheme.typography.titleSmall
+        val density = LocalDensity.current
+        val share = (maxWidth - margin * 2) / kinds.size.coerceAtLeast(1)
+        val fits = remember(labels, style, share, compact, density, measurer) {
+            kinds.size <= 4 && !compact && labels.all { label ->
+                with(density) { measurer.measure(label, style, maxLines = 1, softWrap = false).size.width.toDp() } + LeadingIconTabChrome + FitSlack <= share
+            }
         }
-    } else {
-        PrimaryScrollableTabRow(
-            selected,
-            rowModifier,
-            minTabWidth = 0.dp,
-            edgePadding = (LocalGridMargin.current - Spacing.md).coerceAtLeast(0.dp),
-        ) {
-            kinds.forEach { tab(it) }
+        if (fits) {
+            PrimaryTabRow(selected, rowModifier.padding(horizontal = margin)) {
+                kinds.forEachIndexed { i, k -> tab(i, k) }
+            }
+        } else {
+            PrimaryScrollableTabRow(
+                selected,
+                rowModifier,
+                minTabWidth = 0.dp,
+                edgePadding = (margin - Spacing.md).coerceAtLeast(0.dp),
+            ) {
+                kinds.forEachIndexed { i, k -> tab(i, k) }
+            }
         }
     }
 }
+
+// why: LeadingIconTab pads its content 16 dp on each side and puts 8 dp between the 24 dp icon and the label (Material 3 Tab.kt)
+private val LeadingIconTabChrome = 16.dp + 24.dp + 8.dp + 16.dp
+
+// why: the measured label and the row's integer share can round apart by a pixel, which would ellipsize a label that just fits
+private val FitSlack = 1.dp
 
 private val FeedKind.icon: ImageVector
     get() = when (this) {

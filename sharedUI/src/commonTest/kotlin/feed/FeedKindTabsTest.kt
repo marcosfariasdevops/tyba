@@ -119,15 +119,32 @@ class FeedKindTabsTest : UiTest() {
         }
     }
 
-    @Test fun fourKindsNotCompactShowEveryTabAtANarrowWidth() = runComposeUiTest(300, 200) {
+    // why: M3 tabs guidelines, "When a set of tabs cannot fit on screen, use scrollable tabs" (#1420): a label never ellipsizes in a fixed row
+    @Test fun fourKindsScrollWhenALabelDoesNotFitItsShare() = runComposeUiTest(300, 200) {
         setContent {
             TestHost(testGraph()) {
                 FeedKindSwitcher(listOf(FeedKind.AUTOMATIC, FeedKind.DYNAMIC, FeedKind.VIDEOS, FeedKind.COMICS), FeedKind.AUTOMATIC, FeedKind.COMICS, compact = false, onPick = {})
             }
         }
-        listOf(automaticAsComics(), all, videos, comics).forEach { label ->
-            onNodeWithContentDescription(label).assertIsDisplayed().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+        waitForIdle()
+        onNodeWithContentDescription(automaticAsComics()).assertIsSelected().assertIsDisplayed()
+        val tab = onNodeWithContentDescription(automaticAsComics()).getBoundsInRoot()
+        val text = onNodeWithText(automaticAsComics(), useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(text.right <= tab.right, "the Automatic label is cut by its tab")
+        onNodeWithContentDescription(comics).assertIsNotDisplayed()
+    }
+
+    @Test fun fourKindsThatFitUseAFixedRowOfEqualTabs() = runComposeUiTest(1200, 200) {
+        setContent {
+            TestHost(testGraph()) {
+                FeedKindSwitcher(listOf(FeedKind.AUTOMATIC, FeedKind.DYNAMIC, FeedKind.VIDEOS, FeedKind.COMICS), FeedKind.AUTOMATIC, FeedKind.COMICS, compact = false, onPick = {})
+            }
         }
+        val widths = listOf(automaticAsComics(), all, videos, comics).map { label ->
+            val bounds = onNodeWithContentDescription(label).assertIsDisplayed().getBoundsInRoot()
+            (bounds.right - bounds.left).value
+        }
+        assertTrue(widths.max() - widths.min() < 1f, "fixed tabs share the row equally: $widths")
     }
 
     @Test fun fiveKindsScrollAndShowTheSelectedLastTab() = runComposeUiTest(240, 200) {
