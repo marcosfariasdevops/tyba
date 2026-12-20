@@ -117,7 +117,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCard
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCardSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
@@ -434,8 +433,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     loadingSkeletons(layout, shape = if (comics) CardShape.PORTRAIT else CardShape.LANDSCAPE, delayed = true)
                                 }
 
+                                // why: most cells of the default grid are plain media cards; a work group card is only a multi-entry work
                                 else -> MediaGrid(layout, margin = margin) {
-                                    items(12, key = { "skeleton$it" }, contentType = { "skeleton" }) { DelayedSkeleton { WorkGroupCardSkeleton() } }
+                                    loadingSkeletons(layout, shape = CardShape.LANDSCAPE, delayed = true)
                                 }
                             }
 

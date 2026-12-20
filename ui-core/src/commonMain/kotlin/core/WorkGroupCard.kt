@@ -223,7 +223,8 @@ fun WorkGroupCardSkeleton(shape: CardShape = CardShape.LANDSCAPE, modifier: Modi
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
             Column(Modifier.weight(1f)) {
-                SkeletonLines(type.titleSmall, Modifier, 1f, 0.6f)
+                // why: like the card, only a cover reserves two title lines
+                if (shape == CardShape.LANDSCAPE) SkeletonLines(type.titleSmall, Modifier, 0.8f) else SkeletonLines(type.titleSmall, Modifier, 1f, 0.6f)
                 SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
                 SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.35f)
             }
