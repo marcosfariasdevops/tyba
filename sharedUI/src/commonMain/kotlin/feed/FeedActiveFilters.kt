@@ -32,20 +32,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_audiobook
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_book
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_comic
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_live
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_music
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_podcast
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_video
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_active_remove_exclusion
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_active_remove_filter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_clear_filters
@@ -88,7 +81,7 @@ internal fun FeedActiveFilters(
                     choice = choice,
                     key = "type/${choice.type.name}",
                     tag = "feed-active-type-${choice.type.name}",
-                    label = FilterLabel.Resource(choice.type.chipLabel),
+                    label = FilterLabel.Resource(typeLabel(choice.type)),
                     excluded = choice.excluded,
                 )
 
@@ -175,17 +168,6 @@ private fun ActiveFilterChipView(chip: ActiveFilterChip, onRemove: (AppliedChoic
         },
     )
 }
-
-private val ContentType.chipLabel: StringResource
-    get() = when (this) {
-        ContentType.VIDEO -> Res.string.browse_type_video
-        ContentType.LIVE -> Res.string.browse_type_live
-        ContentType.MUSIC -> Res.string.browse_type_music
-        ContentType.PODCAST -> Res.string.browse_type_podcast
-        ContentType.COMIC -> Res.string.browse_type_comic
-        ContentType.BOOK -> Res.string.browse_type_book
-        ContentType.AUDIOBOOK -> Res.string.browse_type_audiobook
-    }
 
 private class ActiveFilterChip(val choice: AppliedChoice, val key: String, val tag: String, val label: FilterLabel, val excluded: Boolean)
 

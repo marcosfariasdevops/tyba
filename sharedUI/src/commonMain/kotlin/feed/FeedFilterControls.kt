@@ -168,7 +168,7 @@ internal fun FilterBar(
 private fun filterBadge(applied: Int): String = if (applied > 99) "99+" else "$applied"
 
 @Composable
-private fun tagStateLabel(state: TagState): String? = when (state) {
+internal fun tagStateLabel(state: TagState): String? = when (state) {
     TagState.INCLUDED -> stringResource(CoreRes.string.common_included)
     TagState.EXCLUDED -> stringResource(CoreRes.string.common_excluded)
     TagState.OFF -> null

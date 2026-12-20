@@ -193,11 +193,11 @@ class FeedActiveFiltersTest : UiTest() {
         val excluded = runBlocking { getString(CoreRes.string.common_excluded) }
         val excludedChip = onNodeWithTag("feed-active-type-PODCAST")
         excludedChip.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, excluded))
-        excludedChip.assertContentDescriptionEquals("Remove exclusion: Podcasts")
+        excludedChip.assertContentDescriptionEquals("Remove exclusion: Podcast")
         onNode(hasTestTag("feed-active-excluded") and hasAnyAncestor(hasTestTag("feed-active-type-PODCAST")), useUnmergedTree = true).assertExists()
         onNode(hasTestTag("feed-active-excluded") and hasAnyAncestor(hasTestTag("feed-active-type-VIDEO")), useUnmergedTree = true).assertDoesNotExist()
         val videoChip = onNodeWithTag("feed-active-type-VIDEO")
-        videoChip.assertContentDescriptionEquals("Remove filter: Videos")
+        videoChip.assertContentDescriptionEquals("Remove filter: Video")
         videoChip.assertHeightIsEqualTo(32.dp)
         videoChip.assertTouchHeightIsEqualTo(48.dp)
         videoChip.assertHasClickAction()
