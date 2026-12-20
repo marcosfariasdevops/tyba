@@ -34,6 +34,7 @@ packaging/flatpak/x.yml
 .github/workflows/release.yml
 .github/workflows/pr-agent.yml
 .github/workflows/review.yml
+.github/workflows/record-screenshots.yml
 .pr_agent.toml
 .antigravityignore
 .agents/skills/a/SKILL.md
