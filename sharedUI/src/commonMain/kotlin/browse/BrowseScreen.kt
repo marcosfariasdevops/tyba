@@ -276,13 +276,12 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     }
 }
 
-/** One search result or shelf entry: a card with a Subscribe action for its channel; [portrait] is a comic's cover, [showSource] the source badge. */
+/** One search result or shelf entry: a card with a Subscribe action for its channel; [showSource] draws the source badge. */
 @Composable
 internal fun SourcedEntry(
     sourced: SourcedItem,
     layout: GridLayout,
     env: ShelfEnv,
-    portrait: Boolean = false,
     showSource: Boolean = true,
 ) {
     val (source, item, sourceId) = sourced
@@ -307,7 +306,6 @@ internal fun SourcedEntry(
         ),
         source = if (showSource) SourceBadge(env.names[key] ?: source, env.icons[key]) else null,
         creatorAvatar = creator?.let { c -> CreatorAvatar(c.avatar ?: env.subs.firstOrNull { it.source == source && it.creatorId == c.id }?.avatar) },
-        portrait = portrait,
     )
     if (linking && seriesMember != null) AddToMediaLinkScreen(seriesMember) { linking = false }
 }
@@ -317,8 +315,7 @@ internal fun LazyGridScope.sourcedItems(
     list: List<SourcedItem>,
     layout: GridLayout,
     env: ShelfEnv,
-    portrait: Boolean = false,
     showSource: Boolean = true,
 ) = items(list, key = { "${it.key}/${it.item.id}" }, contentType = { "item" }) { sourced ->
-    SourcedEntry(sourced, layout, env, portrait, showSource)
+    SourcedEntry(sourced, layout, env, showSource)
 }

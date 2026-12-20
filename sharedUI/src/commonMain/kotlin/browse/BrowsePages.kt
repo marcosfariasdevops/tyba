@@ -216,7 +216,7 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
                 else -> {
                     val shown = st.items.withoutHiddenSourced()
                     MediaGrid(layout, rememberLazyGridState()) {
-                        sourcedItems(shown, layout, env, portrait = section?.type?.portraitArt == true, showSource = false)
+                        sourcedItems(shown, layout, env, showSource = false)
                         pagedTail(feed, more, end, shown.size, layout, portrait = section?.type?.portraitArt == true)
                     }
                 }

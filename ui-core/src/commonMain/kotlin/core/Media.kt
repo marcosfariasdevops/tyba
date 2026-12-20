@@ -161,12 +161,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.QueueChange
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
@@ -1080,7 +1082,7 @@ fun MediaCard(
     badge: String? = null,
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
-    portrait: Boolean = false,
+    shape: CardShape = ui.item.cardShape,
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
     largeAvatar: Boolean = false,
@@ -1097,7 +1099,7 @@ fun MediaCard(
     val tap = onClick
     val shown = rememberBranded(item)
     val displayTitle = rememberCardTitle(item, shown.title)
-    val candidates = rememberThumbnailCandidates(item)
+    val candidates = rememberThumbnailCandidates(item, shape)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
@@ -1106,8 +1108,8 @@ fun MediaCard(
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
 
     @Composable fun TitleRow(title: String, modifier: Modifier = Modifier) = Row(modifier) {
-        // why: a portrait card reserves both title lines so cards in a row end at the same height; a landscape card keeps its one-line minimum
-        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (portrait) 2 else 1, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // why: a portrait or square card reserves both title lines so cards in a row end at the same height; a landscape card keeps its one-line minimum
+        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (shape == CardShape.LANDSCAPE) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
         if (!compact) {
             Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
@@ -1123,7 +1125,7 @@ fun MediaCard(
                 val text = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
                 val h = maxWidth * (9f / 16f) + text
                 Row(Modifier.height(h)) {
-                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                         TitleRow(item.entry?.seriesTitle ?: displayTitle)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -1138,7 +1140,7 @@ fun MediaCard(
             }
         } else {
             Column(Modifier.padding(Spacing.sm)) {
-                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card has no room beside its title for a picture
@@ -1191,8 +1193,8 @@ fun MediaRow(
     thumbnail: Dp = Sizes.rowThumbnail,
     large: Boolean = false,
     creatorAvatar: CreatorAvatar? = null,
-    /** The artwork is a 2:3 page rather than a 16:9 frame, as wide as keeps the row's height (a comic). */
-    portrait: Boolean = false,
+    /** The artwork's shape; a square or portrait cover is as wide as keeps a 16:9 frame's height. */
+    shape: CardShape = ui.item.cardShape,
     /** Takes the artwork's place (a chapter's number). */
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
@@ -1216,18 +1218,18 @@ fun MediaRow(
     val tap = onClick
     val shown = rememberBranded(item)
     val displayTitle = rememberCardTitle(item, shown.title)
-    val candidates = rememberThumbnailCandidates(item)
+    val candidates = rememberThumbnailCandidates(item, shape)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
-    val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
+    val cardModifier = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -1447,9 +1449,9 @@ fun MediaEntry(
     badge: String? = null,
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
-    /** A card's artwork is a 2:3 page rather than a 16:9 frame (a comic's chapters); a row's is narrower with the same height. */
-    portrait: Boolean = false,
-    /** A comic chapter among videos: in a grid its cover sits beside its title and these facts ([MediaCard]); a compact grid, with no room beside, and a list show it [portrait]. */
+    /** A card's artwork shape (from the item unless set explicitly). */
+    shape: CardShape = ui.item.cardShape,
+    /** A comic chapter among videos: in a grid its cover sits beside its title and these facts ([MediaCard]); a compact grid, with no room beside, and a list show it with its item's shape. */
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
 ) {
@@ -1458,7 +1460,7 @@ fun MediaEntry(
         MediaRow(
             ui, menu, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
             actions = actions, queueActions = queueActions, creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail,
-            large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait, copies = copies,
+            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, copies = copies,
             trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
         )
     } else {
@@ -1466,17 +1468,14 @@ fun MediaEntry(
             ui, menu, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
             compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait, copies = copies,
+            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, copies = copies,
             beside = beside.takeUnless { layout.compact }, largeAvatar = layout.columns == 1 && !layout.compact,
         )
     }
 }
 
-/** The width over the height of a portrait card's artwork, a comic page's shape. */
-const val PORTRAIT_ASPECT = 2f / 3f
-
-/** A row thumbnail's width: [thumbnail] for a 16:9 frame, and for a portrait page the width that keeps the frame's height. */
-fun rowThumbnailWidth(thumbnail: Dp, portrait: Boolean): Dp = if (portrait) thumbnail * (9f / 16f * PORTRAIT_ASPECT) else thumbnail
+/** A row thumbnail's width: [thumbnail] for a 16:9 frame, and for a portrait or square cover the width that keeps the frame's height. */
+fun rowThumbnailWidth(thumbnail: Dp, shape: CardShape): Dp = if (shape == CardShape.LANDSCAPE) thumbnail else thumbnail * (9f / 16f * shape.aspect)
 
 /**
  * A screen's View button (docs/ui.md): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane

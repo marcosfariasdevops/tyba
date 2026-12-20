@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
@@ -50,7 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PORTRAIT_ASPECT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
@@ -139,7 +139,7 @@ internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: () -
                     listOfNotNull(work.cover),
                     ContentType.COMIC,
                     Modifier.fillMaxWidth().testTag("comic-cover"),
-                    aspect = PORTRAIT_ASPECT,
+                    aspect = CardShape.PORTRAIT.aspect,
                     itemSource = work.key.source,
                     decorative = true,
                     blurred = blurred,

@@ -46,7 +46,8 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.portraitArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
@@ -98,9 +99,9 @@ fun WorkGroupCard(
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
     val interaction = remember { MutableInteractionSource() }
-    val portrait = group.contentType.portraitArt
+    val artShape = cardShape(group.contentType)
     val shape = MaterialTheme.shapes.largeIncreased
-    val base = rememberThumbnailCandidates(item)
+    val base = rememberThumbnailCandidates(item, artShape)
     val candidates = remember(group.poster, base) { listOfNotNull(group.poster) + base.filter { it != group.poster } }
     val type = MaterialTheme.typography
     var menuOpen by remember { mutableStateOf(false) }
@@ -127,7 +128,7 @@ fun WorkGroupCard(
                 shape = if (layout.list && !layout.cardRows) MaterialTheme.shapes.medium else MaterialTheme.shapes.large,
                 badge = group.badge,
                 source = group.source,
-                aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f,
+                aspect = artShape.aspect,
                 itemSource = item.source,
                 decorative = true,
                 pinned = group.cover,
@@ -149,6 +150,7 @@ fun WorkGroupCard(
                 if (blurred) group.title.masked() else group.title,
                 Modifier.sfwBlur(blurred),
                 style = if (layout.large) type.titleMedium else type.titleSmall,
+                minLines = if (artShape == CardShape.LANDSCAPE) 1 else 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -191,7 +193,7 @@ fun WorkGroupCard(
 
     if (layout.list) {
         Row(clickable.padding(start = layout.inset, end = layout.inset, top = Spacing.xs, bottom = Spacing.xs)) {
-            artwork(Modifier.width(rowThumbnailWidth(layout.thumbnail, portrait)))
+            artwork(Modifier.width(rowThumbnailWidth(layout.thumbnail, artShape)))
             Row(Modifier.weight(1f).padding(start = Spacing.md)) {
                 text(Modifier.weight(1f))
                 controls()

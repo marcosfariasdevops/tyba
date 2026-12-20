@@ -480,7 +480,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                             actions = extras.actions,
                                             source = extras.source,
                                             creatorAvatar = if (comics) null else avatar,
-                                            portrait = comics,
                                             copies = extras.copies,
                                         )
                                     }

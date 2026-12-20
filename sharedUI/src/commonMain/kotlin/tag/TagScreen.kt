@@ -39,7 +39,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
@@ -149,7 +148,7 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
                         }
 
                         else -> items(list, key = { it.item.itemId }, contentType = { "item" }) { ui ->
-                            MediaEntry(ui, events.menu, { onPlay(ui.item) }, layout, portrait = ui.item.type.portraitArt)
+                            MediaEntry(ui, events.menu, { onPlay(ui.item) }, layout)
                         }
                     }
                     cursor?.let { more ->
