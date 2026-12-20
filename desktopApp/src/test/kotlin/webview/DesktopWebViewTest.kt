@@ -44,6 +44,15 @@ class DesktopWebViewTest {
         assertEquals(DesktopOs.OTHER, detectDesktopOs("FreeBSD"))
     }
 
+    @Test fun windowsWorkerCacheNameTracksExtensionAndScriptVersion() {
+        val initial = webView2WorkerCacheName("ext.one", "script v1")
+        assertEquals(initial, webView2WorkerCacheName("ext.one", "script v1"))
+        assertNotEquals(initial, webView2WorkerCacheName("ext.one", "script v2"))
+        assertNotEquals(initial, webView2WorkerCacheName("ext.two", "script v1"))
+        assertTrue(initial.startsWith("TybaWebView2-"))
+        assertFalse("ext.one" in initial)
+    }
+
     @Test fun protocolRoundTripAndScriptHelpers() {
         val cmd = HelperCommand(
             mode = "headless",
