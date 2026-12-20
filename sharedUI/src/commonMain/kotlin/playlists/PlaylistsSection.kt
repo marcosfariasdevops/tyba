@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
@@ -108,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CreateFabMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DelayedSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FabClearance
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FabItem
@@ -132,9 +134,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonCard
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
@@ -235,7 +238,9 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
                 val list = summaries?.let { all -> picked?.let { f -> all.filter { it.playlist.id in f.playlistIds } } ?: all }
                 PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)) {
                     if (list == null) {
-                        items(6, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (d.list) SkeletonRow() else SkeletonCard() }
+                        items(6, key = { "skeleton$it" }, contentType = { "skeleton" }) {
+                            DelayedSkeleton { if (d.list) CollectionRowSkeleton() else CollectionCardSkeleton() }
+                        }
                     } else if (list.isEmpty() && picked != null) {
                         item(key = "empty-folder", span = { GridItemSpan(maxLineSpan) }) {
                             EmptyState(Icons.Default.Folder, stringResource(Res.string.folders_empty), Modifier.heightIn(max = 320.dp))
@@ -522,6 +527,38 @@ internal fun CollectionCard(
             }
         }
     }
+}
+
+/** Measures like [CollectionCard]: its 16:9 art, title and line, and the trailing menu slot. */
+@Composable
+fun CollectionCardSkeleton(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    Column(modifier.clearAndSetSemantics {}.padding(Spacing.sm)) {
+        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, CardShape.LANDSCAPE.aspect)
+        Row(Modifier.padding(top = Spacing.sm)) {
+            Column(Modifier.weight(1f)) {
+                SkeletonLines(type.titleMedium, Modifier, 1f)
+                SkeletonLines(type.bodySmall, Modifier, 0.6f)
+            }
+            Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 24.dp), contentAlignment = Alignment.Center) {
+                SkeletonBlock(Modifier.requiredSize(40.dp), CircleShape)
+            }
+        }
+    }
+}
+
+/** Measures like [CollectionRow]: the list item with its 16:9 art, title and line, and the trailing menu slot. */
+@Composable
+fun CollectionRowSkeleton(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    ListItem(
+        headlineContent = { SkeletonLines(type.titleMedium, Modifier, 1f) },
+        modifier = modifier.clearAndSetSemantics {}.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
+        supportingContent = { SkeletonLines(type.bodySmall, Modifier, 0.6f) },
+        leadingContent = { ThumbnailSkeleton(Modifier.width(Sizes.rowThumbnail), MaterialTheme.shapes.medium, CardShape.LANDSCAPE.aspect) },
+        trailingContent = { Box(Modifier.offset(x = Spacing.md)) { SkeletonBlock(Modifier.size(40.dp), CircleShape) } },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
 }
 
 /** The list form of [CollectionCard]. */

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoStories
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -205,6 +207,30 @@ fun WorkGroupCard(
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
                 text(Modifier.weight(1f))
                 controls()
+            }
+        }
+    }
+}
+
+/** Measures like [WorkGroupCard] in a grid: the cover with its type-badge area, two title lines, the count and numbers lines, and the controls. */
+@Composable
+fun WorkGroupCardSkeleton(shape: CardShape = CardShape.LANDSCAPE, modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    Column(modifier.clearAndSetSemantics {}.padding(Spacing.sm)) {
+        Box {
+            ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, shape.aspect)
+            SkeletonBlock(Modifier.align(Alignment.BottomStart).padding(Spacing.sm).size(width = 64.dp, height = 20.dp))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
+            Column(Modifier.weight(1f)) {
+                // why: like the card, only a cover reserves two title lines
+                if (shape == CardShape.LANDSCAPE) SkeletonLines(type.titleSmall, Modifier, 0.8f) else SkeletonLines(type.titleSmall, Modifier, 1f, 0.6f)
+                SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
+                SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.35f)
+            }
+            Row(verticalAlignment = Alignment.Top) {
+                SkeletonBlock(Modifier.size(40.dp), CircleShape)
+                SkeletonBlock(Modifier.size(40.dp), CircleShape)
             }
         }
     }

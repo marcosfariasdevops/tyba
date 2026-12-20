@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -43,7 +44,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class ComicPortraitTest : UiTest() {
     @Test fun aPortraitSkeletonCardIsTwoByThree() = runComposeUiTest {
-        setContent { TestHost(testGraph()) { Box(Modifier.width(200.dp)) { SkeletonCard(portrait = true) } } }
+        setContent { TestHost(testGraph()) { Box(Modifier.width(200.dp)) { SkeletonCard(shape = CardShape.PORTRAIT) } } }
         val b = onNodeWithTag("skeleton-thumb", useUnmergedTree = true).getBoundsInRoot()
         assertEquals(1.5f, b.height.value / b.width.value, 0.01f)
     }
@@ -58,7 +59,7 @@ class ComicPortraitTest : UiTest() {
         val comic = PlayItem("test", "c", ContentType.COMIC, "Ch 1", "https://x/c", creatorName = "Manga")
         setContent {
             TestHost(testGraph()) {
-                SkeletonRow(portrait = true)
+                SkeletonRow(shape = CardShape.PORTRAIT)
                 MediaRow(MediaItemUi(comic), NoMenu, {})
             }
         }

@@ -75,6 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -89,6 +90,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipBarSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipChannelsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CreatorAvatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DelayedSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FeedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
@@ -419,8 +421,23 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         })
                     } else {
                         when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
-                            FeedView.LOADING ->
-                                MediaGrid(layout, margin = margin) { loadingSkeletons(layout, portrait = comics) }
+                            FeedView.LOADING -> when {
+                                state.effective == FeedKind.MUSIC && state.highlight == null && searched.isEmpty() && channelFilter == null ->
+                                    DelayedSkeleton { MusicShelvesSkeleton(Modifier.fillMaxSize()) }
+
+                                cards -> MediaGrid(layout, margin = margin) {
+                                    items(12, key = { "skeleton$it" }, contentType = { "skeleton" }) { DelayedSkeleton { ComicWorkCardSkeleton() } }
+                                }
+
+                                layout.list -> MediaGrid(layout, margin = margin) {
+                                    loadingSkeletons(layout, shape = if (comics) CardShape.PORTRAIT else CardShape.LANDSCAPE, delayed = true)
+                                }
+
+                                // why: most cells of the default grid are plain media cards; a work group card is only a multi-entry work
+                                else -> MediaGrid(layout, margin = margin) {
+                                    loadingSkeletons(layout, shape = CardShape.LANDSCAPE, delayed = true)
+                                }
+                            }
 
                             FeedView.NO_SUBSCRIPTIONS ->
                                 EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
@@ -456,7 +473,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     } else {
                                         MediaGrid(layout, gridState, margin) {
                                             comicWorkCards(works, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.next.toPlayItem()) })
-                                            pagedTail(pager, more, feedEnd, works.size, layout, portrait = true)
+                                            pagedTail(pager, more, feedEnd, works.size, layout, shape = CardShape.PORTRAIT)
                                         }
                                     }
                                 } else {
@@ -490,7 +507,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                 sectionHeader("day/$day", layout) { dayLabel(day) }
                                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> itemCard(item) }
                                             }
-                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = if (comics) CardShape.PORTRAIT else CardShape.LANDSCAPE)
                                         }
                                     } else {
                                         val buckets = state.workGroups
@@ -554,7 +571,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                     }
                                                 }
                                             }
-                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = if (comics) CardShape.PORTRAIT else CardShape.LANDSCAPE)
                                         }
                                     }
                                 }

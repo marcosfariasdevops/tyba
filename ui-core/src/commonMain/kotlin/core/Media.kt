@@ -1357,10 +1357,13 @@ fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @Composable
     Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12, portrait: Boolean = false) = items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, portrait) else SkeletonCard(layout.large, portrait) }
+fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12, shape: CardShape = CardShape.LANDSCAPE, delayed: Boolean = false) = items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) {
+    val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape) }
+    if (delayed) DelayedSkeleton { slot() } else slot()
+}
 
 /** Two rows of skeletons under a page that is loading more. */
-fun LazyGridScope.moreSkeletons(layout: GridLayout, portrait: Boolean = false) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, portrait)
+fun LazyGridScope.moreSkeletons(layout: GridLayout, shape: CardShape = CardShape.LANDSCAPE, delayed: Boolean = false) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, shape, delayed)
 
 /** How many placeholder slots follow a paged list: at least a viewport's worth, whole rows of [layout]'s columns. */
 fun trailingSlotCount(layout: GridLayout): Int = layout.columns * if (layout.list) 12 else 6
@@ -1382,13 +1385,13 @@ fun LazyGridScope.pagedTail(
     end: ListEnd,
     before: Int,
     layout: GridLayout,
-    portrait: Boolean = false,
+    shape: CardShape = CardShape.LANDSCAPE,
     label: StringResource = CoreRes.string.browse_load_more,
 ) {
     if (showsSlots(more, end)) {
         items(trailingSlotCount(layout), key = { slotKey(before + it) }, contentType = { "skeleton" }) { i ->
             Box(Modifier.testTag("slot")) {
-                if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, portrait) else SkeletonCard(layout.large, portrait)
+                if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape)
             }
             if (i == 0) {
                 val loaded by list.loaded.collectAsStateWithLifecycle()

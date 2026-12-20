@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ThumbUp
@@ -46,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_pos
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_post_show_more
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -60,7 +62,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MembersOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
@@ -74,6 +79,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_post_likes
 import org.jetbrains.compose.resources.stringResource
+
+/** Measures like [PostCard]: the avatar header, three text lines and a 16:9 media block. */
+@Composable
+fun PostCardSkeleton(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    OutlinedCard(modifier.fillMaxWidth().clearAndSetSemantics {}) {
+        Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SkeletonBlock(Modifier.size(Sizes.avatar), CircleShape)
+                SkeletonLines(type.titleSmall, Modifier.weight(1f).padding(horizontal = Spacing.md), 0.6f)
+                SkeletonBlock(Modifier.size(width = 40.dp, height = 16.dp))
+            }
+            SkeletonLines(type.bodyMedium, Modifier, 1f, 0.9f, 0.6f)
+            ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.LANDSCAPE.aspect)
+        }
+    }
+}
 
 /**
  * A read-only community post; the card opens the post's page in the browser. Its video's menu does what [menu] says, its text's links go

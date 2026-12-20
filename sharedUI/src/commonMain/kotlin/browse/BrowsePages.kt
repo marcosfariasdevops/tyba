@@ -33,8 +33,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.portraitArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowsePlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseResultsRoute
@@ -203,11 +204,12 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
                 )
             }
             val layout = gridLayout(env.density, width)
+            val shape = section?.type?.let { cardShape(it) } ?: CardShape.LANDSCAPE
             val gateHid = LocalContentGate.current.emptiedBy(st.items, { it.source }, { it.item.contentRating })
             when {
                 view.state.hidden -> EmptyState(Icons.Default.Explore, stringResource(Res.string.distractions_explore_hidden))
 
-                st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout, portrait = section?.type?.portraitArt == true) }
+                st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout, shape = shape) }
 
                 st.loaded == 0 && st.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
 
@@ -217,7 +219,7 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
                     val shown = st.items.withoutHiddenSourced()
                     MediaGrid(layout, rememberLazyGridState()) {
                         sourcedItems(shown, layout, env, showSource = false)
-                        pagedTail(feed, more, end, shown.size, layout, portrait = section?.type?.portraitArt == true)
+                        pagedTail(feed, more, end, shown.size, layout, shape = shape)
                     }
                 }
             }

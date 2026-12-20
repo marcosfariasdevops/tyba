@@ -88,7 +88,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DragGrip
@@ -375,14 +374,13 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
     val rowState = rememberLazyListState()
     HorizontalScrollFrame(rowState) {
         LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = maxOf(0.dp, margin - Spacing.sm))) {
-            val portrait = type?.portraitArt == true
             val colW = cardW + Spacing.sm * 2
             // why: a LazyHorizontalGrid inside the page's vertical lazy grid needs a fixed height, and a card's height depends on its text; columns of two cards in a row give the same two-row grid without one
             if (feed.items.isEmpty() && feed.loading) {
                 if (rows == 2) {
-                    items(6) { Column(Modifier.width(colW)) { repeat(2) { SkeletonCard(portrait = portrait) } } }
+                    items(6) { Column(Modifier.width(colW)) { repeat(2) { SkeletonCard(shape = shape) } } }
                 } else {
-                    items(6) { Box(Modifier.width(colW)) { SkeletonCard(portrait = portrait) } }
+                    items(6) { Box(Modifier.width(colW)) { SkeletonCard(shape = shape) } }
                 }
             } else if (rows == 2) {
                 items(shown.chunked(2), key = { "${it.first().key}/${it.first().item.id}" }) { pair ->
@@ -403,11 +401,11 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
 @Composable
 private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, density: FeedDensity) {
     val layout = gridLayout(density, env.width)
-    val portrait = type?.portraitArt == true
+    val shape = type?.let { cardShape(it) } ?: CardShape.LANDSCAPE
     val pad = if (layout.cardRows) maxOf(0.dp, LocalGridMargin.current - Spacing.sm) else 0.dp
     Column(Modifier.fillMaxWidth().padding(horizontal = pad)) {
         if (feed.items.isEmpty() && feed.loading) {
-            repeat(LIST_SHELF_ROWS) { SkeletonRow(layout.thumbnail, layout.cardRows, portrait) }
+            repeat(LIST_SHELF_ROWS) { SkeletonRow(layout.thumbnail, layout.cardRows, shape) }
         } else {
             feed.items.withoutHiddenSourced().take(LIST_SHELF_ROWS * layout.columns).chunked(layout.columns).forEach { chunk ->
                 Row(Modifier.fillMaxWidth()) {

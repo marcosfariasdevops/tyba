@@ -515,11 +515,7 @@ fun LazyGridScope.channelBody(
             }
 
             TabView.LOADING -> if (tab == CreatorTab.COMMUNITY) {
-                items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        repeat(postColumns) { SkeletonBox(Modifier.weight(1f).height(160.dp)) }
-                    }
-                }
+                items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) { PostCardSkeletons(layout, postColumns) }
             } else {
                 loadingSkeletons(layout)
             }
@@ -558,10 +554,32 @@ fun LazyGridScope.channelBody(
         }
         if (state.view(tab) == TabView.ITEMS) {
             pagedTail(b.holder, b.more, b.end, page.items.size, layout, label = CoreRes.string.channel_load_more)
-        } else if (state.loadingMore && tab != CreatorTab.COMMUNITY) {
-            moreSkeletons(layout)
+        } else if (state.loadingMore) {
+            if (tab == CreatorTab.COMMUNITY) {
+                items(2, key = { "more-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) { PostCardSkeletons(layout, postColumns) }
+            } else {
+                moreSkeletons(layout)
+            }
         } else if (b.end != ListEnd.NONE) {
             pagedFooter(b.holder, CoreRes.string.channel_load_more)
+        }
+    }
+}
+
+/** Community-post card skeletons in the same columns as [PostCard] rows. */
+@Composable
+private fun PostCardSkeletons(layout: GridLayout, postColumns: Int) {
+    if (postColumns > 1) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalAlignment = Alignment.Top,
+        ) {
+            repeat(postColumns) { PostCardSkeleton(Modifier.weight(1f)) }
+        }
+    } else {
+        Box(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), contentAlignment = Alignment.TopCenter) {
+            PostCardSkeleton(Modifier.widthIn(max = Sizes.listMax))
         }
     }
 }
