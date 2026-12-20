@@ -1365,7 +1365,14 @@ fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @Composable
     Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12, shape: CardShape = CardShape.LANDSCAPE, delayed: Boolean = false, delay: State<Boolean>? = null) = items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) {
+fun LazyGridScope.loadingSkeletons(
+    layout: GridLayout,
+    count: Int = 12,
+    shape: CardShape = CardShape.LANDSCAPE,
+    delayed: Boolean = false,
+    delay: State<Boolean>? = null,
+    keyPrefix: String = "skeleton",
+) = items(count, key = { "$keyPrefix$it" }, contentType = { "skeleton" }) {
     val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape) }
     val shown = delay ?: LocalSkeletonDelay.current
     if (!delayed && delay == null) {
@@ -1378,7 +1385,8 @@ fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12, shape: C
 }
 
 /** Two rows of skeletons under a page that is loading more. */
-fun LazyGridScope.moreSkeletons(layout: GridLayout, shape: CardShape = CardShape.LANDSCAPE, delayed: Boolean = false, delay: State<Boolean>? = null) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, shape, delayed, delay)
+// why: keys of their own; reusing the first load's keys makes the grid keep "skeleton0" in place when the first page lands, scrolling past the first items
+fun LazyGridScope.moreSkeletons(layout: GridLayout, shape: CardShape = CardShape.LANDSCAPE, delayed: Boolean = false, delay: State<Boolean>? = null) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, shape, delayed, delay, keyPrefix = "more-skeleton")
 
 /** How many placeholder slots follow a paged list: at least a viewport's worth, whole rows of [layout]'s columns. */
 fun trailingSlotCount(layout: GridLayout): Int = layout.columns * if (layout.list) 12 else 6
