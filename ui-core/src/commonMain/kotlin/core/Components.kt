@@ -451,16 +451,21 @@ fun SkeletonCard(large: Boolean = false, portrait: Boolean = false) {
     }
 }
 
-/** Measures like [FilterBar]'s [OverflowChipRow]; keep in step when it changes. */
+/** Measures like the Feed's tag bar (`FeedTagBar`: scrolling chips, then a fixed filter action); keep in step when it changes. */
 @Composable
 fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
-    modifier.fillMaxWidth().padding(horizontal = LocalGridMargin.current),
-    Arrangement.spacedBy(Spacing.sm),
-    Alignment.CenterVertically,
+    modifier.fillMaxWidth().padding(end = LocalGridMargin.current),
+    verticalAlignment = Alignment.CenterVertically,
 ) {
-    // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
-    repeat(3) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
-    // why: docs/ui.md, the overflow trigger at the end of the row is a compact filter icon chip
+    Row(
+        Modifier.weight(1f).padding(horizontal = LocalGridMargin.current),
+        Arrangement.spacedBy(Spacing.sm),
+        Alignment.CenterVertically,
+    ) {
+        // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
+        repeat(3) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
+    }
+    // why: docs/ui.md, the filter action stays fixed at the trailing end while the tag chips scroll beside it
     SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 48.dp, height = 32.dp))
 }
 
