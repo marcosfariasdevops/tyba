@@ -74,7 +74,7 @@ class FeedChipsTest : UiTest() {
         waitUntilAtLeastOneExists(hasText("Podcast"))
         onNodeWithContentDescription("Automatic").assertIsSelected()
         onNodeWithContentDescription("All").assertExists()
-        val videos = hasContentDescription("Videos") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        val videos = hasContentDescription("Videos") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         onNode(videos).performClick()
 
         waitUntilAtLeastOneExists(videos and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
@@ -100,7 +100,7 @@ class FeedChipsTest : UiTest() {
             )
         }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        val videos = hasContentDescription("Videos") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        val videos = hasContentDescription("Videos") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         waitUntilAtLeastOneExists(videos)
         onNode(videos).performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-source-chip"))
