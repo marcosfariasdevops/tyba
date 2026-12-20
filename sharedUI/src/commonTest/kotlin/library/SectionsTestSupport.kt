@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.ShelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
@@ -96,7 +97,8 @@ internal fun shelfEnv(
     icons: Map<String, ByteArray> = emptyMap(),
     density: FeedDensity = FeedDensity.AUTO,
     onSubscribe: (Pair<String, CreatorRef>) -> Unit = {},
-): ShelfEnv = ShelfEnv(width, subs, names, icons, density, ItemMenuEvents({ _, _ -> emptyFlow() }, { _, _ -> emptyList() }, { _, _ -> null }), {}, ItemStatuses(), onSubscribe)
+    prefs: PrefStore? = null,
+): ShelfEnv = ShelfEnv(width, subs, names, icons, density, ItemMenuEvents({ _, _ -> emptyFlow() }, { _, _ -> emptyList() }, { _, _ -> null }), {}, ItemStatuses(), onSubscribe, prefs)
 
 /** Settings › Extensions' ViewModel over [graph], as Koin builds it (docs/ui.md), with [handle] as its saved state. */
 internal fun sectionExtensionsViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = ExtensionsViewModel(
@@ -114,4 +116,4 @@ internal fun sectionExtensionsViewModel(graph: TestGraph, handle: SavedStateHand
 
 /** [shelfEnv] whose density follows [graph]'s Browse layout choice, as the page's ViewModel gives it. */
 @Composable
-internal fun rememberTestShelfEnv(graph: TestGraph, width: Dp): ShelfEnv = shelfEnv(width, density = rememberDensity(graph.prefs, LayoutScreen.BROWSE))
+internal fun rememberTestShelfEnv(graph: TestGraph, width: Dp): ShelfEnv = shelfEnv(width, density = rememberDensity(graph.prefs, LayoutScreen.BROWSE), prefs = graph.prefs)
