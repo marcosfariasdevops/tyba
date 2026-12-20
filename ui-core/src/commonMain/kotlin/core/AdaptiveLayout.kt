@@ -170,7 +170,8 @@ fun SidePaneScaffold(
             AnimatedPane(sideModifier().then(if (sideTag != null) Modifier.testTag(sideTag) else Modifier), dragToResizeHandle = sideDragToResize) { side() }
         },
         paneExpansionState = expansion,
-        // why: with one pane there is nothing to resize; a handle passed while the side pane hides stays drawn beside the main pane (#1414)
+        // why: with one pane there is nothing to resize; a handle passed while the side pane hides stays drawn beside the main pane (#1414).
+        // It leaves on the first frame of the hide, while the side pane still animates out
         paneExpansionDragHandle = if (twoPane) { state -> PaneDragHandle(state, tag) } else null,
     )
 }
