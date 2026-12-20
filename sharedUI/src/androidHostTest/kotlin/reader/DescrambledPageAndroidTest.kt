@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.media.ExifInterface
 import android.net.Uri
 import coil3.BitmapImage
 import coil3.ImageLoader
@@ -67,10 +66,8 @@ class DescrambledPageAndroidTest : UiTest() {
             .build()
         try {
             assertTrue(source.compress(Bitmap.CompressFormat.JPEG, 100, original.outputStream()))
-            val exif = ExifInterface(original.absolutePath)
-            exif.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_ROTATE_90.toString())
-            exif.saveAttributes()
-            scrambled.writeBytes(original.readBytes().map { (it.toInt() xor 0xa5).toByte() }.toByteArray())
+            val oriented = withExifOrientation(original.readBytes(), 6)
+            scrambled.writeBytes(oriented.map { (it.toInt() xor 0xa5).toByte() }.toByteArray())
             val page = PageImage(
                 Uri.fromFile(scrambled).toString(),
                 descramble = PageDescramble(
@@ -96,6 +93,20 @@ class DescrambledPageAndroidTest : UiTest() {
             original.delete()
             scrambled.delete()
         }
+    }
+
+    private fun withExifOrientation(jpeg: ByteArray, orientation: Int): ByteArray {
+        val exif = byteArrayOf(
+            'E'.code.toByte(), 'x'.code.toByte(), 'i'.code.toByte(), 'f'.code.toByte(), 0, 0,
+            'I'.code.toByte(), 'I'.code.toByte(), 0x2A, 0, 0x08, 0, 0, 0,
+            0x01, 0, 0x12, 0x01, 0x03, 0, 0x01, 0, 0, 0, orientation.toByte(), 0, 0, 0,
+            0, 0, 0, 0,
+        )
+        val length = exif.size + 2
+        return jpeg.copyOfRange(0, 2) +
+            byteArrayOf(0xFF.toByte(), 0xE1.toByte(), ((length shr 8) and 0xFF).toByte(), (length and 0xFF).toByte()) +
+            exif +
+            jpeg.copyOfRange(2, jpeg.size)
     }
 
     private suspend fun withPage(scope: CoroutineScope, test: suspend (PlatformContext, ImageLoader, PageImage) -> Unit) {

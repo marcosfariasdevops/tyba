@@ -25,6 +25,13 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
+internal fun webView2WorkerCacheName(extensionId: String, script: String): String = "TybaWebView2-${cacheHash(extensionId)}-${cacheHash(script)}"
+
+private fun cacheHash(value: String): String = MessageDigest.getInstance("SHA-256")
+    .digest(value.toByteArray(Charsets.UTF_8))
+    .take(8)
+    .joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+
 internal fun interface DesktopWebViewRunner {
     suspend fun run(command: HelperCommand, timeoutMillis: Long?): HelperResult
 
@@ -215,24 +222,31 @@ internal class ProcessDesktopWebViewRunner(
         const val PROCESS_GRACE_MILLIS = 3_000L
 
         fun webView2WorkerCache(extensionId: String): File? {
-            val localAppData = System.getenv("LOCALAPPDATA")?.let(::File)
-                ?.takeIf { it.isAbsolute && it.isDirectory }
-                ?: return null
-            val digest = MessageDigest.getInstance("SHA-256").digest(extensionId.toByteArray(Charsets.UTF_8))
-            val name = digest.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }.take(32)
-            return File(localAppData, "TybaWebView2-$name")
+            val localAppData = localAppData() ?: return null
+            return File(localAppData, webView2WorkerCacheName(extensionId, WebView2Driver.buildWebView2Script()))
         }
 
         fun ensureWebView2WorkerCache(extensionId: String): File {
             val cache = webView2WorkerCache(extensionId)
                 ?: throw ExtensionRejected("WebView2 needs a per-user local app data directory")
+            val prefix = "TybaWebView2-${cacheHash(extensionId)}-"
+            cache.parentFile?.listFiles().orEmpty()
+                .filter { it.isDirectory && it.name.startsWith(prefix) && it.name != cache.name }
+                .forEach { it.deleteRecursively() }
             if (!cache.isDirectory && !cache.mkdirs()) throw ExtensionRejected("Could not create the WebView2 worker cache")
             return cache
         }
 
         fun clearWebView2WorkerCache(extensionId: String) {
             if (DesktopOs.current() != DesktopOs.WINDOWS) return
-            webView2WorkerCache(extensionId)?.deleteRecursively()
+            val localAppData = localAppData() ?: return
+            val prefix = "TybaWebView2-${cacheHash(extensionId)}-"
+            localAppData.listFiles().orEmpty()
+                .filter { it.isDirectory && it.name.startsWith(prefix) }
+                .forEach { it.deleteRecursively() }
         }
+
+        fun localAppData(): File? = System.getenv("LOCALAPPDATA")?.let(::File)
+            ?.takeIf { it.isAbsolute && it.isDirectory }
     }
 }
