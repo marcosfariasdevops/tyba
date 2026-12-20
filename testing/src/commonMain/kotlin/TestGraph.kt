@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MediaHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -212,7 +213,10 @@ public fun TestGraph(
                 startupModule,
                 module {
                     single<TybaDatabase> { db }
-                    http?.let { h -> single<HttpClient> { h } }
+                    http?.let { h ->
+                        single<HttpClient> { h }
+                        single(MediaHttpClient) { h }
+                    }
                     extensionHttp?.let { e -> single<HttpFetcher> { e } }
                     single<CoroutineScope>(BackgroundScope) { scope }
                     single<() -> Long>(Clock) { clock }

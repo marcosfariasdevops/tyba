@@ -72,4 +72,6 @@ Every size has the same three destinations: Feed, Library and Browse ([ui](ui.md
 - The arm64 Flatpak is built in CI but not yet run on real aarch64 hardware.
 - The Windows 10 minimum is a promise, not a check: the `.msi` does not test the Windows version, and nothing here has been run on an older one.
 - macOS playback needs Homebrew's mpv, because there is no portable libmpv build for macOS to bundle.
+- Extension WebViews on Windows use Windows PowerShell 5.1 and the WebView2 Runtime. Each worker compiles its native host once under the user's local app data directory. Each call launches a fresh WebView2 host and sends its JSON inputs over stdin. Windows process jobs contain the host and its browser children.
+- Extension WebViews on macOS require macOS 14 or later (the macOS product version reported by OpenJDK, checked by `WkWebViewDriver.isAvailable`): `WkWebViewDriver` routes fail-closed through `Network.framework` `nw_proxy_config_create_http_connect` and `WKWebsiteDataStore.proxyConfigurations`. The app itself runs on macOS 11 or later, but an older macOS reports no native WebView engine instead of serving a WebView without proxy routing.
 - On GNOME without a tray extension there is no tray, so minimizing when the window closes only minimizes it.

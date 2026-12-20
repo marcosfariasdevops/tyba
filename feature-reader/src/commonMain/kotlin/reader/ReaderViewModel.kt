@@ -47,7 +47,7 @@ sealed interface ChapterLoad {
     data object Loading : ChapterLoad
     data class Ready(val pages: Pages, val start: Int) : ChapterLoad
     data object Unsupported : ChapterLoad
-    data class Failed(val message: String, val reason: LoadFailure) : ChapterLoad
+    data class Failed(val message: String, val reason: LoadFailure, val error: Throwable) : ChapterLoad
 }
 
 /** The chapters on either side of the open one; [known] once both were looked up. */
@@ -176,7 +176,7 @@ class ReaderViewModel(
             load.value = runCatchingExceptions {
                 ChapterLoad.Ready(series.chapterPages(chapter.source, chapter.itemId), startPage ?: history.resumePage(chapter))
             }.getOrElse { e ->
-                if (e is PagesUnsupported) ChapterLoad.Unsupported else ChapterLoad.Failed(e.errorText(), watchLoadFailure(e))
+                if (e is PagesUnsupported) ChapterLoad.Unsupported else ChapterLoad.Failed(e.errorText(), watchLoadFailure(e), e)
             }
         }
     }

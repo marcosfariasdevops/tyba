@@ -111,7 +111,7 @@ private fun FailedSubscriptionsContent(
                                 sub.name,
                                 hint = "$source · ${sub.lastError.orEmpty().lineSequence().first()}",
                                 modifier = right.testTag("failed-row"),
-                                leading = { Avatar(sub.name, sub.avatar) },
+                                leading = { Avatar(sub.name, sub.avatar, source = sub.source) },
                             ) {
                                 if (busy) LoadingIndicator(Modifier.size(Sizes.avatar / 2))
                                 TextButton(enabled = !busy, onClick = { onRetry(sub) }) { Text(stringResource(SubscriptionsRes.string.failed_retry)) }

@@ -44,6 +44,7 @@ fun PlaylistHeader(
     inset: Dp,
     width: Dp,
     emptyIcon: ImageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+    sources: List<String?> = emptyList(),
     chips: (@Composable () -> Unit)? = null,
     actions: @Composable FlowRowScope.() -> Unit,
 ) {
@@ -55,7 +56,7 @@ fun PlaylistHeader(
     Column(Modifier.padding(horizontal = inset, vertical = Spacing.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(if (wide) Sizes.playlistCard else width * 0.4f).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)) {
-                Mosaic(thumbnails, emptyIcon, Modifier.matchParentSize())
+                Mosaic(thumbnails, emptyIcon, Modifier.matchParentSize(), sources)
             }
             Column(Modifier.weight(1f).padding(start = Spacing.lg)) {
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

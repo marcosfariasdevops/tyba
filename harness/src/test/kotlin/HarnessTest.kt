@@ -34,6 +34,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private val MANIFEST = Manifest("test.ext", "Test", "1.0.0", "2.0.0", listOf("example.org"), setOf(Capability.SEARCH), audience = Audience.GENERAL)
@@ -396,5 +397,95 @@ class HarnessTest {
             replay(ext, decoded.copy(args = listOf("v2")), settings = mapOf("token" to "s3cret"))
         }
         assertTrue("unrecorded webview load" in badMismatch.message.orEmpty())
+    }
+
+    @Test fun webViewRedactsInterceptedResponseBodyAndPreservesCaptureFields() = runTest {
+        val m = Manifest(
+            "test.wvcapture",
+            "WebView Capture",
+            "1.0.0",
+            "2.0.0",
+            listOf("example.org"),
+            setOf(Capability.STREAMS, Capability.WEBVIEW),
+            audience = Audience.GENERAL,
+            settings = listOf(SettingSpec("token", "secret", "Token")),
+        )
+        val code = """
+            globalThis.extension = {
+              async streams(id) {
+                const page = await webview.load("https://example.org/watch/" + id + "?t=" + settings.get("token"), {
+                  captureResponseBody: true,
+                  script: "document.title",
+                  intercept: [".m3u8"],
+                });
+                const hit = (page.intercepted || [])[0] || {};
+                return {
+                  streams: [{
+                    url: hit.url + "|" + (hit.responseBody || "") + "|" + (hit.responseStatus === undefined ? "" : hit.responseStatus) + "|" + (!!hit.responseBodyTruncated),
+                    kind: "hls",
+                  }],
+                };
+              },
+            };
+        """
+        val ext = VerifiedExtension(m, code)
+        var seenCapture = false
+        val liveBackend = object : WebViewBackend {
+            override suspend fun loadHeadless(
+                policy: WebViewPolicy,
+                proxy: WebViewProxy,
+                request: io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest,
+                cookies: List<WebViewCookie>,
+                storageDir: Path,
+            ): WebViewLoadOutcome {
+                seenCapture = request.captureResponseBody
+                return WebViewLoadOutcome(
+                    result = WebViewResult(
+                        url = request.url,
+                        html = "<div id='player'>ready</div>",
+                        scriptResult = "Title",
+                        intercepted = listOf(
+                            InterceptedRequest(
+                                url = "https://cdn.example.org/master.m3u8",
+                                method = "GET",
+                                headers = mapOf("X-Test" to "1"),
+                                responseStatus = 206,
+                                responseBody = "body-s3cret",
+                                responseBodyTruncated = true,
+                            ),
+                        ),
+                        userAgent = "HarnessBrowser/1.0",
+                    ),
+                    cookies = emptyList(),
+                    userAgent = "HarnessBrowser/1.0",
+                )
+            }
+
+            override suspend fun openInteractive(
+                policy: WebViewPolicy,
+                proxy: WebViewProxy,
+                url: String,
+                title: String,
+                cookies: List<WebViewCookie>,
+                storageDir: Path,
+            ): WebViewSessionSnapshot = error("unused")
+
+            override suspend fun clearStorage(extensionId: String, storageDir: Path) {}
+        }
+        val http = HttpFetcher { req -> HttpResponse(req.url, 500, emptyMap(), "unexpected") }
+        val rec = record(ext, "streams", listOf("v1"), http, settings = mapOf("token" to "s3cret"), webView = liveBackend)
+        assertTrue(seenCapture)
+        val saved = json.encodeToString(rec)
+        assertFalse("s3cret" in saved)
+        assertTrue("{{secret:token}}" in saved)
+        val decoded = json.decodeFromString<Recording>(saved)
+        val exchange = decoded.webViewExchanges.single()
+        assertTrue(exchange.request.captureResponseBody)
+        val entry = exchange.outcome.result.intercepted.single()
+        assertEquals(206, entry.responseStatus)
+        assertEquals("body-{{secret:token}}", entry.responseBody)
+        assertTrue(entry.responseBodyTruncated)
+        assertFailsWith<ReplayFailure> { replay(ext, decoded) }
+        replay(ext, decoded, settings = mapOf("token" to "s3cret"))
     }
 }

@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.withLock
 import okio.Path
 
 /**
@@ -121,6 +122,23 @@ public interface ExtensionRepository {
 
     /** Clears saved cookies, `User-Agent`, and native WebView storage for [extensionId]. */
     public suspend fun clearWebViewSession(extensionId: String)
+
+    /**
+     * [extensionId]'s installed allowlisted WebView session context for resolving missing session headers per request URL, or null when the
+     * extension is not installed, lacks [Capability.WEBVIEW], or its session cannot be read; never throws.
+     */
+    public suspend fun webViewSessionFor(extensionId: String): WebViewSessionRequest?
+
+    /**
+     * Allowlisted WebView session headers (`Cookie`, `User-Agent`) to add to requests for [extensionId] to every URL in [urls], skipping any
+     * header named in [existingHeaders] (case-insensitively). Empty when [extensionId] is not installed, lacks [Capability.WEBVIEW], any URL is
+     * outside its policy, or nothing applies; never fails image or media loading.
+     */
+    public suspend fun webViewSessionHeaders(
+        extensionId: String,
+        urls: Collection<String>,
+        existingHeaders: Collection<String> = emptyList(),
+    ): Map<String, String>
 
     /** The installed extensions a source can go to, by name; local ones too. */
     public suspend fun importExtensions(): List<ImportExtension>
@@ -315,9 +333,10 @@ public class RoomExtensionRepository(
             prefs.prefValue(sourceTitlesLanguagePref(extensionId)),
             otherLanguagesRule(prefs.prefValue(OtherLanguagesPref), prefs.prefValue(TitlesLanguagePref)),
         )
+        val rateLimit = rateLimitOf(extensionId)
         return ExtensionRuntime.load(
             verified,
-            RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimitOf(extensionId), pacers) { sourceRelay.peerFor(extensionId) },
+            RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimit, pacers) { sourceRelay.peerFor(extensionId) },
             DbExtensionStore(extensionId, dao.storeOf(extensionId), dao, storeWrites),
             if (verified.manifest.userDomains) dao.grantsOf(extensionId) else emptyList(),
             settings(verified.manifest),
@@ -335,6 +354,9 @@ public class RoomExtensionRepository(
             webViewStorageDir = webViewStorageDir(extensionId),
             clock = clock,
             webViewProxies = webViewProxies,
+            pacers = pacers,
+            rateLimit = rateLimit,
+            sourceRelay = sourceRelay,
         )
     }
 
@@ -381,17 +403,20 @@ public class RoomExtensionRepository(
         val startUrl = resolveInteractiveStartUrl(manifest, policy, settings(manifest), url)
         val cookiesPref = webViewCookiesPref(extensionId)
         val uaPref = webViewUserAgentPref(extensionId)
-        val existingCookies = prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
-        val snapshot = webViewProxies.open(policy).use { proxy ->
-            backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
+        return pacers.extensionLock(extensionId).withLock {
+            val relay = sourceRelay.proxyFor(extensionId)
+            val existingCookies = prefs.prefValue(cookiesPref).filter(policy::isCookieAllowed)
+            val snapshot = webViewProxies.open(policy, relay).use { proxy ->
+                backend.openInteractive(policy, proxy, startUrl, manifest.name, existingCookies, webViewStorageDir(extensionId))
+            }
+            if (!snapshot.cancelled) {
+                // why: replace the full cookie list so deletions or clears made inside the interactive WebView propagate to http.fetch
+                val filtered = snapshot.cookies.filter(policy::isCookieAllowed)
+                prefs.set(cookiesPref, filtered)
+                prefs.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
+            }
+            snapshot
         }
-        if (!snapshot.cancelled) {
-            // why: replace the full cookie list so deletions or clears made inside the interactive WebView propagate to http.fetch
-            val filtered = snapshot.cookies.filter(policy::isCookieAllowed)
-            prefs.set(cookiesPref, filtered)
-            prefs.set(uaPref, snapshot.userAgent?.takeIf { it.isNotBlank() })
-        }
-        return snapshot
     }
 
     override suspend fun clearWebViewSession(extensionId: String) {
@@ -402,6 +427,19 @@ public class RoomExtensionRepository(
         device.webView?.clearStorage(extensionId, storageDir)
         storageDir.deleteTree()
     }
+
+    override suspend fun webViewSessionFor(extensionId: String): WebViewSessionRequest? = runCatchingExceptions {
+        storeWrites.await()
+        val dao = db.extensions()
+        val ext = dao.installed(extensionId) ?: return@runCatchingExceptions null
+        val manifest = ext.manifestOrNull() ?: return@runCatchingExceptions null
+        if (Capability.WEBVIEW !in manifest.capabilities) return@runCatchingExceptions null
+        val policy = buildWebViewPolicy(manifest, dao.grantsOf(extensionId), settings(manifest))
+        val session = storedWebViewSessionSnapshot(extensionId, prefs, storeWrites)
+        WebViewSessionRequest(extensionId, policy, session.cookies, session.userAgent, clock())
+    }.getOrNull()
+
+    override suspend fun webViewSessionHeaders(extensionId: String, urls: Collection<String>, existingHeaders: Collection<String>): Map<String, String> = webViewSessionFor(extensionId)?.headersFor(urls, existingHeaders).orEmpty()
 
     override suspend fun importExtensions(): List<ImportExtension> = db.extensions().list().map { ImportExtension(it.id, it.name) }.sortedBy { it.name.lowercase() }
 
@@ -424,12 +462,7 @@ public class RoomExtensionRepository(
         manifest: Manifest,
         grantedDomains: List<String>,
         settings: Map<String, String>,
-    ): WebViewPolicy {
-        val grants = usableGrants(manifest, grantedDomains)
-        val picked = normalizedSettings(manifest, settings)
-        val server = serverGrants(manifest, picked)
-        return WebViewPolicy(manifest.id, manifest.domains + grants + server.domains, server.exact)
-    }
+    ): WebViewPolicy = webViewPolicyFor(manifest, grantedDomains, settings)
 }
 
 /**

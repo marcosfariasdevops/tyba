@@ -94,7 +94,7 @@ tasks.register<Test>("journey") {
 // the rest is what :desktopApp:suggestRuntimeModules lists.
 // why: jdk.management registers the DiagnosticCommand MBean the memory diagnostics read native memory tracking through, and without jdk.jfr
 // JDK 25 exposes only jfrConfigure on it (docs/performance.md)
-val runtimeModules = listOf("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.jfr", "jdk.management", "jdk.security.auth", "jdk.unsupported")
+val runtimeModules = listOf("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.httpserver", "jdk.jfr", "jdk.management", "jdk.security.auth", "jdk.unsupported")
 
 // why: #133, the Temurin jmods of the JDK that runs the build. This JDK ships none (JEP 493), yet ProGuard reads the JDK's classes from
 // them; the version must match the build JDK exactly. ProGuard reads only class files, so the Linux x64 jmods serve every host.

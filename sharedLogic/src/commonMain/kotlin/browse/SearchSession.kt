@@ -7,6 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +33,10 @@ public data class SearchState(
     val error: String? = null,
     /** Results fetched so far, before Distractions hide any; the Load more footer counts these. */
     val loaded: Int = 0,
+    /** Source key -> typed cause, kept alongside [failed] while in memory. */
+    val failedCauses: Map<String, Throwable> = emptyMap(),
+    /** Typed cause of [error] while in memory. */
+    val errorCause: Throwable? = null,
 )
 
 /** What Browse shows below its search field. [FAILED]: every source failed and nothing is left, so only the error line shows. */
@@ -115,11 +121,11 @@ public class SearchSession internal constructor(
         val had = if (st.results == null) emptySet() else ranScope
         ranScope = now
         // why: removing a source filters what is shown; adding one fetches only that source (the rest come from the cache)
-        if (had.any { it !in now }) edit { it.copy(results = it.results?.filter { i -> i.key in now }, cursors = it.cursors.filterKeys { k -> k in now }, failed = it.failed.filterKeys { k -> k in now }) }
+        if (had.any { it !in now }) edit { it.copy(results = it.results?.filter { i -> i.key in now }, cursors = it.cursors.filterKeys { k -> k in now }, failed = it.failed.filterKeys { k -> k in now }, failedCauses = it.failedCauses.filterKeys { k -> k in now }) }
         val added = now - had
         if (added.isEmpty()) return
         val stale = sources.count { it in added && !cache.isFresh(st.searched, it) }
-        edit { it.copy(loading = it.loading || stale > 0, error = null) }
+        edit { it.copy(loading = it.loading || stale > 0, error = null, errorCause = null) }
         fetch(st.searched, sources, false, stale, ++generation)
     }
 
@@ -138,7 +144,7 @@ public class SearchSession internal constructor(
         val st = flow.value
         if (st.loading || st.cursors.isEmpty() || st.searched.isEmpty()) return
         // why: set before the next frame, so the skeletons show at once
-        edit { it.copy(loading = true, error = null) }
+        edit { it.copy(loading = true, error = null, errorCause = null) }
         fetch(st.searched, sources, true, sources.count { it in st.cursors }, ++generation)
     }
 
@@ -168,14 +174,15 @@ public class SearchSession internal constructor(
                     if (gen == generation) {
                         edit {
                             if (page.items.isEmpty() && asked > 0 && page.failed.size >= asked) {
-                                it.copy(results = page.items, cursors = page.cursors, error = page.failed.values.joinToString("; "), failed = emptyMap())
+                                val cause = page.failedCauses.values.firstOrNull { diagnoseSourceError(it) != SourceErrorKind.OTHER } ?: page.failedCauses.values.firstOrNull()
+                                it.copy(results = page.items, cursors = page.cursors, error = page.failed.values.joinToString("; "), errorCause = cause, failed = emptyMap(), failedCauses = page.failedCauses)
                             } else {
-                                it.copy(results = page.items, cursors = page.cursors, failed = page.failed)
+                                it.copy(results = page.items, cursors = page.cursors, error = null, errorCause = null, failed = page.failed, failedCauses = page.failedCauses)
                             }
                         }
                     }
                 }.onFailure { e ->
-                    if (gen == generation) edit { it.copy(error = e.errorText()) }
+                    if (gen == generation) edit { it.copy(error = e.errorText(), errorCause = e, failed = emptyMap(), failedCauses = emptyMap()) }
                 }
             } finally {
                 if (gen == generation) edit { it.copy(loading = false) }

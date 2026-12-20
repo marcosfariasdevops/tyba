@@ -38,6 +38,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.groupBySource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.looksLikeSetupError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
@@ -86,6 +88,8 @@ internal fun SearchResults(
     hideSubscribed: Boolean,
     onHideSubscribed: (Boolean) -> Unit,
     onSfwOff: () -> Unit,
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
     onSeeAll: (String) -> Unit,
 ) {
     val end by session.search.end.collectAsStateWithLifecycle()
@@ -95,12 +99,25 @@ internal fun SearchResults(
     val layout = gridLayout(density, env.width)
     if (st.failed.isNotEmpty()) {
         val issues = st.failed.map { (s, msg) ->
-            BrowseIssue(s, env.names[s] ?: s, env.icons[s], msg, looksLikeSetupError(msg))
+            BrowseIssue(s, env.names[s] ?: s, env.icons[s], msg, looksLikeSetupError(msg), st.failedCauses[s])
         }
-        BrowseSourceNotices(issues, onOpenSettings = { openExtensionSettings(shell, it) })
+        BrowseSourceNotices(
+            issues,
+            onOpenSettings = { openExtensionSettings(shell, it) },
+            onRetry = { source -> if (source in st.cursors) session.search.loadMore() else session.submit(st.searched) },
+            extensions = extensions,
+            device = device,
+        )
     }
     st.error?.let {
-        BrowseInlineError(it, onRetry = { session.submit(st.searched) }, tag = "search-error")
+        BrowseInlineError(
+            it,
+            onRetry = { session.submit(st.searched) },
+            tag = "search-error",
+            errorCause = st.errorCause,
+            extensions = extensions,
+            device = device,
+        )
     }
     val list = st.results?.let { if (hideSubscribed) withoutSubscribed(it, env.subs) else it }
     val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }) }

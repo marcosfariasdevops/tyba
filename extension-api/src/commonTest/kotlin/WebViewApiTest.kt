@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WebViewApiTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -26,14 +27,28 @@ class WebViewApiTest {
 
     @Test fun webViewModelsRoundTripAndHaveDefaults() {
         val reqBare = json.decodeFromString(WebViewRequest.serializer(), """{"url":"https://a.example/v"}""")
-        assertEquals(WebViewRequest("https://a.example/v", emptyMap(), null, null, emptyList(), null), reqBare)
-        val reqFull = WebViewRequest("https://a.example/v", mapOf("X-Test" to "1"), "#player", "document.title", listOf(".m3u8"), 10_000L)
+        assertEquals(WebViewRequest("https://a.example/v", emptyMap(), null, null, emptyList(), null, false), reqBare)
+        assertFalse(reqBare.captureResponseBody)
+        val reqFull = WebViewRequest("https://a.example/v", mapOf("X-Test" to "1"), "#player", "document.title", listOf(".m3u8"), 10_000L, captureResponseBody = true)
         assertEquals(reqFull, json.decodeFromString(WebViewRequest.serializer(), json.encodeToString(WebViewRequest.serializer(), reqFull)))
+        assertTrue(reqFull.captureResponseBody)
 
         val interceptedBare = json.decodeFromString(InterceptedRequest.serializer(), """{"url":"https://a.example/master.m3u8"}""")
-        assertEquals(InterceptedRequest("https://a.example/master.m3u8", "GET", emptyMap()), interceptedBare)
+        assertEquals(InterceptedRequest("https://a.example/master.m3u8", "GET", emptyMap(), null, null, false), interceptedBare)
+        assertNull(interceptedBare.responseStatus)
+        assertNull(interceptedBare.responseBody)
+        assertFalse(interceptedBare.responseBodyTruncated)
         val interceptedFull = InterceptedRequest("https://a.example/master.m3u8", "POST", mapOf("Referer" to "https://a.example/"))
         assertEquals(interceptedFull, json.decodeFromString(InterceptedRequest.serializer(), json.encodeToString(InterceptedRequest.serializer(), interceptedFull)))
+        val interceptedWithBody = InterceptedRequest(
+            "https://a.example/master.m3u8",
+            "POST",
+            mapOf("Referer" to "https://a.example/"),
+            responseStatus = 200,
+            responseBody = "{\"ok\":true}",
+            responseBodyTruncated = true,
+        )
+        assertEquals(interceptedWithBody, json.decodeFromString(InterceptedRequest.serializer(), json.encodeToString(InterceptedRequest.serializer(), interceptedWithBody)))
 
         val cookieBare = json.decodeFromString(WebViewCookie.serializer(), """{"name":"sid","value":"abc","domain":"a.example"}""")
         assertEquals(WebViewCookie("sid", "abc", "a.example", "/", null, false, false), cookieBare)

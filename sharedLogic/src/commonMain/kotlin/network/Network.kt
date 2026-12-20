@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.followRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requestHeadersFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
@@ -8,8 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
@@ -264,8 +264,11 @@ internal fun isLocalName(host: String): Boolean {
 }
 
 // why: reads at most [max] bytes with [headers]; null when the body is larger, IllegalArgumentException on a status other than 2xx
-internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<String, String> = emptyMap()): ByteArray? = prepareGet(url) { headers.forEach { (k, v) -> header(k, v) } }.execute { res ->
+internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<String, String> = emptyMap()): ByteArray? = followRedirects(
+    url,
+    headersFor = { hop -> requestHeadersFor(hop, headers) },
+) { res ->
     require(res.status.isSuccess()) { "HTTP ${res.status.value} from $url" }
-    if ((res.contentLength() ?: 0) > max) return@execute null
+    if ((res.contentLength() ?: 0) > max) return@followRedirects null
     res.bodyAsChannel().readBuffer(max + 1).readByteArray().takeIf { it.size <= max }
 }

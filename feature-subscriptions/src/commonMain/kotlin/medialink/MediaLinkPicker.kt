@@ -316,7 +316,7 @@ private fun ColumnScope.LinkStep(state: LinkPickerState, member: NewMember, othe
                 if (other == null || adds == null) c.link.name else stringResource(SubscriptionsRes.string.media_link_add_other, adds.name, c.link.name),
                 if (adds == null) stringResource(SubscriptionsRes.string.media_link_already_in) else null,
                 Modifier.testTag("link-picker-link"),
-                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.link.name, c.link.avatar) } },
+                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.link.name, c.link.avatar, source = c.link.avatarMember?.source) } },
                 icons = { MemberIcons(c.link.members.map { it.key to it.member.type }, state.sources, 14.dp) },
                 enabled = adds != null,
             ) { if (adds != null) onAdd(c.link.id, adds) }
@@ -388,7 +388,7 @@ private fun ColumnScope.NewLinkStep(
                 s.name,
                 null,
                 Modifier.testTag("link-picker-sub"),
-                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(s.name, s.avatar) } },
+                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(s.name, s.avatar, source = s.source) } },
                 icons = { MemberIcons(listOf(m.key to type), state.sources, 14.dp) },
             ) { onPick(m) }
         }
@@ -399,7 +399,7 @@ private fun ColumnScope.NewLinkStep(
                 m.name,
                 null,
                 Modifier.testTag("link-picker-found"),
-                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar) } },
+                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar, source = m.key.source) } },
                 icons = { MemberIcons(listOf(m.key to m.type), state.sources, 14.dp) },
             ) { onPick(m) }
         }

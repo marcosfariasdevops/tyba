@@ -5,10 +5,10 @@ The reader opens comics (`ContentType.COMIC`, a chapter is an ordered list of pa
 ## Comic model
 
 - A work is a `Series` of type comic; volumes are `Section`s (one section when the source has none) and chapters are `Item`s with an `EntryRef`. Following, refresh, the Feed, new-chapter notifications, Updates, groups, smart playlists, backup and sync use the series paths.
-- The extension call is `pages(itemId)` (API 1.26.0): `images` in reading order (each `url`, optional `width` and `height`) and `headers` sent with every image request of the chapter. Without `pages`, an item shows "This source cannot open chapters". `Series.readingMode` (`vertical`, `paged-ltr`, `paged-rtl`) is a hint.
+- The extension call is `pages(itemId)` (API 1.26.0): `images` in reading order (each `url`, optional `width` and `height`) and `headers` sent with every image request of the chapter. For a `webview` extension, missing `Cookie` and `User-Agent` headers in that map are filled from the extension's allowlisted WebView session at read time (the extension's explicit headers win, cookies must match the chapter's image URLs, and cached pages never store session headers); page requests carry the owning extension id so Coil attaches per-URL cookies when images span hosts, re-resolving them on every redirect hop and keeping explicit headers while dropping session headers for disallowed hosts. Without `pages`, an item shows "This source cannot open chapters". `Series.readingMode` (`vertical`, `paged-ltr`, `paged-rtl`) is a hint.
 - Every place that plays an item (cards, series page, history, queue, links) opens the reader when the item is a comic.
 - History is per chapter. The row's position and duration hold the page index and page count (`pageIndex`, `pageCount`, never read as time). A chapter is finished when its last page has been seen. Rows read "Ch. 12 · p. 8/20". Continue reopens the last chapter at its page or moves to the next one. Finishing a chapter feeds tracking like finishing an episode.
-- Chapters download for offline reading; `SeriesRepository.chapterPages` reads downloaded pages first.
+- Chapters download for offline reading. `StreamRepository.localPages` restores local file URLs and optional reconstruction metadata from `pages.json`. The files contain the original response bytes, and indexes written before API 2.4.0 still open.
 
 ## Comic reader
 
@@ -20,6 +20,7 @@ The reader opens comics (`ContentType.COMIC`, a chapter is an ordered list of pa
 - **Reading surface**: background black (default), white, gray or the theme; grayscale and invert colours (one colour matrix on the page images); Dim (off, low, medium, high) is a black layer over the pages. The screen stays awake while a chapter is open (the playback keep-awake setting).
 - **Zoom**: paged pages zoom with double-tap and wheel, pan, and hand the swipe to the pager at the image's edge; a spread zooms as one image. A page wider than the window once fitted opens at the reading side (automatic), left, centre or right. Vertical mode scales the column and pans horizontally; pages taller than about 2.5 times their width are cut into slices of at most 4096 px, each decoded at the column width.
 - **Page errors** show Retry and Open in browser. With the data saver blocking network images, nothing preloads beyond what is on screen. The next pages preload, and the next chapter's first pages near the end.
+- **Chapter load recovery**: a failed `ReaderViewModel.loadPages` produces `ChapterLoad.Failed` with its message and typed cause. When `diagnoseSourceError` recognizes the cause, the chapter error area shows `SourceRecovery` with the localized diagnostic and its Material action: browser verification or sign-in opens the extension's allowlisted interactive WebView and retries the same chapter and start page once after a completed, non-cancelled session; allowlist, rate-limit, tunnel-down, proxy-auth and unavailable-browser causes show their diagnostic and Try again. Other failures keep the chapter error text and Retry. Retry clears the stale failure before loading again, and no recovery URL is persisted or logged.
 - **Page actions**: right click (desktop) or long press (touch) opens Save, Share and Copy. The page is handed over as a PNG at its own size, never what is drawn. The desktop saves to ~/Pictures/tyba and copies to the clipboard, with no share sheet; Android saves to Pictures/tyba through MediaStore and shares and copies a content URI through the FileProvider.
 - **Bookmarks**: a top-bar button adds or removes a bookmark on the current page (`positionMillis` holds the page index, shown "Page 7"); opening it opens the chapter at that page. Books have their own, below.
 
@@ -54,9 +55,29 @@ The zones overlay draws each region over a scrim with its action in words (previ
 ## Image formats
 
 - Format is read from the first 64 bytes, not the URL (`ui-core/src/commonMain/kotlin/core/ImageFormats.kt`). A format the platform cannot decode shows "This image format is not supported here" with no Retry.
-- Coil 3 loads images through the proxy and DNS-over-HTTPS, with the chapter's headers. Paged modes use `HorizontalPager` with zoomimage; vertical mode is the app's own code.
+- Coil 3 loads images through the proxy and DNS-over-HTTPS, with the chapter's headers and, for an extension source, missing allowlisted WebView session `Cookie` / `User-Agent` headers for each allowed URL and redirect hop. Paged modes use `HorizontalPager` with zoomimage; vertical mode is the app's own code.
 - **Animated GIF and WebP** play on both platforms. Desktop decodes every frame through Skiko's `Codec` into an `AnimatedSkiaImage` (delays of 0 or 10 ms show for 100 ms; an off-screen animation stops; three frames held, about 40 MB for 1500x2200); Android uses `coil-gif`'s `AnimatedImageDecoder`. A half of a split wide page and a slice of a tall strip show their first frame.
 - **AVIF and JPEG XL** decode on the desktop in pure Java (javif `org.glavo:avif`, jxlatte pinned to a commit through a JitPack repository limited to it), one decode at a time (a JPEG XL page needs 160-256 MB of heap against the 768 MB cap), about 0.6-0.9 s a page, hidden by preloading. 10 and 12 bit AVIF keep the top 8 bits; animated AVIF shows its first frame; animated JPEG XL does not decode. On Android, AVIF decodes from Android 12 and JPEG XL is unsupported.
+
+### Pages with reconstruction metadata
+
+A page with [`PageImage.descramble`](extensions.md#comic-page-reconstruction-api-240) uses the same Coil request and network rules as any other page. Coil's disk cache holds the original response bytes. The memory cache keys the decoded bitmap by the reconstruction spec as well as the page, so different layouts of the same URL can coexist.
+
+The reader validates the canvas and tile layout, reads up to 32 MiB of encoded data, and applies any repeating XOR mask before inspecting the format. It checks source bounds before decoding full-size pixels. The source and canvas are each limited to 16,384 pixels per side and 16,777,216 pixels total. At most 1,024 tiles and 64 decoded key bytes are allowed. A failed validation shows the page error. Android Canvas and desktop Skia Canvas copy the tiles at original pixel coordinates before any scaling, border crop, split or strip slicing. Reconstructed pages are still images and source-based subsampling is disabled. Save, Share and Copy use the same request to export the full reconstructed canvas as PNG.
+
+The decoder takes the same path for downloaded pages and cached or fresh responses. Chapter size continues to count the raw page files.
+
+```mermaid
+flowchart LR
+    R["pageRequest with descramble"] --> T["Coil fetch"]
+    A["Raw response<br/>network or Coil disk cache"] --> T
+    B["Downloaded raw page file"] --> T
+    T --> C["Validate spec and apply XOR"]
+    C --> D["Inspect format and check bounds"]
+    D --> E["Decode and copy tiles at original size"]
+    E --> F["Scale, crop, split or slice"]
+    E --> G["Export PNG"]
+```
 
 ## Settings: defaults and per work
 
@@ -71,7 +92,8 @@ The zones overlay draws each region over a scrim with its action in words (previ
 
 - A work is a `Series` of type book; volumes are `Section`s; entries are `Item`s of type book with an `EntryRef`; an item with no entry is a whole book. An opened entry is a book document: title, authors, language, description, direction, chapters in reading order (blocks: heading, paragraph, list item, preformatted text, image, rule; text runs with bold, italic, underline, strike, code, superscript, subscript, small, and links) and a table of contents.
 - Tracking (statuses named Reading, own score scale), groups, smart playlists, backup and sync use the series paths. Books are not pushed to AniList or MyAnimeList. A book is read, not played: no queue, like, dislike, watch later or audio-only download. Browse has a Books type.
-- API 1.34.0: optional `book(itemId)` returns `BookContent` with exactly one of `epub` (http(s) URL of an EPUB holding the entry, split by its spine) or `html` (an HTML fragment, with `baseUrl` and image `headers`). Both or neither fails the call; without `book` the item shows "This source cannot open books". The host calls `book` only on extensions whose manifest names it.
+- API 1.34.0: optional `book(itemId)` returns `BookContent` with exactly one of `epub` (http(s) URL of an EPUB holding the entry, split by its spine) or `html` (an HTML fragment, with `baseUrl` and image `headers`). Both or neither fails the call; without `book` the item shows "This source cannot open books". The host calls `book` only on extensions whose manifest names it. For a `webview` extension, missing allowlisted WebView session `Cookie` and `User-Agent` headers are merged into `BookContent.headers` at read time (explicit headers win, cookies must match the URLs used); EPUB and HTML image transfers re-resolve session headers per redirect hop, while cached HTML book files store only explicit headers.
+- **Book load recovery**: a failed open produces `BookReaderLoad.Failed` with its message and typed cause. Recognized causes show `SourceRecovery` with the same localized diagnostic and action plus Close; Retry increments the open attempt and reruns the same book, start position and watch-together offset. A completed verification or sign-in retries once; cancellation does not retry. Other failures keep the message with Retry and Close, and no recovery URL is persisted or logged.
 
 ### EPUB parsing
 

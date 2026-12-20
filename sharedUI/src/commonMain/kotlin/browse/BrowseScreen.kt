@@ -44,6 +44,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.view
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
@@ -96,6 +98,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 /**
  * What a Browse page's frame does besides searching (docs/ui.md), handed down from [BrowseViewModel]: the cards' item [menu], [subscribe] for their
@@ -131,6 +134,8 @@ internal fun BrowseFrame(
     onPlay: (PlayItem) -> Unit,
     actions: @Composable RowScope.(Dp) -> Unit = {},
     header: @Composable () -> Unit = {},
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
     content: @Composable (ShelfEnv) -> Unit,
 ) {
     // why: before the first frame, so a search from somewhere else never shows for a frame; an effect would run after it
@@ -185,7 +190,7 @@ internal fun BrowseFrame(
                     return@Column
                 }
                 val name = session.only?.let { env.names[it] } ?: if (session.widened) stringResource(Res.string.browse_where_all) else where
-                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, events.setSearchDensity, ui.hideSubscribed, events.setHideSubscribed, events.turnSfwOff) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
+                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, events.setSearchDensity, ui.hideSubscribed, events.setHideSubscribed, events.turnSfwOff, extensions = extensions, device = device) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
             }
         }
     }
@@ -195,6 +200,8 @@ internal fun BrowseFrame(
 @Composable
 internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) {
     val state by session.uiState.collectAsStateWithLifecycle()
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
     val browse = state.sources.browseSources.orEmpty()
     val feedable = browse.feedable()
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }
@@ -237,6 +244,8 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
                 session.selectType(it)
             })
         },
+        extensions = extensions,
+        device = device,
     ) { env ->
         when {
             searchable.isEmpty() && feedable.isEmpty() -> EmptyState(
@@ -250,12 +259,12 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
 
             type == null -> {
                 LoadingBar(view.state.loading)
-                HomeLoading(view.state, env, onRetry = view.retrySource) { EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none)) }
+                HomeLoading(view.state, env, onRetry = view.retrySource, extensions = extensions, device = device) { EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none)) }
             }
 
             else -> {
                 LoadingBar(view.state.loading)
-                TypeHome(view, type, homeGrid, env, { shell.nav.openBrowseSource(BrowseSourceRoute(it)) }, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) })
+                TypeHome(view, type, homeGrid, env, { shell.nav.openBrowseSource(BrowseSourceRoute(it)) }, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) }, extensions = extensions, device = device)
             }
         }
     }

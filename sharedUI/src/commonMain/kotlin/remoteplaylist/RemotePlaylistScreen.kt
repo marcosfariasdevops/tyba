@@ -142,7 +142,7 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                     val all = loaded.map { it.ui.item }
                     scope.launch { playAll(if (shuffle) all.shuffled() else all, events.menu, onPlay) }
                 }
-                PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(CoreRes.string.channel_playlist_count, it) }), inset, headerWidth, chips = {
+                PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(CoreRes.string.channel_playlist_count, it) }), inset, headerWidth, sources = thumbs.map { route.source }, chips = {
                     OriginChips(
                         PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }),
                         state.sources,

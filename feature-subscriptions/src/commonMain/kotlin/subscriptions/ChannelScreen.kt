@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
@@ -147,6 +148,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
@@ -281,11 +283,11 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
                 Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
                     c.banner?.let {
                         Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().height(bannerHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                            AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                            AsyncImage(sourceImageModel(LocalPlatformContext.current, it, route.source), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(name, c.avatar ?: route.avatar, Sizes.avatarLarge)
+                        Avatar(name, c.avatar ?: route.avatar, Sizes.avatarLarge, source = route.source)
                         Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                             Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             c.subscribers?.let {
@@ -574,7 +576,7 @@ private fun RemotePlaylistCard(art: PlaylistArt, source: String, ref: PlaylistRe
     val interaction = remember { MutableInteractionSource() }
     val art = @Composable { modifier: Modifier ->
         Box(modifier.clearAndSetSemantics {}) {
-            Mosaic(if (thumbs.size >= PREVIEW_COUNT) thumbs else thumbs.take(1), Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.fillMaxSize())
+            Mosaic(if (thumbs.size >= PREVIEW_COUNT) thumbs else thumbs.take(1), Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.fillMaxSize(), thumbs.map { source })
             if (ref.itemCount != null) {
                 Badge(Alignment.BottomEnd) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
