@@ -38,11 +38,16 @@ private val pageDecodePermit = Semaphore(1)
 
 fun ImageRequest.Builder.descramblePage(spec: PageDescramble) {
     // why: rejecting before the copy keeps an over-limit tile list out of the request and Coil's extras
-    val bounded = spec.rects.size <= MAX_RECTS && (spec.xorKey?.length ?: 0) <= MAX_ENCODED_KEY_LENGTH
-    val requestSpec = if (bounded) spec.copy(rects = spec.rects.toList()) else PageDescramble(0, 0)
+    val boundedKey = (spec.xorKey?.length ?: 0) <= MAX_ENCODED_KEY_LENGTH
+    val boundedRects = spec.rects.size <= MAX_RECTS
+    val requestSpec = when {
+        !boundedKey -> PageDescramble(0, 0, xorKey = spec.xorKey)
+        !boundedRects -> PageDescramble(0, 0)
+        else -> spec.copy(rects = spec.rects.toList())
+    }
     extras[DescrambleSpec] = requestSpec
     // why: the URL still keys the raw disk entry, while the memory cache contains reconstructed pixels
-    val key = if (bounded) Json.encodeToString(PageDescramble.serializer(), requestSpec).encodeUtf8().sha256().hex() else "invalid"
+    val key = if (boundedKey && boundedRects) Json.encodeToString(PageDescramble.serializer(), requestSpec).encodeUtf8().sha256().hex() else "invalid"
     memoryCacheKeyExtra("page-descramble", key)
 }
 
@@ -61,8 +66,8 @@ internal object DescrambledPageDecoder : Decoder.Factory {
         val spec = options.getExtra(DescrambleSpec) ?: return null
         return Decoder {
             pageDecodePermit.withPermit {
-                spec.validateCanvas()
                 val key = spec.xorKey?.let(::decodePageKey)
+                spec.validateCanvas()
                 val source = result.source.source()
                 require(!source.request(MAX_ENCODED_PAGE_BYTES + 1)) { "Encoded page exceeds the descramble byte limit" }
                 val bytes = source.readByteArray()

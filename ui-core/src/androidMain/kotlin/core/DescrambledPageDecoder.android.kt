@@ -5,10 +5,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Rect
-import android.media.ExifInterface
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageDescramble
-import java.io.ByteArrayInputStream
-import java.io.IOException
 
 internal actual suspend fun decodeDescrambledPage(bytes: ByteArray, spec: PageDescramble, size: Pair<Int, Int>): Bitmap {
     val format = pageImageFormat(bytes)
@@ -16,8 +13,8 @@ internal actual suspend fun decodeDescrambledPage(bytes: ByteArray, spec: PageDe
 
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    val orientation = readOrientation(bytes)
-    val (sourceWidth, sourceHeight) = orientedSize(bounds.outWidth, bounds.outHeight, orientation)
+    val orientation = pageOrientation(bytes)
+    val (sourceWidth, sourceHeight) = orientedDimensions(bounds.outWidth, bounds.outHeight, orientation)
     spec.validateSource(sourceWidth, sourceHeight)
 
     // why: BitmapFactory decodes the raw raster, so EXIF orientation is applied before source validation and tile placement
@@ -50,44 +47,28 @@ internal actual suspend fun decodeDescrambledPage(bytes: ByteArray, spec: PageDe
     }
 }
 
-private fun readOrientation(bytes: ByteArray): Int = try {
-    ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-} catch (_: IOException) {
-    ExifInterface.ORIENTATION_NORMAL
-}
-
-private fun orientedSize(width: Int, height: Int, orientation: Int): Pair<Int, Int> = when (orientation) {
-    ExifInterface.ORIENTATION_TRANSPOSE,
-    ExifInterface.ORIENTATION_ROTATE_90,
-    ExifInterface.ORIENTATION_TRANSVERSE,
-    ExifInterface.ORIENTATION_ROTATE_270,
-    -> height to width
-
-    else -> width to height
-}
-
 private fun applyOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
     val matrix = Matrix()
     when (orientation) {
-        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+        ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
 
-        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+        ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
 
-        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+        ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
 
-        ExifInterface.ORIENTATION_TRANSPOSE -> {
+        ORIENTATION_TRANSPOSE -> {
             matrix.setRotate(90f)
             matrix.postScale(-1f, 1f)
         }
 
-        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+        ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
 
-        ExifInterface.ORIENTATION_TRANSVERSE -> {
+        ORIENTATION_TRANSVERSE -> {
             matrix.setRotate(-90f)
             matrix.postScale(-1f, 1f)
         }
 
-        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+        ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
 
         else -> return bitmap
     }
