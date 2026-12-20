@@ -89,8 +89,8 @@ class FeedFilterPanelTest : UiTest() {
         val now = System.currentTimeMillis()
         runBlocking {
             lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
-            db.subscriptions().upsert(Subscription("rss", "pod", "Pod"))
-            db.subscriptions().upsert(Subscription("other", "vid", "Vid"))
+            db.subscriptions().upsert(Subscription("rss", "pod", "Pod", uploadGapMillis = hour))
+            db.subscriptions().upsert(Subscription("other", "vid", "Vid", uploadGapMillis = hour))
             db.feed().upsertAll(
                 listOf(
                     FeedItem("rss", "p1", "pod", "Pod", ContentType.PODCAST, "Pod upload", "p1", publishedAtMillis = now, fetchedAtMillis = now),

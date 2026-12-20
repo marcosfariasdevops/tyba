@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -88,7 +89,8 @@ class FeedTagBarTest : UiTest() {
         }
         val bar = onNodeWithTag("feed-tag-bar").getBoundsInRoot()
         val action = onNodeWithTag("feed-filter-action").getBoundsInRoot()
-        assertEquals((bar.right - margin).value, action.right.value, 0.5f)
+        // why: Material's 40 dp tonal icon button sits centred in its 48 dp touch target, so its visual edge is 4 dp inside the margin
+        assertEquals((bar.right - margin - Spacing.xs).value, action.right.value, 0.5f)
         onNodeWithTag("feed-tag-all").assertDoesNotExist()
     }
 

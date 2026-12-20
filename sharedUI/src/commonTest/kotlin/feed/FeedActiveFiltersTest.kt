@@ -10,7 +10,12 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -24,6 +29,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -32,7 +38,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
@@ -40,6 +51,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -178,12 +191,20 @@ class FeedActiveFiltersTest : UiTest() {
         onNodeWithTag("feed-active-frequency-DAILY").assertExists()
         onNodeWithTag("feed-active-hide-watched").assertExists()
         val excluded = runBlocking { getString(CoreRes.string.common_excluded) }
-        onNodeWithTag("feed-active-type-PODCAST").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, excluded))
-        onNodeWithTag("feed-active-type-VIDEO").assert(hasContentDescription("Remove filter: Videos"))
-        onNodeWithTag("feed-active-type-PODCAST").assert(hasContentDescription("Remove exclusion: Podcasts"))
+        val excludedChip = onNodeWithTag("feed-active-type-PODCAST")
+        excludedChip.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, excluded))
+        excludedChip.assertContentDescriptionEquals("Remove exclusion: Podcasts")
+        onNode(hasTestTag("feed-active-excluded") and hasAnyAncestor(hasTestTag("feed-active-type-PODCAST")), useUnmergedTree = true).assertExists()
+        onNode(hasTestTag("feed-active-excluded") and hasAnyAncestor(hasTestTag("feed-active-type-VIDEO")), useUnmergedTree = true).assertDoesNotExist()
+        val videoChip = onNodeWithTag("feed-active-type-VIDEO")
+        videoChip.assertContentDescriptionEquals("Remove filter: Videos")
+        videoChip.assertHeightIsEqualTo(32.dp)
+        videoChip.assertTouchHeightIsEqualTo(48.dp)
+        videoChip.assertHasClickAction()
+        onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("feed-active-type-PODCAST")), useUnmergedTree = true).assertCountEquals(0)
     }
 
-    @Test fun removingByCloseIconAndByDeleteKeyRemovesOnlyThatChoice() = runComposeUiTest(1440, 900) {
+    @Test fun removingByTapDeleteOrBackspaceRemovesOnlyThatChoice() = runComposeUiTest(1440, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openPanel()
@@ -195,7 +216,7 @@ class FeedActiveFiltersTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-active-filters"))
         waitUntilAtLeastOneExists(hasTestTag("feed-active-type-PODCAST"))
 
-        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("feed-active-type-PODCAST")), useUnmergedTree = true).performClick()
+        onNodeWithTag("feed-active-type-PODCAST").performClick()
 
         waitUntil { onAllNodesWithTag("feed-active-type-PODCAST").fetchSemanticsNodes().isEmpty() }
         onNodeWithTag("feed-active-source-other").assertExists()
@@ -209,7 +230,14 @@ class FeedActiveFiltersTest : UiTest() {
 
         waitUntil { onAllNodesWithTag("feed-active-frequency-DAILY").fetchSemanticsNodes().isEmpty() }
         onNodeWithTag("feed-active-source-other").assertExists()
-        onNodeWithTag("feed-active-type-VIDEO").assertExists()
+        val video = onNodeWithTag("feed-active-type-VIDEO")
+        video.assertExists()
+        video.performSemanticsAction(SemanticsActions.RequestFocus)
+        waitForIdle()
+        video.performKeyInput { pressKey(Key.Backspace) }
+
+        waitUntil { onAllNodesWithTag("feed-active-type-VIDEO").fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-active-source-other").assertExists()
     }
 
     @Test fun theRowClearButtonRemovesEveryChoiceAndKeepsASelectedTagChip() = runComposeUiTest(1440, 900) {
@@ -300,5 +328,60 @@ class FeedActiveFiltersTest : UiTest() {
         closePanel(expanded = true)
         waitUntil { onAllNodesWithTag("feed-active-filters").fetchSemanticsNodes().isEmpty() }
         onNodeWithTag("feed-active-filters").assertDoesNotExist()
+    }
+
+    @Test fun withNoSubscriptionsSavedHideFinishedShowsNoChipOrFilterAction() = runComposeUiTest(1440, 900) {
+        val lib = testGraph(testDatabase())
+        runBlocking { lib.prefs.set(HideWatchedPref, true) }
+        val empty = runBlocking { getString(Res.string.feed_empty_no_subs) }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasText(empty))
+        onNodeWithTag("feed-filter-action").assertDoesNotExist()
+        onNodeWithTag("feed-active-filters").assertDoesNotExist()
+        onNodeWithTag("feed-active-hide-watched").assertDoesNotExist()
+    }
+
+    @Test fun atNinetyNineTheCompactFilterBadgeShowsTheExactCount() = runComposeUiTest(411, 891) {
+        setContent {
+            TestHost(testGraph()) {
+                FilterBar(
+                    scope = FeedFilter().within(ScopeChoices()),
+                    narrowing = FeedNarrowing(emptyList(), emptyList(), emptySet(), {}, false, {}),
+                    kind = FeedKind.DYNAMIC,
+                    frequencies = emptyList(),
+                    applied = 99,
+                    filtersOpen = false,
+                    onToggleFilters = {},
+                    onInspect = {},
+                    onChange = {},
+                )
+            }
+        }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").assert(hasContentDescription("Filters, 99 applied"))
+        onNode(hasText("99") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
+        onNode(hasText("99+") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun aboveNinetyNineTheLabelledFilterBadgeShows99Plus() = runComposeUiTest(700, 900) {
+        setContent {
+            TestHost(testGraph(), shell = mediumShell()) {
+                FilterBar(
+                    scope = FeedFilter().within(ScopeChoices()),
+                    narrowing = FeedNarrowing(emptyList(), emptyList(), emptySet(), {}, false, {}),
+                    kind = FeedKind.DYNAMIC,
+                    frequencies = emptyList(),
+                    applied = 100,
+                    filtersOpen = false,
+                    onToggleFilters = {},
+                    onInspect = {},
+                    onChange = {},
+                )
+            }
+        }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").assert(hasContentDescription("Filters, 100 applied"))
+        onNode(hasText("99+") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
+        onNode(hasText("100") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertDoesNotExist()
     }
 }

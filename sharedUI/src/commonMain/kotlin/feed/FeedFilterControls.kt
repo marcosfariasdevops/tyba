@@ -25,7 +25,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,7 +113,7 @@ internal fun FilterBar(
     val labelled = LocalShell.current.window.atLeastMedium
     val focus = remember { FocusRequester() }
     var wasOpen by remember { mutableStateOf(filtersOpen) }
-    LaunchedEffect(filtersOpen) {
+    SideEffect(filtersOpen) {
         if (wasOpen && !filtersOpen) focus.requestFocus()
         wasOpen = filtersOpen
     }
@@ -140,7 +140,7 @@ internal fun FilterBar(
                     Text(filterLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (applied > 0) {
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Badge { Text("$applied") }
+                        Badge { Text(filterBadge(applied)) }
                     }
                 }
             } else {
@@ -153,7 +153,7 @@ internal fun FilterBar(
                     ),
                 ) {
                     if (applied > 0) {
-                        BadgedBox(badge = { Badge { Text("$applied") } }) {
+                        BadgedBox(badge = { Badge { Text(filterBadge(applied)) } }) {
                             Icon(Icons.Default.FilterList, null)
                         }
                     } else {
@@ -164,6 +164,8 @@ internal fun FilterBar(
         },
     )
 }
+
+private fun filterBadge(applied: Int): String = if (applied > 99) "99+" else "$applied"
 
 @Composable
 private fun tagStateLabel(state: TagState): String? = when (state) {

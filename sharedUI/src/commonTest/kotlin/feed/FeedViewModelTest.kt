@@ -1105,6 +1105,8 @@ class FeedViewModelTest : UiTest() {
             listOf(
                 FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = 2, fetchedAtMillis = 2),
                 FeedItem("src2", "i2", "c2", "Two", ContentType.VIDEO, "Two item", "u2", publishedAtMillis = 1, fetchedAtMillis = 1),
+                // why: a second media family keeps Dynamic on offer, so type picks are applied rather than dormant under a resolved family
+                FeedItem("src1", "cm1", "c1", "One", ContentType.COMIC, "One comic", "u3", publishedAtMillis = 0, fetchedAtMillis = 0),
             ),
         )
         graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
@@ -1162,6 +1164,8 @@ class FeedViewModelTest : UiTest() {
             listOf(
                 FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = 2, fetchedAtMillis = 2),
                 FeedItem("src2", "i2", "c2", "Two", ContentType.VIDEO, "Two item", "u2", publishedAtMillis = 1, fetchedAtMillis = 1),
+                // why: a second media family keeps Dynamic on offer, so type picks are applied rather than dormant under a resolved family
+                FeedItem("src1", "cm1", "c1", "One", ContentType.COMIC, "One comic", "u3", publishedAtMillis = 0, fetchedAtMillis = 0),
             ),
         )
         graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
@@ -1194,6 +1198,8 @@ class FeedViewModelTest : UiTest() {
             listOf(
                 FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = 2, fetchedAtMillis = 2),
                 FeedItem("src2", "i2", "c2", "Two", ContentType.VIDEO, "Two item", "u2", publishedAtMillis = 1, fetchedAtMillis = 1),
+                // why: a second media family keeps Dynamic on offer, so type picks are applied rather than dormant under a resolved family
+                FeedItem("src1", "cm1", "c1", "One", ContentType.COMIC, "One comic", "u3", publishedAtMillis = 0, fetchedAtMillis = 0),
             ),
         )
         graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
