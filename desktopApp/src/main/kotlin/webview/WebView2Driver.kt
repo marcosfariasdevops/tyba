@@ -4,8 +4,11 @@ import com.sun.jna.NativeLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DesktopOs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewScriptStateKey
+import kotlinx.serialization.Serializable
 import java.io.File
 import java.net.URI
+
+internal const val WEBVIEW2_WORKER_CACHE = "TYBA_WV_WORKER_CACHE"
 
 internal object WebView2Driver {
     private const val PROCESS_GRACE_MILLIS = 5_000L
@@ -44,11 +47,24 @@ internal object WebView2Driver {
         }
     }
 
-    internal fun buildWebView2Script(command: HelperCommand): String {
-        val browserArgs = webView2BrowserArgs(command.proxyHost, command.proxyPort)
-        val pollScript = command.waitForSelector?.let(::selectorPollScript).orEmpty()
-        val extractScript = extractPageScript(command.script, webViewScriptStateKey())
-        val hookScript = interceptHookScript(command)
+    @Serializable
+    internal data class RequestData(
+        val command: HelperCommand,
+        val browserArgs: String,
+        val pollScript: String,
+        val extractScript: String,
+        val hookScript: String,
+    )
+
+    internal fun requestData(command: HelperCommand): RequestData = RequestData(
+        command,
+        webView2BrowserArgs(command.proxyHost, command.proxyPort),
+        command.waitForSelector?.let(::selectorPollScript).orEmpty(),
+        extractPageScript(command.script, webViewScriptStateKey()),
+        interceptHookScript(command),
+    )
+
+    internal fun buildWebView2Script(): String {
         val pendingLiteral = csharpStringLiteral(helperJson.encodeToString(WEBVIEW_SCRIPT_PENDING))
         return """
             ${'$'}ErrorActionPreference = 'Stop'
@@ -57,7 +73,10 @@ internal object WebView2Driver {
             Add-Type -AssemblyName System.Web.Extensions
             ${'$'}ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
             ${'$'}ser.MaxJsonLength = 67108864
-            ${'$'}cmd = ${'$'}ser.DeserializeObject([System.IO.File]::ReadAllText(${'$'}env:TYBA_WV_CMD_FILE))
+            [Console]::InputEncoding = New-Object System.Text.UTF8Encoding(${'$'}false)
+            [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding(${'$'}false)
+            ${'$'}request = ${'$'}ser.DeserializeObject([Console]::ReadLine())
+            ${'$'}cmd = ${'$'}request['command']
             ${'$'}headers = @()
             if (${'$'}cmd['headers'] -is [System.Collections.IDictionary]) {
                 foreach (${'$'}k in ${'$'}cmd['headers'].Keys) {
@@ -382,17 +401,25 @@ internal object WebView2Driver {
                         }
                     }
 
+                    public void Close() {
+                        if (_ctrl != null) _ctrl.Close();
+                    }
+
                     public void FinishInteractive() {
-                        Cancelled = false;
-                        Ok = true;
+                        if (_wv == null || _evalStage == 2) return;
                         _evalStage = 2;
                         _wv.ExecuteScript(_extractScript, this);
                     }
                 }
             }
             '@
-            Add-Type -TypeDefinition ${'$'}code -ReferencedAssemblies System.Windows.Forms,System.Drawing
-            ${'$'}env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = ${helperJson.encodeToString(browserArgs)}
+            ${'$'}assembly = Join-Path ${'$'}PSScriptRoot 'TybaWebView2Host.dll'
+            if (Test-Path -LiteralPath ${'$'}assembly) {
+                Add-Type -LiteralPath ${'$'}assembly
+            } else {
+                ${'$'}null = Add-Type -TypeDefinition ${'$'}code -ReferencedAssemblies System.Windows.Forms,System.Drawing -OutputAssembly ${'$'}assembly -PassThru
+            }
+            ${'$'}env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = [string]${'$'}request['browserArgs']
             ${'$'}form = New-Object System.Windows.Forms.Form
             ${'$'}form.Text = [string]${'$'}cmd['title']
             ${'$'}form.Size = New-Object System.Drawing.Size(1024, 720)
@@ -402,12 +429,12 @@ internal object WebView2Driver {
                 ${'$'}form.WindowState = [System.Windows.Forms.FormWindowState]::Minimized
                 ${'$'}form.Opacity = 0
             }
-            ${'$'}domains = @(${'$'}cmd['domains'] | ForEach-Object { [string]${'$'}_ })
-            ${'$'}exact = @(${'$'}cmd['exactHosts'] | ForEach-Object { [string]${'$'}_ })
-            ${'$'}runner = New-Object TybaWebView2Host+Runner(
+            [string[]]${'$'}domains = @(${'$'}cmd['domains'] | ForEach-Object { [string]${'$'}_ })
+            [string[]]${'$'}exact = @(${'$'}cmd['exactHosts'] | ForEach-Object { [string]${'$'}_ })
+            ${'$'}runner = [TybaWebView2Host+Runner]::new(
                 ${'$'}form, [string]${'$'}cmd['url'], [string]${'$'}cmd['proxyHost'], [int]${'$'}cmd['proxyPort'],
                 [string]${'$'}cmd['proxyUser'], [string]${'$'}cmd['proxyPassword'], ${'$'}domains, ${'$'}exact,
-                ${'$'}headless, ${helperJson.encodeToString(pollScript)}, ${helperJson.encodeToString(extractScript)}, ${helperJson.encodeToString(hookScript)}, ${'$'}headerText
+                ${'$'}headless, [string]${'$'}request['pollScript'], [string]${'$'}request['extractScript'], [string]${'$'}request['hookScript'], ${'$'}headerText
             )
             if (-not ${'$'}headless) {
                 ${'$'}done = New-Object System.Windows.Forms.Button
@@ -419,14 +446,21 @@ internal object WebView2Driver {
                 ${'$'}form.Add_FormClosing({ if (-not ${'$'}runner.Ok) { ${'$'}runner.Cancelled = ${'$'}true } })
             }
             ${'$'}form.Add_Shown({ ${'$'}runner.Start([string]${'$'}cmd['storageDir']) })
-            [System.Windows.Forms.Application]::Run(${'$'}form)
+            try {
+                [System.Windows.Forms.Application]::Run(${'$'}form)
+            } finally {
+                ${'$'}runner.Close()
+                ${'$'}form.Dispose()
+            }
             if (${'$'}runner.Cancelled) {
                 Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; cancelled = ${'$'}true }))
             } elseif (${'$'}runner.Ok -and ${'$'}runner.ResultJson) {
                 ${'$'}payload = ${'$'}ser.DeserializeObject(${'$'}ser.DeserializeObject(${'$'}runner.ResultJson))
                 Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; url = ${'$'}payload['url']; html = ${'$'}payload['html']; scriptResult = ${'$'}payload['scriptResult']; userAgent = ${'$'}payload['userAgent']; pageCookie = ${'$'}payload['pageCookie']; cookieJarRead = ${'$'}false; intercepted = @(${'$'}payload['intercepted']) }))
             } else {
-                Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}false; error = (${'$'}runner.Error ?? 'WebView2 exited without a result') }))
+                ${'$'}message = ${'$'}runner.Error
+                if (-not ${'$'}message) { ${'$'}message = 'WebView2 exited without a result' }
+                Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}false; error = ${'$'}message }))
             }
         """.trimIndent()
     }
@@ -439,21 +473,26 @@ internal object WebView2Driver {
             return HelperResult(ok = false, error = "Microsoft Edge WebView2 Runtime is not installed on this Windows system")
         }
         File(command.storageDir).mkdirs()
-        val script = buildWebView2Script(command)
-        // why: the command goes in a file, not an environment variable, since Windows caps a variable at 32,767 characters
-        val commandFile = File.createTempFile("tyba-webview", ".json")
-        return try {
-            commandFile.writeText(helperJson.encodeToString(HelperCommand.serializer(), command))
-            val builder = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command", "-")
-                .apply { environment()["TYBA_WV_CMD_FILE"] = commandFile.absolutePath }
-            val run = runCaptured(builder, script, command.timeoutMillis?.plus(PROCESS_GRACE_MILLIS))
-            when {
-                run.timedOut -> HelperResult(ok = false, error = "WebView2 timed out after ${command.timeoutMillis}ms")
-                run.stdout.isEmpty() -> HelperResult(ok = false, error = run.stderr.ifEmpty { "WebView2 exited with code ${run.exitCode}" })
-                else -> helperJson.decodeFromString(HelperResult.serializer(), run.stdout)
-            }
-        } finally {
-            commandFile.delete()
+        val cache = System.getenv(WEBVIEW2_WORKER_CACHE)?.let(::File)?.takeIf { it.isAbsolute && it.isDirectory }
+            ?: return HelperResult(ok = false, error = "WebView2 worker cache is unavailable")
+        val script = cache.resolve("WebView2.ps1")
+        if (!script.exists()) script.writeText(buildWebView2Script())
+        val builder = ProcessBuilder(
+            "powershell.exe",
+            "-NoProfile",
+            "-NonInteractive",
+            "-STA",
+            "-ExecutionPolicy",
+            "RemoteSigned",
+            "-File",
+            script.absolutePath,
+        )
+        val stdin = helperJson.encodeToString(RequestData.serializer(), requestData(command)) + "\n"
+        val run = runCaptured(builder, stdin, command.timeoutMillis?.plus(PROCESS_GRACE_MILLIS))
+        return when {
+            run.timedOut -> HelperResult(ok = false, error = "WebView2 timed out after ${command.timeoutMillis}ms")
+            run.exitCode != 0 || run.stdout.isEmpty() -> HelperResult(ok = false, error = "WebView2 exited with code ${run.exitCode}")
+            else -> helperJson.decodeFromString(HelperResult.serializer(), run.stdout)
         }
     }
 }

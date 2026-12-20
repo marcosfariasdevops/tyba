@@ -12,7 +12,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -138,28 +140,35 @@ class DesktopWebViewTest {
         assertTrue(WebView2Driver.isWindowsLoopbackAuth("http://127.0.0.1:9999", "127.0.0.1", 9999))
         assertFalse(WebView2Driver.isWindowsLoopbackAuth("https://example.org:9999", "127.0.0.1", 9999))
         assertFalse(WebView2Driver.isWindowsLoopbackAuth(null, "127.0.0.1", 9999))
-        val winScript = WebView2Driver.buildWebView2Script(
-            cmd.copy(
-                domains = listOf("example.org"),
-                headers = mapOf("X-Test" to "1"),
-                waitForSelector = "#ready",
-                script = "1+1",
-                intercept = listOf(".m3u8"),
-                captureResponseBody = true,
-            ),
+        val winScript = WebView2Driver.buildWebView2Script()
+        val windowsCommand = cmd.copy(
+            domains = listOf("example.org"),
+            headers = mapOf("X-Test" to "1"),
+            waitForSelector = "#ready",
+            script = "1+1",
+            intercept = listOf(".m3u8"),
+            captureResponseBody = true,
         )
+        val winData = WebView2Driver.requestData(windowsCommand)
         assertTrue("CreateCoreWebView2EnvironmentWithOptions" in winScript)
         assertTrue("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS" in winScript)
-        assertTrue("--proxy-server=http://127.0.0.1:9999" in winScript)
+        assertTrue("[Console]::ReadLine()" in winScript)
+        assertTrue("-OutputAssembly" in winScript)
         assertTrue("NavigateWithWebResourceRequest" in winScript)
         assertTrue("CreateWebResourceRequest" in winScript)
         assertTrue("'headers'" in winScript)
         assertTrue("BasicAuthenticationRequested" in winScript)
         assertTrue("__tybaScriptPending" in winScript)
-        assertTrue("XMLHttpRequest" in winScript && "setRequestHeader" in winScript && "response.clone" in winScript)
-        assertTrue("captureBodies = true" in winScript && "example.org" in winScript && ".m3u8" in winScript)
-        assertFalse("pw" in winScript)
-        assertFalse("X-Test" in winScript)
+        assertFalse("?? 'WebView2" in winScript)
+        for (requestValue in listOf("pw", "X-Test", "#ready", "1+1", "example.org", ".m3u8")) {
+            assertFalse(requestValue in winScript, requestValue)
+        }
+        assertEquals(windowsCommand, winData.command)
+        assertEquals("--proxy-server=http://127.0.0.1:9999 --proxy-bypass-list=<-loopback>", winData.browserArgs)
+        assertTrue("#ready" in winData.pollScript)
+        assertTrue("1+1" in winData.extractScript)
+        assertTrue("XMLHttpRequest" in winData.hookScript && "setRequestHeader" in winData.hookScript && "response.clone" in winData.hookScript)
+        assertTrue("captureBodies = true" in winData.hookScript && "example.org" in winData.hookScript && ".m3u8" in winData.hookScript)
 
         assertEquals(WkWebViewDriver.macDataStoreUuid("ext.id"), WkWebViewDriver.macDataStoreUuid("ext.id"))
         assertEquals("127.0.0.1:9999", WkWebViewDriver.macProxyEndpoint(cmd))
@@ -187,7 +196,7 @@ class DesktopWebViewTest {
         assertFalse(WkWebViewDriver.isAvailable() && DesktopOs.current() == DesktopOs.LINUX)
     }
 
-    @Test fun processRunnerExchangesJsonLinesAndReportsStderr() = runTest(timeout = 10.seconds) {
+    @Test fun processRunnerExchangesJsonLinesAndDiscardsStderr() = runTest(timeout = 10.seconds) {
         val cmd = helperLoad()
         val okRunner = ProcessDesktopWebViewRunner(
             commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; printf '%s\\n' '{\"ok\":true,\"url\":\"https://example.org\",\"html\":\"<b>ok</b>\"}'") },
@@ -197,10 +206,10 @@ class DesktopWebViewTest {
         assertEquals("<b>ok</b>", ok.html)
 
         val errRunner = ProcessDesktopWebViewRunner(
-            commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; echo 'boom' >&2; exit 2") },
+            commandLine = { listOf("sh", "-c", "IFS= read -r line || exit 1; printf '%s\\n' 'boom <html>secret</html>' >&2; head -c 300000 /dev/zero >&2; exit 2") },
         )
         val err = assertFailsWith<ExtensionRejected> { errRunner.run(cmd, 5_000L) }
-        assertTrue("boom" in err.message.orEmpty())
+        assertEquals("WebView helper exited before replying", err.message)
 
         // A page larger than the pipe buffer still comes back instead of stalling the helper
         val bigRunner = ProcessDesktopWebViewRunner(
@@ -285,6 +294,75 @@ class DesktopWebViewTest {
         assertNotEquals(firstWorker, runner.echo(first))
     }
 
+    @Test fun processRunnerEvictsInvalidFramesAndUnsuccessfulResults() = withHelperWorker { runner ->
+        val command = helperLoad()
+        val initial = runner.echo(command)
+        assertFailsWith<ExtensionRejected> {
+            runner.run(command.copy(url = "https://example.org/invalid-frame"), 5_000L)
+        }
+        awaitWorkerExit(initial)
+        val replacement = runner.echo(command)
+        assertNotEquals(initial, replacement)
+        assertFalse(runner.run(command.copy(url = "https://example.org/failed-result"), 5_000L).ok)
+        awaitWorkerExit(replacement)
+        assertNotEquals(replacement, runner.echo(command))
+    }
+
+    @Test fun processRunnerTimeoutUnblocksWhileWorkerKeepsItsPipesOpen() = withHelperWorker { runner ->
+        val command = helperLoad()
+        val initial = runner.echo(command)
+        val error = assertFailsWith<ExtensionRejected> {
+            runner.run(command.copy(url = "https://example.org/stall-worker"), 50L)
+        }
+        assertEquals("WebView timed out after 50ms", error.message)
+        awaitWorkerExit(initial)
+        assertNotEquals(initial, runner.echo(command))
+    }
+
+    @Test fun processRunnerClearUnblocksAnInteractiveRequestAndDeletesStorageBeforeRecreation() = withHelperWorker { runner, stateDir ->
+        val storageDir = stateDir.resolve("storage")
+        val command = helperLoad().copy(storageDir = storageDir.absolutePath)
+        val initial = runner.echo(command)
+        coroutineScope {
+            val active = async {
+                assertFailsWith<ExtensionRejected> {
+                    runner.run(command.copy(url = "https://example.org/stall-worker"), null)
+                }
+            }
+            awaitStalledWorker(stateDir)
+            runner.clear(command.extensionId) {
+                assertFalse(ProcessHandle.of(initial).orElse(null)?.isAlive == true)
+                assertTrue(storageDir.deleteRecursively())
+            }
+            active.await()
+        }
+        assertFalse(storageDir.exists())
+        assertNotEquals(initial, runner.echo(command))
+        assertTrue(storageDir.isDirectory)
+    }
+
+    @Test fun processRunnerCancellationEvictsWhileIdleTimeoutLeavesInFlightWorkAlone() = withHelperWorker(idleMillis = 1_000L) { runner, stateDir ->
+        val command = helperLoad()
+        val initial = runner.echo(command)
+        coroutineScope {
+            val active = async {
+                assertFailsWith<CancellationException> {
+                    runner.run(command.copy(url = "https://example.org/stall-worker"), null)
+                }
+            }
+            awaitStalledWorker(stateDir)
+            delay(1_100L)
+            assertTrue(ProcessHandle.of(initial).orElse(null)?.isAlive == true)
+            active.cancelAndJoin()
+        }
+        awaitWorkerExit(initial)
+        assertNotEquals(initial, runner.echo(command))
+    }
+
+    private suspend fun awaitStalledWorker(stateDir: File) = withTimeout(5_000L) {
+        while (!stateDir.resolve("stalled").isFile) delay(20L)
+    }
+
     private fun helperLoad(extensionId: String = "ext.one") = HelperCommand(
         "headless", extensionId, "https://example.org", "Ext", "127.0.0.1", 8080, "tyba", "pw", storageDir = "/tmp",
     )
@@ -304,6 +382,11 @@ class DesktopWebViewTest {
     private fun withHelperWorker(
         idleMillis: Long = 60_000L,
         verify: suspend (ProcessDesktopWebViewRunner) -> Unit,
+    ): Unit = withHelperWorker(idleMillis) { runner, _ -> verify(runner) }
+
+    private fun withHelperWorker(
+        idleMillis: Long = 60_000L,
+        verify: suspend (ProcessDesktopWebViewRunner, File) -> Unit,
     ): Unit = runBlocking {
         val stateDir = createTempDirectory("tyba-webview-worker").toFile()
         try {
@@ -311,7 +394,12 @@ class DesktopWebViewTest {
                 commandLine = { listOf("sh", "-c", workerScript, "fake-webview", stateDir.path) },
                 idleMillis = idleMillis,
             )
-            withTimeout(10_000L) { verify(runner) }
+            try {
+                withTimeout(10_000L) { verify(runner, stateDir) }
+            } finally {
+                runner.clear("ext.one")
+                runner.clear("ext.two")
+            }
         } finally {
             stateDir.listFiles().orEmpty().mapNotNull { it.name.toLongOrNull() }.forEach { pid ->
                 ProcessHandle.of(pid).ifPresent { it.destroyForcibly() }
@@ -325,6 +413,9 @@ class DesktopWebViewTest {
         while IFS= read -r line; do
             case "${'$'}line" in
                 *https://example.org/crash-worker*) exit 23 ;;
+                *https://example.org/invalid-frame*) printf '%s\n' '{bad json'; continue ;;
+                *https://example.org/failed-result*) printf '%s\n' '{"ok":false}'; continue ;;
+                *https://example.org/stall-worker*) : > "${'$'}1/stalled"; sleep 30; exit 25 ;;
                 *https://example.org/overlap-left*) own=left; peer=right ;;
                 *https://example.org/overlap-right*) own=right; peer=left ;;
                 *) own= ;;
@@ -411,7 +502,7 @@ class DesktopWebViewTest {
             assertNull(cancelled.userAgent)
 
             // clearStorage removes directory
-            assertTrue(storageDir.toFile().exists())
+            assertTrue(storageDir.toFile().mkdirs())
             backend.clearStorage("ext.one", storageDir)
             assertFalse(storageDir.toFile().exists())
         } finally {

@@ -12,45 +12,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.boundedInterceptedRequests
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sanitizeWebViewRequestHeaders
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.withContext
 import okio.Path
 import java.io.File
 import java.net.URI
 
-internal fun interface DesktopWebViewRunner {
-    suspend fun run(command: HelperCommand, timeoutMillis: Long?): HelperResult
-}
-
-internal class ProcessDesktopWebViewRunner(
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val commandLine: () -> List<String> = { helperProcessCommand() },
-) : DesktopWebViewRunner {
-    override suspend fun run(command: HelperCommand, timeoutMillis: Long?): HelperResult = withContext(ioDispatcher) {
-        val run = runInterruptible {
-            runCaptured(
-                ProcessBuilder(commandLine()),
-                helperJson.encodeToString(HelperCommand.serializer(), command),
-                timeoutMillis?.plus(PROCESS_GRACE_MILLIS),
-            )
-        }
-        if (run.timedOut) throw ExtensionRejected("WebView timed out after ${timeoutMillis}ms")
-        if (run.stdout.isEmpty()) {
-            throw ExtensionRejected(run.stderr.ifEmpty { "WebView helper exited with code ${run.exitCode}" })
-        }
-        helperJson.decodeFromString(HelperResult.serializer(), run.stdout)
-    }
-
-    private companion object {
-        const val PROCESS_GRACE_MILLIS = 3_000L
-    }
-}
-
 /**
  * Multi-OS desktop [WebViewBackend] driving WebKitGTK (Linux), Edge WebView2 (Windows), and WKWebView (macOS)
- * inside a short-lived helper JVM process behind [WebViewProxy] (ADR 0003).
+ * inside a reusable helper JVM per extension behind [WebViewProxy] (ADR 0003).
  */
 internal class DesktopWebViewBackend(
     private val cacheDir: File,
@@ -69,7 +37,6 @@ internal class DesktopWebViewBackend(
         storageDir: Path,
     ): WebViewLoadOutcome {
         if (!available) throw ExtensionRejected("No native WebView engine is available on this system")
-        storageDir.toFile().mkdirs()
         val command = HelperCommand(
             mode = "headless",
             extensionId = policy.extensionId,
@@ -117,7 +84,6 @@ internal class DesktopWebViewBackend(
         storageDir: Path,
     ): WebViewSessionSnapshot {
         if (!available) throw ExtensionRejected("No native WebView engine is available on this system")
-        storageDir.toFile().mkdirs()
         val command = HelperCommand(
             mode = "interactive",
             extensionId = policy.extensionId,
@@ -142,8 +108,8 @@ internal class DesktopWebViewBackend(
         )
     }
 
-    override suspend fun clearStorage(extensionId: String, storageDir: Path) {
-        storageDir.toFile().deleteRecursively()
+    override suspend fun clearStorage(extensionId: String, storageDir: Path): Unit = runner.clear(extensionId) {
+        if (!storageDir.toFile().deleteRecursively()) throw ExtensionRejected("Could not clear WebView storage")
         // why: remove any legacy cache dir left under the top-level cacheDir/webview as well
         cacheDir.resolve("webview").takeIf { it.isDirectory && it.list().isNullOrEmpty() }?.delete()
     }
