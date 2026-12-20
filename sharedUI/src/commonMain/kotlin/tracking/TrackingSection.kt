@@ -97,11 +97,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
@@ -358,7 +360,23 @@ internal fun TrackingScreen(status: TrackStatus, tag: String?, width: Dp, bar: S
         val grid = rememberLazyGridState()
         ScrollToTopOnReselect(LibraryRoute, grid)
         when {
-            rows == null -> Unit
+            rows == null -> {
+                val skeletonShown = rememberSkeletonDelay()
+                Box(Modifier.fillMaxSize()) {
+                    LazyVerticalGrid(
+                        GridCells.Adaptive(if (!paneSizeClass(width).atLeastMedium) 104.dp else 144.dp),
+                        Modifier.fillMaxSize(),
+                        grid,
+                        contentPadding = PaddingValues(start = margin - Spacing.xs, end = margin - Spacing.xs, top = Spacing.sm, bottom = Spacing.xxl),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        items(8, key = { "skeleton$it" }, contentType = { "skeleton" }) {
+                            if (skeletonShown.value) SkeletonCard(shape = CardShape.PORTRAIT)
+                        }
+                    }
+                }
+            }
 
             shown.isEmpty() -> EmptyState(Icons.Outlined.CollectionsBookmark, stringResource(if (tag == null) Res.string.tracking_empty else Res.string.tracking_tag_empty))
 

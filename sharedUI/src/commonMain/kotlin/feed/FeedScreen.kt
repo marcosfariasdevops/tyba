@@ -90,7 +90,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipBarSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipChannelsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CreatorAvatar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.DelayedSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FeedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
@@ -117,6 +116,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCard
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCardSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
@@ -134,6 +134,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
@@ -421,21 +422,33 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         })
                     } else {
                         when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
-                            FeedView.LOADING -> when {
-                                state.effective == FeedKind.MUSIC && state.highlight == null && searched.isEmpty() && channelFilter == null ->
-                                    DelayedSkeleton { MusicShelvesSkeleton(Modifier.fillMaxSize()) }
+                            FeedView.LOADING -> {
+                                val skeletonShown = rememberSkeletonDelay()
+                                val kind = state.effective
+                                when {
+                                    kind == FeedKind.MUSIC && state.highlight == null && searched.isEmpty() && channelFilter == null ->
+                                        if (skeletonShown.value) MusicShelvesSkeleton(Modifier.fillMaxSize())
 
-                                cards -> MediaGrid(layout, margin = margin) {
-                                    items(12, key = { "skeleton$it" }, contentType = { "skeleton" }) { DelayedSkeleton { ComicWorkCardSkeleton() } }
-                                }
+                                    kind == FeedKind.MUSIC -> MediaGrid(layout, margin = margin) {
+                                        loadingSkeletons(layout, shape = CardShape.SQUARE, delay = skeletonShown)
+                                    }
 
-                                layout.list -> MediaGrid(layout, margin = margin) {
-                                    loadingSkeletons(layout, shape = if (comics) CardShape.PORTRAIT else CardShape.LANDSCAPE, delayed = true)
-                                }
+                                    kind == FeedKind.COMICS && cards -> MediaGrid(layout, margin = margin) {
+                                        items(12, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (skeletonShown.value) ComicWorkCardSkeleton() }
+                                    }
 
-                                // why: most cells of the default grid are plain media cards; a work group card is only a multi-entry work
-                                else -> MediaGrid(layout, margin = margin) {
-                                    loadingSkeletons(layout, shape = CardShape.LANDSCAPE, delayed = true)
+                                    kind == FeedKind.COMICS -> MediaGrid(layout, margin = margin) {
+                                        loadingSkeletons(layout, shape = CardShape.PORTRAIT, delay = skeletonShown)
+                                    }
+
+                                    // why: the highlights layout shows groups before items arrive; the plain grid is mostly media cards
+                                    kind == FeedKind.DYNAMIC && (state.layout == FeedLayout.HIGHLIGHTS || state.workGroups.any { it is WorkBucket.Group }) -> MediaGrid(layout, margin = margin) {
+                                        items(12, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (skeletonShown.value) WorkGroupCardSkeleton() }
+                                    }
+
+                                    else -> MediaGrid(layout, margin = margin) {
+                                        loadingSkeletons(layout, shape = CardShape.LANDSCAPE, delay = skeletonShown)
+                                    }
                                 }
                             }
 
@@ -507,7 +520,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                 sectionHeader("day/$day", layout) { dayLabel(day) }
                                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> itemCard(item) }
                                             }
-                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = if (comics) CardShape.PORTRAIT else CardShape.LANDSCAPE)
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = if (state.effective == FeedKind.COMICS) CardShape.PORTRAIT else CardShape.LANDSCAPE)
                                         }
                                     } else {
                                         val buckets = state.workGroups
@@ -571,7 +584,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                     }
                                                 }
                                             }
-                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = if (comics) CardShape.PORTRAIT else CardShape.LANDSCAPE)
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = if (state.effective == FeedKind.COMICS) CardShape.PORTRAIT else CardShape.LANDSCAPE)
                                         }
                                     }
                                 }

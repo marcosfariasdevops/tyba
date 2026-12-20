@@ -114,7 +114,7 @@ internal fun LazyGridScope.comicWorkCards(works: List<ComicWork>, onOpen: (Comic
 @Composable
 fun ComicWorkCardSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
-    Column(modifier.clearAndSetSemantics {}.padding(Spacing.sm)) {
+    Column(modifier.testTag("comic-work-skeleton").clearAndSetSemantics {}.padding(Spacing.sm)) {
         Box {
             ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.PORTRAIT.aspect)
             SkeletonBlock(Modifier.align(Alignment.TopEnd).padding(Spacing.sm).size(width = 28.dp, height = 20.dp))

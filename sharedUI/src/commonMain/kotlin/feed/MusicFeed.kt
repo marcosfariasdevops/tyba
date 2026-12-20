@@ -255,7 +255,7 @@ fun MusicArtistCardSkeleton(modifier: Modifier = Modifier) {
 @Composable
 fun MusicShelvesSkeleton(modifier: Modifier = Modifier) {
     val margin = LocalGridMargin.current
-    Column(modifier.clearAndSetSemantics {}.fillMaxSize()) {
+    Column(modifier.testTag("music-shelves-skeleton").clearAndSetSemantics {}.fillMaxSize()) {
         repeat(3) { row ->
             Row(Modifier.fillMaxWidth().padding(start = margin, end = margin, top = Spacing.md, bottom = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 SkeletonBlock(Modifier.size(width = 120.dp, height = 24.dp))

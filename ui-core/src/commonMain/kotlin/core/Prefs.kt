@@ -37,3 +37,6 @@ fun rememberDensity(prefs: PrefStore, screen: LayoutScreen): FeedDensity = remem
 
 /** The shape a remote screen last showed for [key] (its source and section), kept on this device only; landscape on the first visit. Read and set it with [rememberPref]. */
 fun lastCardShapePref(key: String): Pref<CardShape> = enumPref("device.lastCardShape.$key", PrefScope.DEVICE, CardShape.LANDSCAPE)
+
+/** The shape most cards in [shapes] use, or null when there are none; a tie keeps the first seen. */
+fun majorityCardShape(shapes: Iterable<CardShape>): CardShape? = shapes.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key

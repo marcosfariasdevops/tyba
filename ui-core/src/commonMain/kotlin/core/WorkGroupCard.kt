@@ -216,7 +216,7 @@ fun WorkGroupCard(
 @Composable
 fun WorkGroupCardSkeleton(shape: CardShape = CardShape.LANDSCAPE, modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
-    Column(modifier.clearAndSetSemantics {}.padding(Spacing.sm)) {
+    Column(modifier.testTag("work-group-skeleton").clearAndSetSemantics {}.padding(Spacing.sm)) {
         Box {
             ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, shape.aspect)
             SkeletonBlock(Modifier.align(Alignment.BottomStart).padding(Spacing.sm).size(width = 64.dp, height = 20.dp))

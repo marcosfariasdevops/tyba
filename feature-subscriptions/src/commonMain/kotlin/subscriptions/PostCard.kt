@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,7 +85,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun PostCardSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
-    OutlinedCard(modifier.fillMaxWidth().clearAndSetSemantics {}) {
+    OutlinedCard(modifier.testTag("post-card-skeleton").fillMaxWidth().clearAndSetSemantics {}) {
         Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SkeletonBlock(Modifier.size(Sizes.avatar), CircleShape)

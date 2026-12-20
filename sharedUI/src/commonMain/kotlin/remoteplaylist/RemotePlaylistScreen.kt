@@ -24,15 +24,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,8 +43,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
@@ -62,17 +60,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PrefState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.moreSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.OriginChips
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.OriginKind
@@ -85,11 +86,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_synced
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_failed
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_load_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_playlist_count
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /** What a source playlist's page asks of its ViewModel; each is one of [RemotePlaylistViewModel]'s functions, and [menu] is its items' menu. */
@@ -106,20 +107,23 @@ private class RemotePlaylistEvents(
 @Composable
 internal fun RemotePlaylistScreen(route: RemotePlaylistRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: RemotePlaylistViewModel = koinViewModel(parameters = remotePlaylistParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val prefs = koinInject<PrefStore>()
+    val lastShape = rememberPref(prefs, lastCardShapePref("remoteplaylist/${route.source}"))
     val events = remember(viewModel) {
         RemotePlaylistEvents(viewModel::refresh, viewModel::loadMore, viewModel::save, viewModel::setDensity, viewModel::sfwOff, viewModel.menu)
     }
-    RemotePlaylistContent(state, events, route, onPlay, onBack)
+    RemotePlaylistContent(state, events, route, onPlay, onBack, lastShape)
 }
 
 @Composable
-private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePlaylistEvents, route: RemotePlaylistRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
+private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePlaylistEvents, route: RemotePlaylistRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, lastShape: PrefState<CardShape>) {
     val density = state.density
     val scope = rememberCoroutineScope()
     val items = state.items
     val cursor = state.cursor
     val savedPlaylist = state.saved
     val saved = savedPlaylist != null
+    val shape = lastShape.value
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
@@ -170,11 +174,13 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                         }
                         val list = shownItems
                         when {
-                            list == null -> loadingSkeletons(layout)
+                            list == null -> if (state.error == null) loadingSkeletons(layout, shape = shape)
 
-                            list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                GateOrEmpty(LocalContentGate.current.emptiedBy(items.orEmpty(), { it.ui.item.source }, { it.ui.item.contentRating }), events.onSfwOff) {
-                                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
+                            list.isEmpty() -> if (state.error == null) {
+                                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                                    GateOrEmpty(LocalContentGate.current.emptiedBy(items.orEmpty(), { it.ui.item.source }, { it.ui.item.contentRating }), events.onSfwOff) {
+                                        EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
+                                    }
                                 }
                             }
 
@@ -183,9 +189,15 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                                 MediaEntry(e.ui, events.menu, { onPlay(play) }, layout, meta = e.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(play))
                             }
                         }
-                        if (cursor != null && !state.busy) {
-                            item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                                TextButton(events.onMore, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(CoreRes.string.channel_load_more)) }
+                        cursor?.let { more ->
+                            if (items != null && state.error == null) {
+                                item(key = "more-trigger", contentType = "more") {
+                                    DisposableEffect(more) {
+                                        events.onMore()
+                                        onDispose {}
+                                    }
+                                }
+                                moreSkeletons(layout, shape = shape)
                             }
                         }
                     }
