@@ -12,8 +12,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -63,7 +65,7 @@ class FeedExclusionChipsTest : UiTest() {
 
     @Test fun theFilterPanelExcludesATypeAndClearingItBringsItBack() = runComposeUiTest(1600, 900) {
         val lib = seeded()
-        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("feed-filter-action").performClick()
         waitUntil { onAllNodesWithTag("feed-filter-type-PODCAST").fetchSemanticsNodes().isNotEmpty() }
@@ -108,7 +110,7 @@ class FeedExclusionChipsTest : UiTest() {
 
     @Test fun theFilterPanelExcludesAFrequency() = runComposeUiTest(1600, 900) {
         val lib = seeded()
-        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("feed-filter-action").performClick()
         waitUntil { onAllNodesWithTag("feed-filter-frequency-DAILY").fetchSemanticsNodes().isNotEmpty() }
@@ -122,6 +124,46 @@ class FeedExclusionChipsTest : UiTest() {
         waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         state("Excluded")
         onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
+    }
+
+    @Test fun theFilterPanelExcludesACategory() = runComposeUiTest(1600, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-category-Gaming").fetchSemanticsNodes().isNotEmpty() }
+        fun state(value: String) = waitUntil {
+            onAllNodesWithTag("feed-filter-category-Gaming").fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.StateDescription) == value }
+        }
+        state("Off")
+        onNodeWithTag("feed-filter-category-Gaming").performScrollTo().performClick()
+        state("Included")
+        onNodeWithTag("feed-filter-category-Gaming").performScrollTo().performClick()
+        waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        state("Excluded")
+        onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
+    }
+
+    @Test fun longPressingAPanelTypeRowOpensTheChannelsDialog() = runComposeUiTest(1600, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-type-PODCAST").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performTouchInput { longClick() }
+        waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("chip-tag-action").assertExists()
+    }
+
+    @Test fun rightClickingAPanelFrequencyRowOpensTheChannelsDialog() = runComposeUiTest(1600, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-frequency-DAILY").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-frequency-DAILY").performScrollTo().performMouseInput { rightClick() }
+        waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("chip-tag-action").assertExists()
     }
 
     @Test fun theFilterPanelCyclesTagsAndKeepsOneIncludedGroup() = runComposeUiTest(400, 900) {

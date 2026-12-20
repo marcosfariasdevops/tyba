@@ -353,7 +353,7 @@ internal class FeedViewModel(
     // why: the history is read only while the Music feed shows (picked, or Automatic resolved to it), so the other kinds pay nothing for the shelves
     private val heard = feedKinds.map { it.effective == FeedKind.MUSIC }.distinctUntilChanged().flatMapLatest { music -> if (music) history.entries() else flowOf(emptyList()) }
 
-    // why: the shelves are picked from the page the Feed's own query reads, so the scope's picks, hide watched, the content gate and the distraction filters apply as they do to the grid
+    // why: the shelves are picked from the page the Feed's own query reads, so the scope's picks, Hide finished, the content gate and the distraction filters apply as they do to the grid
     private val shelves = combine(pager.items, heard, feedKinds, subscriptions.all()) { items, played, kinds, subs ->
         if (kinds.effective == FeedKind.MUSIC && items != null) musicShelves(items, played, clock(), subs) else emptyList()
     }
@@ -594,7 +594,7 @@ internal class FeedViewModel(
         subscriptions = keys,
     )
 
-    // why: read off the pager's rows, so the cards follow the gate, the hidden words and every pick of the Feed; a chapter counts as unread by the Hide watched predicate
+    // why: read off the pager's rows, so the cards follow the gate, the hidden words and every pick of the Feed; a chapter counts as unread by the Hide finished predicate
     private fun worksOf(l: ListPart, s: SourcePart, statuses: ItemStatuses): List<ComicWork> {
         if (l.kind.shown(l.resolved) != FeedKind.COMICS) return emptyList()
         val items = l.items.orEmpty()

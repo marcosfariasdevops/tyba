@@ -14,7 +14,9 @@
     <string name="feed_frequency_biweekly">每两周</string>
     <string name="feed_frequency_monthly">每月</string>
     <string name="feed_frequency_rarely">很少</string>
-    <string name="feed_hide_watched">隐藏已看</string>
+    <string name="feed_hide_watched">隐藏已完成</string>
+    <string name="feed_sources">来源</string>
+    <string name="feed_hide_watched_help">隐藏你已完成的内容：观看到结尾或标记为已看的视频或剧集、阅读到结尾的漫画章节或书籍、有声书的最后一部分。直播永不计为已完成。</string>
     <string name="feed_show_watched">显示已看</string>
     <string name="feed_empty_all_watched">这里的内容你都看过了</string>
     <string name="feed_search">搜索动态</string>
