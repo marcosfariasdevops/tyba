@@ -6,6 +6,13 @@
     <string name="feed_empty_filtered">Nothing matches these filters.</string>
     <string name="feed_empty_open_subscriptions">Go to Subscriptions</string>
     <string name="feed_clear_filters">Clear filters</string>
+    <string name="feed_filter_count">Filters (%1$d)</string>
+    <plurals name="feed_filters_applied">
+        <item quantity="one">Filters, %1$d applied</item>
+        <item quantity="other">Filters, %1$d applied</item>
+    </plurals>
+    <string name="feed_active_remove_filter">Remove filter: %1$s</string>
+    <string name="feed_active_remove_exclusion">Remove exclusion: %1$s</string>
     <string name="feed_progress">Updating %1$d / %2$d</string>
     <string name="feed_frequency">Upload frequency</string>
     <string name="feed_frequency_daily">Daily</string>

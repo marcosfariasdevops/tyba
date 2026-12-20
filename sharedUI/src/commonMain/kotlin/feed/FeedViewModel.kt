@@ -48,6 +48,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeTag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
@@ -511,6 +513,38 @@ internal class FeedViewModel(
     fun clearFilters() {
         setHighlight(null)
         select(FeedFilter())
+    }
+
+    /** Removes one applied choice: a source from the selection, a type or frequency tag to off, or Hide finished (turning its synced preference off). */
+    fun removeApplied(choice: AppliedChoice) {
+        when (choice) {
+            AppliedChoice.HideWatched -> hideWatched(false)
+            else -> updateApplied(withoutApplied(selection.value, choice))
+        }
+    }
+
+    /** Removes every applied choice in one selection update, keeping dormant picks, tags, search, channel, highlight and kind. */
+    fun clearApplied() {
+        val applied = uiState.value.applied
+        var next = selection.value
+        for (choice in applied) next = withoutApplied(next, choice)
+        updateApplied(next)
+        if (AppliedChoice.HideWatched in applied) hideWatched(false)
+    }
+
+    private fun withoutApplied(base: FeedFilter, choice: AppliedChoice): FeedFilter = when (choice) {
+        is AppliedChoice.Source -> base.copy(sources = base.sources - choice.source)
+        is AppliedChoice.Type -> base.within(offered.value).withTag(ScopeTag.Type(choice.type), TagState.OFF)
+        is AppliedChoice.Frequency -> base.within(offered.value).withTag(ScopeTag.Frequency(choice.frequency), TagState.OFF)
+        AppliedChoice.HideWatched -> base
+    }
+
+    // why: removing a filter keeps the strip's channel pick, unlike select(), which starts a new scope pick
+    private fun updateApplied(next: FeedFilter) {
+        if (next == selection.value) return
+        selection.value = next
+        write(next)
+        pager.setFilter(narrowed(next), query.trim())
     }
 
     private fun setHighlight(kind: HighlightKind?) {

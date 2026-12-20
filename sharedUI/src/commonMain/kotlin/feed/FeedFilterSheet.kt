@@ -22,6 +22,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,8 +55,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_clear_filters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_show_results
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -72,8 +75,10 @@ internal fun FeedFilterSheet(
     narrowing: FeedNarrowing,
     kind: FeedKind,
     frequencies: List<UploadFrequency>,
+    appliedCount: Int,
     onInspect: (ChipInspect) -> Unit,
     onChange: (FeedFilter) -> Unit,
+    onClearApplied: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -105,13 +110,23 @@ internal fun FeedFilterSheet(
                     escape
                 },
         ) {
-            Text(
-                stringResource(Res.string.feed_filter),
-                Modifier.padding(bottom = Spacing.sm).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    filterPanelTitle(appliedCount),
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (appliedCount > 0) {
+                    TextButton(onClick = onClearApplied, modifier = Modifier.testTag("feed-filter-clear")) {
+                        Text(stringResource(Res.string.feed_clear_filters), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = Spacing.xs),
             ) {
@@ -139,13 +154,15 @@ internal fun FeedFilterPane(
     narrowing: FeedNarrowing,
     kind: FeedKind,
     frequencies: List<UploadFrequency>,
+    appliedCount: Int,
     onInspect: (ChipInspect) -> Unit,
     onChange: (FeedFilter) -> Unit,
+    onClearApplied: () -> Unit,
     onClose: () -> Unit,
 ) {
     val scroll = rememberScrollState()
     val focus = remember { FocusRequester() }
-    val title = stringResource(Res.string.feed_filter)
+    val title = filterPanelTitle(appliedCount)
     val closeLabel = stringResource(Res.string.feed_filter_close)
     BackHandler(onBack = onClose)
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -171,6 +188,11 @@ internal fun FeedFilterPane(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (appliedCount > 0) {
+                    TextButton(onClick = onClearApplied, modifier = Modifier.testTag("feed-filter-clear")) {
+                        Text(stringResource(Res.string.feed_clear_filters), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 IconButton(onClick = onClose, modifier = Modifier.testTag("feed-filter-close")) {
                     Icon(Icons.Default.Close, closeLabel)
                 }
@@ -186,3 +208,6 @@ internal fun FeedFilterPane(
         }
     }
 }
+
+@Composable
+private fun filterPanelTitle(appliedCount: Int): String = if (appliedCount > 0) stringResource(Res.string.feed_filter_count, appliedCount) else stringResource(Res.string.feed_filter)

@@ -6,6 +6,13 @@
     <string name="feed_empty_filtered">没有符合筛选条件的内容。</string>
     <string name="feed_empty_open_subscriptions">前往订阅</string>
     <string name="feed_clear_filters">清除筛选</string>
+    <string name="feed_filter_count">筛选 (%1$d)</string>
+    <plurals name="feed_filters_applied">
+        <item quantity="one">筛选，已应用 %1$d 个</item>
+        <item quantity="other">筛选，已应用 %1$d 个</item>
+    </plurals>
+    <string name="feed_active_remove_filter">移除筛选：%1$s</string>
+    <string name="feed_active_remove_exclusion">移除排除：%1$s</string>
     <string name="feed_progress">正在更新 %1$d / %2$d</string>
     <string name="feed_frequency">更新频率</string>
     <string name="feed_frequency_daily">每天</string>
