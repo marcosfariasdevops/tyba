@@ -217,7 +217,7 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
                 if (st.loading || st.items.isEmpty() || section?.type != null || written.value) return@LaunchedEffect
                 val majority = majorityCardShape(st.items.map { it.item.cardShape }) ?: return@LaunchedEffect
                 written.value = true
-                if (lastShape.value != majority) lastShape.set(majority)
+                if (lastShape.value != majority) prefs.set(lastCardShapePref("shelf/${route.source}/${route.section}"), majority)
             }
             val gateHid = LocalContentGate.current.emptiedBy(st.items, { it.source }, { it.item.contentRating })
             when {
@@ -269,7 +269,7 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
         if (st.loading || list.isNullOrEmpty() || written.value) return@LaunchedEffect
         val majority = majorityCardShape(list.map { it.item.cardShape }) ?: return@LaunchedEffect
         written.value = true
-        if (lastShape.value != majority) lastShape.set(majority)
+        if (lastShape.value != majority) prefs.set(lastCardShapePref("search/${route.source}"), majority)
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth

@@ -46,6 +46,20 @@ class CardShapeTest : UiTest() {
         assertEquals(1f, cardRatio(item(ContentType.PODCAST)), 0.01f)
     }
 
+    @Test fun aSquarePodcastCardFillsTheFrameWithoutTheWaveformRow() = runComposeUiTest {
+        val podcast = PlayItem("test", "i", ContentType.PODCAST, "Podcast", "https://x/i", thumbnail = "https://x/p.jpg")
+        setContent { TestHost(testGraph()) { Box(Modifier.width(200.dp)) { MediaCard(MediaItemUi(podcast), NoMenu, {}) } } }
+        waitForIdle()
+        onNodeWithTag("cover-beside-waveform", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun aLandscapePodcastFrameShowsTheCoverBesideTheWaveform() = runComposeUiTest {
+        val podcast = PlayItem("test", "i", ContentType.PODCAST, "Podcast", "https://x/i", thumbnail = "https://x/p.jpg")
+        setContent { TestHost(testGraph()) { Box(Modifier.width(200.dp)) { MediaCard(MediaItemUi(podcast), NoMenu, {}, shape = CardShape.LANDSCAPE) } } }
+        waitForIdle()
+        onNodeWithTag("cover-beside-waveform", useUnmergedTree = true).assertExists()
+    }
+
     @Test fun aVideoIsLandscape() = runComposeUiTest {
         assertEquals(9f / 16f, cardRatio(item(ContentType.VIDEO)), 0.01f)
     }

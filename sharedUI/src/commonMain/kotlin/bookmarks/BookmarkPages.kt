@@ -125,9 +125,9 @@ internal fun BookmarkChannelCard(c: BookmarkChannel, list: Boolean, onClick: () 
         }
     }
     if (list) {
-        CollectionRow(name, line, "$name, $line", onClick, art = art)
+        CollectionRow(name, line, "$name, $line", onClick, modifier = Modifier.testTag("bookmark-channel-card"), art = art)
     } else {
-        CollectionCard(name, line, "$name, $line", onClick, art = art)
+        CollectionCard(name, line, "$name, $line", onClick, modifier = Modifier.testTag("bookmark-channel-card"), art = art)
     }
 }
 

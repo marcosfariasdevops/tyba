@@ -112,7 +112,7 @@ internal fun SearchResults(
         if (lastShape == null || st.loading || results.isNullOrEmpty() || writtenFor.value) return@LaunchedEffect
         val majority = majorityCardShape(results.map { it.item.cardShape }) ?: return@LaunchedEffect
         writtenFor.value = true
-        if (lastShape.value != majority) lastShape.set(majority)
+        if (lastShape.value != majority) prefs?.set(lastCardShapePref(shapeKey), majority)
     }
     val shape = lastShape?.value ?: CardShape.LANDSCAPE
     if (st.failed.isNotEmpty()) {

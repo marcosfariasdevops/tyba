@@ -214,9 +214,11 @@ fun WorkGroupCard(
 
 /** Measures like [WorkGroupCard] in a grid: the cover with its type-badge area, two title lines, the count and numbers lines, and the controls. */
 @Composable
-fun WorkGroupCardSkeleton(shape: CardShape = CardShape.LANDSCAPE, modifier: Modifier = Modifier) {
+fun WorkGroupCardSkeleton(modifier: Modifier = Modifier, shape: CardShape = CardShape.LANDSCAPE) {
     val type = MaterialTheme.typography
-    Column(modifier.testTag("work-group-skeleton").clearAndSetSemantics {}.padding(Spacing.sm)) {
+    val container = MaterialTheme.shapes.largeIncreased
+    val interaction = remember { MutableInteractionSource() }
+    Column(modifier.testTag("work-group-skeleton").clip(container).contrastOutline(container).background(hoverTone(interaction)).clearAndSetSemantics {}.padding(Spacing.sm)) {
         Box {
             ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, shape.aspect)
             SkeletonBlock(Modifier.align(Alignment.BottomStart).padding(Spacing.sm).size(width = 64.dp, height = 20.dp))

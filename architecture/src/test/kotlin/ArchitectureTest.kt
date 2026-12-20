@@ -433,7 +433,7 @@ class ArchitectureTest {
             "PostCard.kt", // a post's image is 16:9, not an item card
         )
         val literal = Regex("""\baspectRatio\([^)]*(?:\bPORTRAIT_ASPECT\b|\b\d+(?:\.\d+)?[fFdD]?\b|\.\d+[fFdD]?\b)[^)]*\)""")
-        val files = project.files.filter { f -> modules.any { it in f.path } && f.name !in allowed }
+        val files = project.files.filter { f -> modules.any { it in f.path } && f.nameWithExtension !in allowed }
         assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
         val found = files.filter { f -> literal.containsMatchIn(commentsAndStrings.replace(f.text, " ")) }.map { it.path.substringAfter("/src/") }
         assertNone("take card art aspects from CardShape, not aspectRatio with a number or PORTRAIT_ASPECT", found)

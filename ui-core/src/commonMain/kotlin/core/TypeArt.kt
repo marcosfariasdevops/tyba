@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,7 +55,7 @@ import org.jetbrains.compose.resources.stringResource
 private val WaveHeights = listOf(0.35f, 0.7f, 0.5f, 0.95f, 0.6f, 0.8f, 0.4f, 0.65f, 1f, 0.55f, 0.75f, 0.45f, 0.6f, 0.3f)
 
 @Composable
-fun CoverBesideWaveform(url: String, alpha: Float, onError: (Throwable?) -> Unit, modifier: Modifier = Modifier, source: String? = null) = Row(modifier.clearAndSetSemantics {}.aspectRatio(2.1f).alpha(alpha), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+fun CoverBesideWaveform(url: String, alpha: Float, onError: (Throwable?) -> Unit, modifier: Modifier = Modifier, source: String? = null) = Row(modifier.testTag("cover-beside-waveform").clearAndSetSemantics {}.aspectRatio(2.1f).alpha(alpha), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
     val shape = MaterialTheme.shapes.medium
     Surface(Modifier.fillMaxHeight().aspectRatio(1f), shape = shape, shadowElevation = 6.dp) {
         AsyncImage(sourceImageModel(LocalPlatformContext.current, url, source), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError(it.result.throwable) })

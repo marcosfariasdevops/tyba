@@ -207,7 +207,7 @@ private fun ArtistsRow(artists: List<MusicArtist>, margin: Dp, onOpenArtist: (Mu
 
 /** A followed artist: a round avatar with the name under it, one button named by the artist, opening their channel (docs/ui.md). */
 @Composable
-private fun MusicArtistCard(artist: MusicArtist, onClick: () -> Unit) {
+internal fun MusicArtistCard(artist: MusicArtist, onClick: () -> Unit) {
     val gate = LocalContentGate.current
     val blurred = remember(artist, gate) {
         artist.items.isNotEmpty() && artist.items.all { gate.visibility(it.source, it.contentRating) == ContentVisibility.BLUR }
@@ -218,7 +218,7 @@ private fun MusicArtistCard(artist: MusicArtist, onClick: () -> Unit) {
             .semantics(mergeDescendants = true) { contentDescription = name }.testTag("music-artist/${artist.creatorId}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(ARTIST_AVATAR).sfwBlur(blurred)) { Avatar(name, artist.avatar, ARTIST_AVATAR, source = artist.source) }
+        Box(Modifier.size(ARTIST_AVATAR).sfwBlur(blurred).testTag("music-artist-avatar")) { Avatar(name, artist.avatar, ARTIST_AVATAR, source = artist.source) }
         Text(
             name,
             Modifier.padding(top = Spacing.xs).sfwBlur(blurred),
@@ -277,7 +277,7 @@ fun MusicShelvesSkeleton(modifier: Modifier = Modifier) {
 
 /** A shelf's card: the cover as a square, the title and the artist under it; the whole card is one button named by both (docs/ui.md). */
 @Composable
-private fun MusicCard(item: ItemRow, ui: MediaItemUi, onClick: () -> Unit) {
+internal fun MusicCard(item: ItemRow, ui: MediaItemUi, onClick: () -> Unit) {
     val visibility = rememberVisibility(ui.item)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
@@ -290,7 +290,7 @@ private fun MusicCard(item: ItemRow, ui: MediaItemUi, onClick: () -> Unit) {
         Modifier.width(COVER + Spacing.sm * 2).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(Spacing.sm)
             .semantics(mergeDescendants = true) { contentDescription = label }.testTag("music-card"),
     ) {
-        Thumbnail(candidates, ContentType.MUSIC, Modifier.width(COVER), durationSeconds = item.durationSeconds, watched = ui.status.watched, shape = MaterialTheme.shapes.medium, aspect = CardShape.SQUARE.aspect, itemSource = item.source, decorative = true, pinned = ui.pinnedThumbnail, blurred = blurred, typeBadge = false)
+        Thumbnail(candidates, ContentType.MUSIC, Modifier.width(COVER).testTag("music-card-thumb"), durationSeconds = item.durationSeconds, watched = ui.status.watched, shape = MaterialTheme.shapes.medium, aspect = CardShape.SQUARE.aspect, itemSource = item.source, decorative = true, pinned = ui.pinnedThumbnail, blurred = blurred, typeBadge = false)
         Text(title, Modifier.padding(top = Spacing.xs).sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (artist != null) {
             Text(artist, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -5,7 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -88,5 +90,13 @@ globalThis.extension = {
         val failed = viewModel(testGraph(), RemotePlaylistRoute("gone.ext", "pl", "A playlist")).uiState.first { it.items != null && !it.busy }
         assertEquals(emptyList(), failed.items)
         assertNotNull(failed.error)
+    }
+
+    @Test fun theFirstPageWritesTheLastShapePrefForThisSource() = runTest {
+        val lib = seededGraph(paged)
+        viewModel(lib)
+        val pref = lastCardShapePref("remoteplaylist/t.ext")
+        assertEquals("device.lastCardShape.remoteplaylist/t.ext", pref.key)
+        assertEquals(CardShape.PORTRAIT, lib.prefs.pref(pref).first { it == CardShape.PORTRAIT })
     }
 }

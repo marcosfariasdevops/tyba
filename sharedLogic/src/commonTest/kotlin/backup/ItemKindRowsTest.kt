@@ -43,6 +43,11 @@ class ItemKindRowsTest {
         assertEquals(ItemKind.SERIES, download.toWire().toEntity(DownloadStatus.DONE).itemKind)
     }
 
+    @Test fun aPlaylistItemBackupRoundTripKeepsTheSeriesKind() {
+        val entry = series.toPlaylistEntry(1, 0, 1)
+        assertEquals(ItemKind.SERIES, entry.toWire().toEntity(playlistId = 1).kind)
+    }
+
     @Test fun aBackupFromBeforeTheKindReadsAsMedia() {
         val json = Json { ignoreUnknownKeys = true }
         val old = """{"source":"src","itemId":"s","type":"VIDEO","title":"T","url":"u","positionMillis":0,"lastWatchedAtMillis":1,"finished":false}"""

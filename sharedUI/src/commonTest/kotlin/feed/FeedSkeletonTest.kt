@@ -82,4 +82,13 @@ class FeedSkeletonTest : UiTest() {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("music-shelves-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodesWithTag("music-shelves-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
+
+    @Test fun theDynamicFeedLoadsWithMediaCardsNotWorkGroupSkeletons() = runComposeUiTest(400, 800) {
+        val lib = seeded(FeedKind.DYNAMIC, ContentType.COMIC)
+        val vm = slowFeedViewModel(lib)
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, viewModel = vm) } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodesWithTag("work-group-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
 }

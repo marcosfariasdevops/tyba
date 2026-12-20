@@ -347,7 +347,7 @@ internal fun PinButton(pinned: Boolean, onToggle: () -> Unit) = IconAction(
 )
 
 /** How many rows of a list shelf show before "See all" (per list column). */
-private const val LIST_SHELF_ROWS = 4
+internal const val LIST_SHELF_ROWS = 4
 
 /**
  * The card width of a grid shelf. Auto (or a View not read yet) keeps the fixed widths; a chosen column count `n` makes `n` cards fit across [width], within 120 to 480dp.
@@ -465,8 +465,9 @@ internal fun Shelf(
         if (type != null || feed.loading || list.isEmpty() || lastShape == null || written.value) return@LaunchedEffect
         val majority = majorityCardShape(list.map { it.item.cardShape }) ?: return@LaunchedEffect
         written.value = true
-        if (lastShape.value != majority) lastShape.set(majority)
-        if (homeShape != null && homeShape.value != majority) homeShape.set(majority)
+        val prefs = env.prefs ?: return@LaunchedEffect
+        if (lastShape.value != majority) prefs.set(lastCardShapePref(shapeKey), majority)
+        if (homeShape != null && homeShape.value != majority) prefs.set(lastCardShapePref(HOME_SHAPE_KEY), majority)
     }
     Column(Modifier.fillMaxWidth()) {
         ShelfHeader(

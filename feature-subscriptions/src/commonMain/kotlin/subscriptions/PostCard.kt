@@ -153,7 +153,7 @@ fun PostCard(post: Post, source: String, menu: ItemMenuEvents, links: LinkEvents
             when (post.images.size) {
                 0 -> {}
 
-                1 -> AsyncImage(sourceImageModel(context, post.images[0], source), image, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop)
+                1 -> AsyncImage(sourceImageModel(context, post.images[0], source), image, Modifier.fillMaxWidth().testTag("post-image").aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop)
 
                 else -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     post.images.forEach { AsyncImage(sourceImageModel(context, it, source), image, Modifier.height(200.dp).clip(MaterialTheme.shapes.medium).mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Fit) }

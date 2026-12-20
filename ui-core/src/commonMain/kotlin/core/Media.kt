@@ -1113,8 +1113,8 @@ fun MediaCard(
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
 
     @Composable fun TitleRow(title: String, modifier: Modifier = Modifier) = Row(modifier) {
-        // why: a portrait or square card reserves both title lines so cards in a row end at the same height; a landscape card keeps its one-line minimum
-        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (shape == CardShape.LANDSCAPE) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // why: a portrait or square card reserves both title lines so cards in a row end at the same height; a landscape card, and any card in a single column (largeAvatar), has no row to line up with and keeps its one-line minimum
+        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (shape == CardShape.LANDSCAPE || largeAvatar) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
         if (!compact) {
             Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
@@ -1335,11 +1335,11 @@ val LocalCompactWindow = compositionLocalOf { false }
 @Composable
 fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolean = true) = GridLayout(density, width, multiColumnList, LocalGridMargin.current, compactWindow = LocalCompactWindow.current)
 
-// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
-// why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
 // why: one delay per grid, hoisted above the skeleton slots, so a slot scrolled off and back does not wait again
 private val LocalSkeletonDelay = compositionLocalOf<State<Boolean>?> { null }
 
+// why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
+// why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
 @Composable
 fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, content: LazyGridScope.() -> Unit) {
     val edge = maxOf(0.dp, margin - Spacing.sm)

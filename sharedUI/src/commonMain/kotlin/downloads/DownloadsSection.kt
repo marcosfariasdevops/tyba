@@ -360,8 +360,10 @@ private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, o
 private fun DownloadsLoading(filter: DownloadFilter, layout: GridLayout) {
     val skeletonShown = rememberSkeletonDelay()
     val margin = LocalGridMargin.current
+    // why: only the Comics filter knows its rows are series tiles before they load; any other filter loads with media cards
+    val comics = filter == DownloadFilter.COMICS
     MediaGrid(layout) {
-        if (filter != DownloadFilter.VIDEOS) {
+        if (comics) {
             val perRow = ((layout.width - (margin - Spacing.sm) * 2) / ComicTile).toInt().coerceAtLeast(3)
             items(2, key = { "comics-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) {
                 if (skeletonShown.value) {
@@ -371,7 +373,7 @@ private fun DownloadsLoading(filter: DownloadFilter, layout: GridLayout) {
                 }
             }
         }
-        if (filter != DownloadFilter.COMICS) {
+        if (!comics) {
             loadingSkeletons(layout, count = layout.columns * 2, shape = CardShape.LANDSCAPE, delay = skeletonShown)
         }
     }
