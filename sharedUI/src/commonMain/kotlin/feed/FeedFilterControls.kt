@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -121,24 +119,23 @@ internal fun FeedQuickRow(
     filtersOpen: Boolean,
     onToggleFilters: () -> Unit,
 ) {
-    val state = rememberLazyListState()
+    val state = rememberScrollState()
     Row(Modifier.fillMaxWidth().padding(end = LocalGridMargin.current), verticalAlignment = Alignment.CenterVertically) {
         HorizontalScrollFrame(state, Modifier.weight(1f)) {
-            LazyRow(
-                Modifier.fillMaxWidth(),
-                state,
-                contentPadding = PaddingValues(horizontal = LocalGridMargin.current),
+            // why: a handful of fixed chips; a lazy row would give the Feed a second scroll-to-index container
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(state).padding(horizontal = LocalGridMargin.current),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                items(choices, key = { it.family?.name ?: "all" }) { choice ->
+                choices.forEach { choice ->
                     val family = choice.family
                     val on = if (family == null) chip == MediaChipState.All else chip == MediaChipState.Single(family)
                     MediaChip(stringResource(family.label), on, "feed-media-${family?.name ?: "all"}") { onPickMedia(family) }
                 }
                 if (chip == MediaChipState.Custom) {
                     // why: a mix of media picked in the editor must not read as All; the chip leads back to where it is changed
-                    item(key = "custom") { MediaChip(stringResource(Res.string.feed_media_custom), true, "feed-media-custom", onToggleFilters) }
+                    MediaChip(stringResource(Res.string.feed_media_custom), true, "feed-media-custom", onToggleFilters)
                 }
             }
         }
