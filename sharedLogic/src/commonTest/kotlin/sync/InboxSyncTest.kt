@@ -236,6 +236,23 @@ class InboxSyncTest {
         assertEquals(40L, kept.baselineAtMillis)
     }
 
+    @Test fun showInInboxSyncsWithItsSubscriptionAndCountsAsOnWhenAPeerRowLacksIt() = runTest {
+        val a = inboxDevice("a")
+        val b = inboxDevice("b")
+        val sub = Subscription("rss", "c1", "C1")
+        a.library.db.subscriptions().upsert(sub)
+        pullInbox(b, a)
+        assertTrue(assertNotNull(b.library.db.subscriptions().get("rss", "c1")).showInInbox)
+
+        a.library.subscriptions.setShowInInbox(sub, false)
+        pullInbox(b, a)
+        assertFalse(assertNotNull(b.library.db.subscriptions().get("rss", "c1")).showInInbox)
+
+        val row = """{"source":"rss","creatorId":"c2","name":"C2","addedAtMillis":1}"""
+        b.store.apply(listOf(Change("subscriptions", """["rss","c2"]""", 1, "a", false, row)))
+        assertTrue(assertNotNull(b.library.db.subscriptions().get("rss", "c2")).showInInbox)
+    }
+
     @Test fun acknowledgeSyncUndoSyncLeavesBothDevicesPending() = runTest {
         val a = inboxDevice("a")
         val b = inboxDevice("b")

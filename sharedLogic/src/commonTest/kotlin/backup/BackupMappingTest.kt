@@ -50,7 +50,7 @@ class BackupMappingTest {
     @Test fun roundTripEveryColumn() = runTest {
         val src = testGraph()
         val file = tempFile("tyba-dl", ".mp4")
-        val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat", uploadGapMillis = 5_000, family = "MUSIC", description = "about", tags = "x\ny")
+        val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat", uploadGapMillis = 5_000, family = "MUSIC", description = "about", tags = "x\ny", showInInbox = false)
         val b = Subscription("youtube", "cb", "B", addedAtMillis = 13)
         src.db.subscriptions().insertIgnore(listOf(a, b))
         val g = src.db.groups().insert(Group(name = "G", position = 3, types = setOf(ContentType.MUSIC, ContentType.VIDEO), sources = setOf("rss", "youtube"), allChannels = true, autoCategory = "ac", ruleFields = setOf(RuleField.NAME, RuleField.TAGS), ruleText = "lo-?fi", ruleRegex = true))

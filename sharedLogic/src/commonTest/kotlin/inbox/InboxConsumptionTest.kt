@@ -62,25 +62,7 @@ class InboxConsumptionTest {
             add(b, listOf(copy), null)
             flush()
         }
-        val recorded = lib.db.inbox().list().single()
-        assertEquals("youtube:ya", recorded.entryKey)
-        lib.db.inbox().insertIgnore(
-            listOf(
-                recorded.copy(
-                    source = b.source,
-                    itemId = "pb",
-                    creatorId = b.creatorId,
-                    creatorName = b.name,
-                    title = "Rockets Explained!",
-                    url = "https://x/pb",
-                    entryKey = recorded.entryKey,
-                    subSource = b.source,
-                    subCreatorId = b.creatorId,
-                    ackAtMillis = null,
-                    ackOrigin = null,
-                ),
-            ),
-        )
+        assertEquals(setOf("youtube:ya"), lib.db.inbox().list().map { it.entryKey }.toSet())
         assertEquals(2, lib.db.inbox().list().size)
 
         lib.history.recordProgress(
@@ -190,7 +172,7 @@ class InboxConsumptionTest {
             add(b, listOf(copy), null)
             flush()
         }
-        assertEquals(1, lib.db.inbox().list().size)
+        assertEquals(setOf("${b.source}:pb"), lib.db.inbox().list().map { it.entryKey }.toSet())
 
         lib.history.recordProgress(
             PlayItem(b.source, "pb", ContentType.VIDEO, "Rockets Explained!", "https://x/pb", durationSeconds = 601),
@@ -199,8 +181,8 @@ class InboxConsumptionTest {
             live = false,
         )
 
-        val kept = lib.db.inbox().list().single()
-        assertNotNull(kept.ackAtMillis)
-        assertEquals(InboxAckOrigin.CONSUMED, kept.ackOrigin)
+        assertEquals(2, lib.db.inbox().list().size)
+        lib.consumed(a.source, "ya")
+        lib.consumed(b.source, "pb")
     }
 }

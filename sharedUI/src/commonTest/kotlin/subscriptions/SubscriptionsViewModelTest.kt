@@ -29,6 +29,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -190,6 +191,20 @@ class SubscriptionsViewModelTest : UiTest() {
         val vm = subscriptions()
         vm.setNotify(alpha, NotifyMode.ALWAYS)
         assertEquals(NotifyMode.ALWAYS, vm.uiState.first { s -> s.subscriptions?.firstOrNull { it.key == alpha.key }?.notify == NotifyMode.ALWAYS }.subscriptions.orEmpty().first { it.key == alpha.key }.notify)
+    }
+
+    @Test fun whetherTheInboxShowsAChannelIsStoredFromTheListAndFromItsPage() = runTest {
+        seed()
+        val vm = subscriptions()
+        vm.setShowInInbox(alpha, false)
+        assertEquals(listOf(alpha.key), vm.uiState.first { s -> s.subscriptions.orEmpty().any { !it.showInInbox } }.subscriptions.orEmpty().filter { !it.showInInbox }.map { it.key })
+
+        val page = testChannelViewModel(graph, ChannelRoute(alpha.source, alpha.creatorId, alpha.name)).tracked()
+        backgroundScope.launch { page.uiState.collect {} }
+        val hidden = assertNotNull(page.uiState.first { it.subscription != null }.subscription)
+        assertEquals(false, hidden.showInInbox)
+        page.setShowInInbox(hidden, true)
+        assertEquals(true, page.uiState.first { it.subscription?.showInInbox == true }.subscription?.showInInbox)
     }
 
     @Test fun theSourcesAreInTheStateOfEveryList() = runTest {

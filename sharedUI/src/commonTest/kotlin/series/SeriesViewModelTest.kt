@@ -150,6 +150,15 @@ class SeriesViewModelTest : UiTest() {
         assertEquals(NotifyMode.ALWAYS, vm.uiState.first { it.subscription?.notify == NotifyMode.ALWAYS }.subscription?.notify)
     }
 
+    @Test fun theBellMenuHidesTheFollowedSeriesFromTheInbox() = runTest {
+        val db = testDatabase()
+        db.subscriptions().insertIgnore(listOf(Subscription(route.source, route.seriesId, "Title", kind = SubscriptionKind.SERIES)))
+        val vm = viewModel(graph = testGraph(db))
+        assertEquals(true, vm.uiState.first { it.subscription != null }.subscription?.showInInbox)
+        vm.setShowInInbox(false)
+        assertEquals(false, vm.uiState.first { it.subscription?.showInInbox == false }.subscription?.showInInbox)
+    }
+
     @Test fun readingLanguagesComeFromThePref() = runTest {
         val graph = testGraph()
         graph.prefs.set(KeptLanguagesPref, "en,ja")
