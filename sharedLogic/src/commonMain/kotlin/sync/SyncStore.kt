@@ -313,7 +313,24 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     continue
                 }
                 val local = dao.entry(ch.table, pk)
-                if (local != null && !newer(ch, local)) {
+                if (!ch.deleted && ch.table == "inbox_events" && olderInboxGeneration(this, ch.row)) {
+                    skipped++
+                    continue
+                }
+                val special = if (local != null) {
+                    when (ch.table) {
+                        "inbox_events" -> inboxChangeDecision(ch, local)
+                        "follow_states" -> followStateChangeDecision(ch, local)
+                        else -> null
+                    }
+                } else {
+                    null
+                }
+                if (special == false) {
+                    skipped++
+                    continue
+                }
+                if (local != null && special != true && !newer(ch, local)) {
                     skipped++
                     // why: the peer deleted a row this device edited later; the cascade's child tombstones that follow would empty it, so its children are logged anew to win over them
                     if (ch.deleted && !local.deleted) relogChildren(this, ch.table, pk)
@@ -383,6 +400,49 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
             if (last) mergeSameNamed(this)
             Applied(applied, skipped, rejected, orphansRemoved, clockAhead, held)
+        }
+    }
+
+    private suspend fun olderInboxGeneration(c: PooledConnection, row: String?): Boolean {
+        val obj = row?.let(::parseRow) ?: return false
+        val source = obj.stringValue("subSource") ?: return false
+        val creatorId = obj.stringValue("subCreatorId") ?: return false
+        val generation = obj.intValue("generation") ?: return false
+        val local = c.usePrepared("SELECT generation FROM follow_states WHERE source = ?1 AND creatorId = ?2") { st ->
+            st.bindText(1, source)
+            st.bindText(2, creatorId)
+            if (st.step()) st.getLong(0).toInt() else null
+        } ?: return false
+        return generation < local
+    }
+
+    private fun inboxChangeDecision(ch: Change, local: SyncLogEntry): Boolean? {
+        if (local.deleted || ch.deleted) return null
+        val incoming = ch.row?.let(::parseRow) ?: return null
+        val have = local.row?.let(::parseRow) ?: return null
+        val incomingAck = incoming.longValue("ackAtMillis")
+        val localAck = have.longValue("ackAtMillis")
+        return when {
+            incomingAck != null && (localAck == null || incomingAck < localAck) -> true
+            incomingAck == null && localAck != null -> false
+            incomingAck != null && localAck != null && incomingAck > localAck -> false
+            else -> null
+        }
+    }
+
+    private fun followStateChangeDecision(ch: Change, local: SyncLogEntry): Boolean? {
+        if (local.deleted || ch.deleted) return null
+        val incoming = ch.row?.let(::parseRow) ?: return null
+        val have = local.row?.let(::parseRow) ?: return null
+        val incomingGeneration = incoming.intValue("generation") ?: return null
+        val localGeneration = have.intValue("generation") ?: return null
+        if (incomingGeneration != localGeneration) return incomingGeneration > localGeneration
+        val incomingComplete = incoming.boolValue("baselineComplete") ?: false
+        val localComplete = have.boolValue("baselineComplete") ?: false
+        return when {
+            incomingComplete && !localComplete -> true
+            !incomingComplete && localComplete -> false
+            else -> null
         }
     }
 
@@ -548,6 +608,22 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 }
 
 private fun jsonList(values: Set<String>): String = kotlinx.serialization.json.JsonArray(values.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString()
+
+private fun parseRow(row: String): JsonObject? = runCatching { rowParser.parseToJsonElement(row).jsonObject }.getOrNull()
+
+private fun JsonObject.stringValue(name: String): String? = this[name]?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+
+private fun JsonObject.longValue(name: String): Long? = stringValue(name)?.toLongOrNull()
+
+private fun JsonObject.intValue(name: String): Int? = stringValue(name)?.toIntOrNull()
+
+private fun JsonObject.boolValue(name: String): Boolean? = stringValue(name)?.let { value ->
+    when (value.lowercase()) {
+        "true" -> true
+        "false" -> false
+        else -> value.toIntOrNull()?.let { it != 0 }
+    }
+}
 
 /** A foreign key: [from] columns of the child that must match [to] columns of [parent]. */
 private class ParentKey(val parent: String, val from: List<String>, val to: List<String>)

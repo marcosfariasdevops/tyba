@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.consumeInbox
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
@@ -216,6 +217,7 @@ public class RoomHistoryRepository(
         )
         val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
         db.history().upsert(entry)
+        consumeInbox(db, entry.source, entry.itemId, entry.entry, entry.lastWatchedAtMillis)
         shareHistoryWithCopies(entry, db.history(), db.matches(), tracking)
         tracking.trackAfterHistory(item, entry.finished && !wasFinished)
     }
@@ -234,6 +236,7 @@ public class RoomHistoryRepository(
                 part.id, part.index, part.count, part.kind, id, name, item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating, kind = item.kind,
             ),
         )
+        consumeInbox(db, item.source, item.itemId, item.entry, now)
         tracking.trackAfterHistory(item, done && part.index == part.count && !wasFinished)
     }
 
@@ -271,6 +274,7 @@ public class RoomHistoryRepository(
         val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating, kind = item.kind))
             .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
         db.history().upsert(entry)
+        consumeInbox(db, entry.source, entry.itemId, item.entry ?: entry.entry, entry.lastWatchedAtMillis)
         shareHistoryWithCopies(entry, db.history(), db.matches(), tracking)
         tracking.trackAfterHistory(item, row?.finished != true)
     }

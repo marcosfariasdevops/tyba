@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.addToGroupNamed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
@@ -84,6 +85,7 @@ internal class RoomSubscriptionRepository(
     private val sourceCalls: SourceCalls,
     private val feedWrites: FeedWrites,
     private val copies: Copies,
+    private val inbox: InboxRecorder,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : SubscriptionRepository {
@@ -133,6 +135,7 @@ internal class RoomSubscriptionRepository(
                 val links = db.mediaLinks().membersFor(source, creatorId).map { it.linkId }.distinct()
                 db.subscriptions().delete(source, creatorId)
                 db.channelCache().deleteChannel(source, creatorId)
+                inbox.unfollowed(source, creatorId)
                 copies.rematchMediaLinks(links)
             }
         }
@@ -144,7 +147,10 @@ internal class RoomSubscriptionRepository(
             val unique = subs.distinctBy { it.key }
             // why: one millisecond apart, so the refresh round (oldest added first among equals) follows the import file's order
             val inserted = db.subscriptions().insertIgnore(unique.mapIndexed { i, s -> s.copy(addedAtMillis = now + i) })
-            unique.zip(inserted).filter { it.second != -1L }.forEach { (s, _) -> db.rememberUrlId(clock, s.memberKey, s.url) }
+            unique.zip(inserted).filter { it.second != -1L }.forEach { (s, _) ->
+                db.rememberUrlId(clock, s.memberKey, s.url)
+                inbox.followed(s.source, s.creatorId)
+            }
             val added = inserted.count { it != -1L }
             val subscribed = db.subscriptions().list().map { it.key }.toSet()
             var touched = 0
@@ -167,17 +173,19 @@ internal class RoomSubscriptionRepository(
         val url = normalizeFeedUrl(input)
         val feed = updatesRepository.fetchFeed(url)
         val now = clock()
+        val existing = db.subscriptions().get(RSS_SOURCE, url)
         val sub = Subscription(
             RSS_SOURCE,
             url,
             name = feed.title,
             url = feed.link,
             avatar = feed.image,
-            addedAtMillis = db.subscriptions().get(RSS_SOURCE, url)?.addedAtMillis ?: now,
+            addedAtMillis = existing?.addedAtMillis ?: now,
             lastRefreshMillis = now,
         )
         db.subscriptions().upsert(sub)
         db.rememberUrlId(clock, sub.memberKey, sub.url)
+        if (existing == null) inbox.followed(sub.source, sub.creatorId)
         feedWrites.store(feed.items)
         return sub
     }

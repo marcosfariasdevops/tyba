@@ -31,19 +31,35 @@ internal class FeedWrites(
      * 2. appends the matching ones to every smart playlist ([collectSmart], docs/library.md);
      * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]);
      * 4. rebuilds the match groups of the media links in [items] ([Copies.rematchFor], docs/library.md).
-     * [alongside] runs last in the same transaction. Nothing is written when [items] is empty and there is no [alongside].
+     * [alongside] runs last in the same transaction and receives the items whose (source, itemId) was not in the feed before the upsert.
+     * Nothing is written when [items] is empty and there is no [alongside].
      */
-    suspend fun store(items: List<FeedItem>, alongside: (suspend () -> Unit)? = null) {
+    suspend fun store(items: List<FeedItem>, alongside: (suspend (List<FeedItem>) -> Unit)? = null) {
         if (items.isEmpty() && alongside == null) return
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
+                val newItems = if (alongside == null) emptyList() else newAmong(items)
                 upsert(items)
                 collectSmart(items)
                 storeUploadGapsOf(items)
                 copies.rematchFor(items)
-                alongside?.invoke()
+                alongside?.invoke(newItems)
             }
         }
+    }
+
+    // why: an item already in the feed is not a new publication, and a second copy in the same batch is still one item
+    private suspend fun newAmong(items: List<FeedItem>): List<FeedItem> {
+        if (items.isEmpty()) return emptyList()
+        val unique = items.distinctBy { it.source to it.itemId }
+        val new = ArrayList<FeedItem>()
+        for ((source, rows) in unique.groupBy { it.source }) {
+            val known = rows.map { it.itemId }.distinct().chunked(KNOWN_CHUNK)
+                .flatMap { db.feed().known(source, it) }
+                .toSet()
+            rows.filterTo(new) { it.itemId !in known }
+        }
+        return new
     }
 
     private suspend fun upsert(items: List<FeedItem>) {

@@ -41,6 +41,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RoomGroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.RoomInboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
@@ -142,7 +145,7 @@ public val repositoryModule: Module get() = module {
     }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
     single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock)) }
-    single<UpdatesRepository> { RoomUpdatesRepository(get(), get(), get(), get(), get(Clock)) }
+    single<UpdatesRepository> { RoomUpdatesRepository(get(), get(), get(), get(), get(), get(Clock)) }
     single<StreamRepository> {
         RoomStreamRepository(
             feedDao = get(),
@@ -167,6 +170,8 @@ public val repositoryModule: Module get() = module {
     single<ContentGatekeeper> { ContentGatekeeper(get(), get(), inject()) }
     single { WorkLanguages(get(), get()) }
     single { Copies(get(), get(), get()) }
+    single { InboxRecorder(get()) }
+    single<InboxRepository> { RoomInboxRepository(get(), get(Clock)) }
     single { SeriesFeed(get(), get(Clock), get(), get(), get(), get(), get()) }
     single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
@@ -184,6 +189,7 @@ public val repositoryModule: Module get() = module {
             deviceSync = get(),
             copies = get(),
             feedWrites = get(),
+            inbox = get(),
             updates = get(),
             groups = get(),
             seriesFeed = get(),
@@ -197,11 +203,11 @@ public val repositoryModule: Module get() = module {
     single { FeedWrites(get(), get(), get(), get(Clock)) }
     single { FeedReads(get(), get(), get(), get()) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
-    single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
+    single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(), get(Clock)) }
     single<FeedRepository> { RoomFeedRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<FeedShares> { RoomFeedShares(get(), get()) }
     single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get(), get(Clock)) }
-    single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<PlaylistRepository> { RoomPlaylistRepository(get(), get(), get(), get(), get(), get(Clock)) }
     single { LinkResolver(get(), get(), get(BackgroundScope), get(DefaultDispatcher)) }
 }

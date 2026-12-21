@@ -393,11 +393,33 @@ private fun updates() = backupTable(
     db.updates().upsertAll(value.map { u -> have[u.source to u.itemId]?.let { it.copy(readAtMillis = it.readAtMillis ?: u.readAtMillis) } ?: u.toEntity() })
 }
 
-private fun followStates() = rowTable(
-    "followStates", BackupSection.TITLES, "follow_states", BFollowState.serializer(), MergeRule.UNION,
-    list = { db.followStates().list() }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
-    key = { it.source to it.creatorId }, time = null, deleteAll = { db.followStates().deleteAll() }, write = { db.followStates().upsertAll(it) },
-)
+private fun followStates() = backupTable(
+    "followStates",
+    BackupSection.TITLES,
+    ListSerializer(BFollowState.serializer()),
+    setOf("follow_states"),
+    MergeRule.UNION,
+    export = { db.followStates().list().map { it.toWire() } },
+) { value, replace, _ ->
+    val restored = value.map { it.toEntity() }
+    if (replace) {
+        db.followStates().deleteAll()
+        db.followStates().upsertAll(restored)
+    } else {
+        val local = db.followStates().list().associateBy { it.source to it.creatorId }
+        val write = restored.mapNotNull { incoming ->
+            val have = local[incoming.source to incoming.creatorId] ?: return@mapNotNull incoming
+            when {
+                incoming.generation > have.generation -> incoming
+                incoming.generation < have.generation -> null
+                incoming.baselineComplete && !have.baselineComplete -> incoming
+                !incoming.baselineComplete && have.baselineComplete -> null
+                else -> null
+            }
+        }
+        if (write.isNotEmpty()) db.followStates().upsertAll(write)
+    }
+}
 
 private fun inboxEvents() = backupTable(
     "inboxEvents",
@@ -407,24 +429,28 @@ private fun inboxEvents() = backupTable(
     MergeRule.UNION,
     export = { db.inbox().list().map { it.toWire() } },
 ) { value, replace, _ ->
-    val restored = value.map { it.toEntity() }
+    val follows = db.followStates().list().associateBy({ it.source to it.creatorId }, { it.generation })
+    val restored = value.map { it.toEntity() }.filterNot { event ->
+        // why: pending events of an older follow generation must not reappear; acknowledged rows stay as history until retention
+        val generation = follows[event.subSource to event.subCreatorId]
+        event.ackAtMillis == null && generation != null && event.generation < generation
+    }
     if (replace) {
         db.inbox().deleteAll()
         db.inbox().upsertAll(restored)
     } else {
         val local = db.inbox().list().associateBy { it.source to it.itemId }
-        db.inbox().upsertAll(
-            restored.map { event ->
-                val have = local[event.source to event.itemId] ?: return@map event
-                val keepRestored = when {
-                    event.ackAtMillis == null -> false
-                    have.ackAtMillis == null -> true
-                    event.ackAtMillis < have.ackAtMillis -> true
-                    else -> false
-                }
-                if (keepRestored) event else have
-            },
-        )
+        val merged = restored.mapNotNull { event ->
+            val have = local[event.source to event.itemId] ?: return@mapNotNull event
+            val keepRestored = when {
+                event.ackAtMillis == null -> false
+                have.ackAtMillis == null -> true
+                event.ackAtMillis < have.ackAtMillis -> true
+                else -> false
+            }
+            if (keepRestored) event else have
+        }
+        if (merged.isNotEmpty()) db.inbox().upsertAll(merged)
     }
 }
 

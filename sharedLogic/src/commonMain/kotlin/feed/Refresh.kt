@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
@@ -111,8 +112,9 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
         val seenAt = refresh.clock()
         val stamped = kept.map { it.copy(firstSeenAtMillis = seenAt) }
         val fresh = if (channels.isEmpty()) emptyList() else refresh.copies.onlyFirstCopies(newUploadsAmong(kept, channels))
-        refresh.feedWrites.store(stamped) {
+        refresh.feedWrites.store(stamped) { newItems ->
             for (r in rows) refresh.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
+            refresh.inbox.recordRound(rows.filter { it.error == null }.map { it.sub }, newItems, roundAt)
         }
         refresh.updates.record(fresh, roundAt)
         announce(fresh.filter { SubKey(it.source, it.creatorId) in notifying })
@@ -179,6 +181,7 @@ internal class Refresh(
     val deviceSync: SyncService,
     val copies: Copies,
     val feedWrites: FeedWrites,
+    val inbox: InboxRecorder,
     val updates: UpdatesRepository,
     val groups: GroupRepository,
     val seriesFeed: SeriesFeed,

@@ -3,12 +3,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.updates
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdatesDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ParsedFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.parseFeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.INBOX_ACK_KEEP_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -42,6 +44,7 @@ private const val MAX_FEED_BYTES = 8L * 1024 * 1024
 internal class RoomUpdatesRepository(
     private val updates: UpdatesDao,
     private val feed: FeedDao,
+    private val inbox: InboxDao,
     private val gatekeeper: ContentGatekeeper,
     private val http: HttpClient,
     /** [Clock]. */
@@ -71,7 +74,9 @@ internal class RoomUpdatesRepository(
     }
 
     override suspend fun record(items: List<FeedItem>, roundAt: Long) {
-        updates.deleteBefore(clock() - UPDATES_KEEP_MILLIS)
+        val now = clock()
+        updates.deleteBefore(now - UPDATES_KEEP_MILLIS)
+        inbox.deleteAckedBefore(now - INBOX_ACK_KEEP_MILLIS)
         if (items.isEmpty()) return
         updates.insertIgnore(
             items.map {
