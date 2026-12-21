@@ -34,34 +34,10 @@ expected_deny() {
     } | LC_ALL=C sort -u
 }
 
-# why: a wrong edit can be reverted, so the model judges it; these commands lose uncommitted work or rewrite pushed history, and an
-# edit to the hooks, the agents or the settings could switch the rules off, so they are denied (#1442). Bash rules match the command text
-# only: each git rule also has its `git -C <path>` form, since agents work in sibling worktrees, and a force push is caught with its flag
-# or a + refspec after the remote. Some commands stay out of reach (`git checkout .`, `sh -c`), and a harmless one is denied with its
-# dangerous form (`git restore --staged`, `git clean -n`), since deny wins over allow
+# why: an edit to the hooks, the agents or the settings could switch the rules off, so it is denied (#1442). The git commands that
+# cannot be undone are .claude/hooks/git-guard.sh's: a deny rule matches the raw text, where * spans spaces and caught commit messages
 extra_deny() {
     cat <<'EOF'
-Bash(git * --hard*)
-Bash(git checkout -- *)
-Bash(git -C * checkout -- *)
-Bash(git clean *)
-Bash(git -C * clean *)
-Bash(git restore *)
-Bash(git -C * restore *)
-Bash(git stash clear*)
-Bash(git -C * stash clear*)
-Bash(git stash drop*)
-Bash(git -C * stash drop*)
-Bash(git push --force*)
-Bash(git -C * push --force*)
-Bash(git push -f*)
-Bash(git -C * push -f*)
-Bash(git push * --force*)
-Bash(git -C * push * --force*)
-Bash(git push * -f*)
-Bash(git -C * push * -f*)
-Bash(git push * +*)
-Bash(git -C * push * +*)
 Edit(./.claude/agents/**)
 Edit(./.claude/hooks/**)
 Edit(./.claude/settings.json)
