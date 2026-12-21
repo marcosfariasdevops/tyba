@@ -12,7 +12,7 @@
 # - every nested AGENTS.md has an Antigravity glob rule in .agents/rules that includes it, generated, and nothing else is there
 # - CLAUDE.md starts by importing AGENTS.md, since Claude Code reads AGENTS.md on its own only when there is no CLAUDE.md
 # Usage: sh scripts/check/agents.sh [--write]
-# --write fixes what a script can: the skill symlinks, permissions.deny (rebuilt from .antigravityignore), .claude/agents,
+# --write fixes what a script can: the skill symlinks, permissions.deny (rebuilt from .antigravityignore and extra_deny), .claude/agents,
 # .codex/agents, .agents/agents and .agents/rules
 # (rebuilt from .agents/roles).
 set -eu
@@ -35,19 +35,37 @@ expected_deny() {
 }
 
 # why: a wrong edit can be reverted, so the model judges it; these commands lose uncommitted work or rewrite pushed history, and an
-# edit to the hooks or settings could switch the rules off, so they are denied outright (#1442). Bash rules match the command text only
+# edit to the hooks, the agents or the settings could switch the rules off, so they are denied (#1442). Bash rules match the command text
+# only: each git rule also has its `git -C <path>` form, since agents work in sibling worktrees, and a force push is caught with its flag
+# or a + refspec after the remote. Some commands stay out of reach (`git checkout .`, `sh -c`), and a harmless one is denied with its
+# dangerous form (`git restore --staged`, `git clean -n`), since deny wins over allow
 extra_deny() {
     cat <<'EOF'
 Bash(git * --hard*)
 Bash(git checkout -- *)
+Bash(git -C * checkout -- *)
 Bash(git clean *)
-Bash(git push --force*)
-Bash(git push -f *)
+Bash(git -C * clean *)
 Bash(git restore *)
+Bash(git -C * restore *)
 Bash(git stash clear*)
-Bash(git stash drop *)
+Bash(git -C * stash clear*)
+Bash(git stash drop*)
+Bash(git -C * stash drop*)
+Bash(git push --force*)
+Bash(git -C * push --force*)
+Bash(git push -f*)
+Bash(git -C * push -f*)
+Bash(git push * --force*)
+Bash(git -C * push * --force*)
+Bash(git push * -f*)
+Bash(git -C * push * -f*)
+Bash(git push * +*)
+Bash(git -C * push * +*)
+Edit(./.claude/agents/**)
 Edit(./.claude/hooks/**)
 Edit(./.claude/settings.json)
+Edit(./.claude/settings.local.json)
 EOF
 }
 
@@ -289,7 +307,7 @@ done
 expected_deny > "$want"
 jq -r '.permissions.deny[]' .claude/settings.json | LC_ALL=C sort -u > "$have"
 if ! cmp -s "$want" "$have"; then
-    miss ".claude/settings.json: permissions.deny is out of step with .antigravityignore (the lines below: '<' only in the ignore file, '>' only in the settings). Run: sh scripts/check/agents.sh --write"
+    miss ".claude/settings.json: permissions.deny is out of step with .antigravityignore and extra_deny (the lines below: '<' only in those, '>' only in the settings). Run: sh scripts/check/agents.sh --write"
     diff "$want" "$have" | sed -n 's/^\([<>]\)/    \1/p' >> "$misses" || true
 fi
 
