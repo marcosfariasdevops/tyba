@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 56,
-    "identityHash": "d1f48a9bfb60f7613bff77951b677edf",
+    "identityHash": "94fb0206774dcb8f028b4a1e640aa766",
     "entities": [
       {
         "tableName": "subscriptions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `name` TEXT NOT NULL, `url` TEXT, `avatar` TEXT, `addedAtMillis` INTEGER NOT NULL, `lastRefreshMillis` INTEGER, `lastError` TEXT, `alwaysArchiveSinceMillis` INTEGER, `category` TEXT, `uploadGapMillis` INTEGER, `family` TEXT, `notify` INTEGER NOT NULL DEFAULT 1, `description` TEXT, `tags` TEXT NOT NULL DEFAULT '', `kind` TEXT NOT NULL DEFAULT 'CHANNEL', PRIMARY KEY(`source`, `creatorId`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`source` TEXT NOT NULL, `creatorId` TEXT NOT NULL, `name` TEXT NOT NULL, `url` TEXT, `avatar` TEXT, `addedAtMillis` INTEGER NOT NULL, `lastRefreshMillis` INTEGER, `lastError` TEXT, `alwaysArchiveSinceMillis` INTEGER, `category` TEXT, `uploadGapMillis` INTEGER, `family` TEXT, `notify` INTEGER NOT NULL DEFAULT 1, `description` TEXT, `tags` TEXT NOT NULL DEFAULT '', `kind` TEXT NOT NULL DEFAULT 'CHANNEL', `showInInbox` INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(`source`, `creatorId`))",
         "fields": [
           {
             "fieldPath": "source",
@@ -97,6 +97,13 @@
             "affinity": "TEXT",
             "notNull": true,
             "defaultValue": "'CHANNEL'"
+          },
+          {
+            "fieldPath": "showInInbox",
+            "columnName": "showInInbox",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
           }
         ],
         "primaryKey": {
@@ -3526,7 +3533,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd1f48a9bfb60f7613bff77951b677edf')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '94fb0206774dcb8f028b4a1e640aa766')"
     ]
   }
 }

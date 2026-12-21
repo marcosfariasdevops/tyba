@@ -72,6 +72,9 @@ public interface SubscriptionRepository {
 
     public suspend fun setNotify(sub: Subscription, mode: NotifyMode)
 
+    /** Shows or hides the pending entries of [sub] in the Inbox; they keep being recorded, and nothing is acknowledged. */
+    public suspend fun setShowInInbox(sub: Subscription, shown: Boolean)
+
     /** Sets or clears "always archive" for a subscription; only items published after now are archived (grill §5). */
     public suspend fun setAlwaysArchive(key: SubKey, on: Boolean)
 }
@@ -182,6 +185,7 @@ internal class RoomSubscriptionRepository(
             avatar = feed.image,
             addedAtMillis = existing?.addedAtMillis ?: now,
             lastRefreshMillis = now,
+            showInInbox = existing?.showInInbox ?: true,
         )
         db.subscriptions().upsert(sub)
         db.rememberUrlId(clock, sub.memberKey, sub.url)
@@ -191,6 +195,8 @@ internal class RoomSubscriptionRepository(
     }
 
     override suspend fun setNotify(sub: Subscription, mode: NotifyMode): Unit = db.subscriptions().setNotify(sub.source, sub.creatorId, mode)
+
+    override suspend fun setShowInInbox(sub: Subscription, shown: Boolean): Unit = db.subscriptions().setShowInInbox(sub.source, sub.creatorId, shown)
 
     override suspend fun setAlwaysArchive(key: SubKey, on: Boolean): Unit = db.subscriptions().setAlwaysArchive(key.source, key.creatorId, if (on) clock() else null)
 }

@@ -24,14 +24,26 @@ private const val PENDING_ROW: String =
         "JOIN follow_states fa ON fa.source = a.subSource AND fa.creatorId = a.subCreatorId AND fa.generation = a.generation " +
         "WHERE a.entryKey = e.entryKey AND a.ackAtMillis IS NOT NULL)"
 
-// why: one pending row per entry key, the lowest source and item id, so every list and count is deterministic
+// why: "Show in Inbox" filters reads only, so a hidden follow's rows stay as they are; a follow without a subscription row counts as shown
+private const val SHOWN_ROW: String =
+    "NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = e.subSource AND s.creatorId = e.subCreatorId AND s.showInInbox = 0)"
+
+// why: an entry key starts with the source of the preferred copy (inboxBaseKey), so 0 is a row of that source
+private const val COPY_RANK: String = "(CASE WHEN instr(e.entryKey, e.source || ':') = 1 THEN 0 ELSE 1 END)"
+private const val OTHER_RANK: String = "(CASE WHEN instr(o.entryKey, o.source || ':') = 1 THEN 0 ELSE 1 END)"
+
+// why: one pending row per entry key among the shown follows, the preferred source's, then the lowest source and item id, so every list
+// and count is deterministic and an entry stays while any follow that holds it is shown
 private const val ONE_PER_ENTRY: String =
     "NOT EXISTS (SELECT 1 FROM inbox_events o " +
         "JOIN follow_states fo ON fo.source = o.subSource AND fo.creatorId = o.subCreatorId AND fo.generation = o.generation " +
         "WHERE o.entryKey = e.entryKey AND o.ackAtMillis IS NULL " +
-        "AND (o.source < e.source OR (o.source = e.source AND o.itemId < e.itemId)))"
+        "AND NOT EXISTS (SELECT 1 FROM subscriptions os WHERE os.source = o.subSource AND os.creatorId = o.subCreatorId AND os.showInInbox = 0) " +
+        "AND ($OTHER_RANK < $COPY_RANK OR ($OTHER_RANK = $COPY_RANK " +
+        "AND (o.source < e.source OR (o.source = e.source AND o.itemId < e.itemId)))))"
 
-private const val PENDING_ENTRY: String = PENDING_ROW + " AND " + ONE_PER_ENTRY
+/** The rows the Inbox lists and counts: one pending row per logical entry, of a follow the Inbox shows. */
+private const val PENDING_ENTRY: String = SHOWN_ROW + " AND " + PENDING_ROW + " AND " + ONE_PER_ENTRY
 
 /** Inbox events: the persistent pending publications and their acknowledgements (docs/library.md). */
 @Dao
@@ -48,7 +60,7 @@ public interface InboxDao {
     @Query("SELECT * FROM inbox_events ORDER BY firstSeenAtMillis DESC, source, itemId")
     public suspend fun list(): List<InboxEvent>
 
-    /** Pending events of [generation] under one follow; older generations are ignored. */
+    /** Pending events of [generation] under one follow, none while the Inbox hides it; older generations are ignored. */
     @Query(
         "SELECT e.* FROM inbox_events e WHERE e.subSource = :subSource AND e.subCreatorId = :subCreatorId " +
             "AND e.generation = :generation AND $PENDING_ENTRY ORDER BY e.firstSeenAtMillis DESC, e.source, e.itemId",
@@ -86,6 +98,10 @@ public interface InboxDao {
     /** The entry keys of the event rows with these exact keys. */
     @Query("SELECT DISTINCT entryKey FROM inbox_events WHERE source = :source AND itemId IN (:itemIds)")
     public suspend fun entryKeysOf(source: String, itemIds: List<String>): List<String>
+
+    /** Moves every row under one of [oldKeys] to [entryKey], so the copies of one logical entry share a key. */
+    @Query("UPDATE inbox_events SET entryKey = :entryKey WHERE entryKey IN (:oldKeys)")
+    public suspend fun rekey(oldKeys: List<String>, entryKey: String)
 
     /** Deletes the pending events of one follow. */
     @Query("DELETE FROM inbox_events WHERE subSource = :subSource AND subCreatorId = :subCreatorId AND ackAtMillis IS NULL")
@@ -136,26 +152,26 @@ public interface InboxDao {
     )
     public fun observePendingGroupCount(): Flow<Int>
 
-    /** The pending events of [entryKeys] in their follows' current generations. */
+    /** The pending events of [entryKeys] in their follows' current generations, those of follows the Inbox hides included, so a copy never outlives its entry. */
     @Query(
         "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
             "WHERE $PENDING_ROW AND e.entryKey IN (:entryKeys)",
     )
     public suspend fun pendingByEntryKeys(entryKeys: List<String>): List<InboxEvent>
 
-    /** The pending events of one series work, optionally only those older than [olderThanMillis]. */
+    /** The pending entries the Inbox lists under one series work, optionally only those older than [olderThanMillis]. */
     @Query(
         "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
-            "WHERE $PENDING_ROW AND e.source = :source AND json_extract(e.episode, '$.seriesId') = :seriesId " +
+            "WHERE $PENDING_ENTRY AND e.source = :source AND json_extract(e.episode, '$.seriesId') = :seriesId " +
             "AND (:olderThanMillis IS NULL OR (CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 " +
             "THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) < :olderThanMillis)",
     )
     public suspend fun pendingOfSeries(source: String, seriesId: String, olderThanMillis: Long?): List<InboxEvent>
 
-    /** The pending events of one publisher, optionally only those older than [olderThanMillis]. */
+    /** The pending entries the Inbox lists under one publisher, optionally only those older than [olderThanMillis]. */
     @Query(
         "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
-            "WHERE $PENDING_ROW AND e.subSource = :subSource AND e.subCreatorId = :subCreatorId " +
+            "WHERE $PENDING_ENTRY AND e.subSource = :subSource AND e.subCreatorId = :subCreatorId " +
             "AND json_extract(e.episode, '$.seriesId') IS NULL " +
             "AND (:olderThanMillis IS NULL OR (CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 " +
             "THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) < :olderThanMillis)",
