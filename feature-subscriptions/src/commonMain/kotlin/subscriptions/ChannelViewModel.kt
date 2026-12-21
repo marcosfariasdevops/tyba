@@ -216,6 +216,11 @@ class ChannelViewModel(
         viewModelScope.launch { subscriptions.setNotify(sub, mode) }
     }
 
+    /** Shows or hides [sub]'s pending entries in the Inbox. */
+    fun setShowInInbox(sub: Subscription, shown: Boolean) {
+        viewModelScope.launch { subscriptions.setShowInInbox(sub, shown) }
+    }
+
     /** Stores the View button's pick as the channel page's layout. */
     fun setDensity(density: FeedDensity) {
         viewModelScope.launch { prefs.set(LayoutScreen.CHANNEL.pref, density) }

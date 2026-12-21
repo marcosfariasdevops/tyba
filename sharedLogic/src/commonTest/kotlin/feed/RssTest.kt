@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -116,5 +117,13 @@ class RssTest {
         assertEquals("https://pod.example/feed", sub.creatorId)
         assertNotNull(lib.db.subscriptions().get(RSS_SOURCE, sub.creatorId))
         assertEquals(2, lib.db.feed().observe().first().size)
+    }
+
+    @Test fun addingAFollowedFeedAgainKeepsItHiddenFromTheInbox() = runTest {
+        val lib = testGraph(HttpClient(MockEngine { respond(PODCAST) }) { expectSuccess = true })
+        val sub = lib.subscriptions.addRssFeed("pod.example/feed")
+        assertTrue(sub.showInInbox)
+        lib.subscriptions.setShowInInbox(sub, false)
+        assertFalse(lib.subscriptions.addRssFeed("pod.example/feed").showInInbox)
     }
 }

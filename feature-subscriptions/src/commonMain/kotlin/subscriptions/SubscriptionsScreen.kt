@@ -103,6 +103,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupTickRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InboxMenuItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
@@ -164,7 +165,8 @@ fun SubscriptionsScreen(onManageGroups: () -> Unit, onBack: () -> Unit, modifier
     val events = SubscriptionsEvents(
         viewModel::setLinksOnly, viewModel::selectScope, viewModel::openGroups, viewModel::closeGroups, viewModel::saveGroups, viewModel::pickLink,
         viewModel::showSuggestions, viewModel::askUnsubscribe, viewModel::unsubscribe, viewModel::toggleAlwaysArchive,
-        viewModel::inspect, viewModel::setDensity, viewModel::refresh, viewModel::setNotify, viewModel::dismissSuggestion, viewModel::onScreen,
+        viewModel::inspect, viewModel::setDensity, viewModel::refresh, viewModel::setNotify, viewModel::setShowInInbox,
+        viewModel::dismissSuggestion, viewModel::onScreen,
     )
     SubscriptionsContent(state, events, onManageGroups, onBack, modifier)
 }
@@ -185,6 +187,7 @@ class SubscriptionsEvents(
     val onSetDensity: (FeedDensity) -> Unit,
     val onRefresh: () -> Unit,
     val onNotify: (Subscription, NotifyMode) -> Unit,
+    val onShowInInbox: (Subscription, Boolean) -> Unit,
     val onDismissSuggestion: (LinkSuggestion) -> Unit,
     val onScreen: (List<Subscription>) -> Unit,
 )
@@ -293,7 +296,7 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
                                                     // why: the cell's ripple follows its rounded shape, so the clip comes before the gestures
                                                     ChannelCell(sub, label, categoriesOf[sub.key], Modifier.clip(MaterialTheme.shapes.large).then(gestures))
                                                 }
-                                                ChannelMenu(menu, { menu = false }, sub, { events.onGroups(listOf(sub.key), null) }, { events.onPickLink(sub.key) }, { events.onAskUnsubscribe(sub) }, { events.onAlwaysArchive(sub) }, state.newUploads) { mode -> events.onNotify(sub, mode) }
+                                                ChannelMenu(menu, { menu = false }, sub, { events.onGroups(listOf(sub.key), null) }, { events.onPickLink(sub.key) }, { events.onAskUnsubscribe(sub) }, { events.onAlwaysArchive(sub) }, state.newUploads, { mode -> events.onNotify(sub, mode) }) { on -> events.onShowInInbox(sub, on) }
                                             }
                                         }
 
@@ -398,7 +401,7 @@ fun Modifier.menuGestures(onMenu: () -> Unit, onOpen: () -> Unit): Modifier = th
     .combinedClickable(onClickLabel = stringResource(CoreRes.string.channel_open), role = Role.Button, onLongClickLabel = stringResource(CoreRes.string.common_more), onLongClick = onMenu, onClick = onOpen)
 
 @Composable
-private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onLink: () -> Unit, onUnsub: () -> Unit, onArchive: () -> Unit, newUploads: Boolean, onNotify: (NotifyMode) -> Unit) {
+private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onLink: () -> Unit, onUnsub: () -> Unit, onArchive: () -> Unit, newUploads: Boolean, onNotify: (NotifyMode) -> Unit, onShowInInbox: (Boolean) -> Unit) {
     DropdownMenu(expanded, dismiss) {
         DropdownMenuItem(
             { Text(stringResource(SubscriptionsRes.string.subs_groups_menu)) },
@@ -426,6 +429,8 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
         )
         if (newUploads) NotifyMenuItems(sub.notify, onNotify, dismiss)
+        // why: the Inbox does not depend on notifications (docs/library.md), so its checkbox shows while New uploads is off too
+        InboxMenuItem(sub.showInInbox, onShowInInbox)
         DropdownMenuItem(
             { Text(stringResource(CoreRes.string.subs_unsubscribe)) },
             {

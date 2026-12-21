@@ -55,6 +55,8 @@ public data class Subscription(
     /** The source's tags for the channel (Creator.tags), for group rules, one per line ([tagList]). */
     @ColumnInfo(defaultValue = "") val tags: String = "",
     @ColumnInfo(defaultValue = "'CHANNEL'") val kind: SubscriptionKind = SubscriptionKind.CHANNEL,
+    /** Whether the Inbox shows this follow's pending entries (docs/library.md); they are recorded either way, and [notify] does not change it. */
+    @ColumnInfo(defaultValue = "1") val showInInbox: Boolean = true,
 )
 
 public val Subscription.key: SubKey get() = SubKey(source, creatorId)

@@ -736,6 +736,7 @@ class MigrationTest {
             val follow = rowsAt(file, "SELECT source, creatorId, generation, baselineComplete, baselineAtMillis FROM follow_states ORDER BY creatorId")
             assertEquals(listOf(listOf("rss", "plain", "0", "1"), listOf("rss", "refreshed", "0", "1")), follow.map { it.take(4) })
             assertEquals("1000", follow.first { it[1] == "refreshed" }[4])
+            assertEquals(listOf(listOf<String?>("1")), rowsAt(file, "SELECT DISTINCT showInInbox FROM subscriptions"))
             val baseline = checkNotNull(follow.first { it[1] == "plain" }[4]?.toLongOrNull())
             assertTrue(baseline in before..after, "plain follow baseline $baseline is outside $before..$after")
 

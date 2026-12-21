@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ParsedFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.parseFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.INBOX_ACK_KEEP_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.settleAcknowledgedCopies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import io.ktor.client.HttpClient
@@ -82,6 +83,8 @@ internal class RoomUpdatesRepository(
                     db.updates().deleteBefore(now - UPDATES_KEEP_MILLIS)
                     // why: a peer's event can arrive after this device already watched the item, or the other way round
                     db.inbox().settleWatched(InboxAckOrigin.CONSUMED, InboxAckOrigin.UNDONE)
+                    // why: first, so a pending row that shares a key with one settled here takes its acknowledgement below, before the prune
+                    settleAcknowledgedCopies(db)
                     for (pending in db.inbox().pendingWithAcknowledgedTwin()) {
                         val twin = db.inbox().acknowledgedTwinOf(pending.entryKey) ?: continue
                         val ackAt = twin.ackAtMillis ?: continue

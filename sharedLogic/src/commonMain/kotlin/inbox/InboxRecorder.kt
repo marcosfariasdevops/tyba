@@ -79,46 +79,23 @@ internal class InboxRecorder(private val db: TybaDatabase) {
         val unique = items.distinctBy { ItemKey(it.source, it.itemId) }
         // why: one read of a creator's entries per store, however many of its items are candidates
         val entriesByCreator = HashMap<SubKey, Map<Double?, List<FeedEntry>>>()
-        val recorded = HashSet<ItemKey>()
-        val recordedKeys = HashSet<String>()
-        val events = ArrayList<InboxEvent>()
         for ((index, item) in unique.withIndex()) {
             val state = snapshot.follows[SubKey(item.source, item.creatorId)]?.state ?: continue
             val discovery = discoveryOf(index, unique, at, state, snapshot) ?: continue
             // why: most dated candidates of a refresh already have their own event, which needs no search for copies
-            if (ItemKey(item.source, item.itemId) in recorded || db.inbox().currentEventsByItemIds(item.source, listOf(item.itemId)).isNotEmpty()) continue
+            if (db.inbox().currentEventsByItemIds(item.source, listOf(item.itemId)).isNotEmpty()) continue
             val logical = logicalEntry(db, item.source, item.itemId, item.creatorId, item.entry) { source, creatorId, number ->
                 entriesByCreator.getOrPut(SubKey(source, creatorId)) { db.feed().entriesOf(source, creatorId).groupBy { it.entry?.number } }[number].orEmpty()
             }
-            // why: two follows of one source can carry the same series, and then only the key tells that they hold one entry
-            if (logical.items.any { it in recorded } || logical.baseKeys.any { it in recordedKeys } || hasCurrentEvent(logical)) continue
-            if (logical.items.any { db.history().get(it.source, it.itemId) != null }) continue
-            recorded += logical.items
-            recordedKeys += logical.baseKeys
-            events += InboxEvent(
-                source = item.source,
-                itemId = item.itemId,
-                creatorId = item.creatorId,
-                creatorName = item.creatorName,
-                type = item.type,
-                title = item.title,
-                url = item.url,
-                thumbnail = item.thumbnail,
-                durationSeconds = item.durationSeconds,
-                publishedAtMillis = item.publishedAtMillis,
-                entry = item.entry,
-                thumbnails = item.thumbnails,
-                contentRating = item.contentRating,
-                kind = item.kind,
-                entryKey = logical.entryKey,
-                subSource = state.source,
-                subCreatorId = state.creatorId,
-                generation = state.generation,
-                firstSeenAtMillis = at,
-                discovery = discovery,
-            )
+            val copies = currentEvents(db, logical)
+            // why: each follow records its own event, so an entry stays in the Inbox while any follow that holds it is shown (#1486)
+            if (copies.any { it.ackAtMillis != null || (it.subSource == state.source && it.subCreatorId == state.creatorId) } || isInHistory(logical)) continue
+            // why: the first copy to arrive has only its own key until another joins it, and reads count an entry once by its key
+            val oldKeys = copies.map { it.entryKey }.distinct() - logical.entryKey
+            for (keys in oldKeys.chunked(KEY_CHUNK)) db.inbox().rekey(keys, logical.entryKey)
+            // why: written at once, so the next item of this store finds it among its copies
+            db.inbox().insertIgnore(listOf(eventOf(item, state, logical.entryKey, at, discovery)))
         }
-        if (events.isNotEmpty()) db.inbox().insertIgnore(events)
         for (key in checked) {
             val follow = snapshot.follows[key] ?: continue
             if (follow.state.baselineComplete) continue
@@ -159,15 +136,57 @@ internal class InboxRecorder(private val db: TybaDatabase) {
         return firstKnown != null && index < firstKnown.index
     }
 
-    private suspend fun hasCurrentEvent(logical: LogicalEntry): Boolean {
-        for ((source, keys) in logical.items.groupBy { it.source }) {
-            for (ids in keys.map { it.itemId }.chunked(KEY_CHUNK)) {
-                if (db.inbox().currentEventsByItemIds(source, ids).isNotEmpty()) return true
-            }
+    // why: an entry opened from its series page has a history row but may have no feed row, so its copies do not list it
+    private suspend fun isInHistory(logical: LogicalEntry): Boolean = logical.items.any { db.history().get(it.source, it.itemId) != null } ||
+        logical.numbers.any { n ->
+            db.history().ofNumber(n.source, n.seriesId, n.number).any { inboxBaseKey(it.source, it.itemId, it.entry) in logical.baseKeys }
         }
-        return logical.baseKeys.chunked(KEY_CHUNK).any { db.inbox().currentEventsByEntryKeys(it).isNotEmpty() }
+}
+
+/** The events of the copies of [logical] in the current generation of their follows; two follows of one source can share only its key. */
+private suspend fun currentEvents(db: TybaDatabase, logical: LogicalEntry): List<InboxEvent> {
+    val byItem = logical.items.groupBy({ it.source }, { it.itemId }).flatMap { (source, ids) ->
+        ids.chunked(KEY_CHUNK).flatMap { db.inbox().currentEventsByItemIds(source, it) }
+    }
+    return byItem + logical.baseKeys.chunked(KEY_CHUNK).flatMap { db.inbox().currentEventsByEntryKeys(it) }
+}
+
+/**
+ * Gives each pending event the earliest acknowledgement among its copies, whatever their entry keys: an acknowledgement synced from
+ * another device, or merged from a backup, brings its whole row with the key that device had. An entry with an undone copy stays pending.
+ */
+internal suspend fun settleAcknowledgedCopies(db: TybaDatabase) {
+    for (pending in db.inbox().pendingWithAcknowledgedCandidate(InboxAckOrigin.UNDONE)) {
+        val copies = currentEvents(db, logicalEntry(db, pending.source, pending.itemId, pending.creatorId, pending.entry, db.feed()::entriesOfNumber))
+        if (copies.any { it.ackAtMillis == null && it.ackOrigin == InboxAckOrigin.UNDONE }) continue
+        val twin = copies.filter { it.ackAtMillis != null }.minWithOrNull(compareBy<InboxEvent>({ it.ackAtMillis }, { it.source }, { it.itemId })) ?: continue
+        val ackAt = twin.ackAtMillis ?: continue
+        db.inbox().settleAckById(pending.source, pending.itemId, ackAt, twin.ackOrigin)
     }
 }
+
+private fun eventOf(item: FeedItem, follow: FollowState, entryKey: String, at: Long, discovery: InboxDiscovery) = InboxEvent(
+    source = item.source,
+    itemId = item.itemId,
+    creatorId = item.creatorId,
+    creatorName = item.creatorName,
+    type = item.type,
+    title = item.title,
+    url = item.url,
+    thumbnail = item.thumbnail,
+    durationSeconds = item.durationSeconds,
+    publishedAtMillis = item.publishedAtMillis,
+    entry = item.entry,
+    thumbnails = item.thumbnails,
+    contentRating = item.contentRating,
+    kind = item.kind,
+    entryKey = entryKey,
+    subSource = follow.source,
+    subCreatorId = follow.creatorId,
+    generation = follow.generation,
+    firstSeenAtMillis = at,
+    discovery = discovery,
+)
 
 /** Marks the events of the logical entry of a history write as consumed: every copy ([logicalEntry]) and every row sharing a key with one. */
 internal suspend fun consumeInbox(db: TybaDatabase, source: String, itemId: String, entry: EntryRef?, atMillis: Long) {

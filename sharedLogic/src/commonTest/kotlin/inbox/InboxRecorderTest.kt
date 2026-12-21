@@ -159,6 +159,14 @@ private fun event(id: String, generation: Int = 0, ackAtMillis: Long? = null, ac
     ackOrigin = ackOrigin,
 )
 
+/** Each follow has its own event of the entry, and the Inbox shows the entry once. */
+private suspend fun assertOneEntry(lib: TestGraph, entryKey: String, itemIds: Set<String>) {
+    val events = lib.db.inbox().list()
+    assertEquals(itemIds, events.map { it.itemId }.toSet())
+    assertEquals(setOf(entryKey), events.map { it.entryKey }.toSet())
+    assertEquals(1, lib.get<InboxRepository>().pendingGroups().first().single().pendingCount)
+}
+
 private fun video(sub: Subscription, id: String, title: String, at: Long, duration: Long = 600) = FeedItem(
     source = sub.source,
     itemId = id,
@@ -324,7 +332,7 @@ class InboxRecorderTest {
         assertEquals(1, lib.db.inbox().list().size)
     }
 
-    @Test fun twoLinkedCopiesRecordOneEvent() = runTest {
+    @Test fun twoLinkedCopiesGiveOneEntry() = runTest {
         val lib = testGraph(clock = { START + DAY })
         val a = Subscription("youtube", "UCa", "Alice")
         val b = Subscription("peertube", "alice@pt", "Alice")
@@ -347,8 +355,7 @@ class InboxRecorderTest {
             flush()
         }
 
-        val e = lib.db.inbox().list().single()
-        assertEquals("${a.source}:ya", e.entryKey)
+        assertOneEntry(lib, "${a.source}:ya", setOf("ya", "pb"))
     }
 
     @Test fun anAcknowledgedEntryIsNotRecordedAgainInTheSameGeneration() = runTest {
@@ -743,7 +750,7 @@ class InboxRecorderTest {
         assertTrue(lib.db.inbox().list().isEmpty())
     }
 
-    @Test fun aLinkedCopyArrivingFirstAndThePreferredCopyALaterRoundGiveOneEvent() = runTest {
+    @Test fun aLinkedCopyArrivingFirstAndThePreferredCopyALaterRoundGiveOneEntry() = runTest {
         val lib = testGraph(clock = { START + DAY })
         val a = Subscription("youtube", "UCa", "Alice")
         val b = Subscription("peertube", "alice@pt", "Alice")
@@ -771,7 +778,7 @@ class InboxRecorderTest {
             flush()
         }
 
-        assertEquals(1, lib.db.inbox().list().size)
+        assertOneEntry(lib, "${a.source}:ya", setOf("ya", "pb"))
     }
 
     @Test fun aCopyArrivingAfterItsPreferredEventKeepsThePreferredKey() = runTest {
@@ -800,11 +807,10 @@ class InboxRecorderTest {
             flush()
         }
 
-        val event = lib.db.inbox().list().single()
-        assertEquals("${a.source}:ya", event.entryKey)
+        assertOneEntry(lib, "${a.source}:ya", setOf("ya", "pb"))
     }
 
-    @Test fun linkedFollowsWithDifferentGenerationsRecordOneEvent() = runTest {
+    @Test fun linkedFollowsWithDifferentGenerationsGiveOneEntry() = runTest {
         val lib = testGraph(clock = { START + DAY })
         val a = Subscription("youtube", "UCa", "Alice")
         val b = Subscription("peertube", "alice@pt", "Alice")
@@ -827,8 +833,7 @@ class InboxRecorderTest {
             flush()
         }
 
-        val event = lib.db.inbox().list().single()
-        assertEquals("${a.source}:ya", event.entryKey)
+        assertOneEntry(lib, "${a.source}:ya", setOf("ya", "pb"))
     }
 
     @Test fun followingAChannelDropsItsOldLegacyPendingEvents() = runTest {

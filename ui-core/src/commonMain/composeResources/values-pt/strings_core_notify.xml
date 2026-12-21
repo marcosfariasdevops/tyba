@@ -12,5 +12,6 @@
     <string name="notify_mode_always">Sempre</string>
     <string name="notify_mode_never">Nunca</string>
     <string name="notify_channel_mode">Avisar: %1$s</string>
+    <string name="inbox_show">Mostrar em Pendentes</string>
     <string name="updates_tab">Novidades</string>
 </resources>

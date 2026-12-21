@@ -80,6 +80,20 @@ class InboxBackupTest {
         assertEquals(3, dst.db.followStates().get("rss", "c1")?.generation)
     }
 
+    @Test fun aBackupCarriesShowInInboxAndAMergeKeepsTheLocalChoice() = runTest {
+        val src = testGraph()
+        src.db.subscriptions().insertIgnore(listOf(Subscription("rss", "hidden", "Hidden", showInInbox = false), Subscription("rss", "shown", "Shown")))
+        val dst = testGraph()
+        dst.db.subscriptions().upsert(Subscription("rss", "shown", "Shown", showInInbox = false))
+        suspend fun shown() = dst.db.subscriptions().list().associate { it.creatorId to it.showInInbox }
+
+        dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
+        assertEquals(mapOf("hidden" to false, "shown" to false), shown())
+
+        dst.backup.restore(src.backup.export(), RestoreMode.REPLACE)
+        assertEquals(mapOf("hidden" to false, "shown" to true), shown())
+    }
+
     @Test fun backupMergeKeepsALocalUndoneInboxRow() = runTest {
         val src = testGraph()
         val dst = testGraph()

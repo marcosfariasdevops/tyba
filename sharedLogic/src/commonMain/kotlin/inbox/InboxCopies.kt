@@ -7,8 +7,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 
-/** Every copy of one logical entry: its [items], the base keys of all of them, and the one [entryKey] an event of any of them gets. */
-internal class LogicalEntry(val items: Set<ItemKey>, val baseKeys: Set<String>, val entryKey: String)
+/** A numbered entry of a series on one source, whatever its section. */
+internal data class EntryNumber(val source: String, val seriesId: String, val number: Double)
+
+/** Every copy of one logical entry: its [items], the base keys and [numbers] of all of them, and the one [entryKey] an event of any of them gets. */
+internal class LogicalEntry(val items: Set<ItemKey>, val baseKeys: Set<String>, val numbers: Set<EntryNumber>, val entryKey: String)
 
 /** Reads the feed entries of one creator that may have the given number; [logicalEntry] keeps the ones with the same base key. */
 internal typealias EntriesOfCreator = suspend (source: String, creatorId: String, number: Double) -> List<FeedEntry>
@@ -27,12 +30,14 @@ internal suspend fun logicalEntry(
     entriesOf: EntriesOfCreator,
 ): LogicalEntry {
     val baseKeys = LinkedHashMap<ItemKey, String>()
+    val numbers = LinkedHashSet<EntryNumber>()
 
     suspend fun add(key: ItemKey, creator: String?, ref: EntryRef?) {
         val base = inboxBaseKey(key.source, key.itemId, ref)
         baseKeys[key] = base
-        val number = ref?.number
-        if (creator == null || number == null) return
+        val number = ref?.number ?: return
+        numbers += EntryNumber(key.source, ref.seriesId, number)
+        if (creator == null) return
         for (release in entriesOf(key.source, creator, number)) {
             if (inboxBaseKey(release.source, release.itemId, release.entry) == base) baseKeys[ItemKey(release.source, release.itemId)] = base
         }
@@ -49,7 +54,7 @@ internal suspend fun logicalEntry(
     // why: every copy must give the same key, so the group is picked by its own order and not by the copy the search began at
     val group = matches.minWithOrNull(compareBy<FeedMatch>({ it.linkId }, { it.groupKey }))
     val shown = group?.let { baseKeys[ItemKey(it.preferredSource, it.preferredItemId)] }
-    return LogicalEntry(baseKeys.keys, baseKeys.values.toSet(), shown ?: inboxBaseKey(source, itemId, entry))
+    return LogicalEntry(baseKeys.keys, baseKeys.values.toSet(), numbers, shown ?: inboxBaseKey(source, itemId, entry))
 }
 
 /** The base logical key of an item: its section-aware series entry when it has a numbered entry, else its source and item id. */

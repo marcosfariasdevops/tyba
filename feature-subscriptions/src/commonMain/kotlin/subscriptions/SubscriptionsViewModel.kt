@@ -216,6 +216,11 @@ class SubscriptionsViewModel(
         viewModelScope.launch { subscriptions.setNotify(sub, mode) }
     }
 
+    /** Shows or hides [sub]'s pending entries in the Inbox. */
+    fun setShowInInbox(sub: Subscription, shown: Boolean) {
+        viewModelScope.launch { subscriptions.setShowInInbox(sub, shown) }
+    }
+
     /** Drops [suggestion] from the suggested links. */
     fun dismissSuggestion(suggestion: LinkSuggestion) {
         viewModelScope.launch { mediaLinks.dismissLinkSuggestion(suggestion) }
