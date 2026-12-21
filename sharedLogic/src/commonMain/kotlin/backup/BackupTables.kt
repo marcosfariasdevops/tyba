@@ -402,10 +402,12 @@ private fun followStates() = backupTable(
     export = { db.followStates().list().map { it.toWire() } },
 ) { value, replace, _ ->
     val local = db.followStates().list().associateBy { it.source to it.creatorId }
+    val withFeed = db.feed().subscriptionsWithFeed().mapTo(HashSet()) { it.source to it.creatorId }
     val rows = value.map { it.toEntity() }.distinctBy { it.source to it.creatorId }.map { restored ->
-        val have = local[restored.source to restored.creatorId]
+        val key = restored.source to restored.creatorId
+        val have = local[key]
         val generation = maxOf(restored.generation, have?.generation ?: Int.MIN_VALUE)
-        if (have != null && have.generation == generation && have.baselineComplete) {
+        if (have != null && have.generation == generation && have.baselineComplete && key in withFeed) {
             have
         } else {
             // why: a backup has no feed rows, so a completed baseline in it could not tell the restored catalogue from new discoveries

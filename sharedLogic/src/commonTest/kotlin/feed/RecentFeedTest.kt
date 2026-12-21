@@ -137,6 +137,28 @@ class RecentFeedTest {
         assertEquals(listOf("regular", "future"), l.feed.items(recentFilter()).first().map { it.itemId })
     }
 
+    @Test fun futureDatedRowsOfAnInitialCatalogueStayOutOfRecent() = runBlocking<Unit> {
+        val l = testGraph(now = NOW)
+        val baseline = NOW - 10 * DAY_MILLIS
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "before", "Before"), Subscription("a", "equal", "Equal"), Subscription("a", "incomplete", "Incomplete")))
+        l.db.followStates().upsertAll(
+            listOf(
+                FollowState("a", "before", baselineComplete = true, baselineAtMillis = baseline),
+                FollowState("a", "equal", baselineComplete = true, baselineAtMillis = baseline),
+                FollowState("a", "incomplete", baselineComplete = false, baselineAtMillis = baseline),
+            ),
+        )
+        l.db.feed().upsertAll(
+            listOf(
+                recentItem("before", creator = "before", at = NOW + 5 * DAY_MILLIS, firstSeen = baseline - DAY_MILLIS),
+                recentItem("equal", creator = "equal", at = NOW + 5 * DAY_MILLIS, firstSeen = baseline),
+                recentItem("incomplete", creator = "incomplete", at = NOW + 5 * DAY_MILLIS, firstSeen = NOW - DAY_MILLIS),
+            ),
+        )
+
+        assertEquals(emptyList(), l.feed.items(recentFilter()).first().map { it.itemId })
+    }
+
     @Test fun undatedItemsCountOnlyWhenDiscoveredAfterACompleteBaseline() = runBlocking<Unit> {
         val l = testGraph(now = NOW)
         val baseline = NOW - 5 * DAY_MILLIS
