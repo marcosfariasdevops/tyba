@@ -11,8 +11,8 @@
 # - open, a milestone's branch into dev: stops while the milestone has an open issue, since the branch merges only once the
 #   milestone's work is finished (#1199)
 # - merged: removes the branch's worktree when it is clean, deletes the local branch when it is in its base on origin, fast-forwards
-#   local dev (never switching a checkout) and closes any issue the pull request closes that is still open; into a milestone branch
-#   that includes the issue in the branch name, since GitHub closes issues only on a merge into the default branch
+#   local dev (never switching a checkout) and closes any issue the pull request closes that is still open, and the issue in the
+#   branch name, since GitHub closes issues only on a merge into the default branch (master), never into dev or a milestone branch
 # --sweep does the merged clean-up, offline of GitHub, for every local branch whose remote branch is gone (GitHub deletes it on merge)
 # and which is in origin/dev or an origin/milestone/* branch. A dirty worktree, a commit after the merge and the main checkout's branch are kept and reported; that
 # makes a run for one pull request exit 1, while --sweep still exits 0.
@@ -225,9 +225,10 @@ head=$(printf '%s' "$json" | jq -r .headRefName)
 clean_up "$head" "origin/$base"
 update_dev
 issues=$(printf '%s' "$json" | jq -r '.closingIssuesReferences[].number')
-# why: GitHub links and closes issues only for a pull request into the default branch; one into a milestone branch closes its own
+# why: GitHub links and closes issues only for a pull request into the default branch, master (#1444), and work merges into dev or a
+# milestone branch, so the issue in the branch name is closed here
 own=$(printf '%s' "$head" | sed -n 's|^[a-z]*/\([0-9][0-9]*\)-.*|\1|p')
-[ "$base" = dev ] || [ -z "$own" ] || issues="$issues
+[ -z "$own" ] || issues="$issues
 $own"
 for issue in $(printf '%s\n' "$issues" | sort -u); do
     if [ "$(gh issue view "$issue" --json state | jq -r .state)" = OPEN ]; then
