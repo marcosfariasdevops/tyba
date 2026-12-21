@@ -101,7 +101,7 @@ internal object Tables {
         Table(
             "follow_states",
             BackupRole.Mapped(setOf("source", "creatorId", "generation", "baselineComplete", "baselineAtMillis")),
-            SyncRole.Synced(SyncType.SUBSCRIPTIONS),
+            SyncRole.Synced(SyncType.SUBSCRIPTIONS, seedTime = "COALESCE(R.baselineAtMillis, 0)"),
         ),
         Table(
             "user_groups",

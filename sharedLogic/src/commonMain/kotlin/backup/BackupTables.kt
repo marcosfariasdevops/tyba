@@ -393,11 +393,28 @@ private fun updates() = backupTable(
     db.updates().upsertAll(value.map { u -> have[u.source to u.itemId]?.let { it.copy(readAtMillis = it.readAtMillis ?: u.readAtMillis) } ?: u.toEntity() })
 }
 
-private fun followStates() = rowTable(
-    "followStates", BackupSection.TITLES, "follow_states", BFollowState.serializer(), MergeRule.UNION,
-    list = { db.followStates().list() }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
-    key = { it.source to it.creatorId }, time = null, deleteAll = { db.followStates().deleteAll() }, write = { db.followStates().upsertAll(it) },
-)
+private fun followStates() = backupTable(
+    "followStates",
+    BackupSection.TITLES,
+    ListSerializer(BFollowState.serializer()),
+    setOf("follow_states"),
+    MergeRule.UNION,
+    export = { db.followStates().list().map { it.toWire() } },
+) { value, replace, _ ->
+    val local = db.followStates().list().associateBy { it.source to it.creatorId }
+    val rows = value.map { it.toEntity() }.distinctBy { it.source to it.creatorId }.map { restored ->
+        val have = local[restored.source to restored.creatorId]
+        val generation = maxOf(restored.generation, have?.generation ?: Int.MIN_VALUE)
+        if (have != null && have.generation == generation && have.baselineComplete) {
+            have
+        } else {
+            // why: a backup has no feed rows, so a completed baseline in it could not tell the restored catalogue from new discoveries
+            restored.copy(generation = generation, baselineComplete = false, baselineAtMillis = null)
+        }
+    }
+    if (replace) db.followStates().deleteAll()
+    db.followStates().upsertAll(rows)
+}
 
 private fun inboxEvents() = backupTable(
     "inboxEvents",

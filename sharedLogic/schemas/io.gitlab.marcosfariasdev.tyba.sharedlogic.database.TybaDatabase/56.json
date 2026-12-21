@@ -569,6 +569,15 @@
               "ASC"
             ],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_feed_items_publishedAtMillis_fetchedAtMillis_source_itemId` ON `${TABLE_NAME}` (`publishedAtMillis` DESC, `fetchedAtMillis` DESC, `source` ASC, `itemId` ASC)"
+          },
+          {
+            "name": "index_feed_items_firstSeenAtMillis",
+            "unique": false,
+            "columnNames": [
+              "firstSeenAtMillis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_feed_items_firstSeenAtMillis` ON `${TABLE_NAME}` (`firstSeenAtMillis`)"
           }
         ],
         "foreignKeys": [

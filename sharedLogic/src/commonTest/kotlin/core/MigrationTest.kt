@@ -699,7 +699,7 @@ class MigrationTest {
         }
     }
 
-    @Test fun v54To55AddsFirstSeenFollowBaselinesAndInboxEvents() = runBlocking<Unit> {
+    @Test fun v54To56AddsFirstSeenFollowBaselinesAndInboxEvents() = runBlocking<Unit> {
         val file = fileAt(54) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, lastRefreshMillis) VALUES ('rss', 'refreshed', 'Refreshed', 1, 1000)")
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'plain', 'Plain', 2)")

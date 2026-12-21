@@ -18,6 +18,11 @@ internal const val RECENT_TIME = "CASE WHEN f.publishedAtMillis IS NOT NULL AND 
 
 internal const val RECENT_FIRST = " ORDER BY $RECENT_TIME DESC, f.source, f.itemId LIMIT :limit"
 
+// why: two index-friendly branches (publishedAtMillis and firstSeenAtMillis); an undated or future-dated row needs a discovery time after its follow's complete baseline
+internal const val RECENT_CLAUSE = " AND ((f.publishedAtMillis BETWEEN :recentSinceMillis AND :recentNowMillis + $FUTURE_TOLERANCE)" +
+    " OR (f.firstSeenAtMillis >= :recentSinceMillis AND (f.publishedAtMillis IS NULL OR f.publishedAtMillis > :recentNowMillis + $FUTURE_TOLERANCE)" +
+    " AND EXISTS (SELECT 1 FROM follow_states fs WHERE fs.source = f.source AND fs.creatorId = f.creatorId AND fs.baselineComplete = 1 AND f.firstSeenAtMillis > fs.baselineAtMillis)))"
+
 /** How [FeedDao] matches a subscription against the `members` keys of a group: source and creator id joined by char 31. */
 internal fun SubKey.feedKey(): String = "$source${Char(31)}$creatorId"
 
@@ -37,10 +42,7 @@ internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
     // why: one copy per matched video or entry (ADR 0006 and docs/library.md): a copy steps aside when any media link's shown copy exists and is on a source the filters keep
     "AND NOT EXISTS (SELECT 1 FROM feed_matches m WHERE m.source = f.source AND m.itemId = f.itemId AND m.preferred = 0 " +
     "AND (:anySource OR m.preferredSource IN (:sources)) AND (:anyGroupSource OR m.preferredSource IN (:groupSources)) " +
-    "AND EXISTS (SELECT 1 FROM feed_items p WHERE p.source = m.preferredSource AND p.itemId = m.preferredItemId))" +
-    // why: an undated row is Recent only when it arrived after its follow's complete baseline; a dated row needs no baseline
-    " AND (:recentSinceMillis IS NULL OR ($RECENT_TIME >= :recentSinceMillis AND (f.publishedAtMillis IS NOT NULL OR EXISTS " +
-    "(SELECT 1 FROM follow_states fs WHERE fs.source = f.source AND fs.creatorId = f.creatorId AND fs.baselineComplete = 1 AND f.firstSeenAtMillis > fs.baselineAtMillis))))"
+    "AND EXISTS (SELECT 1 FROM feed_items p WHERE p.source = m.preferredSource AND p.itemId = m.preferredItemId))"
 
 /** How many items of [type] one subscription holds in the feed, and the time of the newest, for the Automatic feed type (docs/library.md). */
 public data class SubscriptionTypeCount(val source: String, val creatorId: String, val type: ContentType, val items: Int, val newestMillis: Long)
@@ -89,18 +91,16 @@ public interface FeedDao {
         excludedFrequencies: List<String>,
         anyText: Boolean,
         text: String,
-        recentSinceMillis: Long?,
-        recentNowMillis: Long?,
         limit: Int,
     ): Flow<List<FeedItem>>
 
     /**
-     * Like [observeFiltered] for the Recent view: [FEED_WHERE] keeps rows whose recency time ([RECENT_TIME]) is at least
-     * `recentSinceMillis`, with undated rows only when discovered after their follow's complete baseline. Rows are ordered by
-     * recency time, then source and id. [FeedItem] stays the table row and has no `discovered` flag, so a caller tells a discovery
-     * time from a publication time when `publishedAtMillis` is null or after `recentNowMillis` plus one day.
+     * Like [observeFiltered] for the Recent view: [RECENT_CLAUSE] keeps rows published or first seen in the window, with
+     * discovery times only after their follow's complete baseline. Rows are ordered by recency time ([RECENT_TIME]), then source
+     * and id. [FeedItem] stays the table row and has no `discovered` flag, so a caller tells a discovery time from a publication
+     * time when `publishedAtMillis` is null or after `recentNowMillis` plus one day.
      */
-    @Query(FEED_WHERE + RECENT_FIRST)
+    @Query(FEED_WHERE + RECENT_CLAUSE + RECENT_FIRST)
     public fun observeFilteredRecent(
         noGroup: Boolean,
         allChannels: Boolean,
@@ -171,15 +171,13 @@ public interface FeedDao {
         categories: List<String>,
         anyExcludedCategory: Boolean,
         excludedCategories: List<String>,
-        recentSinceMillis: Long?,
-        recentNowMillis: Long?,
         limit: Int,
     ): Flow<List<FeedItem>>
 
     /** Like [observeFilteredRecent], keeping items whose subscription's category is one of [categories] and dropping ones in [excludedCategories]. */
     @Query(
         FEED_WHERE + " AND (:anyCategory OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:categories)))" +
-            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:excludedCategories)))" + RECENT_FIRST,
+            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:excludedCategories)))" + RECENT_CLAUSE + RECENT_FIRST,
     )
     public fun observeFilteredByChannelCategoryRecent(
         noGroup: Boolean,
@@ -255,15 +253,13 @@ public interface FeedDao {
         categories: List<String>,
         anyExcludedCategory: Boolean,
         excludedCategories: List<String>,
-        recentSinceMillis: Long?,
-        recentNowMillis: Long?,
         limit: Int,
     ): Flow<List<FeedItem>>
 
     /** Like [observeFilteredRecent], keeping items whose own category is one of [categories] and dropping ones in [excludedCategories]. */
     @Query(
         FEED_WHERE + " AND (:anyCategory OR EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:categories)))" +
-            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:excludedCategories)))" + RECENT_FIRST,
+            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:excludedCategories)))" + RECENT_CLAUSE + RECENT_FIRST,
     )
     public fun observeFilteredByItemCategoryRecent(
         noGroup: Boolean,

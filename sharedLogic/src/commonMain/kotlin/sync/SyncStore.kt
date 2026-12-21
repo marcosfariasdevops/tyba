@@ -55,6 +55,26 @@ public data class Applied(
 /** Last writer wins: the later timestamp, then the greater device id, so every device picks the same row. */
 internal fun newer(ch: Change, local: SyncLogEntry): Boolean = ch.ts > local.ts || (ch.ts == local.ts && ch.device > local.device)
 
+private const val FOLLOW_STATES = "follow_states"
+
+private fun JsonObject.flag(name: String): Boolean = this[name]?.jsonPrimitive?.contentOrNull.let { it == "1" || it == "true" }
+
+/** Positive when the peer's follow state wins: higher generation, then complete baseline, then later completed baseline time; 0 when equal, negative when the local row wins. */
+private fun followStateComparison(incoming: String, local: String): Int = run {
+    val a = rowParser.parseToJsonElement(incoming).jsonObject
+    val b = rowParser.parseToJsonElement(local).jsonObject
+    val ag = a["generation"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+    val bg = b["generation"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+    if (ag != bg) return@run ag.compareTo(bg)
+    val ac = a.flag("baselineComplete")
+    val bc = b.flag("baselineComplete")
+    if (ac != bc) return@run if (ac) 1 else -1
+    if (!ac) return@run 0
+    val at = a["baselineAtMillis"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: Long.MIN_VALUE
+    val bt = b["baselineAtMillis"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: Long.MIN_VALUE
+    at.compareTo(bt)
+}
+
 internal fun SyncLogEntry.toChange(): Change = Change(tbl, pk, ts, device, deleted, row, seq)
 
 private val rowParser = Json { ignoreUnknownKeys = true }
@@ -313,7 +333,18 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     continue
                 }
                 val local = dao.entry(ch.table, pk)
-                if (local != null && !newer(ch, local)) {
+                val follow = if (ch.table == FOLLOW_STATES && !ch.deleted) {
+                    currentRow(this, ch.table, cols, pk)?.let { current ->
+                        runCatchingContained { followStateComparison(ch.row ?: "{}", current) }.getOrNull()
+                    }
+                } else {
+                    null
+                }
+                if (follow != null && follow < 0) {
+                    skipped++
+                    continue
+                }
+                if (local != null && !newer(ch, local) && (follow == null || follow <= 0)) {
                     skipped++
                     // why: the peer deleted a row this device edited later; the cascade's child tombstones that follow would empty it, so its children are logged anew to win over them
                     if (ch.deleted && !local.deleted) relogChildren(this, ch.table, pk)
