@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.follow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxEvent
@@ -29,6 +32,16 @@ class InboxBackupTest {
                 FollowState("rss", "higher-src", generation = 3, baselineComplete = true, baselineAtMillis = 35),
                 FollowState("rss", "complete-src", generation = 5, baselineComplete = false, baselineAtMillis = 45),
                 FollowState("rss", "incomplete-src", generation = 6, baselineComplete = true, baselineAtMillis = 65),
+            ),
+        )
+        // why: a completed local baseline is kept only while this device still holds a feed row of the follow
+        dst.db.subscriptions().upsert(Subscription("rss", "incomplete-src", "Incomplete"))
+        dst.db.feed().upsertAll(
+            listOf(
+                FeedItem(
+                    "rss", "known", "incomplete-src", "Incomplete", ContentType.VIDEO, "Known", "https://x/known",
+                    fetchedAtMillis = 1, firstSeenAtMillis = 1,
+                ),
             ),
         )
 

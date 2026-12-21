@@ -317,7 +317,9 @@ class InboxRepositoryTest {
 
         assertEquals(setOf(k1, k2, k3), inbox.pendingGroups().first().map { it.key }.toSet())
         assertEquals(3, inbox.pendingGroupCount().first())
-        assertTrue(lib.db.inbox().list().all { it.ackAtMillis == null && it.ackOrigin?.name == "UNDONE" })
+        val rows = lib.db.inbox().list()
+        assertTrue(rows.all { it.ackAtMillis == null })
+        assertEquals(setOf("c1a", "c1b", "c2a"), rows.filter { it.ackOrigin == InboxAckOrigin.UNDONE }.map { it.itemId }.toSet())
     }
 
     @Test fun twoPendingRowsSharingAnEntryKeyCountAndListOnce() = runTest {
