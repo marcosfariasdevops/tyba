@@ -81,7 +81,8 @@ private val rowParser = Json { ignoreUnknownKeys = true }
 
 /**
  * The change log of device sync (ADR 0007) over the app's database: triggers record every change of a synced table,
- * [after] reads what a peer has not seen, and [apply] merges a peer's changes, last writer wins per row.
+ * [after] reads what a peer has not seen, and [apply] merges a peer's changes, last writer wins per row except
+ * `follow_states`: higher generation, then a completed baseline, then the later baseline.
  */
 public class SyncStore(private val db: TybaDatabase, private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() }) {
     private val dao get() = db.sync()
@@ -297,7 +298,9 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     /**
-     * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one.
+     * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one. The one
+     * exception is `follow_states` with a trusted local log entry or none: a peer row wins on higher generation, then a completed
+     * baseline, then a later baseline. A distrusted local entry (timestamp 0) loses as for other tables.
      * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), and rows left without their
      * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
      * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
@@ -337,8 +340,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     skipped++
                     continue
                 }
-                val inbox = if (ch.table == "inbox_events" && local != null) inboxChangeDecision(ch, local) else null
-                val follow = if (ch.table == FOLLOW_STATES && !ch.deleted) {
+                val inbox = if (ch.table == "inbox_events" && local != null && local.ts > 0) inboxChangeDecision(ch, local) else null
+                val follow = if (ch.table == FOLLOW_STATES && !ch.deleted && (local == null || local.ts > 0)) {
                     currentRow(this, ch.table, cols, pk)?.let { current ->
                         runCatchingContained { followStateComparison(ch.row ?: "{}", current) }.getOrNull()
                     }
