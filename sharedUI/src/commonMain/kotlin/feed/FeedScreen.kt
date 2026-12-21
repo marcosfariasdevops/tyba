@@ -429,7 +429,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                         if (skeletonShown.value) MusicShelvesSkeleton(Modifier.fillMaxSize())
 
                                     kind == FeedKind.MUSIC -> MediaGrid(layout, margin = margin) {
-                                        loadingSkeletons(layout, shape = CardShape.SQUARE, delay = skeletonShown)
+                                        loadingSkeletons(layout, shape = kind.loadShape(), delay = skeletonShown)
                                     }
 
                                     kind == FeedKind.COMICS && cards -> MediaGrid(layout, margin = margin) {
@@ -437,12 +437,12 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     }
 
                                     kind == FeedKind.COMICS -> MediaGrid(layout, margin = margin) {
-                                        loadingSkeletons(layout, shape = CardShape.PORTRAIT, delay = skeletonShown)
+                                        loadingSkeletons(layout, shape = kind.loadShape(), delay = skeletonShown)
                                     }
 
                                     // why: groups are only known once items arrive and most cells of the grid are plain media cards, so it loads with them
                                     else -> MediaGrid(layout, margin = margin) {
-                                        loadingSkeletons(layout, shape = CardShape.LANDSCAPE, delay = skeletonShown)
+                                        loadingSkeletons(layout, shape = kind.loadShape(), delay = skeletonShown)
                                     }
                                 }
                             }
@@ -586,11 +586,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                 days.sumOf { 1 + it.second.size },
                                                 layout,
                                                 // why: the tail matches the first load's shape for the same kind
-                                                shape = when (state.effective) {
-                                                    FeedKind.MUSIC -> CardShape.SQUARE
-                                                    FeedKind.COMICS -> CardShape.PORTRAIT
-                                                    else -> CardShape.LANDSCAPE
-                                                },
+                                                shape = state.effective.loadShape(),
                                             )
                                         }
                                     }
@@ -792,3 +788,10 @@ private val feedReadingOrder: Comparator<FeedItem> = compareBy<FeedItem>(
     { it.publishedAtMillis ?: Long.MAX_VALUE },
     { it.itemId },
 )
+
+/** The card shape the default grid of [this] kind loads and pages with: square for Music, portrait for Comics, else landscape. */
+private fun FeedKind.loadShape(): CardShape = when (this) {
+    FeedKind.MUSIC -> CardShape.SQUARE
+    FeedKind.COMICS -> CardShape.PORTRAIT
+    else -> CardShape.LANDSCAPE
+}
