@@ -195,6 +195,28 @@ public interface InboxDao {
     )
     public suspend fun pendingWithAcknowledgedTwin(): List<InboxEvent>
 
+    /**
+     * The pending events, except the ones marked [undone], that an acknowledged event of the same match group may settle, or one of the
+     * same entry number in the same media link (another release of a matched entry has no match row). Both are only candidates: the
+     * caller compares them by their copies. Every subquery follows an index or runs once, so the cost does not grow with the pending rows
+     * times the acknowledged ones.
+     */
+    @Query(
+        "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE e.ackAtMillis IS NULL AND e.ackOrigin IS NOT :undone AND (" +
+            "EXISTS (SELECT 1 FROM feed_matches m JOIN feed_matches o ON o.groupKey = m.groupKey " +
+            "JOIN inbox_events a ON a.source = o.source AND a.itemId = o.itemId " +
+            "JOIN follow_states fa ON fa.source = a.subSource AND fa.creatorId = a.subCreatorId AND fa.generation = a.generation " +
+            "WHERE m.source = e.source AND m.itemId = e.itemId AND a.ackAtMillis IS NOT NULL) " +
+            "OR EXISTS (SELECT 1 FROM media_link_members m WHERE m.source = e.source AND m.refId = e.creatorId " +
+            "AND m.linkId || ':' || json_extract(e.episode, '$.number') IN (" +
+            "SELECT o.linkId || ':' || json_extract(a.episode, '$.number') FROM inbox_events a " +
+            "JOIN follow_states fa ON fa.source = a.subSource AND fa.creatorId = a.subCreatorId AND fa.generation = a.generation " +
+            "JOIN media_link_members o ON o.source = a.source AND o.refId IN (a.creatorId, json_extract(a.episode, '$.seriesId')) " +
+            "WHERE a.ackAtMillis IS NOT NULL AND json_extract(a.episode, '$.number') IS NOT NULL)))",
+    )
+    public suspend fun pendingWithAcknowledgedCandidate(undone: InboxAckOrigin): List<InboxEvent>
+
     /** The earliest acknowledged row of [entryKey] in its follow's current generation. */
     @Query(
         "SELECT a.* FROM inbox_events a JOIN follow_states fa ON fa.source = a.subSource AND fa.creatorId = a.subCreatorId AND fa.generation = a.generation " +

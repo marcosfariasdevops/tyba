@@ -87,7 +87,7 @@ internal class InboxRecorder(private val db: TybaDatabase) {
             val logical = logicalEntry(db, item.source, item.itemId, item.creatorId, item.entry) { source, creatorId, number ->
                 entriesByCreator.getOrPut(SubKey(source, creatorId)) { db.feed().entriesOf(source, creatorId).groupBy { it.entry?.number } }[number].orEmpty()
             }
-            val copies = currentEvents(logical)
+            val copies = currentEvents(db, logical)
             // why: each follow records its own event, so an entry stays in the Inbox while any follow that holds it is shown (#1486)
             if (copies.any { it.ackAtMillis != null || (it.subSource == state.source && it.subCreatorId == state.creatorId) } || isInHistory(logical)) continue
             // why: the first copy to arrive has only its own key until another joins it, and reads count an entry once by its key
@@ -141,13 +141,27 @@ internal class InboxRecorder(private val db: TybaDatabase) {
         logical.numbers.any { n ->
             db.history().ofNumber(n.source, n.seriesId, n.number).any { inboxBaseKey(it.source, it.itemId, it.entry) in logical.baseKeys }
         }
+}
 
-    /** The events of the copies of [logical] in the current generation of their follows; two follows of one source can share only its key. */
-    private suspend fun currentEvents(logical: LogicalEntry): List<InboxEvent> {
-        val byItem = logical.items.groupBy({ it.source }, { it.itemId }).flatMap { (source, ids) ->
-            ids.chunked(KEY_CHUNK).flatMap { db.inbox().currentEventsByItemIds(source, it) }
-        }
-        return byItem + logical.baseKeys.chunked(KEY_CHUNK).flatMap { db.inbox().currentEventsByEntryKeys(it) }
+/** The events of the copies of [logical] in the current generation of their follows; two follows of one source can share only its key. */
+private suspend fun currentEvents(db: TybaDatabase, logical: LogicalEntry): List<InboxEvent> {
+    val byItem = logical.items.groupBy({ it.source }, { it.itemId }).flatMap { (source, ids) ->
+        ids.chunked(KEY_CHUNK).flatMap { db.inbox().currentEventsByItemIds(source, it) }
+    }
+    return byItem + logical.baseKeys.chunked(KEY_CHUNK).flatMap { db.inbox().currentEventsByEntryKeys(it) }
+}
+
+/**
+ * Gives each pending event the earliest acknowledgement among its copies, whatever their entry keys: an acknowledgement synced from
+ * another device, or merged from a backup, brings its whole row with the key that device had. An entry with an undone copy stays pending.
+ */
+internal suspend fun settleAcknowledgedCopies(db: TybaDatabase) {
+    for (pending in db.inbox().pendingWithAcknowledgedCandidate(InboxAckOrigin.UNDONE)) {
+        val copies = currentEvents(db, logicalEntry(db, pending.source, pending.itemId, pending.creatorId, pending.entry, db.feed()::entriesOfNumber))
+        if (copies.any { it.ackAtMillis == null && it.ackOrigin == InboxAckOrigin.UNDONE }) continue
+        val twin = copies.filter { it.ackAtMillis != null }.minWithOrNull(compareBy<InboxEvent>({ it.ackAtMillis }, { it.source }, { it.itemId })) ?: continue
+        val ackAt = twin.ackAtMillis ?: continue
+        db.inbox().settleAckById(pending.source, pending.itemId, ackAt, twin.ackOrigin)
     }
 }
 
