@@ -290,7 +290,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                         WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
                     }
                     if (!body.shelved) ViewAction(LayoutScreen.SERIES, seriesDensity, width, viewModel::setDensity)
-                    bellAction?.let { s -> NotifyBellAction(s.notify, viewModel::setNotify) }
+                    bellAction?.let { s -> NotifyBellAction(s.notify, viewModel::setNotify, s.showInInbox, viewModel::setShowInInbox) }
                     OverflowAction { close ->
                         if (titleLanguage.visible && titleLanguage.moreLanguages.isNotEmpty() && !chipMoreInline) {
                             OverflowItem(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate) {

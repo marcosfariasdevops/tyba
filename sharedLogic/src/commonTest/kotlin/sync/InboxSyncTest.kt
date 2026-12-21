@@ -1,14 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxEvent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -234,6 +239,67 @@ class InboxSyncTest {
         assertEquals(4, kept.generation)
         assertTrue(kept.baselineComplete)
         assertEquals(40L, kept.baselineAtMillis)
+    }
+
+    @Test fun showInInboxSyncsWithItsSubscriptionAndCountsAsOnWhenAPeerRowLacksIt() = runTest {
+        val a = inboxDevice("a")
+        val b = inboxDevice("b")
+        val sub = Subscription("rss", "c1", "C1")
+        a.library.db.subscriptions().upsert(sub)
+        pullInbox(b, a)
+        assertTrue(assertNotNull(b.library.db.subscriptions().get("rss", "c1")).showInInbox)
+
+        a.library.subscriptions.setShowInInbox(sub, false)
+        pullInbox(b, a)
+        assertFalse(assertNotNull(b.library.db.subscriptions().get("rss", "c1")).showInInbox)
+
+        val row = """{"source":"rss","creatorId":"c2","name":"C2","addedAtMillis":1}"""
+        b.store.apply(listOf(Change("subscriptions", """["rss","c2"]""", 1, "a", false, row)))
+        assertTrue(assertNotNull(b.library.db.subscriptions().get("rss", "c2")).showInInbox)
+    }
+
+    @Test fun anAcknowledgementUnderAnOlderKeySettlesThePendingCopyOnBothDevices() = runTest {
+        val youtube = Subscription("youtube", "UCa", "Alice")
+        val peertube = Subscription("peertube", "alice@pt", "Alice")
+        fun video(sub: Subscription, id: String) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, "Rockets explained", "https://x/$id", durationSeconds = 600, publishedAtMillis = 100)
+
+        suspend fun InboxDevice.store(sub: Subscription, item: FeedItem) = RefreshWrites(library.koin.get()).run {
+            add(sub, listOf(item), null)
+            flush()
+        }
+
+        suspend fun InboxDevice.event(id: String) = library.db.inbox().list().single { it.itemId == id }
+
+        val a = inboxDevice("a")
+        val b = inboxDevice("b")
+        a.library.db.subscriptions().insertIgnore(listOf(youtube, peertube))
+        a.library.db.followStates().upsertAll(listOf(youtube, peertube).map { FollowState(it.source, it.creatorId, baselineComplete = true, baselineAtMillis = 10) })
+        a.library.mediaLinkRepository.newMediaLink(youtube.asMember(), peertube.asMember())
+        a.library.mediaLinkRepository.setSourceOrder(listOf(youtube.source, peertube.source))
+        pullInbox(b, a)
+        b.library.mediaLinkRepository.setSourceOrder(listOf(youtube.source, peertube.source))
+
+        a.store(peertube, video(peertube, "pb"))
+        a.library.get<InboxRepository>().acknowledge(setOf("peertube:pb"), InboxAckOrigin.OPEN)
+        b.store(peertube, video(peertube, "pb"))
+        b.store(youtube, video(youtube, "ya"))
+        assertEquals(setOf("youtube:ya"), b.library.db.inbox().list().map { it.entryKey }.toSet())
+        pullInbox(a, b)
+        pullInbox(b, a)
+
+        for (device in listOf(a, b)) {
+            device.library.mediaLinkRepository.rematchAll()
+            assertEquals("peertube:pb", device.event("pb").entryKey, device.id)
+            assertNull(device.event("ya").ackAtMillis, device.id)
+
+            device.library.updates.record(emptyList(), 1_000_000)
+
+            val acknowledged = device.event("pb")
+            assertNotNull(acknowledged.ackAtMillis, device.id)
+            assertEquals(acknowledged.ackAtMillis, device.event("ya").ackAtMillis, device.id)
+            assertEquals(InboxAckOrigin.OPEN, device.event("ya").ackOrigin, device.id)
+            assertEquals(0, device.library.get<InboxRepository>().pendingGroupCount().first(), device.id)
+        }
     }
 
     @Test fun acknowledgeSyncUndoSyncLeavesBothDevicesPending() = runTest {

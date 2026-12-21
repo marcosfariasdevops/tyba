@@ -264,7 +264,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
         val scroll = rememberBarScroll(BarKind.Medium)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
-                sub?.let { s -> NotifyBellAction(s.notify) { mode -> viewModel.setNotify(s, mode) } }
+                sub?.let { s -> NotifyBellAction(s.notify, { mode -> viewModel.setNotify(s, mode) }, s.showInInbox) { on -> viewModel.setShowInInbox(s, on) } }
                 ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity)
                 OverflowAction { close ->
                     OverflowItem(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) {

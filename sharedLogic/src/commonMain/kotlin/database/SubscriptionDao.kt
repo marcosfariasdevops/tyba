@@ -44,6 +44,9 @@ public interface SubscriptionDao {
     @Query("UPDATE subscriptions SET notify = :mode WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setNotify(source: String, creatorId: String, mode: NotifyMode)
 
+    @Query("UPDATE subscriptions SET showInInbox = :shown WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setShowInInbox(source: String, creatorId: String, shown: Boolean)
+
     @Query("DELETE FROM subscriptions")
     public suspend fun deleteAll()
 

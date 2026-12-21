@@ -298,6 +298,12 @@ internal class SeriesViewModel(
         viewModelScope.launch { subscriptions.setNotify(sub, mode) }
     }
 
+    /** Shows or hides the followed series' pending entries in the Inbox. */
+    fun setShowInInbox(shown: Boolean) {
+        val sub = uiState.value.subscription ?: return
+        viewModelScope.launch { subscriptions.setShowInInbox(sub, shown) }
+    }
+
     /** Saves [tags] as the languages of [series]' entries (empty for the default) and loads the entries again. */
     fun pickLanguages(series: Series, tags: List<String>) {
         viewModelScope.launch {

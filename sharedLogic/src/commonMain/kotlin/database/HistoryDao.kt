@@ -75,6 +75,12 @@ public interface HistoryDao {
     @Query("SELECT * FROM history WHERE source = :source AND json_extract(episode, '$.seriesId') = :seriesId")
     public fun observeOfSeries(source: String, seriesId: String): Flow<List<HistoryEntry>>
 
+    // why: the episode column holds EntryRef as JSON; keep '$.seriesId' and '$.number' in step with its field names
+
+    /** The rows of [source]'s series [seriesId] numbered [number], in any section. */
+    @Query("SELECT * FROM history WHERE source = :source AND json_extract(episode, '$.seriesId') = :seriesId AND json_extract(episode, '$.number') = :number")
+    public suspend fun ofNumber(source: String, seriesId: String, number: Double): List<HistoryEntry>
+
     @Query("DELETE FROM history WHERE source = :source AND itemId = :itemId")
     public suspend fun delete(source: String, itemId: String)
 

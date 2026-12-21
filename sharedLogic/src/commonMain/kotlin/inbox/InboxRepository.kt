@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxGroupRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** The key of one pending Inbox group: a series work, or a followed publisher without entries. */
@@ -41,7 +42,10 @@ private const val KEY_CHUNK: Int = 400
 /** How long an acknowledged Inbox event stays before the Updates cleanup deletes it; pending events never expire. */
 internal const val INBOX_ACK_KEEP_MILLIS: Long = 365L * 24 * 60 * 60 * 1000
 
-/** The pending Inbox reads and acknowledgements (issue #1461, docs/library.md). */
+/**
+ * The pending Inbox reads and acknowledgements (issue #1461, docs/library.md). Groups, entries, counts and the group acknowledgements leave
+ * out the follows whose "Show in Inbox" is off, unless a shown follow holds the same entry.
+ */
 public interface InboxRepository {
     /** Pending events grouped by series work or followed publisher, newest event first, then key. */
     public fun pendingGroups(): Flow<List<InboxGroup>>
@@ -52,7 +56,7 @@ public interface InboxRepository {
     /** The number of pending groups, for the badge on Feed and the Inbox tab; counts groups, never events. */
     public fun pendingGroupCount(): Flow<Int>
 
-    /** Acknowledges the pending events of [entryKeys], including every equivalent copy sharing a key. */
+    /** Acknowledges the pending events of [entryKeys], including every equivalent copy sharing a key, in a hidden follow too. */
     public suspend fun acknowledge(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken
 
     /** Acknowledges the pending events of [key], or only those older than [olderThanMillis] when given, with every copy sharing a key. */
@@ -65,12 +69,13 @@ public interface InboxRepository {
     public suspend fun undo(token: AckToken)
 }
 
-/** [InboxRepository] over the Room inbox table, filtering to each follow's current generation and computing groups in SQL. */
+/** [InboxRepository] over the Room inbox table, filtering to each shown follow's current generation and computing groups in SQL. */
 internal class RoomInboxRepository(
     private val db: TybaDatabase,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : InboxRepository {
+    // why: these queries read subscriptions, which a refresh round writes for every follow, so an unchanged result is not emitted again
     override fun pendingGroups(): Flow<List<InboxGroup>> = db.inbox().observePendingGroups().map { rows ->
         rows.sortedWith(
             compareByDescending<InboxGroupRow> { it.newestAtMillis }
@@ -84,14 +89,14 @@ internal class RoomInboxRepository(
                 oldestPendingAtMillis = row.oldestPendingAtMillis,
             )
         }
-    }
+    }.distinctUntilChanged()
 
     override fun entries(key: InboxGroupKey): Flow<List<InboxEvent>> = when (key) {
         is InboxGroupKey.Series -> db.inbox().observeSeriesEntries(key.work.source, key.work.seriesId)
         is InboxGroupKey.Publisher -> db.inbox().observePublisherEntries(key.subSource, key.subCreatorId)
-    }
+    }.distinctUntilChanged()
 
-    override fun pendingGroupCount(): Flow<Int> = db.inbox().observePendingGroupCount()
+    override fun pendingGroupCount(): Flow<Int> = db.inbox().observePendingGroupCount().distinctUntilChanged()
 
     override suspend fun acknowledge(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken {
         if (entryKeys.isEmpty()) return AckToken(emptyList(), 0, origin)

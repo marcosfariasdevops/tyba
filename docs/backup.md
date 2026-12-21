@@ -18,7 +18,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 | Secrets | the proxy login, the app lock, the extension store (encrypted backups only) |
 
 - Never backed up: the sync group, peers and identity, the feed and channel caches, item categories and feed matches, download folders, the auto-backup folder, search history and per-device counters.
-- A subscription carries `uploadGapMillis`, `family`, `description` and `tags`. Restore keeps the local value of a field the backup lacks; the last refresh and its error never travel.
+- A subscription carries `uploadGapMillis`, `family`, `description` and `tags`. Restore keeps the local value of a field the backup lacks; the last refresh and its error never travel. It also carries its notification choice and `showInInbox` ("Show in Inbox"); a backup without `showInInbox` counts as on, and a merge keeps the local choice.
 - A tracked work's personal tags are a column on the work. They travel with it in the Titles section and in sync.
 
 ## In code
