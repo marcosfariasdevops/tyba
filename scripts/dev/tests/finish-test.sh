@@ -52,7 +52,7 @@ expect "merged fast-forwards dev" [ "$(git rev-parse dev)" = "$(git rev-parse or
 expect "merged closes the open issue" gh_called 'issue close 9 *'
 
 # Merged into a milestone's integration branch (ADR 0024): the branch is in that base, not in dev, and the issue in the branch name is
-# closed, since GitHub closes issues only on a merge into the default branch
+# closed, since GitHub closes issues only on a merge into the default branch (master)
 new_repo
 git push -q origin dev:milestone/3-kmp
 git worktree add -q -b feat/9-x "$tmp/wt" dev
@@ -66,6 +66,18 @@ expect "merged into a milestone exits 0" [ "$code" = 0 ]
 expect "merged into a milestone removes the worktree" [ ! -d "$tmp/wt" ]
 expect "merged into a milestone deletes the branch" ! git show-ref --verify --quiet refs/heads/feat/9-x
 expect "merged into a milestone closes the branch's issue" gh_called 'issue close 9 *'
+
+# Merged into dev, which is not the default branch (#1444): GitHub links no issue, so the issue in the branch name is closed
+new_repo
+git worktree add -q -b feat/9-x "$tmp/wt" dev
+git -C "$tmp/wt" commit -q --allow-empty -m "feat: x"
+git -C "$tmp/wt" push -q origin feat/9-x:dev
+gh_rule 0 'pr view 9 *' "$(answer "$(pr_json MERGED false feat/9-x abc '' '' | sed 's/"closingIssuesReferences":\[[^]]*\]/"closingIssuesReferences":[]/')")"
+gh_rule 0 'issue view 9 *' "echo '{\"state\":\"OPEN\"}'"
+gh_rule 0 'issue close 9 *' "true"
+sh "$finish" 9 > /dev/null 2>&1 && code=0 || code=$?
+expect "merged into dev exits 0" [ "$code" = 0 ]
+expect "merged into dev closes the branch's issue" gh_called 'issue close 9 *'
 
 # A merged sync pull request (dev into a milestone branch, milestone.sh sync): dev and its checkout stay
 new_repo
