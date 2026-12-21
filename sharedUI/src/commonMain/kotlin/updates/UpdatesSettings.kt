@@ -159,9 +159,11 @@ private fun NotificationRows(model: SettingsModel) {
     val notifyFor = rememberPref(model.prefs, NotifyForPref)
     val frequent by remember { model.hasFrequentChannels() }.collectAsStateWithLifecycle(true)
     SwitchRow(Setting.notifyUploads, model.prefs)
-    if (!on.value) return
-    ChoiceRow(Setting.notifyFor, model.prefs, NotifyFor.entries.map { it to notifyForLabel(it) })
-    if (notifyFor.value == NotifyFor.OFTEN && !frequent) SettingNote(stringResource(Res.string.notify_often_empty))
+    if (on.value) {
+        ChoiceRow(Setting.notifyFor, model.prefs, NotifyFor.entries.map { it to notifyForLabel(it) })
+        if (notifyFor.value == NotifyFor.OFTEN && !frequent) SettingNote(stringResource(Res.string.notify_often_empty))
+    }
+    SwitchRow(Setting.notifyBackgroundRefresh, model.prefs)
     ChoiceRow(Setting.notifyEvery, model.prefs, BackgroundCheck.entries.map { it to checkLabel(it) })
     if (LocalDesktop.current && !minimizes.value) SettingNote(stringResource(Res.string.notify_close_quits))
 }
