@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
@@ -411,6 +412,52 @@ class InboxRepositoryTest {
         val settled = lib.db.inbox().list().single { it.itemId == "pending" }
         assertEquals(ackedAt, settled.ackAtMillis)
         assertEquals(InboxAckOrigin.PEER, settled.ackOrigin)
+    }
+
+    @Test fun undoBringsAnEntryBackWhenItsCopyIsInAnotherGroup() = runTest {
+        val now = INBOX_START + INBOX_DAY
+        val lib = testGraph(now = now)
+        lib.follow("rss", "c1")
+        lib.follow("rss", "c2")
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent("one", subCreatorId = "c1", entryKey = "rss:same", publishedAtMillis = INBOX_START + INBOX_HOUR),
+                inboxEvent("two", subCreatorId = "c2", entryKey = "rss:same", publishedAtMillis = INBOX_START + INBOX_HOUR),
+            ),
+        )
+        val inbox = lib.get<InboxRepository>()
+
+        val token = inbox.acknowledgeGroup(InboxGroupKey.Publisher("rss", "c1"))
+        assertTrue(lib.db.inbox().list().all { it.ackAtMillis == now })
+        lib.updates.record(emptyList(), now)
+        inbox.undo(token)
+
+        assertTrue(lib.db.inbox().list().all { it.ackAtMillis == null && it.ackOrigin == InboxAckOrigin.UNDONE })
+        assertEquals(1, inbox.pendingGroupCount().first())
+    }
+
+    @Test fun aPendingEventWithAHistoryRowIsSettledUnlessItWasUndone() = runTest {
+        val now = INBOX_START + 2 * INBOX_DAY
+        val lib = testGraph(now = now)
+        lib.follow("rss", "c1")
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent("watched", subCreatorId = "c1"),
+                inboxEvent("undone", subCreatorId = "c1", ackOrigin = InboxAckOrigin.UNDONE),
+                inboxEvent("unseen", subCreatorId = "c1"),
+            ),
+        )
+        for (id in listOf("watched", "undone")) {
+            lib.db.history().upsert(HistoryEntry("rss", id, ContentType.VIDEO, id, "https://x/$id", lastWatchedAtMillis = INBOX_START + INBOX_HOUR))
+        }
+
+        lib.updates.record(emptyList(), now)
+
+        val rows = lib.db.inbox().list().associateBy { it.itemId }
+        assertEquals(INBOX_START + INBOX_HOUR, rows.getValue("watched").ackAtMillis)
+        assertEquals(InboxAckOrigin.CONSUMED, rows.getValue("watched").ackOrigin)
+        assertNull(rows.getValue("undone").ackAtMillis)
+        assertNull(rows.getValue("unseen").ackAtMillis)
     }
 
     @Test fun undoClearsOnlyRowsStillHoldingTheAcknowledgementItWrote() = runTest {

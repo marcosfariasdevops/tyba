@@ -612,6 +612,21 @@ class InboxRecorderTest {
         assertEquals(emptyList(), lib.db.inbox().list())
     }
 
+    @Test fun aNewItemPublishedMoreThanAYearAgoIsNotRecorded() = runTest {
+        val now = START + 400 * DAY
+        val lib = testGraph(clock = { now })
+        lib.follow("rss", "c1")
+        val sub = assertNotNull(lib.db.subscriptions().get("rss", "c1"))
+        fun video(id: String, at: Long) = FeedItem("rss", id, "c1", "c1", ContentType.VIDEO, id, "https://x/$id", publishedAtMillis = at)
+
+        RefreshWrites(lib.koin.get()).run {
+            add(sub, listOf(video("inside", now - 364 * DAY), video("outside", now - 366 * DAY)), null)
+            flush()
+        }
+
+        assertEquals(listOf("inside"), lib.db.inbox().list().map { it.itemId })
+    }
+
     @Test fun anUndatedItemBroughtOntoThePageByARemovalRecordsNothing() = runTest {
         val lib = testGraph(clock = { START + DAY })
         lib.follow("rss", "c1")
