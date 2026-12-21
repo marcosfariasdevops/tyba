@@ -48,7 +48,7 @@ internal data class RemoteEntry(val ui: MediaItemUi, val publishedAtMillis: Long
 /**
  * What a source playlist's page draws (docs/library.md). [items] is null until the first page answers; [cursor] is the next page's, null on the last;
  * [busy] is a page loading and [saving] a save running; [saved] is the library's copy of this playlist, null while it is not saved;
- * [error] is the text of the last failed load or save; [density] is the page's layout and [sources] the installed extensions its origin chips name.
+ * [error] is the text of the last failed load or save, [loadFailed] whether that was the load, which stops paging; [density] is the page's layout and [sources] the installed extensions its origin chips name.
  */
 @Immutable
 internal data class RemotePlaylistUiState(
@@ -58,6 +58,7 @@ internal data class RemotePlaylistUiState(
     val saving: Boolean = false,
     val saved: Playlist? = null,
     val error: String? = null,
+    val loadFailed: Boolean = false,
     val density: FeedDensity = LayoutScreen.REMOTE_PLAYLIST.default,
     val sources: InstalledSources = InstalledSources(),
 )
@@ -89,7 +90,7 @@ internal class RemotePlaylistViewModel(
     }
 
     val uiState: StateFlow<RemotePlaylistUiState> = combine(paging, entries, saved, density, sources.sources().onStart { emit(InstalledSources()) }) { p, e, s, d, i ->
-        RemotePlaylistUiState(e, p.cursor, p.loading, p.saving, s, p.loadError ?: p.saveError, d, i)
+        RemotePlaylistUiState(e, p.cursor, p.loading, p.saving, s, p.loadError ?: p.saveError, p.loadError != null, d, i)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), RemotePlaylistUiState(density = density.value))
 
     /** What the items' menus offer and do. */

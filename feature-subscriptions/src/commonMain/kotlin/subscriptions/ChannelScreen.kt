@@ -421,7 +421,9 @@ fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: 
     val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsStateWithLifecycle().value
     val state = tab?.let { holder.state(it).collectAsStateWithLifecycle().value }
     val shapeKey = tab?.let { "channel/$source/${it.name.lowercase()}" }
-    val lastShape = if (prefs != null && shapeKey != null) rememberPref(prefs, lastCardShapePref(shapeKey)) else null
+    // why: a tab's declared type is only a first-visit default; a music artist's Videos tab is square once its first page was seen
+    val declared = tab?.declaredType()?.let { cardShape(it) } ?: CardShape.LANDSCAPE
+    val lastShape = if (prefs != null && shapeKey != null) rememberPref(prefs, lastCardShapePref(shapeKey, declared)) else null
     val written = remember(shapeKey) { mutableStateOf(false) }
     LaunchedEffect(shapeKey, state?.page, state?.loading) {
         val page = state?.page
@@ -430,12 +432,12 @@ fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: 
         if (shapes.isEmpty()) return@LaunchedEffect
         val majority = majorityCardShape(shapes) ?: return@LaunchedEffect
         written.value = true
-        if (lastShape.value != majority && prefs != null && shapeKey != null) prefs.set(lastCardShapePref(shapeKey), majority)
+        if (lastShape.value != majority && prefs != null && shapeKey != null) prefs.set(lastCardShapePref(shapeKey, declared), majority)
     }
     return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more, LocalContentGate.current, { t ->
         savedTab = t.name
         holder.select(t)
-    }, lastShape?.value ?: CardShape.LANDSCAPE)
+    }, lastShape?.value ?: declared)
 }
 
 /**
@@ -511,7 +513,7 @@ fun LazyGridScope.channelBody(
     }
     val tab = b.tab
     val state = b.state
-    val shape = tab?.declaredType()?.let { cardShape(it) } ?: b.lastShape
+    val shape = b.lastShape
     if (tab == null) {
         val list = b.local
         when {

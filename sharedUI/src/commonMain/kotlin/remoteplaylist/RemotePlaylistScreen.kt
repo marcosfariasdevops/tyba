@@ -173,9 +173,10 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                         }
                         val list = shownItems
                         when {
-                            list == null -> if (state.error == null) loadingSkeletons(layout, shape = shape)
+                            list == null -> if (!state.loadFailed) loadingSkeletons(layout, shape = shape)
 
-                            list.isEmpty() -> if (state.error == null) {
+                            // why: only a failed load replaces the empty state and paging; a failed save shows its error above the list
+                            list.isEmpty() -> if (!state.loadFailed) {
                                 item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                                     GateOrEmpty(LocalContentGate.current.emptiedBy(items.orEmpty(), { it.ui.item.source }, { it.ui.item.contentRating }), events.onSfwOff) {
                                         EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
@@ -189,7 +190,7 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                             }
                         }
                         cursor?.let { more ->
-                            if (items != null && state.error == null) {
+                            if (items != null && !state.loadFailed) {
                                 // why: full width, so the trigger takes no grid cell and the first skeleton row starts in the first column
                                 item(key = "more-trigger", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                                     DisposableEffect(more) {

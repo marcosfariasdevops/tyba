@@ -579,7 +579,19 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                     }
                                                 }
                                             }
-                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = CardShape.LANDSCAPE)
+                                            pagedTail(
+                                                pager,
+                                                more,
+                                                feedEnd,
+                                                days.sumOf { 1 + it.second.size },
+                                                layout,
+                                                // why: the tail matches the first load's shape for the same kind
+                                                shape = when (state.effective) {
+                                                    FeedKind.MUSIC -> CardShape.SQUARE
+                                                    FeedKind.COMICS -> CardShape.PORTRAIT
+                                                    else -> CardShape.LANDSCAPE
+                                                },
+                                            )
                                         }
                                     }
                                 }
