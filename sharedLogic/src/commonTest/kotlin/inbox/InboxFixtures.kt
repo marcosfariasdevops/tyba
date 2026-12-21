@@ -62,7 +62,7 @@ internal fun chapterEvent(
     publishedAtMillis = publishedAtMillis,
     firstSeenAtMillis = firstSeenAtMillis,
     entry = EntryRef("series-1", "Show", sectionId = "s1", section = 1, number = number),
-    entryKey = "manga:series-1:$number",
+    entryKey = "manga:series-1:s1/1:$number",
 )
 
 internal suspend fun TestGraph.follow(source: String, creatorId: String, generation: Int = 0, name: String = creatorId) {

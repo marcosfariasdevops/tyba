@@ -3,10 +3,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class InboxRetentionTest {
     @Test fun pendingEventsNeverExpireAndAcknowledgedOnesOlderThan365DaysArePrunedWithUpdates() = runTest {
@@ -56,5 +59,31 @@ class InboxRetentionTest {
             lib.db.inbox().list().map { it.itemId }.toSet(),
         )
         assertEquals(setOf("update-fresh"), lib.db.updates().list().map { it.itemId }.toSet())
+    }
+
+    @Test fun theAcknowledgedEventPruneWritesNoSyncTombstone() = runTest {
+        val now = INBOX_START + 500 * INBOX_DAY
+        val lib = testGraph(now = now)
+        lib.follow("rss", "c1")
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent(
+                    "old",
+                    firstSeenAtMillis = now - 400 * INBOX_DAY,
+                    publishedAtMillis = now - 400 * INBOX_DAY,
+                    ackAtMillis = now - 400 * INBOX_DAY,
+                    ackOrigin = InboxAckOrigin.OPEN,
+                ),
+            ),
+        )
+        val store = SyncStore(lib.db)
+        store.start("a")
+        val pk = """["rss","old"]"""
+        assertNotNull(store.logged("inbox_events", pk))
+
+        lib.updates.record(emptyList(), now)
+
+        assertEquals(emptyList(), lib.db.inbox().list())
+        assertNull(store.logged("inbox_events", pk))
     }
 }

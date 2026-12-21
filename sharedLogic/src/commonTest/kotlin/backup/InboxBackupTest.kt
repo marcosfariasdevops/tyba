@@ -1,11 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.follow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxEvent
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class InboxBackupTest {
     @Test fun backupMergeKeepsTheHigherFollowGenerationAndACompleteBaseline() = runTest {
@@ -61,5 +65,23 @@ class InboxBackupTest {
 
         assertEquals(setOf("current"), dst.db.inbox().list().map { it.itemId }.toSet())
         assertEquals(3, dst.db.followStates().get("rss", "c1")?.generation)
+    }
+
+    @Test fun backupMergeKeepsALocalUndoneInboxRow() = runTest {
+        val src = testGraph()
+        val dst = testGraph()
+        val event = inboxEvent("e1", source = "rss", subSource = "rss", subCreatorId = "c1")
+        src.db.inbox().insertIgnore(listOf(event.copy(ackAtMillis = 150, ackOrigin = InboxAckOrigin.OPEN)))
+        dst.follow("rss", "c1")
+        dst.db.inbox().insertIgnore(listOf(event))
+        val inbox = dst.get<InboxRepository>()
+        val token = inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.OPEN)
+        inbox.undo(token)
+
+        dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
+
+        val kept = dst.db.inbox().list().single()
+        assertNull(kept.ackAtMillis)
+        assertEquals("UNDONE", kept.ackOrigin?.name)
     }
 }
