@@ -7,6 +7,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -34,12 +35,7 @@ private const val MINUTE_MILLIS = 60_000L
 class AndroidUploadsTest {
     private val app: Application = RuntimeEnvironment.getApplication()
 
-    private fun workManager(): WorkManager {
-        val existing = runCatching { WorkManager.getInstance(app) }.getOrNull()
-        if (existing != null) return existing
-        WorkManager.initialize(app, Configuration.Builder().build())
-        return WorkManager.getInstance(app)
-    }
+    private fun workManager(): WorkManager = WorkManager.getInstance(app)
 
     private fun idleMain() = shadowOf(Looper.getMainLooper()).idle()
 
@@ -58,8 +54,11 @@ class AndroidUploadsTest {
 
     @Test
     fun backgroundRefreshSchedulesCancelAndIntervalChangesIgnoreNotifications() {
-        workManager()
-        val db = Room.inMemoryDatabaseBuilder<TybaDatabase>()
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            app,
+            Configuration.Builder().setExecutor { it.run() }.setTaskExecutor { it.run() }.build(),
+        )
+        val db = Room.inMemoryDatabaseBuilder<TybaDatabase>(app)
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.Unconfined)
             .build()
@@ -88,9 +87,10 @@ class AndroidUploadsTest {
         runBlocking { prefs.set(NewUploadsPref, true) }
         idleMain()
         runBlocking { prefs.set(NewUploadsPref, false) }
-        Thread.sleep(200)
         idleMain()
-        assertEquals(WorkInfo.State.ENQUEUED, workManager().getWorkInfosForUniqueWork(WORK).get().single().state)
+        val stillScheduled = workManager().getWorkInfosForUniqueWork(WORK).get().single()
+        assertEquals(WorkInfo.State.ENQUEUED, stillScheduled.state)
+        assertEquals(hours3, stillScheduled.periodicityInfo?.repeatIntervalMillis)
 
         runBlocking { prefs.set(BackgroundRefreshPref, false) }
         val cancelled = awaitWork { infos -> infos.singleOrNull()?.state == WorkInfo.State.CANCELLED }

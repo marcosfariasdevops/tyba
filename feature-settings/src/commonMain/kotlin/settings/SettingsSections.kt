@@ -110,7 +110,7 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.FEED -> FeedSection(model, shown)
 
-        SettingsSection.NOTIFICATIONS -> NotificationsSection(model, shown)
+        SettingsSection.NOTIFICATIONS -> slots.notifications(model, shown)
 
         SettingsSection.UPDATES_SMART -> slots.smartUpdates(model, shown)
 
