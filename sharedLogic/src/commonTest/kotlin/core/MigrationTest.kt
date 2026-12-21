@@ -449,7 +449,8 @@ class MigrationTest {
         val file = fileAt(38) {
             execSQL("INSERT INTO sync_state (id, device, clock, applying) VALUES (0, 'dev', 42, 0)")
             for (i in 1..7) {
-                execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'c$i', 'C$i', 1)")
+                // why: database 56 seeds each follow baseline at its last refresh, so an old refresh keeps the clock comparable
+                execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, lastRefreshMillis) VALUES ('yt', 'c$i', 'C$i', 1, 5)")
                 execSQL("INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('subscriptions', '[\"yt\",\"c$i\"]', 1, 'dev', 0, $i, '{}')")
             }
         }
