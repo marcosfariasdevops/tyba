@@ -55,7 +55,7 @@ public interface InboxRepository {
     /** Acknowledges the pending events of [entryKeys], including every equivalent copy sharing a key. */
     public suspend fun acknowledge(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken
 
-    /** Acknowledges the pending events of [key], or only those older than [olderThanMillis] when given. */
+    /** Acknowledges the pending events of [key], or only those older than [olderThanMillis] when given, with every copy sharing a key. */
     public suspend fun acknowledgeGroup(key: InboxGroupKey, olderThanMillis: Long? = null): AckToken
 
     /** Acknowledges every pending event of [keys]. */
@@ -97,17 +97,14 @@ internal class RoomInboxRepository(
         if (entryKeys.isEmpty()) return AckToken(emptyList(), 0, origin)
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val rows = entryKeys.distinct().chunked(KEY_CHUNK)
-                    .flatMap { db.inbox().pendingByEntryKeys(it) }
-                    .distinctBy { it.source to it.itemId }
-                acknowledgeRows(rows, origin)
+                acknowledgeKeys(entryKeys, origin)
             }
         }
     }
 
     override suspend fun acknowledgeGroup(key: InboxGroupKey, olderThanMillis: Long?): AckToken = db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            acknowledgeRows(pendingGroupRows(key, olderThanMillis), InboxAckOrigin.MARK_SEEN)
+            acknowledgeKeys(pendingGroupKeys(key, olderThanMillis), InboxAckOrigin.MARK_SEEN)
         }
     }
 
@@ -115,8 +112,7 @@ internal class RoomInboxRepository(
         if (keys.isEmpty()) return AckToken(emptyList(), 0, InboxAckOrigin.MARK_SEEN)
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val rows = keys.flatMap { pendingGroupRows(it, null) }.distinctBy { it.source to it.itemId }
-                acknowledgeRows(rows, InboxAckOrigin.MARK_SEEN)
+                acknowledgeKeys(keys.flatMapTo(HashSet()) { pendingGroupKeys(it, null) }, InboxAckOrigin.MARK_SEEN)
             }
         }
     }
@@ -134,12 +130,15 @@ internal class RoomInboxRepository(
         }
     }
 
-    private suspend fun pendingGroupRows(key: InboxGroupKey, olderThanMillis: Long?): List<InboxEvent> = when (key) {
+    private suspend fun pendingGroupKeys(key: InboxGroupKey, olderThanMillis: Long?): Set<String> = when (key) {
         is InboxGroupKey.Series -> db.inbox().pendingOfSeries(key.work.source, key.work.seriesId, olderThanMillis)
         is InboxGroupKey.Publisher -> db.inbox().pendingOfPublisher(key.subSource, key.subCreatorId, olderThanMillis)
-    }
+    }.mapTo(HashSet()) { it.entryKey }
 
-    private suspend fun acknowledgeRows(rows: List<InboxEvent>, origin: InboxAckOrigin): AckToken {
+    // why: a copy in another group is acknowledged and kept in the token too; left pending, it would take this acknowledgement at the next
+    // settling, and the undo could not bring the entry back
+    private suspend fun acknowledgeKeys(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken {
+        val rows = entryKeys.chunked(KEY_CHUNK).flatMap { db.inbox().pendingByEntryKeys(it) }
         if (rows.isEmpty()) return AckToken(emptyList(), 0, origin)
         val now = clock()
         for ((source, sameSource) in rows.groupBy { it.source }) {

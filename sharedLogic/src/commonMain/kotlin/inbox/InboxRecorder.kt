@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
@@ -10,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 
 // why: the item ids and entry keys go into one query, so a chunk stays well under SQLite's bound-parameter limit
 private const val KEY_CHUNK: Int = 400
@@ -78,19 +77,24 @@ internal class InboxRecorder(private val db: TybaDatabase) {
      */
     suspend fun record(items: List<FeedItem>, at: Long, checked: Set<SubKey>, snapshot: InboxStoreSnapshot) {
         val unique = items.distinctBy { ItemKey(it.source, it.itemId) }
-        val seenItemKeys = HashSet<ItemKey>()
-        val seenEntryKeys = HashSet<String>()
+        // why: one read of a creator's entries per store, however many of its items are candidates
+        val entriesByCreator = HashMap<SubKey, Map<Double?, List<FeedEntry>>>()
+        val recorded = HashSet<ItemKey>()
+        val recordedKeys = HashSet<String>()
         val events = ArrayList<InboxEvent>()
         for ((index, item) in unique.withIndex()) {
             val state = snapshot.follows[SubKey(item.source, item.creatorId)]?.state ?: continue
             val discovery = discoveryOf(index, unique, at, state, snapshot) ?: continue
-            val group = db.matches().groupOf(item.source, item.itemId)
-            val copyKeys = (group.map { ItemKey(it.source, it.itemId) } + ItemKey(item.source, item.itemId)).distinct()
-            val entryKey = entryKeyOf(item, group)
-            if (copyKeys.any { it in seenItemKeys } || entryKey in seenEntryKeys) continue
-            if (hasCurrentEvent(copyKeys, entryKey) || copyKeys.any { db.history().get(it.source, it.itemId) != null }) continue
-            seenItemKeys += copyKeys
-            seenEntryKeys += entryKey
+            // why: most dated candidates of a refresh already have their own event, which needs no search for copies
+            if (ItemKey(item.source, item.itemId) in recorded || db.inbox().currentEventsByItemIds(item.source, listOf(item.itemId)).isNotEmpty()) continue
+            val logical = logicalEntry(db, item.source, item.itemId, item.creatorId, item.entry) { source, creatorId, number ->
+                entriesByCreator.getOrPut(SubKey(source, creatorId)) { db.feed().entriesOf(source, creatorId).groupBy { it.entry?.number } }[number].orEmpty()
+            }
+            // why: two follows of one source can carry the same series, and then only the key tells that they hold one entry
+            if (logical.items.any { it in recorded } || logical.baseKeys.any { it in recordedKeys } || hasCurrentEvent(logical)) continue
+            if (logical.items.any { db.history().get(it.source, it.itemId) != null }) continue
+            recorded += logical.items
+            recordedKeys += logical.baseKeys
             events += InboxEvent(
                 source = item.source,
                 itemId = item.itemId,
@@ -106,7 +110,7 @@ internal class InboxRecorder(private val db: TybaDatabase) {
                 thumbnails = item.thumbnails,
                 contentRating = item.contentRating,
                 kind = item.kind,
-                entryKey = entryKey,
+                entryKey = logical.entryKey,
                 subSource = state.source,
                 subCreatorId = state.creatorId,
                 generation = state.generation,
@@ -131,7 +135,8 @@ internal class InboxRecorder(private val db: TybaDatabase) {
         val stored = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)]
         val published = item.publishedAtMillis
         if (published == null) return if (stored == null && isOnNewSide(index, unique, snapshot)) InboxDiscovery.UNDATED else null
-        if (published < baseline) return null
+        // why: acknowledged events go after INBOX_ACK_KEEP_MILLIS, so an older item could be a resolved entry coming back
+        if (published < maxOf(baseline, at - INBOX_ACK_KEEP_MILLIS)) return null
         // why: a row first seen no later than the baseline is part of the catalogue that set it, whatever future date it carries
         if (stored != null && (stored <= baseline || stored < at - SYNC_EVENT_WINDOW_MILLIS)) return null
         return InboxDiscovery.DATED
@@ -154,52 +159,29 @@ internal class InboxRecorder(private val db: TybaDatabase) {
         return firstKnown != null && index < firstKnown.index
     }
 
-    /** The logical key of [item]: the base key of the preferred copy among its match rows in [group], else its own. */
-    private suspend fun entryKeyOf(item: FeedItem, group: List<FeedMatch>): String {
-        val rows = group.filter { it.source == item.source && it.itemId == item.itemId }
-        val shown = rows.firstOrNull { it.preferred } ?: rows.minWithOrNull(compareBy<FeedMatch>({ it.linkId }, { it.groupKey }))
-        if (shown == null || (shown.preferredSource == item.source && shown.preferredItemId == item.itemId)) {
-            return inboxBaseKey(item.source, item.itemId, item.entry)
-        }
-        return inboxBaseKey(shown.preferredSource, shown.preferredItemId, db.feed().get(shown.preferredSource, shown.preferredItemId)?.entry)
-    }
-
-    private suspend fun hasCurrentEvent(copyKeys: Collection<ItemKey>, entryKey: String): Boolean {
-        for ((source, keys) in copyKeys.groupBy { it.source }) {
-            for (ids in keys.map { it.itemId }.distinct().chunked(KEY_CHUNK)) {
+    private suspend fun hasCurrentEvent(logical: LogicalEntry): Boolean {
+        for ((source, keys) in logical.items.groupBy { it.source }) {
+            for (ids in keys.map { it.itemId }.chunked(KEY_CHUNK)) {
                 if (db.inbox().currentEventsByItemIds(source, ids).isNotEmpty()) return true
             }
         }
-        return db.inbox().currentEventsByEntryKeys(listOf(entryKey)).isNotEmpty()
+        return logical.baseKeys.chunked(KEY_CHUNK).any { db.inbox().currentEventsByEntryKeys(it).isNotEmpty() }
     }
 }
 
-/** Marks the events of the logical entry of a history write as consumed, including copies and shared entry keys. */
+/** Marks the events of the logical entry of a history write as consumed: every copy ([logicalEntry]) and every row sharing a key with one. */
 internal suspend fun consumeInbox(db: TybaDatabase, source: String, itemId: String, entry: EntryRef?, atMillis: Long) {
-    val group = db.matches().groupOf(source, itemId)
-    val selfKey = ItemKey(source, itemId)
-    val copyKeys = (group.map { ItemKey(it.source, it.itemId) } + selfKey).distinct()
-    val entryKeys = LinkedHashSet<String>()
-    for (key in copyKeys) {
-        val ref = if (key == selfKey) entry else db.feed().get(key.source, key.itemId)?.entry
-        entryKeys += inboxBaseKey(key.source, key.itemId, ref)
-    }
-    for ((copySource, keys) in copyKeys.groupBy { it.source }) {
-        for (ids in keys.map { it.itemId }.distinct().chunked(KEY_CHUNK)) {
+    // why: an entry opened from its series page may have no feed row, and a followed series is its own creator
+    val creatorId = db.feed().get(source, itemId)?.creatorId ?: entry?.seriesId
+    val logical = logicalEntry(db, source, itemId, creatorId, entry, db.feed()::entriesOfNumber)
+    val eventKeys = LinkedHashSet(logical.baseKeys)
+    for ((copySource, keys) in logical.items.groupBy { it.source }) {
+        for (ids in keys.map { it.itemId }.chunked(KEY_CHUNK)) {
             db.inbox().markAckByIds(copySource, ids, atMillis, InboxAckOrigin.CONSUMED)
-            entryKeys += db.inbox().entryKeysOf(copySource, ids)
+            eventKeys += db.inbox().entryKeysOf(copySource, ids)
         }
     }
-    for (chunk in entryKeys.toList().chunked(KEY_CHUNK)) {
+    for (chunk in eventKeys.toList().chunked(KEY_CHUNK)) {
         db.inbox().markAck(chunk, atMillis, InboxAckOrigin.CONSUMED)
     }
-}
-
-/** The base logical key of an item: its section-aware series entry when it has a numbered entry, else its source and item id. */
-internal fun inboxBaseKey(source: String, itemId: String, entry: EntryRef?): String {
-    val work = WorkKey.of(source, entry)
-    val number = entry?.number
-    if (work == null || number == null) return "$source:$itemId"
-    val section = listOfNotNull(entry.sectionId, entry.section?.toString()).joinToString("/")
-    return "${work.source}:${work.seriesId}:$section:$number"
 }

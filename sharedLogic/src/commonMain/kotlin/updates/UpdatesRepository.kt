@@ -4,6 +4,7 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
@@ -74,11 +75,13 @@ internal class RoomUpdatesRepository(
 
     override suspend fun record(items: List<FeedItem>, roundAt: Long) {
         val now = clock()
-        // why: retention and settling are local, so they leave no sync tombstones for the peer
+        // why: only the prune is local and leaves no sync tombstones; the settled acknowledgements sync like any other
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 withoutSyncDeletes {
                     db.updates().deleteBefore(now - UPDATES_KEEP_MILLIS)
+                    // why: a peer's event can arrive after this device already watched the item, or the other way round
+                    db.inbox().settleWatched(InboxAckOrigin.CONSUMED, InboxAckOrigin.UNDONE)
                     for (pending in db.inbox().pendingWithAcknowledgedTwin()) {
                         val twin = db.inbox().acknowledgedTwinOf(pending.entryKey) ?: continue
                         val ackAt = twin.ackAtMillis ?: continue

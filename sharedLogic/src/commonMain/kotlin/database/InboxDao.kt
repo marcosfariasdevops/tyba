@@ -162,6 +162,15 @@ public interface InboxDao {
     )
     public suspend fun pendingOfPublisher(subSource: String, subCreatorId: String, olderThanMillis: Long?): List<InboxEvent>
 
+    /** Gives the pending rows with a history row of the same item its time and [origin], except the ones marked [undone]. */
+    @Query(
+        "UPDATE inbox_events SET ackOrigin = :origin, " +
+            "ackAtMillis = (SELECT h.lastWatchedAtMillis FROM history h WHERE h.source = inbox_events.source AND h.itemId = inbox_events.itemId) " +
+            "WHERE ackAtMillis IS NULL AND ackOrigin IS NOT :undone " +
+            "AND EXISTS (SELECT 1 FROM history h WHERE h.source = inbox_events.source AND h.itemId = inbox_events.itemId)",
+    )
+    public suspend fun settleWatched(origin: InboxAckOrigin, undone: InboxAckOrigin)
+
     /** The pending rows whose entry key has an acknowledged row in a current generation. */
     @Query(
         "SELECT e.* FROM inbox_events e WHERE e.ackAtMillis IS NULL AND EXISTS (SELECT 1 FROM inbox_events a " +
