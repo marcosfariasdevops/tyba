@@ -1,7 +1,7 @@
 name: nightly
 
 # why: PIT and long fuzzing take too long for every pull request, so they run each night on dev and on demand (ADR 0015).
-# A scheduled workflow runs from the default branch's copy of this file, and dev must stay the default branch (#631), where the work lands. The jobs run side by
+# A scheduled workflow runs from the default branch's copy of this file, master (#1444), so every job checks out dev, where the work lands. The jobs run side by
 # side on GitHub's runners (ADR 0017): fuzzing every night, since a longer run reaches more inputs; the release builds and PIT only when dev
 # changed the modules they cover since they last passed (by hand: always), since the same code gives the same result (ADR 0016).
 on:
@@ -34,6 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: dev
           persist-credentials: false
       - uses: ./.github/actions/gradle
         with:
@@ -70,6 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: dev
           # why: nightly.sh compares the commit a job last passed with this one
           fetch-depth: 0
           persist-credentials: false
@@ -133,6 +135,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: dev
           # why: nightly.sh compares the commit the build last passed with this one
           fetch-depth: 0
           persist-credentials: false
@@ -166,6 +169,7 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: dev
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/flatpak
@@ -187,6 +191,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: dev
           persist-credentials: false
       - name: passed
         run: sh scripts/ci/nightly.sh passed flatpak-arm64
@@ -211,6 +216,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: dev
           # why: nightly.sh compares the commit a job last passed with this one
           fetch-depth: 0
           persist-credentials: false

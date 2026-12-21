@@ -20,5 +20,5 @@ A milestone lands as many small pull requests, often in parallel. Each paid the 
 
 ## Consequences
 - Test and static-check failures surface at the milestone's pull request into `dev`, possibly far from the commit that caused them. So `milestone.sh finish` runs per wave of merged work, though the merge waits for the end, and agents compile locally (compile tasks only, through `tyba-gradle`) before pushing to a branch into a milestone.
-- Issues merged into a milestone branch are closed by `finish.sh`, since GitHub closes issues only on merges into the default branch.
+- `finish.sh` closes issues merged into `dev` or a milestone branch, since GitHub closes issues only on merges into `master`.
 - The compile job is never run on a push, so it starts from the `tests` job's Gradle home and build cache on `dev`.

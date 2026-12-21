@@ -5,7 +5,7 @@ runs:
   using: composite
   steps:
     # why: a pull request only restores (#771), and release.yml builds without a cache. An exact hit has nothing new to save, as with
-    # actions/cache. The nightly runs on the default branch and keeps saving its jobs' entries
+    # actions/cache. The nightly runs on the default branch, master, and keeps saving its jobs' entries there
     - if: ${{ success() && (github.event_name == 'push' || github.event_name == 'schedule') && env.GRADLE_HOME_KEY != '' && env.GRADLE_HOME_HIT != 'true' }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
