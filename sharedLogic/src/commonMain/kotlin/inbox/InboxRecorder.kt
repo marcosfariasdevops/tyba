@@ -92,7 +92,7 @@ internal class InboxRecorder(private val db: TybaDatabase) {
             }
             // why: two follows of one source can carry the same series, and then only the key tells that they hold one entry
             if (logical.items.any { it in recorded } || logical.baseKeys.any { it in recordedKeys } || hasCurrentEvent(logical)) continue
-            if (logical.items.any { db.history().get(it.source, it.itemId) != null }) continue
+            if (isInHistory(logical)) continue
             recorded += logical.items
             recordedKeys += logical.baseKeys
             events += InboxEvent(
@@ -158,6 +158,12 @@ internal class InboxRecorder(private val db: TybaDatabase) {
         val firstKnown = known.firstOrNull { (_, other) -> other.creatorId == item.creatorId }
         return firstKnown != null && index < firstKnown.index
     }
+
+    // why: an entry opened from its series page has a history row but may have no feed row, so its copies do not list it
+    private suspend fun isInHistory(logical: LogicalEntry): Boolean = logical.items.any { db.history().get(it.source, it.itemId) != null } ||
+        logical.numbers.any { n ->
+            db.history().ofNumber(n.source, n.seriesId, n.number).any { inboxBaseKey(it.source, it.itemId, it.entry) in logical.baseKeys }
+        }
 
     private suspend fun hasCurrentEvent(logical: LogicalEntry): Boolean {
         for ((source, keys) in logical.items.groupBy { it.source }) {
