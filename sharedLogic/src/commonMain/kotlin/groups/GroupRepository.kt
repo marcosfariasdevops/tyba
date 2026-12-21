@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.includes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.linkRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
@@ -194,6 +195,7 @@ internal class RoomGroupRepository(
     private val refreshState: RefreshState,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     private val backgroundScope: CoroutineScope,
+    private val inbox: InboxRecorder,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : GroupRepository {
@@ -526,6 +528,7 @@ internal class RoomGroupRepository(
             if (db.subscriptions().get(row.source, row.creatorId) == null) {
                 db.subscriptions().upsert(row)
                 db.rememberUrlId(clock, row.memberKey, row.url)
+                inbox.followed(row.source, row.creatorId)
             }
             applyTicks(db.groupModel(), listOf(row.key), groupIds + ids)
             ids

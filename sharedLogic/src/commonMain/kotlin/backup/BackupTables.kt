@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
@@ -426,24 +427,30 @@ private fun inboxEvents() = backupTable(
     MergeRule.UNION,
     export = { db.inbox().list().map { it.toWire() } },
 ) { value, replace, _ ->
-    val restored = value.map { it.toEntity() }
+    val follows = db.followStates().list().associateBy({ it.source to it.creatorId }, { it.generation })
+    val restored = value.map { it.toEntity() }.filterNot { event ->
+        // why: pending events of an older follow generation must not reappear; acknowledged rows stay as history until retention
+        val generation = follows[event.subSource to event.subCreatorId]
+        event.ackAtMillis == null && generation != null && event.generation < generation
+    }
     if (replace) {
         db.inbox().deleteAll()
         db.inbox().upsertAll(restored)
     } else {
         val local = db.inbox().list().associateBy { it.source to it.itemId }
-        db.inbox().upsertAll(
-            restored.map { event ->
-                val have = local[event.source to event.itemId] ?: return@map event
-                val keepRestored = when {
-                    event.ackAtMillis == null -> false
-                    have.ackAtMillis == null -> true
-                    event.ackAtMillis < have.ackAtMillis -> true
-                    else -> false
-                }
-                if (keepRestored) event else have
-            },
-        )
+        val merged = restored.mapNotNull { event ->
+            val have = local[event.source to event.itemId] ?: return@mapNotNull event
+            val localUndone = have.ackAtMillis == null && have.ackOrigin == InboxAckOrigin.UNDONE
+            val keepRestored = when {
+                localUndone -> false
+                event.ackAtMillis == null -> false
+                have.ackAtMillis == null -> true
+                event.ackAtMillis < have.ackAtMillis -> true
+                else -> false
+            }
+            if (keepRestored) event else have
+        }
+        if (merged.isNotEmpty()) db.inbox().upsertAll(merged)
     }
 }
 

@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.recordsHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.consumeInbox
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -148,6 +149,7 @@ internal class SeriesFeed(
                     }
                     if (next != null) {
                         db.history().upsert(next)
+                        consumeInbox(db, next.source, next.itemId, item.entry ?: next.entry ?: ref, next.lastWatchedAtMillis)
                         written += next
                     }
                 }

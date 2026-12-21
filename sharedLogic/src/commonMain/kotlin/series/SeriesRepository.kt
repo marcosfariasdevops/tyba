@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagsText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Candidate
@@ -244,7 +245,7 @@ internal class RoomSeriesRepository(
         db.rememberSeriesIds(clock, source, series)
         val now = clock()
         val error = runCatchingExceptions {
-            sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series)) }
+            sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series), at = now, checked = setOf(sub.key)) }
             null
         }.getOrElse { e ->
             e.errorText()

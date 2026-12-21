@@ -63,11 +63,10 @@ internal class FeedReads(
 
     private fun rows(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, text, scope, d, hideWatched)) {
         val dao = db.feed()
-        val recent = filter.recentSinceMillis != null
         val since = filter.recentSinceMillis
         val now = filter.recentNowMillis
         when {
-            categories.isEmpty() && excludedCategories.isEmpty() -> if (recent) {
+            categories.isEmpty() && excludedCategories.isEmpty() -> if (since != null && now != null) {
                 dao.observeFilteredRecent(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
                     types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, since, now, limit,
@@ -79,7 +78,7 @@ internal class FeedReads(
                 )
             }
 
-            mode == CategoryMode.CHANNEL -> if (recent) {
+            mode == CategoryMode.CHANNEL -> if (since != null && now != null) {
                 dao.observeFilteredByChannelCategoryRecent(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
                     types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
@@ -91,7 +90,7 @@ internal class FeedReads(
                 )
             }
 
-            else -> if (recent) {
+            else -> if (since != null && now != null) {
                 dao.observeFilteredByItemCategoryRecent(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
                     types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,

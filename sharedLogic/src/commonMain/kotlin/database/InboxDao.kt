@@ -5,6 +5,33 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** One SQL-grouped pending Inbox group: [isSeries] 1 for a series work, 0 for a followed publisher. */
+public data class InboxGroupRow(
+    val isSeries: Int,
+    val groupSource: String,
+    val groupKeyId: String,
+    val title: String,
+    val pendingCount: Int,
+    val newestAtMillis: Long,
+    val oldestPendingAtMillis: Long,
+)
+
+// why: a pending row whose entry key has an acknowledged row in a current generation is settled, not pending
+private const val PENDING_ROW: String =
+    "e.ackAtMillis IS NULL AND NOT EXISTS (SELECT 1 FROM inbox_events a " +
+        "JOIN follow_states fa ON fa.source = a.subSource AND fa.creatorId = a.subCreatorId AND fa.generation = a.generation " +
+        "WHERE a.entryKey = e.entryKey AND a.ackAtMillis IS NOT NULL)"
+
+// why: one pending row per entry key, the lowest source and item id, so every list and count is deterministic
+private const val ONE_PER_ENTRY: String =
+    "NOT EXISTS (SELECT 1 FROM inbox_events o " +
+        "JOIN follow_states fo ON fo.source = o.subSource AND fo.creatorId = o.subCreatorId AND fo.generation = o.generation " +
+        "WHERE o.entryKey = e.entryKey AND o.ackAtMillis IS NULL " +
+        "AND (o.source < e.source OR (o.source = e.source AND o.itemId < e.itemId)))"
+
+private const val PENDING_ENTRY: String = PENDING_ROW + " AND " + ONE_PER_ENTRY
 
 /** Inbox events: the persistent pending publications and their acknowledgements (docs/library.md). */
 @Dao
@@ -23,17 +50,169 @@ public interface InboxDao {
 
     /** Pending events of [generation] under one follow; older generations are ignored. */
     @Query(
-        "SELECT * FROM inbox_events WHERE subSource = :subSource AND subCreatorId = :subCreatorId " +
-            "AND generation = :generation AND ackAtMillis IS NULL ORDER BY firstSeenAtMillis DESC, source, itemId",
+        "SELECT e.* FROM inbox_events e WHERE e.subSource = :subSource AND e.subCreatorId = :subCreatorId " +
+            "AND e.generation = :generation AND $PENDING_ENTRY ORDER BY e.firstSeenAtMillis DESC, e.source, e.itemId",
     )
     public suspend fun pending(subSource: String, subCreatorId: String, generation: Int): List<InboxEvent>
 
-    /** Acknowledges every pending copy of the logical entries [entryKeys]. */
-    @Query("UPDATE inbox_events SET ackAtMillis = :atMillis, ackOrigin = :origin WHERE entryKey IN (:entryKeys) AND ackAtMillis IS NULL")
+    /**
+     * Acknowledges every copy of the logical entries [entryKeys], replacing an earlier acknowledgement of another origin. A row that
+     * already has [origin] stays as it is, so the progress writes of one playback do not log it for sync each time.
+     */
+    @Query("UPDATE inbox_events SET ackAtMillis = :atMillis, ackOrigin = :origin WHERE entryKey IN (:entryKeys) AND (ackAtMillis IS NULL OR ackOrigin IS NOT :origin)")
     public suspend fun markAck(entryKeys: List<String>, atMillis: Long, origin: InboxAckOrigin)
 
-    @Query("SELECT COUNT(*) FROM inbox_events WHERE ackAtMillis IS NULL")
+    @Query(
+        "SELECT COUNT(DISTINCT e.entryKey) FROM inbox_events e " +
+            "JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE $PENDING_ENTRY",
+    )
     public suspend fun count(): Int
+
+    /** The current-generation events of [source]'s [itemIds], pending or acknowledged. */
+    @Query(
+        "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE e.source = :source AND e.itemId IN (:itemIds)",
+    )
+    public suspend fun currentEventsByItemIds(source: String, itemIds: List<String>): List<InboxEvent>
+
+    /** The current-generation events with any of [entryKeys], pending or acknowledged. */
+    @Query(
+        "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE e.entryKey IN (:entryKeys)",
+    )
+    public suspend fun currentEventsByEntryKeys(entryKeys: List<String>): List<InboxEvent>
+
+    /** The entry keys of the event rows with these exact keys. */
+    @Query("SELECT DISTINCT entryKey FROM inbox_events WHERE source = :source AND itemId IN (:itemIds)")
+    public suspend fun entryKeysOf(source: String, itemIds: List<String>): List<String>
+
+    /** Deletes the pending events of one follow. */
+    @Query("DELETE FROM inbox_events WHERE subSource = :subSource AND subCreatorId = :subCreatorId AND ackAtMillis IS NULL")
+    public suspend fun deletePending(subSource: String, subCreatorId: String)
+
+    /** The pending groups with counts and event-time ranges, computed in SQL; only current follow generations count. */
+    @Query(
+        "SELECT " +
+            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN 1 ELSE 0 END AS isSeries, " +
+            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN e.source ELSE e.subSource END AS groupSource, " +
+            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN json_extract(e.episode, '$.seriesId') ELSE e.subCreatorId END AS groupKeyId, " +
+            "COALESCE(MAX(CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN json_extract(e.episode, '$.seriesTitle') ELSE e.creatorName END), '') AS title, " +
+            "COUNT(DISTINCT e.entryKey) AS pendingCount, " +
+            "MAX(CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) AS newestAtMillis, " +
+            "MIN(CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) AS oldestPendingAtMillis " +
+            "FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE $PENDING_ENTRY GROUP BY isSeries, groupSource, groupKeyId",
+    )
+    public fun observePendingGroups(): Flow<List<InboxGroupRow>>
+
+    /** Pending events of one series work, in reading order. */
+    @Query(
+        "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE $PENDING_ENTRY AND e.source = :source AND json_extract(e.episode, '$.seriesId') = :seriesId " +
+            "ORDER BY COALESCE(json_extract(e.episode, '$.section'), 0) ASC, COALESCE(json_extract(e.episode, '$.number'), 0) ASC, " +
+            "e.firstSeenAtMillis ASC, e.source ASC, e.itemId ASC",
+    )
+    public fun observeSeriesEntries(source: String, seriesId: String): Flow<List<InboxEvent>>
+
+    /** Pending events of one followed publisher without an entry, newest event first. */
+    @Query(
+        "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE $PENDING_ENTRY AND e.subSource = :subSource AND e.subCreatorId = :subCreatorId " +
+            "AND json_extract(e.episode, '$.seriesId') IS NULL " +
+            "ORDER BY (CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) DESC, " +
+            "e.firstSeenAtMillis DESC, e.source ASC, e.itemId ASC",
+    )
+    public fun observePublisherEntries(subSource: String, subCreatorId: String): Flow<List<InboxEvent>>
+
+    /** The number of pending groups, computed in SQL. */
+    @Query(
+        "SELECT COUNT(*) FROM (SELECT 1 FROM inbox_events e " +
+            "JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE $PENDING_ENTRY GROUP BY " +
+            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN 1 ELSE 0 END, " +
+            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN e.source ELSE e.subSource END, " +
+            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN json_extract(e.episode, '$.seriesId') ELSE e.subCreatorId END)",
+    )
+    public fun observePendingGroupCount(): Flow<Int>
+
+    /** The pending events of [entryKeys] in their follows' current generations. */
+    @Query(
+        "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE $PENDING_ROW AND e.entryKey IN (:entryKeys)",
+    )
+    public suspend fun pendingByEntryKeys(entryKeys: List<String>): List<InboxEvent>
+
+    /** The pending events of one series work, optionally only those older than [olderThanMillis]. */
+    @Query(
+        "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE $PENDING_ROW AND e.source = :source AND json_extract(e.episode, '$.seriesId') = :seriesId " +
+            "AND (:olderThanMillis IS NULL OR (CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 " +
+            "THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) < :olderThanMillis)",
+    )
+    public suspend fun pendingOfSeries(source: String, seriesId: String, olderThanMillis: Long?): List<InboxEvent>
+
+    /** The pending events of one publisher, optionally only those older than [olderThanMillis]. */
+    @Query(
+        "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE $PENDING_ROW AND e.subSource = :subSource AND e.subCreatorId = :subCreatorId " +
+            "AND json_extract(e.episode, '$.seriesId') IS NULL " +
+            "AND (:olderThanMillis IS NULL OR (CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 " +
+            "THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) < :olderThanMillis)",
+    )
+    public suspend fun pendingOfPublisher(subSource: String, subCreatorId: String, olderThanMillis: Long?): List<InboxEvent>
+
+    /** Gives the pending rows with a history row of the same item its time and [origin], except the ones marked [undone]. */
+    @Query(
+        "UPDATE inbox_events SET ackOrigin = :origin, " +
+            "ackAtMillis = (SELECT h.lastWatchedAtMillis FROM history h WHERE h.source = inbox_events.source AND h.itemId = inbox_events.itemId) " +
+            "WHERE ackAtMillis IS NULL AND ackOrigin IS NOT :undone " +
+            "AND EXISTS (SELECT 1 FROM history h WHERE h.source = inbox_events.source AND h.itemId = inbox_events.itemId)",
+    )
+    public suspend fun settleWatched(origin: InboxAckOrigin, undone: InboxAckOrigin)
+
+    /** The pending rows whose entry key has an acknowledged row in a current generation. */
+    @Query(
+        "SELECT e.* FROM inbox_events e WHERE e.ackAtMillis IS NULL AND EXISTS (SELECT 1 FROM inbox_events a " +
+            "JOIN follow_states fa ON fa.source = a.subSource AND fa.creatorId = a.subCreatorId AND fa.generation = a.generation " +
+            "WHERE a.entryKey = e.entryKey AND a.ackAtMillis IS NOT NULL)",
+    )
+    public suspend fun pendingWithAcknowledgedTwin(): List<InboxEvent>
+
+    /** The earliest acknowledged row of [entryKey] in its follow's current generation. */
+    @Query(
+        "SELECT a.* FROM inbox_events a JOIN follow_states fa ON fa.source = a.subSource AND fa.creatorId = a.subCreatorId AND fa.generation = a.generation " +
+            "WHERE a.entryKey = :entryKey AND a.ackAtMillis IS NOT NULL ORDER BY a.ackAtMillis ASC, a.source ASC, a.itemId ASC LIMIT 1",
+    )
+    public suspend fun acknowledgedTwinOf(entryKey: String): InboxEvent?
+
+    /** Gives a still-pending row its acknowledged twin's acknowledgement, before the prune could remove the twin. */
+    @Query("UPDATE inbox_events SET ackAtMillis = :atMillis, ackOrigin = :origin WHERE source = :source AND itemId = :itemId AND ackAtMillis IS NULL")
+    public suspend fun settleAckById(source: String, itemId: String, atMillis: Long, origin: InboxAckOrigin?)
+
+    /** Acknowledges exact rows by key, replacing an earlier acknowledgement of another origin. */
+    @Query(
+        "UPDATE inbox_events SET ackAtMillis = :atMillis, ackOrigin = :origin " +
+            "WHERE source = :source AND itemId IN (:itemIds) AND (ackAtMillis IS NULL OR ackOrigin IS NOT :origin)",
+    )
+    public suspend fun markAckByIds(source: String, itemIds: List<String>, atMillis: Long, origin: InboxAckOrigin)
+
+    /** Clears the acknowledgement of exact rows by key while they still hold [atMillis] and [origin], and marks them [undone]. */
+    @Query(
+        "UPDATE inbox_events SET ackAtMillis = NULL, ackOrigin = :undone " +
+            "WHERE source = :source AND itemId IN (:itemIds) AND ackAtMillis = :atMillis AND ackOrigin = :origin",
+    )
+    public suspend fun clearAckByIds(
+        source: String,
+        itemIds: List<String>,
+        atMillis: Long,
+        origin: InboxAckOrigin,
+        undone: InboxAckOrigin,
+    )
+
+    /** Deletes acknowledged events older than [cutoff]; pending events are never deleted. */
+    @Query("DELETE FROM inbox_events WHERE ackAtMillis IS NOT NULL AND ackAtMillis < :cutoff")
+    public suspend fun deleteAckedBefore(cutoff: Long): Int
 
     @Query("DELETE FROM inbox_events")
     public suspend fun deleteAll()

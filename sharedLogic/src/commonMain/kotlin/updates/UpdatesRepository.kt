@@ -1,15 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.updates
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdatesDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ParsedFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.parseFeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.INBOX_ACK_KEEP_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import kotlinx.coroutines.flow.Flow
@@ -40,21 +44,20 @@ private const val MAX_FEED_BYTES = 8L * 1024 * 1024
 
 /** [UpdatesRepository] over the Room updates table, with the feed table for an RSS item's first publish time. */
 internal class RoomUpdatesRepository(
-    private val updates: UpdatesDao,
-    private val feed: FeedDao,
+    private val db: TybaDatabase,
     private val gatekeeper: ContentGatekeeper,
     private val http: HttpClient,
     /** [Clock]. */
     private val clock: () -> Long,
 ) : UpdatesRepository {
 
-    override fun rounds(): Flow<List<UpdateRound>> = gatekeeper.gated(updates.observe()).map(::groupRounds)
+    override fun rounds(): Flow<List<UpdateRound>> = gatekeeper.gated(db.updates().observe()).map(::groupRounds)
 
-    override fun unread(): Flow<Int> = gatekeeper.gated(updates.observe()).map { rows -> rows.count { it.readAtMillis == null } }
+    override fun unread(): Flow<Int> = gatekeeper.gated(db.updates().observe()).map { rows -> rows.count { it.readAtMillis == null } }
 
-    override suspend fun markRead(source: String, itemId: String): Unit = updates.markRead(source, itemId, clock())
+    override suspend fun markRead(source: String, itemId: String): Unit = db.updates().markRead(source, itemId, clock())
 
-    override suspend fun markAllRead(): Unit = updates.markAllRead(clock())
+    override suspend fun markAllRead(): Unit = db.updates().markAllRead(clock())
 
     override suspend fun fetchFeed(feedUrl: String): ParsedFeed {
         val xml = requireNotNull(http.getCapped(feedUrl, MAX_FEED_BYTES)) { "feed is larger than 8 MB: $feedUrl" }.decodeToString()
@@ -64,16 +67,32 @@ internal class RoomUpdatesRepository(
         return parsed.copy(
             items = parsed.items.map { item ->
                 if (item.publishedAtMillis != now) return@map item
-                val first = feed.get(RSS_SOURCE, item.itemId)?.publishedAtMillis ?: return@map item
+                val first = db.feed().get(RSS_SOURCE, item.itemId)?.publishedAtMillis ?: return@map item
                 item.copy(publishedAtMillis = first)
             },
         )
     }
 
     override suspend fun record(items: List<FeedItem>, roundAt: Long) {
-        updates.deleteBefore(clock() - UPDATES_KEEP_MILLIS)
+        val now = clock()
+        // why: only the prune is local and leaves no sync tombstones; the settled acknowledgements sync like any other
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                withoutSyncDeletes {
+                    db.updates().deleteBefore(now - UPDATES_KEEP_MILLIS)
+                    // why: a peer's event can arrive after this device already watched the item, or the other way round
+                    db.inbox().settleWatched(InboxAckOrigin.CONSUMED, InboxAckOrigin.UNDONE)
+                    for (pending in db.inbox().pendingWithAcknowledgedTwin()) {
+                        val twin = db.inbox().acknowledgedTwinOf(pending.entryKey) ?: continue
+                        val ackAt = twin.ackAtMillis ?: continue
+                        db.inbox().settleAckById(pending.source, pending.itemId, ackAt, twin.ackOrigin)
+                    }
+                    db.inbox().deleteAckedBefore(now - INBOX_ACK_KEEP_MILLIS)
+                }
+            }
+        }
         if (items.isEmpty()) return
-        updates.insertIgnore(
+        db.updates().insertIgnore(
             items.map {
                 UpdateEntry(it.source, it.itemId, it.creatorId, it.creatorName, it.type, it.title, it.url, it.thumbnail, it.durationSeconds, it.publishedAtMillis, roundAt, entry = it.entry, thumbnails = it.thumbnails, contentRating = it.contentRating, kind = it.kind)
             },

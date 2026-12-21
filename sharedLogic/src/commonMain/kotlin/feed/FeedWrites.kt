@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -10,6 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxStoreSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -22,43 +25,46 @@ internal class FeedWrites(
     private val db: TybaDatabase,
     private val prefs: PrefStore,
     private val copies: Copies,
+    private val inbox: InboxRecorder,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) {
     /**
-     * The one write path for fetched feed items. In a single transaction it has four effects, in order:
-     * 1. upserts [items] into the feed;
+     * The one write path for fetched feed items. In a single transaction it has five effects, in order:
+     * 1. upserts [items] into the feed, stamping new rows with [at] (or a synced baseline's time);
      * 2. appends the matching ones to every smart playlist ([collectSmart], docs/library.md);
      * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]);
-     * 4. rebuilds the match groups of the media links in [items] ([Copies.rematchFor], docs/library.md).
-     * [alongside] runs last in the same transaction. Nothing is written when [items] is empty and there is no [alongside].
+     * 4. rebuilds the match groups of the media links in [items] ([Copies.rematchFor], docs/library.md);
+     * 5. records the Inbox events and completes the baseline of each follow in [checked] ([InboxRecorder]).
+     * [alongside] runs last in the same transaction.
+     * Nothing is written when [items] is empty, [checked] is empty and there is no [alongside].
      */
-    suspend fun store(items: List<FeedItem>, alongside: (suspend () -> Unit)? = null) {
-        if (items.isEmpty() && alongside == null) return
+    suspend fun store(
+        items: List<FeedItem>,
+        at: Long = clock(),
+        checked: Set<SubKey> = emptySet(),
+        alongside: (suspend () -> Unit)? = null,
+    ) {
+        if (items.isEmpty() && checked.isEmpty() && alongside == null) return
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                upsert(items)
+                val snapshot = inbox.snapshot(items, checked)
+                upsert(items, at, snapshot)
                 collectSmart(items)
                 storeUploadGapsOf(items)
                 copies.rematchFor(items)
+                inbox.record(items, at, checked, snapshot)
                 alongside?.invoke()
             }
         }
     }
 
-    private suspend fun upsert(items: List<FeedItem>) {
+    private suspend fun upsert(items: List<FeedItem>, at: Long, snapshot: InboxStoreSnapshot) {
         if (items.isEmpty()) return
-        val seen = HashMap<Pair<String, String>, Long>()
-        for ((source, rows) in items.groupBy { it.source }) {
-            for (ids in rows.map { it.itemId }.distinct().chunked(KNOWN_CHUNK)) {
-                for (row in db.feed().firstSeenIn(source, ids)) seen[row.source to row.itemId] = row.firstSeenAtMillis
-            }
-        }
-        val now = clock()
         db.feed().upsertAll(
             items.map { item ->
-                when (val stored = seen[item.source to item.itemId]) {
-                    null -> if (item.firstSeenAtMillis != 0L) item else item.copy(firstSeenAtMillis = now)
+                when (val stored = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)]) {
+                    null -> item.copy(firstSeenAtMillis = inbox.firstSeenAt(item, at, snapshot))
                     else -> item.copy(firstSeenAtMillis = stored)
                 }
             },

@@ -8,6 +8,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncLogEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
@@ -82,7 +83,8 @@ private val rowParser = Json { ignoreUnknownKeys = true }
 /**
  * The change log of device sync (ADR 0007) over the app's database: triggers record every change of a synced table,
  * [after] reads what a peer has not seen, and [apply] merges a peer's changes, last writer wins per row except
- * `follow_states`: higher generation, then a completed baseline, then the later baseline.
+ * `follow_states` (higher generation, then a completed baseline, then the later baseline) and `inbox_events` (an acknowledgement
+ * over a pending row, then the earlier acknowledgement; an undo follows the later write).
  */
 public class SyncStore(private val db: TybaDatabase, private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() }) {
     private val dao get() = db.sync()
@@ -298,9 +300,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     /**
-     * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one. The one
-     * exception is `follow_states` with a trusted local log entry or none: a peer row wins on higher generation, then a completed
-     * baseline, then a later baseline. A distrusted local entry (timestamp 0) loses as for other tables.
+     * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one. There
+     * are two exceptions, while the local log entry is not distrusted (timestamp 0, which loses as for other tables). In
+     * `follow_states` a peer row wins on higher generation, then a completed baseline, then a later baseline. In `inbox_events` an
+     * acknowledgement wins over a pending row and the earlier acknowledgement over the later; an undo follows the later write.
      * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), and rows left without their
      * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
      * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
@@ -336,6 +339,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     continue
                 }
                 val local = dao.entry(ch.table, pk)
+                if (!ch.deleted && ch.table == "inbox_events" && olderInboxGeneration(this, ch.row)) {
+                    skipped++
+                    continue
+                }
+                val inbox = if (ch.table == "inbox_events" && local != null && local.ts > 0) inboxChangeDecision(ch, local) else null
                 val follow = if (ch.table == FOLLOW_STATES && !ch.deleted && (local == null || local.ts > 0)) {
                     currentRow(this, ch.table, cols, pk)?.let { current ->
                         runCatchingContained { followStateComparison(ch.row ?: "{}", current) }.getOrNull()
@@ -343,11 +351,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 } else {
                     null
                 }
-                if (follow != null && follow < 0) {
+                if (inbox == false || (follow != null && follow < 0)) {
                     skipped++
                     continue
                 }
-                if (local != null && !newer(ch, local) && (follow == null || follow <= 0)) {
+                if (local != null && !newer(ch, local) && inbox != true && (follow == null || follow <= 0)) {
                     skipped++
                     // why: the peer deleted a row this device edited later; the cascade's child tombstones that follow would empty it, so its children are logged anew to win over them
                     if (ch.deleted && !local.deleted) relogChildren(this, ch.table, pk)
@@ -417,6 +425,39 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
             if (last) mergeSameNamed(this)
             Applied(applied, skipped, rejected, orphansRemoved, clockAhead, held)
+        }
+    }
+
+    private suspend fun olderInboxGeneration(c: PooledConnection, row: String?): Boolean {
+        val obj = row?.let(::parseRow) ?: return false
+        val source = obj.stringValue("subSource") ?: return false
+        val creatorId = obj.stringValue("subCreatorId") ?: return false
+        val generation = obj.intValue("generation") ?: return false
+        val local = c.usePrepared("SELECT generation FROM follow_states WHERE source = ?1 AND creatorId = ?2") { st ->
+            st.bindText(1, source)
+            st.bindText(2, creatorId)
+            if (st.step()) st.getLong(0).toInt() else null
+        } ?: return false
+        return generation < local
+    }
+
+    private fun inboxChangeDecision(ch: Change, local: SyncLogEntry): Boolean? {
+        if (local.deleted || ch.deleted) return null
+        val incoming = ch.row?.let(::parseRow) ?: return null
+        val have = local.row?.let(::parseRow) ?: return null
+        val incomingAck = incoming.longValue("ackAtMillis")
+        val localAck = have.longValue("ackAtMillis")
+        val incomingOrigin = incoming.stringValue("ackOrigin")
+        val localOrigin = have.stringValue("ackOrigin")
+        val undone = InboxAckOrigin.UNDONE.name
+        val incomingUndone = incomingAck == null && incomingOrigin == undone
+        val localUndone = localAck == null && localOrigin == undone
+        return when {
+            incomingAck != null && (localAck == null || incomingAck < localAck) -> if (localUndone) null else true
+            incomingAck == null && localAck != null -> if (incomingUndone) null else false
+            incomingAck == null && localAck == null && localUndone && !incomingUndone -> false
+            incomingAck != null && localAck != null && incomingAck > localAck -> false
+            else -> null
         }
     }
 
@@ -582,6 +623,14 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 }
 
 private fun jsonList(values: Set<String>): String = kotlinx.serialization.json.JsonArray(values.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString()
+
+private fun parseRow(row: String): JsonObject? = runCatching { rowParser.parseToJsonElement(row).jsonObject }.getOrNull()
+
+private fun JsonObject.stringValue(name: String): String? = this[name]?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+
+private fun JsonObject.longValue(name: String): Long? = stringValue(name)?.toLongOrNull()
+
+private fun JsonObject.intValue(name: String): Int? = stringValue(name)?.toIntOrNull()
 
 /** A foreign key: [from] columns of the child that must match [to] columns of [parent]. */
 private class ParentKey(val parent: String, val from: List<String>, val to: List<String>)
