@@ -96,7 +96,8 @@ Out of scope: casting.
 - Windows and macOS: the packages from releases, updated by hand.
 - Android: the APK from releases (Obtainium works too); there is no in-app update check and no F-Droid listing ([docs/platforms.md](platforms.md)).
 - Extensions: a daily index check.
-- New uploads (off by default): a background check of the subscriptions every 30 min to 12 h notifies about new items, per channel muteable. A channel that posts on the same weekday at the same time is checked right after that slot. On the desktop, closing the window can minimize the app (to the system tray where there is one) instead of quitting.
+- Background refresh (on by default): checks subscriptions every 30 min to 12 h on its own switch and interval, independent of new-upload notifications.
+- New uploads (off by default): notifies about new items, per channel muteable; notifications only decide whether an OS notification posts. A channel that posts on the same weekday at the same time is checked right after that slot. On the desktop, closing the window can minimize the app (to the system tray where there is one) instead of quitting.
 
 ## Testing
 - Unit tests in `:sharedLogic`: feed merge, archive eviction, imports, manifest and signature checks.

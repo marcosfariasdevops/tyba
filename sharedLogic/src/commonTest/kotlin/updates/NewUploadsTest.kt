@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.rfc1123
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -98,6 +99,23 @@ class NewUploadsTest {
         f.lib.db.history().upsert(HistoryEntry(source = RSS_SOURCE, itemId = "w", type = ContentType.VIDEO, title = "w", url = "https://x/w", creatorId = FEED, lastWatchedAtMillis = NOW - HOUR))
         f.entries += "d" to NOW - HOUR
         assertEquals(listOf(listOf("d")), f.round())
+    }
+
+    @Test fun backgroundRefreshIsATrueDefaultSyncedSetting() {
+        assertEquals("refresh.background", BackgroundRefreshPref.key)
+        assertEquals(PrefScope.SYNCED, BackgroundRefreshPref.scope)
+        assertEquals(true, BackgroundRefreshPref.default)
+    }
+
+    @Test fun backgroundRefreshDoesNotPostWhileNewUploadsIsOff() = runBlocking {
+        val f = UploadsFx()
+        f.setUp(on = false)
+        f.lib.prefs.set(BackgroundRefreshPref, true)
+        f.entries += "a" to NOW - HOUR
+        assertEquals(emptyList(), f.round())
+        f.lib.prefs.set(NewUploadsPref, true)
+        f.entries += "b" to NOW - HOUR
+        assertEquals(listOf(listOf("b")), f.round())
     }
 
     @Test fun anOldBackupsMuteBecomesNever() = runBlocking {

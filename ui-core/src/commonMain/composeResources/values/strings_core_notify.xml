@@ -2,6 +2,8 @@
     <string name="notify_section">Notifications</string>
     <string name="notify_uploads">New uploads</string>
         <string name="notify_uploads_hint">Check your subscriptions in the background and notify you about new videos, lives and episodes. Set a channel's bell from its menu in Subscriptions or on its page.</string>
+    <string name="notify_background_refresh">Background refresh</string>
+    <string name="notify_background_refresh_hint">Check followed sources for new releases</string>
     <string name="notify_every">Check every</string>
     <string name="notify_channel">Notify about uploads</string>
     <string name="notify_for">Notify for</string>
