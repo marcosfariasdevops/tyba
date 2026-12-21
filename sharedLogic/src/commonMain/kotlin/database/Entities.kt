@@ -211,8 +211,8 @@ public data class FollowState(
 /** How an [InboxEvent] was discovered: with a publish date, without one after the baseline, or copied from the legacy updates table. */
 public enum class InboxDiscovery { DATED, UNDATED, LEGACY }
 
-/** How an [InboxEvent] was acknowledged: by opening it, marking it seen, consuming it, a peer's ack, or the legacy read state. */
-public enum class InboxAckOrigin { OPEN, MARK_SEEN, CONSUMED, PEER, LEGACY }
+/** How an [InboxEvent] was acknowledged: by opening it, marking it seen, consuming it, a peer's ack, the legacy read state, or an undo. */
+public enum class InboxAckOrigin { OPEN, MARK_SEEN, CONSUMED, PEER, LEGACY, UNDONE }
 
 /**
  * One pending publication in the new Inbox (docs/library.md): a snapshot of its display fields plus the logical-entry key,

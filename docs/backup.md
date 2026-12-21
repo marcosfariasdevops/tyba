@@ -33,7 +33,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
   - subscriptions, external ids, pending progress, watch sessions, bookmarks, book highlights (matched by highlight ID), Updates (read on either side stays read) and downloads take the union, with the local row kept on a match;
   - groups, playlists, folders, media links and repos match by name, category or built-in and get the union of their children;
   - the queue gets the backup's missing items at its end and the local current item stays current;
-  - inbox events keep a non-null acknowledgement and the earlier `ackAtMillis` (with its origin);
+  - inbox events take the union; a local `UNDONE` row stays, otherwise a non-null acknowledgement beats a pending row and the earlier `ackAtMillis` (with its origin) wins; pending events of a generation older than the restored follow's are dropped, while acknowledged events stay as history until retention;
   - settings, personalization, network and secrets: the backup's values win for the keys it holds.
 - A restored follow state keeps the higher generation, but its baseline becomes pending (`baselineComplete = false`, `baselineAtMillis = null`) so the next refresh re-baselines instead of treating the restored catalogue as new discoveries; the local baseline stays only when the local row already has a completed baseline at the same generation and this device still holds at least one feed row for that follow.
 - Restoring the same file twice with merge changes nothing the second time.

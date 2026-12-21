@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 internal const val NEWEST_FIRST = " ORDER BY f.publishedAtMillis DESC, f.fetchedAtMillis DESC, f.source, f.itemId LIMIT :limit"
 
 // why: a misdated publication after the tolerance is ordered and cut off by when it was first seen; undated rows always use that time
-internal const val RECENT_TIME = "CASE WHEN f.publishedAtMillis IS NOT NULL AND (:recentNowMillis IS NULL OR f.publishedAtMillis <= :recentNowMillis + $FUTURE_TOLERANCE) " +
+internal const val RECENT_TIME = "CASE WHEN f.publishedAtMillis IS NOT NULL AND f.publishedAtMillis <= :recentNowMillis + $FUTURE_TOLERANCE " +
     "THEN f.publishedAtMillis ELSE f.firstSeenAtMillis END"
 
 internal const val RECENT_FIRST = " ORDER BY $RECENT_TIME DESC, f.source, f.itemId LIMIT :limit"
@@ -135,8 +135,8 @@ public interface FeedDao {
         excludedFrequencies: List<String>,
         anyText: Boolean,
         text: String,
-        recentSinceMillis: Long?,
-        recentNowMillis: Long?,
+        recentSinceMillis: Long,
+        recentNowMillis: Long,
         limit: Int,
     ): Flow<List<FeedItem>>
 
@@ -217,8 +217,8 @@ public interface FeedDao {
         categories: List<String>,
         anyExcludedCategory: Boolean,
         excludedCategories: List<String>,
-        recentSinceMillis: Long?,
-        recentNowMillis: Long?,
+        recentSinceMillis: Long,
+        recentNowMillis: Long,
         limit: Int,
     ): Flow<List<FeedItem>>
 
@@ -299,8 +299,8 @@ public interface FeedDao {
         categories: List<String>,
         anyExcludedCategory: Boolean,
         excludedCategories: List<String>,
-        recentSinceMillis: Long?,
-        recentNowMillis: Long?,
+        recentSinceMillis: Long,
+        recentNowMillis: Long,
         limit: Int,
     ): Flow<List<FeedItem>>
 

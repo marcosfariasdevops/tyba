@@ -8,6 +8,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncLogEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
@@ -444,9 +445,15 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         val have = local.row?.let(::parseRow) ?: return null
         val incomingAck = incoming.longValue("ackAtMillis")
         val localAck = have.longValue("ackAtMillis")
+        val incomingOrigin = incoming.stringValue("ackOrigin")
+        val localOrigin = have.stringValue("ackOrigin")
+        val undone = InboxAckOrigin.UNDONE.name
+        val incomingUndone = incomingAck == null && incomingOrigin == undone
+        val localUndone = localAck == null && localOrigin == undone
         return when {
-            incomingAck != null && (localAck == null || incomingAck < localAck) -> true
-            incomingAck == null && localAck != null -> false
+            incomingAck != null && (localAck == null || incomingAck < localAck) -> if (localUndone) null else true
+            incomingAck == null && localAck != null -> if (incomingUndone) null else false
+            incomingAck == null && localAck == null && localUndone && !incomingUndone -> false
             incomingAck != null && localAck != null && incomingAck > localAck -> false
             else -> null
         }

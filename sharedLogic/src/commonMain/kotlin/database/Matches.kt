@@ -50,6 +50,13 @@ public interface MatchDao {
     @Query("SELECT * FROM feed_matches")
     public suspend fun list(): List<FeedMatch>
 
+    /** Every match row of the group or groups [source]'s [itemId] belongs to, its own rows included. */
+    @Query(
+        "SELECT DISTINCT o.* FROM feed_matches m JOIN feed_matches o ON o.groupKey = m.groupKey " +
+            "WHERE m.source = :source AND m.itemId = :itemId",
+    )
+    public suspend fun groupOf(source: String, itemId: String): List<FeedMatch>
+
     @Query(
         "SELECT DISTINCT f.* FROM feed_matches m JOIN feed_matches o ON o.groupKey = m.groupKey JOIN feed_items f ON f.source = o.source AND f.itemId = o.itemId " +
             "WHERE m.source = :source AND m.itemId = :itemId AND NOT (o.source = :source AND o.itemId = :itemId)",
