@@ -2,6 +2,8 @@
     <string name="notify_section">通知</string>
     <string name="notify_uploads">新上传</string>
         <string name="notify_uploads_hint">在后台检查你的订阅，并在有新视频、直播和单集时通知你。可在“订阅”中的频道菜单或频道页面设置其铃铛。</string>
+    <string name="notify_background_refresh">后台刷新</string>
+    <string name="notify_background_refresh_hint">检查关注来源的新内容</string>
     <string name="notify_every">检查间隔</string>
     <string name="notify_channel">上传时通知</string>
     <string name="notify_for">通知范围</string>

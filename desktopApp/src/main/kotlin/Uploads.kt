@@ -9,8 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NEW_UPLOADS_SHOWN
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UploadWork
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsText
@@ -28,7 +28,7 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/** While new-upload notifications are on, a refresh round every [BackgroundCheckPref], open window or not; [quiet] says the user is looking at the app. */
+/** While background refresh is on, a refresh round every [BackgroundCheckPref], whether or not new-upload notifications are on and open window or not; [quiet] says the user is looking at the app. */
 fun watchUploads(
     prefs: PrefStore,
     feed: FeedRepository,
@@ -42,7 +42,7 @@ fun watchUploads(
     val targets = NotificationTargets(open)
     device.onNewUploads = { works -> if (!quiet()) notify(works, tray, targets, ioDispatcher) }
     scope.launch {
-        combine(prefs.pref(NewUploadsPref), prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.collectLatest { (on, every) ->
+        combine(prefs.pref(BackgroundRefreshPref), prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.collectLatest { (on, every) ->
             while (on) {
                 delay(TimeUnit.MINUTES.toMillis(every.minutes))
                 feed.refreshLater(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
