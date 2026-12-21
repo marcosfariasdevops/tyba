@@ -22,7 +22,6 @@ class FeedQueryPlanTest {
     private val noFilter = mapOf(
         "noGroup" to "1", "allChannels" to "1", "anyGroupSource" to "1", "anyGroupType" to "1", "anyType" to "1", "anySource" to "1",
         "showShorts" to "1", "showLives" to "1", "showMembersOnly" to "1", "anyFrequency" to "1", "showWatched" to "1", "anyText" to "1",
-        "recentSinceMillis" to "NULL", "recentNowMillis" to "NULL",
     )
     private val members = noFilter + mapOf("noGroup" to "0", "allChannels" to "0")
 

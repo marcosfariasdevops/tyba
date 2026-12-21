@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -8,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class InboxRepositoryTest {
@@ -32,7 +36,7 @@ class InboxRepositoryTest {
         assertEquals(INBOX_START + INBOX_HOUR, before.oldestPendingAtMillis)
         assertEquals(listOf("ch1", "ch2", "ch3"), inbox.entries(key).first().map { it.itemId })
 
-        inbox.acknowledge(setOf("manga:series-1:1.0"), InboxAckOrigin.OPEN)
+        inbox.acknowledge(setOf("manga:series-1:s1/1:1.0"), InboxAckOrigin.OPEN)
 
         val after = inbox.pendingGroups().first().single()
         assertEquals(key, after.key)
@@ -223,14 +227,14 @@ class InboxRepositoryTest {
         inbox.undo(seriesToken)
         assertEquals(listOf(series), inbox.pendingGroups().first().map { it.key })
         assertEquals(2, inbox.pendingGroups().first().single().pendingCount)
-        assertTrue(lib.db.inbox().list().filter { it.source == "manga" }.all { it.ackAtMillis == null && it.ackOrigin == null })
+        assertTrue(lib.db.inbox().list().filter { it.source == "manga" }.all { it.ackAtMillis == null && it.ackOrigin?.name == "UNDONE" })
         val publisherRow = lib.db.inbox().list().single { it.itemId == "v1" }
         assertEquals(InboxAckOrigin.OPEN, publisherRow.ackOrigin)
         assertNotNull(publisherRow.ackAtMillis)
 
         inbox.undo(publisherToken)
         assertEquals(3, lib.db.inbox().list().size)
-        assertTrue(lib.db.inbox().list().all { it.ackAtMillis == null && it.ackOrigin == null })
+        assertTrue(lib.db.inbox().list().all { it.ackAtMillis == null && it.ackOrigin?.name == "UNDONE" })
         assertEquals(2, inbox.pendingGroupCount().first())
     }
 
@@ -275,7 +279,12 @@ class InboxRepositoryTest {
         assertEquals(INBOX_START, restored.oldestPendingAtMillis)
         assertEquals(INBOX_START + 499 * INBOX_HOUR, restored.newestAtMillis)
         assertEquals(500, inbox.entries(key).first().size)
-        assertTrue(lib.db.inbox().list().all { it.ackAtMillis == null && it.ackOrigin == null })
+        val rowsAfterUndo = lib.db.inbox().list()
+        assertTrue(rowsAfterUndo.all { it.ackAtMillis == null })
+        assertEquals(
+            (0 until 250).map { "v$it" }.toSet(),
+            rowsAfterUndo.filter { it.ackOrigin?.name == "UNDONE" }.map { it.itemId }.toSet(),
+        )
         assertEquals(1, inbox.pendingGroupCount().first())
     }
 
@@ -309,6 +318,172 @@ class InboxRepositoryTest {
 
         assertEquals(setOf(k1, k2, k3), inbox.pendingGroups().first().map { it.key }.toSet())
         assertEquals(3, inbox.pendingGroupCount().first())
-        assertTrue(lib.db.inbox().list().all { it.ackAtMillis == null && it.ackOrigin == null })
+        val rows = lib.db.inbox().list()
+        assertTrue(rows.all { it.ackAtMillis == null })
+        assertEquals(setOf("c1a", "c1b", "c2a"), rows.filter { it.ackOrigin == InboxAckOrigin.UNDONE }.map { it.itemId }.toSet())
+    }
+
+    @Test fun twoPendingRowsSharingAnEntryKeyCountAndListOnce() = runTest {
+        val lib = testGraph(now = INBOX_START)
+        lib.follow("rss", "c1")
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent("one", subCreatorId = "c1", entryKey = "rss:same", publishedAtMillis = INBOX_START + INBOX_HOUR),
+                inboxEvent("two", subCreatorId = "c1", entryKey = "rss:same", publishedAtMillis = INBOX_START + 2 * INBOX_HOUR),
+            ),
+        )
+        val inbox = lib.get<InboxRepository>()
+        val key = InboxGroupKey.Publisher("rss", "c1")
+
+        val group = inbox.pendingGroups().first().single()
+        assertEquals(1, group.pendingCount)
+        val firstRead = inbox.entries(key).first().map { it.itemId }
+        assertEquals(1, firstRead.size)
+        assertEquals(firstRead, inbox.entries(key).first().map { it.itemId })
+        assertEquals(1, inbox.pendingGroupCount().first())
+    }
+
+    @Test fun aPendingCopySharingAnAcknowledgedEntryKeyIsNotPendingAndDoesNotReturnAfterThePrune() = runTest {
+        val now = INBOX_START + 500 * INBOX_DAY
+        val lib = testGraph(now = now)
+        lib.follow("rss", "c1")
+        val shared = "rss:shared"
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent(
+                    "acked",
+                    subCreatorId = "c1",
+                    entryKey = shared,
+                    publishedAtMillis = INBOX_START,
+                    firstSeenAtMillis = now - 400 * INBOX_DAY,
+                    ackAtMillis = now - 400 * INBOX_DAY,
+                    ackOrigin = InboxAckOrigin.OPEN,
+                ),
+                inboxEvent(
+                    "pending",
+                    subCreatorId = "c1",
+                    entryKey = shared,
+                    publishedAtMillis = INBOX_START + INBOX_HOUR,
+                    firstSeenAtMillis = now - 400 * INBOX_DAY,
+                ),
+            ),
+        )
+        val inbox = lib.get<InboxRepository>()
+        val key = InboxGroupKey.Publisher("rss", "c1")
+
+        assertTrue(inbox.pendingGroups().first().isEmpty())
+        assertTrue(inbox.entries(key).first().isEmpty())
+        assertEquals(0, inbox.pendingGroupCount().first())
+
+        lib.updates.record(emptyList(), now)
+
+        assertTrue(lib.db.inbox().list().isEmpty())
+    }
+
+    @Test fun aPendingCopyTakesItsAcknowledgedTwinsAckBeforeThePrune() = runTest {
+        val now = INBOX_START + 500 * INBOX_DAY
+        val lib = testGraph(now = now)
+        lib.follow("rss", "c1")
+        val shared = "rss:shared"
+        val ackedAt = now - 40 * INBOX_DAY
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent(
+                    "acked",
+                    subCreatorId = "c1",
+                    entryKey = shared,
+                    publishedAtMillis = INBOX_START,
+                    firstSeenAtMillis = ackedAt,
+                    ackAtMillis = ackedAt,
+                    ackOrigin = InboxAckOrigin.PEER,
+                ),
+                inboxEvent(
+                    "pending",
+                    subCreatorId = "c1",
+                    entryKey = shared,
+                    publishedAtMillis = INBOX_START + INBOX_HOUR,
+                    firstSeenAtMillis = ackedAt,
+                ),
+            ),
+        )
+
+        lib.updates.record(emptyList(), now)
+
+        val settled = lib.db.inbox().list().single { it.itemId == "pending" }
+        assertEquals(ackedAt, settled.ackAtMillis)
+        assertEquals(InboxAckOrigin.PEER, settled.ackOrigin)
+    }
+
+    @Test fun undoBringsAnEntryBackWhenItsCopyIsInAnotherGroup() = runTest {
+        val now = INBOX_START + INBOX_DAY
+        val lib = testGraph(now = now)
+        lib.follow("rss", "c1")
+        lib.follow("rss", "c2")
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent("one", subCreatorId = "c1", entryKey = "rss:same", publishedAtMillis = INBOX_START + INBOX_HOUR),
+                inboxEvent("two", subCreatorId = "c2", entryKey = "rss:same", publishedAtMillis = INBOX_START + INBOX_HOUR),
+            ),
+        )
+        val inbox = lib.get<InboxRepository>()
+
+        val token = inbox.acknowledgeGroup(InboxGroupKey.Publisher("rss", "c1"))
+        assertTrue(lib.db.inbox().list().all { it.ackAtMillis == now })
+        lib.updates.record(emptyList(), now)
+        inbox.undo(token)
+
+        assertTrue(lib.db.inbox().list().all { it.ackAtMillis == null && it.ackOrigin == InboxAckOrigin.UNDONE })
+        assertEquals(1, inbox.pendingGroupCount().first())
+    }
+
+    @Test fun aPendingEventWithAHistoryRowIsSettledUnlessItWasUndone() = runTest {
+        val now = INBOX_START + 2 * INBOX_DAY
+        val lib = testGraph(now = now)
+        lib.follow("rss", "c1")
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent("watched", subCreatorId = "c1"),
+                inboxEvent("undone", subCreatorId = "c1", ackOrigin = InboxAckOrigin.UNDONE),
+                inboxEvent("unseen", subCreatorId = "c1"),
+            ),
+        )
+        for (id in listOf("watched", "undone")) {
+            lib.db.history().upsert(HistoryEntry("rss", id, ContentType.VIDEO, id, "https://x/$id", lastWatchedAtMillis = INBOX_START + INBOX_HOUR))
+        }
+
+        lib.updates.record(emptyList(), now)
+
+        val rows = lib.db.inbox().list().associateBy { it.itemId }
+        assertEquals(INBOX_START + INBOX_HOUR, rows.getValue("watched").ackAtMillis)
+        assertEquals(InboxAckOrigin.CONSUMED, rows.getValue("watched").ackOrigin)
+        assertNull(rows.getValue("undone").ackAtMillis)
+        assertNull(rows.getValue("unseen").ackAtMillis)
+    }
+
+    @Test fun undoClearsOnlyRowsStillHoldingTheAcknowledgementItWrote() = runTest {
+        var now = INBOX_START + INBOX_DAY
+        val lib = testGraph(clock = { now })
+        lib.follow("rss", "c1")
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent("v1", subCreatorId = "c1", publishedAtMillis = INBOX_START + INBOX_HOUR),
+                inboxEvent("v2", subCreatorId = "c1", publishedAtMillis = INBOX_START + 2 * INBOX_HOUR),
+            ),
+        )
+        val inbox = lib.get<InboxRepository>()
+        val token = inbox.acknowledge(setOf("rss:v1", "rss:v2"), InboxAckOrigin.OPEN)
+        now += INBOX_HOUR
+        lib.history.markWatched(PlayItem("rss", "v2", ContentType.VIDEO, "v2", "https://x/v2", durationSeconds = 600))
+        val consumedAt = now
+
+        inbox.undo(token)
+
+        val rows = lib.db.inbox().list().associateBy { it.itemId }
+        val undone = rows.getValue("v1")
+        assertNull(undone.ackAtMillis)
+        assertEquals("UNDONE", undone.ackOrigin?.name)
+        val consumed = rows.getValue("v2")
+        assertEquals(consumedAt, consumed.ackAtMillis)
+        assertEquals(InboxAckOrigin.CONSUMED, consumed.ackOrigin)
     }
 }

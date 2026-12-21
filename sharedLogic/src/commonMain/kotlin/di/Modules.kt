@@ -145,7 +145,7 @@ public val repositoryModule: Module get() = module {
     }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
     single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock)) }
-    single<UpdatesRepository> { RoomUpdatesRepository(get(), get(), get(), get(), get(), get(Clock)) }
+    single<UpdatesRepository> { RoomUpdatesRepository(get(), get(), get(), get(Clock)) }
     single<StreamRepository> {
         RoomStreamRepository(
             feedDao = get(),
@@ -189,7 +189,6 @@ public val repositoryModule: Module get() = module {
             deviceSync = get(),
             copies = get(),
             feedWrites = get(),
-            inbox = get(),
             updates = get(),
             groups = get(),
             seriesFeed = get(),
@@ -200,7 +199,7 @@ public val repositoryModule: Module get() = module {
             mediaLinks = inject(),
         )
     }
-    single { FeedWrites(get(), get(), get(), get(Clock)) }
+    single { FeedWrites(get(), get(), get(), get(), get(Clock)) }
     single { FeedReads(get(), get(), get(), get()) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(), get(Clock)) }

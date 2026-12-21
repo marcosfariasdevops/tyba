@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxEvent
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -17,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private class InboxDevice(val id: String) {
@@ -40,7 +42,7 @@ private suspend fun pullInbox(to: InboxDevice, from: InboxDevice) {
     to.store.apply(all)
 }
 
-private fun inboxRow(e: InboxEvent): String = JsonObject(
+private fun inboxRow(e: InboxEvent, ackOrigin: String? = e.ackOrigin?.name): String = JsonObject(
     mapOf(
         "source" to JsonPrimitive(e.source),
         "itemId" to JsonPrimitive(e.itemId),
@@ -63,7 +65,7 @@ private fun inboxRow(e: InboxEvent): String = JsonObject(
         "firstSeenAtMillis" to JsonPrimitive(e.firstSeenAtMillis),
         "discovery" to JsonPrimitive(e.discovery.name),
         "ackAtMillis" to (e.ackAtMillis?.let { JsonPrimitive(it) } ?: JsonNull),
-        "ackOrigin" to (e.ackOrigin?.let { JsonPrimitive(it.name) } ?: JsonNull),
+        "ackOrigin" to (ackOrigin?.let { JsonPrimitive(it) } ?: JsonNull),
     ),
 ).toString()
 
@@ -232,5 +234,72 @@ class InboxSyncTest {
         assertEquals(4, kept.generation)
         assertTrue(kept.baselineComplete)
         assertEquals(40L, kept.baselineAtMillis)
+    }
+
+    @Test fun acknowledgeSyncUndoSyncLeavesBothDevicesPending() = runTest {
+        val a = inboxDevice("a")
+        val b = inboxDevice("b")
+        a.library.db.subscriptions().upsert(Subscription("rss", "c1", "C1"))
+        a.library.db.followStates().upsert(FollowState("rss", "c1", generation = 0, baselineComplete = true, baselineAtMillis = 10))
+        val event = inboxEvent("e1", source = "rss", subSource = "rss", subCreatorId = "c1")
+        a.library.db.inbox().upsertAll(listOf(event))
+        pullInbox(b, a)
+        val inbox = a.library.get<InboxRepository>()
+        val token = inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.OPEN)
+        pullInbox(b, a)
+        assertNotNull(b.library.db.inbox().list().single().ackAtMillis)
+
+        inbox.undo(token)
+        val undone = a.library.db.inbox().list().single()
+        assertNull(undone.ackAtMillis)
+        assertEquals("UNDONE", undone.ackOrigin?.name)
+        pullInbox(b, a)
+
+        val synced = b.library.db.inbox().list().single()
+        assertNull(synced.ackAtMillis)
+        assertEquals("UNDONE", synced.ackOrigin?.name)
+    }
+
+    @Test fun aClearedUndoneRowFollowsTheLaterWriteRule() = runTest {
+        val b = inboxDevice("b")
+        val local = inboxEvent("e1", ackAtMillis = 100, ackOrigin = InboxAckOrigin.OPEN)
+        b.library.db.inbox().upsertAll(listOf(local))
+        val pk = """["rss","e1"]"""
+        val ts = assertNotNull(b.store.logged("inbox_events", pk)).ts
+        val cleared = inboxRow(local.copy(ackAtMillis = null, ackOrigin = null), ackOrigin = "UNDONE")
+
+        b.store.apply(listOf(Change("inbox_events", pk, ts - 10, "a", false, cleared)))
+        val kept = b.library.db.inbox().list().single()
+        assertEquals(100L, kept.ackAtMillis)
+        assertEquals(InboxAckOrigin.OPEN, kept.ackOrigin)
+
+        b.store.apply(listOf(Change("inbox_events", pk, ts + 10, "a", false, cleared)))
+        val undone = b.library.db.inbox().list().single()
+        assertNull(undone.ackAtMillis)
+        assertEquals("UNDONE", undone.ackOrigin?.name)
+    }
+
+    @Test fun anAcknowledgementAgainstALocalUndoFollowsTheLaterWriteRule() = runTest {
+        val b = inboxDevice("b")
+        b.library.db.subscriptions().upsert(Subscription("rss", "c1", "C1"))
+        b.library.db.followStates().upsert(FollowState("rss", "c1", generation = 0, baselineComplete = true, baselineAtMillis = 10))
+        val local = inboxEvent("e1", source = "rss", subSource = "rss", subCreatorId = "c1")
+        b.library.db.inbox().upsertAll(listOf(local))
+        val inbox = b.library.get<InboxRepository>()
+        val token = inbox.acknowledge(setOf(local.entryKey), InboxAckOrigin.OPEN)
+        inbox.undo(token)
+        val pk = """["rss","e1"]"""
+        val ts = assertNotNull(b.store.logged("inbox_events", pk)).ts
+        val incoming = inboxRow(local.copy(ackAtMillis = 200, ackOrigin = InboxAckOrigin.PEER))
+
+        b.store.apply(listOf(Change("inbox_events", pk, ts - 10, "a", false, incoming)))
+        val stillUndone = b.library.db.inbox().list().single()
+        assertNull(stillUndone.ackAtMillis)
+        assertEquals("UNDONE", stillUndone.ackOrigin?.name)
+
+        b.store.apply(listOf(Change("inbox_events", pk, ts + 10, "a", false, incoming)))
+        val acked = b.library.db.inbox().list().single()
+        assertEquals(200L, acked.ackAtMillis)
+        assertEquals(InboxAckOrigin.PEER, acked.ackOrigin)
     }
 }

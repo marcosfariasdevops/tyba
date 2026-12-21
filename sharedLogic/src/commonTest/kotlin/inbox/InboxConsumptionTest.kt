@@ -147,4 +147,60 @@ class InboxConsumptionTest {
 
         lib.consumed("rss", "v1")
     }
+
+    @Test fun laterProgressKeepsTheFirstConsumptionTime() = runTest {
+        var now = INBOX_START + INBOX_DAY
+        val lib = testGraph(clock = { now })
+        lib.follow("rss", "c1")
+        lib.db.inbox().insertIgnore(listOf(inboxEvent("v1", source = "rss", subCreatorId = "c1")))
+        val item = PlayItem("rss", "v1", ContentType.VIDEO, "v1", "https://x/v1", durationSeconds = 600)
+
+        lib.history.recordProgress(item, positionMillis = 60_000, durationMillis = 600_000, live = false)
+        now += INBOX_HOUR
+        lib.history.recordProgress(item, positionMillis = 120_000, durationMillis = 600_000, live = false)
+
+        assertEquals(INBOX_START + INBOX_DAY, lib.consumed("rss", "v1").ackAtMillis)
+    }
+
+    @Test fun consumingACopyThatArrivedAfterItsEventResolvesTheEvent() = runTest {
+        val lib = testGraph(clock = { INBOX_START + INBOX_DAY })
+        val a = Subscription("youtube", "UCa", "Alice")
+        val b = Subscription("peertube", "alice@pt", "Alice")
+        lib.db.subscriptions().insertIgnore(listOf(a, b))
+        lib.db.followStates().upsertAll(
+            listOf(
+                FollowState(a.source, a.creatorId, baselineComplete = true, baselineAtMillis = INBOX_START),
+                FollowState(b.source, b.creatorId, baselineComplete = true, baselineAtMillis = INBOX_START),
+            ),
+        )
+        lib.mediaLinkRepository.newMediaLink(a.asMember(), b.asMember())
+        // why: the copy's source is preferred, so its logical key differs from the key recorded before the copy arrived
+        lib.mediaLinkRepository.setSourceOrder(listOf(b.source, a.source))
+        val at = INBOX_START + INBOX_DAY
+        val first = linkedVideo(a, "ya", "Rockets explained", at = at - 1_000, duration = 600)
+        RefreshWrites(lib.koin.get()).run {
+            add(a, listOf(first), null)
+            flush()
+        }
+        val event = lib.db.inbox().list().single()
+        assertEquals("${a.source}:ya", event.entryKey)
+
+        val copy = linkedVideo(b, "pb", "Rockets Explained!", at = at - 500, duration = 601)
+        RefreshWrites(lib.koin.get()).run {
+            add(b, listOf(copy), null)
+            flush()
+        }
+        assertEquals(1, lib.db.inbox().list().size)
+
+        lib.history.recordProgress(
+            PlayItem(b.source, "pb", ContentType.VIDEO, "Rockets Explained!", "https://x/pb", durationSeconds = 601),
+            positionMillis = 60_000,
+            durationMillis = 601_000,
+            live = false,
+        )
+
+        val kept = lib.db.inbox().list().single()
+        assertNotNull(kept.ackAtMillis)
+        assertEquals(InboxAckOrigin.CONSUMED, kept.ackOrigin)
+    }
 }

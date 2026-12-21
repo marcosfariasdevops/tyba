@@ -10,8 +10,10 @@ import androidx.room.TypeConverters
 import androidx.room.migration.AutoMigrationSpec
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxBaseKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOpenCallback
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -81,6 +83,33 @@ internal class GroupRulesMigration : AutoMigrationSpec {
     }
 }
 
+private class MigratedUpdate(
+    val source: String,
+    val itemId: String,
+    val creatorId: String,
+    val creatorName: String,
+    val type: String,
+    val title: String,
+    val url: String,
+    val thumbnail: String?,
+    val durationSeconds: Long?,
+    val publishedAtMillis: Long?,
+    val episode: String?,
+    val thumbnails: String,
+    val contentRating: String?,
+    val kind: String,
+    val roundAtMillis: Long,
+    val readAtMillis: Long?,
+)
+
+private fun SQLiteStatement.bindNullableText(index: Int, value: String?) {
+    if (value == null) bindNull(index) else bindText(index, value)
+}
+
+private fun SQLiteStatement.bindNullableLong(index: Int, value: Long?) {
+    if (value == null) bindNull(index) else bindLong(index, value)
+}
+
 /** Database 56 (issue #1458, #1461): feed rows keep when they were first seen; follows get a baseline and legacy updates become inbox events. */
 internal class RecentInboxMigration : AutoMigrationSpec {
     override fun onPostMigrate(connection: SQLiteConnection) {
@@ -90,15 +119,68 @@ internal class RecentInboxMigration : AutoMigrationSpec {
             "INSERT INTO follow_states (source, creatorId, generation, baselineComplete, baselineAtMillis) " +
                 "SELECT source, creatorId, 0, 1, COALESCE(lastRefreshMillis, $now) FROM subscriptions",
         )
-        connection.execSQL(
+        val rows = connection.prepare(
+            "SELECT source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, " +
+                "episode, thumbnails, contentRating, kind, roundAtMillis, readAtMillis FROM updates",
+        ).use { st ->
+            buildList {
+                while (st.step()) {
+                    add(
+                        MigratedUpdate(
+                            source = st.getText(0),
+                            itemId = st.getText(1),
+                            creatorId = st.getText(2),
+                            creatorName = st.getText(3),
+                            type = st.getText(4),
+                            title = st.getText(5),
+                            url = st.getText(6),
+                            thumbnail = if (st.isNull(7)) null else st.getText(7),
+                            durationSeconds = if (st.isNull(8)) null else st.getLong(8),
+                            publishedAtMillis = if (st.isNull(9)) null else st.getLong(9),
+                            episode = if (st.isNull(10)) null else st.getText(10),
+                            thumbnails = st.getText(11),
+                            contentRating = if (st.isNull(12)) null else st.getText(12),
+                            kind = st.getText(13),
+                            roundAtMillis = st.getLong(14),
+                            readAtMillis = if (st.isNull(15)) null else st.getLong(15),
+                        ),
+                    )
+                }
+            }
+        }
+        val converters = Converters()
+        val insert = connection.prepare(
             "INSERT INTO inbox_events (" +
                 "source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, " +
                 "episode, thumbnails, contentRating, kind, entryKey, subSource, subCreatorId, generation, firstSeenAtMillis, discovery, ackAtMillis, ackOrigin" +
-                ") SELECT " +
-                "source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, " +
-                "episode, thumbnails, contentRating, kind, source || ':' || itemId, source, creatorId, 0, roundAtMillis, 'LEGACY', readAtMillis, " +
-                "CASE WHEN readAtMillis IS NOT NULL THEN 'LEGACY' ELSE NULL END FROM updates",
+                ") VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, 0, ?18, 'LEGACY', ?19, ?20)",
         )
+        insert.use { st ->
+            for (row in rows) {
+                st.reset()
+                st.bindText(1, row.source)
+                st.bindText(2, row.itemId)
+                st.bindText(3, row.creatorId)
+                st.bindText(4, row.creatorName)
+                st.bindText(5, row.type)
+                st.bindText(6, row.title)
+                st.bindText(7, row.url)
+                st.bindNullableText(8, row.thumbnail)
+                st.bindNullableLong(9, row.durationSeconds)
+                st.bindNullableLong(10, row.publishedAtMillis)
+                st.bindNullableText(11, row.episode)
+                st.bindText(12, row.thumbnails)
+                st.bindNullableText(13, row.contentRating)
+                st.bindText(14, row.kind)
+                st.bindText(15, inboxBaseKey(row.source, row.itemId, converters.toEntry(row.episode)))
+                st.bindText(16, row.source)
+                st.bindText(17, row.creatorId)
+                st.bindLong(18, row.roundAtMillis)
+                st.bindNullableLong(19, row.readAtMillis)
+                st.bindNullableText(20, if (row.readAtMillis != null) "LEGACY" else null)
+                st.step()
+            }
+        }
     }
 }
 

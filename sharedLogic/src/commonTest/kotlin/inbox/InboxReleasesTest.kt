@@ -1,0 +1,150 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/** Several releases of one numbered entry on one source, alone and beside a linked series whose source is preferred. */
+class InboxReleasesTest {
+    private val preferred = Subscription("manga.a", "ma", "Show", kind = SubscriptionKind.SERIES)
+    private val other = Subscription("manga.b", "mb", "Show", kind = SubscriptionKind.SERIES)
+
+    private fun chapter(sub: Subscription, id: String, hour: Int, number: Double = 12.0) = FeedItem(
+        sub.source, id, sub.creatorId, sub.name, ContentType.COMIC, "Ch $number", "https://x/$id",
+        publishedAtMillis = INBOX_START + hour * INBOX_HOUR,
+        entry = EntryRef(sub.creatorId, sub.name, sectionId = "s1", section = 1, number = number),
+    )
+
+    private val a = chapter(preferred, "a", hour = 1)
+
+    // why: a match group holds only the newest release of a source, so the older one has no match row
+    private val older = chapter(other, "b1", hour = 2)
+    private val newer = chapter(other, "b2", hour = 3)
+
+    private suspend fun linkedSeries(): TestGraph {
+        val lib = testGraph(clock = { INBOX_START + INBOX_DAY })
+        lib.db.subscriptions().insertIgnore(listOf(preferred, other))
+        lib.db.followStates().upsertAll(
+            listOf(preferred, other).map { FollowState(it.source, it.creatorId, baselineComplete = true, baselineAtMillis = INBOX_START) },
+        )
+        lib.mediaLinkRepository.newMediaLink(preferred.asMember(ContentType.COMIC), other.asMember(ContentType.COMIC))
+        lib.mediaLinkRepository.setSourceOrder(listOf(preferred.source, other.source))
+        return lib
+    }
+
+    private suspend fun TestGraph.round(vararg items: FeedItem) {
+        RefreshWrites(koin.get()).run {
+            for (sub in listOf(preferred, other)) {
+                val own = items.filter { it.source == sub.source }
+                if (own.isNotEmpty()) add(sub, own, null)
+            }
+            flush()
+        }
+    }
+
+    private suspend fun TestGraph.read(item: FeedItem) = history.recordProgress(
+        PlayItem(item.source, item.itemId, ContentType.COMIC, item.title, item.url, entry = item.entry),
+        positionMillis = 1,
+        durationMillis = 20,
+        live = false,
+    )
+
+    @Test fun twoReleasesOnTheOtherSourceInOneRoundGiveOneEvent() = runTest {
+        val lib = linkedSeries()
+        lib.round(a, newer, older)
+        assertEquals("manga.a:ma:s1/1:12.0", lib.db.inbox().list().single().entryKey)
+
+        lib.round(a, newer, older)
+        assertEquals(1, lib.db.inbox().list().size)
+        assertEquals(1, lib.get<InboxRepository>().pendingGroupCount().first())
+    }
+
+    @Test fun aReleaseWithoutAMatchRowGetsThePreferredKey() = runTest {
+        val lib = linkedSeries()
+        lib.db.feed().upsertAll(listOf(a, newer))
+
+        lib.round(older)
+
+        assertEquals(setOf("a", "b2"), lib.db.matches().list().map { it.itemId }.toSet())
+        val event = lib.db.inbox().list().single()
+        assertEquals("b1", event.itemId)
+        assertEquals("manga.a:ma:s1/1:12.0", event.entryKey)
+    }
+
+    @Test fun releasesArrivingInAnyOrderOneRoundApartGiveOneEvent() = runTest {
+        for (order in listOf(listOf(a, older, newer), listOf(older, newer, a), listOf(older, a, newer), listOf(newer, a, older))) {
+            val lib = linkedSeries()
+            for (item in order) lib.round(item)
+            lib.round(a, newer, older)
+            assertEquals(1, lib.db.inbox().list().size, order.map { it.itemId }.toString())
+        }
+    }
+
+    @Test fun readingAnyOfTheReleasesResolvesTheEvent() = runTest {
+        for (first in listOf(a, older)) {
+            for (read in listOf(a, older, newer)) {
+                val lib = linkedSeries()
+                lib.round(first)
+                lib.round(a, newer, older)
+
+                lib.read(read)
+
+                val event = lib.db.inbox().list().single()
+                assertNotNull(event.ackAtMillis, "${first.itemId} recorded, ${read.itemId} read")
+                assertEquals(InboxAckOrigin.CONSUMED, event.ackOrigin)
+            }
+        }
+    }
+
+    @Test fun releasesOfAChapterReadOnAnotherCopyRecordNothing() = runTest {
+        for ((read, later) in listOf(a to listOf(newer, older), older to listOf(newer, a))) {
+            val lib = linkedSeries()
+            lib.read(read)
+            lib.round(read)
+            for (item in later) lib.round(item)
+            assertTrue(lib.db.inbox().list().isEmpty(), "${read.itemId} read")
+        }
+    }
+
+    @Test fun oneSeriesUnderTwoFollowsOfASourceGivesOneEvent() = runTest {
+        val lib = testGraph(clock = { INBOX_START + INBOX_DAY })
+        lib.follow(other.source, other.creatorId)
+        lib.follow(other.source, "group")
+        val sub = assertNotNull(lib.db.subscriptions().get(other.source, "group"))
+
+        RefreshWrites(lib.koin.get()).run {
+            add(other, listOf(older), null)
+            add(sub, listOf(newer.copy(creatorId = "group")), null)
+            flush()
+        }
+
+        assertEquals(listOf("b1"), lib.db.inbox().list().map { it.itemId })
+    }
+
+    @Test fun aSecondReleaseOfAChapterWithAHistoryRowRecordsNothing() = runTest {
+        val lib = testGraph(clock = { INBOX_START + INBOX_DAY })
+        lib.follow(other.source, other.creatorId)
+        val old = older.copy(publishedAtMillis = INBOX_START - INBOX_DAY, firstSeenAtMillis = INBOX_START)
+        lib.db.feed().upsertAll(listOf(old))
+        lib.read(old)
+
+        lib.round(newer, chapter(other, "next", hour = 4, number = 13.0))
+
+        assertEquals(listOf("next"), lib.db.inbox().list().map { it.itemId })
+    }
+}

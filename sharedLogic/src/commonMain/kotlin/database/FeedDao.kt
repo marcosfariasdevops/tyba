@@ -1,9 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FREQUENCY_OF_GAP
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FUTURE_TOLERANCE
 import kotlinx.coroutines.flow.Flow
@@ -13,7 +15,7 @@ import kotlinx.coroutines.flow.Flow
 internal const val NEWEST_FIRST = " ORDER BY f.publishedAtMillis DESC, f.fetchedAtMillis DESC, f.source, f.itemId LIMIT :limit"
 
 // why: a misdated publication after the tolerance is ordered and cut off by when it was first seen; undated rows always use that time
-internal const val RECENT_TIME = "CASE WHEN f.publishedAtMillis IS NOT NULL AND (:recentNowMillis IS NULL OR f.publishedAtMillis <= :recentNowMillis + $FUTURE_TOLERANCE) " +
+internal const val RECENT_TIME = "CASE WHEN f.publishedAtMillis IS NOT NULL AND f.publishedAtMillis <= :recentNowMillis + $FUTURE_TOLERANCE " +
     "THEN f.publishedAtMillis ELSE f.firstSeenAtMillis END"
 
 internal const val RECENT_FIRST = " ORDER BY $RECENT_TIME DESC, f.source, f.itemId LIMIT :limit"
@@ -58,6 +60,9 @@ public data class FeedSubscription(val source: String, val creatorId: String)
 
 /** One stored feed row's discovery time, kept when an upsert rewrites the row. */
 public data class FeedFirstSeen(val source: String, val itemId: String, val firstSeenAtMillis: Long)
+
+/** One feed row that is an entry of a series, without its display fields. */
+public data class FeedEntry(val source: String, val itemId: String, @ColumnInfo(name = "episode") val entry: EntryRef?)
 
 /** How many feed items of [type] a subscription holds, and the time of its newest one, for the subscription's family and upload gap. */
 public data class TypeCount(val type: ContentType, val items: Int, val newestMillis: Long)
@@ -135,8 +140,8 @@ public interface FeedDao {
         excludedFrequencies: List<String>,
         anyText: Boolean,
         text: String,
-        recentSinceMillis: Long?,
-        recentNowMillis: Long?,
+        recentSinceMillis: Long,
+        recentNowMillis: Long,
         limit: Int,
     ): Flow<List<FeedItem>>
 
@@ -217,8 +222,8 @@ public interface FeedDao {
         categories: List<String>,
         anyExcludedCategory: Boolean,
         excludedCategories: List<String>,
-        recentSinceMillis: Long?,
-        recentNowMillis: Long?,
+        recentSinceMillis: Long,
+        recentNowMillis: Long,
         limit: Int,
     ): Flow<List<FeedItem>>
 
@@ -299,8 +304,8 @@ public interface FeedDao {
         categories: List<String>,
         anyExcludedCategory: Boolean,
         excludedCategories: List<String>,
-        recentSinceMillis: Long?,
-        recentNowMillis: Long?,
+        recentSinceMillis: Long,
+        recentNowMillis: Long,
         limit: Int,
     ): Flow<List<FeedItem>>
 
@@ -354,6 +359,14 @@ public interface FeedDao {
 
     @Query("SELECT * FROM feed_items WHERE source = :source AND itemId = :itemId")
     public suspend fun get(source: String, itemId: String): FeedItem?
+
+    /** The feed rows of one subscription that are entries of a series. */
+    @Query("SELECT source, itemId, episode FROM feed_items WHERE source = :source AND creatorId = :creatorId AND episode IS NOT NULL")
+    public suspend fun entriesOf(source: String, creatorId: String): List<FeedEntry>
+
+    /** Like [entriesOf], only the entries numbered [number]. */
+    @Query("SELECT source, itemId, episode FROM feed_items WHERE source = :source AND creatorId = :creatorId AND json_extract(episode, '$.number') = :number")
+    public suspend fun entriesOfNumber(source: String, creatorId: String, number: Double): List<FeedEntry>
 
     @Query("SELECT source, itemId, firstSeenAtMillis FROM feed_items WHERE source = :source AND itemId IN (:ids)")
     public suspend fun firstSeenIn(source: String, ids: List<String>): List<FeedFirstSeen>

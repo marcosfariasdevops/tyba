@@ -8,6 +8,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncLogEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
@@ -82,7 +83,8 @@ private val rowParser = Json { ignoreUnknownKeys = true }
 /**
  * The change log of device sync (ADR 0007) over the app's database: triggers record every change of a synced table,
  * [after] reads what a peer has not seen, and [apply] merges a peer's changes, last writer wins per row except
- * `follow_states`: higher generation, then a completed baseline, then the later baseline.
+ * `follow_states` (higher generation, then a completed baseline, then the later baseline) and `inbox_events` (an acknowledgement
+ * over a pending row, then the earlier acknowledgement; an undo follows the later write).
  */
 public class SyncStore(private val db: TybaDatabase, private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() }) {
     private val dao get() = db.sync()
@@ -298,9 +300,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     /**
-     * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one. The one
-     * exception is `follow_states` with a trusted local log entry or none: a peer row wins on higher generation, then a completed
-     * baseline, then a later baseline. A distrusted local entry (timestamp 0) loses as for other tables.
+     * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one. There
+     * are two exceptions, while the local log entry is not distrusted (timestamp 0, which loses as for other tables). In
+     * `follow_states` a peer row wins on higher generation, then a completed baseline, then a later baseline. In `inbox_events` an
+     * acknowledgement wins over a pending row and the earlier acknowledgement over the later; an undo follows the later write.
      * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), and rows left without their
      * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
      * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
@@ -444,9 +447,15 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         val have = local.row?.let(::parseRow) ?: return null
         val incomingAck = incoming.longValue("ackAtMillis")
         val localAck = have.longValue("ackAtMillis")
+        val incomingOrigin = incoming.stringValue("ackOrigin")
+        val localOrigin = have.stringValue("ackOrigin")
+        val undone = InboxAckOrigin.UNDONE.name
+        val incomingUndone = incomingAck == null && incomingOrigin == undone
+        val localUndone = localAck == null && localOrigin == undone
         return when {
-            incomingAck != null && (localAck == null || incomingAck < localAck) -> true
-            incomingAck == null && localAck != null -> false
+            incomingAck != null && (localAck == null || incomingAck < localAck) -> if (localUndone) null else true
+            incomingAck == null && localAck != null -> if (incomingUndone) null else false
+            incomingAck == null && localAck == null && localUndone && !incomingUndone -> false
             incomingAck != null && localAck != null && incomingAck > localAck -> false
             else -> null
         }

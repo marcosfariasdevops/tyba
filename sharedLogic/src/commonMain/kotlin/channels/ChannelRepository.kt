@@ -147,7 +147,7 @@ internal class RoomChannelRepository(
     private suspend fun countAsCheck(source: String, creatorId: String, items: List<Item>) {
         val sub = db.subscriptions().get(source, creatorId) ?: return
         val now = clock()
-        feedWrites.store(items.map { it.toFeedItem(sub, now) })
+        feedWrites.store(items.map { it.toFeedItem(sub, now) }, at = now, checked = setOf(sub.key))
         db.subscriptions().setRefreshed(source, creatorId, now, null)
     }
 

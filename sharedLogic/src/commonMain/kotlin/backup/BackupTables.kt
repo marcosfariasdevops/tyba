@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
@@ -439,7 +440,9 @@ private fun inboxEvents() = backupTable(
         val local = db.inbox().list().associateBy { it.source to it.itemId }
         val merged = restored.mapNotNull { event ->
             val have = local[event.source to event.itemId] ?: return@mapNotNull event
+            val localUndone = have.ackAtMillis == null && have.ackOrigin == InboxAckOrigin.UNDONE
             val keepRestored = when {
+                localUndone -> false
                 event.ackAtMillis == null -> false
                 have.ackAtMillis == null -> true
                 event.ackAtMillis < have.ackAtMillis -> true

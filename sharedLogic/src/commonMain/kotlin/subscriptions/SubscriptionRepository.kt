@@ -113,7 +113,7 @@ internal class RoomSubscriptionRepository(
         val details = channelRepository.supportsCreator(source)
         val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt ->
-                feedWrites.store(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
+                feedWrites.store(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) }, at = now, checked = setOf(sub.key))
                 if (details) fetchDetails(rt, source, creator.id)
             }
             null
@@ -186,7 +186,7 @@ internal class RoomSubscriptionRepository(
         db.subscriptions().upsert(sub)
         db.rememberUrlId(clock, sub.memberKey, sub.url)
         if (existing == null) inbox.followed(sub.source, sub.creatorId)
-        feedWrites.store(feed.items)
+        feedWrites.store(feed.items, at = now, checked = setOf(sub.key))
         return sub
     }
 

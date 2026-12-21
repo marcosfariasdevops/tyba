@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
@@ -10,18 +10,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 
-// why: the entry keys go into one query, so a chunk stays well under SQLite's bound-parameter limit
+// why: the item ids and entry keys go into one query, so a chunk stays well under SQLite's bound-parameter limit
 private const val KEY_CHUNK: Int = 400
+
+// why: rows also arrive by device sync, and acknowledged events are kept 365 days, so an old one cannot return
+private const val SYNC_EVENT_WINDOW_MILLIS: Long = 30L * 24 * 60 * 60 * 1000
+
+/** One follow as it was before a store: an absent row is a pending baseline at generation 0, and a follow without feed rows may come from sync. */
+internal class FollowSnapshot(val state: FollowState, val hadFeedRows: Boolean)
+
+/** What the feed and follow tables held before a store, read once for both stamping and recording. */
+internal class InboxStoreSnapshot(val storedFirstSeen: Map<ItemKey, Long>, val follows: Map<SubKey, FollowSnapshot>)
 
 /**
  * The follow epoch and Inbox recorder (issue #1461, docs/library.md): keeps follow_states in step with subscriptions and records new
- * publications when a refresh writes its feed items. Recording ignores every notification setting.
+ * publications when a feed store writes its items. Recording ignores every notification setting.
  */
 internal class InboxRecorder(private val db: TybaDatabase) {
     /** Starts a follow at generation 0, or starts a new generation after an earlier follow and clears its baseline. */
     suspend fun followed(source: String, creatorId: String) {
+        db.inbox().deletePending(source, creatorId)
         val current = db.followStates().get(source, creatorId)
         val next = if (current == null) {
             FollowState(source, creatorId)
@@ -31,112 +40,148 @@ internal class InboxRecorder(private val db: TybaDatabase) {
         db.followStates().upsert(next)
     }
 
-    /** Ends a follow: increments its generation, keeps the row, and drops its pending Inbox events. */
+    /** Ends a follow: increments its generation, clears its baseline, keeps the row, and drops its pending Inbox events. */
     suspend fun unfollowed(source: String, creatorId: String) {
         val current = db.followStates().get(source, creatorId) ?: FollowState(source, creatorId)
-        db.followStates().upsert(current.copy(generation = current.generation + 1))
+        db.followStates().upsert(current.copy(generation = current.generation + 1, baselineComplete = false, baselineAtMillis = null))
         db.inbox().deletePending(source, creatorId)
     }
 
-    /**
-     * Records the new items of a refresh round, then completes the baseline of every [successful] follow that was still waiting for
-     * it. Items of a follow whose baseline completes in this round record nothing.
-     */
-    suspend fun recordRound(successful: Collection<SubKey>, newItems: List<FeedItem>, roundAt: Long) {
-        val states = db.followStates().list().associateBy { SubKey(it.source, it.creatorId) }
-        if (newItems.isNotEmpty()) {
-            val matches = db.matches().list().groupBy { ItemKey(it.source, it.itemId) }
-            val seen = HashSet<Pair<Int, String>>()
-            val candidates = newItems.distinctBy { it.source to it.itemId }.mapNotNull { item ->
-                val state = states[SubKey(item.source, item.creatorId)] ?: return@mapNotNull null
-                if (!state.baselineComplete) return@mapNotNull null
-                val discovery = when {
-                    item.publishedAtMillis == null -> InboxDiscovery.UNDATED
-                    state.baselineAtMillis == null || item.publishedAtMillis >= state.baselineAtMillis -> InboxDiscovery.DATED
-                    else -> return@mapNotNull null
-                }
-                val key = entryKey(item, matches)
-                if (!seen.add(state.generation to key)) return@mapNotNull null
-                InboxEvent(
-                    source = item.source,
-                    itemId = item.itemId,
-                    creatorId = item.creatorId,
-                    creatorName = item.creatorName,
-                    type = item.type,
-                    title = item.title,
-                    url = item.url,
-                    thumbnail = item.thumbnail,
-                    durationSeconds = item.durationSeconds,
-                    publishedAtMillis = item.publishedAtMillis,
-                    entry = item.entry,
-                    thumbnails = item.thumbnails,
-                    contentRating = item.contentRating,
-                    kind = item.kind,
-                    entryKey = key,
-                    subSource = state.source,
-                    subCreatorId = state.creatorId,
-                    generation = state.generation,
-                    firstSeenAtMillis = roundAt,
-                    discovery = discovery,
-                )
+    /** Reads the feed rows and follow states of one store before its write changes them. */
+    suspend fun snapshot(items: List<FeedItem>, checked: Set<SubKey>): InboxStoreSnapshot {
+        val unique = items.distinctBy { ItemKey(it.source, it.itemId) }
+        val storedFirstSeen = HashMap<ItemKey, Long>()
+        for ((source, rows) in unique.groupBy { it.source }) {
+            for (ids in rows.map { it.itemId }.distinct().chunked(KEY_CHUNK)) {
+                for (row in db.feed().firstSeenIn(source, ids)) storedFirstSeen[ItemKey(row.source, row.itemId)] = row.firstSeenAtMillis
             }
-            val existing = HashSet<Pair<Int, String>>()
-            for ((generation, events) in candidates.groupBy { it.generation }) {
-                for (chunk in events.map { it.entryKey }.distinct().chunked(KEY_CHUNK)) {
-                    db.inbox().entryKeysInGeneration(chunk, generation).forEach { existing += generation to it }
-                }
-            }
-            val fresh = candidates.filter { (it.generation to it.entryKey) !in existing }
-            if (fresh.isNotEmpty()) db.inbox().insertIgnore(fresh)
         }
-        val completed = successful.asSequence()
-            .distinct()
-            .mapNotNull { states[it] }
-            .filter { !it.baselineComplete }
-            .map { it.copy(baselineComplete = true, baselineAtMillis = roundAt) }
-            .toList()
-        if (completed.isNotEmpty()) db.followStates().upsertAll(completed)
+        val follows = HashMap<SubKey, FollowSnapshot>()
+        for (key in unique.mapTo(HashSet()) { SubKey(it.source, it.creatorId) } + checked) {
+            val state = db.followStates().get(key.source, key.creatorId) ?: FollowState(key.source, key.creatorId)
+            follows[key] = FollowSnapshot(state, hadFeedRows = db.feed().recent(key.source, key.creatorId, 1).isNotEmpty())
+        }
+        return InboxStoreSnapshot(storedFirstSeen, follows)
     }
 
-    // why: equivalent copies (translations, release groups and media-link copies) share one logical key
-    private suspend fun entryKey(item: FeedItem, matches: Map<ItemKey, List<FeedMatch>>): String {
-        val rows = matches[ItemKey(item.source, item.itemId)]
-        if (rows == null || rows.isEmpty()) return baseKey(item.source, item.itemId, item.entry)
-        return preferredKey(db, item.source, item.itemId, item.entry, rows)
+    /** The first-seen time of a new row of [item]: [at], or the completed baseline when that is earlier and [snapshot] says the follow had no feed rows here, so its state came by sync. */
+    fun firstSeenAt(item: FeedItem, at: Long, snapshot: InboxStoreSnapshot): Long {
+        val follow = snapshot.follows[SubKey(item.source, item.creatorId)] ?: return at
+        val baseline = follow.state.baselineAtMillis
+        return if (follow.state.baselineComplete && baseline != null && !follow.hadFeedRows) minOf(at, baseline) else at
+    }
+
+    /**
+     * Records the new items of a store and completes the baseline of every [checked] follow whose fetch succeeded in full, after the
+     * feed rows are written and matched. Items of a follow whose baseline was pending before the store record nothing.
+     */
+    suspend fun record(items: List<FeedItem>, at: Long, checked: Set<SubKey>, snapshot: InboxStoreSnapshot) {
+        val unique = items.distinctBy { ItemKey(it.source, it.itemId) }
+        // why: one read of a creator's entries per store, however many of its items are candidates
+        val entriesByCreator = HashMap<SubKey, Map<Double?, List<FeedEntry>>>()
+        val recorded = HashSet<ItemKey>()
+        val recordedKeys = HashSet<String>()
+        val events = ArrayList<InboxEvent>()
+        for ((index, item) in unique.withIndex()) {
+            val state = snapshot.follows[SubKey(item.source, item.creatorId)]?.state ?: continue
+            val discovery = discoveryOf(index, unique, at, state, snapshot) ?: continue
+            // why: most dated candidates of a refresh already have their own event, which needs no search for copies
+            if (ItemKey(item.source, item.itemId) in recorded || db.inbox().currentEventsByItemIds(item.source, listOf(item.itemId)).isNotEmpty()) continue
+            val logical = logicalEntry(db, item.source, item.itemId, item.creatorId, item.entry) { source, creatorId, number ->
+                entriesByCreator.getOrPut(SubKey(source, creatorId)) { db.feed().entriesOf(source, creatorId).groupBy { it.entry?.number } }[number].orEmpty()
+            }
+            // why: two follows of one source can carry the same series, and then only the key tells that they hold one entry
+            if (logical.items.any { it in recorded } || logical.baseKeys.any { it in recordedKeys } || hasCurrentEvent(logical)) continue
+            if (logical.items.any { db.history().get(it.source, it.itemId) != null }) continue
+            recorded += logical.items
+            recordedKeys += logical.baseKeys
+            events += InboxEvent(
+                source = item.source,
+                itemId = item.itemId,
+                creatorId = item.creatorId,
+                creatorName = item.creatorName,
+                type = item.type,
+                title = item.title,
+                url = item.url,
+                thumbnail = item.thumbnail,
+                durationSeconds = item.durationSeconds,
+                publishedAtMillis = item.publishedAtMillis,
+                entry = item.entry,
+                thumbnails = item.thumbnails,
+                contentRating = item.contentRating,
+                kind = item.kind,
+                entryKey = logical.entryKey,
+                subSource = state.source,
+                subCreatorId = state.creatorId,
+                generation = state.generation,
+                firstSeenAtMillis = at,
+                discovery = discovery,
+            )
+        }
+        if (events.isNotEmpty()) db.inbox().insertIgnore(events)
+        for (key in checked) {
+            val follow = snapshot.follows[key] ?: continue
+            if (follow.state.baselineComplete) continue
+            if (db.subscriptions().get(key.source, key.creatorId) == null) continue
+            db.followStates().upsert(follow.state.copy(baselineComplete = true, baselineAtMillis = at))
+        }
+    }
+
+    /** How the item at [index] of the fetched list [unique] counts as a new publication of the follow [state], or null when it does not. */
+    private fun discoveryOf(index: Int, unique: List<FeedItem>, at: Long, state: FollowState, snapshot: InboxStoreSnapshot): InboxDiscovery? {
+        val baseline = state.baselineAtMillis
+        if (!state.baselineComplete || baseline == null) return null
+        val item = unique[index]
+        val stored = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)]
+        val published = item.publishedAtMillis
+        if (published == null) return if (stored == null && isOnNewSide(index, unique, snapshot)) InboxDiscovery.UNDATED else null
+        // why: acknowledged events go after INBOX_ACK_KEEP_MILLIS, so an older item could be a resolved entry coming back
+        if (published < maxOf(baseline, at - INBOX_ACK_KEEP_MILLIS)) return null
+        // why: a row first seen no later than the baseline is part of the catalogue that set it, whatever future date it carries
+        if (stored != null && (stored <= baseline || stored < at - SYNC_EVENT_WINDOW_MILLIS)) return null
+        return InboxDiscovery.DATED
+    }
+
+    // why: without a date only the source's order tells a new item from an older one that a removal or the feed prune brought back, so an
+    // item with no known neighbour is ambiguous and records nothing
+    private fun isOnNewSide(index: Int, unique: List<FeedItem>, snapshot: InboxStoreSnapshot): Boolean {
+        val item = unique[index]
+        val known = unique.withIndex().filter { (_, other) -> other.source == item.source && ItemKey(other.source, other.itemId) in snapshot.storedFirstSeen }
+        val entry = item.entry
+        val number = entry?.number
+        if (entry != null && number != null) {
+            val highest = known.mapNotNull { (_, other) ->
+                other.entry?.takeIf { it.seriesId == entry.seriesId && it.sectionId == entry.sectionId && it.section == entry.section }?.number
+            }.maxOrNull()
+            return highest != null && number > highest
+        }
+        val firstKnown = known.firstOrNull { (_, other) -> other.creatorId == item.creatorId }
+        return firstKnown != null && index < firstKnown.index
+    }
+
+    private suspend fun hasCurrentEvent(logical: LogicalEntry): Boolean {
+        for ((source, keys) in logical.items.groupBy { it.source }) {
+            for (ids in keys.map { it.itemId }.chunked(KEY_CHUNK)) {
+                if (db.inbox().currentEventsByItemIds(source, ids).isNotEmpty()) return true
+            }
+        }
+        return logical.baseKeys.chunked(KEY_CHUNK).any { db.inbox().currentEventsByEntryKeys(it).isNotEmpty() }
     }
 }
 
-/** Marks the pending events of the logical entry of a history write as consumed; equivalent copies share the key. */
+/** Marks the events of the logical entry of a history write as consumed: every copy ([logicalEntry]) and every row sharing a key with one. */
 internal suspend fun consumeInbox(db: TybaDatabase, source: String, itemId: String, entry: EntryRef?, atMillis: Long) {
-    val rows = db.matches().list().filter { it.source == source && it.itemId == itemId }
-    val key = if (rows.isEmpty()) baseKey(source, itemId, entry) else preferredKey(db, source, itemId, entry, rows)
-    db.inbox().markAck(listOf(key), atMillis, InboxAckOrigin.CONSUMED)
-    // why: events recorded before the section-aware key still match their older logical key
-    val legacy = legacyBaseKey(source, itemId, entry)
-    if (legacy != key) db.inbox().markAck(listOf(legacy), atMillis, InboxAckOrigin.CONSUMED)
-}
-
-private suspend fun preferredKey(db: TybaDatabase, source: String, itemId: String, entry: EntryRef?, rows: List<FeedMatch>): String {
-    val preferred = rows.firstOrNull { it.preferred }
-        ?: rows.minWithOrNull(compareBy<FeedMatch>({ it.linkId }, { it.groupKey }))
-        ?: return baseKey(source, itemId, entry)
-    if (preferred.preferredSource == source && preferred.preferredItemId == itemId) {
-        return baseKey(source, itemId, entry)
+    // why: an entry opened from its series page may have no feed row, and a followed series is its own creator
+    val creatorId = db.feed().get(source, itemId)?.creatorId ?: entry?.seriesId
+    val logical = logicalEntry(db, source, itemId, creatorId, entry, db.feed()::entriesOfNumber)
+    val eventKeys = LinkedHashSet(logical.baseKeys)
+    for ((copySource, keys) in logical.items.groupBy { it.source }) {
+        for (ids in keys.map { it.itemId }.chunked(KEY_CHUNK)) {
+            db.inbox().markAckByIds(copySource, ids, atMillis, InboxAckOrigin.CONSUMED)
+            eventKeys += db.inbox().entryKeysOf(copySource, ids)
+        }
     }
-    val canonical = db.feed().get(preferred.preferredSource, preferred.preferredItemId)
-    return baseKey(preferred.preferredSource, preferred.preferredItemId, canonical?.entry)
-}
-
-private fun baseKey(source: String, itemId: String, entry: EntryRef?): String {
-    val work = WorkKey.of(source, entry)
-    val number = entry?.number
-    if (work == null || number == null) return "$source:$itemId"
-    val section = listOfNotNull(entry.sectionId, entry.section?.toString()).joinToString("/")
-    return "${work.source}:${work.seriesId}:$section:$number"
-}
-
-private fun legacyBaseKey(source: String, itemId: String, entry: EntryRef?): String {
-    val work = WorkKey.of(source, entry)
-    val number = entry?.number
-    return if (work != null && number != null) "${work.source}:${work.seriesId}:$number" else "$source:$itemId"
+    for (chunk in eventKeys.toList().chunked(KEY_CHUNK)) {
+        db.inbox().markAck(chunk, atMillis, InboxAckOrigin.CONSUMED)
+    }
 }
