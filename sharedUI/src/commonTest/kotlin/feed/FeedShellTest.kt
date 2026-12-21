@@ -462,7 +462,7 @@ class FeedShellTest : UiTest() {
         val vm = viewModel()
         vm.uiState.first {
             it.choices?.groups?.map { g -> g.id }?.containsAll(listOf(includedGroup, excludedGroup)) == true &&
-                it.choices?.categories == listOf("Story") &&
+                it.choices.categories == listOf("Story") &&
                 it.frequencies.contains(UploadFrequency.DAILY) &&
                 it.offeredSources.toSet() == setOf("src1", "src2") &&
                 it.highlights.any { g -> g.kind == HighlightKind.VIDEOS }
