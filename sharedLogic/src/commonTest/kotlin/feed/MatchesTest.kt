@@ -33,7 +33,8 @@ class MatchesTest {
     private val od = Subscription("odysee", "@alice", "Alice")
     private val bob = Subscription("peertube", "bob@pt", "Bob")
 
-    private fun item(sub: Subscription, id: String, title: String, at: Long = t0, duration: Long = 600) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = duration, publishedAtMillis = at)
+    // why: testGraph's clock starts at 1_000_000, so stored rows get that first-seen time
+    private fun item(sub: Subscription, id: String, title: String, at: Long = t0, duration: Long = 600) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = duration, publishedAtMillis = at, firstSeenAtMillis = 1_000_000L)
 
     private val ytA = item(yt, "ya", "Rockets explained")
     private val ptA = item(pt, "pa", "Rockets Explained!", at = t0 + day, duration = 601)

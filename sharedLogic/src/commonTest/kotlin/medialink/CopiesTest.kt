@@ -36,7 +36,8 @@ class CopiesTest {
     private val mangaB = Subscription("manga.b", "mb", "Show", kind = SubscriptionKind.SERIES)
     private val mangaB2 = Subscription("manga.b", "mb2", "Show again", kind = SubscriptionKind.SERIES)
 
-    private fun video(sub: Subscription, id: String, title: String = "Rockets explained", at: Long = t0, duration: Long = 600) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = duration, publishedAtMillis = at)
+    // why: testGraph's clock starts at 1_000_000, so stored rows get that first-seen time
+    private fun video(sub: Subscription, id: String, title: String = "Rockets explained", at: Long = t0, duration: Long = 600) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = duration, publishedAtMillis = at, firstSeenAtMillis = 1_000_000L)
 
     private fun entry(
         sub: Subscription,
@@ -47,7 +48,7 @@ class CopiesTest {
         at: Long = t0,
         duration: Long? = null,
     ) = FeedItem(
-        sub.source, id, sub.creatorId, sub.name, type, "Chapter $number", "https://x/$id", durationSeconds = duration, publishedAtMillis = at,
+        sub.source, id, sub.creatorId, sub.name, type, "Chapter $number", "https://x/$id", durationSeconds = duration, publishedAtMillis = at, firstSeenAtMillis = 1_000_000L,
         entry = EntryRef(sub.creatorId, sub.name, section?.let { "v$it" }, section, number),
     )
 
