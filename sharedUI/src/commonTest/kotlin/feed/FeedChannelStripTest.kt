@@ -115,9 +115,9 @@ class FeedChannelStripTest : UiTest() {
 
         waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("feed-filter-action").performClick()
-        waitUntil { onAllNodesWithTag("feed-filter-group-$onlyAlpha").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("feed-filter-group-$onlyAlpha").performScrollTo().performClick()
-        onNodeWithTag("feed-filter-show-results").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-group-$onlyAlpha-include").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-group-$onlyAlpha-include").performScrollTo().performClick()
+        onNodeWithTag("feed-filter-apply").performClick()
         waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
         waitUntil { onAllNodesWithText("Beta").fetchSemanticsNodes().isEmpty() }
         onNodeWithText("Alpha").assertExists()

@@ -27,8 +27,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RecentWindow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.recentCutoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
@@ -100,7 +102,14 @@ class FeedViewModelTest : UiTest() {
         override suspend fun decline() = Unit
     }
 
-    private fun item(id: String, title: String, at: Long, type: ContentType = ContentType.VIDEO, creator: String = "c1") = FeedItem("rss", id, creator, "Channel $creator", type, title, "u$id", publishedAtMillis = at, fetchedAtMillis = at)
+    private fun recentAt(at: Long): Long = now - DAY + at
+
+    private fun recentFilter(selection: FeedFilter = FeedFilter()): FeedFilter = selection.copy(
+        recentSinceMillis = recentCutoff(now, RecentWindow.DAYS_14),
+        recentNowMillis = now,
+    )
+
+    private fun item(id: String, title: String, at: Long, type: ContentType = ContentType.VIDEO, creator: String = "c1") = FeedItem("rss", id, creator, "Channel $creator", type, title, "u$id", publishedAtMillis = recentAt(at), fetchedAtMillis = recentAt(at))
 
     private suspend fun seed(vararg items: FeedItem) {
         db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
@@ -112,8 +121,25 @@ class FeedViewModelTest : UiTest() {
     private fun made(handle: SavedStateHandle = SavedStateHandle(), highlights: FeedHighlights = graph.get<FeedHighlights>()): FeedViewModel {
         val core = TestCore(graph)
         return FeedViewModel(
-            graph.feed, graph.groups, graph.subscriptions, graph.mediaLinkRepository, highlights, graph.history, graph.prefs, noOffer, { refreshed += it }, { titled += it.size },
-            core.status, core.actions, core.gate, core.density, core.sources, WorkArtUseCase(graph.subscriptions, graph.artwork), { now }, handle,
+            feed = graph.feed,
+            groups = graph.groups,
+            subscriptions = graph.subscriptions,
+            mediaLinks = graph.mediaLinkRepository,
+            highlights = highlights,
+            history = graph.history,
+            inbox = graph.inbox,
+            prefs = graph.prefs,
+            archive = noOffer,
+            refresher = { refreshed += it },
+            titles = { titled += it.size },
+            status = core.status,
+            itemActions = core.actions,
+            gate = core.gate,
+            layout = core.density,
+            installedSources = core.sources,
+            artwork = WorkArtUseCase(graph.subscriptions, graph.artwork),
+            clock = { now },
+            handle = handle,
         ).also { made += it }
     }
 
@@ -177,8 +203,8 @@ class FeedViewModelTest : UiTest() {
         db.subscriptions().upsert(Subscription("rss", "c2", "Beta", uploadGapMillis = 7 * DAY, family = "PODCAST"))
         db.feed().upsertAll(
             listOf(
-                FeedItem("rss", "v", "c1", "Alpha", ContentType.VIDEO, "A video", "uv", publishedAtMillis = 2, fetchedAtMillis = 2),
-                FeedItem("rss", "p", "c2", "Beta", ContentType.PODCAST, "A podcast", "up", publishedAtMillis = 1, fetchedAtMillis = 1),
+                FeedItem("rss", "v", "c1", "Alpha", ContentType.VIDEO, "A video", "uv", publishedAtMillis = recentAt(2), fetchedAtMillis = recentAt(2)),
+                FeedItem("rss", "p", "c2", "Beta", ContentType.PODCAST, "A podcast", "up", publishedAtMillis = recentAt(1), fetchedAtMillis = recentAt(1)),
             ),
         )
         graph.prefs.set(FeedKindPref, FeedKind.VIDEOS)
@@ -230,8 +256,8 @@ class FeedViewModelTest : UiTest() {
         db.subscriptions().upsert(Subscription("comics", "c1", "Comics"))
         db.feed().upsertAll(
             listOf(
-                FeedItem("vids", "v", "v1", "Vids", ContentType.VIDEO, "Video item", "uv", publishedAtMillis = 1, fetchedAtMillis = 1),
-                FeedItem("comics", "c", "c1", "Comics", ContentType.COMIC, "Comic item", "uc", publishedAtMillis = 2, fetchedAtMillis = 2),
+                FeedItem("vids", "v", "v1", "Vids", ContentType.VIDEO, "Video item", "uv", publishedAtMillis = recentAt(1), fetchedAtMillis = recentAt(1)),
+                FeedItem("comics", "c", "c1", "Comics", ContentType.COMIC, "Comic item", "uc", publishedAtMillis = recentAt(2), fetchedAtMillis = recentAt(2)),
             ),
         )
         val vm = viewModel()
@@ -258,7 +284,7 @@ class FeedViewModelTest : UiTest() {
         val vm = viewModel()
         vm.uiState.first { it.kind == FeedKind.VIDEOS && it.items?.singleOrNull()?.type == ContentType.VIDEO }
 
-        db.feed().deleteFetchedBefore(2)
+        db.feed().deleteFetchedBefore(recentAt(2))
 
         val fallback = vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.items?.singleOrNull()?.type == ContentType.COMIC }
         assertTrue(fallback.kinds.isEmpty())
@@ -320,12 +346,12 @@ class FeedViewModelTest : UiTest() {
     @Test fun theListFilterIsTheOneThePagerReadsWithTheHighlightPicksSubscriptions() = runTest {
         seedDrowned()
         val vm = viewModel()
-        assertEquals(FeedFilter(), vm.uiState.first { it.highlights.size == 2 && it.items?.size == 3 }.listFilter)
+        assertEquals(recentFilter(), vm.uiState.first { it.highlights.size == 2 && it.items?.size == 3 }.listFilter)
 
         vm.pickHighlight(HighlightKind.VIDEOS)
 
         val picked = vm.uiState.first { it.highlight == HighlightKind.VIDEOS && it.items?.size == 1 }
-        assertEquals(setOf(SubKey("rss", "weekly")), picked.listFilter.subscriptions)
+        assertEquals(recentFilter(FeedFilter(subscriptions = setOf(SubKey("rss", "weekly")))), picked.listFilter)
         assertEquals(FeedFilter(), picked.selection)
     }
 
@@ -477,7 +503,7 @@ class FeedViewModelTest : UiTest() {
     private suspend fun heard(id: String, at: Long, finished: Boolean = false) = db.history().upsert(HistoryEntry("rss", id, ContentType.MUSIC, "Title $id", "u$id", creatorId = "c1", creatorName = "Channel c1", lastWatchedAtMillis = at, finished = finished))
 
     @Test fun theMusicKindBuildsShelvesFromTheFeedAndTheHistory() = runTest {
-        seed(item("v", "A video", 1), item("new", "New song", now - 1000, ContentType.MUSIC), item("heard", "Heard song", now - 2000, ContentType.MUSIC))
+        seed(item("v", "A video", 1), item("new", "New song", 3, ContentType.MUSIC), item("heard", "Heard song", 2, ContentType.MUSIC))
         heard("heard", now - 500)
         heard("half", now - 100)
         graph.prefs.set(FeedKindPref, FeedKind.MUSIC)
@@ -592,15 +618,15 @@ class FeedViewModelTest : UiTest() {
         db.feed().upsertAll(listOf(item("$creator-1", "Item of $creator", 1, type, creator)))
     }
 
-    @Test fun automaticNarrowsToComicsWhenNineOfTenSubscriptionsAreComics() = runTest {
+    @Test fun automaticResolvesToComicsWithoutNarrowingTheAllView() = runTest {
         repeat(9) { follow("comic$it", ContentType.COMIC) }
         follow("video", ContentType.VIDEO)
         val vm = viewModel()
 
-        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.items?.size == 9 }
+        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.items?.size == 10 }
         assertEquals(FeedKind.AUTOMATIC, state.kind)
         assertEquals(FeedKind.COMICS, state.effective)
-        assertTrue(state.items.orEmpty().all { it.type == ContentType.COMIC })
+        assertEquals(setOf(ContentType.COMIC, ContentType.VIDEO), state.items.orEmpty().map { it.type }.toSet())
         assertEquals(FeedKind.AUTOMATIC, graph.prefs.pref(FeedKindPref).first())
     }
 
@@ -622,14 +648,14 @@ class FeedViewModelTest : UiTest() {
         }
         val vm = viewModel()
 
-        // why: the Comics feed lists the comic only; the video shows in Also new
-        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.highlights.isNotEmpty() && it.items?.size == 1 }
+        // why: Automatic resolves to Comics for its presentation while All still shows every family, the video in Also new
+        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.highlights.isNotEmpty() && it.items?.size == 2 }
 
         assertEquals(FeedKind.AUTOMATIC, state.kind)
         assertEquals(FeedKind.COMICS, state.effective)
         assertTrue(state.alsoNew)
         assertEquals(listOf(HighlightKind.COMICS, HighlightKind.VIDEOS), state.highlights.map { it.kind })
-        assertEquals(listOf("c1"), state.items?.map { it.itemId })
+        assertEquals(listOf("v", "c1"), state.items?.map { it.itemId })
     }
 
     @Test fun aSavedHighlightPickSurvivesTheFirstResolution() = runTest {
@@ -682,7 +708,7 @@ class FeedViewModelTest : UiTest() {
         repeat(9) { follow("comic$it", ContentType.COMIC) }
         follow("video", ContentType.VIDEO)
         val vm = viewModel()
-        vm.uiState.first { it.resolved == FeedKind.COMICS && it.items?.size == 9 }
+        vm.uiState.first { it.resolved == FeedKind.COMICS && it.items?.size == 10 }
 
         vm.setKind(FeedKind.DYNAMIC)
 
@@ -718,7 +744,7 @@ class FeedViewModelTest : UiTest() {
             ),
         )
         val vm = viewModel()
-        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.highlights.isNotEmpty() && it.items?.size == 4 }
+        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.highlights.isNotEmpty() && it.items?.size == 5 }
 
         assertEquals(FeedKind.AUTOMATIC, state.kind)
         assertEquals(FeedKind.COMICS, state.effective)
@@ -855,7 +881,7 @@ class FeedViewModelTest : UiTest() {
     }
 
     private fun chapter(id: String, work: String, at: Long, number: Double, rating: ContentRating? = null) = FeedItem(
-        "rss", id, work, "Creator of $work", ContentType.COMIC, "Chapter $number", "u$id", publishedAtMillis = at, fetchedAtMillis = at,
+        "rss", id, work, "Creator of $work", ContentType.COMIC, "Chapter $number", "u$id", publishedAtMillis = recentAt(at), fetchedAtMillis = recentAt(at),
         entry = EntryRef(work, "Work $work", number = number), contentRating = rating,
     )
 
@@ -912,12 +938,13 @@ class FeedViewModelTest : UiTest() {
         assertEquals(setOf(ContentType.VIDEO), state.selection.types)
     }
 
-    @Test fun theListFilterFollowsTheKindAutomaticResolvesTo() = runTest {
+    @Test fun theListFilterLeavesTheAllViewUnnarrowedWhenAutomaticResolvesToComics() = runTest {
         (1..4).forEach { n -> db.subscriptions().upsert(Subscription("rss", "w$n", "Work $n", kind = SubscriptionKind.SERIES)) }
         db.feed().upsertAll(listOf(chapter("a1", "w1", 10, 1.0), chapter("b1", "w2", 30, 1.0), chapter("c1", "w3", 40, 1.0), chapter("d1", "w4", 50, 1.0)))
         graph.prefs.set(FeedKindPref, FeedKind.AUTOMATIC)
         val state = viewModel().uiState.first { it.resolved == FeedKind.COMICS && it.items?.size == 4 }
-        assertEquals(setOf(ContentType.COMIC), state.listFilter.types)
+        assertEquals(FeedKind.COMICS, state.effective)
+        assertTrue(state.listFilter.types.isEmpty())
     }
 
     @Test fun theGateKeepsAHiddenChapterOutOfTheCards() = runTest {
@@ -1000,7 +1027,7 @@ class FeedViewModelTest : UiTest() {
     }
 
     private fun entry(id: String, work: String, number: Double, title: String = "Entry $id", at: Long = number.toLong()) = FeedItem(
-        "rss", id, "c1", "Work $work", ContentType.COMIC, title, "u$id", publishedAtMillis = at, fetchedAtMillis = at,
+        "rss", id, "c1", "Work $work", ContentType.COMIC, title, "u$id", publishedAtMillis = recentAt(at), fetchedAtMillis = recentAt(at),
         entry = EntryRef(work, "Work $work", null, 1, number),
     )
 
@@ -1029,10 +1056,10 @@ class FeedViewModelTest : UiTest() {
         db.subscriptions().upsert(Subscription("comic2", "c2", "Comics two", family = "COMIC"))
         db.feed().upsertAll(
             listOf(
-                FeedItem("vid1", "v1i", "v1", "Vids one", ContentType.VIDEO, "Video one", "uv1", publishedAtMillis = 4, fetchedAtMillis = 4),
-                FeedItem("vid2", "v2i", "v2", "Vids two", ContentType.VIDEO, "Video two", "uv2", publishedAtMillis = 3, fetchedAtMillis = 3),
-                FeedItem("comic1", "c1i", "c1", "Comics one", ContentType.COMIC, "Comic one", "uc1", publishedAtMillis = 2, fetchedAtMillis = 2),
-                FeedItem("comic2", "c2i", "c2", "Comics two", ContentType.COMIC, "Comic two", "uc2", publishedAtMillis = 1, fetchedAtMillis = 1),
+                FeedItem("vid1", "v1i", "v1", "Vids one", ContentType.VIDEO, "Video one", "uv1", publishedAtMillis = recentAt(4), fetchedAtMillis = recentAt(4)),
+                FeedItem("vid2", "v2i", "v2", "Vids two", ContentType.VIDEO, "Video two", "uv2", publishedAtMillis = recentAt(3), fetchedAtMillis = recentAt(3)),
+                FeedItem("comic1", "c1i", "c1", "Comics one", ContentType.COMIC, "Comic one", "uc1", publishedAtMillis = recentAt(2), fetchedAtMillis = recentAt(2)),
+                FeedItem("comic2", "c2i", "c2", "Comics two", ContentType.COMIC, "Comic two", "uc2", publishedAtMillis = recentAt(1), fetchedAtMillis = recentAt(1)),
             ),
         )
         graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
@@ -1056,7 +1083,7 @@ class FeedViewModelTest : UiTest() {
         assertEquals(listOf(AppliedChoice.Source("vid1")), restored.applied)
     }
 
-    @Test fun automaticResolvedToAFamilyDropsTheTypeEntries() = runTest {
+    @Test fun automaticResolvedToAFamilyKeepsTheCommittedTypeEntries() = runTest {
         repeat(9) { follow("comic$it", ContentType.COMIC) }
         follow("video", ContentType.VIDEO)
         val vm = viewModel()
@@ -1065,7 +1092,13 @@ class FeedViewModelTest : UiTest() {
         vm.select(FeedFilter(types = setOf(ContentType.PODCAST), excludedTypes = setOf(ContentType.MUSIC)))
         val state = vm.uiState.first { it.selection.types == setOf(ContentType.PODCAST) && it.selection.excludedTypes == setOf(ContentType.MUSIC) }
         assertEquals(FeedKind.COMICS, state.effective)
-        assertEquals(emptyList<AppliedChoice>(), state.applied)
+        assertEquals(
+            listOf(
+                AppliedChoice.Type(ContentType.PODCAST, excluded = false),
+                AppliedChoice.Type(ContentType.MUSIC, excluded = true),
+            ),
+            state.applied,
+        )
     }
 
     @Test fun anExcludedTypeShowsInAppliedChoicesAsExcluded() = runTest {
@@ -1103,10 +1136,10 @@ class FeedViewModelTest : UiTest() {
         db.subscriptions().upsert(Subscription("src2", "c2", "Two", uploadGapMillis = HOUR, family = "VIDEO"))
         db.feed().upsertAll(
             listOf(
-                FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = 2, fetchedAtMillis = 2),
-                FeedItem("src2", "i2", "c2", "Two", ContentType.VIDEO, "Two item", "u2", publishedAtMillis = 1, fetchedAtMillis = 1),
+                FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = recentAt(2), fetchedAtMillis = recentAt(2)),
+                FeedItem("src2", "i2", "c2", "Two", ContentType.VIDEO, "Two item", "u2", publishedAtMillis = recentAt(1), fetchedAtMillis = recentAt(1)),
                 // why: a second media family keeps Dynamic on offer, so type picks are applied rather than dormant under a resolved family
-                FeedItem("src1", "cm1", "c1", "One", ContentType.COMIC, "One comic", "u3", publishedAtMillis = 0, fetchedAtMillis = 0),
+                FeedItem("src1", "cm1", "c1", "One", ContentType.COMIC, "One comic", "u3", publishedAtMillis = recentAt(0), fetchedAtMillis = recentAt(0)),
             ),
         )
         graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
@@ -1137,7 +1170,7 @@ class FeedViewModelTest : UiTest() {
         assertEquals(emptyList<AppliedChoice>(), cleared.applied)
     }
 
-    @Test fun pickingAndClearingAHighlightLeavesAppliedChoicesUnchanged() = runTest {
+    @Test fun pickingAndClearingAHighlightAddsAndRemovesItsAppliedChoice() = runTest {
         seedDrowned()
         val vm = viewModel()
         vm.uiState.first { it.highlights.size == 2 && it.items?.size == 3 }
@@ -1149,7 +1182,7 @@ class FeedViewModelTest : UiTest() {
         vm.pickHighlight(HighlightKind.VIDEOS)
 
         val highlighted = vm.uiState.first { it.highlight == HighlightKind.VIDEOS && it.items?.singleOrNull()?.title == "Weekly upload" }
-        assertEquals(expected, highlighted.applied)
+        assertEquals(expected + AppliedChoice.Highlight(HighlightKind.VIDEOS), highlighted.applied)
 
         vm.pickHighlight(HighlightKind.VIDEOS)
 
@@ -1162,10 +1195,10 @@ class FeedViewModelTest : UiTest() {
         db.subscriptions().upsert(Subscription("src2", "c2", "Two", uploadGapMillis = HOUR, family = "VIDEO"))
         db.feed().upsertAll(
             listOf(
-                FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = 2, fetchedAtMillis = 2),
-                FeedItem("src2", "i2", "c2", "Two", ContentType.VIDEO, "Two item", "u2", publishedAtMillis = 1, fetchedAtMillis = 1),
+                FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = recentAt(2), fetchedAtMillis = recentAt(2)),
+                FeedItem("src2", "i2", "c2", "Two", ContentType.VIDEO, "Two item", "u2", publishedAtMillis = recentAt(1), fetchedAtMillis = recentAt(1)),
                 // why: a second media family keeps Dynamic on offer, so type picks are applied rather than dormant under a resolved family
-                FeedItem("src1", "cm1", "c1", "One", ContentType.COMIC, "One comic", "u3", publishedAtMillis = 0, fetchedAtMillis = 0),
+                FeedItem("src1", "cm1", "c1", "One", ContentType.COMIC, "One comic", "u3", publishedAtMillis = recentAt(0), fetchedAtMillis = recentAt(0)),
             ),
         )
         graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
@@ -1196,10 +1229,10 @@ class FeedViewModelTest : UiTest() {
         db.subscriptions().upsert(Subscription("src2", "c2", "Two", uploadGapMillis = HOUR, family = "VIDEO"))
         db.feed().upsertAll(
             listOf(
-                FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = 2, fetchedAtMillis = 2),
-                FeedItem("src2", "i2", "c2", "Two", ContentType.VIDEO, "Two item", "u2", publishedAtMillis = 1, fetchedAtMillis = 1),
+                FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = recentAt(2), fetchedAtMillis = recentAt(2)),
+                FeedItem("src2", "i2", "c2", "Two", ContentType.VIDEO, "Two item", "u2", publishedAtMillis = recentAt(1), fetchedAtMillis = recentAt(1)),
                 // why: a second media family keeps Dynamic on offer, so type picks are applied rather than dormant under a resolved family
-                FeedItem("src1", "cm1", "c1", "One", ContentType.COMIC, "One comic", "u3", publishedAtMillis = 0, fetchedAtMillis = 0),
+                FeedItem("src1", "cm1", "c1", "One", ContentType.COMIC, "One comic", "u3", publishedAtMillis = recentAt(0), fetchedAtMillis = recentAt(0)),
             ),
         )
         graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
@@ -1296,10 +1329,10 @@ class FeedViewModelTest : UiTest() {
         db.subscriptions().upsert(Subscription("comic2", "c2", "Comics two", uploadGapMillis = 2 * DAY, family = "COMIC"))
         db.feed().upsertAll(
             listOf(
-                FeedItem("vid1", "v1i", "v1", "Vids one", ContentType.VIDEO, "Video one", "uv1", publishedAtMillis = 4, fetchedAtMillis = 4),
-                FeedItem("vid2", "v2i", "v2", "Vids two", ContentType.VIDEO, "Video two", "uv2", publishedAtMillis = 3, fetchedAtMillis = 3),
-                FeedItem("comic1", "c1i", "c1", "Comics one", ContentType.COMIC, "Comic one", "uc1", publishedAtMillis = 2, fetchedAtMillis = 2),
-                FeedItem("comic2", "c2i", "c2", "Comics two", ContentType.COMIC, "Comic two", "uc2", publishedAtMillis = 1, fetchedAtMillis = 1),
+                FeedItem("vid1", "v1i", "v1", "Vids one", ContentType.VIDEO, "Video one", "uv1", publishedAtMillis = recentAt(4), fetchedAtMillis = recentAt(4)),
+                FeedItem("vid2", "v2i", "v2", "Vids two", ContentType.VIDEO, "Video two", "uv2", publishedAtMillis = recentAt(3), fetchedAtMillis = recentAt(3)),
+                FeedItem("comic1", "c1i", "c1", "Comics one", ContentType.COMIC, "Comic one", "uc1", publishedAtMillis = recentAt(2), fetchedAtMillis = recentAt(2)),
+                FeedItem("comic2", "c2i", "c2", "Comics two", ContentType.COMIC, "Comic two", "uc2", publishedAtMillis = recentAt(1), fetchedAtMillis = recentAt(1)),
             ),
         )
         graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
@@ -1336,7 +1369,7 @@ class FeedViewModelTest : UiTest() {
         assertEquals(4, back.applied.size)
     }
 
-    @Test fun clearAppliedEmptiesTheAppliedListAndKeepsEveryOtherPick() = runTest {
+    @Test fun clearAppliedEmptiesTheAppliedListAndKeepsQueryAndPresentation() = runTest {
         db.subscriptions().upsert(Subscription("comicA", "ca0", "Comic A 0", uploadGapMillis = 2 * DAY, family = "COMIC"))
         db.subscriptions().upsert(Subscription("comicA", "ca1", "Comic A 1", uploadGapMillis = 2 * DAY, family = "COMIC"))
         db.subscriptions().upsert(Subscription("comicB", "cb0", "Comic B 0", uploadGapMillis = 2 * DAY, family = "COMIC"))
@@ -1344,11 +1377,11 @@ class FeedViewModelTest : UiTest() {
         db.subscriptions().upsert(Subscription("vid", "v1", "Video", uploadGapMillis = HOUR, family = "VIDEO"))
         db.feed().upsertAll(
             listOf(
-                FeedItem("comicA", "ca0item", "ca0", "Comic A 0", ContentType.COMIC, "Comic A zero", "ua0", publishedAtMillis = 5, fetchedAtMillis = 5),
-                FeedItem("comicA", "ca1item", "ca1", "Comic A 1", ContentType.COMIC, "Comic A one", "ua1", publishedAtMillis = 4, fetchedAtMillis = 4),
-                FeedItem("comicB", "cb0item", "cb0", "Comic B 0", ContentType.COMIC, "Comic B zero", "ub0", publishedAtMillis = 3, fetchedAtMillis = 3),
-                FeedItem("comicB", "cb1item", "cb1", "Comic B 1", ContentType.COMIC, "Comic B one", "ub1", publishedAtMillis = 2, fetchedAtMillis = 2),
-                FeedItem("vid", "v1item", "v1", "Video", ContentType.VIDEO, "Video upload", "uv1", publishedAtMillis = 6, fetchedAtMillis = 6),
+                FeedItem("comicA", "ca0item", "ca0", "Comic A 0", ContentType.COMIC, "Comic A zero", "ua0", publishedAtMillis = recentAt(5), fetchedAtMillis = recentAt(5)),
+                FeedItem("comicA", "ca1item", "ca1", "Comic A 1", ContentType.COMIC, "Comic A one", "ua1", publishedAtMillis = recentAt(4), fetchedAtMillis = recentAt(4)),
+                FeedItem("comicB", "cb0item", "cb0", "Comic B 0", ContentType.COMIC, "Comic B zero", "ub0", publishedAtMillis = recentAt(3), fetchedAtMillis = recentAt(3)),
+                FeedItem("comicB", "cb1item", "cb1", "Comic B 1", ContentType.COMIC, "Comic B one", "ub1", publishedAtMillis = recentAt(2), fetchedAtMillis = recentAt(2)),
+                FeedItem("vid", "v1item", "v1", "Video", ContentType.VIDEO, "Video upload", "uv1", publishedAtMillis = recentAt(6), fetchedAtMillis = recentAt(6)),
             ),
         )
         graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
@@ -1378,30 +1411,40 @@ class FeedViewModelTest : UiTest() {
 
         vm.uiState.first {
             it.kind == FeedKind.AUTOMATIC && it.resolved == FeedKind.COMICS && it.effective == FeedKind.COMICS &&
-                it.offeredSources.toSet() == setOf("comicA", "comicB") && it.frequencies == listOf(UploadFrequency.WEEKLY) &&
+                it.offeredSources.toSet() == setOf("comicA", "comicB", "vid") && it.frequencies == listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY) &&
                 it.highlights.isNotEmpty() && it.selection == picked
         }
         vm.search("comic")
         vm.pickHighlight(HighlightKind.VIDEOS)
         vm.pick("comicA/ca0")
-        val expectedApplied = listOf(AppliedChoice.Frequency(UploadFrequency.WEEKLY, excluded = false), AppliedChoice.HideWatched)
+        val expectedApplied = setOf(
+            AppliedChoice.Group(groupId, excluded = false),
+            AppliedChoice.Source("vid"),
+            AppliedChoice.Category("Story", excluded = false),
+            AppliedChoice.Type(ContentType.COMIC, excluded = false),
+            AppliedChoice.Type(ContentType.MUSIC, excluded = true),
+            AppliedChoice.Frequency(UploadFrequency.DAILY, excluded = false),
+            AppliedChoice.Frequency(UploadFrequency.WEEKLY, excluded = false),
+            AppliedChoice.Highlight(HighlightKind.VIDEOS),
+            AppliedChoice.Channel("comicA/ca0"),
+            AppliedChoice.HideWatched,
+        )
         val ready = vm.uiState.first {
             it.channel == "comicA/ca0" && it.highlight == HighlightKind.VIDEOS && it.kind == FeedKind.AUTOMATIC && it.effective == FeedKind.COMICS &&
-                it.selection == picked && it.applied == expectedApplied
+                it.selection == picked && it.applied.toSet() == expectedApplied
         }
-        assertEquals(expectedApplied, ready.applied)
+        assertEquals(expectedApplied, ready.applied.toSet())
 
         vm.clearApplied()
 
-        val expectedAfter = picked.copy(frequencies = setOf(UploadFrequency.DAILY))
-        val cleared = vm.uiState.first { it.selection == expectedAfter && it.applied.isEmpty() && !it.hideWatched }
-        assertEquals(expectedAfter, cleared.selection)
+        val cleared = vm.uiState.first { it.selection == FeedFilter() && it.applied.isEmpty() && !it.hideWatched && it.highlight == null && it.channel == null }
+        assertEquals(FeedFilter(), cleared.selection)
         assertEquals(emptyList<AppliedChoice>(), cleared.applied)
         assertFalse(cleared.hideWatched)
         assertFalse(graph.prefs.pref(HideWatchedPref).first())
         assertEquals("comic", vm.query)
-        assertEquals("comicA/ca0", cleared.channel)
-        assertEquals(HighlightKind.VIDEOS, cleared.highlight)
+        assertNull(cleared.channel)
+        assertNull(cleared.highlight)
         assertEquals(FeedKind.AUTOMATIC, cleared.kind)
         assertEquals(FeedKind.COMICS, cleared.effective)
     }

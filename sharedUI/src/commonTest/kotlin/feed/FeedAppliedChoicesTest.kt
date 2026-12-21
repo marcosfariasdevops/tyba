@@ -157,7 +157,7 @@ class FeedAppliedChoicesTest {
         )
     }
 
-    @Test fun groupsCategoriesAndSubscriptionsAreNotAppliedChoices() {
+    @Test fun groupsAndCategoriesAreAppliedChoicesAndSubscriptionsAreNot() {
         val selection = FeedFilter(
             groupId = 7L,
             excludedGroups = setOf(3L),
@@ -165,6 +165,14 @@ class FeedAppliedChoicesTest {
             excludedCategories = setOf("Sports"),
             subscriptions = setOf(SubKey("rss", "c1")),
         )
-        assertEquals(emptyList<AppliedChoice>(), applied(selection))
+        assertEquals(
+            listOf(
+                AppliedChoice.Group(7L, excluded = false),
+                AppliedChoice.Group(3L, excluded = true),
+                AppliedChoice.Category("News", excluded = false),
+                AppliedChoice.Category("Sports", excluded = true),
+            ),
+            applied(selection),
+        )
     }
 }

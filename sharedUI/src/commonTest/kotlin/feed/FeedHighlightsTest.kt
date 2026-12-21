@@ -244,6 +244,22 @@ class FeedHighlightsTest : UiTest() {
         assertEquals(first.top, second.top)
     }
 
+    @Test fun switchingToInboxHidesHighlightsAndRecentReturnsThem() = runComposeUiTest(500, 900) {
+        val lib = seeded(drowned = true)
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlights"))
+        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
+        onNodeWithTag("feed-mode-inbox").performClick()
+        waitUntil { onAllNodes(hasTestTag("feed-highlights")).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-highlights").assertDoesNotExist()
+        waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+
+        onNodeWithTag("feed-mode-recent").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlights"))
+        onNodeWithTag("feed-highlights").assertExists()
+        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
+    }
+
     @Test fun eachKindDrawsItsTileShapeCadenceAndPausedState() = runComposeUiTest(420, 1800) {
         val groups = listOf(
             group(HighlightKind.SERIES, listOf(entry("series", frequency = UploadFrequency.WEEKLY))),
