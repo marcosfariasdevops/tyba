@@ -63,21 +63,45 @@ internal class FeedReads(
 
     private fun rows(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, text, scope, d, hideWatched)) {
         val dao = db.feed()
+        val recent = filter.recentSinceMillis != null
+        val since = filter.recentSinceMillis
+        val now = filter.recentNowMillis
         when {
-            categories.isEmpty() && excludedCategories.isEmpty() -> dao.observeFiltered(
-                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, limit,
-            )
+            categories.isEmpty() && excludedCategories.isEmpty() -> if (recent) {
+                dao.observeFilteredRecent(
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, since, now, limit,
+                )
+            } else {
+                dao.observeFiltered(
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, since, now, limit,
+                )
+            }
 
-            mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
-                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
-            )
+            mode == CategoryMode.CHANNEL -> if (recent) {
+                dao.observeFilteredByChannelCategoryRecent(
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
+                )
+            } else {
+                dao.observeFilteredByChannelCategory(
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
+                )
+            }
 
-            else -> dao.observeFilteredByItemCategory(
-                noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
-            )
+            else -> if (recent) {
+                dao.observeFilteredByItemCategoryRecent(
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
+                )
+            } else {
+                dao.observeFilteredByItemCategory(
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
+                )
+            }
         }
     }
 }

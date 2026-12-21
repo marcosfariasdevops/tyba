@@ -46,7 +46,24 @@ internal class FeedWrites(
         }
     }
 
-    private suspend fun upsert(items: List<FeedItem>) = db.feed().upsertAll(items)
+    private suspend fun upsert(items: List<FeedItem>) {
+        if (items.isEmpty()) return
+        val seen = HashMap<Pair<String, String>, Long>()
+        for ((source, rows) in items.groupBy { it.source }) {
+            for (ids in rows.map { it.itemId }.distinct().chunked(KNOWN_CHUNK)) {
+                for (row in db.feed().existingIn(source, ids)) seen[row.source to row.itemId] = row.firstSeenAtMillis
+            }
+        }
+        val now = clock()
+        db.feed().upsertAll(
+            items.map { item ->
+                when (val stored = seen[item.source to item.itemId]) {
+                    null -> if (item.firstSeenAtMillis != 0L) item else item.copy(firstSeenAtMillis = now)
+                    else -> item.copy(firstSeenAtMillis = stored)
+                }
+            },
+        )
+    }
 
     /**
      * Call inside a transaction. Appends [allItems] that match to every smart playlist, or only to [only], when no hidden word or members-only switch
