@@ -94,6 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RecentWindowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.AutoCategoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoriesSplitPref
@@ -237,7 +238,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         TrackSeriesPref, LegacyScoreScalePref, scoreScalePref(ContentType.COMIC), TrackingSeededPref, OfficialRepoRemovedPref,
         HistoryPausedPref, HistoryKeepPref, historyRecordPref(SAMPLE_ID), historyKeepPref(SAMPLE_ID), AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
         TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID), ReusePagesPref, ReuseHeadersPref,
-        HideWatchedPref, ReadingModePref, PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, ReaderBackgroundPref, TapZonesPref, TapZonesSeenPref, PageChipPref, SkipReadPref, FirstPageAlonePref, SplitWidePagesPref, CropBordersPref, GrayscalePref, InvertColorsPref, PageDimPref, ReaderFullscreenPref, ReaderOrientationPref, VolumeKeysPref, BookFlowPref, BookPagesPerScreenPref, BookFontPref, BookCustomFontPref, BookTextSizePref, BookAlignmentPref, BookHyphenationPref, BookLineSpacingPref, BookParagraphSpacingPref, BookMarginsPref, BookColumnWidthPref, BookThemePref, BookStatusBarPref, VolumeBlockPref, EpisodeBlockPref, workReadingModePref(SAMPLE_ID, SAMPLE_ID), workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID), remoteSyncPref(SAMPLE_ID, SAMPLE_ID), SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
+        HideWatchedPref, RecentWindowPref, ReadingModePref, PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, ReaderBackgroundPref, TapZonesPref, TapZonesSeenPref, PageChipPref, SkipReadPref, FirstPageAlonePref, SplitWidePagesPref, CropBordersPref, GrayscalePref, InvertColorsPref, PageDimPref, ReaderFullscreenPref, ReaderOrientationPref, VolumeKeysPref, BookFlowPref, BookPagesPerScreenPref, BookFontPref, BookCustomFontPref, BookTextSizePref, BookAlignmentPref, BookHyphenationPref, BookLineSpacingPref, BookParagraphSpacingPref, BookMarginsPref, BookColumnWidthPref, BookThemePref, BookStatusBarPref, VolumeBlockPref, EpisodeBlockPref, workReadingModePref(SAMPLE_ID, SAMPLE_ID), workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID), remoteSyncPref(SAMPLE_ID, SAMPLE_ID), SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
         NewUploadsPref, NotifyForPref, BackgroundCheckPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref, BrowseShelvesPref, BrowseShelfLabelsPref, BrowseTypePref, FeedKindPref, FeedStartPref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref, DownloadAheadPref, DeleteReadPref, SaveThumbnailVariantsPref,
