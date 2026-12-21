@@ -478,7 +478,7 @@ fun SkeletonCard(large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE)
     }
 }
 
-/** Measures like the Feed's tag bar (`FeedTagBar`: scrolling chips, then a fixed filter action); keep in step when it changes. */
+/** Measures like the Feed's quick row (scrolling media chips, then a fixed filter action); keep in step when it changes. */
 @Composable
 fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
     modifier.fillMaxWidth().padding(end = LocalGridMargin.current),
@@ -492,7 +492,7 @@ fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
         // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
         repeat(3) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
     }
-    // why: docs/ui.md, the filter action stays fixed at the trailing end while the tag chips scroll beside it
+    // why: docs/ui.md, the filter action stays fixed at the trailing end while the media chips scroll beside it
     SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 48.dp, height = 32.dp))
 }
 

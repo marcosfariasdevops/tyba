@@ -7,14 +7,30 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 
+/** Hide finished as the editor's draft holds it: excluding the finished status. It is a preference, never part of [FeedFilter]. */
+internal val watchedFacet: FacetValue = FacetValue(FacetKind.STATUS, "watched")
+
+/** Whether this draft hides finished items. */
+internal val FacetSelection.hidesWatched: Boolean get() = watchedFacet in excluded[FacetKind.STATUS].orEmpty()
+
+/** This draft with Hide finished set to [hide]. */
+internal fun FacetSelection.withHideWatched(hide: Boolean): FacetSelection {
+    val rest = excluded - FacetKind.STATUS
+    return FacetSelection(included, if (hide) rest + (FacetKind.STATUS to setOf(watchedFacet)) else rest)
+}
+
+/** This draft with its [FeedFilter] facets replaced by [filter]'s, keeping Hide finished. */
+internal fun FacetSelection.withFilter(filter: FeedFilter): FacetSelection = filter.toFacetSelection().withHideWatched(hidesWatched)
+
 /**
- * The Feed filter's facet picks: the single included group and its exclusions, media types, source categories, and upload frequencies,
- * included and excluded. Sources and subscriptions are not facets and stay out of the selection.
+ * The Feed filter's facet picks: the single included group and its exclusions, media types, sources, source categories, and upload
+ * frequencies, included and excluded. Subscriptions stay out of the selection.
  */
 public fun FeedFilter.toFacetSelection(): FacetSelection {
     val included = buildMap<FacetKind, Set<FacetValue>> {
         groupId?.let { put(FacetKind.GROUP, setOf(FacetValue(FacetKind.GROUP, it.toString()))) }
         if (types.isNotEmpty()) put(FacetKind.MEDIA, types.map { FacetValue(FacetKind.MEDIA, it.name) }.toSet())
+        if (sources.isNotEmpty()) put(FacetKind.SOURCE, sources.map { FacetValue(FacetKind.SOURCE, it) }.toSet())
         if (categories.isNotEmpty()) put(FacetKind.SOURCE_CATEGORY, categories.map { FacetValue(FacetKind.SOURCE_CATEGORY, it) }.toSet())
         if (frequencies.isNotEmpty()) put(FacetKind.FREQUENCY, frequencies.map { FacetValue(FacetKind.FREQUENCY, it.name) }.toSet())
     }
@@ -28,12 +44,13 @@ public fun FeedFilter.toFacetSelection(): FacetSelection {
 }
 
 /**
- * This Feed filter with its facet-backed picks replaced by [facets] (the single included group and its exclusions, media types, source
- * categories and upload frequencies, included and excluded). Sources and subscriptions stay as they are.
+ * This Feed filter with its facet-backed picks replaced by [facets] (the single included group and its exclusions, media types, sources,
+ * source categories and upload frequencies, included and excluded). Subscriptions stay as they are.
  */
 public fun FeedFilter.withFacets(facets: FacetSelection): FeedFilter = copy(
     groupId = facets.included[FacetKind.GROUP].orEmpty().mapNotNull { it.id.toLongOrNull() }.firstOrNull(),
     types = facets.included[FacetKind.MEDIA].toContentTypes(),
+    sources = facets.included[FacetKind.SOURCE].orEmpty().map { it.id }.toSet(),
     categories = facets.included[FacetKind.SOURCE_CATEGORY].orEmpty().map { it.id }.toSet(),
     frequencies = facets.included[FacetKind.FREQUENCY].toFrequencies(),
     excludedGroups = facets.excluded[FacetKind.GROUP].orEmpty().mapNotNull { it.id.toLongOrNull() }.toSet(),

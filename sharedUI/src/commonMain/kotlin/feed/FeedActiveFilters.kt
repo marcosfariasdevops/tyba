@@ -25,23 +25,25 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_active_remove_exclusion
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_active_remove_filter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_clear_filters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_excluded
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_excluded
@@ -51,13 +53,15 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Feed's applied advanced filters as removable chips (docs/ui.md): nothing while [applied] is empty, else one
+ * The Feed's active filters as removable chips (docs/ui.md): nothing while [applied] is empty, else one
  * Material 3 [InputChip] per choice in a horizontally scrolling row, followed by a Clear filters button.
  */
 @Composable
 internal fun FeedActiveFilters(
     applied: List<AppliedChoice>,
     installed: List<InstalledExtension>,
+    groups: List<Group>,
+    subscriptions: List<Subscription>,
     onRemove: (AppliedChoice) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
@@ -66,15 +70,31 @@ internal fun FeedActiveFilters(
     val rssLabel = stringResource(CoreRes.string.source_rss)
     val localLabel = stringResource(CoreRes.string.local_source_name)
     // why: labels follow the applied list, not a lambda that runs whenever the row lays out
-    val chips = remember(applied, installed, rssLabel, localLabel) {
+    val chips = remember(applied, installed, groups, subscriptions, rssLabel, localLabel) {
         applied.map { choice ->
             when (choice) {
+                is AppliedChoice.Group -> ActiveFilterChip(
+                    choice = choice,
+                    key = "group/${choice.id}",
+                    tag = "feed-active-group-${choice.id}",
+                    label = FilterLabel.Literal(groups.firstOrNull { it.id == choice.id }?.name ?: choice.id.toString()),
+                    excluded = choice.excluded,
+                )
+
                 is AppliedChoice.Source -> ActiveFilterChip(
                     choice = choice,
                     key = "source/${choice.source}",
                     tag = "feed-active-source-${choice.source}",
                     label = FilterLabel.Literal(sourceName(choice.source, installed, rssLabel, choice.source, localLabel)),
                     excluded = false,
+                )
+
+                is AppliedChoice.Category -> ActiveFilterChip(
+                    choice = choice,
+                    key = "category/${choice.category}",
+                    tag = "feed-active-category-${choice.category}",
+                    label = FilterLabel.Category(choice.category),
+                    excluded = choice.excluded,
                 )
 
                 is AppliedChoice.Type -> ActiveFilterChip(
@@ -91,6 +111,22 @@ internal fun FeedActiveFilters(
                     tag = "feed-active-frequency-${choice.frequency.name}",
                     label = FilterLabel.Resource(choice.frequency.label),
                     excluded = choice.excluded,
+                )
+
+                is AppliedChoice.Highlight -> ActiveFilterChip(
+                    choice = choice,
+                    key = "highlight/${choice.kind.name}",
+                    tag = "feed-active-highlight-${choice.kind.name}",
+                    label = FilterLabel.Resource(choice.kind.label),
+                    excluded = false,
+                )
+
+                is AppliedChoice.Channel -> ActiveFilterChip(
+                    choice = choice,
+                    key = "channel/${choice.key}",
+                    tag = "feed-active-channel-${choice.key}",
+                    label = FilterLabel.Literal(subscriptions.firstOrNull { "${it.source}/${it.creatorId}" == choice.key }?.name ?: choice.key),
+                    excluded = false,
                 )
 
                 AppliedChoice.HideWatched -> ActiveFilterChip(
@@ -126,6 +162,7 @@ internal fun FeedActiveFilters(
 @Composable
 private fun ActiveFilterChipView(chip: ActiveFilterChip, onRemove: (AppliedChoice) -> Unit) {
     val label = when (val text = chip.label) {
+        is FilterLabel.Category -> categoryLabelOrSourceName(text.category)
         is FilterLabel.Literal -> text.value
         is FilterLabel.Resource -> stringResource(text.resource)
     }
@@ -145,17 +182,13 @@ private fun ActiveFilterChipView(chip: ActiveFilterChip, onRemove: (AppliedChoic
             contentDescription = removeLabel
             if (excludedLabel != null) stateDescription = excludedLabel
         }
+    // why: an exclusion reads as such in words, never by colour or an icon alone
+    val shownLabel = if (chip.excluded) stringResource(Res.string.feed_filter_excluded, label) else label
     InputChip(
         selected = false,
         onClick = { onRemove(chip.choice) },
         label = {
-            Text(
-                label,
-                Modifier.clearAndSetSemantics {},
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textDecoration = if (chip.excluded) TextDecoration.LineThrough else null,
-            )
+            Text(shownLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         modifier = modifier,
         leadingIcon = if (chip.excluded) {
@@ -173,6 +206,8 @@ private class ActiveFilterChip(val choice: AppliedChoice, val key: String, val t
 
 private sealed interface FilterLabel {
     data class Literal(val value: String) : FilterLabel
+
+    data class Category(val category: String) : FilterLabel
 
     data class Resource(val resource: StringResource) : FilterLabel
 }
