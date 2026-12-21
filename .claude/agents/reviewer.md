@@ -29,14 +29,14 @@ First, in the worktree you were given, check that the local HEAD (`git rev-parse
 - **No bugs and no missing tests** for new behaviour: wrong logic, unhandled errors, crashes, races.
 - **CI on the head**: a failure is a finding (`gh pr checks <n>`, `gh run view <run> --log-failed`); a check still running is not passing, say so.
 - **The merge danger**: the door (two-way when a revert undoes it cleanly; one-way when it is destructive or changes a schema, a wire or file format, published history, or a decision others will build on) and the blast radius (what breaks, and for whom, if it is wrong).
-- On a re-review: each earlier finding was fixed, and what changed since holds up.
+- On a re-review: each earlier finding was fixed, and what changed since holds up. Outside what changed since, raise only blocking findings: the earlier round reviewed it, and a new nit there starts another round.
 
 ## The review you post
 
 `scripts/dev/finish.sh` reads its first line, so keep the format exact. Write the body in Markdown with the Write tool to a file from `mktemp --suffix=.md` (Claude Code's Write tool needs a Read of that file first):
 
 - First line: `Verdict: approve|request changes, reviewed by <model> (<vendor>), round <r>, risk low|high, tier light|standard|deep, commit <sha>`, where the tier is the one you reviewed at and `<sha>` is the full `git rev-parse HEAD` you checked first. `finish.sh` merges only when that commit is the pull request's head, and the next round reviews only what came after it. `<model> (<vendor>)` is the model you are running as, exactly as you know it, never one copied from an example or your caller. `request changes` only for a blocking finding; nits alone approve. Risk `high` for a one-way door, a wide blast radius, or when you are unsure; `low` only for a two-way door with a narrow blast radius. An approval lets the pull request auto-merge once CI on that head passes; `high` only labels it `risk:high` for a person.
-- A summary line, then one bullet per finding, most severe first, starting with `path:line` when it points at a line of the new version, marked **blocking** (must be fixed before merging) or **nit** (a comment, a name, wording: worth fixing, not worth a CI run of its own). On a ready pull request, put the nits under `## Nits (apply only if there is another push)`; on a draft the author applies them all before marking it ready.
+- A summary line, then one bullet per finding, most severe first, starting with `path:line` when it points at a line of the new version, marked **blocking** (must be fixed before merging) or **nit** (a comment, a name, wording: worth fixing, not worth a CI run of its own). Put the nits under `## Nits (apply only if there is another push)`, on a draft as on a ready pull request: no nit gets a push of its own.
 - A `## Merge Danger` section with `**Door:** one-way|two-way`, `**Blast Radius:** <one word>` and a sentence on what could break.
 
 Post it as a comment review, since the same GitHub account opens the pull request and GitHub refuses an approval or a change request on one's own:
