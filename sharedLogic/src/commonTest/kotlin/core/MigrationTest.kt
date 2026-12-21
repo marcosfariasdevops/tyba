@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
@@ -56,6 +57,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): Path {
     val schema = Json.parseToJsonElement(testPath("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase/$version.json").readText())
@@ -74,6 +76,22 @@ private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): Path {
         close()
     }
     return file
+}
+
+private fun rowsAt(file: Path, sql: String): List<List<String?>> {
+    val connection = BundledSQLiteDriver().open(file.toString())
+    try {
+        val statement = connection.prepare(sql)
+        try {
+            val rows = mutableListOf<List<String?>>()
+            while (statement.step()) rows += (0 until statement.getColumnCount()).map { if (statement.isNull(it)) null else statement.getText(it) }
+            return rows
+        } finally {
+            statement.close()
+        }
+    } finally {
+        connection.close()
+    }
 }
 
 class MigrationTest {
@@ -677,6 +695,57 @@ class MigrationTest {
             assertEquals(ReleaseKind.ALBUM, db.feed().observe().first().single().releaseKind)
         } finally {
             db.close()
+            file.deleteQuietly()
+        }
+    }
+
+    @Test fun v54To55AddsFirstSeenFollowBaselinesAndInboxEvents() = runBlocking<Unit> {
+        val file = fileAt(54) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, lastRefreshMillis) VALUES ('rss', 'refreshed', 'Refreshed', 1, 1000)")
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'plain', 'Plain', 2)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'older', 'refreshed', 'Refreshed', 'VIDEO', 'Older', 'http://older', 1234)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'newer', 'plain', 'Plain', 'PODCAST', 'Newer', 'http://newer', 5678)")
+            execSQL("INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis, readAtMillis) VALUES ('rss', 'u-read', 'refreshed', 'Refreshed', 'VIDEO', 'Read', 'http://u-read', 11, 22)")
+            execSQL("INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis, readAtMillis) VALUES ('rss', 'u-unread', 'plain', 'Plain', 'PODCAST', 'Unread', 'http://u-unread', 33, NULL)")
+        }
+        val before = Clock.System.now().toEpochMilliseconds()
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        val after = Clock.System.now().toEpochMilliseconds()
+        try {
+            val feed = db.feed().observe().first().associateBy { it.itemId }
+            assertEquals(1234L, feed.getValue("older").firstSeenAtMillis)
+            assertEquals(5678L, feed.getValue("newer").firstSeenAtMillis)
+            assertEquals(0L, FeedItem("rss", "new", "plain", "Plain", ContentType.VIDEO, "New", "http://new").firstSeenAtMillis)
+        } finally {
+            db.close()
+        }
+        try {
+            val follow = rowsAt(file, "SELECT source, creatorId, generation, baselineComplete, baselineAtMillis FROM follow_states ORDER BY creatorId")
+            assertEquals(listOf(listOf("rss", "plain", "0", "1"), listOf("rss", "refreshed", "0", "1")), follow.map { it.take(4) })
+            assertEquals("1000", follow.first { it[1] == "refreshed" }[4])
+            val baseline = checkNotNull(follow.first { it[1] == "plain" }[4]?.toLongOrNull())
+            assertTrue(baseline in before..after, "plain follow baseline $baseline is outside $before..$after")
+
+            val inbox = rowsAt(
+                file,
+                "SELECT source, itemId, creatorId, creatorName, type, title, url, firstSeenAtMillis, discovery, ackAtMillis, ackOrigin, entryKey, subSource, subCreatorId, generation, kind " +
+                    "FROM inbox_events ORDER BY itemId",
+            )
+            val expected: List<List<String?>> = listOf(
+                listOf("rss", "u-read", "refreshed", "Refreshed", "VIDEO", "Read", "http://u-read", "11", "LEGACY", "22", "LEGACY", "rss:u-read", "rss", "refreshed", "0", "MEDIA"),
+                listOf("rss", "u-unread", "plain", "Plain", "PODCAST", "Unread", "http://u-unread", "33", "LEGACY", null, null, "rss:u-unread", "rss", "plain", "0", "MEDIA"),
+            )
+            assertEquals(expected, inbox)
+            assertEquals(
+                listOf(listOf<String?>("rss", "u-read", "22"), listOf<String?>("rss", "u-unread", null)),
+                rowsAt(file, "SELECT source, itemId, readAtMillis FROM updates ORDER BY itemId"),
+            )
+            val indexColumns = rowsAt(file, "SELECT name FROM pragma_index_list('inbox_events')").map { it.single()!! }.associateWith { name ->
+                rowsAt(file, "SELECT name FROM pragma_index_info('$name') ORDER BY seqno").map { it.single()!! }
+            }
+            assertTrue(indexColumns.values.any { it == listOf("ackAtMillis", "subSource", "subCreatorId") }, "missing ack/sub indexes: $indexColumns")
+            assertTrue(indexColumns.values.any { it == listOf("entryKey") }, "missing entryKey index: $indexColumns")
+        } finally {
             file.deleteQuietly()
         }
     }
