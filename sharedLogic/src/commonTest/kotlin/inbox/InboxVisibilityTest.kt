@@ -23,8 +23,6 @@ class InboxVisibilityTest {
     private val preferredGroup = InboxGroupKey.Publisher(youtube.source, youtube.creatorId)
     private val otherGroup = InboxGroupKey.Publisher(peertube.source, peertube.creatorId)
 
-    private val TestGraph.inbox: InboxRepository get() = get()
-
     private suspend fun TestGraph.show(source: String, creatorId: String, shown: Boolean) = subscriptions.setShowInInbox(assertNotNull(db.subscriptions().get(source, creatorId)), shown)
 
     private suspend fun TestGraph.show(sub: Subscription, shown: Boolean) = show(sub.source, sub.creatorId, shown)

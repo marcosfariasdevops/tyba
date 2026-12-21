@@ -72,7 +72,6 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val HOUR = 3_600_000L
@@ -513,7 +512,10 @@ class FeedShellUiTest : UiTest() {
         node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         val layout = results.single()
         assertEquals(1, layout.lineCount, "$text in $within takes one line")
-        assertFalse(layout.hasVisualOverflow, "$text in $within is not cut")
+        // why: hasVisualOverflow also reports a fraction of a pixel lost to rounding the text's size, so one pixel is allowed
+        val paragraph = layout.multiParagraph
+        assertTrue(paragraph.maxIntrinsicWidth <= layout.size.width + 1f, "$text in $within: ${paragraph.maxIntrinsicWidth} px of text in ${layout.size.width}")
+        assertTrue(paragraph.height <= layout.size.height + 1f, "$text in $within: ${paragraph.height} px of text height in ${layout.size.height}")
     }
 
     @Test fun theEditorKeepsItsLabelsWholeOnAPhoneAtTheLargestFont() = runComposeUiTest(360, 800) {
