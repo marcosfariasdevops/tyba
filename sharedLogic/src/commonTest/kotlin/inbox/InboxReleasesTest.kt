@@ -136,6 +136,43 @@ class InboxReleasesTest {
         assertEquals(listOf("b1"), lib.db.inbox().list().map { it.itemId })
     }
 
+    @Test fun aChapterReadInAReleaseWithoutAFeedRowRecordsNothing() = runTest {
+        val lib = testGraph(clock = { INBOX_START + INBOX_DAY })
+        lib.follow(other.source, other.creatorId)
+        val unlisted = chapter(other, "unlisted", hour = 1)
+        lib.read(unlisted)
+        // why: the same number in another section is another entry
+        val elsewhere = chapter(other, "elsewhere", hour = 1, number = 13.0)
+        lib.read(elsewhere.copy(entry = elsewhere.entry?.copy(sectionId = "s2", section = 2)))
+
+        lib.round(newer, chapter(other, "next", hour = 4, number = 13.0))
+
+        assertEquals(listOf("next"), lib.db.inbox().list().map { it.itemId })
+    }
+
+    @Test fun aChapterReadInAReleaseWithoutAFeedRowOnTheLinkedSourceRecordsNothing() = runTest {
+        val lib = linkedSeries()
+        lib.db.feed().upsertAll(listOf(newer))
+        lib.read(chapter(other, "unlisted", hour = 1))
+
+        lib.round(a)
+
+        assertTrue(lib.db.inbox().list().isEmpty())
+    }
+
+    @Test fun readingAReleaseWithoutAFeedRowResolvesTheEventOfTheLinkedSource() = runTest {
+        val lib = linkedSeries()
+        lib.db.feed().upsertAll(listOf(newer))
+        lib.round(a)
+        assertEquals("a", lib.db.inbox().list().single().itemId)
+
+        lib.read(chapter(other, "unlisted", hour = 1))
+
+        val event = lib.db.inbox().list().single()
+        assertNotNull(event.ackAtMillis)
+        assertEquals(InboxAckOrigin.CONSUMED, event.ackOrigin)
+    }
+
     @Test fun aSecondReleaseOfAChapterWithAHistoryRowRecordsNothing() = runTest {
         val lib = testGraph(clock = { INBOX_START + INBOX_DAY })
         lib.follow(other.source, other.creatorId)
