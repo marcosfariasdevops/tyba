@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
@@ -384,6 +385,18 @@ class BackupTablesTest {
                 FollowState("rss", "src-complete", generation = 2, baselineComplete = false),
             ),
         )
+        dst.db.subscriptions().insertIgnore(
+            listOf(
+                Subscription("rss", "same", "Same"),
+                Subscription("rss", "local-higher", "Local higher"),
+            ),
+        )
+        dst.db.feed().upsertAll(
+            listOf(
+                FeedItem("rss", "same-item", "same", "Same", ContentType.VIDEO, "T", "http://t", fetchedAtMillis = 1, firstSeenAtMillis = 1),
+                FeedItem("rss", "local-item", "local-higher", "Local higher", ContentType.VIDEO, "T", "http://t", fetchedAtMillis = 1, firstSeenAtMillis = 1),
+            ),
+        )
         dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
         val expected = mapOf(
             "new" to FollowState("rss", "new", generation = 5, baselineComplete = false),
@@ -393,6 +406,25 @@ class BackupTablesTest {
             "src-complete" to FollowState("rss", "src-complete", generation = 2, baselineComplete = false),
         )
         assertEquals(expected, dst.db.followStates().list().associateBy { it.creatorId })
+    }
+
+    @Test fun followStateBaselineIsDroppedWhenTheRestoredFollowHasNoFeedRows() = runTest {
+        val lib = testGraph()
+        lib.db.subscriptions().insertIgnore(listOf(Subscription("rss", "gone", "Gone")))
+        lib.db.followStates().upsert(FollowState("rss", "gone", generation = 3, baselineComplete = true, baselineAtMillis = 50))
+        lib.db.feed().upsertAll(
+            listOf(FeedItem("rss", "gone-1", "gone", "Gone", ContentType.VIDEO, "T", "http://t", fetchedAtMillis = 1, firstSeenAtMillis = 1)),
+        )
+        val backup = lib.backup.export()
+        lib.db.subscriptions().delete("rss", "gone")
+        assertTrue(lib.db.feed().list().isEmpty(), "the subscription delete must cascade to its feed rows")
+        assertEquals(FollowState("rss", "gone", generation = 3, baselineComplete = true, baselineAtMillis = 50), lib.db.followStates().get("rss", "gone"))
+
+        lib.backup.restore(backup, RestoreMode.MERGE)
+        assertEquals(
+            FollowState("rss", "gone", generation = 3, baselineComplete = false, baselineAtMillis = null),
+            lib.db.followStates().get("rss", "gone"),
+        )
     }
 
     @Test fun cancellingTheRestoreWhileAnExtensionReinstallsEndsItWithoutFailingTheRest() = runBlocking<Unit> {

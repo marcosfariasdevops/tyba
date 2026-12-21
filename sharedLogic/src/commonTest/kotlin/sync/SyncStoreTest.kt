@@ -359,6 +359,21 @@ class SyncStoreTest {
         for (d in listOf(a, b)) assertEquals(expected, d.library.db.followStates().list().associateBy { it.creatorId })
     }
 
+    @Test fun aDistrustedFollowStateLosesToThePeersRow() = runBlocking<Unit> {
+        val a = Device("a")
+        val b = Device("b")
+        a.store.start("a")
+        b.store.start("b")
+        b.library.db.followStates().upsert(FollowState("rss", "c", generation = 4, baselineComplete = true, baselineAtMillis = 100))
+        b.store.distrust(setOf("follow_states"))
+        assertEquals(0L, checkNotNull(b.store.logged("follow_states", """["rss","c"]""")).ts)
+        a.library.db.followStates().upsert(FollowState("rss", "c", generation = 3, baselineComplete = false))
+
+        val result = pull(b, a)
+        assertEquals(1, result.applied)
+        assertEquals(FollowState("rss", "c", generation = 3, baselineComplete = false), b.library.db.followStates().get("rss", "c"))
+    }
+
     @Test fun changesTravelThroughAThirdDevice() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
