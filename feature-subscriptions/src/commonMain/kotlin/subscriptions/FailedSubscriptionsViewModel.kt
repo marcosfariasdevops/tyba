@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What Failed subscriptions draws: [failed] is null until loaded; [retrying] holds the keys being retried; [unsubFor] is the open question; [sources] names each source. */
+@Immutable
 data class FailedSubscriptionsUiState(
     val failed: List<Subscription>? = null,
     val retrying: Set<String> = emptySet(),

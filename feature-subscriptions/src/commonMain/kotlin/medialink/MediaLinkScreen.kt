@@ -109,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.RecentItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
@@ -174,6 +175,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_reference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /** What the media link page asks of its ViewModel; each is one of [MediaLinkViewModel]'s functions or values. */
@@ -209,6 +211,7 @@ class MediaLinkEvents(
 fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: MediaLinkViewModel = koinViewModel(parameters = mediaLinkParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val items by viewModel.items.collectAsStateWithLifecycle()
+    val prefs = koinInject<PrefStore>()
     val events = remember(viewModel) {
         MediaLinkEvents(
             viewModel::selectTab,
@@ -233,11 +236,11 @@ fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: (
             viewModel.sections,
         )
     }
-    MediaLinkContent(state, items, events, route, onPlay, onBack)
+    MediaLinkContent(state, items, events, route, onPlay, onBack, prefs)
 }
 
 @Composable
-private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, events: MediaLinkEvents, route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
+private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, events: MediaLinkEvents, route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, prefs: PrefStore? = null) {
     val page = state.page
     val link = page?.link
     val density = items.density
@@ -256,7 +259,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
         key(memberKey) {
             val scope = rememberCoroutineScope()
             val holder = remember(memberKey) { events.tabs(scope, memberKey.source, memberKey.refId) }
-            rememberChannelBody(holder, content?.local, memberKey.source, memberKey.refId, selected.view.name, selected.view.avatar, content?.channel)
+            rememberChannelBody(holder, content?.local, memberKey.source, memberKey.refId, selected.view.name, selected.view.avatar, content?.channel, prefs)
         }
     } else {
         null
@@ -386,7 +389,7 @@ private fun LinkHeader(
     var picking by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar, Sizes.avatarLarge) }
+            Box(Modifier.clearAndSetSemantics {}) { Avatar(link.name, link.avatar, Sizes.avatarLarge, source = link.avatarMember?.source) }
             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                 Text(link.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(SubscriptionsRes.string.media_link), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -417,7 +420,7 @@ private fun LinkHeader(
                                 picking = false
                                 events.onAvatar(m.key)
                             },
-                            leadingIcon = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar, 24.dp) } },
+                            leadingIcon = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar, 24.dp, source = m.key.source) } },
                             trailingIcon = if (m.key == link.avatarMember) ({ Icon(Icons.Default.Check, null) }) else null,
                         )
                     }
@@ -594,7 +597,7 @@ private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, st
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         DragGrip(reorder)
-                        Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar) }
+                        Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar, source = m.key.source) }
                         Column(Modifier.weight(1f).padding(horizontal = Spacing.sm).semantics(mergeDescendants = true) { contentDescription = description }) {
                             Text(m.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {

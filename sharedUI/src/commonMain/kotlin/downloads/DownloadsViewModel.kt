@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -48,6 +49,7 @@ internal val SeriesDownloads.key: String get() = "$source/$seriesId"
  * ([confirmDelete]), the read chapters of the open series ([confirmRead]) or all of its chapters ([confirmAll]). [items] is each row's item state by its
  * download key, [density] the layout of the list and [hiddenBy] the setting that hides every stored row, when one does.
  */
+@Immutable
 internal data class DownloadsUiState(
     val rows: List<DownloadEntry>? = null,
     val series: List<SeriesDownloads> = emptyList(),

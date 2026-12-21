@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.maxMemoryBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hostAllowed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.linkDomain
@@ -24,7 +25,7 @@ import okio.buffer
 import kotlin.math.roundToInt
 
 // why: the unpacked bytes are held whole next to the decoded tree, so the cap follows the heap
-internal val MIHON_MAX_BYTES: Int = minOf(64L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 8).toInt()
+internal val MIHON_MAX_BYTES: Int = minOf(64L * 1024 * 1024, maxMemoryBytes() / 8).toInt()
 
 /** Mihon's `Backup` message: only the fields the import needs. */
 @OptIn(ExperimentalSerializationApi::class)

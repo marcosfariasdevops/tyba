@@ -9,6 +9,7 @@ import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
@@ -136,14 +138,11 @@ import org.koin.compose.KoinIsolatedContext
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
-import java.util.Collections
-import java.util.WeakHashMap
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 // why: TestHost is handed only the graph, so it finds the rest of that graph's fixture (the player and the downloads) here
-private val fixtures = Collections.synchronizedMap(WeakHashMap<TestGraph, AppFixture>())
+private val fixtures = weakFixtureMap<TestGraph, AppFixture>()
 
 /** Shared by every ui test: the app's graph over an in-memory database, a fake player and the locals the screens read. */
 internal fun testFixture(
@@ -277,7 +276,6 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single<ExtensionRepository> { graph.extensions }
     single<FeedRepository> { graph.feed }
     single<FeedHighlights> { graph.get() }
-    single<StreamRepository> { graph.streams }
     single<ChannelRepository> { graph.channels }
     single<SubscriptionRepository> { graph.subscriptions }
     single<BackupRepository> { graph.backup }
@@ -285,9 +283,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { graph.tunnelControl }
     single { graph.trackerLogin }
     single { graph.device }
-    single(BackgroundScope) { graph.scope }
     single<() -> Long>(Clock) { graph.clock }
-    single(IoDispatcher) { graph.ioDispatcher }
     single<GroupRepository> { graph.groups }
     single<MediaLinkRepository> { graph.mediaLinkRepository }
     single<UpdatesRepository> { graph.updates }
@@ -310,7 +306,6 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { graph.sourceCalls }
     single { graph.db.textVariants() }
     single { graph.watchTogether }
-    single { graph.device }
     single { graph.workReader }
     single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
     single<CoroutineScope>(BackgroundScope) { graph.scope }
@@ -320,7 +315,6 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { player }
     single { player.platform }
     single { player.controller }
-    single(Clock) { graph.clock }
     single { player.downloads }
     single { graph.startup }
     single { graph.linkResolver }
@@ -332,6 +326,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
 @Composable
 internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null) {
     val koin = remember(graph, player) { koinApplication { modules(testAppModule(graph, player)) } }
+    DisposableEffect(koin) { onDispose { koin.close() } }
     KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock) }
 }
 
@@ -389,6 +384,7 @@ internal fun TestHost(
     val ui = remember(graph, player) { player ?: testPlayerUi(graph, levels) }
     // why: a destination under test takes its ViewModel with koinViewModel, so it needs the graph App would have
     val koin = remember(graph, ui) { koinApplication { modules(testAppModule(graph, ui)) } }
+    DisposableEffect(koin) { onDispose { koin.close() } }
     val titleLanguages = remember(koin) { koin.koin.get<TitleLanguagesUseCase>() }
     KoinIsolatedContext(koin) {
         CompositionLocalProvider(
@@ -451,7 +447,7 @@ internal fun withScreenTestMain(main: CoroutineDispatcher, test: () -> Unit) {
 // why: a coroutine is noted when it first asks this dispatcher whether it must dispatch; one started UNDISPATCHED that parks in a delay before any later dispatch is not tracked
 // (it would need a hook where the coroutine starts), and such a coroutine is not among the leaks seen in sharedUI's screen tests
 private class ScreenTestMain(private val delegate: CoroutineDispatcher) : CoroutineDispatcher() {
-    private val jobs: MutableSet<Job> = ConcurrentHashMap.newKeySet()
+    private val jobs: MutableSet<Job> = concurrentSet()
 
     override fun isDispatchNeeded(context: CoroutineContext): Boolean {
         context[Job]?.let { job -> if (jobs.add(job)) job.invokeOnCompletion { jobs.remove(job) } }
@@ -463,3 +459,12 @@ private class ScreenTestMain(private val delegate: CoroutineDispatcher) : Corout
     // why: bounded, like joinViewModels, so a coroutine that ignores cancellation fails this test instead of hanging the whole run
     fun end() = runBlocking { withTimeout(5_000) { jobs.toList().forEach { it.cancelAndJoin() } } }
 }
+
+/** A thread-safe map with weak keys, for fixtures looked up by the AppFixture a screen test still holds. */
+internal expect fun <K : Any, V : Any> weakFixtureMap(): MutableMap<K, V>
+
+/** A fresh temporary directory for a test's files. */
+internal expect fun tempDirectory(prefix: String = "tyba"): okio.Path
+
+/** A repository key's public bytes and the signature of [signedMessage] for [manifest] and [bundle]. */
+internal expect fun signManifestBundle(manifest: ByteArray, bundle: ByteArray): Pair<ByteArray, ByteArray>

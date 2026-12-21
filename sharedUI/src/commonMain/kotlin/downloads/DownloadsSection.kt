@@ -79,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.keptBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.rowActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
@@ -107,7 +108,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PORTRAIT_ASPECT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Scrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
@@ -115,6 +115,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
@@ -126,6 +127,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -321,7 +323,7 @@ private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, o
             AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(LayoutScreen.DOWNLOADS, d, width, events.onDensity) }
             val rows = state.rows
             when {
-                rows == null -> gridLayout(d, width).let { MediaGrid(it) { loadingSkeletons(it) } }
+                rows == null -> DownloadsLoading(state.filter, gridLayout(d, width))
 
                 rows.isEmpty() -> GateOrEmpty(state.hiddenBy, events.onSfwOff) { EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty)) }
 
@@ -351,6 +353,30 @@ private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, o
         }
     }
     DownloadDialogs(state, events.dialogs)
+}
+
+/** Downloads' loading state in the same shape as its grid: portrait series tiles for comics and media cards for videos. */
+@Composable
+private fun DownloadsLoading(filter: DownloadFilter, layout: GridLayout) {
+    val skeletonShown = rememberSkeletonDelay()
+    val margin = LocalGridMargin.current
+    // why: only the Comics filter knows its rows are series tiles before they load; any other filter loads with media cards
+    val comics = filter == DownloadFilter.COMICS
+    MediaGrid(layout) {
+        if (comics) {
+            val perRow = ((layout.width - (margin - Spacing.sm) * 2) / ComicTile).toInt().coerceAtLeast(3)
+            items(2, key = { "comics-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) {
+                if (skeletonShown.value) {
+                    Row(Modifier.fillMaxWidth()) {
+                        repeat(perRow) { Box(Modifier.weight(1f)) { SkeletonCard(shape = CardShape.PORTRAIT) } }
+                    }
+                }
+            }
+        }
+        if (!comics) {
+            loadingSkeletons(layout, count = layout.columns * 2, shape = CardShape.LANDSCAPE, delay = skeletonShown)
+        }
+    }
 }
 
 /** The three confirm dialogs, each held in [DownloadsUiState] so an open one survives process death. */
@@ -479,7 +505,7 @@ internal fun SeriesTile(s: SeriesDownloads, selected: Boolean, modifier: Modifie
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(Spacing.sm).testTag("downloads-series-tile"),
     ) {
         Box {
-            Thumbnail(s.cover, ContentType.COMIC, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, aspect = PORTRAIT_ASPECT)
+            Thumbnail(s.cover, ContentType.COMIC, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, aspect = CardShape.PORTRAIT.aspect, itemSource = s.source)
             if (s.done > 0) {
                 Badge(Alignment.TopEnd) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -544,7 +570,7 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, onPlay: (PlayItem) -> Unit, 
                 item(key = "header", contentType = "header") {
                     Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
                         Row {
-                            Thumbnail(s.cover, ContentType.COMIC, Modifier.width(72.dp), shape = MaterialTheme.shapes.medium, aspect = PORTRAIT_ASPECT)
+                            Thumbnail(s.cover, ContentType.COMIC, Modifier.width(72.dp), shape = MaterialTheme.shapes.medium, aspect = CardShape.PORTRAIT.aspect, itemSource = s.source)
                             Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                                 if (onBack == null) Text(s.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(seriesSummary(s, seriesWords(s)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

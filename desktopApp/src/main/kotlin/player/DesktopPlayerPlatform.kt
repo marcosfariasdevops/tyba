@@ -4,13 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.skia.Image
@@ -44,7 +45,7 @@ class DesktopPlayerPlatform(
 
     @Composable
     override fun VideoSurface(modifier: Modifier) {
-        val rendered = mpv.state.collectAsState().value.rendered
+        val rendered = mpv.state.collectAsStateWithLifecycle().value.rendered
         Box(modifier.background(Color.Black)) {
             MpvVideo(mpv.renderer, Modifier.fillMaxSize())
             // why: the renderer keeps drawing the previous item's last frame until mpv decodes the new item's first
@@ -87,7 +88,7 @@ class DesktopPlayerPlatform(
 
 private class DesktopWindowMode(private val window: () -> WindowState?) : WindowMode {
     private val _fullscreen = MutableStateFlow(false)
-    override val fullscreen: StateFlow<Boolean> = _fullscreen
+    override val fullscreen: StateFlow<Boolean> = _fullscreen.asStateFlow()
     private var placementBeforeFullscreen = WindowPlacement.Floating
     override fun setFullscreen(on: Boolean) {
         window()?.let { w ->
@@ -99,7 +100,7 @@ private class DesktopWindowMode(private val window: () -> WindowState?) : Window
 
     // WHY: Main.kt moves and resizes the window on this flag; mpv draws into one surface, so PiP is the main window, not a second one
     private val _inPictureInPicture = MutableStateFlow(false)
-    override val inPictureInPicture: StateFlow<Boolean> = _inPictureInPicture
+    override val inPictureInPicture: StateFlow<Boolean> = _inPictureInPicture.asStateFlow()
     override fun enterPictureInPicture() {
         if (_fullscreen.value) setFullscreen(false)
         _inPictureInPicture.value = true

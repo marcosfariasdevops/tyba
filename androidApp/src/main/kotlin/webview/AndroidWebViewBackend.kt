@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.webview
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.http.SslError
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
@@ -18,6 +19,7 @@ import androidx.webkit.Profile
 import androidx.webkit.ProfileStore
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
+import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
@@ -25,13 +27,20 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WEBVIEW_SCRIPT_PENDING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewLoadOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPagePayload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.appendInterceptedRequest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.boundedInterceptedRequests
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.formatSetCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.mergeInterceptedRequests
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sanitizeWebViewRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sanitizedExtensionStorageName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewScriptStateKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +61,7 @@ import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 
 private const val SELECTOR_POLL_MILLIS = 150L
+private const val SCRIPT_POLL_MILLIS = 50L
 private const val HTTP_FORBIDDEN = 403
 
 internal class InteractiveWebViewRequest(
@@ -108,6 +118,7 @@ class AndroidWebViewBackend(
 
         withContext(mainDispatcher) {
             var webView: WebView? = null
+            var hookHandler: ScriptHandler? = null
             try {
                 setProxyOverride(proxy)
                 val created = WebView(context)
@@ -121,6 +132,15 @@ class AndroidWebViewBackend(
                 }
                 seedCookies(cookieManager, policy, cookies)
                 configureSandboxedSettings(created.settings)
+                val hookScript = if (request.intercept.isNotEmpty()) {
+                    interceptHookScript(policy, request.intercept, request.captureResponseBody)
+                } else {
+                    null
+                }
+                if (hookScript != null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                    hookHandler = WebViewCompat.addDocumentStartJavaScript(created, hookScript, setOf("*"))
+                }
+                val onPageStartedScript = hookScript?.takeIf { hookHandler == null }
 
                 val pageFinished = CompletableDeferred<Unit>()
                 created.webViewClient = createPolicyClient(
@@ -129,6 +149,7 @@ class AndroidWebViewBackend(
                     interceptPatterns = request.intercept,
                     intercepted = intercepted,
                     visitedHosts = visitedHosts,
+                    onPageStartedScript = onPageStartedScript,
                     onPageFinishedCallback = { if (!pageFinished.isCompleted) pageFinished.complete(Unit) },
                     onRenderProcessGoneCallback = {
                         if (!pageFinished.isCompleted) {
@@ -136,12 +157,14 @@ class AndroidWebViewBackend(
                         }
                     },
                 )
-                created.loadUrl(request.url, request.headers)
+                created.loadUrl(request.url, sanitizeWebViewRequestHeaders(request.headers))
 
                 val timeout = request.timeoutMillis ?: 30_000L
                 val selector = request.waitForSelector?.takeIf { it.isNotBlank() }
                 var selectorMatched = selector == null
-                withTimeoutOrNull(timeout) {
+                val extractScript = pageExtractScript(request.script?.takeIf { it.isNotBlank() }, webViewScriptStateKey())
+                var payload: WebViewPagePayload? = null
+                val completed = withTimeoutOrNull(timeout) {
                     pageFinished.await()
                     if (selector != null) {
                         waitForSelector(created, selector)
@@ -150,27 +173,32 @@ class AndroidWebViewBackend(
                     if (request.intercept.isNotEmpty() && intercepted.isEmpty()) {
                         waitForIntercept(intercepted)
                     }
+                    payload = readPagePayload(created, extractScript)
+                    true
                 }
-                if (!pageFinished.isCompleted || !selectorMatched) {
+                if (!pageFinished.isCompleted || !selectorMatched || completed == null) {
                     throw ExtensionRejected("webview load timed out for ${request.url}")
                 }
-                val finalUrl = created.url?.takeIf { policy.isUrlAllowed(it) } ?: request.url
-                val scriptResult = request.script?.takeIf { it.isNotBlank() }?.let { evalJs(created, it) }
-                val html = evalJs(created, "document.documentElement ? document.documentElement.outerHTML : ''").orEmpty()
+                val page = payload ?: WebViewPagePayload()
+                val finalUrl = page.url.takeIf { policy.isUrlAllowed(it) }
+                    ?: created.url?.takeIf { policy.isUrlAllowed(it) }
+                    ?: request.url
                 val userAgent = created.settings.userAgentString
                 val updatedCookies = readCookies(cookieManager, policy, visitedHosts.toList(), cookies)
+                val mergedIntercepted = mergeInterceptedRequests(intercepted.toList(), page.intercepted)
                 WebViewLoadOutcome(
                     result = WebViewResult(
                         url = finalUrl,
-                        html = html,
-                        scriptResult = scriptResult,
-                        intercepted = intercepted.toList(),
+                        html = page.html,
+                        scriptResult = page.scriptResult,
+                        intercepted = boundedInterceptedRequests(mergedIntercepted, policy, request.intercept, request.captureResponseBody),
                         userAgent = userAgent,
                     ),
                     cookies = updatedCookies,
                     userAgent = userAgent,
                 )
             } finally {
+                hookHandler?.remove()
                 withContext(NonCancellable) {
                     webView?.stopLoading()
                     webView?.destroy()
@@ -275,6 +303,18 @@ class AndroidWebViewBackend(
             if (cont.isActive) cont.resume(unquoteEvalResult(value))
         }
     }
+
+    private suspend fun readPagePayload(webView: WebView, extractScript: String): WebViewPagePayload {
+        while (true) {
+            val raw = evalJs(webView, extractScript)
+            if (raw == WEBVIEW_SCRIPT_PENDING) {
+                delay(SCRIPT_POLL_MILLIS)
+                continue
+            }
+            if (raw.isNullOrBlank()) return WebViewPagePayload()
+            return parsePagePayload(raw) ?: WebViewPagePayload()
+        }
+    }
 }
 
 internal data class ProfileStorage(
@@ -365,6 +405,7 @@ internal fun createPolicyClient(
     interceptPatterns: List<String> = emptyList(),
     intercepted: MutableList<InterceptedRequest>? = null,
     visitedHosts: MutableSet<String>? = null,
+    onPageStartedScript: String? = null,
     onBlockedNavigation: ((String) -> Unit)? = null,
     onPageFinishedCallback: ((String?) -> Unit)? = null,
     onRenderProcessGoneCallback: (() -> Unit)? = null,
@@ -379,6 +420,10 @@ internal fun createPolicyClient(
         return false
     }
 
+    override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+        if (onPageStartedScript != null) view?.evaluateJavascript(onPageStartedScript, null)
+    }
+
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         val target = request.url.toString()
         if (policy.isBlankUrl(target)) return null
@@ -386,12 +431,10 @@ internal fun createPolicyClient(
             return WebResourceResponse("text/plain", "utf-8", HTTP_FORBIDDEN, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
         }
         runCatching { URI(target).host }.getOrNull()?.takeIf { it.isNotBlank() }?.let { visitedHosts?.add(it) }
-        if (intercepted != null && policy.matchesIntercept(target, interceptPatterns)) {
-            intercepted += InterceptedRequest(
-                url = target,
-                method = request.method ?: "GET",
-                headers = request.requestHeaders.orEmpty(),
-            )
+        if (intercepted != null) {
+            appendInterceptedRequest(intercepted, policy, interceptPatterns, target, request.method) {
+                request.requestHeaders.orEmpty()
+            }
         }
         return null
     }

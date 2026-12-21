@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -44,10 +44,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.view
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowsePlace
@@ -95,8 +98,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 /**
  * What a Browse page's frame does besides searching (docs/ui.md), handed down from [BrowseViewModel]: the cards' item [menu], [subscribe] for their
@@ -132,6 +135,9 @@ internal fun BrowseFrame(
     onPlay: (PlayItem) -> Unit,
     actions: @Composable RowScope.(Dp) -> Unit = {},
     header: @Composable () -> Unit = {},
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
+    prefs: PrefStore? = null,
     content: @Composable (ShelfEnv) -> Unit,
 ) {
     // why: before the first frame, so a search from somewhere else never shows for a frame; an effect would run after it
@@ -161,7 +167,7 @@ internal fun BrowseFrame(
     CompositionLocalProvider(LocalGridMargin provides margin) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
-            val env = rememberShelfEnv(ui, events.menu, width, onPlay, subscribe)
+            val env = rememberShelfEnv(ui, events.menu, width, onPlay, subscribe, prefs)
             Column(Modifier.fillMaxSize()) {
                 if (installed == null || keys.isEmpty()) {
                     AppBar(title) { actions(width) }
@@ -186,7 +192,7 @@ internal fun BrowseFrame(
                     return@Column
                 }
                 val name = session.only?.let { env.names[it] } ?: if (session.widened) stringResource(Res.string.browse_where_all) else where
-                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, events.setSearchDensity, ui.hideSubscribed, events.setHideSubscribed, events.turnSfwOff) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
+                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, events.setSearchDensity, ui.hideSubscribed, events.setHideSubscribed, events.turnSfwOff, extensions = extensions, device = device, prefs = prefs) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
             }
         }
     }
@@ -196,19 +202,24 @@ internal fun BrowseFrame(
 @Composable
 internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) {
     val state by session.uiState.collectAsStateWithLifecycle()
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
+    val prefs = koinInject<PrefStore>()
     val browse = state.sources.browseSources.orEmpty()
     val feedable = browse.feedable()
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }
     val view = rememberCatalogView(session, feedable)
     val type = pickedType(view.state.types, state.type)
+    val homeGrid = rememberLazyGridState()
+    var scrolledType by remember { mutableStateOf(type) }
     var managing by rememberSaveable { mutableStateOf(false) }
     val shell = LocalShell.current
     ScrollToTopOnReselect(BrowseRoute, session.field.grid)
-    ScrollToTopOnReselect(BrowseRoute, session.homeGrid)
+    ScrollToTopOnReselect(BrowseRoute, homeGrid)
     LaunchedEffect(type) {
-        if (session.homeType != type) {
-            session.homeType = type
-            session.homeGrid.scrollToItem(0)
+        if (scrolledType != type) {
+            scrolledType = type
+            homeGrid.scrollToItem(0)
         }
     }
     val everything = searchable.map { it.key }
@@ -236,6 +247,9 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
                 session.selectType(it)
             })
         },
+        extensions = extensions,
+        device = device,
+        prefs = prefs,
     ) { env ->
         when {
             searchable.isEmpty() && feedable.isEmpty() -> EmptyState(
@@ -249,12 +263,12 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
 
             type == null -> {
                 LoadingBar(view.state.loading)
-                HomeLoading(view.state, env, onRetry = view.retrySource) { EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none)) }
+                HomeLoading(view.state, env, onRetry = view.retrySource, extensions = extensions, device = device) { EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none)) }
             }
 
             else -> {
                 LoadingBar(view.state.loading)
-                TypeHome(view, type, session.homeGrid, env, { shell.nav.openBrowseSource(BrowseSourceRoute(it)) }, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) })
+                TypeHome(view, type, homeGrid, env, { shell.nav.openBrowseSource(BrowseSourceRoute(it)) }, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) }, extensions = extensions, device = device)
             }
         }
     }
@@ -266,13 +280,12 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     }
 }
 
-/** One search result or shelf entry: a card with a Subscribe action for its channel; [portrait] is a comic's cover, [showSource] the source badge. */
+/** One search result or shelf entry: a card with a Subscribe action for its channel; [showSource] draws the source badge. */
 @Composable
 internal fun SourcedEntry(
     sourced: SourcedItem,
     layout: GridLayout,
     env: ShelfEnv,
-    portrait: Boolean = false,
     showSource: Boolean = true,
 ) {
     val (source, item, sourceId) = sourced
@@ -297,7 +310,6 @@ internal fun SourcedEntry(
         ),
         source = if (showSource) SourceBadge(env.names[key] ?: source, env.icons[key]) else null,
         creatorAvatar = creator?.let { c -> CreatorAvatar(c.avatar ?: env.subs.firstOrNull { it.source == source && it.creatorId == c.id }?.avatar) },
-        portrait = portrait,
     )
     if (linking && seriesMember != null) AddToMediaLinkScreen(seriesMember) { linking = false }
 }
@@ -307,8 +319,7 @@ internal fun LazyGridScope.sourcedItems(
     list: List<SourcedItem>,
     layout: GridLayout,
     env: ShelfEnv,
-    portrait: Boolean = false,
     showSource: Boolean = true,
 ) = items(list, key = { "${it.key}/${it.item.id}" }, contentType = { "item" }) { sourced ->
-    SourcedEntry(sourced, layout, env, portrait, showSource)
+    SourcedEntry(sourced, layout, env, showSource)
 }

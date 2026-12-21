@@ -51,6 +51,8 @@ Before: `:sharedUI:jvmTest` (91 s) and `:sharedLogic:jvmTest` (55 s) always ran,
 
 To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/profile/*.html`. To see why a task missed the cache: `-Dorg.gradle.caching.debug=true`, then compare the input hashes it prints in two checkouts. Build scans (`--scan`) upload to a public service, so they are not used here.
 
+About files generated in the build directory have no `--profile` before/after measurement recorded; `AboutFiles` and `AboutComposeResources` are `@CacheableTask`, so a new worktree restores them from the build cache.
+
 ## Settings
 
 | Guide item | Tyba | Why |
@@ -60,7 +62,7 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Tooling parallelism | `org.gradle.tooling.parallel=true` | Gradle 9.4 deprecates taking it from `org.gradle.parallel` |
 | Daemon | Default (on) | A CI job's Gradle calls share one daemon, which ends with the job's machine |
 | Build cache | `org.gradle.caching=true`, local cache only | CI keeps the build cache in the Actions cache (`actions/cache` in `.github/actions/gradle`, [ADR 0016](adr/0016-ci-pipeline.md)): every run writes it; a pull request's entries are scoped to that pull request, so its next push starts from its own last build |
-| Incremental custom tasks | The task types live in `build-logic` (`FetchArchive`, `Jmods`, `GenerateTrackerClientIds`, `ProguardJdk`, `AboutFiles`, `CoverageRatchet` with the `tyba.coverage.ratchet` plugin, `registerReleaseApks`, and `tyba.pitest` for PIT); the module scripts only register and configure them. `FetchArchive` (wireproxy for Android, libmpv and wireproxy for the Windows and macOS packages), `Jmods` and `AboutFiles` are `@CacheableTask` | A new worktree takes downloads from the cache |
+| Incremental custom tasks | The task types live in `build-logic` (`FetchArchive`, `Jmods`, `GenerateTrackerClientIds`, `ProguardJdk`, `AboutFiles`, `AboutComposeResources`, `CoverageRatchet` with the `tyba.coverage.ratchet` plugin, `registerReleaseApks`, and `tyba.pitest` for PIT); the module scripts only register and configure them. `FetchArchive` (wireproxy for Android, libmpv and wireproxy for the Windows and macOS packages), `Jmods`, `AboutFiles` and `AboutComposeResources` are `@CacheableTask` | A new worktree takes downloads or generated files from the build cache |
 | Heap | `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` | See [Memory](#memory) |
 | No work at configuration time | `providers.exec` only for `scripts/release/changelog.sh` (a few `git` calls; `--no-tags`, so only `CHANGELOG.md`, outside packaging) | It is a configuration cache input, so it reruns on every build to check it. Cheap |
 | Release version | `-PappVersion` only from the packaging scripts and `release.yml`; every other build is `0.0.0-dev` | A new tag changed the About files and every Android manifest, so it reran nearly every test and lint task; now it changes no cache key outside packaging |
@@ -74,7 +76,7 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 
 ## Isolated Projects
 
-`gradle.properties` turns it on for every build, local and CI. A build script, convention plugin or plugin that reads or changes another project's state (`rootProject.file`, `project(":x").version`, `subprojects {}`) fails the build with "Project ':a' cannot access ... on another project ':b'"; read repo files through `layout.settingsDirectory` or `isolated.rootProject.projectDirectory` instead.
+`gradle.properties` turns it on for every build, local and CI. A build script, convention plugin or plugin that reads or changes another project's state (`rootProject.file`, `project(":x").version`, `subprojects {}`) fails the build with "Project ':a' cannot access ... on another project ':b'"; read repo files through `layout.settingsDirectory` instead.
 
 On a configuration cache miss, [Gradle 9.9.1 configures all projects in parallel](https://docs.gradle.org/9.9.1/userguide/isolated_projects.html#current_limitations). The `configure` job in `ci.yml` runs `./gradlew --dry-run check coverageRatchet` on pushes and pull requests for which `affected.sh` selects Gradle tasks. The dry run configures the full `check` task graph and skips its task actions. Violations in lazy task configuration can surface when Gradle adds those tasks to the graph. These graphs configure with no problem (`--dry-run`, 2026-12-13, Gradle 9.9.1): `spotlessCheck`, `detektChecks`, `check coverageRatchet -x detektChecks -x lint`, `lint`, `koverXmlReport`, a single module's `check`, `assemble`; the nightly's `:sharedLogic:jvmTest -Pfuzz`, `:sharedLogic:pitest`, `:androidApp:assembleRelease` and `:desktopApp:proguardReleaseJars`; the release and packaging `:androidApp:releaseApks`, `:desktopApp:createDistributable`, `:desktopApp:createReleaseDistributable` and `:desktopApp:packageReleaseDistributionForCurrentOS`; `:androidApp:generateBaselineProfile`, `:baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest` and `:desktopApp:hotRun`. None needed a fix.
 
@@ -108,7 +110,7 @@ A dependency from a Google group outside the three patterns (an `android.arch` a
 
 ## Compose Hot Reload
 
-`desktopApp` applies `org.jetbrains.compose.hot-reload` without a version of its own: the Compose Gradle plugin on the root classpath brings it (1.2.0 with Compose 1.12.2), so a `compose` bump moves both. It adds only the `hot*` and `reload` tasks and changes nothing in `run`, packaging or the Flatpak. It configures with the configuration cache on (`./gradlew :desktopApp:tasks --all` lists `hotRun`).
+`desktopApp` applies `org.jetbrains.compose.hot-reload`, pinned as `compose-hot-reload` in `gradle/libs.versions.toml` to the 1.2.0 release that Compose 1.12.2 ships; keep the two in step on a `compose` bump. It adds only the `hot*` and `reload` tasks and changes nothing in `run`, packaging or the Flatpak. It configures with the configuration cache on (`./gradlew :desktopApp:tasks --all` lists `hotRun`).
 
 ## Tasks that run every time
 

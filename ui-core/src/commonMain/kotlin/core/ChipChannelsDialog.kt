@@ -227,7 +227,7 @@ fun ChipChannelsDialog(
                         } else {
                             { Text(sourceLabel(sub.source, installed), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         },
-                        leadingContent = { Avatar(sub.name, sub.avatar, Sizes.avatar) },
+                        leadingContent = { Avatar(sub.name, sub.avatar, Sizes.avatar, source = sub.source) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable(onClickLabel = openLabel, role = Role.Button) {
                             onDismiss()

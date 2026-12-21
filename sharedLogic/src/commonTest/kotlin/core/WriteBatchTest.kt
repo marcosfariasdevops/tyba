@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -129,7 +130,7 @@ class WriteBatchTest {
 
     @Test fun concurrentAddsAreAllWritten() = runBlocking<Unit> {
         val lib = testGraph()
-        val written = java.util.Collections.synchronizedList(ArrayList<Int>())
+        val written = copyOnWriteList<Int>()
         val batch = WriteBatch<Int>(lib.db, subscriptionOf = { null }) { rows -> written += rows }
         (1..100).map { n -> launch(threads.dispatcher) { batch.add(n) } }.joinAll()
         batch.flush()

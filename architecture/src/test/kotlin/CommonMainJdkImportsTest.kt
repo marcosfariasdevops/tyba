@@ -2,18 +2,118 @@ package io.gitlab.marcosfariasdev.tyba.architecture
 
 import com.lemonappdev.konsist.api.Konsist
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** ADR 0002 keeps platform APIs in platform source sets, including jvmSharedMain. */
 class CommonMainJdkImportsTest {
-    @Test fun commonCodeImportsNoJvmApis() {
+    private val forbiddenPackages = listOf("java", "javax", "okhttp3", "org.bouncycastle", "com.google.zxing", "kotlin.jvm")
+    private val allowedKotlinJvm = setOf("kotlin.jvm.JvmInline")
+
+    // why: comments and strings may name a JVM type without using it; strings include raw strings and char literals
+    private val commentsAndStrings = Regex(""""{3}[\s\S]*?"{3}|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])'|/\*[\s\S]*?\*/|//[^\n]*""")
+
+    private val forbiddenReferences = listOf(
+        Regex("""(?<![A-Za-z0-9_])(?:java|javax)\.[A-Za-z_]""") to "fully qualified java/javax reference",
+        Regex("""(?<![A-Za-z0-9_])kotlin\.jvm\.(?!JvmInline\b)[A-Za-z_]""") to "fully qualified kotlin.jvm reference",
+        Regex("""(?<![A-Za-z0-9_])System\s*\.\s*(?:currentTimeMillis|nanoTime|getProperty)\b""") to "JVM System call",
+        Regex("""(?<![A-Za-z0-9_])Runtime\s*\.\s*getRuntime\b""") to "JVM Runtime call",
+        Regex("""\.\s*javaClass\b""") to "JVM javaClass",
+        Regex("""::\s*class\s*\.\s*java\b""") to "JVM ::class.java",
+        Regex("""(?<![A-Za-z0-9_])Charsets\s*\.\s*""") to "JVM Charsets",
+        Regex("""(?<![A-Za-z0-9_])platformLocale\b""") to "platformLocale",
+        Regex("""(?<![A-Za-z0-9_])(?:StackOverflowError|SecurityException)\b""") to "JVM exception type",
+        Regex("""(?<![A-Za-z0-9_])synchronized\s*\(""") to "JVM synchronized",
+        Regex("""@(?:[A-Za-z_]+:)?Synchronized\b""") to "JVM @Synchronized",
+    )
+
+    @Test fun commonMainImportsNoJvmApis() {
         val files = Konsist.scopeFromProject().files.filter { "/src/commonMain/" in it.path }
         assertTrue(files.isNotEmpty(), "no commonMain files found: is the project root right?")
-        val platformPackages = listOf("java", "javax", "okhttp3", "org.bouncycastle")
         val found = files.flatMap { file ->
-            file.imports.filter { entry -> platformPackages.any { entry.name == it || entry.name.startsWith("$it.") } }
-                .map { "${file.path}: ${it.name}" }
+            val imports = file.imports.map { it.name }
+            val violations = mutableListOf<String>()
+            imports.filter { name ->
+                forbiddenPackages.any { pkg -> name == pkg || name.startsWith("$pkg.") } && name !in allowedKotlinJvm
+            }.forEach { violations += "${file.path}: import $it" }
+            val code = commentsAndStrings.replace(file.text, " ")
+                .lines()
+                .filterNot { it.trimStart().startsWith("import ") }
+                .joinToString("\n")
+            forbiddenReferences.forEach { (regex, label) ->
+                regex.findAll(code).forEach { match -> violations += "${file.path}: $label (${match.value})" }
+            }
+            if (!imports.any { it == "kotlin.concurrent.Volatile" } &&
+                Regex("""(?<![A-Za-z0-9_.])@Volatile\b""").containsMatchIn(code)
+            ) {
+                violations += "${file.path}: @Volatile without import kotlin.concurrent.Volatile"
+            }
+            violations
         }
-        assertTrue(found.isEmpty(), "Move these JVM imports behind a platform interface: $found")
+        assertTrue(found.isEmpty(), "Move these JVM APIs behind a platform interface or expect/actual: $found")
+    }
+
+    @Test fun commonMainUsesNoJvmOnlyCollectionCalls() {
+        val files = Konsist.scopeFromProject().files.filter { "/src/commonMain/" in it.path }
+        assertTrue(files.isNotEmpty(), "no commonMain files found: is the project root right?")
+        val found = files.flatMap { jvmCollectionCallViolations(it.path, it.text) }
+        assertTrue(found.isEmpty(), "Use common Kotlin collections in commonMain: $found")
+    }
+
+    @Test fun jvmCollectionCallDetectorCoversAliasesMultilineCallsAndPortableCode() {
+        val path = "sharedLogic/src/commonMain/kotlin/Sample.kt"
+        val positive = """
+            package sample
+            import kotlin.collections.sortedMapOf as sortedAlias
+            import kotlin.collections.toSortedMap as toSortedAlias
+            fun sample(list: List<Int>, map: MutableMap<String, Int>) {
+                val a = sortedMapOf<Int, String>()
+                val b = sortedMapOf<Int,
+                    String>(1 to "one")
+                val c = sortedAlias<Int, String>()
+                val h = sortedMapOf<String, List<Int>>()
+                val i = sortedMapOf<String, () -> Unit>()
+                val j = sortedAlias<String, Map<String, List<Int>>>()
+                val d = list.toSortedMap()
+                val e = list
+                    .toSortedMap(compareBy { it })
+                val f = list.toSortedAlias()
+                val k = map.toSortedMap<String, List<Int>>()
+                val l = list.toSortedMap { a, b -> a.compareTo(b) }
+                map.putIfAbsent("k", 1)
+                map
+                    .putIfAbsent("x", 2)
+                val g = kotlin.collections.sortedMapOf<Int, String>()
+            }
+        """.trimIndent()
+        val found = jvmCollectionCallViolations(path, positive)
+        assertEquals(14, found.size, found.joinToString("\n"))
+        assertTrue(found.all { Regex("""sharedLogic/src/commonMain/kotlin/Sample\.kt:\d+: """).containsMatchIn(it) }, found.toString())
+        assertEquals(6, found.count { ": JVM sortedMapOf call" in it }, found.toString())
+        assertEquals(5, found.count { ": JVM toSortedMap call" in it }, found.toString())
+        assertEquals(2, found.count { ": JVM Map.putIfAbsent call" in it }, found.toString())
+        assertEquals(1, found.count { ": fully qualified JVM sortedMapOf call" in it }, found.toString())
+
+        val negative = """
+            package sample
+            // sortedMapOf<Int, String>() and map.putIfAbsent("a", 1)
+            /* map.toSortedMap() and map.putIfAbsent("b", 2) */
+            val text = "sortedMapOf<Int, String>() and map.putIfAbsent(1, 2) and x.toSortedMap()"
+            val template = "value ${'$'}{"sortedMapOf<Int, String>()"}"
+            fun sortedMapOf(value: Int) = value
+            val own = sortedMapOf(1)
+            class Box {
+                fun putIfAbsent(key: String, value: Int) = value
+                fun toSortedMap(): List<Int> = emptyList()
+            }
+            fun portable(t: String, box: Box) {
+                val sorted = t.toList().sortedBy { it }
+                val got = mapOf("a" to 1).getOrPut("b") { 2 }
+                box.putIfAbsent("x", 1)
+                box.toSortedMap()
+                box.sortedMapOf()
+            }
+        """.trimIndent()
+        assertEquals(emptyList(), jvmCollectionCallViolations(path, negative))
     }
 }

@@ -1,0 +1,834 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
+
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SmartExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val SMALL_PAGE = 3
+private const val HOUR = 3_600_000L
+private const val WEEK = 7 * 24 * HOUR
+
+private class Side(
+    val id: String,
+    val peer: String,
+    val idle: MutableStateFlow<Boolean> = MutableStateFlow(false),
+    val pingEveryMillis: Long = PING_EVERY_MILLIS,
+    val idleFlushEveryMillis: Long = IDLE_FLUSH_EVERY_MILLIS,
+    // why: SQLite stamps changes with the real time and the store rejects a change a day ahead of its clock, so the test clock starts at the real time, once, and only moves by hand
+    val now: AtomicLong = AtomicLong(System.currentTimeMillis()),
+) {
+    val library: TestGraph = testGraph(clock = { now.get() })
+    val store = SyncStore(library.db, clock = { now.get() })
+    val clockAhead = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+    val playback = MutableStateFlow<RemotePlayback?>(null)
+    val caughtUp = Channel<Unit>(Channel.UNLIMITED)
+    val fullPages = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Long>>()
+    val remote = Channel<RemotePlayback?>(Channel.UNLIMITED)
+    var selection = Selection.ALL
+
+    fun CoroutineScope.run(channel: MessageChannel): Deferred<String?> = async {
+        while (caughtUp.tryReceive().isSuccess) continue
+        SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE, pingEveryMillis = pingEveryMillis, idle = idle, idleFlushEveryMillis = idleFlushEveryMillis)
+            .run(channel, peer, selection, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) }, onClockAhead = { clockAhead += it }, onFullPage = { table, seq -> fullPages += table to seq })
+    }
+
+    suspend fun awaitCaughtUp() = withTimeout(5_000) { caughtUp.receive() }
+    suspend fun cursor() = checkNotNull(library.db.sync().peer(peer)).cursor
+    suspend fun subscriptions() = library.db.subscriptions().list().map { it.creatorId }.sorted()
+    suspend fun add(id: String) = add(listOf(id))
+    suspend fun add(first: String, second: String) = add(listOf(first, second))
+    suspend fun add(ids: Iterable<String>) = ids.forEach { library.db.subscriptions().upsert(Subscription("yt", it, it)) }
+    suspend fun watch(id: String, at: Long = 1_000) = library.db.history().upsert(HistoryEntry("yt", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = at))
+    suspend fun watched() = library.db.history().list().map { it.itemId }.sorted()
+}
+
+private val HISTORY = SyncType.HISTORY.tables.toSet()
+
+private fun without(vararg types: SyncType) = Selection(Selection.ALL.tables - types.flatMap { it.tables }.toSet(), handoff = SyncType.HANDOFF !in types)
+
+private suspend fun pair(a: Side = Side("a", peer = "b"), b: Side = Side("b", peer = "a")): Pair<Side, Side> {
+    for (s in listOf(a, b)) {
+        s.store.start(s.id)
+        s.library.db.sync().putPeer(SyncPeer(s.peer))
+    }
+    return a to b
+}
+
+private fun CoroutineScope.connect(a: Side, b: Side, pipe: Pipe = Pipe()): Pair<Deferred<String?>, Deferred<String?>> = with(a) { run(pipe.a) } to with(b) { run(pipe.b) }
+
+private fun List<Message>.pages() = filterIsInstance<Message.Changes>()
+
+private fun ids(n: Int) = List(n) { "s$it" }
+
+private fun video(id: String) = PlayItem("yt", id, ContentType.VIDEO, "Title $id", "https://x/$id")
+
+/** Makes [side]'s logged rows of [tables] look as they were before database 37 added `thumbnails` (and before `episode`), triggers left as they are. */
+private suspend fun stripLog(side: Side, vararg tables: String) = side.library.db.useWriterConnection {
+    it.execSQL("UPDATE sync_log SET row = json_remove(row, '$.thumbnails', '$.episode') WHERE tbl IN (${tables.joinToString { t -> "'$t'" }})")
+}
+
+private suspend fun Side.userPlaylists() = library.db.playlists().list().filter { it.builtin == null && it.remoteSource == null }
+
+private suspend fun Side.entries(name: String) = library.db.playlists().entries(userPlaylists().single { it.name == name }.id).map { it.itemId }
+
+/** Completes once the relay sees a frame [from] A or B matching [match]; install it before the session starts. */
+private fun Pipe.seenFromA(match: (Message) -> Boolean): CompletableDeferred<Unit> {
+    val seen = CompletableDeferred<Unit>()
+    val before = relayFromA
+    relayFromA = { m ->
+        if (match(m)) seen.complete(Unit)
+        before(m)
+    }
+    return seen
+}
+
+private fun Pipe.seenFromB(match: (Message) -> Boolean): CompletableDeferred<Unit> {
+    val seen = CompletableDeferred<Unit>()
+    val before = relayFromB
+    relayFromB = { m ->
+        if (match(m)) seen.complete(Unit)
+        before(m)
+    }
+    return seen
+}
+
+class SyncSessionTest {
+    @Test fun bothSidesTellTheirPace() = runTest {
+        val (a, b) = pair()
+        val pipe = Pipe()
+        val fromA = pipe.seenFromA { it == Message.Pace(PING_EVERY_MILLIS) }
+        val fromB = pipe.seenFromB { it == Message.Pace(PING_EVERY_MILLIS) }
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        fromA.await()
+        fromB.await()
+        pipe.cut()
+    }
+
+    @Test fun goingIdleSendsTheIdlePace() = runTest {
+        val a = Side("a", peer = "b")
+        val (_, b) = pair(a)
+        val pipe = Pipe()
+        val idlePace = pipe.seenFromA { it == Message.Pace(IDLE_PING_EVERY_MILLIS) }
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        a.idle.value = true
+        idlePace.await()
+        pipe.cut()
+    }
+
+    @Test fun anIdleSideHoldsItsChangesUntilItIsActiveAgain() = runTest {
+        val a = Side("a", peer = "b", idleFlushEveryMillis = 60_000)
+        val (_, b) = pair(a)
+        val pipe = Pipe()
+        val idlePace = pipe.seenFromA { it == Message.Pace(IDLE_PING_EVERY_MILLIS) }
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        a.idle.value = true
+        idlePace.await()
+        a.add("x")
+        // why: the push loop is parked on the idle flush, which is virtual time here and never reaches 60 s
+        runCurrent()
+        assertEquals(emptyList(), b.subscriptions())
+        a.idle.value = false
+        b.awaitCaughtUp()
+        assertEquals(listOf("x"), b.subscriptions())
+        pipe.cut()
+    }
+
+    @Test fun anIdleSideFlushesAfterTheFlushTime() = runTest {
+        val a = Side("a", peer = "b", idleFlushEveryMillis = 300)
+        val (_, b) = pair(a)
+        val pipe = Pipe()
+        val idlePace = pipe.seenFromA { it == Message.Pace(IDLE_PING_EVERY_MILLIS) }
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        a.idle.value = true
+        idlePace.await()
+        a.add("x")
+        advanceTimeBy(200)
+        assertEquals(emptyList(), b.subscriptions())
+        advanceTimeBy(200)
+        b.awaitCaughtUp()
+        assertEquals(listOf("x"), b.subscriptions())
+        assertTrue(a.idle.value)
+        pipe.cut()
+    }
+
+    @Test fun aPaceSetsTheReadTimeout() = runTest {
+        val (a, b) = pair()
+        val pipe = Pipe()
+        val timed = CompletableDeferred<Unit>()
+        val inner = pipe.b
+        val recording = object : MessageChannel {
+            override suspend fun send(m: Message) = inner.send(m)
+            override suspend fun receive() = inner.receive()
+            override fun close() = inner.close()
+            override fun readTimeout(millis: Int) {
+                if (millis == readTimeoutFor(PING_EVERY_MILLIS)) timed.complete(Unit)
+            }
+        }
+        with(a) { run(pipe.a) }
+        with(b) { run(recording) }
+        timed.await()
+        pipe.cut()
+    }
+
+    @Test fun readTimeoutOutlastsTwoIdlePings() {
+        assertTrue(readTimeoutFor(IDLE_PING_EVERY_MILLIS) > 2 * IDLE_PING_EVERY_MILLIS)
+    }
+
+    @Test fun aBatchTravelsInPagesAndAppliesOnceTheLastArrives() = runTest {
+        val (a, b) = pair()
+        a.add(ids(8))
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+
+        val pages = pipe.fromA.pages()
+        assertTrue(pages.size >= 3)
+        assertTrue(pages.dropLast(1).all { it.more && it.changes.size == SMALL_PAGE })
+        assertTrue(!pages.last().more)
+        assertEquals(a.store.after(0, "b", limit = 1_000).size, pages.sumOf { it.changes.size })
+        assertEquals(ids(8).sorted(), b.subscriptions())
+        assertEquals(a.store.lastSeq(), b.cursor())
+        pipe.cut()
+    }
+
+    @Test fun groupExclusionsTravelAndLeaveWithTheExcludedGroup() = runTest {
+        val (a, b) = pair()
+        val study = a.library.groups.create("Study")
+        val chill = a.library.groups.create("Chill", rule = GroupRule(setOf(RuleField.NAME), "lofi"), excluded = listOf(study))
+        val first = Pipe()
+        connect(a, b, first)
+        b.awaitCaughtUp()
+        assertEquals(listOf(GroupExclusion(chill, study)), b.library.db.groups().listExclusions())
+        first.cut()
+
+        a.library.groups.delete(study)
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(emptyList(), b.library.db.groups().listExclusions())
+        again.cut()
+    }
+
+    @Test fun aMediaLinkMadeOnOneDeviceReachesTheOtherWithItsMembersAndLeavesWithThem() = runTest {
+        val (a, b) = pair()
+        a.add("s0", "s1")
+        val manga = NewMember(MemberKey("manga.ext", SubscriptionKind.SERIES, "m1"), "The manga", avatar = "av", url = "http://m")
+        val id = a.library.mediaLinkRepository.newMediaLink(Subscription("yt", "s0", "s0").asMember(), Subscription("yt", "s1", "s1").asMember())
+        a.library.mediaLinkRepository.addToMediaLink(id, manga)
+        a.library.mediaLinkRepository.renameMediaLink(id, "Both")
+        val first = Pipe()
+        connect(a, b, first)
+        b.awaitCaughtUp()
+        val seen = b.library.mediaLinkRepository.mediaLinks().first().links.single()
+        assertEquals(id, seen.id)
+        assertEquals("Both", seen.name)
+        assertEquals(listOf("s0", "s1", "m1"), seen.members.map { it.member.refId })
+        assertEquals(listOf(true, true, false), seen.members.map { it.followed })
+        first.cut()
+
+        a.library.mediaLinkRepository.removeFromMediaLink(id, manga.key)
+        a.library.mediaLinkRepository.removeFromMediaLink(id, MemberKey("yt", SubscriptionKind.CHANNEL, "s1"))
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertTrue(b.library.mediaLinkRepository.mediaLinks().first().isEmpty())
+        again.cut()
+    }
+
+    @Test fun aGroupsTickedMediaLinkReachesTheOtherDeviceAndLeavesWithTheLink() = runTest {
+        val (a, b) = pair()
+        a.add("s0", "s1")
+        val s0 = Subscription("yt", "s0", "s0")
+        val s1 = Subscription("yt", "s1", "s1")
+        val link = a.library.mediaLinkRepository.newMediaLink(s0.asMember(), s1.asMember())
+        val group = a.library.groups.create("G")
+        a.library.groups.setMediaLinks(group, setOf(link))
+        val first = Pipe()
+        connect(a, b, first)
+        b.awaitCaughtUp()
+        assertEquals(setOf(s0.key, s1.key), b.library.groups.grouped().first().membersOf(group).map { it.key }.toSet())
+        first.cut()
+
+        a.library.groups.setMediaLinks(group, emptySet())
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(emptyList(), b.library.groups.grouped().first().membersOf(group))
+        again.cut()
+    }
+
+    @Test fun anExternalIdSetOnOneDeviceReachesTheOtherAndItsRemovalToo() = runTest {
+        val (a, b) = pair()
+        a.library.tracking.setExternalId("tracked|yt|s0", "mal", "42")
+        a.library.tracking.setExternalId("tracked|yt|s0", "anilist", "7")
+        val first = Pipe()
+        connect(a, b, first)
+        b.awaitCaughtUp()
+        assertEquals(listOf("anilist:7", "mal:42"), b.library.tracking.externalIds("tracked|yt|s0").first().map { "${it.scheme}:${it.id}" })
+        assertTrue(b.library.tracking.externalIds("tracked|yt|s0").first().all { it.origin == ExternalIdOrigin.USER && it.confirmed })
+        first.cut()
+
+        a.library.tracking.removeExternalId("tracked|yt|s0", "mal")
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(listOf("anilist"), b.library.tracking.externalIds("tracked|yt|s0").first().map { it.scheme })
+        again.cut()
+    }
+
+    @Test fun aPeerWithNothingNewStillSaysCaughtUp() = runTest {
+        val (a, b) = pair()
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        assertEquals(listOf(Message.Changes(emptyList(), more = false, upTo = b.cursor())), again.fromA.pages())
+        again.cut()
+    }
+
+    @Test fun aRestartResumesFromTheStoredCursor() = runTest {
+        val (a, b) = pair()
+        a.add("old1", "old2")
+        val first = Pipe()
+        connect(a, b, first)
+        b.awaitCaughtUp()
+        first.cut()
+        val cursor = b.cursor()
+        assertEquals(a.store.lastSeq(), cursor)
+
+        a.add("new")
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(listOf(cursor), again.fromB.filterIsInstance<Message.Pull>().map { it.after })
+        val sent = again.fromA.pages().flatMap { it.changes }
+        assertEquals(listOf("""["yt","new"]"""), sent.filter { it.table == "subscriptions" }.map { it.pk })
+        assertTrue(sent.all { it.seq > cursor })
+        assertEquals(listOf("new", "old1", "old2"), b.subscriptions())
+        again.cut()
+    }
+
+    /** Passes everything but cuts the connection when the [n]th page of changes would go, which is not delivered. */
+    private fun Pipe.cutAtPage(n: Int) {
+        var pages = 0
+        relayFromA = { m ->
+            if (m is Message.Changes && ++pages == n) {
+                cut()
+                emptyList()
+            } else {
+                listOf(m)
+            }
+        }
+    }
+
+    @Test fun aDroppedConnectionResumesFromTheLastStoredPage() = runTest {
+        val (a, b) = pair()
+        a.add(ids(10))
+        val cutting = Pipe()
+        cutting.cutAtPage(3)
+        val (endA, endB) = connect(a, b, cutting)
+        assertNull(withTimeout(5_000) { endA.await() })
+        assertNull(withTimeout(5_000) { endB.await() })
+        val second = cutting.fromA.pages()[1]
+        assertEquals(2 * SMALL_PAGE, b.subscriptions().size)
+        assertEquals(second.upTo, b.cursor())
+
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(listOf(second.upTo), again.fromB.filterIsInstance<Message.Pull>().map { it.after })
+        assertTrue(again.fromA.pages().flatMap { it.changes }.all { it.seq > second.upTo })
+        assertEquals(ids(10).sorted(), b.subscriptions())
+        assertEquals(a.store.lastSeq(), b.cursor())
+        again.cut()
+    }
+
+    @Test fun eachPageIsCommittedOnItsOwn() = runTest {
+        val (a, b) = pair()
+        a.add(ids(10))
+        val pipe = Pipe()
+        val stash = java.util.concurrent.CopyOnWriteArrayList<Message>()
+        var pages = 0
+        var releasing = false
+        pipe.relayFromA = { m ->
+            // why: frames after the held page stay behind it, so the peer sees them in order
+            if (!releasing && m is Message.Changes && (++pages >= 3 || stash.isNotEmpty())) {
+                stash += m
+                emptyList()
+            } else {
+                listOf(m)
+            }
+        }
+        connect(a, b, pipe)
+        withTimeout(5_000) { b.library.db.subscriptions().observe().first { it.size == 2 * SMALL_PAGE } }
+        assertEquals(2 * SMALL_PAGE, b.subscriptions().size)
+        assertEquals(pipe.fromA.pages()[1].upTo, b.cursor())
+
+        releasing = true
+        stash.toList().forEach { pipe.a.send(it) }
+        b.awaitCaughtUp()
+        assertEquals(ids(10).sorted(), b.subscriptions())
+        pipe.cut()
+    }
+
+    @Test fun aFullPullResumesPerTable() = runTest {
+        val (a, b) = pair()
+        b.selection = without(SyncType.HISTORY)
+        repeat(10) { a.watch("h$it") }
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+        assertEquals(emptyList(), b.watched())
+
+        b.selection = Selection.ALL.copy(refetch = HISTORY, refetchTypes = setOf(SyncType.HISTORY))
+        val cutting = Pipe()
+        cutting.cutAtPage(3)
+        val (endA, endB) = connect(a, b, cutting)
+        assertNull(withTimeout(5_000) { endA.await() })
+        assertNull(withTimeout(5_000) { endB.await() })
+        assertEquals(2 * SMALL_PAGE, b.watched().size)
+        assertTrue(cutting.fromA.pages().take(2).all { it.fullTable == "history" })
+        val progress = b.fullPages.groupBy({ it.first }, { it.second }).mapValues { (_, seqs) -> seqs.max() }
+        assertEquals(setOf("history"), progress.keys)
+
+        b.selection = Selection.ALL.copy(refetch = HISTORY, refetchTypes = setOf(SyncType.HISTORY), fullFrom = progress)
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(progress, again.fromB.filterIsInstance<Message.Pull>().single().fullFrom)
+        val resumed = again.fromA.pages().first { it.fullTable == "history" }
+        assertTrue(resumed.changes.all { it.seq > progress.getValue("history") })
+        assertEquals(List(10) { "h$it" }.sorted(), b.watched())
+        again.cut()
+    }
+
+    @Test fun aChildBeforeItsParentWaitsForTheNextPage() = runTest {
+        val (a, b) = pair()
+        val playlist = a.library.playlistRepository.createPlaylist("Mix")
+        repeat(5) { a.library.playlistRepository.addToPlaylist(playlist, PlayItem("yt", "v$it", ContentType.VIDEO, "V$it", "u$it")) }
+        a.library.playlistRepository.renamePlaylist(playlist, "Mix 2")
+        val all = a.store.after(0, "b", limit = 1_000)
+        // why: the rename moves the playlist's log entry behind its entries, so the entries come first and the playlist on page 2
+        assertEquals(List(SMALL_PAGE) { "playlist_items" }, all.take(SMALL_PAGE).map { it.table })
+        assertTrue(all.indexOfFirst { it.table == "playlists" } >= SMALL_PAGE)
+
+        val cutting = Pipe()
+        cutting.cutAtPage(2)
+        val (endA, endB) = connect(a, b, cutting)
+        assertNull(withTimeout(5_000) { endA.await() })
+        assertNull(withTimeout(5_000) { endB.await() })
+        assertEquals(emptyList(), b.library.db.playlists().list().map { it.name })
+        assertTrue(b.cursor() < all.first().seq)
+
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        val mix = b.library.db.playlists().list().single { it.name == "Mix 2" }
+        assertEquals(List(5) { "v$it" }.sorted(), b.library.db.playlists().entries(mix.id).map { it.itemId }.sorted())
+        assertEquals(a.store.lastSeq(), b.cursor())
+        again.cut()
+    }
+
+    @Test fun aDuplicatedPageChangesNothing() = runTest {
+        val (a, b) = pair()
+        a.add(ids(8))
+        b.add("mine")
+        val pipe = Pipe()
+        pipe.relayFromA = { m -> if (m is Message.Changes) listOf(m, m) else listOf(m) }
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        assertEquals((ids(8) + "mine").sorted(), b.subscriptions())
+        assertEquals(a.store.after(0, "b", limit = 1_000).last().seq, b.cursor())
+        pipe.cut()
+    }
+
+    @Test fun changesAndPlaybackKeepFlowWhileConnected() = runTest {
+        val clock = AtomicLong(System.currentTimeMillis())
+        val (a, b) = pair(Side("a", peer = "b", now = clock), Side("b", peer = "a", now = clock))
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+
+        a.add("live")
+        withTimeout(5_000) { while ("live" !in b.subscriptions()) b.caughtUp.receive() }
+        val playing = RemotePlayback("a", "A", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 1_000, playing = true, atMillis = 1)
+        a.playback.value = playing
+        assertEquals(
+            playing,
+            withTimeout(5_000) {
+                var r = b.remote.receive()
+                while (r == null) r = b.remote.receive()
+                r
+            },
+        )
+        pipe.cut()
+    }
+
+    @Test fun aPlaybackArrivesDatedByItsAgeOnTheReceiversClock() = runTest {
+        val real = System.currentTimeMillis()
+        val bClock = AtomicLong(real)
+        val aClock = AtomicLong(real + HOUR)
+        val (a, b) = pair(Side("a", peer = "b", now = aClock), Side("b", peer = "a", now = bClock))
+        a.playback.value = RemotePlayback("a", "A", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 60_000, playing = false, atMillis = aClock.get() - WEEK)
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        val received = withTimeout(5_000) {
+            var r = b.remote.receive()
+            while (r == null) r = b.remote.receive()
+            r
+        }
+        assertEquals(bClock.get() - WEEK, received.atMillis)
+        assertEquals(WEEK, pipe.fromA.filterIsInstance<Message.Now>().first { it.state != null }.ageMillis)
+        pipe.cut()
+    }
+
+    @Test fun aNowWithoutAgeIsDatedOnArrival() = runTest {
+        val real = System.currentTimeMillis()
+        val bClock = AtomicLong(real)
+        val aClock = AtomicLong(real + HOUR)
+        val (a, b) = pair(Side("a", peer = "b", now = aClock), Side("b", peer = "a", now = bClock))
+        a.playback.value = RemotePlayback("a", "A", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 60_000, playing = false, atMillis = aClock.get() - WEEK)
+        val pipe = Pipe()
+        pipe.relayFromA = { m -> listOf(if (m is Message.Now) m.copy(ageMillis = null) else m) }
+        connect(a, b, pipe)
+        val received = withTimeout(5_000) {
+            var r = b.remote.receive()
+            while (r == null) r = b.remote.receive()
+            r
+        }
+        assertEquals(bClock.get(), received.atMillis)
+        pipe.cut()
+    }
+
+    @Test fun aByeEndsTheSessionWithItsReason() = runTest {
+        val (a, _) = pair()
+        a.add("kept here")
+        val pipe = Pipe()
+        val end = with(a) { run(pipe.a) }
+        pipe.b.send(Message.Bye(BYE_NOT_PAIRED))
+        assertEquals(BYE_NOT_PAIRED, withTimeout(5_000) { end.await() })
+        pipe.cut()
+    }
+
+    @Test fun aByeStillArrivesWhenSendingFails() = runTest {
+        val (a, _) = pair()
+        a.add("kept here")
+        var received = false
+        val ch = object : MessageChannel {
+            override suspend fun send(m: Message) = throw IOException("broken pipe")
+            override suspend fun receive(): Message? = if (!received) {
+                received = true
+                Message.Bye(BYE_NOT_PAIRED)
+            } else {
+                null
+            }
+            override fun close() {}
+        }
+        val result = withTimeout(5_000) { with(a) { run(ch) }.await() }
+        assertEquals(BYE_NOT_PAIRED, result)
+    }
+
+    @Test fun aTypeThatIsOffIsNeitherSentNorApplied() = runTest {
+        val (a, b) = pair()
+        a.selection = without(SyncType.HISTORY)
+        b.selection = without(SyncType.SUBSCRIPTIONS)
+        a.add("sa")
+        a.watch("ha")
+        b.add("sb")
+        b.watch("hb")
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        val sent = (pipe.fromA + pipe.fromB).filterIsInstance<Message.Changes>().flatMap { it.changes }.map { it.table }
+        assertTrue(sent.none { it == "history" || it == "subscriptions" }, sent.toString())
+        assertEquals(listOf("sa"), a.subscriptions())
+        assertEquals(listOf("sb"), b.subscriptions())
+        assertEquals(listOf("ha"), a.watched())
+        assertEquals(listOf("hb"), b.watched())
+        pipe.cut()
+    }
+
+    @Test fun aTableTheReceiverDoesNotTakeIsDroppedEvenWhenSent() = runTest {
+        val (a, b) = pair()
+        b.selection = without(SyncType.HISTORY)
+        a.watch("ha")
+        a.add("sa")
+        val history = a.store.after(0, "b", limit = 1_000).filter { it.table in HISTORY }
+        val pipe = Pipe()
+        pipe.relayFromA = { m -> if (m is Message.Changes && !m.more) listOf(m.copy(changes = m.changes + history)) else listOf(m) }
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        assertEquals(listOf("sa"), b.subscriptions())
+        assertEquals(emptyList(), b.watched())
+        pipe.cut()
+    }
+
+    @Test fun turningATypeBackOnPullsItInFullAndSendsWhatChangedMeanwhile() = runTest {
+        val (a, b) = pair()
+        b.selection = without(SyncType.HISTORY)
+        a.watch("old")
+        a.watch("both", at = 1_000)
+        a.add("s1")
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+        assertEquals(emptyList(), b.watched())
+        val cursor = b.cursor()
+        assertTrue(a.store.after(0, "b", limit = 1_000).filter { it.table in HISTORY }.all { it.seq <= cursor })
+
+        b.watch("mine")
+        b.watch("both", at = 9_000)
+        b.store.renumber(HISTORY)
+        b.selection = Selection.ALL.copy(refetch = HISTORY)
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        assertTrue(again.fromB.filterIsInstance<Message.Pull>().single().full.containsAll(HISTORY))
+        assertEquals(listOf("both", "mine", "old"), b.watched())
+        assertEquals(listOf("both", "mine", "old"), a.watched())
+        // why: B's edit of "both" came later, so last writer wins keeps it on both sides
+        assertEquals(9_000, checkNotNull(a.library.db.history().get("yt", "both")).lastWatchedAtMillis)
+        assertEquals(9_000, checkNotNull(b.library.db.history().get("yt", "both")).lastWatchedAtMillis)
+        again.cut()
+    }
+
+    @Test fun handoffOffSendsNoPlaybackAndIgnoresThePeers() = runTest {
+        val (a, b) = pair()
+        a.selection = without(SyncType.HANDOFF)
+        val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u")
+        a.playback.value = RemotePlayback("a", "A", item, 1_000, playing = true, atMillis = 1)
+        b.playback.value = RemotePlayback("b", "B", item, 2_000, playing = true, atMillis = 1)
+        a.add("still syncs")
+        val pipe = Pipe()
+        val bSaidNow = pipe.seenFromB { it is Message.Now }
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        bSaidNow.await()
+        assertTrue(pipe.fromA.filterIsInstance<Message.Now>().all { it.state == null })
+        assertNull(a.remote.tryReceive().getOrNull())
+        assertEquals(listOf("still syncs"), b.subscriptions())
+        pipe.cut()
+    }
+
+    @Test fun pausedExchangesNothingAndResumesFromTheCursor() = runTest {
+        val (a, b) = pair()
+        a.selection = Selection.PAUSED
+        a.add("x")
+        b.add("y")
+        a.playback.value = RemotePlayback("a", "A", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 1_000, playing = true, atMillis = 1)
+        val paused = Pipe()
+        connect(a, b, paused)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        assertTrue((paused.fromA + paused.fromB).filterIsInstance<Message.Changes>().all { it.changes.isEmpty() })
+        assertTrue(paused.fromA.filterIsInstance<Message.Now>().all { it.state == null })
+        assertEquals(listOf("x"), a.subscriptions())
+        assertEquals(listOf("y"), b.subscriptions())
+        paused.cut()
+
+        a.selection = Selection.ALL
+        val resumed = Pipe()
+        connect(a, b, resumed)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        assertEquals(listOf("x", "y"), a.subscriptions())
+        assertEquals(listOf("x", "y"), b.subscriptions())
+        resumed.cut()
+    }
+
+    @Test fun matchingHellosAreReady() = runTest {
+        val pipe = Pipe()
+        val other = async { greet(pipe.b, Message.Hello("B", dbVersion = 20)) }
+        assertIs<Greeting.Ready>(greet(pipe.a, Message.Hello("A", dbVersion = 20)))
+        assertEquals("A", assertIs<Greeting.Ready>(other.await()).hello.name)
+    }
+
+    @Test fun anotherDatabaseVersionSaysWhichDeviceToUpdate() = runTest {
+        val pipe = Pipe()
+        val older = async { greet(pipe.b, Message.Hello("Old", dbVersion = 19)) }
+        val newer = greet(pipe.a, Message.Hello("New", dbVersion = 20))
+        assertEquals(PeerProblem.UPDATE_PEER, assertIs<Greeting.Mismatch>(newer).problem)
+        assertEquals(PeerProblem.UPDATE_THIS, assertIs<Greeting.Mismatch>(older.await()).problem)
+        assertEquals(Message.Bye(BYE_VERSION), pipe.fromA.last())
+        assertEquals(Message.Bye(BYE_VERSION), pipe.fromB.last())
+    }
+
+    @Test fun anotherProtocolIsAMismatchToo() = runTest {
+        val pipe = Pipe()
+        val other = async { greet(pipe.b, Message.Hello("B", dbVersion = 20, protocol = SYNC_PROTOCOL + 1)) }
+        assertIs<Greeting.Mismatch>(greet(pipe.a, Message.Hello("A", dbVersion = 20)))
+        assertIs<Greeting.Mismatch>(other.await())
+    }
+
+    @Test fun aChangeFromAClockTwoDaysAheadHoldsTheCursorAndArrivesOnceTheClockCatchesUp() = runTest {
+        val a = Side("a", peer = "b")
+        val real = a.now.get()
+        val day = 24L * 60 * 60 * 1000
+        val (_, b) = pair(a)
+        b.library.db.sync().let { it.putState(checkNotNull(it.state()).copy(clock = real + 2 * day)) }
+        b.add("x")
+        val pipe = Pipe()
+        val (da, db) = connect(a, b, pipe)
+        a.awaitCaughtUp()
+        assertTrue(a.cursor() < b.store.lastSeq())
+        assertEquals(emptyList(), a.subscriptions())
+        assertEquals(true, a.clockAhead.last())
+        pipe.cut()
+        withTimeout(5_000) {
+            da.await()
+            db.await()
+        }
+        a.now.set(real + 3 * day)
+        // why: runTest waits for every child, so the second connection must be cut too
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        assertEquals(listOf("x"), a.subscriptions())
+        assertEquals(b.store.lastSeq(), a.cursor())
+        assertEquals(false, a.clockAhead.last())
+        again.cut()
+    }
+
+    @Test fun aFreshPeerReceivesEveryPlaylistWithItsItemsAndFolders() = runTest {
+        val a = Side("a", peer = "b")
+        val b = Side("b", peer = "a")
+        val old = a.library.playlistRepository.createPlaylist("Old")
+        for (v in listOf("o1", "o2", "o3", "o4")) a.library.playlistRepository.addToPlaylist(old, video(v))
+        b.library.playlistRepository.addToPlaylist(b.library.playlistRepository.createPlaylist("Fresh"), video("b1"))
+        pair(a, b)
+        val shows = a.library.playlistRepository.createFolder("Shows")
+        val fresh = a.library.playlistRepository.createPlaylist("Fresh")
+        a.library.playlistRepository.addToPlaylist(fresh, video("f1"))
+        a.library.playlistRepository.addToPlaylist(fresh, video("f2"))
+        a.library.playlistRepository.setInFolder(shows, old, true)
+        a.library.playlistRepository.setInFolder(shows, fresh, true)
+        // why: the playlist's entry now comes after its items and its folder membership, so children arrive before their parent
+        a.library.playlistRepository.renamePlaylist(old, "Old one")
+        a.library.db.playlists().insertExclusions(listOf(SmartExclusion(fresh, "yt", "x")))
+        a.library.bookmarkRepository.add(video("bm"), 5_000)
+        stripLog(a, "playlist_items", "bookmarks")
+
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        // why: the same-named merge (ADR 0007) travels back and forth, so B settles after more than one batch
+        withTimeout(10_000) {
+            while (b.userPlaylists().count { it.name == "Fresh" } != 1 || b.entries("Fresh").size != 3 || b.library.db.playlists().listFolderMembers().size != 2) b.caughtUp.receive()
+        }
+        assertEquals(setOf("Old one", "Fresh"), b.userPlaylists().map { it.name }.toSet())
+        assertEquals(2, b.userPlaylists().size)
+        assertEquals(listOf("o1", "o2", "o3", "o4"), b.entries("Old one"))
+        assertEquals(setOf("f1", "f2", "b1"), b.entries("Fresh").toSet())
+        assertTrue(b.library.db.playlists().listEntries().all { it.thumbnails.isEmpty() })
+        val folder = b.library.db.playlists().listFolders().single { it.name == "Shows" }
+        assertEquals(b.userPlaylists().map { it.id }.toSet(), b.library.db.playlists().listFolderMembers().filter { it.folderId == folder.id }.map { it.playlistId }.toSet())
+        val freshOnB = b.userPlaylists().single { it.name == "Fresh" }.id
+        assertTrue(SmartExclusion(freshOnB, "yt", "x") in b.library.db.playlists().listExclusions())
+        assertEquals(listOf("bm"), b.library.db.bookmarks().list().map { it.itemId })
+        pipe.cut()
+    }
+
+    @Test fun aPairedPeerThatSkippedStaleRowsGetsThemOnceTheSenderReinstalls() = runTest {
+        val (a, b) = pair()
+        val mix = a.library.playlistRepository.createPlaylist("Mix")
+        for (v in listOf("v1", "v2", "v3", "v4")) a.library.playlistRepository.addToPlaylist(mix, video(v))
+        stripLog(a, "playlist_items")
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+
+        // why: as under the old code, which rejected these rows and let the cursor pass them
+        b.library.db.useWriterConnection {
+            it.execSQL("DELETE FROM playlist_items")
+            it.execSQL("DELETE FROM sync_log WHERE tbl = 'playlist_items'")
+        }
+        val triggers = a.library.db.useWriterConnection { c ->
+            c.usePrepared("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync\\_playlist\\_items\\_%' ESCAPE '\\'") { st ->
+                buildList { while (st.step()) add(st.getText(0)) }
+            }
+        }
+        assertTrue(triggers.isNotEmpty())
+        a.library.db.useWriterConnection { c -> for (t in triggers) c.execSQL("DROP TRIGGER \"$t\"") }
+        a.store.start("a")
+
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        assertEquals(listOf("v1", "v2", "v3", "v4"), b.entries("Mix"))
+        again.cut()
+    }
+
+    @Test fun aFullPullAlsoSendsTheReceiversOwnRows() = runTest {
+        val (a, b) = pair()
+        b.add("s1")
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+
+        b.selection = Selection.ALL.copy(refetch = SyncType.SUBSCRIPTIONS.tables.toSet())
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        val sent = again.fromA.pages().filter { it.fullTable == "subscriptions" }.flatMap { it.changes }
+        assertTrue(sent.any { it.pk == """["yt","s1"]""" && it.device == "b" })
+        assertEquals(listOf("s1"), b.subscriptions())
+        again.cut()
+    }
+}

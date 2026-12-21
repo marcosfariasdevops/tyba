@@ -81,8 +81,10 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -91,10 +93,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -279,10 +283,53 @@ class VolumeActions(val download: (Volume) -> Unit, val show: (VolumeDialog) -> 
 
 private fun volumeCoverRef(c: CustomVolume): String = "${c.seriesId}#volume:${c.id}"
 
+/** A shelf's loading state: a horizontal row of portrait volume covers at the real shelf width. */
+@Composable
+fun VolumeShelfSkeleton(modifier: Modifier = Modifier, cover: Dp = SHELF_COVER) {
+    val type = MaterialTheme.typography
+    val margin = LocalGridMargin.current
+    LazyRow(
+        modifier.testTag("volume-shelf-skeleton").fillMaxWidth().clearAndSetSemantics {},
+        contentPadding = PaddingValues(horizontal = (margin - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm),
+        userScrollEnabled = false,
+    ) {
+        items(4) {
+            Column(Modifier.width(cover + Spacing.sm * 2).padding(Spacing.sm)) {
+                ThumbnailSkeleton(Modifier.width(cover), MaterialTheme.shapes.small, CardShape.PORTRAIT.aspect)
+                SkeletonLines(type.labelLarge, Modifier.padding(top = Spacing.xs), 1f)
+                SkeletonLines(type.bodySmall, Modifier, 0.6f)
+            }
+        }
+    }
+}
+
+/** Measures like a comic's [ChapterRow]: a 48 dp leading number block, no artwork, and two lines of text. */
+@Composable
+fun ChapterRowSkeleton(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    val numberHeight = with(LocalDensity.current) { type.titleMedium.lineHeight.toDp() }
+    Row(
+        modifier.testTag("chapter-row-skeleton").fillMaxWidth().clearAndSetSemantics {}.padding(start = LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(48.dp).height(numberHeight).testTag("chapter-number-skeleton"), contentAlignment = Alignment.Center) { SkeletonBlock(Modifier.size(width = 24.dp, height = 20.dp)) }
+        Column(Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs)) {
+            SkeletonLines(type.titleSmall, Modifier, 1f)
+            SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
+        }
+        Spacer(Modifier.size(48.dp))
+    }
+}
+
 /** A shelved series' volumes as one page: the shelf in a row, then the chosen volume's chapters. */
 fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val st = b.shelfState
-    if (b.info == null || st == null) return loadingSkeletons(layout, 6)
+    if (b.info == null || st == null) {
+        item(key = "shelf-skeleton", span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton") { VolumeShelfSkeleton() }
+        // why: only comic and book chapters are number-led rows; a video series lists episodes with a 16:9 thumbnail
+        items(4, key = { "chapter-skeleton$it" }, contentType = { "skeleton" }) { if (b.comic) ChapterRowSkeleton() else SkeletonRow(layout.thumbnail, shape = b.entryShape) }
+        return
+    }
     if (st.noEntries) {
         return item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
             EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
@@ -366,7 +413,7 @@ private fun NewVolumeTile(words: ShelfWords, width: Dp, enabled: Boolean, onClic
         Modifier.width(width + Spacing.sm * 2).clip(MaterialTheme.shapes.medium).then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(Spacing.sm).testTag("volume-new"),
     ) {
         Box(
-            Modifier.width(width).aspectRatio(PORTRAIT_ASPECT).clip(MaterialTheme.shapes.small).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
+            Modifier.width(width).aspectRatio(CardShape.PORTRAIT.aspect).clip(MaterialTheme.shapes.small).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text(stringResource(words.new), Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -400,6 +447,7 @@ private fun volumeState(words: ShelfWords, v: ShelfVolume): VolumeState {
 /** One volume on the shelf: its cover (an own volume's, else its first chapter's, else the series poster), its name and how far it is read; the chosen one is outlined. */
 @Composable
 private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp, actions: VolumeActions?) {
+    val context = LocalPlatformContext.current
     val selected = v.id == st.open?.id
     val state = volumeState(b.words, v)
     val own = volumeOwnCover(b, v)
@@ -426,13 +474,13 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
         val bytes = own
         val coverBlurred = LocalContentGate.current.visibility(b.source, b.info?.series?.contentRating) == ContentVisibility.BLUR
         // why: one box exactly the cover's size carries the outline on top, so it is inset the same on every side
-        Box(Modifier.width(width).aspectRatio(PORTRAIT_ASPECT).testTag("volume-cover-${v.id}")) {
+        Box(Modifier.width(width).aspectRatio(CardShape.PORTRAIT.aspect).testTag("volume-cover-${v.id}")) {
             if (bytes != null) {
                 Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                     AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(coverBlurred, 24.dp), contentScale = ContentScale.Crop)
                 }
             } else {
-                Thumbnail(art, b.info?.series?.type ?: ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done, blurred = coverBlurred)
+                Thumbnail(art, b.info?.series?.type ?: ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = CardShape.PORTRAIT.aspect, watched = state.done, blurred = coverBlurred, itemSource = b.source)
             }
             if (selected) Box(Modifier.matchParentSize().border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).testTag("volume-outline-${v.id}"))
         }
@@ -449,7 +497,7 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
         )
         state.label?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
-    if (viewing) CoverViewer(own ?: art, volumeTitle(b, v), null, null) { viewing = false }
+    if (viewing) CoverViewer(own ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
 }
 
 /** The chosen volume's heading, then its chapters as rows; a source volume's pull the next page as the end comes into view. */
@@ -463,7 +511,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
         }
     }
     when {
-        v.complete == null -> loadingSkeletons(layout, 6)
+        v.complete == null -> items(6, key = { "chapter-skeleton$it" }, contentType = { "skeleton" }) { if (b.comic) ChapterRowSkeleton() else SkeletonRow(layout.thumbnail, shape = b.entryShape) }
 
         v.entries.isEmpty() -> if (failure.isEmpty()) {
             item(key = "empty/${v.id}", span = { GridItemSpan(maxLineSpan) }) {
@@ -491,6 +539,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
 
 @Composable
 private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: Dp, actions: VolumeActions?) {
+    val context = LocalPlatformContext.current
     val line = listOfNotNull(v.numbers, v.count?.let { pluralStringResource(b.words.entries, it, it) }).joinToString(" · ").ifEmpty { null }
     val pickCover = volumeCoverPicker(b, v)
     val own = volumeOwnCover(b, v)
@@ -515,7 +564,8 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
             DropdownMenu(open, { open = false }) { VolumeMenuItems(b, st, v, actions, { open = false }, { viewing = true }, pickCover) }
         }
     }
-    if (viewing) CoverViewer(own ?: v.art ?: b.info?.series?.poster, volumeTitle(b, v), null, null) { viewing = false }
+    val art = v.art ?: b.info?.series?.poster
+    if (viewing) CoverViewer(own ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
 }
 
 /** An own volume's own cover, null for any other volume or until one is picked. */
@@ -590,7 +640,7 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         progress = null,
         creatorLink = false,
         leading = {
-            Column(Modifier.width(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(48.dp).testTag("chapter-number"), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(play.entry?.number?.let { entryNumberText(it) }.orEmpty(), style = MaterialTheme.typography.titleMedium, color = tone, maxLines = 1)
                 if (read) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = tone)
             }

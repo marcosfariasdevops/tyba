@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
  * What Groups draws (docs/ui.md). [grouped] and [mode] are null until loaded, so the first frame is not the empty state; [selected] is the group in the editor
  * ([NEW_GROUP] for a new one); [channelCategories] is read only while the editor is open; [deleting], [channelsOf] and [confirmDiscard] are the open dialogs.
  */
+@Immutable
 data class GroupsUiState(
     val grouped: GroupedSubscriptions? = null,
     val mode: CategoryMode? = null,

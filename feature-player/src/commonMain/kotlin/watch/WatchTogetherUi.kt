@@ -122,8 +122,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.pair_scan
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 fun parseWatchInvite(link: String): WatchInvite? = WatchInvite.parse(link)
@@ -134,6 +134,13 @@ data class WatchMessage(val resource: StringResource, val arguments: List<String
         0 -> stringResource(resource)
         1 -> stringResource(resource, arguments[0])
         else -> stringResource(resource, arguments[0], arguments[1])
+    }
+
+    // why: getString resolves the message outside composition, without spreading the argument list's array
+    suspend fun noticeText(): String = when (arguments.size) {
+        0 -> getString(resource)
+        1 -> getString(resource, arguments[0])
+        else -> getString(resource, arguments[0], arguments[1])
     }
 }
 
@@ -166,60 +173,61 @@ fun watchJoinMessage(state: JoinState, host: String): WatchMessage? = when (stat
 @Composable
 fun WatchNotices(ui: WatchTogetherViewModel, notices: Notices) {
     LaunchedEffect(ui, notices) {
-        ui.messages.collect { notices.show(it) }
+        ui.messages.collect { message ->
+            notices.show(message.noticeText())
+        }
     }
 }
 
 @Composable
 fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
     val active by ui.watch.active.collectAsStateWithLifecycle()
+    val state by ui.uiState.collectAsStateWithLifecycle()
     val host = (active as? ActiveWatch.Hosting)?.host
     val requests = host?.requests?.collectAsStateWithLifecycle()?.value.orEmpty()
     DisposableEffect(active, session) {
-        if (ui.invitation?.first !== host) ui.closeInvite()
-        if (ui.participants !== session) ui.participants = null
-        if (ui.queueOpen && (active == null || session == null)) ui.queueOpen = false
-        if (ui.ending?.active !== active) ui.cancelEnd()
+        val current = ui.uiState.value
+        if (current.invitation?.first !== host) ui.closeInvite()
+        if (current.participants !== session) ui.closeParticipants()
+        if (current.queueOpen && (active == null || session == null)) ui.closeQueue()
+        if (current.ending?.active !== active) ui.cancelEnd()
         onDispose {}
     }
 
-    val link = ui.link
-    val join = ui.joining
-    val ending = ui.ending?.takeIf { it.active === active }
+    val link = state.link
+    val join = state.joining
+    val ending = state.ending?.takeIf { it.active === active }
     when {
-        ending != null -> WatchEndConfirmation(ending, ui.working, { ui.confirmEnd(ending) }, ui::cancelEnd)
+        ending != null -> WatchEndConfirmation(ending, state.working, { ui.confirmEnd(ending) }, ui::cancelEnd)
 
-        link != null -> WatchLinkConfirmation(link, active, ui.working, ui::join) { ui.link = null }
+        link != null -> WatchLinkConfirmation(link, active, state.working, ui::join) { ui.setLink(null) }
 
-        ui.enteringLink -> WatchLinkEntry({ ui.link = it }) { ui.enteringLink = false }
+        state.enteringLink -> WatchLinkEntry({ ui.setLink(it) }) { ui.setEnteringLink(false) }
 
-        join != null -> key(join) { WatchJoinDialog(join, { ui.scope.launch { join.guest.leave() } }) { if (ui.joining === join) ui.joining = null } }
+        join != null -> key(join) { WatchJoinDialog(join, { ui.leaveJoin(join) }) { ui.clearJoining(join) } }
 
         host != null && requests.isNotEmpty() -> WatchRequestDialog(host, requests.first())
 
         else -> {
-            ui.invitation?.takeIf { it.first === host }?.let { (owner, invite) ->
-                WatchInviteSheet(invite, ui.working, { ui.newInvite(owner) }, ui::closeInvite)
+            state.invitation?.takeIf { it.first === host }?.let { (owner, invite) ->
+                WatchInviteSheet(invite, state.working, { ui.newInvite(owner) }, ui::closeInvite)
             }
             val current = active
-            if (current != null && session != null && session === ui.participants) {
+            if (current != null && session != null && session === state.participants) {
                 WatchParticipantsSheet(
                     session,
                     (current as? ActiveWatch.Hosting)?.host,
-                    ui.working,
-                    onCommand = { command -> ui.scope.launch { session.command(command) } },
-                    onQueue = {
-                        ui.participants = null
-                        ui.queueOpen = true
-                    },
+                    state.working,
+                    onCommand = { command -> ui.command(session, command) },
+                    onQueue = ui::openQueue,
                     onNewInvite = ui::newInvite,
                     onEnd = { ui.requestEnd(current) },
-                    onDismiss = { ui.participants = null },
+                    onDismiss = ui::closeParticipants,
                 )
             }
-            if (session != null && ui.queueOpen) {
-                WatchQueueSheet(session, onDismiss = { ui.queueOpen = false }) { command ->
-                    ui.scope.launch { session.command(command) }
+            if (session != null && state.queueOpen) {
+                WatchQueueSheet(session, onDismiss = ui::closeQueue) { command ->
+                    ui.command(session, command)
                 }
             }
         }
@@ -397,7 +405,7 @@ fun rememberWatchControls(ui: WatchTogetherViewModel): WatchControls {
     val active by ui.watch.active.collectAsStateWithLifecycle()
     val session by ui.watch.session.collectAsStateWithLifecycle()
     return remember(ui, active, session) {
-        WatchControls(session, { ui.participants = it }, if (active == null) ui::start else null)
+        WatchControls(session, ui::showParticipants, if (active == null) ui::start else null)
     }
 }
 

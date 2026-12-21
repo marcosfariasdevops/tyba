@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crash
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.appendText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.deleteQuietly
@@ -7,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.isFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import okio.FileSystem
 import okio.Path
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -28,28 +30,31 @@ public class ErrorLog(
 
     /** The WireGuard tunnel's output of its current run, written by the tunnel itself; exported and deleted with the error log. */
     public val tunnel: Path get() = dir / "wireproxy.log"
+    private val lock = newLock()
     private var lastKey: String? = null
     private var lastAt = 0L
 
     /** Writes [tag] and [e] (or just [message]) with the time. Never throws. */
-    @Synchronized
     public fun log(tag: String, message: String, e: Throwable? = null) {
-        // why: the log is a diagnostic and must never turn a handled error into a crash, so nothing it throws leaves, an Error included; nothing here suspends, so there is no cancellation to pass on
-        runCatchingContained {
-            val now = clock()
-            val key = "$tag|$message|${e?.javaClass?.name}"
-            if (key == lastKey && now.toEpochMilliseconds() - lastAt < REPEAT_SILENCE_MILLIS) return
-            lastKey = key
-            lastAt = now.toEpochMilliseconds()
-            fs.createDirectories(dir)
-            if ((fs.metadataOrNull(current)?.size ?: 0L) > maxBytes) {
-                fs.deleteQuietly(previous)
-                fs.atomicMove(current, previous)
+        lock.withLock {
+            // why: the log is a diagnostic and must never turn a handled error into a crash, so nothing it throws leaves, an Error included; nothing here suspends, so there is no cancellation to pass on
+            runCatchingContained {
+                val now = clock()
+                val key = "$tag|$message|${e?.let { it::class.simpleName }}"
+                if (key != lastKey || now.toEpochMilliseconds() - lastAt >= REPEAT_SILENCE_MILLIS) {
+                    lastKey = key
+                    lastAt = now.toEpochMilliseconds()
+                    fs.createDirectories(dir)
+                    if ((fs.metadataOrNull(current)?.size ?: 0L) > maxBytes) {
+                        fs.deleteQuietly(previous)
+                        fs.atomicMove(current, previous)
+                    }
+                    fs.appendText(
+                        current,
+                        "$now [$tag] $message\n${e?.stackTraceToString()?.let { it.lines().take(12).joinToString("\n") + "\n" }.orEmpty()}",
+                    )
+                }
             }
-            fs.appendText(
-                current,
-                "$now [$tag] $message\n${e?.stackTraceToString()?.let { it.lines().take(12).joinToString("\n") + "\n" }.orEmpty()}",
-            )
         }
     }
 
@@ -76,7 +81,7 @@ public object CrashReports {
 
     /** Records an error that was caught and handled, for the user to export if it keeps happening. */
     public fun error(tag: String, e: Throwable) {
-        errors?.log(tag, e.message ?: e.javaClass.simpleName, e)
+        errors?.log(tag, e.message ?: e::class.simpleName.orEmpty(), e)
     }
 
     /** Everything to export: reports and error log files as one zip. */

@@ -46,7 +46,7 @@ private val schemeRegex = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
 @Serializable
 internal data class CachedHtmlBook(val baseUrl: String? = null, val headers: Map<String, String> = emptyMap())
 
-internal fun cacheKey(source: String, itemId: String): String = sha256("$source\u0000$itemId".encodeToByteArray()).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+internal fun cacheKey(source: String, itemId: String): String = sha256("$source\u0000$itemId".encodeToByteArray()).toHexString()
 
 /** Opens an EPUB file as a book; the book closes the file. Throws [BookRejected] for a file it refuses. */
 internal fun openEpubFile(path: Path): OpenedBook {

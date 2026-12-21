@@ -2,8 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -17,12 +19,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class FeedFrequencyFilterTest : UiTest() {
-    // why: a row wide enough for every type chip and the frequencies, so none of them goes behind "+N"
     @Test fun rarelyChipKeepsOnlyRareChannels() = runComposeUiTest(1600, 900) {
         val db = testDatabase()
         val lib = testGraph(db)
@@ -40,9 +42,13 @@ class FeedFrequencyFilterTest : UiTest() {
             )
             lib.feed.refresh()
         }
-        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        onNode(hasText("Rarely")).performClick()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-frequency-RARELY").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-frequency-RARELY").performScrollTo().performClick()
 
+        waitUntil { onAllNodes(hasContentDescription("Daily upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Rare upload", substring = true)).assertExists()
     }
 
@@ -63,10 +69,39 @@ class FeedFrequencyFilterTest : UiTest() {
             )
         }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        onNode(hasText("Monthly")).assertExists()
-        onNode(hasText("Rarely")).assertExists()
-        onNode(hasText("Daily")).assertDoesNotExist()
-        onNode(hasText("Weekly")).assertDoesNotExist()
-        onNode(hasText("Biweekly")).assertDoesNotExist()
+        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-frequency-MONTHLY").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-frequency-MONTHLY").assertExists()
+        onNodeWithTag("feed-filter-frequency-RARELY").assertExists()
+        onNodeWithTag("feed-filter-frequency-DAILY").assertDoesNotExist()
+        onNodeWithTag("feed-filter-frequency-WEEKLY").assertDoesNotExist()
+        onNodeWithTag("feed-filter-frequency-BIWEEKLY").assertDoesNotExist()
+    }
+
+    @Test fun biweeklyAndMonthlyAppearWhenOffered() = runComposeUiTest(1600, 900) {
+        val db = testDatabase()
+        val lib = testGraph(db)
+        val now = System.currentTimeMillis()
+        val day = 24 * 60 * 60 * 1000L
+        runBlocking {
+            lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
+            db.subscriptions().upsert(Subscription("rss", "bi", "Biweekly", uploadGapMillis = 14 * day, family = "PODCAST"))
+            db.subscriptions().upsert(Subscription("rss", "mo", "Monthly", uploadGapMillis = 30 * day, family = "PODCAST"))
+            db.feed().upsertAll(
+                listOf(
+                    FeedItem("rss", "b1", "bi", "Biweekly", ContentType.PODCAST, "Biweekly upload", "b1", publishedAtMillis = now, fetchedAtMillis = now),
+                    FeedItem("rss", "m1", "mo", "Monthly", ContentType.PODCAST, "Monthly upload", "m1", publishedAtMillis = now, fetchedAtMillis = now),
+                ),
+            )
+        }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-frequency-BIWEEKLY").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-frequency-BIWEEKLY").assertExists()
+        onNodeWithTag("feed-filter-frequency-MONTHLY").assertExists()
+        onNodeWithTag("feed-filter-frequency-WEEKLY").assertDoesNotExist()
+        onNodeWithTag("feed-filter-frequency-DAILY").assertDoesNotExist()
     }
 }

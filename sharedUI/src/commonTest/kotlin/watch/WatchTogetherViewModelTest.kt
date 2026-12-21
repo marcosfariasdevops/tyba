@@ -37,26 +37,40 @@ class WatchTogetherViewModelTest : UiTest() {
 
     @Test fun startsWithNothingOpen() {
         val vm = viewModel()
-        assertNull(vm.link)
-        assertFalse(vm.enteringLink)
-        assertNull(vm.joining)
-        assertNull(vm.invitation)
-        assertNull(vm.ending)
-        assertFalse(vm.working)
+        val state = vm.uiState.value
+        assertNull(state.link)
+        assertFalse(state.enteringLink)
+        assertNull(state.joining)
+        assertNull(state.invitation)
+        assertNull(state.ending)
+        assertFalse(state.working)
     }
 
     @Test fun theLinkAndItsEntryAreRestoredFromTheSavedState() {
         val handle = SavedStateHandle()
         val vm = viewModel(handle)
-        vm.enteringLink = true
-        vm.link = "tyba://watch?n=Alice"
-        assertTrue(vm.enteringLink)
-        assertEquals("tyba://watch?n=Alice", vm.link)
+        vm.setEnteringLink(true)
+        vm.setLink("tyba://watch?n=Alice")
+        assertTrue(vm.uiState.value.enteringLink)
+        assertEquals("tyba://watch?n=Alice", vm.uiState.value.link)
         val restored = viewModel(handle.restored())
-        assertTrue(restored.enteringLink)
-        assertEquals("tyba://watch?n=Alice", restored.link)
-        restored.link = null
-        assertNull(restored.link)
+        assertTrue(restored.uiState.value.enteringLink)
+        assertEquals("tyba://watch?n=Alice", restored.uiState.value.link)
+        restored.setLink(null)
+        assertNull(restored.uiState.value.link)
+    }
+
+    @Test fun presentingALinkClosesTheEntryAndRestoresTheShownLink() {
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.setEnteringLink(true)
+        vm.presentLink("tyba://watch?n=Bob")
+        val state = vm.uiState.value
+        assertFalse(state.enteringLink)
+        assertEquals("tyba://watch?n=Bob", state.link)
+        val restored = viewModel(handle.restored())
+        assertFalse(restored.uiState.value.enteringLink)
+        assertEquals("tyba://watch?n=Bob", restored.uiState.value.link)
     }
 
     // why: real time, not runTest's: a notice is sent after its string loads on another thread, which virtual time would skip past and never see

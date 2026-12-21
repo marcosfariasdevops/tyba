@@ -260,7 +260,10 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         shot("feed-archive-card", steps = prefs(setting(ArchiveCardPref, false)))
         shot("feed-item-menu") { clickDesc("More") }
-        shot("feed-source-menu") { onNodeWithTag("feed-source-chip").performClick() }
+        shot("feed-source-menu") {
+            onNodeWithTag("feed-filter-action").performClick()
+            onNodeWithTag("feed-filter-source-fake-tube").performScrollTo().performClick()
+        }
         shot("feed-overflow") { clickDesc("More options") }
         if (sizeName == "tablet") shot("rail-layout", steps = prefs(setting(UiLayoutPref, UiLayout.TABLET)))
         if (sizeName == "desktop") {
@@ -279,10 +282,19 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             density(FeedDensity.LIST)(this, e)
             clickDesc("More")
         }
-        shot("feed-type-filter") { pickChip("Podcast") }
-        shot("feed-group") { pickChip("Retro") }
-        shot("feed-category") { pickChip("Gaming") }
-        shot("feed-category-more") { openMoreChips() }
+        shot("feed-type-filter") {
+            onNodeWithTag("feed-filter-action").performClick()
+            onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performClick()
+        }
+        shot("feed-group") { click("Retro") }
+        shot("feed-category") {
+            onNodeWithTag("feed-filter-action").performClick()
+            onNodeWithTag("feed-filter-category-Gaming").performScrollTo().performClick()
+        }
+        shot("feed-category-more") {
+            onNodeWithTag("feed-filter-action").performClick()
+            onNodeWithTag("feed-filter-category-Gaming").performScrollTo()
+        }
         shot("subscriptions-category") {
             openSubscriptions()
             pickChip("Gaming")
@@ -569,7 +581,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         if (sizeName != "desktop") {
             shot("feed-frequency-help") {
-                openMoreChips()
+                onNodeWithTag("feed-filter-action").performClick()
+                onNodeWithTag("feed-filter-frequency-RARELY").performScrollTo()
                 clickDesc("Help: Upload frequency")
             }
         }

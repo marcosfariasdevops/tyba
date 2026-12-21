@@ -170,7 +170,9 @@ fun SidePaneScaffold(
             AnimatedPane(sideModifier().then(if (sideTag != null) Modifier.testTag(sideTag) else Modifier), dragToResizeHandle = sideDragToResize) { side() }
         },
         paneExpansionState = expansion,
-        paneExpansionDragHandle = { state -> PaneDragHandle(state, tag) },
+        // why: with one pane there is nothing to resize; a handle passed while the side pane hides stays drawn beside the main pane (#1414).
+        // It leaves on the first frame of the hide, while the side pane still animates out
+        paneExpansionDragHandle = if (twoPane) { state -> PaneDragHandle(state, tag) } else null,
     )
 }
 
@@ -268,6 +270,7 @@ fun <K : Any> ListDetail(
             navigator.navigateBack()
         }
     }
+    // why: Compose Material3 Adaptive 1.3.0 has no NavigableListDetailPaneScaffold, so back goes through the caller-owned selection, including on two panes when asked
     BackHandler(enabled = selected != null && (!twoPane || backOnTwoPanes)) { onSelect(null) }
     // why: a plain holder, not state, so composition does not write state; the page being left stays drawn while its pane animates out
     val last = remember { LastKey<K>() }

@@ -56,7 +56,7 @@ sealed interface BookReaderLoad {
 
     class Refused(val reason: BookRejection) : BookReaderLoad
 
-    class Failed(val message: String) : BookReaderLoad
+    class Failed(val message: String, val error: Throwable) : BookReaderLoad
 }
 
 /**
@@ -116,7 +116,7 @@ class BookReaderViewModel(
             is BookUnsupported -> BookReaderLoad.Unsupported
             is BookNotOnDevice -> BookReaderLoad.NotOnDevice
             is BookRejected -> BookReaderLoad.Refused(e.reason)
-            else -> BookReaderLoad.Failed(e.errorText())
+            else -> BookReaderLoad.Failed(e.errorText(), e)
         }
     }
 

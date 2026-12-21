@@ -36,9 +36,9 @@ public fun Group.includes(source: String, member: Boolean): Boolean = (allChanne
 /** How many items the feed shows at first; the screen asks for this many more each time it scrolls near the end. */
 public const val FEED_PAGE: Int = 200
 
-/** Feed › Hide watched: leaves out items whose history says finished. */
+/** Feed › Hide finished: leaves out items whose history says finished. */
 public val HideWatchedPref: Pref<Boolean> = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
 
 internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
-    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating, releaseKind = releaseKind,
+    sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating, releaseKind = releaseKind, kind = kind,
 )

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.decodeCharset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareRequest
@@ -11,6 +12,7 @@ import io.ktor.http.Url
 import io.ktor.http.charset
 import io.ktor.http.contentLength
 import io.ktor.http.takeFrom
+import io.ktor.utils.io.charsets.name
 import io.ktor.utils.io.readBuffer
 import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
@@ -89,7 +91,12 @@ public class KtorFetcher(private val client: HttpClient) : HttpFetcher {
             if (bytes.size > MAX_EXTENSION_BODY_BYTES) throw tooBig
             val headers = res.headers.entries().associate { (k, v) -> k.lowercase() to v.joinToString(", ") }
             val setCookies = res.headers.getAll("Set-Cookie").orEmpty()
-            HttpResponse(request.url, res.status.value, headers, if (request.binary) Base64.encode(bytes) else bytes.toString(res.charset() ?: Charsets.UTF_8), setCookies)
+            val body = if (request.binary) {
+                Base64.encode(bytes)
+            } else {
+                decodeCharset(bytes, 0, bytes.size, res.charset()?.name ?: "UTF-8") ?: bytes.decodeToString()
+            }
+            HttpResponse(request.url, res.status.value, headers, body, setCookies)
         }
     }
 }

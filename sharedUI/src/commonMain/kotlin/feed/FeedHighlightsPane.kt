@@ -43,19 +43,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PORTRAIT_ASPECT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_counts
@@ -74,7 +76,6 @@ private val PORTRAIT_WIDTH = 56.dp
 private val SQUARE_SIZE = 56.dp
 private val SERIES_WIDTH = 96.dp
 private val VIDEO_AVATAR = 48.dp
-private const val WIDE_ASPECT = 16f / 9f
 
 /**
  * The Feed's highlights pane (docs/ui.md), the supporting pane beside the grid from the expanded width class: a section per [HighlightGroup], its
@@ -237,14 +238,14 @@ private fun Modifier.wideArt(kind: HighlightKind): Modifier = when (kind) {
 @Composable
 private fun HighlightArt(kind: HighlightKind, work: HighlightEntry, modifier: Modifier = Modifier) {
     when (kind) {
-        HighlightKind.COMICS, HighlightKind.BOOKS -> HighlightImage(work.cover, modifier.aspectRatio(PORTRAIT_ASPECT))
+        HighlightKind.COMICS, HighlightKind.BOOKS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.PORTRAIT.aspect))
 
-        HighlightKind.SERIES -> HighlightImage(work.cover, modifier.aspectRatio(WIDE_ASPECT))
+        HighlightKind.SERIES -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.LANDSCAPE.aspect))
 
-        HighlightKind.PODCASTS -> HighlightImage(work.cover, modifier.aspectRatio(1f))
+        HighlightKind.PODCASTS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.SQUARE.aspect))
 
-        HighlightKind.MUSIC -> Box(modifier.aspectRatio(1f)) {
-            HighlightImage(work.cover, Modifier.fillMaxSize())
+        HighlightKind.MUSIC -> Box(modifier.aspectRatio(CardShape.SQUARE.aspect)) {
+            HighlightImage(work.cover, work.key.source, Modifier.fillMaxSize())
             if (!work.blurred) {
                 BadgeBox(Modifier.align(Alignment.BottomEnd).padding(4.dp)) {
                     Icon(Icons.Default.MusicNote, null, Modifier.size(12.dp), tint = OnScrim)
@@ -256,16 +257,17 @@ private fun HighlightArt(kind: HighlightKind, work: HighlightEntry, modifier: Mo
             if (work.blurred) {
                 Box(Modifier.size(VIDEO_AVATAR).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
             } else {
-                Avatar(work.name, work.avatar, VIDEO_AVATAR)
+                Avatar(work.name, work.avatar, VIDEO_AVATAR, source = work.key.source)
             }
         }
     }
 }
 
 @Composable
-private fun HighlightImage(url: String?, modifier: Modifier) {
+private fun HighlightImage(url: String?, source: String?, modifier: Modifier) {
+    val context = LocalPlatformContext.current
     AsyncImage(
-        url,
+        url?.let { sourceImageModel(context, it, source) },
         null,
         modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant).mediaCorrection(),
         contentScale = ContentScale.Crop,

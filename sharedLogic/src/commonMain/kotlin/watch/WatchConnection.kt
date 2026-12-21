@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceCertificate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MAX_GREETING_FRAME_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsSocket
@@ -22,6 +23,7 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import okio.IOException
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.io.encoding.Base64
 
@@ -44,7 +46,7 @@ public const val IDLE_TIMEOUT_MILLIS: Long = 30 * 60 * 1_000L
 internal class WatchFailure(val reason: WatchEnd) : IOException(reason.name)
 
 internal fun watchFingerprint(certificate: DeviceCertificate): String = sha256(certificate.publicKey)
-    .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+    .toHexString()
 
 // why: a name is shown in the host's accept dialog; control and direction-override characters could disguise who asks
 internal fun String.watchName(): String = filterNot { it.category == CharCategory.CONTROL || it.category == CharCategory.FORMAT }.trim().take(64)
@@ -54,7 +56,7 @@ private const val GOODBYE_MILLIS = 500L
 internal class WatchConnection(private val socket: TlsSocket) {
     private val input get() = socket.input
     private val output get() = socket.output
-    private val writeLock = Any()
+    private val writeLock = newLock()
     private val finishing = AtomicBoolean(false)
     val closed = CompletableDeferred<Unit>()
     val isFinishing: Boolean get() = finishing.load()
@@ -81,7 +83,7 @@ internal class WatchConnection(private val socket: TlsSocket) {
     }
 
     fun write(message: WatchMessage) {
-        synchronized(writeLock) {
+        writeLock.withLock {
             if (!finishing.load()) writeTransport(message)
         }
     }
@@ -91,7 +93,7 @@ internal class WatchConnection(private val socket: TlsSocket) {
     }
 
     fun send(frame: JsonObject) {
-        synchronized(writeLock) {
+        writeLock.withLock {
             if (finishing.load() || socket.isClosed) throw IOException("Watch connection closed")
             if (frame.watchType?.startsWith(SESSION_TYPE_PREFIX) == true) output.writeWatchFrame(frame.toString(), MAX_WATCH_FRAME_BYTES)
         }
@@ -109,7 +111,7 @@ internal class WatchConnection(private val socket: TlsSocket) {
             // why: a peer that stops reading must not keep a removal or session shutdown waiting on a write
             if (ready) {
                 deadline(GOODBYE_MILLIS) {
-                    synchronized(writeLock) { writeTransport(WatchMessage.Bye(reason)) }
+                    writeLock.withLock { writeTransport(WatchMessage.Bye(reason)) }
                 }
             }
         } catch (_: IOException) {

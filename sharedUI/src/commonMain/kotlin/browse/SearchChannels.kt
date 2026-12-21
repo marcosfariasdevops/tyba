@@ -109,7 +109,7 @@ internal fun ChannelBubble(channel: ChannelRoute, size: Dp) {
                 .menuGestures({ menu = true }) { shell.nav.openChannel(channel) }.padding(vertical = Spacing.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Avatar(name, channel.avatar, size)
+            Avatar(name, channel.avatar, size, source = channel.source)
             Text(name, Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
         DropdownMenu(menu, { menu = false }) {

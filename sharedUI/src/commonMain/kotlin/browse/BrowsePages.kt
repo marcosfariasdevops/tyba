@@ -30,9 +30,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.portraitArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowsePlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseResultsRoute
@@ -55,8 +58,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenSourced
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -75,6 +81,7 @@ import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 /** The Subscribe flow of a card's action: returns what opens it, and draws its dialog over [ui]'s groups; confirming runs [subscribe]. */
 @Composable
@@ -93,12 +100,12 @@ internal fun rememberSubscribe(ui: BrowseUiState, subscribe: suspend (String, Cr
 
 /** What the cards of a pushed Browse page need: the subscriptions, the sources' names and icons, the Browse layout, and what a card's menu and tap ([onPlay]) do. */
 @Composable
-internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: androidx.compose.ui.unit.Dp, onPlay: (PlayItem) -> Unit, onSubscribe: (Pair<String, CreatorRef>) -> Unit): ShelfEnv {
+internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: androidx.compose.ui.unit.Dp, onPlay: (PlayItem) -> Unit, onSubscribe: (Pair<String, CreatorRef>) -> Unit, prefs: PrefStore? = null): ShelfEnv {
     val browse = ui.sources.browseSources.orEmpty()
     val texts = LocalExtensionTexts.current
     // why: by source key; a plain extension id also resolves, for items listed without a source id
     val names = ui.sources.names + browse.associate { it.key to texts.of(it.extensionId, it.name) }
-    return ShelfEnv(width, ui.subs, names, ui.sources.sourceIcons, ui.density, menu, onPlay, ui.statuses, onSubscribe)
+    return ShelfEnv(width, ui.subs, names, ui.sources.sourceIcons, ui.density, menu, onPlay, ui.statuses, onSubscribe, prefs)
 }
 
 @Composable
@@ -118,6 +125,9 @@ private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, 
 @Composable
 internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val ui by session.uiState.collectAsStateWithLifecycle()
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
+    val prefs = koinInject<PrefStore>()
     val browse = ui.sources.browseSources.orEmpty()
     val source = browse.firstOrNull { it.key == route.source }
     val view = rememberCatalogView(session, browse.feedable())
@@ -144,12 +154,15 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
         title = name,
         onPlay = onPlay,
         header = { SourcePageHeader(name, icons[route.source], subtitle, onBack) },
+        extensions = extensions,
+        device = device,
+        prefs = prefs,
     ) { env ->
         if (cat == null) {
             LoadingBar(true)
         } else {
             LoadingBar(view.provisional || (cat.sections == null && cat.error == null))
-            SourcePageBody(view, cat, grid, env) { id -> shell.nav.openBrowseSection(BrowseSectionRoute(route.source, id)) }
+            SourcePageBody(view, cat, grid, env, extensions, device) { id -> shell.nav.openBrowseSection(BrowseSectionRoute(route.source, id)) }
         }
     }
 }
@@ -158,6 +171,9 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
 @Composable
 internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val ui by session.uiState.collectAsStateWithLifecycle()
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
+    val prefs = koinInject<PrefStore>()
     val browse = ui.sources.browseSources.orEmpty()
     val view = rememberCatalogView(session, browse.feedable())
     val texts = LocalExtensionTexts.current
@@ -175,7 +191,7 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
     val subtitle = section?.type?.let { stringResource(Res.string.browse_pair, sourceName, browseTypeName(it)) } ?: sourceName
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        val env = rememberShelfEnv(ui, session.menu, width, onPlay, subscribe)
+        val env = rememberShelfEnv(ui, session.menu, width, onPlay, subscribe, prefs)
         Column(Modifier.fillMaxSize()) {
             AppBar(title, onBack = onBack, subtitle = subtitle) {
                 if (!view.provisional && !view.state.hidden) PinButton(pin in view.state.pins) { view.toggle(pin) }
@@ -188,14 +204,26 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
                     onOpenSettings = { openExtensionSettings(shell, route.source) },
                     onRetry = { feed.loadMore() },
                     tag = "section-error",
+                    errorCause = st.errorCause,
+                    extensions = extensions,
+                    device = device,
                 )
             }
             val layout = gridLayout(env.density, width)
+            val lastShape = rememberPref(prefs, lastCardShapePref("shelf/${route.source}/${route.section}"))
+            val shape = section?.type?.let { cardShape(it) } ?: lastShape.value
+            val written = remember(route) { mutableStateOf(false) }
+            LaunchedEffect(st.items, st.loading, section?.type) {
+                if (st.loading || st.items.isEmpty() || section?.type != null || written.value) return@LaunchedEffect
+                val majority = majorityCardShape(st.items.map { it.item.cardShape }) ?: return@LaunchedEffect
+                written.value = true
+                if (lastShape.value != majority) prefs.set(lastCardShapePref("shelf/${route.source}/${route.section}"), majority)
+            }
             val gateHid = LocalContentGate.current.emptiedBy(st.items, { it.source }, { it.item.contentRating })
             when {
                 view.state.hidden -> EmptyState(Icons.Default.Explore, stringResource(Res.string.distractions_explore_hidden))
 
-                st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout, portrait = section?.type?.portraitArt == true) }
+                st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout, shape = shape) }
 
                 st.loaded == 0 && st.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
 
@@ -204,8 +232,8 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
                 else -> {
                     val shown = st.items.withoutHiddenSourced()
                     MediaGrid(layout, rememberLazyGridState()) {
-                        sourcedItems(shown, layout, env, portrait = section?.type?.portraitArt == true, showSource = false)
-                        pagedTail(feed, more, end, shown.size, layout, portrait = section?.type?.portraitArt == true)
+                        sourcedItems(shown, layout, env, showSource = false)
+                        pagedTail(feed, more, end, shown.size, layout, shape = shape)
                     }
                 }
             }
@@ -217,17 +245,13 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
 @Composable
 internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit) {
     val ui by session.uiState.collectAsStateWithLifecycle()
+    val extensions = koinInject<ExtensionRepository>()
+    val device = koinInject<DeviceState>()
+    val prefs = koinInject<PrefStore>()
     val search = session.resultsSearch
     // why: the same page again (back from a card) keeps its results; another source or query starts over
     DisposableEffect(route) {
-        if (session.resultsFor != route) {
-            session.resultsFor = route
-            search.clear()
-            search.setScope(listOf(route.source))
-            search.submit(route.query)
-        } else {
-            search.setScope(listOf(route.source))
-        }
+        session.showResults(route)
         onDispose {}
     }
     val st by search.state.collectAsStateWithLifecycle()
@@ -238,26 +262,42 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
     val texts = LocalExtensionTexts.current
     val browse = ui.sources.browseSources.orEmpty()
     val name = browse.firstOrNull { it.key == route.source }?.let { texts.of(it.extensionId, it.name) } ?: route.source
+    val lastShape = rememberPref(prefs, lastCardShapePref("search/${route.source}"))
+    val written = remember(route) { mutableStateOf(false) }
+    LaunchedEffect(st.results, st.loading) {
+        val list = st.results
+        if (st.loading || list.isNullOrEmpty() || written.value) return@LaunchedEffect
+        val majority = majorityCardShape(list.map { it.item.cardShape }) ?: return@LaunchedEffect
+        written.value = true
+        if (lastShape.value != majority) prefs.set(lastCardShapePref("search/${route.source}"), majority)
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        val env = rememberShelfEnv(ui, session.menu, width, onPlay, subscribe)
+        val env = rememberShelfEnv(ui, session.menu, width, onPlay, subscribe, prefs)
         Column(Modifier.fillMaxSize()) {
             AppBar(stringResource(Res.string.browse_results_in, route.query, name), onBack = onBack)
             LoadingBar(st.loading)
-            st.error?.let {
+            val failure = st.error ?: st.failed.values.firstOrNull()
+            val failureCause = if (st.error != null) st.errorCause else st.failedCauses.values.firstOrNull()
+            failure?.let { msg ->
+                val retryLoadMore = st.error == null && st.failed.keys.any { it in st.cursors }
                 BrowseInlineError(
-                    it,
+                    msg,
                     sourceName = name,
                     onOpenSettings = { openExtensionSettings(shell, route.source) },
-                    onRetry = { search.submit(route.query) },
+                    onRetry = { if (retryLoadMore) search.loadMore() else search.submit(route.query) },
                     tag = "results-error",
+                    errorCause = failureCause,
+                    extensions = extensions,
+                    device = device,
                 )
             }
             val layout = gridLayout(env.density, width)
             val list = st.results
+            val shape = lastShape.value
             val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }) }
             when {
-                list == null -> if (st.loading) MediaGrid(layout) { loadingSkeletons(layout) }
+                list == null -> if (st.loading) MediaGrid(layout) { loadingSkeletons(layout, shape = shape) }
 
                 list.isEmpty() && !st.loading -> EmptyState(Icons.Default.Explore, stringResource(Res.string.browse_no_results))
 
@@ -267,7 +307,7 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
                     val shown = list.withoutHiddenSourced()
                     MediaGrid(layout, rememberLazyGridState()) {
                         sourcedItems(shown, layout, env, showSource = false)
-                        pagedTail(search, more, end, shown.size, layout)
+                        pagedTail(search, more, end, shown.size, layout, shape = majorityCardShape(shown.map { it.item.cardShape }) ?: shape)
                     }
                 }
             }

@@ -5,15 +5,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.rfc1123
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -29,7 +27,7 @@ private class UpdatesFx {
     val lib = testGraph(HttpClient(MockEngine { respond(rss()) }) { expectSuccess = true }, clock = { now })
 
     private fun rss(): String = "<rss><channel><title>T</title>" + entries.joinToString("") { (id, at) ->
-        val date = DateTimeFormatter.RFC_1123_DATE_TIME.format(Instant.ofEpochMilli(at).atOffset(ZoneOffset.UTC))
+        val date = rfc1123(at)
         "<item><title>$id</title><link>https://x/$id</link><guid>$id</guid><pubDate>$date</pubDate></item>"
     } + "</channel></rss>"
 

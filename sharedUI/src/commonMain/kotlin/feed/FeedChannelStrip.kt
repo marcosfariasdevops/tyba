@@ -80,7 +80,7 @@ internal fun FeedChannelStrip(
                     .padding(vertical = Spacing.xs),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Avatar(channel.name, channel.avatar, Sizes.avatar)
+                Avatar(channel.name, channel.avatar, Sizes.avatar, source = channel.source)
                 Text(
                     channel.name,
                     style = MaterialTheme.typography.labelSmall,

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -47,6 +48,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeTag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
@@ -121,6 +124,7 @@ internal enum class FeedLayout { UNIFIED, HIGHLIGHTS }
  * What the Feed draws (docs/ui.md). [items] is null until the first query answers, so the first frame is a skeleton; [subscriptions] likewise;
  * [selection] is the scope's picks, kept within [choices] once those load; [channel] is the strip's channel and [inspecting] the chip whose channels are open.
  */
+@Immutable
 internal data class FeedUiState(
     val items: List<FeedItem>? = null,
     val end: ListEnd = ListEnd.NONE,
@@ -198,6 +202,9 @@ internal data class FeedUiState(
         return highlight != null || visible != FeedFilter()
     }
 
+    /** The advanced choices that narrow the Feed now: the filter button's count, the panel and the chips all read this list. */
+    val applied: List<AppliedChoice> get() = appliedChoices(scope.selection, effective, offeredSources, frequencies, hideWatched)
+
     /** The selection within [choices], with its chips and toggles. */
     val scope: LibraryScope get() = selection.within(choices)
 }
@@ -271,7 +278,7 @@ internal class FeedViewModel(
         FeedKinds(kinds, kind, resolved, offeredFrequencies(effective, subs), offeredSources(effective, subs, types))
     }.stateIn(
         viewModelScope,
-        SharingStarted.Eagerly,
+        SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
         startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, picked.value).let { kind ->
             FeedKinds(emptyList(), kind, FeedKind.DYNAMIC, offeredFrequencies(kind.shown(FeedKind.DYNAMIC), emptyList()), emptyList(), placeholder = true)
         },
@@ -302,7 +309,7 @@ internal class FeedViewModel(
                 groups.onStart { emit(null) }
             }
         }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
 
     private val highlighted = combine(read, highlightPick) { groups, pick -> Highlighted(groups.orEmpty(), pick?.takeIf { k -> groups?.any { it.kind == k } == true }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), Highlighted())
@@ -340,12 +347,15 @@ internal class FeedViewModel(
     /** The refresh round's progress, apart from [uiState] so a tick does not draw the whole screen again. */
     val updates: StateFlow<UpdatesState> get() = feed.updates
 
+    /** Transient typed causes of the current actionable refresh failures, by subscription. */
+    val failures: StateFlow<Map<SubKey, Throwable>> = feed.failureCauses.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), emptyMap())
+
     private val hidden = prefs.prefState(HideWatchedPref)
 
     // why: the history is read only while the Music feed shows (picked, or Automatic resolved to it), so the other kinds pay nothing for the shelves
     private val heard = feedKinds.map { it.effective == FeedKind.MUSIC }.distinctUntilChanged().flatMapLatest { music -> if (music) history.entries() else flowOf(emptyList()) }
 
-    // why: the shelves are picked from the page the Feed's own query reads, so the scope's picks, hide watched, the content gate and the distraction filters apply as they do to the grid
+    // why: the shelves are picked from the page the Feed's own query reads, so the scope's picks, Hide finished, the content gate and the distraction filters apply as they do to the grid
     private val shelves = combine(pager.items, heard, feedKinds, subscriptions.all()) { items, played, kinds, subs ->
         if (kinds.effective == FeedKind.MUSIC && items != null) musicShelves(items, played, clock(), subs) else emptyList()
     }
@@ -505,6 +515,38 @@ internal class FeedViewModel(
         select(FeedFilter())
     }
 
+    /** Removes one applied choice: a source from the selection, a type or frequency tag to off, or Hide finished (turning its synced preference off). */
+    fun removeApplied(choice: AppliedChoice) {
+        when (choice) {
+            AppliedChoice.HideWatched -> hideWatched(false)
+            else -> updateApplied(withoutApplied(selection.value, choice))
+        }
+    }
+
+    /** Removes every applied choice in one selection update, keeping dormant picks, tags, search, channel, highlight and kind. */
+    fun clearApplied() {
+        val applied = uiState.value.applied
+        var next = selection.value
+        for (choice in applied) next = withoutApplied(next, choice)
+        updateApplied(next)
+        if (AppliedChoice.HideWatched in applied) hideWatched(false)
+    }
+
+    private fun withoutApplied(base: FeedFilter, choice: AppliedChoice): FeedFilter = when (choice) {
+        is AppliedChoice.Source -> base.copy(sources = base.sources - choice.source)
+        is AppliedChoice.Type -> base.within(offered.value).withTag(ScopeTag.Type(choice.type), TagState.OFF)
+        is AppliedChoice.Frequency -> base.within(offered.value).withTag(ScopeTag.Frequency(choice.frequency), TagState.OFF)
+        AppliedChoice.HideWatched -> base
+    }
+
+    // why: removing a filter keeps the strip's channel pick, unlike select(), which starts a new scope pick
+    private fun updateApplied(next: FeedFilter) {
+        if (next == selection.value) return
+        selection.value = next
+        write(next)
+        pager.setFilter(narrowed(next), query.trim())
+    }
+
     private fun setHighlight(kind: HighlightKind?) {
         highlightPick.value = kind
         handle[HIGHLIGHT] = kind?.name
@@ -544,6 +586,11 @@ internal class FeedViewModel(
 
     fun stopRefresh() = feed.stopRefresh()
 
+    /** Retries the one subscription whose failure recovery was clicked, clearing its stale failure while it runs. */
+    fun refreshSubscription(source: String, creatorId: String) {
+        viewModelScope.launch { feed.refreshSubscription(source, creatorId) }
+    }
+
     fun acceptArchiveOffer() {
         viewModelScope.launch { archive.accept() }
     }
@@ -581,7 +628,7 @@ internal class FeedViewModel(
         subscriptions = keys,
     )
 
-    // why: read off the pager's rows, so the cards follow the gate, the hidden words and every pick of the Feed; a chapter counts as unread by the Hide watched predicate
+    // why: read off the pager's rows, so the cards follow the gate, the hidden words and every pick of the Feed; a chapter counts as unread by the Hide finished predicate
     private fun worksOf(l: ListPart, s: SourcePart, statuses: ItemStatuses): List<ComicWork> {
         if (l.kind.shown(l.resolved) != FeedKind.COMICS) return emptyList()
         val items = l.items.orEmpty()

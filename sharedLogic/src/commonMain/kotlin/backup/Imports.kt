@@ -94,7 +94,7 @@ public fun parseFreeTube(text: String): ParsedImport {
     for (p in lines) {
         val old = p.str("channelId")
         if (old != null) {
-            subs.putIfAbsent(old, yt(old, p.str("channelName"), p.str("channelThumbnail")))
+            subs.getOrPut(old) { yt(old, p.str("channelName"), p.str("channelThumbnail")) }
             continue
         }
         val keys = mutableListOf<SubKey>()
@@ -105,7 +105,7 @@ public fun parseFreeTube(text: String): ParsedImport {
                 skipped++
                 continue
             }
-            subs.putIfAbsent(id, yt(id, o.str("name"), o.str("thumbnail")))
+            subs.getOrPut(id) { yt(id, o.str("name"), o.str("thumbnail")) }
             keys.add(SubKey(YOUTUBE_SOURCE, id))
         }
         if (p.str("_id") != "allChannels") p.str("name")?.let { groups.add(it to keys) }

@@ -32,6 +32,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
@@ -61,6 +63,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -68,6 +74,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 
 /** [skipped]: subscriptions smart updates left for a later round. [leftToPeer]: another device holds the feed lease or the group refreshed recently, so this round did not run. */
 public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int, val skipped: Int = 0, val leftToPeer: Boolean = false)
@@ -187,7 +194,29 @@ internal class Refresh(
     private val lock = Mutex()
     private val uploads = Uploads(this)
     private val retries = concurrentMap<String, Job>()
+    private val failureMap = MutableStateFlow<Map<SubKey, Throwable>>(emptyMap())
     val state: MutableStateFlow<UpdatesState> = refreshState.updates
+
+    /** Typed causes of the last failed refresh per subscription that recovery can act on; never persisted, cleared on success or replacement. */
+    val failureCauses: StateFlow<Map<SubKey, Throwable>> = failureMap.asStateFlow()
+
+    internal fun rememberFailure(key: SubKey, error: String?, cause: Throwable?) {
+        if (error == null || cause == null || diagnoseSourceError(cause) == SourceErrorKind.OTHER) {
+            failureMap.update { it - key }
+        } else {
+            failureMap.update { it + (key to cause) }
+        }
+    }
+
+    internal fun retainFailures(keys: Set<SubKey>) {
+        failureMap.update { before -> if (before.keys.all { it in keys }) before else before.filterKeys { it in keys } }
+    }
+
+    init {
+        scope.launch {
+            db.subscriptions().observe().collect { subs -> retainFailures(subs.filter { it.lastError != null }.mapTo(HashSet()) { it.key }) }
+        }
+    }
 
     // why: the round runs under its own job so a stop cancels the round and not the caller (a screen's scope, a retry job)
     @Volatile private var running: Job? = null
@@ -240,6 +269,7 @@ internal class Refresh(
                         } ?: return@withContext RefreshResult(0, emptyMap(), 0, leftToPeer = true)
                     }
                     val all = db.subscriptions().list()
+                    retainFailures(all.filter { it.lastError != null }.mapTo(HashSet()) { it.key })
                     val plan = planRound(all, channelSignals(), clock(), mode, prefs.prefValue(SmartUpdatesPref))
                     val heavy = plan.due.map { it.source }.distinct().filter { networkPolicy.isHeavyLoad(it) }.toSet()
                     Round(this@Refresh, state, plan, all, heavy, onProgress, ::retryAt).also { round = it }.run()
@@ -293,18 +323,26 @@ internal class Refresh(
     }
 
     suspend fun one(source: String, creatorId: String): String? {
-        val sub = db.subscriptions().get(source, creatorId) ?: return "not subscribed"
+        val key = SubKey(source, creatorId)
+        val sub = db.subscriptions().get(source, creatorId) ?: run {
+            rememberFailure(key, null, null)
+            return "not subscribed"
+        }
+        rememberFailure(key, null, null)
         var items = emptyList<FeedItem>()
+        var cause: Throwable? = null
         val error = runCatchingExceptions {
             items = if (source == RSS_SOURCE) uploads.rss(sub) else sourceCalls.callSource(source) { rt -> uploads.of(rt, sub) }
             null
         }.getOrElse { e ->
+            cause = e
             e.errorText()
         }
         RefreshWrites(this).run {
             add(sub, items, error)
             flush()
         }
+        rememberFailure(key, error, cause)
         if (error == null) groups.categorizeLater()
         return error
     }
@@ -354,7 +392,7 @@ private class Round(
     private val onProgress: (RefreshProgress) -> Unit,
     private val retryAt: suspend (source: String, at: Long) -> Unit,
 ) {
-    private val lock = Any()
+    private val lock = Mutex()
     private val failed = HashMap<SubKey, String>()
     private var refreshed = 0
     private var noExtension = 0
@@ -364,8 +402,8 @@ private class Round(
     private val tallies = plan.due.groupBy { it.source }.mapValues { (_, subs) -> SourceTally().also { it.total = subs.size } }
 
     // why: the callback runs outside the lock, with the counts captured inside it
-    private fun advance(sub: Subscription, n: Int, ok: Boolean?) {
-        val (d, state) = synchronized(lock) {
+    private suspend fun advance(sub: Subscription, n: Int, ok: Boolean?) {
+        val (d, state) = lock.withLock {
             done += n
             val t = tallies.getValue(sub.source)
             if (ok != null) {
@@ -383,13 +421,15 @@ private class Round(
 
     private suspend fun ok(sub: Subscription, items: List<FeedItem>) {
         writes.add(sub, items, null)
-        synchronized(lock) { refreshed++ }
+        refresh.rememberFailure(sub.key, null, null)
+        lock.withLock { refreshed++ }
         advance(sub, 1, true)
     }
 
-    private suspend fun fail(sub: Subscription, error: String) {
+    private suspend fun fail(sub: Subscription, error: String, cause: Throwable? = null) {
         writes.add(sub, emptyList(), error)
-        synchronized(lock) { failed[sub.key] = error }
+        refresh.rememberFailure(sub.key, error, cause)
+        lock.withLock { failed[sub.key] = error }
         advance(sub, 1, false)
     }
 
@@ -407,7 +447,7 @@ private class Round(
                         }.onFailure { e ->
                             // why: as forEachOfSource does for the other sources of the round: an Error is logged and fails this subscription, and a VM failure leaves after that
                             if (e !is Exception) CrashReports.error("refresh", e)
-                            fail(sub, e.errorText())
+                            fail(sub, e.errorText(), e)
                             if (e.isFatal()) throw e
                         }
                     }
@@ -422,7 +462,7 @@ private class Round(
         return result()
     }
 
-    fun result(): RefreshResult = synchronized(lock) { RefreshResult(refreshed, HashMap(failed), noExtension, plan.skipped) }
+    suspend fun result(): RefreshResult = lock.withLock { RefreshResult(refreshed, HashMap(failed), noExtension, plan.skipped) }
 
     private suspend fun refreshSource(source: String, group: List<Subscription>) {
         var fetched = emptyList<FeedItem>()
@@ -437,16 +477,18 @@ private class Round(
                         val wait = refresh.pacers.blockedFor(source)
                         if (wait > CALL_TIMEOUT_MILLIS) {
                             val retryAt = refresh.clock() + wait
-                            synchronized(lock) { tallies.getValue(source).retryAt = retryAt }
+                            lock.withLock { tallies.getValue(source).retryAt = retryAt }
                             writes.add(sub, emptyList(), sourceLimitError(retryAt))
+                            refresh.rememberFailure(sub.key, sourceLimitError(retryAt), null)
                             advance(sub, 1 + left, null)
                             throw SourceLimited()
                         }
-                        fail(sub, outcome.error)
+                        fail(sub, outcome.error, outcome.cause)
                     }
 
                     CallOutcome.NotInstalled -> {
-                        synchronized(lock) { noExtension++ }
+                        refresh.rememberFailure(sub.key, "not installed", null)
+                        lock.withLock { noExtension++ }
                         advance(sub, 1, null)
                     }
                 }

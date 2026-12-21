@@ -1,9 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.exists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import kotlinx.datetime.TimeZone
-import okio.Path.Companion.toOkioPath
-import java.io.File
-import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -11,8 +13,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class MemoryHistoryTest {
-    private val file = File(createTempDirectory("memory").toFile(), "diagnostics/memory.log")
-    private val path = file.toOkioPath()
+    private val file = tempDirectory("memory") / "diagnostics/memory.log"
+    private val path = file
     private var now = Instant.parse("2026-11-23T10:00:00Z")
     private fun tick(seconds: Long = 10) {
         now = now + seconds.seconds
@@ -38,7 +40,8 @@ class MemoryHistoryTest {
             h.add(mapOf("rss" to it.toLong()))
         }
         assertEquals((22..29).map { it.toLong() }, h.entries().map { (it as HistoryEntry.Sample).values.getValue("rss") })
-        assertTrue(file.readLines().size <= 10, "${file.readLines().size} lines on disk")
+        val lines = file.readText().lines().let { if (it.isNotEmpty() && it.last().isEmpty()) it.dropLast(1) else it }
+        assertTrue(lines.size <= 10, "${lines.size} lines on disk")
         assertEquals(h.entries(), MemoryHistory(path, keep = 8).entries())
     }
 
@@ -51,7 +54,7 @@ class MemoryHistoryTest {
     }
 
     @Test fun aBrokenLineIsSkipped() {
-        requireNotNull(file.parentFile).mkdirs()
+        file.parent!!.mkdirs()
         file.writeText("s 1000 rss=5\ngarbage\ns x rss=1\ne 2000 note\n")
         assertEquals(2, MemoryHistory(path).entries().size)
     }

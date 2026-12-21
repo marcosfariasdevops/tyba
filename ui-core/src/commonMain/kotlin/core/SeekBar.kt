@@ -78,11 +78,15 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_recap
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_selfpromo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.segment_sponsor
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.offsetAt
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 private val HEAT_HEIGHT = 38.dp
 private val HEAT_REACH = 12.dp
@@ -127,7 +131,7 @@ fun nearestMoment(moments: List<CommentMoment>, fraction: Float, widthPx: Float,
 
 /** What [moment]'s comments say, above the bar in place of the time label: its time and count, then up to 3 comments. */
 @Composable
-private fun MomentCard(moment: CommentMoment, fraction: Float, widthPx: Int, modifier: Modifier = Modifier) {
+private fun MomentCard(moment: CommentMoment, fraction: Float, widthPx: Int, modifier: Modifier = Modifier, source: String? = null) {
     val density = LocalDensity.current
     val maxWidth = with(density) { CARD_MAX_WIDTH.roundToPx() }
     val lift = with(density) { (HEAT_HEIGHT - 10.dp).roundToPx() }
@@ -153,7 +157,7 @@ private fun MomentCard(moment: CommentMoment, fraction: Float, widthPx: Int, mod
             )
             moment.comments.take(3).forEach { c ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Avatar(c.author?.name.orEmpty(), c.author?.avatar, 20.dp)
+                    Avatar(c.author?.name.orEmpty(), c.author?.avatar, 20.dp, source = source)
                     Column {
                         Text(c.author?.name.orEmpty(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(c.text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -170,8 +174,8 @@ fun formatEndsAt(
     positionMillis: Long,
     durationMillis: Long?,
     speed: Float,
-    nowWallClockMillis: Long = System.currentTimeMillis(),
-    offsetMillis: Int = java.util.TimeZone.getDefault().getOffset(nowWallClockMillis),
+    nowWallClockMillis: Long = Clock.System.now().toEpochMilliseconds(),
+    offsetMillis: Int = TimeZone.currentSystemDefault().offsetAt(Instant.fromEpochMilliseconds(nowWallClockMillis)).totalSeconds * 1000,
 ): String? {
     if (durationMillis == null || durationMillis <= 0L) return null
     val remainingMediaMs = (durationMillis - positionMillis).coerceAtLeast(0L)
@@ -239,6 +243,8 @@ fun SeekBar(
     preview: SeekPreview<ImageBitmap>? = null,
     loopStartMillis: Long? = null,
     loopEndMillis: Long? = null,
+    /** The owning extension source of the item whose comments are shown, so comment avatars carry session headers. */
+    source: String? = null,
 ) {
     val end = durationMillis ?: 0
     val range = (end - seekableStartMillis).coerceAtLeast(0)
@@ -428,7 +434,7 @@ fun SeekBar(
         val frame by (preview?.frame ?: noFrame).collectAsStateWithLifecycle()
         val card = if (d != null && rise > 0.5f) near(d, widthPx.toFloat()) else null
         if (card != null && widthPx > 0) {
-            MomentCard(card, frac(card.ms), widthPx, Modifier.align(Alignment.TopStart))
+            MomentCard(card, frac(card.ms), widthPx, Modifier.align(Alignment.TopStart), source)
         } else if (d != null && widthPx > 0) {
             frame?.takeIf { pointed != null }?.let { FrameCard(it, d, widthPx, Modifier.align(Alignment.TopStart)) }
             val ms = msAt(d)

@@ -1,9 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha256Of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readBytes
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -14,7 +16,7 @@ import kotlin.test.assertTrue
 class CustomFontsTest {
     private fun ttf(salt: Int = 0) = byteArrayOf(0, 1, 0, 0) + ByteArray(64) { (it + salt).toByte() }
     private fun otf() = "OTTO".encodeToByteArray() + ByteArray(64)
-    private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+    private fun sha(b: ByteArray) = sha256Of(b).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     @Test fun refsRoundTripAndRejectAnythingElse() {
         val hash = sha(ttf())
@@ -39,8 +41,8 @@ class CustomFontsTest {
         val bytes = ttf(1)
         val ref = lib.localBooks.importFont(bytes) { true }
         assertEquals("custom:" + sha(bytes), ref)
-        val file = lib.localBooks.fontFile(ref)!!.toFile()
-        assertTrue(file.isFile)
+        val file = lib.localBooks.fontFile(ref)!!
+        assertTrue(file.isFile())
         assertTrue(bytes.contentEquals(file.readBytes()))
         assertEquals(ref, lib.localBooks.importFont(bytes) { true })
     }

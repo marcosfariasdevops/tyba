@@ -123,6 +123,7 @@ public class RoomBrowseRepository(
             items,
             results.mapNotNull { r -> r.cursor?.let { r.key to it } }.toMap(),
             results.mapNotNull { r -> r.error?.let { r.key to it } }.toMap(),
+            results.mapNotNull { r -> r.errorCause?.let { r.key to it } }.toMap(),
         )
     }
 
@@ -190,7 +191,7 @@ public class RoomBrowseRepository(
                     val page = search(ext, query, c, sid)
                     SourceResult(s, ext, sid, page.items, page.nextCursor, null)
                 }.getOrElse { e ->
-                    SourceResult(s, ext, sid, emptyList(), null, e.errorText())
+                    SourceResult(s, ext, sid, emptyList(), null, e.errorText(), e)
                 }
             }
         }.awaitAll()
@@ -242,6 +243,7 @@ public class RoomBrowseRepository(
             items,
             held.mapNotNull { (s, e) -> e.nextCursor?.let { s to it } }.toMap(),
             results.mapNotNull { r -> r.error?.let { r.key to it } }.toMap(),
+            results.mapNotNull { r -> r.errorCause?.let { r.key to it } }.toMap(),
         )
     }
 

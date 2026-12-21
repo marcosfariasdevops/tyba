@@ -98,9 +98,11 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -161,12 +163,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.QueueChange
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
@@ -261,12 +265,14 @@ import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
 /** "5m ago", "3h ago", "2d ago", "3w ago", then a date. */
 @Composable
-fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()): String {
+fun relativeTime(millis: Long, now: Long = Clock.System.now().toEpochMilliseconds()): String {
     val minutes = ((now - millis).coerceAtLeast(0) / 60_000).toInt()
     val hours = minutes / 60
     val days = hours / 24
@@ -332,7 +338,8 @@ fun Thumbnail(
     aspect: Float = 16f / 9f,
     pinned: ByteArray? = null,
     blurred: Boolean = false,
-) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, progress, watched, downloaded, shape, indeterminate, badge, source, membersOnly, series, aspect, pinned = pinned, blurred = blurred)
+    itemSource: String? = null,
+) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, progress, watched, downloaded, shape, indeterminate, badge, source, membersOnly, series, aspect, pinned = pinned, blurred = blurred, itemSource = itemSource)
 
 /** [candidates] are tried in order: a permanent failure moves to the next, a transient one retries the same on a backoff, and when all failed the broken-image icon is a button that tries again now. [decorative] hides everything but that button from accessibility; [itemSource] is the source whose load may pause the automatic retries. */
 @Composable
@@ -359,6 +366,7 @@ fun Thumbnail(
     /** The content-type badge on square art; a list of one type (the Music feed) leaves it off. */
     typeBadge: Boolean = true,
 ) {
+    val context = LocalPlatformContext.current
     var attempt by remember(candidates) { mutableStateOf(ThumbnailAttempt(candidates)) }
     var loadKey by remember(candidates) { mutableIntStateOf(0) }
     val policy = LocalRetryPolicy.current
@@ -390,13 +398,15 @@ fun Thumbnail(
                 AsyncImage(pinned, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha)
             }
             val squareArt = type.squareArt
+            // why: a square frame holds square art whole, so a podcast cover fills it; only a wider frame puts it beside a waveform
+            val squareFrame = abs(aspect - 1f) < 0.01f
             // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art; full-bleed art needs none
-            val artFills = type != ContentType.PODCAST
+            val artFills = type != ContentType.PODCAST || squareFrame
             if (pinned == null && url != null && !broken && squareArt && !artFills) {
                 key(url, loadKey) {
                     // why: a blur hides the detail, so the art is decoded at a thumbnail size and blurred once there, not on every frame (#486)
                     AsyncImage(
-                        ImageRequest.Builder(LocalPlatformContext.current).data(url).size(BLUR_BACKDROP_PX).transformations(BACKDROP_BLUR).build(),
+                        ImageRequest.Builder(context).data(url).size(BLUR_BACKDROP_PX).transformations(BACKDROP_BLUR).extensionSource(itemSource, url).build(),
                         null,
                         Modifier.fillMaxSize().mediaCorrection(),
                         contentScale = ContentScale.Crop,
@@ -407,9 +417,9 @@ fun Thumbnail(
             // why: keyed by the URL and the retry count so a retry builds a new request; Coil does not cache a failure
             if (pinned == null && url != null && !broken) {
                 key(url, loadKey) {
-                    when (type) {
-                        ContentType.PODCAST -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f))
-                        else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
+                    when {
+                        type == ContentType.PODCAST && !squareFrame -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), source = itemSource)
+                        else -> AsyncImage(sourceImageModel(context, url, itemSource), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
                     }
                 }
             }
@@ -737,6 +747,7 @@ private fun ItemMenuBody(
     onThumbnails: () -> Unit,
 ) {
     val shown = rememberBranded(item)
+    val context = LocalPlatformContext.current
     val title = rememberCardTitle(item, shown.title)
     val quick = listOfNotNull(
         offered.firstOrNull { it is ItemOffer.PlayNext },
@@ -747,7 +758,7 @@ private fun ItemMenuBody(
     Column(modifier) {
         Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Box(Modifier.size(if (item.type.readable) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                shown.thumbnail?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                shown.thumbnail?.let { AsyncImage(sourceImageModel(context, it, item.source), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.weight(1f)) {
                 Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
@@ -1076,7 +1087,7 @@ fun MediaCard(
     badge: String? = null,
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
-    portrait: Boolean = false,
+    shape: CardShape = ui.item.cardShape,
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
     largeAvatar: Boolean = false,
@@ -1093,7 +1104,7 @@ fun MediaCard(
     val tap = onClick
     val shown = rememberBranded(item)
     val displayTitle = rememberCardTitle(item, shown.title)
-    val candidates = rememberThumbnailCandidates(item)
+    val candidates = rememberThumbnailCandidates(item, shape)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
@@ -1102,8 +1113,8 @@ fun MediaCard(
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
 
     @Composable fun TitleRow(title: String, modifier: Modifier = Modifier) = Row(modifier) {
-        // why: a portrait card reserves both title lines so cards in a row end at the same height; a landscape card keeps its one-line minimum
-        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (portrait) 2 else 1, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // why: a portrait or square card reserves both title lines so cards in a row end at the same height; a landscape card, and any card in a single column (largeAvatar), has no row to line up with and keeps its one-line minimum
+        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (shape == CardShape.LANDSCAPE || largeAvatar) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
         if (!compact) {
             Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
@@ -1119,7 +1130,7 @@ fun MediaCard(
                 val text = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
                 val h = maxWidth * (9f / 16f) + text
                 Row(Modifier.height(h)) {
-                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                         TitleRow(item.entry?.seriesTitle ?: displayTitle)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -1134,11 +1145,11 @@ fun MediaCard(
             }
         } else {
             Column(Modifier.padding(Spacing.sm)) {
-                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card has no room beside its title for a picture
-                    if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp)
+                    if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source)
                     Column(Modifier.weight(1f)) {
                         TitleRow(displayTitle)
                         if (meta != null) Text(if (blurred) meta.masked() else meta, Modifier.padding(top = 2.dp).channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1187,8 +1198,8 @@ fun MediaRow(
     thumbnail: Dp = Sizes.rowThumbnail,
     large: Boolean = false,
     creatorAvatar: CreatorAvatar? = null,
-    /** The artwork is a 2:3 page rather than a 16:9 frame, as wide as keeps the row's height (a comic). */
-    portrait: Boolean = false,
+    /** The artwork's shape; a square or portrait cover is as wide as keeps a 16:9 frame's height. */
+    shape: CardShape = ui.item.cardShape,
     /** Takes the artwork's place (a chapter's number). */
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
@@ -1212,18 +1223,18 @@ fun MediaRow(
     val tap = onClick
     val shown = rememberBranded(item)
     val displayTitle = rememberCardTitle(item, shown.title)
-    val candidates = rememberThumbnailCandidates(item)
+    val candidates = rememberThumbnailCandidates(item, shape)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
-    val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
+    val cardModifier = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -1267,7 +1278,7 @@ fun MediaRow(
                 // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
                 val creatorName = item.creatorName
                 val avatarShown = creatorAvatar != null && creatorName != null
-                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
+                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs), source = item.source)
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
                     Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (meta != null) {
@@ -1294,7 +1305,7 @@ fun MediaRow(
 }
 
 @Composable
-private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, size) } } }
+private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, size, source = source) } } }
 
 class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false) {
     val list = density.list
@@ -1324,6 +1335,9 @@ val LocalCompactWindow = compositionLocalOf { false }
 @Composable
 fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolean = true) = GridLayout(density, width, multiColumnList, LocalGridMargin.current, compactWindow = LocalCompactWindow.current)
 
+// why: one delay per grid, hoisted above the skeleton slots, so a slot scrolled off and back does not wait again
+private val LocalSkeletonDelay = compositionLocalOf<State<Boolean>?> { null }
+
 // why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
 // why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
 @Composable
@@ -1336,9 +1350,12 @@ fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState()
         layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
         else -> PaddingValues(start = edge, end = edge, bottom = Spacing.lg)
     }
-    Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
-        ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    val skeletonDelay = rememberSkeletonDelay()
+    CompositionLocalProvider(LocalSkeletonDelay provides skeletonDelay) {
+        Box(Modifier.fillMaxSize()) {
+            LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
+            ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+        }
     }
 }
 
@@ -1348,10 +1365,28 @@ fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @Composable
     Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12, portrait: Boolean = false) = items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, portrait) else SkeletonCard(layout.large, portrait) }
+fun LazyGridScope.loadingSkeletons(
+    layout: GridLayout,
+    count: Int = 12,
+    shape: CardShape = CardShape.LANDSCAPE,
+    delayed: Boolean = false,
+    delay: State<Boolean>? = null,
+    keyPrefix: String = "skeleton",
+) = items(count, key = { "$keyPrefix$it" }, contentType = { "skeleton" }) {
+    val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape) }
+    val shown = delay ?: LocalSkeletonDelay.current
+    if (!delayed && delay == null) {
+        slot()
+    } else if (shown != null) {
+        if (shown.value) slot()
+    } else {
+        DelayedSkeleton { slot() }
+    }
+}
 
 /** Two rows of skeletons under a page that is loading more. */
-fun LazyGridScope.moreSkeletons(layout: GridLayout, portrait: Boolean = false) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, portrait)
+// why: keys of their own; reusing the first load's keys makes the grid keep "skeleton0" in place when the first page lands, scrolling past the first items
+fun LazyGridScope.moreSkeletons(layout: GridLayout, shape: CardShape = CardShape.LANDSCAPE, delayed: Boolean = false, delay: State<Boolean>? = null) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, shape, delayed, delay, keyPrefix = "more-skeleton")
 
 /** How many placeholder slots follow a paged list: at least a viewport's worth, whole rows of [layout]'s columns. */
 fun trailingSlotCount(layout: GridLayout): Int = layout.columns * if (layout.list) 12 else 6
@@ -1373,13 +1408,13 @@ fun LazyGridScope.pagedTail(
     end: ListEnd,
     before: Int,
     layout: GridLayout,
-    portrait: Boolean = false,
+    shape: CardShape = CardShape.LANDSCAPE,
     label: StringResource = CoreRes.string.browse_load_more,
 ) {
     if (showsSlots(more, end)) {
         items(trailingSlotCount(layout), key = { slotKey(before + it) }, contentType = { "skeleton" }) { i ->
             Box(Modifier.testTag("slot")) {
-                if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, portrait) else SkeletonCard(layout.large, portrait)
+                if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape)
             }
             if (i == 0) {
                 val loaded by list.loaded.collectAsStateWithLifecycle()
@@ -1443,9 +1478,9 @@ fun MediaEntry(
     badge: String? = null,
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
-    /** A card's artwork is a 2:3 page rather than a 16:9 frame (a comic's chapters); a row's is narrower with the same height. */
-    portrait: Boolean = false,
-    /** A comic chapter among videos: in a grid its cover sits beside its title and these facts ([MediaCard]); a compact grid, with no room beside, and a list show it [portrait]. */
+    /** A card's artwork shape (from the item unless set explicitly). */
+    shape: CardShape = ui.item.cardShape,
+    /** A comic chapter among videos: in a grid its cover sits beside its title and these facts ([MediaCard]); a compact grid, with no room beside, and a list show it with its item's shape. */
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
 ) {
@@ -1454,7 +1489,7 @@ fun MediaEntry(
         MediaRow(
             ui, menu, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
             actions = actions, queueActions = queueActions, creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail,
-            large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait, copies = copies,
+            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, copies = copies,
             trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
         )
     } else {
@@ -1462,17 +1497,14 @@ fun MediaEntry(
             ui, menu, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
             compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait, copies = copies,
+            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, copies = copies,
             beside = beside.takeUnless { layout.compact }, largeAvatar = layout.columns == 1 && !layout.compact,
         )
     }
 }
 
-/** The width over the height of a portrait card's artwork, a comic page's shape. */
-const val PORTRAIT_ASPECT = 2f / 3f
-
-/** A row thumbnail's width: [thumbnail] for a 16:9 frame, and for a portrait page the width that keeps the frame's height. */
-fun rowThumbnailWidth(thumbnail: Dp, portrait: Boolean): Dp = if (portrait) thumbnail * (9f / 16f * PORTRAIT_ASPECT) else thumbnail
+/** A row thumbnail's width: [thumbnail] for a 16:9 frame, and for a portrait or square cover the width that keeps the frame's height. */
+fun rowThumbnailWidth(thumbnail: Dp, shape: CardShape): Dp = if (shape == CardShape.LANDSCAPE) thumbnail else thumbnail * (9f / 16f * shape.aspect)
 
 /**
  * A screen's View button (docs/ui.md): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane

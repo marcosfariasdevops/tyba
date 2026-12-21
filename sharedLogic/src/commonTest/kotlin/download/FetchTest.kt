@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -7,8 +8,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
-import okio.Path.Companion.toOkioPath
-import java.io.File
+import okio.IOException
+import okio.Path
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -16,8 +17,8 @@ import kotlin.test.assertFailsWith
 
 class FetchTest {
     private val data = ByteArray(100_000) { (it * 31).toByte() }
-    private fun part() = File.createTempFile("fetch", ".part").also { it.deleteOnExit() }
-    private fun total(f: File) = totalFile(f.toOkioPath()).toFile()
+    private fun part() = tempFile("fetch", ".part")
+    private fun total(f: Path) = totalFile(f)
     private fun len(n: Int) = headersOf(HttpHeaders.ContentLength, n.toString())
 
     @Test fun fullDownload() = runTest {
@@ -30,7 +31,7 @@ class FetchTest {
         )
         val f = part()
         var last: Pair<Long, Long?>? = null
-        assertEquals(100_000, fetchTo(http, "http://x/a", mapOf("Referer" to "r", "User-Agent" to "ua"), f.toOkioPath()) { d, t -> last = d to t })
+        assertEquals(100_000, fetchTo(http, "http://x/a", mapOf("Referer" to "r", "User-Agent" to "ua"), f) { d, t -> last = d to t })
         assertContentEquals(data, f.readBytes())
         assertEquals(100_000L to 100_000L, last)
         assertEquals("100000", total(f).readText())
@@ -51,7 +52,7 @@ class FetchTest {
             it.writeBytes(data.copyOfRange(0, 10))
             total(it).writeText("100000")
         }
-        assertFailsWith<java.io.IOException> { fetchTo(http, "http://x/a", emptyMap(), f.toOkioPath()) }
+        assertFailsWith<IOException> { fetchTo(http, "http://x/a", emptyMap(), f) }
         assertEquals(60, f.length())
         assertEquals("100000", total(f).readText())
     }
@@ -72,7 +73,7 @@ class FetchTest {
             it.writeBytes(data.copyOfRange(0, 10))
             total(it).writeText("100000")
         }
-        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f.toOkioPath()))
+        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
         assertContentEquals(data, f.readBytes())
         assertEquals("bytes=10-", range)
     }
@@ -80,7 +81,7 @@ class FetchTest {
     @Test fun serverIgnoresRange() = runTest {
         val http = HttpClient(MockEngine { respond(data, HttpStatusCode.OK, len(data.size)) })
         val f = part().also { it.writeBytes(data.copyOfRange(0, 10)) }
-        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f.toOkioPath()))
+        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
         assertContentEquals(data, f.readBytes())
     }
 
@@ -96,14 +97,14 @@ class FetchTest {
             it.writeBytes(data)
             total(it).writeText("100000")
         }
-        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f.toOkioPath()))
+        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
         assertEquals(1, calls)
         assertContentEquals(data, f.readBytes())
     }
 
     @Test fun httpErrorThrows() = runTest {
         val http = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) })
-        assertFailsWith<java.io.IOException> { fetchTo(http, "http://x/a", emptyMap(), part().toOkioPath()) }
+        assertFailsWith<IOException> { fetchTo(http, "http://x/a", emptyMap(), part()) }
     }
 
     @Test fun resumeOfADifferentFileRestarts() = runTest {
@@ -125,7 +126,7 @@ class FetchTest {
             it.writeBytes(data.copyOfRange(0, 10))
             total(it).writeText("100000")
         }
-        assertEquals(50_000, fetchTo(http, "http://x/a", emptyMap(), f.toOkioPath()))
+        assertEquals(50_000, fetchTo(http, "http://x/a", emptyMap(), f))
         assertContentEquals(other, f.readBytes())
     }
 
@@ -143,7 +144,7 @@ class FetchTest {
             it.writeBytes(data.copyOfRange(0, 10))
             total(it).writeText("5")
         }
-        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f.toOkioPath()))
+        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
         assertContentEquals(data, f.readBytes())
     }
 
@@ -159,7 +160,7 @@ class FetchTest {
             it.writeBytes(data.copyOfRange(0, 10))
             total(it).delete()
         }
-        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f.toOkioPath()))
+        assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
         assertEquals(null, range)
         assertContentEquals(data, f.readBytes())
     }

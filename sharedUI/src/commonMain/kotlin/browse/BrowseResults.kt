@@ -38,6 +38,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.groupBySource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.looksLikeSetupError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
@@ -51,8 +56,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenSourced
@@ -86,6 +94,9 @@ internal fun SearchResults(
     hideSubscribed: Boolean,
     onHideSubscribed: (Boolean) -> Unit,
     onSfwOff: () -> Unit,
+    extensions: ExtensionRepository? = null,
+    device: DeviceState? = null,
+    prefs: PrefStore? = null,
     onSeeAll: (String) -> Unit,
 ) {
     val end by session.search.end.collectAsStateWithLifecycle()
@@ -93,14 +104,38 @@ internal fun SearchResults(
     val margin = LocalGridMargin.current
     val shell = LocalShell.current
     val layout = gridLayout(density, env.width)
+    val shapeKey = "search/${keys.singleOrNull() ?: "all"}"
+    val lastShape = if (prefs != null) rememberPref(prefs, lastCardShapePref(shapeKey)) else null
+    val writtenFor = remember(shapeKey, st.searched) { mutableStateOf(false) }
+    LaunchedEffect(shapeKey, st.searched, st.results, st.loading) {
+        val results = st.results
+        if (lastShape == null || st.loading || results.isNullOrEmpty() || writtenFor.value) return@LaunchedEffect
+        val majority = majorityCardShape(results.map { it.item.cardShape }) ?: return@LaunchedEffect
+        writtenFor.value = true
+        if (lastShape.value != majority) prefs?.set(lastCardShapePref(shapeKey), majority)
+    }
+    val shape = lastShape?.value ?: CardShape.LANDSCAPE
     if (st.failed.isNotEmpty()) {
         val issues = st.failed.map { (s, msg) ->
-            BrowseIssue(s, env.names[s] ?: s, env.icons[s], msg, looksLikeSetupError(msg))
+            BrowseIssue(s, env.names[s] ?: s, env.icons[s], msg, looksLikeSetupError(msg), st.failedCauses[s])
         }
-        BrowseSourceNotices(issues, onOpenSettings = { openExtensionSettings(shell, it) })
+        BrowseSourceNotices(
+            issues,
+            onOpenSettings = { openExtensionSettings(shell, it) },
+            onRetry = { source -> if (source in st.cursors) session.search.loadMore() else session.submit(st.searched) },
+            extensions = extensions,
+            device = device,
+        )
     }
     st.error?.let {
-        BrowseInlineError(it, onRetry = { session.submit(st.searched) }, tag = "search-error")
+        BrowseInlineError(
+            it,
+            onRetry = { session.submit(st.searched) },
+            tag = "search-error",
+            errorCause = st.errorCause,
+            extensions = extensions,
+            device = device,
+        )
     }
     val list = st.results?.let { if (hideSubscribed) withoutSubscribed(it, env.subs) else it }
     val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }) }
@@ -122,7 +157,7 @@ internal fun SearchResults(
         session.submit(st.searched)
     }) {
         when {
-            view == BrowseView.LOADING -> MediaGrid(layout) { loadingSkeletons(layout) }
+            view == BrowseView.LOADING -> MediaGrid(layout) { loadingSkeletons(layout, shape = shape) }
 
             view == BrowseView.NO_RESULTS -> EmptyState(
                 Icons.Default.Search,
@@ -195,7 +230,7 @@ internal fun SearchResults(
                         sourcedItems(rows.take(rowsPerSource(groups.size)), layout, env, showSource = false)
                     }
                     val before = 1 + (if (channels.isNotEmpty()) 1 else 0) + groups.sumOf { (_, rows) -> 1 + rows.take(rowsPerSource(groups.size)).size }
-                    pagedTail(session.search, more, end, before, layout)
+                    pagedTail(session.search, more, end, before, layout, shape = shape)
                 }
             }
         }

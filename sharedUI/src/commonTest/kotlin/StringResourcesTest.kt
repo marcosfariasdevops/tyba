@@ -1,19 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import java.io.File
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import okio.Path.Companion.toPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class StringResourcesTest {
     // why: Compose resources show \' as typed, backslash included; Android XML escaping does not apply
     @Test fun noEscapedApostrophes() {
-        val dirs = listOf(File("src/commonMain/composeResources"), File("../ui-core/src/commonMain/composeResources"), File("../feature-reader/src/commonMain/composeResources"), File("../feature-player/src/commonMain/composeResources"), File("../feature-subscriptions/src/commonMain/composeResources"), File("../feature-settings/src/commonMain/composeResources"))
+        val fs = systemFileSystem()
+        val dirs = listOf("src/commonMain/composeResources", "../ui-core/src/commonMain/composeResources", "../feature-reader/src/commonMain/composeResources", "../feature-player/src/commonMain/composeResources", "../feature-subscriptions/src/commonMain/composeResources", "../feature-settings/src/commonMain/composeResources").map { it.toPath() }
         dirs.forEach { dir ->
-            check(dir.isDirectory) { "run from the sharedUI module: ${File(".").absolutePath} (missing $dir)" }
+            check(fs.metadataOrNull(dir)?.isDirectory == true) { "run from the sharedUI module: " + fs.canonicalize(".".toPath()) + " (missing " + dir + ")" }
         }
         val bad = dirs.flatMap { dir ->
-            dir.walk().filter { it.extension == "xml" }
-                .flatMap { f -> f.readLines().withIndex().filter { "\\'" in it.value }.map { "${f.relativeTo(dir)}:${it.index + 1}" } }
+            fs.listRecursively(dir).filter { it.name.endsWith(".xml") && fs.metadataOrNull(it)?.isRegularFile == true }
+                .flatMap { f -> fs.read(f) { readUtf8() }.lines().withIndex().filter { "\\'" in it.value }.map { f.relativeTo(dir).toString() + ":" + (it.index + 1) } }
         }.toList()
         assertEquals(emptyList(), bad)
     }

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.devices
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** What this device's sync is doing and may do (Settings › Devices › This device). */
+@Immutable
 internal data class NetworkUiState(
     val reachable: Boolean = false,
     val policy: SyncNetworkPolicy = SyncNetworkPolicy.AUTOMATIC,
@@ -62,6 +64,7 @@ internal data class SyncReviewState(val rows: List<ReviewRow> = emptyList(), val
 /**
  * What Settings › Devices draws (docs/ui.md). [overview] is null until the first answer; [open] is the id of the device whose page is open, null for the list.
  */
+@Immutable
 internal data class DevicesUiState(
     val syncOn: Boolean = false,
     val paused: Boolean = false,

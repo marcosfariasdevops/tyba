@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class WindscribeImportTest {
-    private fun key(b: Int) = Base64.getEncoder().encodeToString(ByteArray(32) { b.toByte() })
+    private fun key(b: Int) = Base64.encode(ByteArray(32) { b.toByte() })
 
     private fun config(preshared: Boolean = true, dns: Boolean = true) = buildString {
         appendLine("[Interface]")

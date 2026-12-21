@@ -79,7 +79,7 @@ private fun hlsAttrs(line: String): Map<String, String> = HLS_ATTR.findAll(line.
  * joined with the one audio rendition of its group that fits [language] (else the default one). Null when the master lists no variant.
  */
 // why: YouTube lists every auto-dub as an audio rendition (#215); FFmpeg's HLS demuxer opens every media playlist of a master before it plays, so 40 dubs take minutes
-internal fun hlsOpenPath(master: String, masterUrl: String, rate: String, language: String?, audioOnly: Boolean): String? {
+internal fun hlsOpenPath(master: String, masterUrl: String, rate: String, language: String?, audioOnly: Boolean, allowed: (String) -> Boolean = ::isWebUrl): String? {
     val lines = master.lines().map { it.trim() }
     val base = runCatching { java.net.URI(masterUrl) }.getOrNull()
     fun resolve(uri: String) = base?.let { runCatching { it.resolve(uri).toString() }.getOrNull() } ?: uri
@@ -98,7 +98,7 @@ internal fun hlsOpenPath(master: String, masterUrl: String, rate: String, langua
     val pool = renditions.filter { p != null && it["LANGUAGE"]?.substringBefore('-')?.lowercase() == p }.ifEmpty { renditions }
     val audio = (pool.firstOrNull { it["DEFAULT"] == "YES" } ?: pool.firstOrNull())?.get("URI")?.let(::resolve)
     // why: the master comes from a remote server, and mpv would open a file://, av:// or edl:// variant as its top-level path
-    if (!isWebUrl(variant.third) || (audio != null && !isWebUrl(audio))) return null
+    if (!allowed(variant.third) || (audio != null && !allowed(audio))) return null
     return when {
         audio == null -> variant.third
         audioOnly -> audio

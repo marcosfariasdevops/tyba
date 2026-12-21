@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -60,6 +61,7 @@ internal fun interface HistoryPaused {
  * [items] is each entry's item state by "source/itemId", [sources] the installed extensions and their icons, [matches] every matched copy for the "also on" badges,
  * [density] the layout of the list and [hiddenBy] the setting that hides every entry, when one does.
  */
+@Immutable
 internal data class HistoryUiState(
     val entries: List<HistoryEntry>? = null,
     val devices: List<DeviceChoice> = emptyList(),

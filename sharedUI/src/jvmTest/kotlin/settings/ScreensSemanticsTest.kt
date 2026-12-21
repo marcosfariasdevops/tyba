@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
@@ -60,6 +61,7 @@ class ScreensSemanticsTest {
                     graph.prefs.set(LayoutScreen.SUBSCRIPTIONS.pref, density)
                 }
                 setContent { TestHost(graph) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
+                waitUntilAtLeastOneExists(hasText("Alpha")) // why: the subscriptions load asynchronously after the first frame
                 val alpha = onAllNodes(hasText("Alpha"))
                 alpha.assertCountEquals(1)
                 assertEquals(s(CoreRes.string.channel_open), alpha[0].fetchSemanticsNode().config[SemanticsActions.OnClick].label)

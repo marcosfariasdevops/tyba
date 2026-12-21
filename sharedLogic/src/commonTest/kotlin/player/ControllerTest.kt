@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeDetail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeSubtitles
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
@@ -36,6 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.pointerIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -62,8 +65,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
-import okio.Path.Companion.toOkioPath
-import java.util.Locale
+import okio.Path
 import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -322,7 +324,7 @@ class ControllerTest {
     @Test fun anInterruptedNextKeepsThePointerOnThePlayingItem() = runTest {
         val items = listOf(rss("a"), rss("b"), rss("c"))
         val source = GatedSource(items, pointer = 0).also { it.gateAdvance = true }
-        val c = PlayerController(playerParts(testGraph()), FakeEngine(), backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
+        val c = PlayerController(playerParts(testGraph()), FakeEngine(), backgroundScope, { "en" }, tempDirectory(), source)
         c.play(items[0])
         val next = backgroundScope.launch { c.next() }
         source.moved.await()
@@ -339,7 +341,7 @@ class ControllerTest {
         val items = listOf(rss("a"), rss("b"))
         val source = GatedSource(items, pointer = -1).also { it.gateRetreat = true }
         val e = FakeEngine()
-        val c = PlayerController(playerParts(testGraph()), e, backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile().toOkioPath(), source)
+        val c = PlayerController(playerParts(testGraph()), e, backgroundScope, { "en" }, tempDirectory(), source)
         c.play(items[0])
         c.play(items[1])
         val first = backgroundScope.launch { c.previous() }
@@ -700,7 +702,7 @@ class ControllerTest {
             override val subtitleFormats = emptySet<io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat>()
         }
         val realScope = CoroutineScope(threads.dispatcher + Job())
-        val c = PlayerController(l, e, realScope, systemLanguage = { "pt" }, subtitleDir = kotlin.io.path.createTempDirectory().toFile().toOkioPath())
+        val c = PlayerController(l, e, realScope, systemLanguage = { "pt" }, subtitleDir = tempDirectory())
         try {
             l.install("lang.ext", LANG_BUNDLE, setOf(Capability.STREAMS))
             threads.run { c.play(PlayItem("lang.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
@@ -832,12 +834,12 @@ class ControllerTest {
         assertNull(e.state.value.selectedSubtitle)
     }
 
-    private suspend fun TestGraph.insertDownload(file: java.io.File, sub: java.io.File) = db.downloads().upsert(
+    private suspend fun TestGraph.insertDownload(file: Path, sub: Path) = db.downloads().upsert(
         DownloadEntry(
             source = "ext.none", itemId = "v1", type = ContentType.VIDEO, title = "T", url = "https://e/v1", kind = DownloadKind.MANUAL,
-            status = DownloadStatus.DONE, path = file.path,
+            status = DownloadStatus.DONE, path = file.toString(),
             detailJson = encodeDetail(Detail(Item("v1", ContentType.VIDEO, "D", "https://e/v1"), description = "desc", chapters = listOf(Chapter("Ch", 0.0)))),
-            subtitlesJson = encodeSubtitles(listOf(Subtitle(sub.path, "en"))), createdAtMillis = 1,
+            subtitlesJson = encodeSubtitles(listOf(Subtitle(sub.toString(), "en"))), createdAtMillis = 1,
         ),
     )
 
@@ -845,14 +847,14 @@ class ControllerTest {
 
     @Test fun playsLocalFileWithoutExtension() = runTest {
         val (l, e, c) = setup()
-        val dir = kotlin.io.path.createTempDirectory().toFile()
-        val file = java.io.File(dir, "v.mp4").apply { writeText("x") }
-        val sub = java.io.File(dir, "v.en.vtt").apply { writeText("x") }
+        val dir = tempDirectory()
+        val file = (dir / "v.mp4").also { it.writeText("x") }
+        val sub = (dir / "v.en.vtt").also { it.writeText("x") }
         l.insertDownload(file, sub)
         threads.run { c.play(localItem) }
-        assertEquals(file.path, e.loaded.last().url)
+        assertEquals(file.toString(), e.loaded.last().url)
         assertEquals(StreamKind.PROGRESSIVE, e.loaded.last().kind)
-        assertEquals(sub.path, e.loaded.last().subtitles.single().url)
+        assertEquals(sub.toString(), e.loaded.last().subtitles.single().url)
         val np = c.nowPlaying.value!!
         assertEquals(true, np.offline)
         assertNull(np.error)
@@ -862,8 +864,8 @@ class ControllerTest {
 
     @Test fun missingFileFallsBackToStreams() = runTest {
         val (l, _, c) = setup()
-        val dir = kotlin.io.path.createTempDirectory().toFile()
-        l.insertDownload(java.io.File(dir, "v.mp4"), java.io.File(dir, "v.en.vtt"))
+        val dir = tempDirectory()
+        l.insertDownload(dir / "v.mp4", dir / "v.en.vtt")
         threads.run { c.play(localItem) }
         assertTrue(c.nowPlaying.value!!.error!!.contains("extension not installed: ext.none"))
         assertEquals(false, c.nowPlaying.value!!.offline)
@@ -973,9 +975,9 @@ class ControllerTest {
         val body = """{"body":[{"from":1,"to":2,"content":"Hi"}]}"""
         val l = testGraph(http = io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { respond(body) }))
         val e = FakeEngine()
-        val dir = java.io.File.createTempFile("subs", "").also { it.delete() }
+        val dir = tempFile("subs", "", exists = false)
         val realScope = CoroutineScope(threads.dispatcher + Job())
-        val c = PlayerController(l, e, realScope, subtitleDir = dir.toOkioPath())
+        val c = PlayerController(l, e, realScope, subtitleDir = dir)
         try {
             val keys = Keys()
             l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
@@ -985,7 +987,7 @@ class ControllerTest {
             )
             threads.run { c.play(PlayItem("bcc.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
             val subs = e.loaded.last().subtitles
-            assertTrue(subs[0].url.startsWith(dir.path) && subs[0].url.endsWith(".vtt"))
+            assertTrue(subs[0].url.startsWith(dir.toString()) && subs[0].url.endsWith(".vtt"))
             assertEquals("vtt", subs[0].format)
             assertEquals("https://e/en.vtt", subs[1].url)
         } finally {
@@ -1345,8 +1347,8 @@ class ControllerTest {
         val l = testGraph(tunnel = tunnel)
         val c = PlayerController(l, FakeEngine(), backgroundScope)
         val conf = "[Interface]\nPrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nEndpoint = %s.example:51820\n"
-        l.tunnelControl.importServer("s1.conf", conf.format(Locale.ROOT, "s1"))
-        l.tunnelControl.importServer("s2.conf", conf.format(Locale.ROOT, "s2"))
+        l.tunnelControl.importServer("s1.conf", conf.replace("%s", "s1"))
+        l.tunnelControl.importServer("s2.conf", conf.replace("%s", "s2"))
         l.prefs.set(TunnelRotateVideoPref, true)
         l.prefs.set(TunnelOnPref, true)
         l.tunnelControl.start()

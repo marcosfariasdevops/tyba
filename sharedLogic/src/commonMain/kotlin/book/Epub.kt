@@ -13,6 +13,7 @@ import okio.Path
 import okio.Path.Companion.toPath
 import okio.Source
 import okio.use
+import kotlin.concurrent.Volatile
 
 /** Why an EPUB was refused (docs/reader.md). */
 public enum class BookRejection { NOT_EPUB, DRM, FIXED_LAYOUT, TOO_LARGE, BROKEN }
@@ -107,11 +108,6 @@ internal class FileZip(path: Path) : ZipSource {
         closed = true
     }
 }
-
-internal expect fun fileZipEntryCount(path: Path): Int
-
-/** An EPUB held in memory, read entry by entry; [BookRejected] for a file it refuses. */
-internal expect fun bytesZip(bytes: ByteArray): ZipSource
 
 public data class EpubTocEntry(val title: String, val href: String, val depth: Int)
 

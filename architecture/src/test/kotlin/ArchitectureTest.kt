@@ -243,7 +243,7 @@ class ArchitectureTest {
 
     /** ADR 0002: the root of sharedUI holds only the app entry, and sharedLogic has no `library` package. */
     @Test fun codeLivesInAFeaturePackage() {
-        val appEntry = setOf("App", "AppModule", "AppViewModel", "UiModule", "AppViewModelTest", "KoinModulesTest", "StringResourcesTest", "TestHost", "TestHost.jvm", "TestHost.android")
+        val appEntry = setOf("App", "AppModule", "AppViewModel", "UiModule", "AppViewModelTest", "KoinModulesTest", "StringResourcesTest", "TestHost", "TestHost.jvm", "TestHost.android", "TestHost.jvmShared")
         val found = project.files.filter { f ->
             val pkg = f.packagee?.name
             (pkg == "$base.sharedui" && f.name !in appEntry) || pkg == "$base.sharedlogic.library" || pkg?.startsWith("$base.sharedlogic.library.") == true
@@ -272,7 +272,7 @@ class ArchitectureTest {
      * main source set, is used by main code of at least two features (the package after `sharedlogic.` or `sharedui.`; the sharedUI
      * root and the apps are one, "app"), or by a core file that is. An `actual` is judged with its `expect` file (same name without
      * `.android`, `.jvm` or `.jvmShared`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
-     * the apps' platform wiring (`Platform.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
+     * the apps' platform wiring (`Platform.android.kt`, `Platform.jvm.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
      */
     @Test fun coreHoldsOnlyWhatSeveralFeaturesShare() {
         val corePackages = listOf("$base.sharedlogic.core", "$base.sharedui.core")
@@ -324,10 +324,10 @@ class ArchitectureTest {
             for ((u, us) in users) for (v in us) grew = consumers.getValue(u).addAll(consumers.getValue(v)) || grew
         } while (grew)
 
-        // why: `Platform.kt` is each app's own platform wiring (androidSyncHost, desktopSyncHost), used by that app and by no feature
+        // why: `Platform.android.kt` and `Platform.jvm.kt` are each app's own platform wiring (androidSyncHost, desktopSyncHost), used by that app and by no feature
         val appWiring = setOf("Module", "Platform")
         val single = units.filter { u ->
-            u.none { f -> appWiring.any { f.name.endsWith(it) } } && offers.getValue(u).isNotEmpty() && consumers.getValue(u).size < 2
+            u.none { f -> appWiring.any { f.name.endsWith(it) || f.name.substringBefore('.') == it } } && offers.getValue(u).isNotEmpty() && consumers.getValue(u).size < 2
         }.map { u -> "${u.first().packagee?.name}.${u.first().name} (used by ${consumers.getValue(u).ifEmpty { setOf("nothing") }.joinToString()})" }
         assertNone("move the file to the one feature package that uses it, or delete it", single)
         val viewModels = coreFiles.flatMap { f -> f.classes().filter { it.hasParentWithName("ViewModel", indirectParents = true) }.map { "${f.name}: ${it.name}" } }
@@ -415,6 +415,28 @@ class ArchitectureTest {
             .filter { (f, text) -> !testHost.containsMatchIn(f.path) && !setsMain.containsMatchIn(text) }
             .map { (f, _) -> "${f.moduleName}: ${f.name}" }
         assertNone("call the wrapper of sharedUI's TestHost, or set Main yourself with setMain and resetMain", found)
+    }
+
+    // why: #1424, every card or row takes its art aspect from CardShape (through the item), never from a local literal or the old portrait constant
+    @Test fun cardShapesComeFromCardShape() {
+        val modules = listOf("/ui-core/", "/sharedUI/", "/feature-reader/", "/feature-player/", "/feature-subscriptions/", "/feature-settings/")
+        val allowed = setOf(
+            "Media.kt", // draws Thumbnail and the fallback icon's square box
+            "Components.kt", // draws skeleton thumbnails
+            "TypeArt.kt", // podcast cover beside a waveform is 2.1:1, not a card
+            "LanguageFlag.kt", // flags are 3:2
+            "QrCode.kt", // QR codes are square
+            "Mosaic.kt", // fallback icon inside a mosaic tile
+            "DesktopShell.kt", // floating player video surface, not a card
+            "ColorPlate.kt", // colour correction swatch is square
+            "MiniPlayer.kt", // mini player video surface, not a card
+            "PostCard.kt", // a post's image is 16:9, not an item card
+        )
+        val literal = Regex("""\baspectRatio\([^)]*(?:\bPORTRAIT_ASPECT\b|\b\d+(?:\.\d+)?[fFdD]?\b|\.\d+[fFdD]?\b)[^)]*\)""")
+        val files = project.files.filter { f -> modules.any { it in f.path } && f.nameWithExtension !in allowed }
+        assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
+        val found = files.filter { f -> literal.containsMatchIn(commentsAndStrings.replace(f.text, " ")) }.map { it.path.substringAfter("/src/") }
+        assertNone("take card art aspects from CardShape, not aspectRatio with a number or PORTRAIT_ASPECT", found)
     }
 
     // why: #1073, the Android host runs sharedUI's commonTest on Robolectric, which a class gets through UiTest's runner (JUnit 4 inherits

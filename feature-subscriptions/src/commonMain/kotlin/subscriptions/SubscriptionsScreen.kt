@@ -440,7 +440,7 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
 @Composable
 private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
     // why: the initial is a picture of the name the cell already reads
-    Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar, size) }
+    Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar, size, source = sub.source) }
     if (sub.alwaysArchiveSinceMillis != null) {
         Icon(
             Icons.Default.DownloadForOffline,
@@ -492,14 +492,14 @@ private fun MediaLinkEntry(sources: InstalledSources, c: MediaLinkView, list: Bo
             headline = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             modifier = modifier.testTag("link-row"),
             supporting = line,
-            leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) } },
+            leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar, source = c.avatarMember?.source) } },
         )
     } else {
         Column(
             modifier.testTag("link-cell").fillMaxWidth().padding(Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }
+            Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge, source = c.avatarMember?.source) }
             Text(c.name, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             line()
         }

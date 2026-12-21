@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -82,7 +83,7 @@ class FeedChannelStripTest : UiTest() {
         val now = System.currentTimeMillis()
         val subAlpha = Subscription("rss", "c1", "Alpha")
         val subBeta = Subscription("rss", "c2", "Beta")
-        runBlocking {
+        val onlyAlpha = runBlocking {
             db.subscriptions().insertIgnore(listOf(subAlpha, subBeta))
             db.feed().upsertAll(
                 listOf(
@@ -112,11 +113,12 @@ class FeedChannelStripTest : UiTest() {
         onNodeWithText("Alpha").performClick()
         waitUntil { onAllNodes(hasContentDescription("Beta Video", substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
-        if (onAllNodesWithText("OnlyAlpha").fetchSemanticsNodes().isEmpty()) {
-            onNodeWithTag("chips-more").performClick()
-            waitUntil { onAllNodesWithText("OnlyAlpha").fetchSemanticsNodes().isNotEmpty() }
-        }
-        onNodeWithText("OnlyAlpha").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-group-$onlyAlpha").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-group-$onlyAlpha").performScrollTo().performClick()
+        onNodeWithTag("feed-filter-show-results").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
         waitUntil { onAllNodesWithText("Beta").fetchSemanticsNodes().isEmpty() }
         onNodeWithText("Alpha").assertExists()
     }

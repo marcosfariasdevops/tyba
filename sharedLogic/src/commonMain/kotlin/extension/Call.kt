@@ -11,6 +11,6 @@ public fun notInstalled(source: String): ExtensionRejected = ExtensionRejected("
 /** How one item of a [SourceCalls.forEachOfSource] batch ended. */
 public sealed interface CallOutcome {
     public data object Ok : CallOutcome
-    public data class Failed(val error: String) : CallOutcome
+    public data class Failed(val error: String, val cause: Throwable? = null) : CallOutcome
     public data object NotInstalled : CallOutcome
 }

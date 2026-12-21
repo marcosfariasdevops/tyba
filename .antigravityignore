@@ -28,7 +28,6 @@ local.properties
 
 # Generated artifacts, profiling, and fuzzing/crash outputs
 androidApp/src/release/generated/
-sharedUI/src/commonMain/composeResources/files/about/
 .cifuzz-corpus/
 crash-*
 *.jfr

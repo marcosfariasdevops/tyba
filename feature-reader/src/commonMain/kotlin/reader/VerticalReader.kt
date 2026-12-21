@@ -101,6 +101,7 @@ fun VerticalReader(
     onSize: (Int, PageSize) -> Unit,
     onMenu: (PageMenuTarget) -> Unit,
     beyond: Boolean,
+    source: String? = null,
     header: @Composable () -> Unit,
     footer: @Composable () -> Unit,
 ) {
@@ -155,7 +156,7 @@ fun VerticalReader(
                 itemsIndexed(column.items, key = { _, it -> "${it.page}/${it.slice}/${it.count}" }) { _, item ->
                     // why: the gap goes between pages only; the slices of a strip join without a seam
                     val pageEnds = item.slice == item.count - 1 && item.page < pages.images.size - 1
-                    Box(Modifier.padding(bottom = if (pageEnds) gap.dp else 0.dp)) { ColumnPiece(pages, item, shown[item.page], columnPx, loader, context, drawing, onSize) }
+                    Box(Modifier.padding(bottom = if (pageEnds) gap.dp else 0.dp)) { ColumnPiece(pages, item, shown[item.page], columnPx, loader, context, drawing, onSize, source) }
                 }
                 item(key = "footer") { footer() }
                 // why: a screen of loading after the footer, so scrolling past it reads as the next chapter coming (#253)
@@ -167,13 +168,13 @@ fun VerticalReader(
 }
 
 @Composable
-private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnPx: Int, loader: ImageLoader, context: coil3.PlatformContext, drawing: PageDrawing, onSize: (Int, PageSize) -> Unit) {
+private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnPx: Int, loader: ImageLoader, context: coil3.PlatformContext, drawing: PageDrawing, onSize: (Int, PageSize) -> Unit, source: String? = null) {
     var attempt by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     var loading by remember(attempt) { mutableStateOf(true) }
     val image = pages.images[item.page]
     val ratio = size?.let { it.width.toFloat() / (it.height.toFloat() / item.count) } ?: PORTRAIT_RATIO
-    val model = remember(image, item, columnPx, attempt, drawing.crop) { columnRequest(context, image, pages.headers, item, columnPx, drawing.crop, attempt) { drawing.scanned(item.page, it) } }
+    val model = remember(image, item, columnPx, attempt, drawing.crop, source) { columnRequest(context, image, pages.headers, item, columnPx, drawing.crop, attempt, source) { drawing.scanned(item.page, it) } }
     Box(Modifier.fillMaxWidth().aspectRatio(ratio), contentAlignment = Alignment.Center) {
         AsyncImage(
             model = model,

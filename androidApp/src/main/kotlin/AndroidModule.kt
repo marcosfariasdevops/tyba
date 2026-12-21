@@ -40,7 +40,8 @@ import org.koin.dsl.module
 import java.io.File
 
 /** Where the core module's files live on Android (ADR 0002): the database in the app's database dir, the cache in its cache dir, books in its files dir. */
-internal val androidCoreModule: Module = module {
+// why: a getter, so each graph gets its own module (see repositoryModule)
+internal val androidCoreModule: Module get() = module {
     includes(androidDatabaseModule)
     single<Path>(DatabaseFile) { androidContext().getDatabasePath("tyba.db").toOkioPath() }
     single<Path>(CacheDir) { androidContext().cacheDir.toOkioPath() }
@@ -48,7 +49,8 @@ internal val androidCoreModule: Module = module {
 }
 
 /** Android's platform module (ADR 0002): what the shared modules take from this platform, each built once per process on the application context. */
-internal val androidModule: Module = module {
+// why: a getter, so each graph gets its own module (see repositoryModule)
+internal val androidModule: Module get() = module {
     includes(androidCoreModule)
     single<CoroutineScope>(AppScope) { MainScope() }
     // why: ADR 0023, the vault seals the secret settings at rest; it reaches the Keystore only on the first seal or open

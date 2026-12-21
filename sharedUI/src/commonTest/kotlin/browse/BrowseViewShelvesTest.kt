@@ -140,4 +140,12 @@ class BrowseViewShelvesTest : UiTest() {
         assertEquals(0, count("card-thumb"))
         assertTrue(onAllNodes(hasTestTag("skeleton-thumb"), useUnmergedTree = true).fetchSemanticsNodes().size >= 4)
     }
+
+    @Test fun theListShelfSkeletonDrawsItsRowsTimesItsColumns() = runComposeUiTest(800, 800) {
+        val lib = testGraph()
+        val env = shelfEnv(800.dp, density = FeedDensity(list = true, columns = 2)) {}
+        setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO, loading = true), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
+        waitForIdle()
+        assertEquals(LIST_SHELF_ROWS * 2, count("skeleton-thumb"))
+    }
 }

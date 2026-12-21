@@ -24,6 +24,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
@@ -48,8 +50,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import java.io.File
-import java.nio.file.Files
+import okio.Path
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -71,8 +72,8 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null, res
         scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = { now },
     )
-    val dir: File = Files.createTempDirectory("mgr").toFile().also { it.deleteOnExit() }
-    val host = FakeDownloadHost(dir, manifests)
+    val dir: Path = tempDirectory("mgr")
+    val host = fakeHost(dir, manifests)
     val requests = mutableListOf<Pair<String, String?>>()
     var status = HttpStatusCode.OK
     val bodies = mutableMapOf<String, ByteArray>()
@@ -93,7 +94,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null, res
     val m = downloadManager(lib, host, http, scope ?: lib.scope, { "de" }, resolve ?: { detail to streams })
     val dao get() = lib.db.downloads()
     suspend fun row(id: String) = dao.get("ext", id)!!
-    fun files(sub: String = "a") = File(dir, sub).list().orEmpty().toList()
+    fun files(sub: String = "a") = testFile(dir, sub).list().toList()
 }
 
 // why: mirrors the cap the manager keeps; the constant is private to its file
@@ -119,9 +120,9 @@ class ManagerTest {
         val r = t.row("1")
         assertEquals(DownloadStatus.DONE, r.status)
         val path = assertNotNull(r.path)
-        val file = File(path)
+        val file = testFile(path)
         assertTrue(path.endsWith(".mp4"))
-        assertEquals(File(t.dir, "a"), file.parentFile)
+        assertEquals(testFile(t.dir, "a"), file.parentFile)
         assertContentEquals(t.bodies["https://m/v.mp4"], file.readBytes())
         assertEquals(1000, r.sizeBytes)
         assertEquals(t.detail, decodeDetail(r.detailJson))
@@ -286,9 +287,9 @@ class ManagerTest {
     @Test fun eviction() = runTest {
         val t = Env()
         t.lib.prefs.set(ArchiveCapPref, 100)
-        val adir = File(t.dir, "a").apply { mkdirs() }
+        val adir = testFile(t.dir, "a").apply { mkdirs() }
         suspend fun put(id: String, kind: DownloadKind, size: Long, at: Long, pinned: Boolean = false) {
-            val f = File(adir, "$id.mp4").apply { writeBytes(ByteArray(size.toInt())) }
+            val f = testFile(adir, "$id.mp4").apply { writeBytes(ByteArray(size.toInt())) }
             t.dao.upsert(item(id).toDownloadEntry(kind, false, null, at).copy(status = DownloadStatus.DONE, path = f.path, sizeBytes = size, completedAtMillis = at, pinned = pinned))
         }
         put("old", DownloadKind.ARCHIVE, 60, 1)
@@ -298,16 +299,16 @@ class ManagerTest {
         t.m.archive(item("incoming"), null, false)
         assertTrue(t.m.runNext())
         assertNull(t.dao.get("ext", "old"))
-        assertFalse(File(adir, "old.mp4").exists())
+        assertFalse(testFile(adir, "old.mp4").exists())
         assertEquals(setOf("new", "man", "pin", "incoming"), t.dao.list().map { it.itemId }.toSet())
-        assertTrue(File(adir, "new.mp4").exists())
+        assertTrue(testFile(adir, "new.mp4").exists())
     }
 
     @Test fun evictsAfterDownload() = runTest {
         val t = Env()
         t.lib.prefs.set(ArchiveCapPref, 100)
-        val adir = File(t.dir, "a").apply { mkdirs() }
-        val f = File(adir, "old.mp4").apply { writeBytes(ByteArray(60)) }
+        val adir = testFile(t.dir, "a").apply { mkdirs() }
+        val f = testFile(adir, "old.mp4").apply { writeBytes(ByteArray(60)) }
         t.dao.upsert(item("old").toDownloadEntry(DownloadKind.ARCHIVE, false, null, 1).copy(status = DownloadStatus.DONE, path = f.path, sizeBytes = 60, completedAtMillis = 1))
         t.bodies["https://m/v.mp4"] = ByteArray(60)
         t.m.archive(item("new"), null, false)
@@ -316,12 +317,12 @@ class ManagerTest {
         assertFalse(f.exists())
         val r = t.row("new")
         assertEquals(DownloadStatus.DONE, r.status)
-        assertTrue(File(r.path!!).exists())
+        assertTrue(testFile(r.path!!).exists())
     }
 
     @Test fun deleteLeavesOutsideFile() = runTest {
         val t = Env()
-        val f = Files.createTempFile("outside", ".mp4").toFile().also { it.deleteOnExit() }
+        val f = tempFile("outside", ".mp4")
         suspend fun put() = t.dao.upsert(item("1").toDownloadEntry(DownloadKind.ARCHIVE, false, null, 1).copy(status = DownloadStatus.DONE, path = f.path, sizeBytes = 1, subtitlesJson = encodeSubtitles(listOf(Subtitle(f.path, "en")))))
         put()
         t.m.moveTo(t.m.locations()[1])
@@ -524,7 +525,7 @@ class ManagerTest {
         val r = t.row("1")
         val subs = decodeSubtitles(r.subtitlesJson)
         assertEquals(setOf("en", "de"), subs.map { it.language }.toSet())
-        assertTrue(subs.all { File(it.url).exists() && it.url.startsWith(File(t.dir, "a").path) })
+        assertTrue(subs.all { testFile(it.url).exists() && it.url.startsWith(testFile(t.dir, "a").path) })
         t.m.delete("ext", "1")
         assertNull(t.dao.get("ext", "1"))
         assertEquals(emptyList(), t.files())
@@ -537,14 +538,14 @@ class ManagerTest {
         t.m.download(item("1"))
         t.m.runNext()
         assertTrue(t.files().none { it.endsWith(".sub.part") })
-        return decodeSubtitles(t.row("1").subtitlesJson).single().also { assertTrue(File(it.url).exists()) }
+        return decodeSubtitles(t.row("1").subtitlesJson).single().also { assertTrue(testFile(it.url).exists()) }
     }
 
     @Test fun subtitlesConvertedOrKept() = runTest {
         val bcc = stored("""{"body":[{"from":1,"to":2.5,"content":"hi"}]}""", Subtitle("https://m/b.json", "zh", format = "bcc"))
         assertTrue(bcc.url.endsWith(".vtt"))
         assertEquals("vtt", bcc.format)
-        assertTrue(File(bcc.url).readText().contains("00:00:01.000 --> 00:00:02.500"))
+        assertTrue(testFile(bcc.url).readText().contains("00:00:01.000 --> 00:00:02.500"))
         val ass = stored("[Script Info]\n[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,D,,0,0,0,,Hi\n", Subtitle("https://m/a.ass", "ja"))
         assertTrue(ass.url.endsWith(".ass"))
         assertEquals("ass", ass.format)
@@ -559,7 +560,7 @@ class ManagerTest {
         t.m.download(item("1"))
         val e = t.row("1")
         val base = fileBase(e)
-        val part = File(File(t.dir, "a").apply { mkdirs() }, "$base.part").apply { writeText("x") }
+        val part = testFile(testFile(t.dir, "a").apply { mkdirs() }, "$base.part").apply { writeText("x") }
         t.m.cancel("ext", "1")
         assertNull(t.dao.get("ext", "1"))
         assertFalse(part.exists())
@@ -572,9 +573,9 @@ class ManagerTest {
         val old = t.row("1").path!!
         t.m.moveTo(t.m.locations()[1])
         val p = t.row("1").path!!
-        assertEquals(File(t.dir, "b").path, File(p).parent)
-        assertTrue(File(p).exists())
-        assertFalse(File(old).exists())
+        assertEquals(testFile(t.dir, "b").path, testFile(p).parent.toString())
+        assertTrue(testFile(p).exists())
+        assertFalse(testFile(old).exists())
         assertEquals(t.m.locations()[1], t.m.currentLocation())
     }
 
@@ -583,28 +584,28 @@ class ManagerTest {
         t.m.download(item("1"))
         t.m.runNext()
         t.dao.upsert(item("2").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.RUNNING))
-        val blocked = File(t.dir, "b").apply { writeText("not a directory") }
+        val blocked = testFile(t.dir, "b").apply { writeText("not a directory") }
         assertFails { t.m.moveTo(DownloadLocation(blocked.path)) }
         assertEquals(DownloadStatus.QUEUED, t.row("2").status)
         assertEquals(DownloadStatus.DONE, t.row("1").status)
-        assertTrue(File(t.row("1").path!!).exists())
+        assertTrue(testFile(t.row("1").path!!).exists())
         assertTrue(t.m.runNext())
     }
 
     @Test fun aFailedCopyOfALaterRowLeavesEveryRowAndTheChosenFolderWhereTheyWere() = runTest {
         val t = Env()
-        val adir = File(t.dir, "a").apply { mkdirs() }
-        val bdir = File(t.dir, "b").apply { mkdirs() }
-        val first = File(adir, "one.mp4").apply { writeText("1") }
-        val second = File(adir, "two.mp4").apply { writeText("2") }
+        val adir = testFile(t.dir, "a").apply { mkdirs() }
+        val bdir = testFile(t.dir, "b").apply { mkdirs() }
+        val first = testFile(adir, "one.mp4").apply { writeText("1") }
+        val second = testFile(adir, "two.mp4").apply { writeText("2") }
         t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.DONE, path = first.path, sizeBytes = 1))
         t.dao.upsert(item("2").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.DONE, path = second.path, sizeBytes = 1))
-        File(File(bdir, "two.mp4").apply { mkdirs() }, "keep").writeText("x")
+        testFile(testFile(bdir, "two.mp4").apply { mkdirs() }, "keep").writeText("x")
         assertFails { t.m.moveTo(t.m.locations()[1]) }
         assertEquals(first.path, t.row("1").path)
         assertEquals(second.path, t.row("2").path)
         assertTrue(first.exists() && second.exists())
-        assertFalse(File(bdir, "one.mp4").exists(), "the copy of the first row is rolled back")
+        assertFalse(testFile(bdir, "one.mp4").exists(), "the copy of the first row is rolled back")
         assertEquals(t.m.locations()[0], t.m.currentLocation())
     }
 
@@ -647,7 +648,7 @@ class ManagerTest {
         val scope = CoroutineScope(threads.dispatcher + SupervisorJob())
         val t = Env(scope = scope)
         t.dao.upsert(item("run").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.RUNNING))
-        t.dao.upsert(item("gone").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.DONE, path = File(t.dir, "nope.mp4").path))
+        t.dao.upsert(item("gone").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.DONE, path = testFile(t.dir, "nope.mp4").path))
         t.m.start()
         t.m.start()
         t.dao.observe().await { rows -> rows.any { it.itemId == "run" && it.status == DownloadStatus.DONE } && rows.any { it.itemId == "gone" && it.status == DownloadStatus.MISSING } }

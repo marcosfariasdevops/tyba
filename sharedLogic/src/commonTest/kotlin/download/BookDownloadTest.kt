@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.client.HttpClient
@@ -32,10 +33,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
-import okio.Path.Companion.toOkioPath
-import java.io.File
-import java.nio.file.Files
-import java.util.concurrent.atomic.AtomicInteger
+import okio.Path
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -63,23 +63,23 @@ private fun bookItem(id: String) = PlayItem(BOOK_SOURCE, id, ContentType.BOOK, "
 
 private class BookDlEnv(bundle: String = BOOK_DL_BUNDLE) {
     val keys = Keys()
-    val sourceCalls = AtomicInteger()
+    val sourceCalls = AtomicInt(0)
     val requests = mutableListOf<String>()
-    val dir: File = Files.createTempDirectory("bookdl").toFile().also { it.deleteOnExit() }
-    val a = File(dir, "a")
+    val dir: Path = tempDirectory("bookdl")
+    val a = testFile(dir, "a")
     val lib = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         http = HttpClient(MockEngine { req -> serve(req.url.toString()) }) { expectSuccess = true },
         extensionHttp = HttpFetcher {
-            sourceCalls.incrementAndGet()
+            sourceCalls.incrementAndFetch()
             HttpResponse(it.url, 200, emptyMap(), "{}")
         },
         scope = CoroutineScope(UnconfinedTestDispatcher()),
-        cacheDir = Files.createTempDirectory("bookdl-cache").toFile().also { it.deleteOnExit() }.toOkioPath(),
+        cacheDir = tempDirectory("bookdl-cache").toOkioPath(),
     )
     val m = downloadManager(
         lib,
-        FakeDownloadHost(dir),
+        fakeHost(dir),
         HttpClient(MockEngine { req -> serve(req.url.toString()) }),
         lib.scope,
         { "de" },
@@ -117,15 +117,15 @@ class BookDownloadTest {
         val r = t.row("e1")
         assertEquals(DownloadStatus.DONE, r.status)
         assertEquals(DownloadKind.MANUAL, r.kind)
-        val file = File(r.path!!)
-        assertTrue(file.isFile)
+        val file = testFile(r.path!!)
+        assertTrue(file.isFile())
         assertTrue(file.name.endsWith(".epub"))
         assertEquals(file.length(), r.sizeBytes)
-        assertTrue(t.a.list()!!.none { it.contains(".part") })
-        val calls = t.sourceCalls.get()
+        assertTrue(t.a.list().none { it.contains(".part") })
+        val calls = t.sourceCalls.load()
         val requests = t.requests.size
         t.lib.localBooks.open(BOOK_SOURCE, "e1").use { assertEquals("A Test Book", it.document.title) }
-        assertEquals(calls, t.sourceCalls.get())
+        assertEquals(calls, t.sourceCalls.load())
         assertEquals(requests, t.requests.size)
     }
 
@@ -135,18 +135,18 @@ class BookDownloadTest {
         assertTrue(t.m.runNext())
         val r = t.row("h1")
         assertEquals(DownloadStatus.DONE, r.status)
-        val folder = File(r.path!!)
+        val folder = testFile(r.path!!)
         assertTrue(folder.toOkioPath().isBookDir())
-        assertEquals(setOf("chapter.html", "book.json", "img-001.png"), folder.list()!!.toSet())
+        assertEquals(setOf("chapter.html", "book.json", "img-001.png"), folder.list().toSet())
         assertEquals(1 to 1, r.pagesDone to r.pageCount)
-        assertEquals(folder.listFiles()!!.sumOf { it.length() }, r.sizeBytes)
+        assertEquals(folder.listFiles().sumOf { it.length() }, r.sizeBytes)
         assertEquals(listOf("https://example.org/b/pic.png"), t.requests.filter { it.endsWith(".png") })
-        val calls = t.sourceCalls.get()
+        val calls = t.sourceCalls.load()
         t.lib.localBooks.open(BOOK_SOURCE, "h1").use { b ->
             val src = b.document.chapters.single().blocks.filterIsInstance<Block.Image>().single().src
             assertEquals(BookImage.Bytes(bookPng), b.image(src))
         }
-        assertEquals(calls, t.sourceCalls.get())
+        assertEquals(calls, t.sourceCalls.load())
     }
 
     @Test fun aDrmEpubFailsTheRowWithoutRetries() = runBlocking<Unit> {
@@ -156,7 +156,7 @@ class BookDownloadTest {
         val r = t.row("drm")
         assertEquals(DownloadStatus.FAILED, r.status)
         assertNotNull(r.error)
-        assertTrue(t.a.list()!!.none { it.endsWith(".epub") || it.contains(".part") })
+        assertTrue(t.a.list().none { it.endsWith(".epub") || it.contains(".part") })
     }
 
     @Test fun aSourceWithoutBookIsUnavailable() = runBlocking<Unit> {
@@ -181,19 +181,19 @@ class BookDownloadTest {
         t.m.runNext()
         t.m.runNext()
         val paths = listOf(t.row("e1").path!!, t.row("h1").path!!)
-        assertTrue(paths.all { File(it).exists() })
+        assertTrue(paths.all { testFile(it).exists() })
         t.m.delete(BOOK_SOURCE, "e1")
         t.m.delete(BOOK_SOURCE, "h1")
-        assertTrue(paths.none { File(it).exists() })
+        assertTrue(paths.none { testFile(it).exists() })
     }
 
     @Test fun deleteRefusesAPathOutsideTheManagedLocation() {
         val t = BookDlEnv()
-        val outside = File(t.dir, "elsewhere").apply { mkdirs() }
-        val epub = File(outside, "x.epub").apply { writeText("x") }
-        val folder = File(outside, "folder").apply { mkdirs() }
-        File(folder, BOOK_INDEX).writeText("{}")
-        val store = DownloadStore(t.lib.prefs, FakeDownloadHost(t.dir))
+        val outside = testFile(t.dir, "elsewhere").apply { mkdirs() }
+        val epub = testFile(outside, "x.epub").apply { writeText("x") }
+        val folder = testFile(outside, "folder").apply { mkdirs() }
+        testFile(folder, BOOK_INDEX).writeText("{}")
+        val store = DownloadStore(t.lib.prefs, fakeHost(t.dir))
         fun row(path: String) = DownloadEntry(BOOK_SOURCE, "x", ContentType.BOOK, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, createdAtMillis = 1)
         store.deleteFiles(row(epub.path), "T", t.a.toOkioPath())
         store.deleteFiles(row(folder.path), "T", t.a.toOkioPath())
@@ -203,15 +203,15 @@ class BookDownloadTest {
 
     @Test fun aManagedBookFolderIsCopiedAndAnUnmarkedFolderIsNot() {
         val t = BookDlEnv()
-        val folder = File(t.a, "b").apply { mkdirs() }
-        File(folder, BOOK_INDEX).writeText("{}")
-        File(folder, BOOK_HTML).writeText("<p>x</p>")
-        val bare = File(t.a, "bare").apply { mkdirs() }
-        val target = File(t.dir, "target").apply { mkdirs() }
-        val store = DownloadStore(t.lib.prefs, FakeDownloadHost(t.dir))
+        val folder = testFile(t.a, "b").apply { mkdirs() }
+        testFile(folder, BOOK_INDEX).writeText("{}")
+        testFile(folder, BOOK_HTML).writeText("<p>x</p>")
+        val bare = testFile(t.a, "bare").apply { mkdirs() }
+        val target = testFile(t.dir, "target").apply { mkdirs() }
+        val store = DownloadStore(t.lib.prefs, fakeHost(t.dir))
         fun row(path: String) = DownloadEntry(BOOK_SOURCE, "x", ContentType.BOOK, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, createdAtMillis = 1)
         val copy = store.copyTo(row(folder.path), target.toOkioPath())!!
-        assertEquals("<p>x</p>", File(copy.path!!, BOOK_HTML).readText())
+        assertEquals("<p>x</p>", testFile(copy.path!!, BOOK_HTML).readText())
         assertEquals(null, store.copyTo(row(bare.path), target.toOkioPath()))
     }
 

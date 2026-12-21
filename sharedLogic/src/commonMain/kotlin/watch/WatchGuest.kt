@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.watch
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import kotlinx.coroutines.CompletableDeferred
@@ -70,7 +71,7 @@ public class WatchGuest internal constructor(
     public constructor(sockets: SyncSockets) : this(sockets, timeouts = WatchTimeouts())
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
-    private val lock = Any()
+    private val lock = newLock()
     private val status = MutableStateFlow<JoinState>(JoinState.Ended(WatchEnd.LEFT))
     private val answer = CompletableDeferred<Boolean>()
     private var connection: WatchConnection? = null
@@ -83,7 +84,7 @@ public class WatchGuest internal constructor(
 
     /** Starts dialing the invite. Observe [state] to compare codes and obtain the link. */
     public suspend fun join(invite: WatchInvite, name: String): Unit = withContext(ioDispatcher) {
-        synchronized(lock) {
+        lock.withLock {
             check(worker == null && !leaving) { "This watch guest has already been used" }
             status.value = JoinState.Connecting(invite.addresses.firstOrNull().orEmpty())
             worker = scope.launch { runSession(invite, name.watchName()) }
@@ -95,9 +96,37 @@ public class WatchGuest internal constructor(
         if (status.value is JoinState.Compare) answer.complete(accepted)
     }
 
+    // why: close() is synchronous; drop the connection, cancel the join/session and settle the state as left
+    internal fun shutdown() {
+        var link: WatchConnection? = null
+        var job: Job? = null
+        val active = lock.withLock {
+            if (!leaving && !closed.isCompleted) {
+                leaving = true
+                link = connection
+                job = worker
+                true
+            } else {
+                false
+            }
+        }
+        if (active) {
+            link?.close()
+            job?.cancel()
+            lock.withLock {
+                connection = null
+                if (!closed.isCompleted) {
+                    status.value = JoinState.Ended(WatchEnd.LEFT)
+                    closed.complete(Unit)
+                }
+            }
+        }
+        scope.cancel()
+    }
+
     /** Leaves an admitted session or cancels the join attempt. */
     public suspend fun leave(): Unit = withContext(NonCancellable + ioDispatcher) {
-        val leavingSession = synchronized(lock) {
+        val leavingSession: Pair<Job?, WatchConnection?>? = lock.withLock {
             if (leaving || closed.isCompleted) {
                 null
             } else {
@@ -150,7 +179,7 @@ public class WatchGuest internal constructor(
             status.value = JoinState.Connecting(address)
             val socket = tls.syncSocket()
             val candidate = WatchConnection(socket)
-            synchronized(lock) {
+            lock.withLock {
                 if (leaving) {
                     candidate.close()
                     throw WatchFailure(WatchEnd.LEFT)
@@ -193,12 +222,14 @@ public class WatchGuest internal constructor(
         return ConnectedGuest(identity.id, admitted.hostId, host, ioDispatcher)
     }
 
-    private fun finish(reason: WatchEnd) {
-        synchronized(lock) {
-            connection?.close()
-            connection = null
-            status.value = JoinState.Ended(if (leaving) WatchEnd.LEFT else reason)
-            closed.complete(Unit)
+    private suspend fun finish(reason: WatchEnd) {
+        withContext(NonCancellable) {
+            lock.withLock {
+                connection?.close()
+                connection = null
+                status.value = JoinState.Ended(if (leaving) WatchEnd.LEFT else reason)
+                closed.complete(Unit)
+            }
         }
         scope.cancel()
     }

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.ktor.http.Url
 import kotlinx.serialization.Serializable
 import okio.Path
@@ -66,16 +67,16 @@ public class MemoryWebViewSessionStore(
     initialCookies: List<WebViewCookie> = emptyList(),
     initialUserAgent: String? = null,
 ) : WebViewSessionStore {
-    private val lock = Any()
+    private val lock = newLock()
     private var cookies: List<WebViewCookie> = initialCookies
     private var userAgent: String? = initialUserAgent
 
-    override fun snapshot(): WebViewSessionSnapshot = synchronized(lock) {
+    override fun snapshot(): WebViewSessionSnapshot = lock.withLock {
         WebViewSessionSnapshot(cookies = cookies, userAgent = userAgent)
     }
 
     override fun replace(cookies: List<WebViewCookie>, userAgent: String?) {
-        synchronized(lock) {
+        lock.withLock {
             this.cookies = cookies
             this.userAgent = userAgent
         }
@@ -85,13 +86,13 @@ public class MemoryWebViewSessionStore(
         val parsed = headers.mapNotNull { parseSetCookie(it, requestUrl, nowMillis) }
             .filter { policy.isCookieAllowed(it.cookie) }
         if (parsed.isEmpty()) return
-        synchronized(lock) {
+        lock.withLock {
             cookies = mergeCookies(cookies, parsed, nowMillis)
         }
     }
 
     override fun clear() {
-        synchronized(lock) {
+        lock.withLock {
             cookies = emptyList()
             userAgent = null
         }

@@ -513,6 +513,7 @@ public class DownloadManager(
         val names = parts.mapIndexed { i, part ->
             finishedChapterFile(temp, i, count)?.name ?: run {
                 val streams = sourceCalls.callSource(e.source) { it.streams(part.id) }.fromExtension().copy(subtitles = emptyList())
+                    .let { sourceCalls.streamsWithWebViewHeaders(e.source, it) }
                 val choice = chooseDownload(streams, e.type, null, true, pickAudio(streams, prefs.playbackPrefs(device.metered.value).savedAudio, systemLanguage()), host.manifests != null)
                 if (choice == DownloadChoice.Unavailable) {
                     dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)

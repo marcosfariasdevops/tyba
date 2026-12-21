@@ -27,14 +27,15 @@ public fun interface LoopbackRedirects {
 internal class RedirectReply(val status: Int, val html: String, val url: String? = null) {
     /** The whole HTTP response as bytes. */
     fun toBytes(): ByteArray {
-        val body = html.toByteArray(Charsets.UTF_8)
+        val body = html.encodeToByteArray()
         val reason = when (status) {
             200 -> "OK"
             400 -> "Bad Request"
             else -> "Not Found"
         }
         val head = "HTTP/1.1 $status $reason\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n"
-        return head.toByteArray(Charsets.ISO_8859_1) + body
+        // why: the response head is ASCII, so UTF-8 bytes match ISO-8859-1
+        return head.encodeToByteArray() + body
     }
 }
 

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoStories
@@ -41,12 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.portraitArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
@@ -98,9 +101,9 @@ fun WorkGroupCard(
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
     val interaction = remember { MutableInteractionSource() }
-    val portrait = group.contentType.portraitArt
+    val artShape = cardShape(group.contentType)
     val shape = MaterialTheme.shapes.largeIncreased
-    val base = rememberThumbnailCandidates(item)
+    val base = rememberThumbnailCandidates(item, artShape)
     val candidates = remember(group.poster, base) { listOfNotNull(group.poster) + base.filter { it != group.poster } }
     val type = MaterialTheme.typography
     var menuOpen by remember { mutableStateOf(false) }
@@ -127,7 +130,7 @@ fun WorkGroupCard(
                 shape = if (layout.list && !layout.cardRows) MaterialTheme.shapes.medium else MaterialTheme.shapes.large,
                 badge = group.badge,
                 source = group.source,
-                aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f,
+                aspect = artShape.aspect,
                 itemSource = item.source,
                 decorative = true,
                 pinned = group.cover,
@@ -149,6 +152,7 @@ fun WorkGroupCard(
                 if (blurred) group.title.masked() else group.title,
                 Modifier.sfwBlur(blurred),
                 style = if (layout.large) type.titleMedium else type.titleSmall,
+                minLines = if (artShape == CardShape.LANDSCAPE) 1 else 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -191,7 +195,7 @@ fun WorkGroupCard(
 
     if (layout.list) {
         Row(clickable.padding(start = layout.inset, end = layout.inset, top = Spacing.xs, bottom = Spacing.xs)) {
-            artwork(Modifier.width(rowThumbnailWidth(layout.thumbnail, portrait)))
+            artwork(Modifier.width(rowThumbnailWidth(layout.thumbnail, artShape)))
             Row(Modifier.weight(1f).padding(start = Spacing.md)) {
                 text(Modifier.weight(1f))
                 controls()
@@ -203,6 +207,32 @@ fun WorkGroupCard(
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
                 text(Modifier.weight(1f))
                 controls()
+            }
+        }
+    }
+}
+
+/** Measures like [WorkGroupCard] in a grid: the cover with its type-badge area, two title lines, the count and numbers lines, and the controls. */
+@Composable
+fun WorkGroupCardSkeleton(modifier: Modifier = Modifier, shape: CardShape = CardShape.LANDSCAPE) {
+    val type = MaterialTheme.typography
+    val container = MaterialTheme.shapes.largeIncreased
+    val interaction = remember { MutableInteractionSource() }
+    Column(modifier.testTag("work-group-skeleton").clip(container).contrastOutline(container).background(hoverTone(interaction)).clearAndSetSemantics {}.padding(Spacing.sm)) {
+        Box {
+            ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, shape.aspect)
+            SkeletonBlock(Modifier.align(Alignment.BottomStart).padding(Spacing.sm).size(width = 64.dp, height = 20.dp))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
+            Column(Modifier.weight(1f)) {
+                // why: like the card, only a cover reserves two title lines
+                if (shape == CardShape.LANDSCAPE) SkeletonLines(type.titleSmall, Modifier, 0.8f) else SkeletonLines(type.titleSmall, Modifier, 1f, 0.6f)
+                SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
+                SkeletonLines(type.bodySmall, Modifier.padding(top = 2.dp), 0.35f)
+            }
+            Row(verticalAlignment = Alignment.Top) {
+                SkeletonBlock(Modifier.size(40.dp), CircleShape)
+                SkeletonBlock(Modifier.size(40.dp), CircleShape)
             }
         }
     }

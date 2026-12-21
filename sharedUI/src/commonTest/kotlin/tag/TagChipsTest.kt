@@ -67,4 +67,14 @@ globalThis.extension = { async series(id) { return { id, title: "Manga", url: "h
         waitUntilAtLeastOneExists(hasContentDescription("First work", substring = true), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription("Second work", substring = true), 5_000)
     }
+
+    @Test fun theTagDestinationResolvesItsViewModelFromItsRouteParameter() = runComposeUiTest(420, 900) {
+        val lib = seededGraph(tagged)
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                TagScreen(TagRoute("t.ext", "t1", "Action"), {}, onBack = {})
+            }
+        }
+        waitUntilAtLeastOneExists(hasContentDescription("First work", substring = true), 5_000)
+    }
 }

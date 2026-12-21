@@ -4,8 +4,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 
-/** [cursors]: next cursor per source that has more; [failed]: error message per source that failed this round. */
-public data class SearchPage(val items: List<SourcedItem>, val cursors: Map<String, String>, val failed: Map<String, String>)
+/** [cursors]: next cursor per source that has more; [failed]: error message per source that failed this round; [failedCauses]: their typed causes while in memory. */
+public data class SearchPage(
+    val items: List<SourcedItem>,
+    val cursors: Map<String, String>,
+    val failed: Map<String, String>,
+    val failedCauses: Map<String, Throwable> = emptyMap(),
+)
 
 /** Round-robin: the first of each list, then the second of each, ... */
 public fun <T> interleave(lists: List<List<T>>): List<T> {
@@ -28,4 +33,12 @@ internal fun <K> dedupe(items: List<SourcedItem>, key: (SourcedItem) -> K): List
     return kept.values.toList()
 }
 
-internal class SourceResult(val key: String, val source: String, val sourceId: String?, val items: List<Item>, val cursor: String?, val error: String?)
+internal class SourceResult(
+    val key: String,
+    val source: String,
+    val sourceId: String?,
+    val items: List<Item>,
+    val cursor: String?,
+    val error: String?,
+    val errorCause: Throwable? = null,
+)

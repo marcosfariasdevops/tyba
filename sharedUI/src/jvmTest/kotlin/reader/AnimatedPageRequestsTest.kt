@@ -8,6 +8,7 @@ import coil3.PlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.github.panpf.zoomimage.subsampling.SubsamplingImageGenerateResult
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PageDescramble
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AnimatedSkiaImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
@@ -47,5 +48,13 @@ class AnimatedPageRequestsTest {
         assertIs<SubsamplingImageGenerateResult.Error>(OnlyStillPagesSubsample.generateImage(context, loader(backgroundScope), animated, ColorPainter(Color.Red)))
         val half = load(regionRequest(context, page, emptyMap(), PageRegion(null, 1, false)), backgroundScope)
         assertNull(OnlyStillPagesSubsample.generateImage(context, loader(backgroundScope), half, ColorPainter(Color.Red)))
+    }
+
+    @Test fun aDescrambledPageIsNotSubsampled() = runTest {
+        val loader = loader(backgroundScope)
+        val descrambled = PageImage("still.gif", descramble = PageDescramble(8, 8, xorKey = "00"))
+        val result = assertIs<SuccessResult>(loader.execute(pageRequest(context, descrambled, emptyMap()).newBuilder().data(fixture("still.gif")).build()))
+        assertIs<BitmapImage>(result.image)
+        assertIs<SubsamplingImageGenerateResult.Error>(OnlyStillPagesSubsample.generateImage(context, loader, result, ColorPainter(Color.Red)))
     }
 }

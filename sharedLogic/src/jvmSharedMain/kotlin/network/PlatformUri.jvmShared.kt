@@ -1,3 +1,5 @@
+@file:JvmName("PlatformUriPlatform")
+
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import java.io.File

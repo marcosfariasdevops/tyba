@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.IntSize
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.request.SuccessResult
+import coil3.request.maxBitmapSize
 import coil3.size.Size
 import coil3.toBitmap
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
@@ -40,10 +41,13 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /** The page [page] of a chapter as PNG bytes, decoded at its own size; null when it cannot be loaded or encoded. */
-suspend fun pagePng(loader: ImageLoader, context: PlatformContext, page: PageImage, headers: Map<String, String>, dispatcher: CoroutineDispatcher = Dispatchers.Default): ByteArray? = withContext(dispatcher) {
+suspend fun pagePng(loader: ImageLoader, context: PlatformContext, page: PageImage, headers: Map<String, String>, source: String? = null, dispatcher: CoroutineDispatcher = Dispatchers.Default): ByteArray? = withContext(dispatcher) {
     // why: user-triggered (a page menu); decoding a page that is too large or damaged can fail with an Error as well, and that is no PNG, not a crash
     runCatchingContained {
-        val result = loader.execute(pageRequest(context, page, headers).newBuilder().size(Size.ORIGINAL).build())
+        val request = pageRequest(context, page, headers, source = source).newBuilder().size(Size.ORIGINAL)
+        // why: the descramble decoder enforces its own canvas cap and exports the reconstructed page at its original resolution
+        if (page.descramble != null) request.maxBitmapSize(Size.ORIGINAL)
+        val result = loader.execute(request.build())
         (result as? SuccessResult)?.image?.toBitmap()?.let(::encodePng)
     }.getOrNull()
 }

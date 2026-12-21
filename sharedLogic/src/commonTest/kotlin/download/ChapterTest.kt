@@ -20,6 +20,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
@@ -39,11 +41,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
-import okio.Path.Companion.toOkioPath
-import java.io.File
-import java.net.URI
-import java.nio.file.Files
-import java.util.concurrent.atomic.AtomicInteger
+import okio.Path
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -78,18 +78,18 @@ private fun pagesOf(id: String, n: Int) = Pages(List(n) { PageImage("http://img/
 private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null) {
     var now = 1_000_000L
     val keys = Keys()
-    val sourceCalls = AtomicInteger()
+    val sourceCalls = AtomicInt(0)
     val lib = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         extensionHttp = HttpFetcher {
-            sourceCalls.incrementAndGet()
+            sourceCalls.incrementAndFetch()
             HttpResponse(it.url, 200, emptyMap(), "{}")
         },
         scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = { now },
     )
-    val dir: File = Files.createTempDirectory("chapter").toFile().also { it.deleteOnExit() }
-    val host = FakeDownloadHost(dir)
+    val dir: Path = tempDirectory("chapter")
+    val host = fakeHost(dir)
     val requests = mutableListOf<Pair<String, String?>>()
     val failing = mutableSetOf<String>()
     val bodies = mutableMapOf<String, ByteArray>()
@@ -121,8 +121,8 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
 
     val dao get() = lib.db.downloads()
     suspend fun row(id: String) = dao.get(SOURCE, id)!!
-    val a = File(dir, "a")
-    fun tmp(e: DownloadEntry) = File(a, "${fileBase(e)}.chapter.part")
+    val a = testFile(dir, "a")
+    fun tmp(e: DownloadEntry) = testFile(a, "${fileBase(e)}.chapter.part")
     fun pageUrls(id: String, n: Int) = pagesOf(id, n).images.map { it.url }
 }
 
@@ -148,12 +148,12 @@ class ChapterTest {
         assertFalse(r.audioOnly)
         assertEquals(60, r.sizeBytes)
         assertEquals(3 to 3, r.pagesDone to r.pageCount)
-        val folder = File(r.path!!)
-        assertTrue(folder.isDirectory)
-        assertEquals(t.a.path, folder.parent)
-        assertEquals(4, folder.list()!!.size, "three pages and pages.json")
-        assertTrue(File(folder, "pages.json").isFile)
-        assertTrue(t.a.list()!!.none { it.endsWith(".part") })
+        val folder = testFile(r.path!!)
+        assertTrue(folder.isDirectory())
+        assertEquals(t.a.path, folder.parent.toString())
+        assertEquals(4, folder.list().size, "three pages and pages.json")
+        assertTrue(testFile(folder, "pages.json").isFile())
+        assertTrue(t.a.list().none { it.endsWith(".part") })
         assertEquals(urls, t.requests.map { it.first })
         assertTrue(t.requests.all { it.second == "http://ref/" })
     }
@@ -184,7 +184,7 @@ class ChapterTest {
         val r = t.row("c1")
         assertEquals(DownloadStatus.DONE, r.status)
         assertEquals(4 to 4, r.pagesDone to r.pageCount)
-        assertEquals(5, File(r.path!!).list()!!.size)
+        assertEquals(5, testFile(r.path!!).list().size)
     }
 
     @Test fun aChangedPageCountRestartsFromPageOne() = runBlocking<Unit> {
@@ -202,7 +202,7 @@ class ChapterTest {
         assertEquals(t.pageUrls("c1", 4), t.requests.map { it.first })
         val r = t.row("c1")
         assertEquals(4 to 4, r.pagesDone to r.pageCount)
-        assertEquals(5, File(r.path!!).list()!!.size)
+        assertEquals(5, testFile(r.path!!).list().size)
     }
 
     @Test fun cancelRemovesTheTempFolderAndTheRow() = runBlocking<Unit> {
@@ -212,7 +212,7 @@ class ChapterTest {
         t.m.download(chapter("c1"))
         t.m.runNext()
         val part = t.tmp(t.row("c1"))
-        assertTrue(part.isDirectory)
+        assertTrue(part.isDirectory())
         t.m.cancel(SOURCE, "c1")
         assertNull(t.dao.get(SOURCE, "c1"))
         assertFalse(part.exists())
@@ -261,8 +261,8 @@ class ChapterTest {
         t.pagesFn = { pagesOf("c1", 2) }
         t.m.download(chapter("c1"))
         t.m.runNext()
-        val folder = File(t.row("c1").path!!)
-        assertTrue(folder.isDirectory)
+        val folder = testFile(t.row("c1").path!!)
+        assertTrue(folder.isDirectory())
         t.m.delete(SOURCE, "c1")
         assertNull(t.dao.get(SOURCE, "c1"))
         assertFalse(folder.exists())
@@ -274,19 +274,19 @@ class ChapterTest {
         t.pagesFn = { pagesOf("c1", 2) }
         t.m.download(chapter("c1"))
         t.m.runNext()
-        val old = File(t.row("c1").path!!)
+        val old = testFile(t.row("c1").path!!)
         t.m.moveTo(t.m.locations()[1])
-        val moved = File(t.row("c1").path!!)
-        assertEquals(File(t.dir, "b").path, moved.parent)
-        assertEquals(3, moved.list()!!.size)
-        assertTrue(File(moved, "pages.json").isFile)
+        val moved = testFile(t.row("c1").path!!)
+        assertEquals(testFile(t.dir, "b").path, moved.parent.toString())
+        assertEquals(3, moved.list().size)
+        assertTrue(testFile(moved, "pages.json").isFile())
         assertFalse(old.exists())
     }
 
     @Test fun startMarksADoneChapterWithoutItsFolderMissing() = runBlocking<Unit> {
         val scope = CoroutineScope(threads.dispatcher + SupervisorJob())
         val t = ChapterEnv(scope = scope)
-        t.dao.upsert(DownloadEntry(SOURCE, "c1", ContentType.COMIC, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = File(t.a, "nope").path, pagesDone = 2, pageCount = 2, createdAtMillis = 1))
+        t.dao.upsert(DownloadEntry(SOURCE, "c1", ContentType.COMIC, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = testFile(t.a, "nope").path, pagesDone = 2, pageCount = 2, createdAtMillis = 1))
         t.m.start()
         t.dao.observe().await { rows -> rows.any { it.itemId == "c1" && it.status == DownloadStatus.MISSING } }
         scope.cancel()
@@ -313,23 +313,23 @@ class ChapterTest {
         t.m.download(chapter("c1"))
         t.m.runNext()
         assertEquals(DownloadStatus.DONE, t.row("c1").status)
-        assertEquals(1, t.sourceCalls.get())
+        assertEquals(1, t.sourceCalls.load())
         val local = t.lib.streams.localPages(SOURCE, "c1")!!
         assertEquals(2, local.images.size)
         assertTrue(local.images.all { it.url.startsWith("file:") })
         local.images.forEachIndexed { i, img ->
-            assertContentEquals("https://example.org/c1/${i + 1}.png".encodeToByteArray(), File(URI(img.url)).readBytes())
+            assertContentEquals("https://example.org/c1/${i + 1}.png".encodeToByteArray(), testFile(fileUriPath(img.url)).readBytes())
         }
         assertEquals(listOf<Int?>(800, null), local.images.map { it.width })
         assertEquals(listOf<Int?>(1200, null), local.images.map { it.height })
         assertEquals(emptyMap(), local.headers)
         assertEquals(local, t.lib.seriesRepository.chapterPages(SOURCE, "c1"))
-        assertEquals(1, t.sourceCalls.get(), "read from disk, no call to the source")
+        assertEquals(1, t.sourceCalls.load(), "read from disk, no call to the source")
         assertNull(t.lib.streams.localMedia(SOURCE, "c1"))
         t.lib.prefs.set(ReusePagesPref, ReusePages.OFF)
         val remote = t.lib.seriesRepository.chapterPages(SOURCE, "c1", forDownload = true)
         assertEquals("https://example.org/c1/1.png", remote.images.first().url)
-        assertEquals(2, t.sourceCalls.get())
+        assertEquals(2, t.sourceCalls.load())
     }
 
     @Test fun localPagesAreNullUnlessDoneWithEveryFilePresent() = runBlocking<Unit> {
@@ -341,19 +341,19 @@ class ChapterTest {
         assertEquals(DownloadStatus.QUEUED, t.row("c2").status)
         assertNull(t.lib.streams.localPages(SOURCE, "c2"))
         assertNull(t.lib.streams.localPages(SOURCE, "unknown"))
-        val first = File(URI(t.lib.streams.localPages(SOURCE, "c1")!!.images.first().url))
+        val first = testFile(fileUriPath(t.lib.streams.localPages(SOURCE, "c1")!!.images.first().url))
         assertTrue(first.delete())
         assertNull(t.lib.streams.localPages(SOURCE, "c1"))
     }
 
-    private val outside = Files.createTempDirectory("chouter").toFile().also { it.deleteOnExit() }
+    private val outside = tempDirectory("chouter")
 
     private fun store(t: ChapterEnv) = DownloadStore(t.lib.prefs, t.host)
     private fun folderRow(path: String) = DownloadEntry(SOURCE, "c1", ContentType.COMIC, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, pagesDone = 1, pageCount = 1, createdAtMillis = 1)
-    private fun folder(parent: File, name: String, withIndex: Boolean) = File(parent, name).apply {
+    private fun folder(parent: Path, name: String, withIndex: Boolean) = testFile(parent, name).apply {
         mkdirs()
-        File(this, "1.png").writeText("x")
-        if (withIndex) File(this, "pages.json").writeText("{}")
+        testFile(this, "1.png").writeText("x")
+        if (withIndex) testFile(this, "pages.json").writeText("{}")
     }
 
     @Test fun deleteTouchesOnlyAManagedNonRootFolderWithPagesJson() = runBlocking<Unit> {
@@ -361,13 +361,13 @@ class ChapterTest {
         t.a.mkdirs()
         val elsewhere = folder(outside, "ch", true)
         val noIndex = folder(t.a, "noindex", false)
-        File(t.a, "pages.json").writeText("{}")
+        testFile(t.a, "pages.json").writeText("{}")
         store(t).deleteFiles(folderRow(elsewhere.path), "T", t.a.toOkioPath())
         store(t).deleteFiles(folderRow(noIndex.path), "T", t.a.toOkioPath())
         store(t).deleteFiles(folderRow(t.a.path), "T", t.a.toOkioPath())
-        assertTrue(elsewhere.isDirectory, "outside every location")
-        assertTrue(noIndex.isDirectory, "no pages.json")
-        assertTrue(File(t.a, "pages.json").exists(), "a location root")
+        assertTrue(elsewhere.isDirectory(), "outside every location")
+        assertTrue(noIndex.isDirectory(), "no pages.json")
+        assertTrue(testFile(t.a, "pages.json").exists(), "a location root")
         val ok = folder(t.a, "ok", true)
         store(t).deleteFiles(folderRow(ok.path), "T", t.a.toOkioPath())
         assertFalse(ok.exists())
@@ -375,20 +375,20 @@ class ChapterTest {
 
     @Test fun moveCopiesAGuardedFolderAndRefusesOthers() = runBlocking<Unit> {
         val t = ChapterEnv()
-        val b = File(t.dir, "b").apply { mkdirs() }
+        val b = testFile(t.dir, "b").apply { mkdirs() }
         t.a.mkdirs()
         val ok = folder(t.a, "ok", true)
         val row = folderRow(ok.path)
         val saved = store(t).copyTo(row, b.toOkioPath())!!
         store(t).deleteOriginals(row, saved)
-        assertEquals(File(b, "ok").path, saved.path)
-        assertTrue(File(b, "ok/pages.json").isFile && File(b, "ok/1.png").isFile)
+        assertEquals(testFile(b, "ok").path, saved.path)
+        assertTrue(testFile(b, "ok/pages.json").isFile() && testFile(b, "ok/1.png").isFile())
         assertFalse(ok.exists())
         val noIndex = folder(t.a, "noindex", false)
         assertNull(store(t).copyTo(folderRow(noIndex.path), b.toOkioPath()))
-        assertTrue(noIndex.isDirectory)
+        assertTrue(noIndex.isDirectory())
         val elsewhere = folder(outside, "ch", true)
         assertNull(store(t).copyTo(folderRow(elsewhere.path), b.toOkioPath()))
-        assertTrue(elsewhere.isDirectory)
+        assertTrue(elsewhere.isDirectory())
     }
 }

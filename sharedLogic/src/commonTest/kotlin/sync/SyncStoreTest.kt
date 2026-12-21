@@ -23,6 +23,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncRemoval
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
@@ -105,6 +107,13 @@ private fun watched(id: String, at: Long) = HistoryEntry("yt", id, ContentType.V
 
 private fun item(id: String) = PlayItem("yt", id, ContentType.VIDEO, "Title $id", "https://x/$id")
 
+private suspend fun customDb(table: String, ddl: String): TybaDatabase = testDatabase().also { db ->
+    db.useWriterConnection { c ->
+        c.execSQL("DROP TABLE ${quoted(table)}")
+        c.execSQL(ddl)
+    }
+}
+
 private suspend fun Device.userGroups(name: String) = library.db.groups().listUserGroups().filter { it.name.trim().equals(name, ignoreCase = true) && it.autoCategory == null }
 
 private suspend fun Device.userPlaylists(name: String) = library.db.playlists().list().filter { it.name == name && it.builtin == null && it.remoteSource == null }
@@ -115,6 +124,32 @@ private suspend fun Device.entries(playlistId: Long) = library.db.playlists().en
 private fun Change.without(vararg keys: String) = copy(row = row?.let { JsonObject(Json.parseToJsonElement(it).jsonObject - keys.toSet()).toString() })
 
 class SyncStoreTest {
+    @Test fun compositePrimaryKeyReplaysTheTriggersExactKeyAndRowBytes() = runBlocking<Unit> {
+        val ddl = "CREATE TABLE grants (a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY (b, a))"
+        val dbA = customDb("grants", ddl)
+        val dbB = customDb("grants", ddl)
+        val a = SyncStore(dbA).also { it.start("a") }
+        val b = SyncStore(dbB).also { it.start("b") }
+        dbA.useWriterConnection { it.execSQL("INSERT INTO grants (a, b) VALUES ('one', 'two')") }
+        val inserted = a.after(0, "b", tables = setOf("grants")).single()
+        assertEquals("""["two","one"]""", inserted.pk)
+        assertEquals("""{"a":"one","b":"two"}""", inserted.row)
+        assertEquals(inserted.row, a.logged("grants", inserted.pk)?.row)
+        b.apply(listOf(inserted))
+        assertEquals(inserted.row, b.logged("grants", inserted.pk)?.row)
+
+        dbA.useWriterConnection { it.execSQL("UPDATE grants SET a = 'uno' WHERE b = 'two'") }
+        val changes = a.after(inserted.seq, "b", tables = setOf("grants"))
+        val updated = changes.single { it.pk == """["two","uno"]""" }
+        assertEquals("""["two","uno"]""", updated.pk)
+        assertEquals("""{"a":"uno","b":"two"}""", updated.row)
+        assertEquals(updated.row, a.logged("grants", updated.pk)?.row)
+        b.apply(changes)
+        assertEquals(updated.row, b.logged("grants", updated.pk)?.row)
+        assertTrue(assertNotNull(b.logged("grants", """["two","one"]""")).deleted)
+        assertEquals(1L, b.rows("grants"))
+    }
+
     // why: apply() checks only the rows it wrote for a missing parent, which holds only while every delete cascades to children by the parent's key
     @Test fun everyForeignKeyOfASyncedTableCascadesFromItsParentsKey() = runBlocking<Unit> {
         val a = device("a")

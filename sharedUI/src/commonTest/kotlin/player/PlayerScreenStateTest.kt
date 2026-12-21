@@ -42,6 +42,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okio.IOException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -191,7 +192,7 @@ class PlayerScreenStateTest {
         val http = HttpClient().apply {
             plugin(HttpSend).intercept {
                 gate.await()
-                throw java.io.IOException("offline")
+                throw IOException("offline")
             }
         }
         val db = testDatabase()
