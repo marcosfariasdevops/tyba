@@ -34,7 +34,13 @@ public data class FeedFilter(
     val recentSinceMillis: Long? = null,
     /** The Recent view's clock, in epoch millis, used to tell a publication time from a discovery time; null keeps the ordinary feed order. */
     val recentNowMillis: Long? = null,
-)
+) {
+    init {
+        require((recentSinceMillis == null) == (recentNowMillis == null)) {
+            "FeedFilter.recentSinceMillis and recentNowMillis must both be null or both be set"
+        }
+    }
+}
 
 public fun Group.includes(source: String, member: Boolean): Boolean = (allChannels || member) && (sources.isEmpty() || source in sources)
 

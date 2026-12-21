@@ -108,6 +108,7 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
         val channels = news ?: newsChannels(subs).also { news = it }
         val notifying = posting ?: notifyingChannels(subs).also { posting = it }
         val kept = rows.flatMap { it.items }
+        // why: one clock value for the whole batch, which the follow baseline is compared with; FeedWrites stamps only rows that arrive without one
         val seenAt = refresh.clock()
         val stamped = kept.map { it.copy(firstSeenAtMillis = seenAt) }
         val fresh = if (channels.isEmpty()) emptyList() else refresh.copies.onlyFirstCopies(newUploadsAmong(kept, channels))

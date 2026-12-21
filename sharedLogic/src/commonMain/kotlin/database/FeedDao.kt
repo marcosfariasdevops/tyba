@@ -53,6 +53,12 @@ public data class SubscriptionNewestUpload(val source: String, val creatorId: St
 /** One known upload's publish time, for the upload cadence. */
 public data class PublishedAt(val source: String, val creatorId: String, val publishedAtMillis: Long)
 
+/** A follow (source and creator id) with at least one feed row on this device. */
+public data class FeedSubscription(val source: String, val creatorId: String)
+
+/** One stored feed row's discovery time, kept when an upsert rewrites the row. */
+public data class FeedFirstSeen(val source: String, val itemId: String, val firstSeenAtMillis: Long)
+
 /** How many feed items of [type] a subscription holds, and the time of its newest one, for the subscription's family and upload gap. */
 public data class TypeCount(val type: ContentType, val items: Int, val newestMillis: Long)
 
@@ -338,14 +344,19 @@ public interface FeedDao {
     )
     public suspend fun typeCounts(): List<SubscriptionTypeCount>
 
+    /** The distinct follows that have at least one feed row on this device. */
+    @Query("SELECT DISTINCT source, creatorId FROM feed_items")
+    public suspend fun subscriptionsWithFeed(): List<FeedSubscription>
+
+    // why: an undated item pruned and fetched again counts as discovered again, which the Recent window bounds
     @Query("DELETE FROM feed_items WHERE fetchedAtMillis < :before")
     public suspend fun deleteFetchedBefore(before: Long)
 
     @Query("SELECT * FROM feed_items WHERE source = :source AND itemId = :itemId")
     public suspend fun get(source: String, itemId: String): FeedItem?
 
-    @Query("SELECT * FROM feed_items WHERE source = :source AND itemId IN (:ids)")
-    public suspend fun existingIn(source: String, ids: List<String>): List<FeedItem>
+    @Query("SELECT source, itemId, firstSeenAtMillis FROM feed_items WHERE source = :source AND itemId IN (:ids)")
+    public suspend fun firstSeenIn(source: String, ids: List<String>): List<FeedFirstSeen>
 
     @Query("SELECT itemId FROM feed_items WHERE source = :source AND itemId IN (:ids)")
     public suspend fun known(source: String, ids: List<String>): List<String>

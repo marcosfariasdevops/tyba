@@ -51,7 +51,7 @@ internal class FeedWrites(
         val seen = HashMap<Pair<String, String>, Long>()
         for ((source, rows) in items.groupBy { it.source }) {
             for (ids in rows.map { it.itemId }.distinct().chunked(KNOWN_CHUNK)) {
-                for (row in db.feed().existingIn(source, ids)) seen[row.source to row.itemId] = row.firstSeenAtMillis
+                for (row in db.feed().firstSeenIn(source, ids)) seen[row.source to row.itemId] = row.firstSeenAtMillis
             }
         }
         val now = clock()

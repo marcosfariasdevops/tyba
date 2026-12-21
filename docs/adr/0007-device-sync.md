@@ -9,7 +9,7 @@ The product has no server and no accounts. Users run tyba on several devices in 
 - Every device is a full replica. Devices of one sync group exchange what changed directly; there is no relay server, cloud or VPN-specific code.
 - Trust is per device: a self-signed key identifies it, pairing needs both users to confirm the same code, and every later connection is mutual TLS that accepts only listed devices.
 - Android and desktop use JSSE behind a common transport interface for mutual TLS 1.3. Common code checks the peer identity after the handshake.
-- Sync is row by row with last writer wins, driven by a change log that the database triggers write. Deletes are tombstones.
+- Sync is row by row with last writer wins, driven by a change log that the database triggers write. Deletes are tombstones. Last writer wins has one exception, `follow_states`: higher generation wins, then a completed baseline, then the later baseline time.
 - Extensions follow the group without the restore dialog, but each one still passes the signature and install rules.
 - Sync is selective per device, and the switches never travel.
 - A paired device may carry one source's traffic when that source blocks the requesting device. The route is per source and fails closed.

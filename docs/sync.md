@@ -36,9 +36,10 @@ A removed device stays out: its `sync_removed` row is synced, so every member dr
 
 ## Rows and conflicts
 - SQLite triggers write each changed row's key to `sync_log` with a hybrid timestamp and the writing device. Deletes are tombstones, dropped after 90 days. A peer's row wins on a greater (timestamp, device). Peers pull by a per-device `seq` cursor.
-- `follow_states` does not use that timestamp rule: higher `generation` wins; at the same generation a completed baseline beats a pending one; when both are complete the later `baselineAtMillis` wins. Its rows seed at `COALESCE(baselineAtMillis, 0)`. `inbox_events` seeds at `COALESCE(ackAtMillis, firstSeenAtMillis)` and then follows the normal row rule.
+- Last writer wins has one exception, `follow_states`: with a trusted local log entry, higher `generation` wins; at the same generation a completed baseline beats a pending one; when both are complete the later `baselineAtMillis` wins. A distrusted local entry (timestamp 0) loses to the peer as for other tables. `follow_states` rows seed at `COALESCE(baselineAtMillis, 0)`; `inbox_events` rows seed at `COALESCE(ackAtMillis, firstSeenAtMillis)` and then follow the normal row rule.
 - Rows with numeric ids use random 63-bit ids. Devices sync only when their database versions match; protocol 4 is current.
 - Triggers are installed when the database opens and reconciled with the rows when stale. A tombstone is logged before the row goes, and a winning parent re-logs its children. History-like tables seed at their own time. Retention deletes are local and leave no tombstone.
+- `feed_items.firstSeenAtMillis` is stable on one device across refreshes, and a peer's later feed row replaces it like any other column.
 - Rows that only the author rule cannot settle wait at timestamp -1, unsent, until reviewed (see [What each device syncs](#what-each-device-syncs)).
 - User groups, user playlists and playlist folders with the same trimmed, case-insensitive name merge into the row with the smaller id, with children moved and unioned. Bookmarks and media links are not merged by name. An edit racing a same-name merge goes the way of an edit racing a delete.
 - A switch off past the tombstone lifetime cannot trust the local copy, so the type is re-pulled in full.
@@ -55,7 +56,7 @@ flowchart TD
   P --> C["Message.Changes<br/>rows with seq above the cursor"]
   C --> O{"SyncType of the table on?"}
   O -- "no" --> X["Not applied"]
-  O -- "yes" --> R{"Greater (ts, device)<br/>than the local row?"}
+  O -- "yes" --> R{"Greater (ts, device)<br/>than the local row?<br/>follow_states: trusted local log,<br/>then generation, completed<br/>baseline, later baseline"}
   R -- "no" --> K["Local row kept"]
   R -- "yes" --> A["Apply: write the row, or a tombstone<br/>kept 90 days (TOMBSTONE_MAX_AGE_MILLIS)"]
   A --> N{"Last page of the pull?"}
