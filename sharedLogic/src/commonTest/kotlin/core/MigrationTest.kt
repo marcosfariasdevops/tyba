@@ -709,10 +709,11 @@ class MigrationTest {
             execSQL("INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis, readAtMillis) VALUES ('rss', 'u-unread', 'plain', 'Plain', 'PODCAST', 'Unread', 'http://u-unread', 33, NULL)")
         }
         val before = Clock.System.now().toEpochMilliseconds()
+        var after = before
         val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
-        val after = Clock.System.now().toEpochMilliseconds()
         try {
             val feed = db.feed().observe().first().associateBy { it.itemId }
+            after = Clock.System.now().toEpochMilliseconds()
             assertEquals(1234L, feed.getValue("older").firstSeenAtMillis)
             assertEquals(5678L, feed.getValue("newer").firstSeenAtMillis)
             assertEquals(0L, FeedItem("rss", "new", "plain", "Plain", ContentType.VIDEO, "New", "http://new").firstSeenAtMillis)
