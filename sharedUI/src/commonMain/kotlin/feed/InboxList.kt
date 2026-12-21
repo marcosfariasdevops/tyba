@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,11 +9,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -26,14 +29,18 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
@@ -51,13 +58,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dayLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_collapsed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_hide
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_show
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -124,12 +135,11 @@ internal fun InboxList(
             events
         }
     }
-    val gate = LocalContentGate.current
     val rows = buildList {
         groups.forEach { group ->
             val events = loaded[group.key.id]
             add(InboxRow.Head(group, events != null))
-            events?.filter { gate.visibility(it) != ContentVisibility.HIDE }?.forEach { add(InboxRow.Entry(group, it)) }
+            events?.forEach { add(InboxRow.Entry(group, it)) }
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -152,19 +162,29 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
         is InboxGroupKey.Series -> k.work.source to k.work.seriesId
     }
     val cover = if (group.key is InboxGroupKey.Series) art.poster(source, creatorId) else null
+    val blurred = group.visibility != ContentVisibility.SHOW
     val expansion = stringResource(if (row.open) Res.string.common_expanded else Res.string.common_collapsed)
     val action = stringResource(if (row.open) Res.string.feed_inbox_hide else Res.string.feed_inbox_show)
     ListItem(
-        headlineContent = { Text(group.title) },
+        headlineContent = { GatedTitle(group.title, blurred) },
         supportingContent = { Text(dateLabel(group.newestAtMillis, today, zone)) },
         leadingContent = {
-            if (cover != null) {
-                val type = subscriptions.firstOrNull { it.source == source && it.creatorId == creatorId }?.family
-                    ?.let { name -> ContentType.entries.firstOrNull { it.name == name } }
-                    ?: ContentType.COMIC
-                Thumbnail(listOf(cover), type, Modifier.width(Sizes.avatar), aspect = CardShape.PORTRAIT.aspect, shape = MaterialTheme.shapes.small, itemSource = source, decorative = true)
-            } else {
-                Avatar(group.title, subscriptions.firstOrNull { it.source == source && it.creatorId == creatorId }?.avatar, Sizes.avatar, source = source)
+            when {
+                cover != null -> Thumbnail(
+                    listOf(cover),
+                    group.contentTypes.firstOrNull() ?: ContentType.COMIC,
+                    Modifier.width(Sizes.avatar),
+                    aspect = CardShape.PORTRAIT.aspect,
+                    shape = MaterialTheme.shapes.small,
+                    itemSource = source,
+                    decorative = true,
+                    blurred = blurred,
+                )
+
+                // why: an avatar or its initial would name the channel the title masks
+                blurred -> Box(Modifier.size(Sizes.avatar).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+
+                else -> Avatar(group.title, subscriptions.firstOrNull { SubKey(it.source, it.creatorId) in group.follows }?.avatar, Sizes.avatar, source = source)
             }
         },
         trailingContent = {
@@ -181,10 +201,10 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
 
 @Composable
 private fun EntryRow(event: InboxEvent, today: LocalDate, zone: TimeZone, onPlay: (PlayItem) -> Unit) {
-    val visibility = LocalContentGate.current.visibility(event)
+    val blurred = LocalContentGate.current.visibility(event) != ContentVisibility.SHOW
     val shape = cardShape(event.type, event.itemKind)
     ListItem(
-        headlineContent = { Text(event.title) },
+        headlineContent = { GatedTitle(event.title, blurred) },
         supportingContent = { Text(dateLabel(event.publishedAtMillis ?: event.firstSeenAtMillis, today, zone)) },
         leadingContent = {
             Thumbnail(
@@ -195,11 +215,22 @@ private fun EntryRow(event: InboxEvent, today: LocalDate, zone: TimeZone, onPlay
                 aspect = shape.aspect,
                 itemSource = event.source,
                 decorative = true,
-                blurred = visibility == ContentVisibility.BLUR,
+                blurred = blurred,
             )
         },
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onPlay(event.toPlayItem()) }.padding(start = Spacing.xl),
     )
+}
+
+/** A row's title, masked and blurred like a media card's while the content gate blurs what it names. */
+@Composable
+private fun GatedTitle(title: String, blurred: Boolean) {
+    if (!blurred) {
+        Text(title)
+        return
+    }
+    val label = stringResource(CoreRes.string.sfw_blurred)
+    Text(title.masked(), Modifier.clearAndSetSemantics { contentDescription = label }.sfwBlur(true))
 }
 
 @Composable

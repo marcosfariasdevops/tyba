@@ -433,15 +433,10 @@ internal class FeedViewModel(
 
     private val hidden = prefs.prefState(HideWatchedPref)
 
-    /** The pending Inbox groups that pass the shared media/group/source scope, newest group first. */
-    val inboxGroups: Flow<List<InboxGroup>> = combine(
-        inbox.pendingGroups(),
-        selection,
-        groups.grouped(),
-        subscriptions.all(),
-        feed.subscriptionItemTypes(),
-    ) { pending, picked, grouped, subs, types ->
-        pending.filter { it.inScope(picked, grouped, subs, types) }
+    /** The pending Inbox groups that pass the media of the picked feed and the media, group and source picks, newest group first. */
+    val inboxGroups: Flow<List<InboxGroup>> = combine(inbox.pendingGroups(), selection, feedKinds, groups.grouped()) { pending, picked, kinds, grouped ->
+        val filter = narrowed(picked, kinds.kind, kinds.frequencies, kinds.offeredSources, emptySet(), currentRecent())
+        pending.filter { it.passes(filter, grouped) }
     }
 
     /** The pending events of one Inbox group, read while it is open. */
@@ -991,36 +986,15 @@ internal class FeedViewModel(
 
     private fun unescapeFacet(text: String): String = text.replace("%7C", "|").replace("%25", "%")
 
-    private fun InboxGroup.inScope(
-        selection: FeedFilter,
-        grouped: GroupedSubscriptions,
-        subscriptions: List<Subscription>,
-        types: Map<SubKey, Set<ContentType>>,
-    ): Boolean {
-        val source: String
-        val subKey: SubKey
-        when (val k = key) {
-            is InboxGroupKey.Publisher -> {
-                source = k.subSource
-                subKey = SubKey(k.subSource, k.subCreatorId)
-            }
-
-            is InboxGroupKey.Series -> {
-                source = k.work.source
-                subKey = SubKey(k.work.source, k.work.seriesId)
-            }
+    /** Whether one of the group's follows is in the picked sources and groups, and one of its types in the picked media. */
+    private fun InboxGroup.passes(filter: FeedFilter, grouped: GroupedSubscriptions): Boolean {
+        val media = contentTypes.any { (filter.types.isEmpty() || it in filter.types) && it !in filter.excludedTypes }
+        if (!media) return false
+        val included = filter.groupId?.let { id -> grouped.membersOf(id).mapTo(HashSet()) { it.key } }
+        val excluded = filter.excludedGroups.flatMapTo(HashSet()) { id -> grouped.membersOf(id).map { it.key } }
+        return follows.any { follow ->
+            (filter.sources.isEmpty() || follow.source in filter.sources) && (included == null || follow in included) && follow !in excluded
         }
-        if (selection.sources.isNotEmpty() && source !in selection.sources) return false
-        val groupId = selection.groupId
-        if (groupId != null && subKey !in grouped.membersOf(groupId).map { it.key }) return false
-        if (selection.excludedGroups.any { id -> subKey in grouped.membersOf(id).map { it.key } }) return false
-        val familyType = subscriptions.firstOrNull { it.key == subKey }?.family?.let { name -> ContentType.entries.firstOrNull { it.name == name } }
-        val media = types[subKey].orEmpty().ifEmpty { listOfNotNull(familyType) }
-        if (media.isNotEmpty()) {
-            if (selection.types.isNotEmpty() && media.none { it in selection.types }) return false
-            if (selection.excludedTypes.isNotEmpty() && media.all { it in selection.excludedTypes }) return false
-        }
-        return true
     }
 
     private fun startKind(stored: FeedKind, start: FeedStart, pick: FeedKind?): FeedKind = pick ?: start.kind ?: stored

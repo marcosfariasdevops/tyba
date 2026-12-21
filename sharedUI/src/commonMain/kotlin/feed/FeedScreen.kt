@@ -465,7 +465,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             pending > 0 ->
                                 EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = viewModel::clearFilters)
 
-                            else -> EmptyState(Icons.Default.DoneAll, stringResource(Res.string.feed_inbox_caught_up))
+                            else -> GateOrEmpty(rememberHiddenBy(StoredList.Inbox, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
+                                EmptyState(Icons.Default.DoneAll, stringResource(Res.string.feed_inbox_caught_up))
+                            }
                         }
                     }
                 }
