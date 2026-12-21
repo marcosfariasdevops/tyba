@@ -429,7 +429,7 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
             trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
         )
         if (newUploads) NotifyMenuItems(sub.notify, onNotify, dismiss)
-        // why: the Inbox does not depend on notifications (docs/library.md), so its switch shows while New uploads is off too
+        // why: the Inbox does not depend on notifications (docs/library.md), so its checkbox shows while New uploads is off too
         InboxMenuItem(sub.showInInbox, onShowInInbox)
         DropdownMenuItem(
             { Text(stringResource(CoreRes.string.subs_unsubscribe)) },

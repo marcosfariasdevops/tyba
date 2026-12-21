@@ -152,7 +152,7 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
     val family: String? = null,
     val description: String? = null,
     val tags: String? = null,
-    // why: a backup from before the switch counts as on, whatever this device has
+    // why: a backup from before the setting counts as on, whatever this device has
     val showInInbox: Boolean = true,
 )
 

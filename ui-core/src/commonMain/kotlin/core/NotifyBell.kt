@@ -7,11 +7,11 @@ import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,25 +67,25 @@ fun NotifyMenuItems(current: NotifyMode, onPick: (NotifyMode) -> Unit, dismiss: 
     }
 }
 
-/** Whether the Inbox shows a follow, [shown], as a switch row beside its bell's; it hands the new state to [onChange] and leaves the menu open, so the change is seen. */
+/** Whether the Inbox shows a follow, [shown], as a checkbox row beside its bell's; it hands the new state to [onChange] and leaves the menu open, so the change is seen. */
 @Composable
 fun InboxMenuItem(shown: Boolean, onChange: (Boolean) -> Unit) {
     DropdownMenuItem(
         { Text(stringResource(CoreRes.string.inbox_show)) },
         { onChange(!shown) },
         Modifier.semantics {
-            role = Role.Switch
+            role = Role.Checkbox
             toggleableState = ToggleableState(shown)
         },
         leadingIcon = { Icon(Icons.Default.Inbox, null) },
-        // why: the row is the one target (m3-compliance MENU-15), so the switch only draws the state
-        trailingIcon = { Switch(shown, null) },
+        // why: the row is the one target (m3-compliance MENU-15), so the checkbox only draws the state
+        trailingIcon = { Checkbox(shown, null) },
     )
 }
 
 /**
  * The page's bell of a followed channel or series: shows [current] and opens a menu with the picker, whose pick goes to [onPick], and the
- * "Show in Inbox" switch, [inInbox], whose change goes to [onInbox] (`SubscriptionRepository.setNotify` and `setShowInInbox` in the ViewModel).
+ * "Show in Inbox" checkbox, [inInbox], whose change goes to [onInbox] (`SubscriptionRepository.setNotify` and `setShowInInbox` in the ViewModel).
  */
 @Composable
 fun NotifyBellAction(current: NotifyMode, onPick: (NotifyMode) -> Unit, inInbox: Boolean, onInbox: (Boolean) -> Unit) {
