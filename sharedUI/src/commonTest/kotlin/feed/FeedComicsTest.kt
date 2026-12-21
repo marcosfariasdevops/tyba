@@ -90,6 +90,26 @@ class FeedComicsTest : UiTest() {
         onNodeWithTag("comic-work-rss/w1").assertExists()
     }
 
+    @Test fun automaticKeepsTheGridWhilePodcastsAreFollowedBesideTheComics() = runComposeUiTest(1300, 900) {
+        val lib = seeded(onlyComics = true)
+        val now = System.currentTimeMillis()
+        runBlocking {
+            // why: comics hold 80% of the subscriptions, so Automatic resolves to them, and the podcast has no media chip of its own
+            listOf("w3", "w4").forEach { w ->
+                lib.db.subscriptions().upsert(Subscription("rss", w, "Work $w", kind = SubscriptionKind.SERIES))
+                lib.db.feed().upsertAll(listOf(FeedItem("rss", "c$w", w, "Creator", ContentType.COMIC, "Chapter of $w", "c$w", publishedAtMillis = now, fetchedAtMillis = now)))
+            }
+            lib.db.subscriptions().upsert(Subscription("rss", "pod", "Pod"))
+            lib.db.feed().upsertAll(listOf(FeedItem("rss", "p1", "pod", "Pod", ContentType.PODCAST, "A podcast episode", "p1", publishedAtMillis = now, fetchedAtMillis = now)))
+        }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("A podcast episode", substring = true))
+        onNodeWithTag("comic-work-rss/w1").assertDoesNotExist()
+
+        onNodeWithTag("feed-media-COMICS").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("comic-work-rss/w1"))
+    }
+
     @Test fun theContinueButtonIsOneLineAndSpeaksTheVolume() = runComposeUiTest(411, 891) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }

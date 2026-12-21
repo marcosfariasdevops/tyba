@@ -25,10 +25,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideShortsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FEED_PAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedPager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RecentWindow
@@ -47,8 +49,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.TestCore
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -66,6 +70,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -81,7 +86,10 @@ class FeedShellTest : UiTest() {
 
     private val made = mutableListOf<FeedViewModel>()
 
+    private val threads = TestThreads()
+
     @AfterTest fun reset() {
+        threads.close()
         joinViewModels(made)
         Dispatchers.resetMain()
     }
@@ -225,6 +233,107 @@ class FeedShellTest : UiTest() {
         val state = vm.uiState.first { it.listFilter.recentSinceMillis == recentCutoff(now, RecentWindow.DAYS_14) }
         assertEquals(now, state.listFilter.recentNowMillis)
         assertEquals(recentCutoff(now, RecentWindow.DAYS_14), state.listFilter.recentSinceMillis)
+    }
+
+    private suspend fun FeedViewModel.loadSecondPage(size: Int) {
+        uiState.first { it.items?.size == FEED_PAGE && it.more }
+        list.loadMore()
+        uiState.first { it.items?.size == size }
+    }
+
+    @Test fun resumingOnTheSameDayKeepsTheLoadedPagesAndTheCutoff() = runTest {
+        val size = FEED_PAGE + 20
+        seedFeed(*Array(size) { item("i$it", "Video $it", it * 1_000L) })
+        val vm = viewModel()
+        vm.loadSecondPage(size)
+        val before = vm.uiState.value
+
+        now += 1_000
+        vm.onResume()
+        vm.pause()
+        vm.onResume()
+
+        assertEquals(2 * FEED_PAGE, (vm.list as FeedPager).limit)
+        db.feed().upsertAll(listOf(item("new", "New video", DAY - 1)))
+        val after = vm.uiState.first { state -> state.items.orEmpty().any { it.itemId == "new" } }
+        assertEquals(size + 1, after.items?.size)
+        assertEquals(before.listFilter, after.listFilter)
+    }
+
+    @Test fun recentKeepsItsPagesAndFilterAndRestsWhileTheInboxShows() = runTest {
+        val size = FEED_PAGE + 20
+        seedFeed(*Array(size) { item("i$it", "Video $it", it * 1_000L) })
+        val vm = viewModel()
+        vm.search("video")
+        vm.loadSecondPage(size)
+        val before = vm.uiState.value
+
+        vm.selectMode(FeedMode.INBOX)
+        vm.search("nothing like it")
+        // why: the day changing calls onResume while the Inbox shows, which must not start Recent's query again
+        vm.onResume()
+        db.feed().upsertAll(listOf(item("new", "New video", DAY - 1)))
+        // why: a query that still ran would answer on the real clock, which virtual time skips
+        threads.run { delay(500) }
+
+        val inbox = vm.uiState.first { it.mode == FeedMode.INBOX }
+        assertEquals(before.items, inbox.items)
+        assertEquals(before.listFilter, inbox.listFilter)
+
+        vm.selectMode(FeedMode.RECENT)
+
+        val back = vm.uiState.first { state -> state.items.orEmpty().any { it.itemId == "new" } }
+        assertEquals(size + 1, back.items?.size)
+        assertEquals("video", vm.query)
+    }
+
+    @Test fun pickingAMediaChipOnASavedTypeFeedRefiltersTheList() = runTest {
+        repeat(4) { n -> follow("rss", "v$n", "Video $n", family = "VIDEO") }
+        follow("rss", "c", "Comic", family = "COMIC")
+        db.feed().upsertAll(List(4) { n -> item("v$n", "Video $n", 10L + n, ContentType.VIDEO, "v$n") } + item("c", "A comic", 1, ContentType.COMIC, "c"))
+        graph.prefs.set(FeedKindPref, FeedKind.VIDEOS)
+        val vm = viewModel()
+        // why: the videos lead here, so Automatic resolves to the same kind the saved type feed shows
+        vm.uiState.first { it.items?.size == 4 && it.resolved == FeedKind.VIDEOS }
+
+        vm.setKind(FeedKind.AUTOMATIC)
+        vm.pickMedia(null)
+
+        assertEquals(5, vm.uiState.first { it.items?.size == 5 }.items?.size)
+
+        vm.pickMedia(Family.COMICS)
+
+        assertEquals(listOf("c"), vm.uiState.first { it.items?.size == 1 }.items?.map { it.itemId })
+    }
+
+    @Test fun applyingADraftDropsAGroupDeletedWhileTheEditorWasOpen() = runTest {
+        seedFeed(item("a", "A video", 1))
+        val group = graph.groups.create("Soon gone", members = listOf(SubKey("rss", "c1")))
+        val vm = viewModel()
+        vm.uiState.first { state -> state.choices?.groups?.any { it.id == group } == true }
+        vm.openEditor()
+        vm.editDraft { it.include(FacetValue(FacetKind.GROUP, group.toString()), mediaCaps) }
+
+        graph.groups.delete(group)
+        vm.uiState.first { state -> state.choices?.groups?.none { it.id == group } == true }
+        vm.applyDraft()
+
+        val applied = vm.uiState.first { it.draft == null }
+        assertNull(applied.selection.groupId)
+        assertNull(applied.listFilter.groupId)
+    }
+
+    @Test fun anEditSavesANewDraftAndLeavesTheOneSavedBefore() = runTest {
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.openEditor()
+        val saved = assertNotNull(handle.get<List<String>>("draft"))
+        val copy = saved.toList()
+
+        vm.editDraft { it.include(FacetValue(FacetKind.SOURCE, "rss"), mediaCaps) }
+
+        assertEquals(copy, saved)
+        assertNotEquals(copy, handle.get<List<String>>("draft"))
     }
 
     @Test fun selectModeKeepsTheSharedFacetsAndSeparateQueries() = runTest {
@@ -510,6 +619,62 @@ class FeedShellTest : UiTest() {
         assertFalse(graph.prefs.pref(HideWatchedPref).first())
     }
 
+    @Test fun theInboxAppliesAndClearsOnlyTheFacetsItReads() = runTest {
+        val (includedGroup, excludedGroup) = seedAllFacets()
+        val vm = viewModel()
+        vm.uiState.first {
+            it.choices?.groups?.map { g -> g.id }?.containsAll(listOf(includedGroup, excludedGroup)) == true &&
+                it.choices.categories == listOf("Story") &&
+                it.frequencies.contains(UploadFrequency.DAILY) &&
+                it.offeredSources.toSet() == setOf("src1", "src2")
+        }
+        val picked = FeedFilter(
+            groupId = includedGroup,
+            excludedGroups = setOf(excludedGroup),
+            types = setOf(ContentType.VIDEO, ContentType.COMIC),
+            sources = setOf("src1"),
+            categories = setOf("Story"),
+            frequencies = setOf(UploadFrequency.DAILY),
+        )
+        vm.select(picked)
+        vm.pick("src1/hourly")
+        vm.uiState.first { it.selection == picked && it.channel == "src1/hourly" && it.hideWatched }
+
+        vm.selectMode(FeedMode.INBOX)
+
+        assertEquals(
+            setOf(
+                AppliedChoice.Group(includedGroup, excluded = false),
+                AppliedChoice.Group(excludedGroup, excluded = true),
+                AppliedChoice.Source("src1"),
+                AppliedChoice.Type(ContentType.VIDEO, excluded = false),
+                AppliedChoice.Type(ContentType.COMIC, excluded = false),
+            ),
+            vm.uiState.first { it.mode == FeedMode.INBOX }.applied.toSet(),
+        )
+
+        vm.openEditor()
+        vm.resetDraft()
+        val draft = assertNotNull(vm.uiState.first { it.draft != null && FacetKind.GROUP !in it.draft.included }.draft)
+        assertEquals(setOf(FacetKind.SOURCE_CATEGORY, FacetKind.FREQUENCY), draft.included.keys)
+        assertEquals(setOf(FacetKind.STATUS), draft.excluded.keys)
+        vm.cancelDraft()
+        vm.clearFilters()
+
+        val cleared = vm.uiState.first { it.draft == null && it.applied.isEmpty() }
+        val kept = FeedFilter(categories = setOf("Story"), frequencies = setOf(UploadFrequency.DAILY))
+        assertEquals(kept, cleared.selection)
+        assertEquals("src1/hourly", cleared.channel)
+        assertTrue(cleared.hideWatched)
+
+        vm.selectMode(FeedMode.RECENT)
+
+        assertEquals(
+            setOf(AppliedChoice.Category("Story", excluded = false), AppliedChoice.Frequency(UploadFrequency.DAILY, excluded = false), AppliedChoice.Channel("src1/hourly"), AppliedChoice.HideWatched),
+            vm.uiState.first { it.mode == FeedMode.RECENT }.applied.toSet(),
+        )
+    }
+
     @Test fun clearFiltersClearsLocalFacetsAndKeepsGlobalPolicyQueryModeAndLayout() = runTest {
         seedFeed(item("a", "Alpha video", 1))
         val words = listOf(HiddenWord("spoiler"))
@@ -527,8 +692,6 @@ class FeedShellTest : UiTest() {
         vm.uiState.first { it.items != null }
         vm.setDensity(FeedDensity.LIST)
         vm.uiState.first { it.density.list }
-        vm.selectMode(FeedMode.INBOX)
-        vm.uiState.first { it.mode == FeedMode.INBOX }
         vm.search("alpha")
         val picked = FeedFilter(
             types = setOf(ContentType.VIDEO),
@@ -538,12 +701,12 @@ class FeedShellTest : UiTest() {
         )
         vm.select(picked)
         vm.pick("rss/c1")
-        vm.uiState.first { it.selection == picked && it.mode == FeedMode.INBOX && it.channel == "rss/c1" }
+        vm.uiState.first { it.selection == picked && it.channel == "rss/c1" }
 
         vm.clearFilters()
 
-        val cleared = vm.uiState.first { it.selection == FeedFilter() && it.mode == FeedMode.INBOX }
-        assertEquals(FeedMode.INBOX, cleared.mode)
+        val cleared = vm.uiState.first { it.selection == FeedFilter() && it.channel == null }
+        assertEquals(FeedMode.RECENT, cleared.mode)
         assertNull(cleared.channel)
         assertEquals("alpha", vm.query)
         assertTrue(cleared.density.list)

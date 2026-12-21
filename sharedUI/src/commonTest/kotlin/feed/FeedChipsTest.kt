@@ -22,6 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -94,6 +96,20 @@ class FeedChipsTest : UiTest() {
         waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
         waitUntil { runBlocking { lib.prefs.prefValue(HideWatchedPref) } }
         assertTrue(runBlocking { lib.prefs.prefValue(HideWatchedPref) })
+    }
+
+    @Test fun aTypeFeedsEditorHidesTheTypeRowsAndOffersOnlyItsOwnSources() = runComposeUiTest(1300, 900) {
+        val lib = seeded(extraVideoSource = true)
+        runBlocking { lib.prefs.set(FeedKindPref, FeedKind.VIDEOS) }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        waitUntilAtLeastOneExists(hasContentDescription("Vid upload", substring = true))
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-other"))
+        onNodeWithTag("feed-filter-source-other2").assertExists()
+        onNodeWithTag("feed-filter-source-rss").assertDoesNotExist()
+        ContentType.entries.forEach { onNodeWithTag("feed-filter-type-${it.name}").assertDoesNotExist() }
+        onNodeWithTag("feed-filter-hide-watched").assertExists()
     }
 
     @Test fun theKindSwitcherIsGoneAndTheQuickMediaRowTakesItsPlace() = runComposeUiTest(1300, 900) {

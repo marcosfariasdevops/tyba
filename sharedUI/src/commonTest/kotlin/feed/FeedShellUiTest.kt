@@ -1,13 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -27,6 +31,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -46,13 +52,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_collapsed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private const val HOUR = 3_600_000L
@@ -398,6 +409,70 @@ class FeedShellUiTest : UiTest() {
         onNodeWithText("Title ev1").performClick()
         waitForIdle()
         assertEquals(listOf("ev1"), played.map { it.itemId })
+    }
+
+    @Test fun anInboxGroupSaysWhetherItIsExpanded() = runComposeUiTest {
+        val lib = seeded()
+        seedInboxGroup(lib, "rss", "c1", "Video Channel", ContentType.VIDEO, listOf("ev1"))
+        val collapsed = runBlocking { getString(Res.string.common_collapsed) }
+        val expanded = runBlocking { getString(Res.string.common_expanded) }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
+        onNodeWithTag("feed-mode-inbox").performClick()
+        val group = "feed-inbox-group-publisher/rss/c1"
+        waitUntilAtLeastOneExists(hasTestTag(group))
+        onNodeWithTag(group).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, collapsed))
+        onNodeWithTag(group).assert(openLabel("Show new items"))
+
+        onNodeWithTag(group).performClick()
+        waitUntilAtLeastOneExists(hasText("Title ev1"))
+        onNodeWithTag(group).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expanded))
+        onNodeWithTag(group).assert(openLabel("Hide new items"))
+    }
+
+    private fun openLabel(label: String) = SemanticsMatcher("click label is $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
+
+    @Test fun theInboxEditorHoldsOnlyWhatTheInboxReads() = runComposeUiTest {
+        val (lib, groupId) = seededWithGroups()
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-category-Gaming"))
+        onNodeWithTag("feed-filter-hide-watched").assertExists()
+        onNodeWithTag("feed-filter-cancel").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() && onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
+
+        onNodeWithTag("feed-mode-inbox").performClick()
+        waitUntilAtLeastOneExists(hasText("All caught up"))
+        openEditor()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$groupId"))
+        onNodeWithTag("feed-filter-type-VIDEO").assertExists()
+        onNodeWithTag("feed-filter-hide-watched").assertDoesNotExist()
+        onNodeWithTag("feed-filter-frequency-DAILY").assertDoesNotExist()
+        onNodeWithTag("feed-filter-category-Gaming").assertDoesNotExist()
+    }
+
+    // why: a label a row leaves too little width for is cut or breaks inside a word, and both show in its text layout
+    private fun ComposeUiTest.assertWhole(text: String, within: String) {
+        val results = mutableListOf<TextLayoutResult>()
+        val node = onNode(hasText(text) and hasAnyAncestor(hasTestTag(within)), useUnmergedTree = true).fetchSemanticsNode()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val layout = results.single()
+        assertEquals(1, layout.lineCount, "$text in $within takes one line")
+        assertFalse(layout.hasVisualOverflow, "$text in $within is not cut")
+    }
+
+    @Test fun theEditorKeepsItsLabelsWholeOnAPhoneAtTheLargestFont() = runComposeUiTest(360, 800) {
+        val lib = seeded(item("v1", "Video upload"))
+        setContent { TestHost(lib) { CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) { FeedScreen({}, onOpenSubscriptions = {}) } } }
+        openEditor()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-AUDIOBOOK"))
+        assertWhole("Cancel", "feed-filter-cancel")
+        assertWhole("Reset", "feed-filter-reset")
+        assertWhole("Apply", "feed-filter-apply")
+        onNodeWithTag("feed-filter-type-AUDIOBOOK").performScrollTo()
+        assertWhole("Audiobook", "feed-filter-type-AUDIOBOOK")
+        assertWhole("Include", "feed-filter-type-AUDIOBOOK")
+        assertWhole("Exclude", "feed-filter-type-AUDIOBOOK")
     }
 
     @Test fun inboxShowsAllCaughtUpWhenEmpty() = runComposeUiTest {

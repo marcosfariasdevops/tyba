@@ -1,15 +1,23 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -26,7 +34,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
 /** #736 and #1463: the filter editor excludes types, frequencies, categories and groups through explicit Include/Exclude choices. */
@@ -130,6 +141,52 @@ class FeedExclusionChipsTest : UiTest() {
 
         onNodeWithTag("feed-active-group-$favorites").performClick()
         waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun ComposeUiTest.waitForChecked(tag: String) = waitUntil {
+        onAllNodesWithTag(tag).fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On }
+    }
+
+    @Test fun excludingFromALongPressedTypeRowsDialogEditsTheDraftAndNotTheList() = runComposeUiTest(1600, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST"))
+        onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performTouchInput { longClick() }
+        waitUntilAtLeastOneExists(hasTestTag("chip-channels-dialog"))
+        onNodeWithTag("chip-tag-action").performClick()
+
+        waitForChecked("feed-filter-type-PODCAST-exclude")
+        onNodeWithTag("chip-channels-dialog").assertDoesNotExist()
+        onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
+        onNodeWithTag("feed-active-type-PODCAST").assertDoesNotExist()
+
+        applyEditor()
+        waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
+    }
+
+    @Test fun rightClickingAFrequencyRowOpensTheChannelsDialog() = runComposeUiTest(1600, 900) {
+        val lib = seeded()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-frequency-DAILY"))
+        onNodeWithTag("feed-filter-frequency-DAILY").performScrollTo().performMouseInput { rightClick() }
+        waitUntilAtLeastOneExists(hasTestTag("chip-channels-dialog"))
+        onNodeWithTag("chip-tag-action").assertExists()
+    }
+
+    @Test fun theInspectCustomActionOpensAGroupRowsChannelsDialog() = runComposeUiTest(1600, 900) {
+        val lib = seeded()
+        val favorites = runBlocking { lib.db.groups().list() }.first { it.name == "Favorites" }.id
+        val inspect = runBlocking { getString(CoreRes.string.groups_channels) }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$favorites"))
+        onNodeWithTag("feed-filter-group-$favorites").performCustomAccessibilityActionWithLabel(inspect)
+        waitUntilAtLeastOneExists(hasTestTag("chip-channels-dialog"))
+        onNodeWithTag("chip-tag-action").performClick()
+        waitForChecked("feed-filter-group-$favorites-exclude")
     }
 
     @Test fun onlyOneGroupCanBeIncludedAtATime() = runComposeUiTest(1600, 900) {

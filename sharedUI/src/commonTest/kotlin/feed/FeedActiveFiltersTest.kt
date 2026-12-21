@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -8,6 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -50,6 +52,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_excluded
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -169,6 +173,12 @@ class FeedActiveFiltersTest : UiTest() {
         onNodeWithTag("feed-active-frequency-DAILY").assertExists()
         onNodeWithTag("feed-active-hide-watched").assertExists()
         onNode(hasText("Exclude: Podcast") and hasAnyAncestor(hasTestTag("feed-active-type-PODCAST")), useUnmergedTree = true).assertExists()
+        val excluded = runBlocking { getString(CoreRes.string.common_excluded) }
+        val excludedChip = onNodeWithTag("feed-active-type-PODCAST")
+        excludedChip.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, excluded))
+        excludedChip.assertContentDescriptionEquals("Remove exclusion: Podcast")
+        onNode(hasTestTag("feed-active-excluded") and hasAnyAncestor(hasTestTag("feed-active-type-PODCAST")), useUnmergedTree = true).assertExists()
+        onNode(hasTestTag("feed-active-excluded") and hasAnyAncestor(hasTestTag("feed-active-type-VIDEO")), useUnmergedTree = true).assertDoesNotExist()
         val videoChip = onNodeWithTag("feed-active-type-VIDEO")
         videoChip.assertContentDescriptionEquals("Remove filter: Video")
         videoChip.assertHeightIsEqualTo(32.dp)
@@ -274,6 +284,25 @@ class FeedActiveFiltersTest : UiTest() {
         action.assert(hasText("Filters"))
         action.assert(hasContentDescription("Filters, 3 applied"))
         onNode(hasText("3") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
+    }
+
+    @Composable
+    private fun QuickRow(applied: Int) = FeedQuickRow(listOf(MediaChoice(null)), MediaChipState.All, {}, applied, filtersOpen = false, onToggleFilters = {})
+
+    @Test fun atNinetyNineTheCompactFilterBadgeShowsTheExactCount() = runComposeUiTest(411, 891) {
+        setContent { TestHost(testGraph()) { QuickRow(99) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").assert(hasContentDescription("Filters, 99 applied"))
+        onNode(hasText("99") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
+        onNode(hasText("99+") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun aboveNinetyNineTheLabelledFilterBadgeShows99Plus() = runComposeUiTest(700, 900) {
+        setContent { TestHost(testGraph(), shell = mediumShell()) { QuickRow(100) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").assert(hasContentDescription("Filters, 100 applied"))
+        onNode(hasText("99+") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
+        onNode(hasText("100") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun withNoSubscriptionsSavedHideFinishedShowsNoChipOrFilterAction() = runComposeUiTest(1440, 900) {
