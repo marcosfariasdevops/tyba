@@ -1,6 +1,7 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
 import com.android.build.api.variant.SigningConfigInfo
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
 import java.io.File
 import java.security.KeyStore
@@ -50,19 +51,22 @@ val fetchWireproxy = wireproxyAbis.map { (abi, release) ->
 // why: CI signs with the release key from its secrets (TYBA_APK_KS, TYBA_APK_PASS, TYBA_APK_ALIAS); a local release build
 // falls back to the debug key, so it installs for a test but never passes for a published APK
 // why: a provider keeps the signing secrets and host home unread until a release build needs them
-val signStoreDir = layout.projectDirectory.asFile
-val signStoreType = KeyStore.getDefaultType()
-val releaseSigning = providers.environmentVariable("TYBA_APK_KS")
-    .orElse(providers.systemProperty("user.home").map { File(it, ".android/debug.keystore").absolutePath })
-    .map { path -> File(path).let { if (it.isAbsolute) it else File(signStoreDir, path) } }
-    .zip(
-        providers.environmentVariable("TYBA_APK_PASS").orElse("android").zip(
-            providers.environmentVariable("TYBA_APK_ALIAS").orElse("androiddebugkey"),
-        ) { password, alias -> password to alias },
-    ) { storeFile, passwordAndAlias ->
-        val (password, alias) = passwordAndAlias
-        SigningConfigInfo(storeFile, password, alias, password, signStoreType)
-    }
+// why: the lambdas live in a function and capture only its locals, so the configuration cache never has to serialize the build script
+fun releaseSigningProvider(projectDir: File): Provider<SigningConfigInfo> {
+    val storeType = KeyStore.getDefaultType()
+    return providers.environmentVariable("TYBA_APK_KS")
+        .orElse(providers.systemProperty("user.home").map { File(it, ".android/debug.keystore").absolutePath })
+        .map { path -> File(path).let { if (it.isAbsolute) it else File(projectDir, path) } }
+        .zip(
+            providers.environmentVariable("TYBA_APK_PASS").orElse("android").zip(
+                providers.environmentVariable("TYBA_APK_ALIAS").orElse("androiddebugkey"),
+            ) { password, alias -> password to alias },
+        ) { storeFile, passwordAndAlias ->
+            val (password, alias) = passwordAndAlias
+            SigningConfigInfo(storeFile, password, alias, password, storeType)
+        }
+}
+val releaseSigning = releaseSigningProvider(layout.projectDirectory.asFile)
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
