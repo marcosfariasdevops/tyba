@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -36,7 +37,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** A channel tab loads in its declared shape and remembers an untyped tab's first page per source and tab (#1427). */
+/** A channel tab loads in the shape remembered from its first page, per source and tab, else in its declared type's shape (#1427, #1437). */
 @OptIn(ExperimentalTestApi::class)
 class ChannelShapeTest : UiTest() {
     @Composable
@@ -53,10 +54,9 @@ class ChannelShapeTest : UiTest() {
         }
     }
 
-    @Test fun aDeclaredTabLoadsWithItsDeclaredShape() = runComposeUiTest(420, 900) {
+    private fun ComposeUiTest.videosTabSkeletonAspect(stored: CardShape?): Float {
         val graph = testGraph()
-        val stored = lastCardShapePref("channel/t.ext/videos")
-        runBlocking { graph.prefs.set(stored, CardShape.PORTRAIT) }
+        if (stored != null) runBlocking { graph.prefs.set(lastCardShapePref("channel/t.ext/videos"), stored) }
         val gate = CompletableDeferred<TabPage>()
         val info = ChannelInfo("t.ext", "c", "Channel", hasUploads = true, tabs = listOf(CreatorTab.VIDEOS))
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -67,9 +67,17 @@ class ChannelShapeTest : UiTest() {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         waitForIdle()
         val b = onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true)[0].getBoundsInRoot()
-        assertEquals(CardShape.LANDSCAPE.aspect, (b.right - b.left).value / (b.bottom - b.top).value, 0.01f)
         gate.complete(TabPage())
         scope.cancel()
+        return (b.right - b.left).value / (b.bottom - b.top).value
+    }
+
+    @Test fun aDeclaredTabLoadsWithItsDeclaredShapeOnTheFirstVisit() = runComposeUiTest(420, 900) {
+        assertEquals(CardShape.LANDSCAPE.aspect, videosTabSkeletonAspect(stored = null), 0.01f)
+    }
+
+    @Test fun aRememberedShapeWinsOverTheDeclaredTabType() = runComposeUiTest(420, 900) {
+        assertEquals(CardShape.PORTRAIT.aspect, videosTabSkeletonAspect(stored = CardShape.PORTRAIT), 0.01f)
     }
 
     @Test fun anUntypedTabWritesItsFirstPageShapePerSourceAndTab() = runComposeUiTest(420, 900) {
