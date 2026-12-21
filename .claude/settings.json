@@ -1,6 +1,10 @@
 {
   "permissions": {
     "deny": [
+      "Edit(./.claude/agents/**)",
+      "Edit(./.claude/hooks/**)",
+      "Edit(./.claude/settings.json)",
+      "Edit(./.claude/settings.local.json)",
       "Read(./**/*.hprof)",
       "Read(./**/*.iml)",
       "Read(./**/*.jfr)",
@@ -46,6 +50,10 @@
           {
             "type": "command",
             "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/gradle-guard.sh\""
+          },
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/git-guard.sh\""
           }
         ]
       }

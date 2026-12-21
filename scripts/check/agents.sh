@@ -6,13 +6,13 @@
 # - every role in .agents/roles has its Claude Code agent in .claude/agents, generated from it, and nothing else is there; a role's
 #   variant: lines (the reviewer's tiers, #998) each add one more agent, the same prompt at another model and effort
 # - every hook an agent role in .claude/agents names exists
-# - permissions.deny in .claude/settings.json is exactly what .antigravityignore lists, as Read rules
+# - permissions.deny in .claude/settings.json is exactly what .antigravityignore lists, as Read rules, plus the fixed rules of extra_deny
 # - every role also has its Codex agent in .codex/agents/<name>.toml and its Antigravity subagent in .agents/agents/<name>.md,
 #   generated from it, and nothing else is there
 # - every nested AGENTS.md has an Antigravity glob rule in .agents/rules that includes it, generated, and nothing else is there
 # - CLAUDE.md starts by importing AGENTS.md, since Claude Code reads AGENTS.md on its own only when there is no CLAUDE.md
 # Usage: sh scripts/check/agents.sh [--write]
-# --write fixes what a script can: the skill symlinks, permissions.deny (rebuilt from .antigravityignore), .claude/agents,
+# --write fixes what a script can: the skill symlinks, permissions.deny (rebuilt from .antigravityignore and extra_deny), .claude/agents,
 # .codex/agents, .agents/agents and .agents/rules
 # (rebuilt from .agents/roles).
 set -eu
@@ -21,6 +21,7 @@ cd "$(git rev-parse --show-toplevel)"
 # why: Claude Code has no ignore file, only Read deny rules; deriving them keeps the two lists from drifting. Byte order (LC_ALL=C), so
 # a run under any locale writes the same file (#1047)
 expected_deny() {
+    {
     awk '
         /^[ \t]*(#|$)/ { next }
         {
@@ -28,7 +29,20 @@ expected_deny() {
             dir = (p ~ /\/$/); sub(/\/$/, "", p)
             prefix = (p ~ /\//) ? "./" : "./**/"
             print "Read(" prefix p (dir ? "/**" : "") ")"
-        }' .antigravityignore | LC_ALL=C sort -u
+        }' .antigravityignore
+    extra_deny
+    } | LC_ALL=C sort -u
+}
+
+# why: an edit to the hooks, the agents or the settings could switch the rules off, so it is denied (#1442). The git commands that
+# cannot be undone are .claude/hooks/git-guard.sh's: a deny rule matches the raw text, where * spans spaces and caught commit messages
+extra_deny() {
+    cat <<'EOF'
+Edit(./.claude/agents/**)
+Edit(./.claude/hooks/**)
+Edit(./.claude/settings.json)
+Edit(./.claude/settings.local.json)
+EOF
 }
 
 # agents: one line per agent the roles generate, "<role> <name> <model> <effort> <Codex effort> <Antigravity model>", "-" for none.
@@ -269,7 +283,7 @@ done
 expected_deny > "$want"
 jq -r '.permissions.deny[]' .claude/settings.json | LC_ALL=C sort -u > "$have"
 if ! cmp -s "$want" "$have"; then
-    miss ".claude/settings.json: permissions.deny is out of step with .antigravityignore (the lines below: '<' only in the ignore file, '>' only in the settings). Run: sh scripts/check/agents.sh --write"
+    miss ".claude/settings.json: permissions.deny is out of step with .antigravityignore and extra_deny (the lines below: '<' only in those, '>' only in the settings). Run: sh scripts/check/agents.sh --write"
     diff "$want" "$have" | sed -n 's/^\([<>]\)/    \1/p' >> "$misses" || true
 fi
 

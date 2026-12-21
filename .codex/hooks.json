@@ -8,6 +8,11 @@
             "type": "command",
             "command": "sh \"$(git rev-parse --show-toplevel)/.claude/hooks/gradle-guard.sh\"",
             "statusMessage": "Checking for a local Gradle gate run"
+          },
+          {
+            "type": "command",
+            "command": "sh \"$(git rev-parse --show-toplevel)/.claude/hooks/git-guard.sh\"",
+            "statusMessage": "Checking for a git command that cannot be undone"
           }
         ]
       }
