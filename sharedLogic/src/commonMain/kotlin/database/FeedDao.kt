@@ -5,11 +5,23 @@ import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FREQUENCY_OF_GAP
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FUTURE_TOLERANCE
 import kotlinx.coroutines.flow.Flow
 
 // why: source and id settle ties, so a bigger limit only appends and never reorders what is on screen. NULL sorts smallest, so in a DESC
 // order undated items already come last; an `IS NULL` term would only keep the feed index from serving the order
 internal const val NEWEST_FIRST = " ORDER BY f.publishedAtMillis DESC, f.fetchedAtMillis DESC, f.source, f.itemId LIMIT :limit"
+
+// why: a misdated publication after the tolerance is ordered and cut off by when it was first seen; undated rows always use that time
+internal const val RECENT_TIME = "CASE WHEN f.publishedAtMillis IS NOT NULL AND (:recentNowMillis IS NULL OR f.publishedAtMillis <= :recentNowMillis + $FUTURE_TOLERANCE) " +
+    "THEN f.publishedAtMillis ELSE f.firstSeenAtMillis END"
+
+internal const val RECENT_FIRST = " ORDER BY $RECENT_TIME DESC, f.source, f.itemId LIMIT :limit"
+
+// why: two index-friendly branches (publishedAtMillis and firstSeenAtMillis); an undated or future-dated row needs a discovery time after its follow's complete baseline
+internal const val RECENT_CLAUSE = " AND ((f.publishedAtMillis BETWEEN :recentSinceMillis AND :recentNowMillis + $FUTURE_TOLERANCE)" +
+    " OR (f.firstSeenAtMillis >= :recentSinceMillis AND (f.publishedAtMillis IS NULL OR f.publishedAtMillis > :recentNowMillis + $FUTURE_TOLERANCE)" +
+    " AND EXISTS (SELECT 1 FROM follow_states fs WHERE fs.source = f.source AND fs.creatorId = f.creatorId AND fs.baselineComplete = 1 AND f.firstSeenAtMillis > fs.baselineAtMillis)))"
 
 /** How [FeedDao] matches a subscription against the `members` keys of a group: source and creator id joined by char 31. */
 internal fun SubKey.feedKey(): String = "$source${Char(31)}$creatorId"
@@ -40,6 +52,12 @@ public data class SubscriptionNewestUpload(val source: String, val creatorId: St
 
 /** One known upload's publish time, for the upload cadence. */
 public data class PublishedAt(val source: String, val creatorId: String, val publishedAtMillis: Long)
+
+/** A follow (source and creator id) with at least one feed row on this device. */
+public data class FeedSubscription(val source: String, val creatorId: String)
+
+/** One stored feed row's discovery time, kept when an upsert rewrites the row. */
+public data class FeedFirstSeen(val source: String, val itemId: String, val firstSeenAtMillis: Long)
 
 /** How many feed items of [type] a subscription holds, and the time of its newest one, for the subscription's family and upload gap. */
 public data class TypeCount(val type: ContentType, val items: Int, val newestMillis: Long)
@@ -79,6 +97,46 @@ public interface FeedDao {
         excludedFrequencies: List<String>,
         anyText: Boolean,
         text: String,
+        limit: Int,
+    ): Flow<List<FeedItem>>
+
+    /**
+     * Like [observeFiltered] for the Recent view: [RECENT_CLAUSE] keeps rows published or first seen in the window, with
+     * discovery times only after their follow's complete baseline. Rows are ordered by recency time ([RECENT_TIME]), then source
+     * and id. [FeedItem] stays the table row and has no `discovered` flag, so a caller tells a discovery time from a publication
+     * time when `publishedAtMillis` is null or after `recentNowMillis` plus one day.
+     */
+    @Query(FEED_WHERE + RECENT_CLAUSE + RECENT_FIRST)
+    public fun observeFilteredRecent(
+        noGroup: Boolean,
+        allChannels: Boolean,
+        members: List<String>,
+        memberSources: List<String>,
+        memberCreators: List<String>,
+        anyGroupSource: Boolean,
+        groupSources: List<String>,
+        anyGroupType: Boolean,
+        groupTypes: List<String>,
+        anyExcludedGroup: Boolean,
+        excludedGroupMembers: List<String>,
+        anyType: Boolean,
+        types: List<String>,
+        anyExcludedType: Boolean,
+        excludedTypes: List<String>,
+        anySource: Boolean,
+        sources: List<String>,
+        showShorts: Boolean,
+        showLives: Boolean,
+        showMembersOnly: Boolean,
+        showWatched: Boolean,
+        anyFrequency: Boolean,
+        frequencies: List<String>,
+        anyExcludedFrequency: Boolean,
+        excludedFrequencies: List<String>,
+        anyText: Boolean,
+        text: String,
+        recentSinceMillis: Long?,
+        recentNowMillis: Long?,
         limit: Int,
     ): Flow<List<FeedItem>>
 
@@ -122,6 +180,48 @@ public interface FeedDao {
         limit: Int,
     ): Flow<List<FeedItem>>
 
+    /** Like [observeFilteredRecent], keeping items whose subscription's category is one of [categories] and dropping ones in [excludedCategories]. */
+    @Query(
+        FEED_WHERE + " AND (:anyCategory OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:categories)))" +
+            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:excludedCategories)))" + RECENT_CLAUSE + RECENT_FIRST,
+    )
+    public fun observeFilteredByChannelCategoryRecent(
+        noGroup: Boolean,
+        allChannels: Boolean,
+        members: List<String>,
+        memberSources: List<String>,
+        memberCreators: List<String>,
+        anyGroupSource: Boolean,
+        groupSources: List<String>,
+        anyGroupType: Boolean,
+        groupTypes: List<String>,
+        anyExcludedGroup: Boolean,
+        excludedGroupMembers: List<String>,
+        anyType: Boolean,
+        types: List<String>,
+        anyExcludedType: Boolean,
+        excludedTypes: List<String>,
+        anySource: Boolean,
+        sources: List<String>,
+        showShorts: Boolean,
+        showLives: Boolean,
+        showMembersOnly: Boolean,
+        showWatched: Boolean,
+        anyFrequency: Boolean,
+        frequencies: List<String>,
+        anyExcludedFrequency: Boolean,
+        excludedFrequencies: List<String>,
+        anyText: Boolean,
+        text: String,
+        anyCategory: Boolean,
+        categories: List<String>,
+        anyExcludedCategory: Boolean,
+        excludedCategories: List<String>,
+        recentSinceMillis: Long?,
+        recentNowMillis: Long?,
+        limit: Int,
+    ): Flow<List<FeedItem>>
+
     /** Like [observeFiltered], keeping items whose own category is one of [categories] and dropping ones in [excludedCategories]. */
     @Query(
         FEED_WHERE + " AND (:anyCategory OR EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:categories)))" +
@@ -159,6 +259,48 @@ public interface FeedDao {
         categories: List<String>,
         anyExcludedCategory: Boolean,
         excludedCategories: List<String>,
+        limit: Int,
+    ): Flow<List<FeedItem>>
+
+    /** Like [observeFilteredRecent], keeping items whose own category is one of [categories] and dropping ones in [excludedCategories]. */
+    @Query(
+        FEED_WHERE + " AND (:anyCategory OR EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:categories)))" +
+            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:excludedCategories)))" + RECENT_CLAUSE + RECENT_FIRST,
+    )
+    public fun observeFilteredByItemCategoryRecent(
+        noGroup: Boolean,
+        allChannels: Boolean,
+        members: List<String>,
+        memberSources: List<String>,
+        memberCreators: List<String>,
+        anyGroupSource: Boolean,
+        groupSources: List<String>,
+        anyGroupType: Boolean,
+        groupTypes: List<String>,
+        anyExcludedGroup: Boolean,
+        excludedGroupMembers: List<String>,
+        anyType: Boolean,
+        types: List<String>,
+        anyExcludedType: Boolean,
+        excludedTypes: List<String>,
+        anySource: Boolean,
+        sources: List<String>,
+        showShorts: Boolean,
+        showLives: Boolean,
+        showMembersOnly: Boolean,
+        showWatched: Boolean,
+        anyFrequency: Boolean,
+        frequencies: List<String>,
+        anyExcludedFrequency: Boolean,
+        excludedFrequencies: List<String>,
+        anyText: Boolean,
+        text: String,
+        anyCategory: Boolean,
+        categories: List<String>,
+        anyExcludedCategory: Boolean,
+        excludedCategories: List<String>,
+        recentSinceMillis: Long?,
+        recentNowMillis: Long?,
         limit: Int,
     ): Flow<List<FeedItem>>
 
@@ -202,11 +344,19 @@ public interface FeedDao {
     )
     public suspend fun typeCounts(): List<SubscriptionTypeCount>
 
+    /** The distinct follows that have at least one feed row on this device. */
+    @Query("SELECT DISTINCT source, creatorId FROM feed_items")
+    public suspend fun subscriptionsWithFeed(): List<FeedSubscription>
+
+    // why: an undated item pruned and fetched again counts as discovered again, which the Recent window bounds
     @Query("DELETE FROM feed_items WHERE fetchedAtMillis < :before")
     public suspend fun deleteFetchedBefore(before: Long)
 
     @Query("SELECT * FROM feed_items WHERE source = :source AND itemId = :itemId")
     public suspend fun get(source: String, itemId: String): FeedItem?
+
+    @Query("SELECT source, itemId, firstSeenAtMillis FROM feed_items WHERE source = :source AND itemId IN (:ids)")
+    public suspend fun firstSeenIn(source: String, ids: List<String>): List<FeedFirstSeen>
 
     @Query("SELECT itemId FROM feed_items WHERE source = :source AND itemId IN (:ids)")
     public suspend fun known(source: String, ids: List<String>): List<String>

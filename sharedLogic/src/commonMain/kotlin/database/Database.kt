@@ -15,9 +15,10 @@ import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOpenCallback
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlin.time.Clock
 
 /** Peers sync only at the same version (ADR 0007). */
-public const val DB_VERSION: Int = 55
+public const val DB_VERSION: Int = 56
 
 @Database(
     entities = [
@@ -28,9 +29,10 @@ public const val DB_VERSION: Int = 55
         PlaylistFolder::class, PlaylistFolderMember::class, SmartExclusion::class, WatchSession::class, Bookmark::class, BookHighlight::class,
         MediaLink::class, MediaLinkMember::class, GroupMediaLink::class, ExternalId::class, UpdateEntry::class, FeedMatch::class, TrackedWork::class, CustomCover::class, PinnedThumbnail::class, StoredThumbnail::class, CustomVolume::class, SeriesGrouping::class, PendingProgress::class, TrackerRecord::class,
         SyncLogEntry::class, SyncState::class, SyncDevice::class, SyncPeer::class, SyncRemoval::class,
+        FollowState::class, InboxEvent::class,
     ],
     version = DB_VERSION,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19), AutoMigration(from = 19, to = 20, spec = RenumberForSync::class), AutoMigration(from = 20, to = 21), AutoMigration(from = 21, to = 22, spec = GroupRulesMigration::class), AutoMigration(from = 22, to = 23), AutoMigration(from = 23, to = 24), AutoMigration(from = 24, to = 25), AutoMigration(from = 25, to = 26), AutoMigration(from = 26, to = 27), AutoMigration(from = 27, to = 28, spec = EpisodeColumnsMigration::class), AutoMigration(from = 28, to = 29), AutoMigration(from = 30, to = 31), AutoMigration(from = 31, to = 32), AutoMigration(from = 32, to = 33), AutoMigration(from = 33, to = 34), AutoMigration(from = 34, to = 35), AutoMigration(from = 35, to = 36), AutoMigration(from = 36, to = 37), AutoMigration(from = 37, to = 38), AutoMigration(from = 38, to = 39), AutoMigration(from = 39, to = 40), AutoMigration(from = 40, to = 41), AutoMigration(from = 41, to = 42), AutoMigration(from = 42, to = 43), AutoMigration(from = 43, to = 44), AutoMigration(from = 44, to = 45), AutoMigration(from = 45, to = 46), AutoMigration(from = 46, to = 47), AutoMigration(from = 47, to = 48), AutoMigration(from = 48, to = 49), AutoMigration(from = 49, to = 50), AutoMigration(from = 50, to = 51), AutoMigration(from = 51, to = 52), AutoMigration(from = 52, to = 53), AutoMigration(from = 53, to = 54), AutoMigration(from = 54, to = 55)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19), AutoMigration(from = 19, to = 20, spec = RenumberForSync::class), AutoMigration(from = 20, to = 21), AutoMigration(from = 21, to = 22, spec = GroupRulesMigration::class), AutoMigration(from = 22, to = 23), AutoMigration(from = 23, to = 24), AutoMigration(from = 24, to = 25), AutoMigration(from = 25, to = 26), AutoMigration(from = 26, to = 27), AutoMigration(from = 27, to = 28, spec = EpisodeColumnsMigration::class), AutoMigration(from = 28, to = 29), AutoMigration(from = 30, to = 31), AutoMigration(from = 31, to = 32), AutoMigration(from = 32, to = 33), AutoMigration(from = 33, to = 34), AutoMigration(from = 34, to = 35), AutoMigration(from = 35, to = 36), AutoMigration(from = 36, to = 37), AutoMigration(from = 37, to = 38), AutoMigration(from = 38, to = 39), AutoMigration(from = 39, to = 40), AutoMigration(from = 40, to = 41), AutoMigration(from = 41, to = 42), AutoMigration(from = 42, to = 43), AutoMigration(from = 43, to = 44), AutoMigration(from = 44, to = 45), AutoMigration(from = 45, to = 46), AutoMigration(from = 46, to = 47), AutoMigration(from = 47, to = 48), AutoMigration(from = 48, to = 49), AutoMigration(from = 49, to = 50), AutoMigration(from = 50, to = 51), AutoMigration(from = 51, to = 52), AutoMigration(from = 52, to = 53), AutoMigration(from = 53, to = 54), AutoMigration(from = 54, to = 55), AutoMigration(from = 55, to = 56, spec = RecentInboxMigration::class)],
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(TybaDatabaseConstructor::class)
@@ -55,6 +57,8 @@ public abstract class TybaDatabase : RoomDatabase() {
     public abstract fun bookmarks(): BookmarkDao
     public abstract fun bookHighlights(): BookHighlightDao
     public abstract fun updates(): UpdatesDao
+    public abstract fun followStates(): FollowStateDao
+    public abstract fun inbox(): InboxDao
     public abstract fun matches(): MatchDao
     public abstract fun tracked(): TrackedDao
     public abstract fun customCovers(): CustomCoverDao
@@ -74,6 +78,27 @@ public abstract class TybaDatabase : RoomDatabase() {
 internal class GroupRulesMigration : AutoMigrationSpec {
     override fun onPostMigrate(connection: SQLiteConnection) {
         connection.execSQL("UPDATE user_groups SET ruleFields = 'NAME' WHERE ruleText != ''")
+    }
+}
+
+/** Database 56 (issue #1458, #1461): feed rows keep when they were first seen; follows get a baseline and legacy updates become inbox events. */
+internal class RecentInboxMigration : AutoMigrationSpec {
+    override fun onPostMigrate(connection: SQLiteConnection) {
+        val now = Clock.System.now().toEpochMilliseconds()
+        connection.execSQL("UPDATE feed_items SET firstSeenAtMillis = fetchedAtMillis")
+        connection.execSQL(
+            "INSERT INTO follow_states (source, creatorId, generation, baselineComplete, baselineAtMillis) " +
+                "SELECT source, creatorId, 0, 1, COALESCE(lastRefreshMillis, $now) FROM subscriptions",
+        )
+        connection.execSQL(
+            "INSERT INTO inbox_events (" +
+                "source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, " +
+                "episode, thumbnails, contentRating, kind, entryKey, subSource, subCreatorId, generation, firstSeenAtMillis, discovery, ackAtMillis, ackOrigin" +
+                ") SELECT " +
+                "source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, " +
+                "episode, thumbnails, contentRating, kind, source || ':' || itemId, source, creatorId, 0, roundAtMillis, 'LEGACY', readAtMillis, " +
+                "CASE WHEN readAtMillis IS NOT NULL THEN 'LEGACY' ELSE NULL END FROM updates",
+        )
     }
 }
 

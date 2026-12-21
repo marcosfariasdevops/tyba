@@ -6,6 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FEED_WHERE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NEWEST_FIRST
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RECENT_CLAUSE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RECENT_FIRST
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -20,6 +22,7 @@ class FeedQueryPlanTest {
     private val noFilter = mapOf(
         "noGroup" to "1", "allChannels" to "1", "anyGroupSource" to "1", "anyGroupType" to "1", "anyType" to "1", "anySource" to "1",
         "showShorts" to "1", "showLives" to "1", "showMembersOnly" to "1", "anyFrequency" to "1", "showWatched" to "1", "anyText" to "1",
+        "recentSinceMillis" to "NULL", "recentNowMillis" to "NULL",
     )
     private val members = noFilter + mapOf("noGroup" to "0", "allChannels" to "0")
 
@@ -65,6 +68,15 @@ class FeedQueryPlanTest {
         )
         assertTrue(plan.any { "USING COVERING INDEX index_feed_items_source_creatorId_type_publishedAtMillis_fetchedAtMillis" in it }, plan.toString())
         assertFalse(plan.any { "USE TEMP B-TREE" in it }, plan.toString())
+    }
+
+    @Test fun theRecentPageUsesThePublishedAndFirstSeenIndexes() = runTest {
+        val db = testGraph().db
+        val recent = noFilter + mapOf("recentSinceMillis" to "0", "recentNowMillis" to "1000000")
+        val plan = db.plan(bind(FEED_WHERE + RECENT_CLAUSE + RECENT_FIRST, recent))
+        assertTrue(plan.any { "USING" in it && "INDEX" in it }, plan.toString())
+        assertTrue(plan.any { "index_feed_items_firstSeenAtMillis" in it }, plan.toString())
+        assertTrue(plan.any { "index_feed_items_publishedAtMillis" in it }, plan.toString())
     }
 
     @Test fun theOrderIsTheOldOrderOnAMixOfNullsTiesAndSources() = runTest {

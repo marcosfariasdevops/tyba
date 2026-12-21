@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 
 public data class FeedFilter(
     val groupId: Long? = null,
@@ -29,7 +30,17 @@ public data class FeedFilter(
     val excludedCategories: Set<String> = emptySet(),
     /** Upload frequencies to leave out, by the channel's stored gap ([uploadFrequency]); an exclusion wins over an included frequency. */
     val excludedFrequencies: Set<UploadFrequency> = emptySet(),
-)
+    /** Start of the Recent window, in epoch millis; null keeps the ordinary feed filter and order. */
+    val recentSinceMillis: Long? = null,
+    /** The Recent view's clock, in epoch millis, used to tell a publication time from a discovery time; null keeps the ordinary feed order. */
+    val recentNowMillis: Long? = null,
+) {
+    init {
+        require((recentSinceMillis == null) == (recentNowMillis == null)) {
+            "FeedFilter.recentSinceMillis and recentNowMillis must both be null or both be set"
+        }
+    }
+}
 
 public fun Group.includes(source: String, member: Boolean): Boolean = (allChannels || member) && (sources.isEmpty() || source in sources)
 
@@ -38,6 +49,22 @@ public const val FEED_PAGE: Int = 200
 
 /** Feed › Hide finished: leaves out items whose history says finished. */
 public val HideWatchedPref: Pref<Boolean> = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
+
+/** The window of the Feed's Recent view: items whose recency time falls within this many days of now. */
+public enum class RecentWindow(public val days: Int) {
+    DAYS_7(7),
+    DAYS_14(14),
+    DAYS_30(30),
+}
+
+/** The window the Feed's Recent view reads; defaults to two weeks. */
+public val RecentWindowPref: Pref<RecentWindow> = enumPref("feed.recentWindow", PrefScope.SYNCED, RecentWindow.DAYS_14)
+
+/** A publication this far after now is treated as misdated, so its discovery time sets its recency. */
+internal const val FUTURE_TOLERANCE: Long = DAY_MILLIS
+
+/** The start of the Recent window ending at [nowMillis]. */
+public fun recentCutoff(nowMillis: Long, window: RecentWindow): Long = nowMillis - window.days * DAY_MILLIS
 
 internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
     sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating, releaseKind = releaseKind, kind = kind,

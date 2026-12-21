@@ -151,4 +151,20 @@ class TableRegistryTest {
         assertEquals(setOf("linkId", "source", "kind", "refId"), schema.getValue("media_link_members").pk.toSet())
         assertEquals(setOf("linkId", "source", "itemId"), schema.getValue("feed_matches").pk.toSet())
     }
+
+    @Test fun recentAndInboxTablesAreRegistered() {
+        fun entry(name: String) = Tables.all.single { it.name == name }
+        val follow = entry("follow_states")
+        val inbox = entry("inbox_events")
+        val followSync = follow.sync as? SyncRole.Synced ?: fail("follow_states syncs like subscriptions")
+        assertEquals(SyncType.SUBSCRIPTIONS, followSync.type)
+        assertEquals("COALESCE(R.baselineAtMillis, 0)", followSync.seedTime)
+        assertTrue(follow.backup is BackupRole.Mapped)
+        val inboxSync = inbox.sync as? SyncRole.Synced ?: fail("inbox_events syncs like updates")
+        assertEquals(SyncType.HISTORY, inboxSync.type)
+        assertEquals("COALESCE(R.ackAtMillis, R.firstSeenAtMillis)", inboxSync.seedTime)
+        assertTrue(inbox.backup is BackupRole.Mapped)
+        assertEquals(listOf("source", "creatorId"), schema.getValue("follow_states").pk)
+        assertEquals(listOf("source", "itemId"), schema.getValue("inbox_events").pk)
+    }
 }

@@ -1,5 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
+import androidx.room.execSQL
+import androidx.room.useReaderConnection
+import androidx.room.useWriterConnection
+import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BackupRole
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
@@ -11,6 +15,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMediaLink
@@ -77,6 +83,16 @@ internal suspend fun TestGraph.seedEveryTable(tag: String) {
     db.partProgress().upsert(PartProgress("rss", "h$tag", "p", 31, 32, true, 33))
     db.watchSessions().upsert(WatchSession("rss", "h$tag", ContentType.VIDEO, "H", "hc", "hn", 24, 25, 26, "dev", "Desk"))
     db.updates().upsertAll(listOf(UpdateEntry("rss", "u$tag", "c", "C", ContentType.VIDEO, "U", "http://u", roundAtMillis = 5)))
+    db.useWriterConnection { tx ->
+        tx.execSQL(
+            "INSERT OR REPLACE INTO follow_states (source, creatorId, generation, baselineComplete, baselineAtMillis) " +
+                "VALUES ('rss', 'c1$tag', 3, 1, 5)",
+        )
+        tx.execSQL(
+            "INSERT INTO inbox_events (source, itemId, creatorId, creatorName, type, title, url, entryKey, subSource, subCreatorId, generation, firstSeenAtMillis, discovery, ackAtMillis, ackOrigin) " +
+                "VALUES ('rss', 'i$tag', 'c1$tag', 'C1', 'VIDEO', 'I', 'http://i', 'rss:i$tag', 'rss', 'c1$tag', 2, 6, 'DATED', 7, 'MARK_SEEN')",
+        )
+    }
     db.downloads().upsert(DownloadEntry("rss", "d$tag", ContentType.VIDEO, "D", "http://d", "dc", "dn", "dt", 41, DownloadKind.ARCHIVE, DownloadStatus.DONE, true, 720, true, null, 42, createdAtMillis = 46))
     val folder = db.playlists().insertFolder(PlaylistFolder(name = "F$tag", createdAtMillis = 71))
     val playlist = db.playlists().insert(Playlist(name = "P$tag", createdAtMillis = 5))
@@ -126,12 +142,29 @@ private val coveredElsewhere = mapOf(
     "secrets" to "needs a password: EncryptedBackupTest",
 )
 
+private suspend fun TestGraph.rawRows(sql: String): Set<List<String?>> = db.useReaderConnection { c ->
+    c.usePrepared(sql) { st ->
+        buildSet {
+            while (st.step()) add((0 until st.getColumnCount()).map { if (st.isNull(it)) null else st.getText(it) })
+        }
+    }
+}
+
 class BackupTablesTest {
     private fun gzip(text: String): ByteArray = gzipOf(text)
 
     private fun byName(name: String) = BackupTables.all.first { it.name == name }
 
-    private suspend fun both(check: suspend (name: String, mode: RestoreMode) -> Unit): List<String> = rows.keys.flatMap { name -> RestoreMode.entries.map { mode -> name to mode } }.mapNotNull { (name, mode) ->
+    private fun cases(): Map<String, suspend TestGraph.() -> Set<Any>> {
+        val result = rows.toMutableMap()
+        val follow = BackupTables.all.firstOrNull { "follow_states" in it.roomTables }?.name
+        if (follow != null && follow !in result) result[follow] = { db.followStates().list().map { Triple(it.source, it.creatorId, it.generation) }.toSet() }
+        val inbox = BackupTables.all.firstOrNull { "inbox_events" in it.roomTables }?.name
+        if (inbox != null && inbox !in result) result[inbox] = { rawRows("SELECT * FROM inbox_events ORDER BY source, itemId") }
+        return result
+    }
+
+    private suspend fun both(check: suspend (name: String, mode: RestoreMode) -> Unit): List<String> = cases().keys.flatMap { name -> RestoreMode.entries.map { mode -> name to mode } }.mapNotNull { (name, mode) ->
         runCatching { check(name, mode) }.exceptionOrNull()?.let { "$name $mode: ${it.message}" }
     }
 
@@ -146,12 +179,12 @@ class BackupTablesTest {
     }
 
     @Test fun everyTableHasACase() {
-        assertEquals(BackupTables.all.map { it.name }.toSet(), rows.keys + coveredElsewhere.keys)
+        assertEquals(BackupTables.all.map { it.name }.toSet(), cases().keys + coveredElsewhere.keys)
     }
 
     @Test fun theSeedFillsEveryCase() = runTest {
         val lib = testGraph().also { it.seedEveryTable("a") }
-        val empty = rows.filter { (_, project) -> lib.project(project).isEmpty() }.keys
+        val empty = cases().filter { (_, project) -> lib.project(project).isEmpty() }.keys
         assertTrue(empty.isEmpty(), "no rows seeded for $empty")
     }
 
@@ -161,7 +194,7 @@ class BackupTablesTest {
             val bLibrary = testGraph().also { it.seedEveryTable("b") }
             val table = byName(name)
             dst.restoreTrustingRepos(src.backup.export(), mode)
-            val project = rows.getValue(name)
+            val project = cases().getValue(name)
             val expected = if (mode == RestoreMode.MERGE || table.replaceKeepsLocal) src.project(project) + bLibrary.project(project) else src.project(project)
             assertEquals(expected, dst.project(project))
         }
@@ -175,7 +208,7 @@ class BackupTablesTest {
             val decoded = decode(src.backup.export()).backup
             val without = decoded.copy(tables = decoded.tables - name)
             dst.backup.restore(encodeBackup(without, Int.MAX_VALUE), mode)
-            val project = rows.getValue(name)
+            val project = cases().getValue(name)
             assertEquals(bLibrary.project(project), dst.project(project))
         }
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
@@ -189,7 +222,7 @@ class BackupTablesTest {
             val bytes = src.backup.export(DEFAULT_BACKUP_SECTIONS - section)
             assertTrue(decode(bytes).backup.tables.keys.none { it == name }, "$name is in the file")
             dst.backup.restore(bytes, mode)
-            val project = rows.getValue(name)
+            val project = cases().getValue(name)
             assertEquals(bLibrary.project(project), dst.project(project))
         }
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
@@ -279,6 +312,119 @@ class BackupTablesTest {
         val members = dst.db.mediaLinks().members(grouped).map { it.refId }.toSet()
         assertEquals(setOf("c", "d"), members)
         assertTrue(first != second)
+    }
+
+    private suspend fun TestGraph.putInbox(id: String, ackAtMillis: Long?, ackOrigin: String?) {
+        val ack = ackAtMillis?.toString() ?: "NULL"
+        val origin = ackOrigin?.let { "'$it'" } ?: "NULL"
+        db.useWriterConnection { tx ->
+            tx.execSQL(
+                "INSERT INTO inbox_events (source, itemId, creatorId, creatorName, type, title, url, entryKey, subSource, subCreatorId, generation, firstSeenAtMillis, discovery, ackAtMillis, ackOrigin) " +
+                    "VALUES ('rss', '$id', 'c', 'C', 'VIDEO', 'T', 'http://u', 'rss:$id', 'rss', 'c', 1, 10, 'DATED', $ack, $origin)",
+            )
+        }
+    }
+
+    private suspend fun TestGraph.ack(id: String): Pair<String?, String?> = db.useReaderConnection { c ->
+        c.usePrepared("SELECT ackAtMillis, ackOrigin FROM inbox_events WHERE source = 'rss' AND itemId = ?") { st ->
+            st.bindText(1, id)
+            assertTrue(st.step(), "missing inbox event $id")
+            (if (st.isNull(0)) null else st.getText(0)) to (if (st.isNull(1)) null else st.getText(1))
+        }
+    }
+
+    @Test fun inboxMergeKeepsANonNullAckAndTheEarlierOfTwo() = runTest {
+        val src = testGraph()
+        val dst = testGraph()
+        src.putInbox("null-in-src", null, null)
+        dst.putInbox("null-in-src", 200, "MARK_SEEN")
+        src.putInbox("two", 100, "OPEN")
+        dst.putInbox("two", 300, "PEER")
+        src.putInbox("null-in-dst", 150, "CONSUMED")
+        dst.putInbox("null-in-dst", null, null)
+        dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
+        assertEquals("200" to "MARK_SEEN", dst.ack("null-in-src"))
+        assertEquals("100" to "OPEN", dst.ack("two"))
+        assertEquals("150" to "CONSUMED", dst.ack("null-in-dst"))
+    }
+
+    @Test fun followStatesTravelWithABackup() = runTest {
+        val src = testGraph()
+        val dst = testGraph()
+        src.db.subscriptions().insertIgnore(listOf(Subscription("rss", "c1a", "A")))
+        src.db.useWriterConnection { it.execSQL("INSERT INTO follow_states (source, creatorId, generation, baselineComplete, baselineAtMillis) VALUES ('rss', 'c1a', 3, 1, 5)") }
+        dst.db.subscriptions().insertIgnore(listOf(Subscription("rss", "c1b", "B")))
+        dst.db.useWriterConnection { it.execSQL("INSERT INTO follow_states (source, creatorId, generation, baselineComplete, baselineAtMillis) VALUES ('rss', 'c1b', 7, 1, 9)") }
+        dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
+        assertEquals(
+            setOf(
+                listOf<String?>("rss", "c1a", "3", "0", null),
+                listOf<String?>("rss", "c1b", "7", "1", "9"),
+            ),
+            dst.rawRows("SELECT source, creatorId, generation, baselineComplete, baselineAtMillis FROM follow_states ORDER BY source, creatorId"),
+        )
+    }
+
+    @Test fun followStateRestoreKeepsLocalCompletedBaselineOnlyAtItsGeneration() = runTest {
+        val src = testGraph()
+        val dst = testGraph()
+        src.db.followStates().upsertAll(
+            listOf(
+                FollowState("rss", "new", generation = 5, baselineComplete = true, baselineAtMillis = 50),
+                FollowState("rss", "same", generation = 4, baselineComplete = true, baselineAtMillis = 40),
+                FollowState("rss", "src-higher", generation = 6, baselineComplete = true, baselineAtMillis = 60),
+                FollowState("rss", "local-higher", generation = 3, baselineComplete = true, baselineAtMillis = 30),
+                FollowState("rss", "src-complete", generation = 2, baselineComplete = true, baselineAtMillis = 20),
+            ),
+        )
+        dst.db.followStates().upsertAll(
+            listOf(
+                FollowState("rss", "same", generation = 4, baselineComplete = true, baselineAtMillis = 44),
+                FollowState("rss", "src-higher", generation = 5, baselineComplete = true, baselineAtMillis = 55),
+                FollowState("rss", "local-higher", generation = 7, baselineComplete = true, baselineAtMillis = 70),
+                FollowState("rss", "src-complete", generation = 2, baselineComplete = false),
+            ),
+        )
+        dst.db.subscriptions().insertIgnore(
+            listOf(
+                Subscription("rss", "same", "Same"),
+                Subscription("rss", "local-higher", "Local higher"),
+            ),
+        )
+        dst.db.feed().upsertAll(
+            listOf(
+                FeedItem("rss", "same-item", "same", "Same", ContentType.VIDEO, "T", "http://t", fetchedAtMillis = 1, firstSeenAtMillis = 1),
+                FeedItem("rss", "local-item", "local-higher", "Local higher", ContentType.VIDEO, "T", "http://t", fetchedAtMillis = 1, firstSeenAtMillis = 1),
+            ),
+        )
+        dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
+        val expected = mapOf(
+            "new" to FollowState("rss", "new", generation = 5, baselineComplete = false),
+            "same" to FollowState("rss", "same", generation = 4, baselineComplete = true, baselineAtMillis = 44),
+            "src-higher" to FollowState("rss", "src-higher", generation = 6, baselineComplete = false),
+            "local-higher" to FollowState("rss", "local-higher", generation = 7, baselineComplete = true, baselineAtMillis = 70),
+            "src-complete" to FollowState("rss", "src-complete", generation = 2, baselineComplete = false),
+        )
+        assertEquals(expected, dst.db.followStates().list().associateBy { it.creatorId })
+    }
+
+    @Test fun followStateBaselineIsDroppedWhenTheRestoredFollowHasNoFeedRows() = runTest {
+        val lib = testGraph()
+        lib.db.subscriptions().insertIgnore(listOf(Subscription("rss", "gone", "Gone")))
+        lib.db.followStates().upsert(FollowState("rss", "gone", generation = 3, baselineComplete = true, baselineAtMillis = 50))
+        lib.db.feed().upsertAll(
+            listOf(FeedItem("rss", "gone-1", "gone", "Gone", ContentType.VIDEO, "T", "http://t", fetchedAtMillis = 1, firstSeenAtMillis = 1)),
+        )
+        val backup = lib.backup.export()
+        lib.db.subscriptions().delete("rss", "gone")
+        assertTrue(lib.db.feed().list().isEmpty(), "the subscription delete must cascade to its feed rows")
+        assertEquals(FollowState("rss", "gone", generation = 3, baselineComplete = true, baselineAtMillis = 50), lib.db.followStates().get("rss", "gone"))
+
+        lib.backup.restore(backup, RestoreMode.MERGE)
+        assertEquals(
+            FollowState("rss", "gone", generation = 3, baselineComplete = false, baselineAtMillis = null),
+            lib.db.followStates().get("rss", "gone"),
+        )
     }
 
     @Test fun cancellingTheRestoreWhileAnExtensionReinstallsEndsItWithoutFailingTheRest() = runBlocking<Unit> {

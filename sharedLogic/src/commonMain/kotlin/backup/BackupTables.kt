@@ -197,7 +197,7 @@ internal fun <E, W, K> rowTable(
  */
 internal object BackupTables {
     val all: List<BackupTable<*>> = listOf(
-        subscriptions(), mediaLinks(), groups(),
+        subscriptions(), followStates(), mediaLinks(), groups(),
         rowTable(
             "externalIds", BackupSection.TITLES, "external_ids", BExternalId.serializer(), MergeRule.UNION,
             list = { db.externalIds().list() }, toWire = { BExternalId(it.localKey, it.scheme, it.id, it.origin, it.confirmed) },
@@ -244,7 +244,7 @@ internal object BackupTables {
             list = { db.watchSessions().list() }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
             key = { Triple(it.source, it.itemId, it.startedAtMillis) }, time = null, deleteAll = { db.watchSessions().deleteAll() }, write = { db.watchSessions().insertAll(it) },
         ),
-        updates(),
+        updates(), inboxEvents(),
         rowTable(
             "downloads", BackupSection.HISTORY, "downloads", BDownload.serializer(), MergeRule.UNION,
             list = { db.downloads().list() }, toWire = { it.toWire() },
@@ -391,6 +391,60 @@ private fun updates() = backupTable(
     val have = db.updates().list().associateBy { it.source to it.itemId }
     // why: a mark read on either device stays read
     db.updates().upsertAll(value.map { u -> have[u.source to u.itemId]?.let { it.copy(readAtMillis = it.readAtMillis ?: u.readAtMillis) } ?: u.toEntity() })
+}
+
+private fun followStates() = backupTable(
+    "followStates",
+    BackupSection.TITLES,
+    ListSerializer(BFollowState.serializer()),
+    setOf("follow_states"),
+    MergeRule.UNION,
+    export = { db.followStates().list().map { it.toWire() } },
+) { value, replace, _ ->
+    val local = db.followStates().list().associateBy { it.source to it.creatorId }
+    val withFeed = db.feed().subscriptionsWithFeed().mapTo(HashSet()) { it.source to it.creatorId }
+    val rows = value.map { it.toEntity() }.distinctBy { it.source to it.creatorId }.map { restored ->
+        val key = restored.source to restored.creatorId
+        val have = local[key]
+        val generation = maxOf(restored.generation, have?.generation ?: Int.MIN_VALUE)
+        if (have != null && have.generation == generation && have.baselineComplete && key in withFeed) {
+            have
+        } else {
+            // why: a backup has no feed rows, so a completed baseline in it could not tell the restored catalogue from new discoveries
+            restored.copy(generation = generation, baselineComplete = false, baselineAtMillis = null)
+        }
+    }
+    if (replace) db.followStates().deleteAll()
+    db.followStates().upsertAll(rows)
+}
+
+private fun inboxEvents() = backupTable(
+    "inboxEvents",
+    BackupSection.HISTORY,
+    ListSerializer(BInboxEvent.serializer()),
+    setOf("inbox_events"),
+    MergeRule.UNION,
+    export = { db.inbox().list().map { it.toWire() } },
+) { value, replace, _ ->
+    val restored = value.map { it.toEntity() }
+    if (replace) {
+        db.inbox().deleteAll()
+        db.inbox().upsertAll(restored)
+    } else {
+        val local = db.inbox().list().associateBy { it.source to it.itemId }
+        db.inbox().upsertAll(
+            restored.map { event ->
+                val have = local[event.source to event.itemId] ?: return@map event
+                val keepRestored = when {
+                    event.ackAtMillis == null -> false
+                    have.ackAtMillis == null -> true
+                    event.ackAtMillis < have.ackAtMillis -> true
+                    else -> false
+                }
+                if (keepRestored) event else have
+            },
+        )
+    }
 }
 
 private fun folders() = backupTable(
