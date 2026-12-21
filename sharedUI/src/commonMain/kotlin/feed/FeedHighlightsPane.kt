@@ -47,12 +47,12 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PORTRAIT_ASPECT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
@@ -76,7 +76,6 @@ private val PORTRAIT_WIDTH = 56.dp
 private val SQUARE_SIZE = 56.dp
 private val SERIES_WIDTH = 96.dp
 private val VIDEO_AVATAR = 48.dp
-private const val WIDE_ASPECT = 16f / 9f
 
 /**
  * The Feed's highlights pane (docs/ui.md), the supporting pane beside the grid from the expanded width class: a section per [HighlightGroup], its
@@ -239,13 +238,13 @@ private fun Modifier.wideArt(kind: HighlightKind): Modifier = when (kind) {
 @Composable
 private fun HighlightArt(kind: HighlightKind, work: HighlightEntry, modifier: Modifier = Modifier) {
     when (kind) {
-        HighlightKind.COMICS, HighlightKind.BOOKS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(PORTRAIT_ASPECT))
+        HighlightKind.COMICS, HighlightKind.BOOKS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.PORTRAIT.aspect))
 
-        HighlightKind.SERIES -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(WIDE_ASPECT))
+        HighlightKind.SERIES -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.LANDSCAPE.aspect))
 
-        HighlightKind.PODCASTS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(1f))
+        HighlightKind.PODCASTS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.SQUARE.aspect))
 
-        HighlightKind.MUSIC -> Box(modifier.aspectRatio(1f)) {
+        HighlightKind.MUSIC -> Box(modifier.aspectRatio(CardShape.SQUARE.aspect)) {
             HighlightImage(work.cover, work.key.source, Modifier.fillMaxSize())
             if (!work.blurred) {
                 BadgeBox(Modifier.align(Alignment.BottomEnd).padding(4.dp)) {

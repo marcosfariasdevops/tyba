@@ -5,7 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -22,6 +24,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -88,5 +91,29 @@ globalThis.extension = {
         val failed = viewModel(testGraph(), RemotePlaylistRoute("gone.ext", "pl", "A playlist")).uiState.first { it.items != null && !it.busy }
         assertEquals(emptyList(), failed.items)
         assertNotNull(failed.error)
+        assertTrue(failed.loadFailed)
+    }
+
+    private val failsAfterTheFirstPage = """
+var calls = 0;
+globalThis.extension = {
+  async playlist(id, cursor) { if (calls++ > 0) throw new Error("down");
+    return { items: [{ id: "v1", type: "video", title: "First", url: "https://t.test/v1" }], nextCursor: "p2" }; } };"""
+
+    @Test fun aFailedSaveShowsItsErrorButKeepsPaging() = runTest {
+        val vm = viewModel(seededGraph(failsAfterTheFirstPage))
+        vm.uiState.first { it.items != null && !it.busy }
+        vm.save()
+        val failed = vm.uiState.first { it.error != null && !it.saving }
+        assertFalse(failed.loadFailed)
+        assertEquals("p2", failed.cursor)
+    }
+
+    @Test fun theFirstPageWritesTheLastShapePrefForThisSource() = runTest {
+        val lib = seededGraph(paged)
+        viewModel(lib)
+        val pref = lastCardShapePref("remoteplaylist/t.ext")
+        assertEquals("device.lastCardShape.remoteplaylist/t.ext", pref.key)
+        assertEquals(CardShape.PORTRAIT, lib.prefs.pref(pref).first { it == CardShape.PORTRAIT })
     }
 }

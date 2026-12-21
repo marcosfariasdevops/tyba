@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
@@ -91,11 +93,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
@@ -138,7 +143,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moreSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedFooter
@@ -146,6 +153,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
@@ -172,6 +180,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 class ChannelItem(val play: PlayItem, val publishedAtMillis: Long?)
@@ -186,6 +195,13 @@ private fun CreatorTab.label() = stringResource(
         CreatorTab.COMMUNITY -> SubscriptionsRes.string.channel_tab_community
     },
 )
+
+/** The content type a tab's items are known to have; null where the shape depends on the items (playlists or a creator's mixed tab). */
+private fun CreatorTab.declaredType(): ContentType? = when (this) {
+    CreatorTab.VIDEOS, CreatorTab.SHORTS -> ContentType.VIDEO
+    CreatorTab.LIVE -> ContentType.LIVE
+    CreatorTab.PLAYLISTS, CreatorTab.COMMUNITY -> null
+}
 
 @Composable
 private fun SkeletonBox(modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small))
@@ -224,8 +240,9 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val density = state.density
     val extensions = state.sources.installed.orEmpty()
     val linkedIn = state.linkedIn
+    val prefs = koinInject<PrefStore>()
     val shell = LocalShell.current
-    val body = rememberChannelBody(viewModel.holder, state.local, route.source, route.creatorId, route.name, route.avatar, info)
+    val body = rememberChannelBody(viewModel.holder, state.local, route.source, route.creatorId, route.name, route.avatar, info, prefs)
     val remote = body.remote
     val items = remember(state.statuses, state.hiddenBy, onPlay) { ChannelItemsUi(state.statuses, viewModel.menu, viewModel.links, state.hiddenBy, { viewModel.setSfw(false) }, viewModel.playlistArt, onPlay) }
 
@@ -373,6 +390,8 @@ class ChannelBody(
     /** What [LocalContentGate] hides is dropped from the remote tabs before they reach the lazy grid. */
     val gate: ContentGate,
     val select: (CreatorTab) -> Unit,
+    /** The last shape shown for the open tab (its source and tab), landscape on the first visit. */
+    val lastShape: CardShape = CardShape.LANDSCAPE,
 ) {
     val uploads: ChannelUploads get() = info.uploads
     val remote: Boolean get() = uploads == ChannelUploads.REMOTE
@@ -389,7 +408,7 @@ fun ChannelRepository.channelItems(source: String, creatorId: String): Flow<List
  * and [local] ([channelItems] while the uploads are LOCAL, else null); the picked tab survives recreation.
  */
 @Composable
-fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?): ChannelBody {
+fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?, prefs: PrefStore? = null): ChannelBody {
     var savedTab by rememberSaveable(source, creatorId) { mutableStateOf<String?>(null) }
     val end by holder.end.collectAsStateWithLifecycle()
     val more by holder.more.collectAsStateWithLifecycle()
@@ -401,10 +420,24 @@ fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: 
     }
     val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsStateWithLifecycle().value
     val state = tab?.let { holder.state(it).collectAsStateWithLifecycle().value }
-    return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more, LocalContentGate.current) { t ->
+    val shapeKey = tab?.let { "channel/$source/${it.name.lowercase()}" }
+    // why: a tab's declared type is only a first-visit default; a music artist's Videos tab is square once its first page was seen
+    val declared = tab?.declaredType()?.let { cardShape(it) } ?: CardShape.LANDSCAPE
+    val lastShape = if (prefs != null && shapeKey != null) rememberPref(prefs, lastCardShapePref(shapeKey, declared)) else null
+    val written = remember(shapeKey) { mutableStateOf(false) }
+    LaunchedEffect(shapeKey, state?.page, state?.loading) {
+        val page = state?.page
+        if (lastShape == null || state == null || state.loading || page == null || written.value) return@LaunchedEffect
+        val shapes = page.items.map { it.cardShape }
+        if (shapes.isEmpty()) return@LaunchedEffect
+        val majority = majorityCardShape(shapes) ?: return@LaunchedEffect
+        written.value = true
+        if (lastShape.value != majority && prefs != null && shapeKey != null) prefs.set(lastCardShapePref(shapeKey, declared), majority)
+    }
+    return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more, LocalContentGate.current, { t ->
         savedTab = t.name
         holder.select(t)
-    }
+    }, lastShape?.value ?: declared)
 }
 
 /**
@@ -480,10 +513,11 @@ fun LazyGridScope.channelBody(
     }
     val tab = b.tab
     val state = b.state
+    val shape = b.lastShape
     if (tab == null) {
         val list = b.local
         when {
-            list == null -> if (b.info != null) loadingSkeletons(layout)
+            list == null -> if (b.info != null) loadingSkeletons(layout, shape = shape, delayed = true)
 
             list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 GateOrEmpty(items.hiddenBy, items.onSfwOff) {
@@ -514,13 +548,9 @@ fun LazyGridScope.channelBody(
             }
 
             TabView.LOADING -> if (tab == CreatorTab.COMMUNITY) {
-                items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        repeat(postColumns) { SkeletonBox(Modifier.weight(1f).height(160.dp)) }
-                    }
-                }
+                items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) { PostCardSkeletons(layout, postColumns) }
             } else {
-                loadingSkeletons(layout)
+                loadingSkeletons(layout, shape = shape)
             }
 
             TabView.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
@@ -556,11 +586,33 @@ fun LazyGridScope.channelBody(
             }
         }
         if (state.view(tab) == TabView.ITEMS) {
-            pagedTail(b.holder, b.more, b.end, page.items.size, layout, label = CoreRes.string.channel_load_more)
-        } else if (state.loadingMore && tab != CreatorTab.COMMUNITY) {
-            moreSkeletons(layout)
+            pagedTail(b.holder, b.more, b.end, page.items.size, layout, shape = shape, label = CoreRes.string.channel_load_more)
+        } else if (state.loadingMore) {
+            if (tab == CreatorTab.COMMUNITY) {
+                items(2, key = { "more-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) { PostCardSkeletons(layout, postColumns) }
+            } else {
+                moreSkeletons(layout, shape = shape)
+            }
         } else if (b.end != ListEnd.NONE) {
             pagedFooter(b.holder, CoreRes.string.channel_load_more)
+        }
+    }
+}
+
+/** Community-post card skeletons in the same columns as [PostCard] rows. */
+@Composable
+private fun PostCardSkeletons(layout: GridLayout, postColumns: Int) {
+    if (postColumns > 1) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalAlignment = Alignment.Top,
+        ) {
+            repeat(postColumns) { PostCardSkeleton(Modifier.weight(1f)) }
+        }
+    } else {
+        Box(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), contentAlignment = Alignment.TopCenter) {
+            PostCardSkeleton(Modifier.widthIn(max = Sizes.listMax))
         }
     }
 }
@@ -597,7 +649,7 @@ private fun RemotePlaylistCard(art: PlaylistArt, source: String, ref: PlaylistRe
                 .padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            art(Modifier.width(Sizes.rowThumbnail).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
+            art(Modifier.width(Sizes.rowThumbnail).aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.medium))
             Column(Modifier.weight(1f).padding(start = Spacing.md).clearAndSetSemantics {}) {
                 Text(ref.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (count != null) Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -608,7 +660,7 @@ private fun RemotePlaylistCard(art: PlaylistArt, source: String, ref: PlaylistRe
             Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
                 .clickable(interaction, LocalIndication.current, onClickLabel = open, role = Role.Button, onClick = onClick).then(semantics).padding(Spacing.sm),
         ) {
-            art(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
+            art(Modifier.fillMaxWidth().aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.large))
             Text(ref.title, Modifier.padding(top = Spacing.sm).clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }

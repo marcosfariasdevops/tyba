@@ -75,6 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -132,6 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
@@ -419,8 +421,31 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         })
                     } else {
                         when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
-                            FeedView.LOADING ->
-                                MediaGrid(layout, margin = margin) { loadingSkeletons(layout, portrait = comics) }
+                            FeedView.LOADING -> {
+                                val skeletonShown = rememberSkeletonDelay()
+                                val kind = state.effective
+                                when {
+                                    kind == FeedKind.MUSIC && state.highlight == null && searched.isEmpty() && channelFilter == null ->
+                                        if (skeletonShown.value) MusicShelvesSkeleton(Modifier.fillMaxSize())
+
+                                    kind == FeedKind.MUSIC -> MediaGrid(layout, margin = margin) {
+                                        loadingSkeletons(layout, shape = kind.loadShape(), delay = skeletonShown)
+                                    }
+
+                                    kind == FeedKind.COMICS && cards -> MediaGrid(layout, margin = margin) {
+                                        items(12, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (skeletonShown.value) ComicWorkCardSkeleton() }
+                                    }
+
+                                    kind == FeedKind.COMICS -> MediaGrid(layout, margin = margin) {
+                                        loadingSkeletons(layout, shape = kind.loadShape(), delay = skeletonShown)
+                                    }
+
+                                    // why: groups are only known once items arrive and most cells of the grid are plain media cards, so it loads with them
+                                    else -> MediaGrid(layout, margin = margin) {
+                                        loadingSkeletons(layout, shape = kind.loadShape(), delay = skeletonShown)
+                                    }
+                                }
+                            }
 
                             FeedView.NO_SUBSCRIPTIONS ->
                                 EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
@@ -456,7 +481,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     } else {
                                         MediaGrid(layout, gridState, margin) {
                                             comicWorkCards(works, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.next.toPlayItem()) })
-                                            pagedTail(pager, more, feedEnd, works.size, layout, portrait = true)
+                                            pagedTail(pager, more, feedEnd, works.size, layout, shape = CardShape.PORTRAIT)
                                         }
                                     }
                                 } else {
@@ -480,7 +505,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                             actions = extras.actions,
                                             source = extras.source,
                                             creatorAvatar = if (comics) null else avatar,
-                                            portrait = comics,
                                             copies = extras.copies,
                                         )
                                     }
@@ -491,7 +515,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                 sectionHeader("day/$day", layout) { dayLabel(day) }
                                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> itemCard(item) }
                                             }
-                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = CardShape.PORTRAIT)
                                         }
                                     } else {
                                         val buckets = state.workGroups
@@ -555,7 +579,15 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                     }
                                                 }
                                             }
-                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, portrait = comics)
+                                            pagedTail(
+                                                pager,
+                                                more,
+                                                feedEnd,
+                                                days.sumOf { 1 + it.second.size },
+                                                layout,
+                                                // why: the tail matches the first load's shape for the same kind
+                                                shape = state.effective.loadShape(),
+                                            )
                                         }
                                     }
                                 }
@@ -756,3 +788,10 @@ private val feedReadingOrder: Comparator<FeedItem> = compareBy<FeedItem>(
     { it.publishedAtMillis ?: Long.MAX_VALUE },
     { it.itemId },
 )
+
+/** The card shape the default grid of [this] kind loads and pages with: square for Music, portrait for Comics, else landscape. */
+private fun FeedKind.loadShape(): CardShape = when (this) {
+    FeedKind.MUSIC -> CardShape.SQUARE
+    FeedKind.COMICS -> CardShape.PORTRAIT
+    else -> CardShape.LANDSCAPE
+}

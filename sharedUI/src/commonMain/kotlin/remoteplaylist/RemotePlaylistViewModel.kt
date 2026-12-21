@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -25,6 +26,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +48,7 @@ internal data class RemoteEntry(val ui: MediaItemUi, val publishedAtMillis: Long
 /**
  * What a source playlist's page draws (docs/library.md). [items] is null until the first page answers; [cursor] is the next page's, null on the last;
  * [busy] is a page loading and [saving] a save running; [saved] is the library's copy of this playlist, null while it is not saved;
- * [error] is the text of the last failed load or save; [density] is the page's layout and [sources] the installed extensions its origin chips name.
+ * [error] is the text of the last failed load or save, [loadFailed] whether that was the load, which stops paging; [density] is the page's layout and [sources] the installed extensions its origin chips name.
  */
 @Immutable
 internal data class RemotePlaylistUiState(
@@ -55,6 +58,7 @@ internal data class RemotePlaylistUiState(
     val saving: Boolean = false,
     val saved: Playlist? = null,
     val error: String? = null,
+    val loadFailed: Boolean = false,
     val density: FeedDensity = LayoutScreen.REMOTE_PLAYLIST.default,
     val sources: InstalledSources = InstalledSources(),
 )
@@ -86,7 +90,7 @@ internal class RemotePlaylistViewModel(
     }
 
     val uiState: StateFlow<RemotePlaylistUiState> = combine(paging, entries, saved, density, sources.sources().onStart { emit(InstalledSources()) }) { p, e, s, d, i ->
-        RemotePlaylistUiState(e, p.cursor, p.loading, p.saving, s, p.loadError ?: p.saveError, d, i)
+        RemotePlaylistUiState(e, p.cursor, p.loading, p.saving, s, p.loadError ?: p.saveError, p.loadError != null, d, i)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), RemotePlaylistUiState(density = density.value))
 
     /** What the items' menus offer and do. */
@@ -135,17 +139,23 @@ internal class RemotePlaylistViewModel(
         if (paging.value.loading) return
         paging.update { it.copy(loading = true, loadError = null) }
         viewModelScope.launch {
+            var firstPage: List<Item>? = null
             try {
                 runCatchingExceptions {
                     val page = channels.remotePlaylist(route.source, route.playlistId, if (more) paging.value.cursor else null)
+                    if (!more) firstPage = page.items
                     paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
                 }.onFailure { e ->
                     // why: a failed page is shown, never fatal
                     paging.update { it.copy(loadError = e.errorText()) }
                 }
             } finally {
-                // why: a first page that failed still leaves the skeleton, for the error and the empty state
+                // why: a first page that failed still leaves the error state with an empty list, never the skeleton
                 paging.update { s -> s.copy(loading = false, items = s.items ?: emptyList()) }
+            }
+            val arrived = firstPage
+            if (!more && arrived != null && arrived.isNotEmpty()) {
+                majorityCardShape(arrived.map { it.cardShape })?.let { shape -> prefs.set(lastCardShapePref("remoteplaylist/${route.source}"), shape) }
             }
         }
     }

@@ -80,6 +80,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -129,6 +130,7 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.StartupNotice
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
@@ -144,6 +146,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_has_rule
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_kept_notice
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -406,7 +409,7 @@ fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.sh
 
 // why: same shape and colour as [Thumbnail] before its image arrives, so the card fills in without a jump
 @Composable
-private fun ThumbnailSkeleton(modifier: Modifier, shape: Shape, aspect: Float = 16f / 9f) = Box(modifier.aspectRatio(aspect).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
+fun ThumbnailSkeleton(modifier: Modifier, shape: Shape, aspect: Float = CardShape.LANDSCAPE.aspect) = Box(modifier.aspectRatio(aspect).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
 
 @Composable
 @ReadOnlyComposable
@@ -416,22 +419,42 @@ private fun lineHeight(style: TextStyle): Dp = with(LocalDensity.current) {
 
 /** A box of [lines] lines of [style] holding bars of the given width fractions, each a bit shorter than a line. */
 @Composable
-private fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: Float) {
+fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: Float) {
     val line = lineHeight(style)
     Column(modifier.fillMaxWidth().height(line * widths.size)) {
         widths.forEach { w -> Box(Modifier.fillMaxWidth().height(line), Alignment.CenterStart) { SkeletonBlock(Modifier.fillMaxWidth(w).height(line - 4.dp)) } }
     }
 }
 
+/** Whether a skeleton has waited [delayMillis]; one state per list, read by every skeleton slot so scrolling a slot off and back does not wait again. */
+@Composable
+fun rememberSkeletonDelay(delayMillis: Long = 200): State<Boolean> {
+    val shown = remember(delayMillis) { mutableStateOf(delayMillis <= 0) }
+    if (delayMillis > 0) {
+        LaunchedEffect(delayMillis) {
+            delay(delayMillis)
+            shown.value = true
+        }
+    }
+    return shown
+}
+
+/** Composes nothing for [delayMillis], then [content], so a fast load never flashes a skeleton of the wrong shape. */
+@Composable
+fun DelayedSkeleton(delayMillis: Long = 200, content: @Composable () -> Unit) {
+    val shown by rememberSkeletonDelay(delayMillis)
+    if (shown) content()
+}
+
 /** Measures like [MediaRow]; keep in step when MediaRow changes. */
 @Composable
-fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, portrait: Boolean = false) {
+fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE) {
     val type = MaterialTheme.typography
     Row(
         Modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
     ) {
-        ThumbnailSkeleton(Modifier.width(rowThumbnailWidth(thumbnail, portrait)), if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, if (portrait) PORTRAIT_ASPECT else 16f / 9f)
+        ThumbnailSkeleton(Modifier.width(rowThumbnailWidth(thumbnail, shape)), if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, shape.aspect)
         Column(Modifier.weight(1f).padding(start = if (large) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
             SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier, 1f, 0.6f)
             SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = if (large) Spacing.xs else 2.dp), 0.5f)
@@ -442,11 +465,15 @@ fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, port
 
 /** Measures like [MediaCard]; keep in step when MediaCard changes. */
 @Composable
-fun SkeletonCard(large: Boolean = false, portrait: Boolean = false) {
+fun SkeletonCard(large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE) {
     val type = MaterialTheme.typography
     Column(Modifier.padding(Spacing.sm)) {
-        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, if (portrait) PORTRAIT_ASPECT else 16f / 9f)
-        SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f, 0.6f)
+        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, shape.aspect)
+        if (shape == CardShape.LANDSCAPE) {
+            SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f)
+        } else {
+            SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f, 0.6f)
+        }
         SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
     }
 }

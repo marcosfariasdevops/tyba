@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
@@ -55,7 +56,7 @@ fun PlaylistHeader(
     }
     Column(Modifier.padding(horizontal = inset, vertical = Spacing.md)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(if (wide) Sizes.playlistCard else width * 0.4f).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)) {
+            Box(Modifier.width(if (wide) Sizes.playlistCard else width * 0.4f).aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.large)) {
                 Mosaic(thumbnails, emptyIcon, Modifier.matchParentSize(), sources)
             }
             Column(Modifier.weight(1f).padding(start = Spacing.lg)) {

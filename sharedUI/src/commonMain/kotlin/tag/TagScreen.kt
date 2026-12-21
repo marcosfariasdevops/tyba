@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -22,12 +21,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -38,8 +34,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.portraitArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
@@ -56,6 +53,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.moreSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -129,6 +128,7 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
             val d = density
             val layout = gridLayout(d, width)
             val shownItems = items?.withoutHidden({ it.item.source }, { it.item.contentRating })
+            val shape = remember(items) { majorityCardShape(items.orEmpty().map { it.item.cardShape }) ?: CardShape.LANDSCAPE }
             RefreshBox(state.busy, events.onRefresh) {
                 MediaGrid(layout) {
                     state.error?.let { msg ->
@@ -138,7 +138,7 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
                     }
                     val list = shownItems
                     when {
-                        list == null -> loadingSkeletons(layout)
+                        list == null -> if (state.error == null) loadingSkeletons(layout, shape = shape, delayed = true)
 
                         list.isEmpty() -> if (state.error == null) {
                             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
@@ -149,19 +149,20 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
                         }
 
                         else -> items(list, key = { it.item.itemId }, contentType = { "item" }) { ui ->
-                            MediaEntry(ui, events.menu, { onPlay(ui.item) }, layout, portrait = ui.item.type.portraitArt)
+                            MediaEntry(ui, events.menu, { onPlay(ui.item) }, layout)
                         }
                     }
                     cursor?.let { more ->
-                        if (items != null) {
-                            item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-                                // why: coming into view pulls the next page, and again when it lands while the footer is still in view
+                        if (items != null && state.error == null) {
+                            // why: full width, so the trigger takes no grid cell and the first skeleton row starts in the first column
+                            item(key = "more-trigger", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                                // why: coming into view pulls the next page, and again when it lands while the tail is still in view
                                 DisposableEffect(more) {
                                     loadMore()
                                     onDispose {}
                                 }
-                                Box(Modifier.fillMaxWidth().height(48.dp))
                             }
+                            moreSkeletons(layout, shape = shape)
                         }
                     }
                 }

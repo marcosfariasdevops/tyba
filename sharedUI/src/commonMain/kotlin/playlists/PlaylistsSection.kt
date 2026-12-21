@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
@@ -93,6 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.FolderSummary
@@ -131,9 +133,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonCard
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
@@ -145,6 +148,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete
@@ -232,9 +236,14 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
                     FolderChips(folders, picked, viewModel::pickFolder, { viewModel.showDialog(PlaylistDialog.RenameFolder(it)) }, { viewModel.showDialog(PlaylistDialog.DeleteFolder(it)) })
                 }
                 val list = summaries?.let { all -> picked?.let { f -> all.filter { it.playlist.id in f.playlistIds } } ?: all }
+                val skeletonShown = rememberSkeletonDelay()
                 PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)) {
                     if (list == null) {
-                        items(6, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (d.list) SkeletonRow() else SkeletonCard() }
+                        items(6, key = { "skeleton$it" }, contentType = { "skeleton" }) {
+                            if (skeletonShown.value) {
+                                if (d.list) CollectionRowSkeleton() else CollectionCardSkeleton()
+                            }
+                        }
                     } else if (list.isEmpty() && picked != null) {
                         item(key = "empty-folder", span = { GridItemSpan(maxLineSpan) }) {
                             EmptyState(Icons.Default.Folder, stringResource(Res.string.folders_empty), Modifier.heightIn(max = 320.dp))
@@ -329,7 +338,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
                         }
                     }
                     when {
-                        current == null -> loadingSkeletons(layout)
+                        current == null -> loadingSkeletons(layout, delayed = true)
 
                         current.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                             GateOrEmpty(state.hiddenBy, viewModel::turnSfwOff) {
@@ -507,7 +516,7 @@ internal fun CollectionCard(
         modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
             .clickable(interaction, LocalIndication.current, onClick = onClick).collectionSemantics(description).padding(Spacing.sm),
     ) {
-        art(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
+        art(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.large))
         Row(Modifier.padding(top = Spacing.sm)) {
             Column(Modifier.weight(1f).clearAndSetSemantics {}) {
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -521,6 +530,38 @@ internal fun CollectionCard(
             }
         }
     }
+}
+
+/** Measures like [CollectionCard]: its 16:9 art, title and line, and the trailing menu slot. */
+@Composable
+fun CollectionCardSkeleton(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    Column(modifier.testTag("collection-card-skeleton").clearAndSetSemantics {}.padding(Spacing.sm)) {
+        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, CardShape.LANDSCAPE.aspect)
+        Row(Modifier.padding(top = Spacing.sm)) {
+            Column(Modifier.weight(1f)) {
+                SkeletonLines(type.titleMedium, Modifier, 1f)
+                SkeletonLines(type.bodySmall, Modifier, 0.6f)
+            }
+            Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 24.dp), contentAlignment = Alignment.Center) {
+                SkeletonBlock(Modifier.requiredSize(40.dp), CircleShape)
+            }
+        }
+    }
+}
+
+/** Measures like [CollectionRow]: the list item with its 16:9 art, title and line, and the trailing menu slot. */
+@Composable
+fun CollectionRowSkeleton(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    ListItem(
+        headlineContent = { SkeletonLines(type.titleMedium, Modifier, 1f) },
+        modifier = modifier.testTag("collection-row-skeleton").clearAndSetSemantics {}.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
+        supportingContent = { SkeletonLines(type.bodySmall, Modifier, 0.6f) },
+        leadingContent = { ThumbnailSkeleton(Modifier.width(Sizes.rowThumbnail), MaterialTheme.shapes.medium, CardShape.LANDSCAPE.aspect) },
+        trailingContent = { Box(Modifier.offset(x = Spacing.md)) { SkeletonBlock(Modifier.size(40.dp), CircleShape) } },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
 }
 
 /** The list form of [CollectionCard]. */
@@ -540,7 +581,7 @@ internal fun CollectionRow(
             headlineContent = { Text(title, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
             supportingContent = { Text(line, Modifier.clearAndSetSemantics {}, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingContent = { art(Modifier.width(Sizes.rowThumbnail).clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium)) },
+            leadingContent = { art(Modifier.width(Sizes.rowThumbnail).clearAndSetSemantics {}.aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.medium)) },
             // why: the trailing button's own 12dp inset completes the end gutter, so it shifts out of the item's 16dp end padding
             trailingContent = trailing?.let { t -> { Box(Modifier.offset(x = Spacing.md)) { t(Modifier) } } },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),

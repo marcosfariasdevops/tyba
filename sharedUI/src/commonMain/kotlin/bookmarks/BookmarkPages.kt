@@ -53,7 +53,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.spanMillis
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
@@ -81,6 +83,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rowThumbnailWidth
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.CollectionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -122,9 +125,9 @@ internal fun BookmarkChannelCard(c: BookmarkChannel, list: Boolean, onClick: () 
         }
     }
     if (list) {
-        CollectionRow(name, line, "$name, $line", onClick, art = art)
+        CollectionRow(name, line, "$name, $line", onClick, modifier = Modifier.testTag("bookmark-channel-card"), art = art)
     } else {
-        CollectionCard(name, line, "$name, $line", onClick, art = art)
+        CollectionCard(name, line, "$name, $line", onClick, modifier = Modifier.testTag("bookmark-channel-card"), art = art)
     }
 }
 
@@ -233,10 +236,11 @@ private fun BookmarkItemCard(g: BookmarkGroup, selected: Boolean, onOpen: () -> 
             Thumbnail(
                 rememberThumbnailCandidates(g.item),
                 g.item.type,
-                Modifier.width(Sizes.rowThumbnail),
+                Modifier.width(rowThumbnailWidth(Sizes.rowThumbnail, g.item.cardShape)),
                 g.item.durationSeconds,
                 shape = MaterialTheme.shapes.medium,
                 itemSource = g.item.source,
+                aspect = g.item.cardShape.aspect,
             )
             Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                 Text(g.item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -292,10 +296,12 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onPlay: (
                     Thumbnail(
                         rememberThumbnailCandidates(g.item),
                         g.item.type,
-                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+                        // why: a cover (portrait or square) is capped narrower than a frame so it does not fill the pane's height
+                        (if (g.item.cardShape == CardShape.LANDSCAPE) Modifier else Modifier.widthIn(max = 240.dp)).fillMaxWidth().clip(MaterialTheme.shapes.large)
                             .clickable(onClickLabel = stringResource(CoreRes.string.player_play), role = Role.Button) { onPlay(g.item) },
                         g.item.durationSeconds,
                         itemSource = g.item.source,
+                        aspect = g.item.cardShape.aspect,
                     )
                     Text(g.item.title, Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text(

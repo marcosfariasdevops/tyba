@@ -417,6 +417,28 @@ class ArchitectureTest {
         assertNone("call the wrapper of sharedUI's TestHost, or set Main yourself with setMain and resetMain", found)
     }
 
+    // why: #1424, every card or row takes its art aspect from CardShape (through the item), never from a local literal or the old portrait constant
+    @Test fun cardShapesComeFromCardShape() {
+        val modules = listOf("/ui-core/", "/sharedUI/", "/feature-reader/", "/feature-player/", "/feature-subscriptions/", "/feature-settings/")
+        val allowed = setOf(
+            "Media.kt", // draws Thumbnail and the fallback icon's square box
+            "Components.kt", // draws skeleton thumbnails
+            "TypeArt.kt", // podcast cover beside a waveform is 2.1:1, not a card
+            "LanguageFlag.kt", // flags are 3:2
+            "QrCode.kt", // QR codes are square
+            "Mosaic.kt", // fallback icon inside a mosaic tile
+            "DesktopShell.kt", // floating player video surface, not a card
+            "ColorPlate.kt", // colour correction swatch is square
+            "MiniPlayer.kt", // mini player video surface, not a card
+            "PostCard.kt", // a post's image is 16:9, not an item card
+        )
+        val literal = Regex("""\baspectRatio\([^)]*(?:\bPORTRAIT_ASPECT\b|\b\d+(?:\.\d+)?[fFdD]?\b|\.\d+[fFdD]?\b)[^)]*\)""")
+        val files = project.files.filter { f -> modules.any { it in f.path } && f.nameWithExtension !in allowed }
+        assertTrue(files.size > 100, "found only ${files.size} files: is the source path right?")
+        val found = files.filter { f -> literal.containsMatchIn(commentsAndStrings.replace(f.text, " ")) }.map { it.path.substringAfter("/src/") }
+        assertNone("take card art aspects from CardShape, not aspectRatio with a number or PORTRAIT_ASPECT", found)
+    }
+
     // why: #1073, the Android host runs sharedUI's commonTest on Robolectric, which a class gets through UiTest's runner (JUnit 4 inherits
     // @RunWith); a screen test without it fails there only, with a framework class that is not mocked or a missing Android actual
     @Test fun sharedUiScreenTestsExtendUiTest() {

@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ButtonDefaults
@@ -34,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -43,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
@@ -50,11 +54,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PORTRAIT_ASPECT
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
@@ -104,6 +110,22 @@ internal fun LazyGridScope.comicWorkCards(works: List<ComicWork>, onOpen: (Comic
     }
 }
 
+/** Measures like [ComicWorkCard]: a 2:3 cover with its badge area, a two-line title and the Continue button block. */
+@Composable
+fun ComicWorkCardSkeleton(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    val shape = MaterialTheme.shapes.largeIncreased
+    val interaction = remember { MutableInteractionSource() }
+    Column(modifier.testTag("comic-work-skeleton").clip(shape).contrastOutline(shape).background(hoverTone(interaction)).clearAndSetSemantics {}.padding(Spacing.sm)) {
+        Box {
+            ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.PORTRAIT.aspect)
+            SkeletonBlock(Modifier.align(Alignment.TopEnd).padding(Spacing.sm).size(width = 28.dp, height = 20.dp))
+        }
+        SkeletonLines(type.titleSmall, Modifier.padding(top = Spacing.sm), 1f, 0.6f)
+        SkeletonBlock(Modifier.fillMaxWidth().padding(top = Spacing.sm).height(40.dp), CircleShape)
+    }
+}
+
 /**
  * One followed work with new chapters (docs/ui.md): its poster with the unread count badge, its name, and a Continue button naming the first unread
  * chapter. The poster and name open the work; the button is a sibling of that target, so a screen reader reaches both. The gate blurs the cover and
@@ -139,7 +161,7 @@ internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: () -
                     listOfNotNull(work.cover),
                     ContentType.COMIC,
                     Modifier.fillMaxWidth().testTag("comic-cover"),
-                    aspect = PORTRAIT_ASPECT,
+                    aspect = CardShape.PORTRAIT.aspect,
                     itemSource = work.key.source,
                     decorative = true,
                     blurred = blurred,

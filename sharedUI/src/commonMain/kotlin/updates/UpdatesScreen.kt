@@ -70,7 +70,7 @@ internal fun UpdatesScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBa
         val layout = gridLayout(state.density, width)
         RefreshBox(state.running, viewModel::refresh) {
             when {
-                current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
+                current == null -> MediaGrid(layout) { loadingSkeletons(layout, delayed = true) }
 
                 current.isEmpty() -> GateOrEmpty(state.hiddenBy, viewModel::turnSfwOff) { EmptyState(Icons.Default.Notifications, stringResource(Res.string.updates_empty)) }
 

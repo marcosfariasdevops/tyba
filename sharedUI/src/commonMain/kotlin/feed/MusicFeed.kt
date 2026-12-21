@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -14,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -36,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MUSIC_SHELF_ROW
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicArtist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicShelfContent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -45,11 +51,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
@@ -197,7 +207,7 @@ private fun ArtistsRow(artists: List<MusicArtist>, margin: Dp, onOpenArtist: (Mu
 
 /** A followed artist: a round avatar with the name under it, one button named by the artist, opening their channel (docs/ui.md). */
 @Composable
-private fun MusicArtistCard(artist: MusicArtist, onClick: () -> Unit) {
+internal fun MusicArtistCard(artist: MusicArtist, onClick: () -> Unit) {
     val gate = LocalContentGate.current
     val blurred = remember(artist, gate) {
         artist.items.isNotEmpty() && artist.items.all { gate.visibility(it.source, it.contentRating) == ContentVisibility.BLUR }
@@ -208,7 +218,7 @@ private fun MusicArtistCard(artist: MusicArtist, onClick: () -> Unit) {
             .semantics(mergeDescendants = true) { contentDescription = name }.testTag("music-artist/${artist.creatorId}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(ARTIST_AVATAR).sfwBlur(blurred)) { Avatar(name, artist.avatar, ARTIST_AVATAR, source = artist.source) }
+        Box(Modifier.size(ARTIST_AVATAR).sfwBlur(blurred).testTag("music-artist-avatar")) { Avatar(name, artist.avatar, ARTIST_AVATAR, source = artist.source) }
         Text(
             name,
             Modifier.padding(top = Spacing.xs).sfwBlur(blurred),
@@ -220,9 +230,54 @@ private fun MusicArtistCard(artist: MusicArtist, onClick: () -> Unit) {
     }
 }
 
+/** Measures like [MusicCard]: its 180 dp square cover, two title lines and the artist line. */
+@Composable
+fun MusicCardSkeleton(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    Column(modifier.clearAndSetSemantics {}.width(COVER + Spacing.sm * 2).padding(Spacing.sm)) {
+        ThumbnailSkeleton(Modifier.width(COVER), MaterialTheme.shapes.medium, CardShape.SQUARE.aspect)
+        SkeletonLines(type.titleSmall, Modifier.padding(top = Spacing.xs), 1f, 0.6f)
+        SkeletonLines(type.bodySmall, Modifier, 0.5f)
+    }
+}
+
+/** Measures like [MusicArtistCard]: its 96 dp round avatar and the name line. */
+@Composable
+fun MusicArtistCardSkeleton(modifier: Modifier = Modifier) {
+    val type = MaterialTheme.typography
+    Column(modifier.clearAndSetSemantics {}.width(ARTIST_WIDTH).padding(Spacing.xs), horizontalAlignment = Alignment.CenterHorizontally) {
+        SkeletonBlock(Modifier.size(ARTIST_AVATAR).testTag("skeleton-thumb"), CircleShape)
+        SkeletonLines(type.bodySmall, Modifier.padding(top = Spacing.xs), 0.65f)
+    }
+}
+
+/** The Music feed's loading state: a few shelf rows of [MusicCardSkeleton] and [MusicArtistCardSkeleton]. */
+@Composable
+fun MusicShelvesSkeleton(modifier: Modifier = Modifier) {
+    val margin = LocalGridMargin.current
+    Column(modifier.testTag("music-shelves-skeleton").clearAndSetSemantics {}.fillMaxSize()) {
+        repeat(3) { row ->
+            Row(Modifier.fillMaxWidth().padding(start = margin, end = margin, top = Spacing.md, bottom = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                SkeletonBlock(Modifier.size(width = 120.dp, height = 24.dp))
+                Spacer(Modifier.weight(1f))
+                if (row < 2) SkeletonBlock(Modifier.size(width = 48.dp, height = 24.dp))
+            }
+            LazyRow(
+                Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = (margin - Spacing.sm).coerceAtLeast(0.dp)),
+                userScrollEnabled = false,
+            ) {
+                items(4) {
+                    if (row == 2) MusicArtistCardSkeleton() else MusicCardSkeleton()
+                }
+            }
+        }
+    }
+}
+
 /** A shelf's card: the cover as a square, the title and the artist under it; the whole card is one button named by both (docs/ui.md). */
 @Composable
-private fun MusicCard(item: ItemRow, ui: MediaItemUi, onClick: () -> Unit) {
+internal fun MusicCard(item: ItemRow, ui: MediaItemUi, onClick: () -> Unit) {
     val visibility = rememberVisibility(ui.item)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
@@ -235,8 +290,8 @@ private fun MusicCard(item: ItemRow, ui: MediaItemUi, onClick: () -> Unit) {
         Modifier.width(COVER + Spacing.sm * 2).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(Spacing.sm)
             .semantics(mergeDescendants = true) { contentDescription = label }.testTag("music-card"),
     ) {
-        Thumbnail(candidates, ContentType.MUSIC, Modifier.width(COVER), durationSeconds = item.durationSeconds, watched = ui.status.watched, shape = MaterialTheme.shapes.medium, aspect = 1f, itemSource = item.source, decorative = true, pinned = ui.pinnedThumbnail, blurred = blurred, typeBadge = false)
-        Text(title, Modifier.padding(top = Spacing.xs).sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Thumbnail(candidates, ContentType.MUSIC, Modifier.width(COVER).testTag("music-card-thumb"), durationSeconds = item.durationSeconds, watched = ui.status.watched, shape = MaterialTheme.shapes.medium, aspect = CardShape.SQUARE.aspect, itemSource = item.source, decorative = true, pinned = ui.pinnedThumbnail, blurred = blurred, typeBadge = false)
+        Text(title, Modifier.padding(top = Spacing.xs).sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (artist != null) {
             Text(artist, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

@@ -175,6 +175,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.HiddenCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.withRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
@@ -545,11 +546,11 @@ private fun GroupEntry(
             ) {
                 val ring = MaterialTheme.colorScheme.surfaceContainerHigh
                 Box(
-                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(ring).then(fade),
+                    Modifier.fillMaxWidth().aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.large).background(ring).then(fade),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (avatars.isEmpty()) {
-                        Icon(icon, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+                        Icon(icon, null, Modifier.fillMaxHeight(0.35f).aspectRatio(CardShape.SQUARE.aspect), tint = MaterialTheme.colorScheme.outline)
                     } else {
                         AvatarStack(avatars, total, Sizes.avatarLarge, ring, MaterialTheme.typography.titleMedium)
                     }

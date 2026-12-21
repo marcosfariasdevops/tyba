@@ -172,7 +172,7 @@ internal fun QueueScreen(onPlay: (PlayItem) -> Unit, onShowPlayer: () -> Unit, w
         val entries = loaded
         val current = nowPlaying?.item
         when {
-            entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
+            entries == null -> MediaGrid(layout) { loadingSkeletons(layout, delayed = true) }
 
             entries.isEmpty() && current == null -> GateOrEmpty(state.hiddenBy, viewModel::turnSfwOff) { EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(CoreRes.string.queue_empty)) }
 
