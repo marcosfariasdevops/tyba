@@ -28,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -51,11 +53,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dayLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_collapsed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_show
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The id one Inbox group goes by in the list's keys and in the saved set of open groups. */
 internal val InboxGroupKey.id: String
@@ -145,6 +152,8 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
         is InboxGroupKey.Series -> k.work.source to k.work.seriesId
     }
     val cover = if (group.key is InboxGroupKey.Series) art.poster(source, creatorId) else null
+    val expansion = stringResource(if (row.open) Res.string.common_expanded else Res.string.common_collapsed)
+    val action = stringResource(if (row.open) Res.string.feed_inbox_hide else Res.string.feed_inbox_show)
     ListItem(
         headlineContent = { Text(group.title) },
         supportingContent = { Text(dateLabel(group.newestAtMillis, today, zone)) },
@@ -164,7 +173,9 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
                 Icon(if (row.open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
             }
         },
-        modifier = Modifier.clickable(role = Role.Button) { onToggle(group.key.id) }.testTag("feed-inbox-group-${group.key.id}"),
+        // why: the arrow has no name, so the row itself says whether it is open and what a tap does
+        modifier = Modifier.clickable(onClickLabel = action, role = Role.Button) { onToggle(group.key.id) }
+            .semantics { stateDescription = expansion }.testTag("feed-inbox-group-${group.key.id}"),
     )
 }
 

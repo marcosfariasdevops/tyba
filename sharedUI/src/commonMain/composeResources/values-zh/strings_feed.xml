@@ -73,6 +73,8 @@
         <item quantity="other">待看，%1$d 项</item>
     </plurals>
     <string name="feed_inbox_caught_up">全部看完了</string>
+    <string name="feed_inbox_show">显示新内容</string>
+    <string name="feed_inbox_hide">隐藏新内容</string>
     <string name="feed_media_custom">自定义</string>
     <string name="feed_filter_exclude">排除</string>
     <string name="feed_filter_excluded">排除：%1$s</string>

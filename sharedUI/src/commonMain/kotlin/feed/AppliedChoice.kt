@@ -16,6 +16,9 @@ internal sealed interface AppliedChoice {
     data class Highlight(val kind: HighlightKind) : AppliedChoice
     data class Channel(val key: String) : AppliedChoice
     data object HideWatched : AppliedChoice
+
+    /** Whether this choice narrows the Inbox too (docs/ui.md): the others belong to Recent's list alone. */
+    val inInbox: Boolean get() = this is Group || this is Source || this is Type
 }
 
 /**

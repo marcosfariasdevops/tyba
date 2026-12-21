@@ -201,7 +201,7 @@ internal data class FeedUiState(
     val matches: MatchIndex = MatchIndex.EMPTY,
     val statuses: ItemStatuses = ItemStatuses.EMPTY,
     val sources: InstalledSources = InstalledSources(),
-    /** The kinds the switcher offers; empty hides it, because the feed holds fewer than two families. */
+    /** The kinds the feed's families offer (podcasts, books and audiobooks count as one); empty while it holds fewer than two families. */
     val kinds: List<FeedKind> = emptyList(),
     /** The picked kind; one the offer no longer holds reads as [FeedKind.AUTOMATIC]. */
     val kind: FeedKind = FeedKind.AUTOMATIC,
@@ -255,7 +255,7 @@ internal data class FeedUiState(
         return highlight != null || visible != FeedFilter()
     }
 
-    /** The active filter choices that narrow the Feed now: the filter button's count, the panel and the chips all read this list. */
+    /** The active filter choices that narrow [mode]'s list now: the filter button's count, the panel and the chips all read this list. */
     val applied: List<AppliedChoice>
         get() = appliedChoices(
             scope.selection,
@@ -265,7 +265,7 @@ internal data class FeedUiState(
             hideWatched,
             highlight,
             channel,
-        )
+        ).filter { mode == FeedMode.RECENT || it.inInbox }
 
     /** The selection within [choices], with its chips and toggles. */
     val scope: LibraryScope get() = selection.within(choices)
@@ -356,10 +356,13 @@ internal class FeedViewModel(
     )
 
     private val resumed = MutableStateFlow(true)
+
+    // why: Recent's list and highlights rest while the Inbox shows, as they do while the Feed is off screen
+    private val recentShown = combine(resumed, mode) { on, shown -> on && shown == FeedMode.RECENT }.distinctUntilChanged()
     private val recent: Flow<RecentFeedState> = combine(mode, recentNow, recentWindow) { m, n, w -> RecentFeedState(m, n, w) }
     private val groupsMode = feedKinds.map { it.groupsMode }.distinctUntilChanged()
 
-    // why: the groups are read only while Dynamic (highlights) or Automatic resolves to a family (Also new), and not while the Feed is off screen;
+    // why: the groups are read only while Dynamic (highlights) or Automatic resolves to a family (Also new), and not while Recent is off screen;
     // a null is "not read yet", which also keeps the Feed from waiting on them, since the shares hold back while a refresh round runs and a
     // restored pick is not dropped before they are read
     private val read: StateFlow<List<HighlightGroup>?> = groupsMode
@@ -367,8 +370,8 @@ internal class FeedViewModel(
             if (mode == GroupsMode.None) {
                 flowOf(null)
             } else {
-                val groups: Flow<List<HighlightGroup>?> = resumed.flatMapLatest { r ->
-                    if (r) {
+                val groups: Flow<List<HighlightGroup>?> = recentShown.flatMapLatest { shown ->
+                    if (shown) {
                         when (mode) {
                             GroupsMode.Highlights -> highlights.highlights()
                             is GroupsMode.AlsoNew -> highlights.alsoNew(mode.main)
@@ -390,7 +393,8 @@ internal class FeedViewModel(
     private val pickedKeys = highlighted.map { it.keys }.distinctUntilChanged()
 
     init {
-        pager.setFilter(narrowed(selection.value, currentRecent()), query.trim())
+        syncPager()
+        refilter(selection.value)
         // why: a new kind or highlight pick refilters the pager while the user's own type picks stay untouched in the selection
         // why: a pick lasts only while its group shows (as a card or a section): it ends when the kind stops reading groups, the effective kind changes
         // or the read groups lack it
@@ -407,12 +411,13 @@ internal class FeedViewModel(
         }
         viewModelScope.launch {
             combine(
-                feedKinds.map { Triple(it.effective, it.frequencies, it.offeredSources) }.distinctUntilChanged(),
+                // why: the picked kind is a key of its own, since a type feed and Automatic resolved to that family show the same effective kind and narrow differently
+                feedKinds.map { listOf(it.kind, it.effective, it.frequencies, it.offeredSources) }.distinctUntilChanged(),
                 pickedKeys,
-                recent,
-            ) { _, keys, recent -> keys to recent }.collect { (keys, recent) ->
+                combine(recentNow, recentWindow) { now, window -> now to window },
+            ) { _, keys, _ -> keys }.collect { keys ->
                 highlightKeys = keys
-                pager.setFilter(narrowed(selection.value, recent), query.trim())
+                refilter(selection.value)
             }
         }
     }
@@ -575,19 +580,28 @@ internal class FeedViewModel(
     /** Reads the Feed again while it is on screen; [pause] stops its query when it is not. */
     fun resume() {
         resumed.value = true
-        pager.resume()
+        syncPager()
     }
 
     fun pause() {
         resumed.value = false
-        pager.pause()
+        syncPager()
     }
 
-    /** Re-reads the clock and resumes the Feed, so Recent's window follows a date or time change while the app was away. */
+    /** Re-reads the clock and resumes the Feed, so Recent's window follows a date change while the app was away. */
     fun onResume() {
-        recentNow.value = clock()
+        val now = clock()
+        // why: a new clock is a new filter, which starts the list over at one page, so a return on the same day keeps the window and the loaded pages
+        if (localDateOf(now, zone) != localDateOf(recentNow.value, zone)) recentNow.value = now
         resume()
     }
+
+    // why: the pager reads Recent's list alone, so it rests while the Inbox shows and goes on from the same pages and filter after it
+    private fun syncPager() {
+        if (resumed.value && mode.value == FeedMode.RECENT) pager.resume() else pager.pause()
+    }
+
+    private fun refilter(next: FeedFilter) = pager.setFilter(narrowed(next, currentRecent()), readQuery(FeedMode.RECENT).trim())
 
     /** Switches the primary navigation between Recent and Inbox, keeping the shared facet selection and each mode's query. */
     fun selectMode(next: FeedMode) {
@@ -595,6 +609,7 @@ internal class FeedViewModel(
         handle[MODE] = next.name
         query = readQuery(next)
         mode.value = next
+        syncPager()
     }
 
     /** The saved scroll position of [mode]'s grid, as first visible item index and offset. */
@@ -617,8 +632,9 @@ internal class FeedViewModel(
         val before = query.trim()
         query = text
         handle[queryKey(mode.value)] = text
-        if (text.trim() == before) return
-        pager.setFilter(narrowed(selection.value, currentRecent()), text.trim())
+        // why: the Inbox filters its groups by the query itself; Recent's list and channel pick are not its own
+        if (mode.value == FeedMode.INBOX || text.trim() == before) return
+        refilter(selection.value)
         pick(null)
     }
 
@@ -641,25 +657,21 @@ internal class FeedViewModel(
     /** Commits the draft in one selection update and one pager reset; HideWatchedPref is written only here. */
     fun applyDraft() {
         val current = draftState.value ?: return
-        val next = selection.value.withFacets(current)
+        // why: a group or category deleted while the editor was open is still in the draft
+        val next = selection.value.withFacets(current).within(offered.value).selection
         val hide = current.hidesWatched
         updateDraft(null)
-        if (next != selection.value) {
-            selection.value = next
-            write(next)
-            pager.setFilter(narrowed(next, currentRecent()), query.trim())
-            pick(null)
-        }
+        apply(next)
         viewModelScope.launch { prefs.set(HideWatchedPref, hide) }
     }
 
     /** Closes the editor, discarding every draft edit. */
     fun cancelDraft() = updateDraft(null)
 
-    /** Clears every draft facet while keeping the editor open; committed state and preferences stay untouched. */
+    /** Clears every draft facet the editor shows in this mode while keeping it open; committed state and preferences stay untouched. */
     fun resetDraft() {
-        if (draftState.value == null) return
-        updateDraft(FacetSelection())
+        val current = draftState.value ?: return
+        updateDraft(if (mode.value == FeedMode.INBOX) FacetSelection(current.included - inboxFacets, current.excluded - inboxFacets) else FacetSelection())
     }
 
     private fun updateDraft(next: FacetSelection?) {
@@ -718,8 +730,14 @@ internal class FeedViewModel(
         pick(null)
     }
 
-    /** Lifts every local filter pick, keeping global policy, mode, query, layout and Hide finished. */
+    /** Lifts every local filter pick of the current mode, keeping global policy, mode, query, layout and Hide finished; the Inbox leaves the picks only Recent reads. */
     fun clearFilters() {
+        if (mode.value == FeedMode.INBOX) {
+            // why: a type feed narrows the Inbox by its own media, which no pick holds
+            if (feedKinds.value.scope.types.isNotEmpty()) setKind(FeedKind.AUTOMATIC)
+            updateApplied(selection.value.copy(groupId = null, excludedGroups = emptySet(), types = emptySet(), excludedTypes = emptySet(), sources = emptySet()))
+            return
+        }
         setHighlight(null)
         pick(null)
         select(FeedFilter())
@@ -779,7 +797,7 @@ internal class FeedViewModel(
         if (next == selection.value) return
         selection.value = next
         write(next)
-        pager.setFilter(narrowed(next, currentRecent()), query.trim())
+        refilter(next)
     }
 
     private fun setHighlight(kind: HighlightKind?) {
@@ -845,18 +863,17 @@ internal class FeedViewModel(
 
     private fun apply(next: FeedFilter) {
         if (next == selection.value) return
-        selection.value = next
-        write(next)
-        pager.setFilter(narrowed(next, currentRecent()), query.trim())
-        pick(null)
+        updateApplied(next)
+        // why: a new scope drops the strip's channel, which only Recent shows; a pick made in the Inbox leaves it for Recent
+        if (mode.value == FeedMode.RECENT) pick(null)
     }
 
     private fun narrowed(f: FeedFilter, recent: RecentFeedState): FeedFilter = narrowed(f, feedKinds.value.kind, feedKinds.value.frequencies, feedKinds.value.offeredSources, highlightKeys, recent)
 
-    /** [f] with its types from the picked explicit kind (Automatic leaves the media facet to the user) or the saved picks while a highlight group is picked, frequencies and sources kept only from the ones offered, limited to the picked highlight group's [keys], and carrying Recent's window in [RecentFeedState] mode. */
+    /** [f] with its types from the picked explicit kind (Automatic leaves the media facet to the user) or the saved picks while a highlight group is picked, frequencies and sources kept only from the ones offered, limited to the picked highlight group's [keys], and carrying Recent's window. */
     private fun narrowed(f: FeedFilter, kind: FeedKind, offered: List<UploadFrequency>, offeredSources: List<String>, keys: Set<SubKey>, recent: RecentFeedState): FeedFilter {
         val typedKind = kind != FeedKind.AUTOMATIC && kind.types.isNotEmpty()
-        val base = f.copy(
+        return f.copy(
             types = when {
                 keys.isNotEmpty() -> f.types
                 typedKind -> kind.types
@@ -872,12 +889,9 @@ internal class FeedViewModel(
             frequencies = f.frequencies.filter { it in offered }.toSet(),
             excludedFrequencies = f.excludedFrequencies.filter { it in offered }.toSet(),
             subscriptions = keys,
+            recentSinceMillis = recentCutoff(recent.now, recent.window),
+            recentNowMillis = recent.now,
         )
-        return if (recent.mode == FeedMode.RECENT) {
-            base.copy(recentSinceMillis = recentCutoff(recent.now, recent.window), recentNowMillis = recent.now)
-        } else {
-            base.copy(recentSinceMillis = null, recentNowMillis = null)
-        }
     }
 
     // why: read off the pager's rows, so the cards follow the gate, the hidden words and every pick of the Feed; a chapter counts as unread by the Hide finished predicate
@@ -943,30 +957,27 @@ internal class FeedViewModel(
     private fun currentRecent(): RecentFeedState = RecentFeedState(mode.value, recentNow.value, recentWindow.value)
 
     private fun writeDraft(draft: FacetSelection?) {
-        // why: mutate the saved list in place, so a snapshot handle sharing it sees the edit or cancellation too
-        val lines = handle.get<ArrayList<String>>(DRAFT) ?: ArrayList<String>().also { handle[DRAFT] = it }
-        lines.clear()
-        if (draft == null) {
-            lines.add(DRAFT_CLOSED)
-            return
-        }
-        lines.add(DRAFT_OPEN)
+        handle[DRAFT] = draft?.let(::draftLines)
+    }
+
+    // why: the first line marks an open editor, since an open draft may hold no pick
+    private fun draftLines(draft: FacetSelection): ArrayList<String> {
+        val lines = arrayListOf(DRAFT_OPEN)
         for ((kind, values) in draft.included) {
             for (value in values) lines.add("I|${kind.name}|${escapeFacet(value.id)}|${escapeFacet(value.scope.orEmpty())}")
         }
         for ((kind, values) in draft.excluded) {
             for (value in values) lines.add("E|${kind.name}|${escapeFacet(value.id)}|${escapeFacet(value.scope.orEmpty())}")
         }
+        return lines
     }
 
     private fun readDraft(): FacetSelection? {
         val lines = handle.get<List<String>>(DRAFT) ?: return null
-        if (lines.isEmpty() || lines.first() == DRAFT_CLOSED) return null
-        val start = if (lines.first() == DRAFT_OPEN) 1 else 0
         val included = mutableMapOf<FacetKind, MutableSet<FacetValue>>()
         val excluded = mutableMapOf<FacetKind, MutableSet<FacetValue>>()
-        for (index in start until lines.size) {
-            val parts = lines[index].split('|')
+        for (line in lines) {
+            val parts = line.split('|')
             if (parts.size < 4) continue
             val kind = FacetKind.entries.firstOrNull { it.name == parts[1] } ?: continue
             val value = FacetValue(kind, unescapeFacet(parts[2]), unescapeFacet(parts[3]).ifEmpty { null })
@@ -1065,7 +1076,6 @@ internal class FeedViewModel(
         const val SCROLL_INBOX = "scroll.inbox"
         const val DRAFT = "draft"
         const val DRAFT_OPEN = "1"
-        const val DRAFT_CLOSED = "0"
         const val GROUP = "group"
         const val TYPES = "types"
         const val SOURCES = "sources"
@@ -1086,6 +1096,9 @@ internal class FeedViewModel(
         const val CATEGORY_KEY = "c:"
         const val TYPE_KEY = "t:"
         const val FREQUENCY_KEY = "f:"
+
+        /** The facets the Inbox reads; the others narrow only Recent. */
+        val inboxFacets = setOf(FacetKind.GROUP, FacetKind.MEDIA, FacetKind.SOURCE)
 
         // why: the list keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L

@@ -74,6 +74,8 @@
         <item quantity="other">Pendentes, %1$d pendentes</item>
     </plurals>
     <string name="feed_inbox_caught_up">Tudo em dia</string>
+    <string name="feed_inbox_show">Mostrar novidades</string>
+    <string name="feed_inbox_hide">Ocultar novidades</string>
     <string name="feed_media_custom">Personalizado</string>
     <string name="feed_filter_exclude">Excluir</string>
     <string name="feed_filter_excluded">Excluir: %1$s</string>

@@ -202,7 +202,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val device = koinInject<DeviceState>()
     val search = rememberBarSearch(viewModel.query, viewModel::search)
     val pending by viewModel.inboxBadge.collectAsStateWithLifecycle(0)
-    val inboxGroups by viewModel.inboxGroups.collectAsStateWithLifecycle(null)
     val inbox = state.mode == FeedMode.INBOX
     val filter = state.scope
     val pager = viewModel.list
@@ -221,10 +220,10 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     // why: the Dynamic feed and Automatic resolved to a family pick their layout by themselves (docs/ui.md): with groups, the row below the expanded width class and the pane from it
     val expandedWindow = LocalShell.current.window.atLeastExpanded
     val highlighted = state.layout == FeedLayout.HIGHLIGHTS && !inbox
-    // why: Automatic only chooses how the Feed looks, and the Comics and Music layouts draw one family alone, so it takes them only when no other followed family would be left out
+    // why: Automatic only chooses how the Feed looks, and the Comics and Music layouts draw one family alone, so it takes them only when no other followed type would
+    // be left out: podcasts and books count too (kinds holds something as soon as two families are followed), though no media chip shows them
     val family = state.effective.family
-    val mixed = state.kind == FeedKind.AUTOMATIC && family != null && state.mediaChip != MediaChipState.Single(family) &&
-        state.mediaChoices.any { it.family != null && it.family != family }
+    val mixed = state.kind == FeedKind.AUTOMATIC && family != null && state.mediaChip != MediaChipState.Single(family) && state.kinds.isNotEmpty()
     val presented = if (mixed) FeedKind.DYNAMIC else state.effective
     // why: a type feed picked in Settings fixes the media itself; its chip shows it, and picking any chip goes back to Automatic
     val typedFamily = if (state.kind == FeedKind.AUTOMATIC) null else state.kind.family
@@ -350,6 +349,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         draft?.hidesWatched ?: state.hideWatched,
         { hide -> viewModel.editDraft { it.withHideWatched(hide) } },
         icons,
+        inbox,
     )
     val showTypes = state.kind == FeedKind.AUTOMATIC || state.effective.types.isEmpty()
     val margin = LocalShell.current.window.windowMargin
@@ -443,6 +443,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             // why: the grid sits in the main pane when the highlights are a pane beside it, so its layout follows the pane's own width
             val inboxBody: @Composable () -> Unit = {
                 val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
+                val inboxGroups by viewModel.inboxGroups.collectAsStateWithLifecycle(null)
                 RefreshBox(refreshing, ::refresh) {
                     InboxList(
                         groups = inboxGroups?.let { all -> if (searched.isEmpty()) all else all.filter { it.title.contains(searched, ignoreCase = true) } },

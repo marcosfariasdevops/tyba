@@ -4,6 +4,8 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -190,11 +192,13 @@ internal fun FeedFilterPane(
 }
 
 /** The editor's own actions: Cancel discards the draft, Reset empties it and Apply, the filled one, commits it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditorButtons(onCancel: () -> Unit, onReset: () -> Unit, onApply: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
-        TextButton(onCancel, Modifier.testTag("feed-filter-cancel")) { Text(stringResource(CoreRes.string.common_cancel), maxLines = 1) }
-        TextButton(onReset, Modifier.testTag("feed-filter-reset")) { Text(stringResource(Res.string.feed_filter_reset), maxLines = 1) }
-        Button(onApply, Modifier.testTag("feed-filter-apply")) { Text(stringResource(Res.string.feed_filter_apply), maxLines = 1) }
+    // why: three labels at a large font are wider than a phone, so the last ones wrap under the first instead of being cut
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
+        TextButton(onCancel, Modifier.testTag("feed-filter-cancel")) { Text(stringResource(CoreRes.string.common_cancel)) }
+        TextButton(onReset, Modifier.testTag("feed-filter-reset")) { Text(stringResource(Res.string.feed_filter_reset)) }
+        Button(onApply, Modifier.testTag("feed-filter-apply")) { Text(stringResource(Res.string.feed_filter_apply)) }
     }
 }

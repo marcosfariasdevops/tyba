@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -94,7 +96,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** What narrows the feed besides the chips of [LibraryScope]: the sources it comes from, their icons, and Hide finished (docs/ui.md). */
+/**
+ * What narrows the feed besides the chips of [LibraryScope]: the sources it comes from, their icons, and Hide finished (docs/ui.md).
+ * [inbox] leaves the panel with what the Inbox reads: groups, types and sources.
+ */
 internal class FeedNarrowing(
     val sources: List<String>,
     val installed: List<InstalledExtension>,
@@ -103,6 +108,7 @@ internal class FeedNarrowing(
     val hideWatched: Boolean,
     val onHideWatched: (Boolean) -> Unit,
     val icons: Map<String, ByteArray> = emptyMap(),
+    val inbox: Boolean = false,
 )
 
 /**
@@ -225,19 +231,21 @@ private fun PanelHeader(title: String, help: String? = null) {
 }
 
 /** One value of a facet with its explicit Include and Exclude choices; neither checked leaves the value out of the filter. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun TagRow(label: String, state: TagState, testTag: String, inspect: ChipInspect, onInspect: (ChipInspect) -> Unit, onSet: (TagState) -> Unit) {
     val inspectLabel = stringResource(CoreRes.string.groups_channels)
-    Row(
+    // why: a long name or a large font leaves no room beside the buttons, so they drop under it instead of being cut
+    FlowRow(
         Modifier.fillMaxWidth()
             .heightIn(min = 48.dp)
             .chipInspectable(inspect, inspectLabel) { onInspect(inspect) }
             .testTag(testTag)
             .padding(vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f).padding(end = Spacing.sm), style = MaterialTheme.typography.bodyLarge)
+        Text(label, Modifier.padding(end = Spacing.sm), style = MaterialTheme.typography.bodyLarge)
         MultiChoiceSegmentedButtonRow {
             val includeDescription = stringResource(Res.string.feed_filter_included, label)
             val excludeDescription = stringResource(Res.string.feed_filter_excluded, label)
@@ -276,8 +284,8 @@ private fun SourceRow(narrowing: FeedNarrowing, source: String) {
 }
 
 /**
- * The Feed filter editor's body: offered groups, types (unless the picked type feed already fixes them, [showTypes] false), sources,
- * Hide finished, frequencies and categories. Every change edits the staged draft.
+ * The Feed filter editor's body: offered groups, types (unless the picked type feed already fixes them, [showTypes] false), sources, then,
+ * outside the Inbox, Hide finished, frequencies and categories. Every change edits the staged draft.
  */
 @Composable
 internal fun FeedFilterPanel(
@@ -307,6 +315,7 @@ internal fun FeedFilterPanel(
         PanelHeader(stringResource(Res.string.feed_sources))
         narrowing.sources.forEach { s -> SourceRow(narrowing, s) }
     }
+    if (narrowing.inbox) return
     val hideLabel = stringResource(Res.string.feed_hide_watched)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
