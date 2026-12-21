@@ -1,6 +1,16 @@
 {
   "permissions": {
     "deny": [
+      "Bash(git * --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git clean *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f *)",
+      "Bash(git restore *)",
+      "Bash(git stash clear*)",
+      "Bash(git stash drop *)",
+      "Edit(./.claude/hooks/**)",
+      "Edit(./.claude/settings.json)",
       "Read(./**/*.hprof)",
       "Read(./**/*.iml)",
       "Read(./**/*.jfr)",

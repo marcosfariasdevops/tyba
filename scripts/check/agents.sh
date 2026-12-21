@@ -6,7 +6,7 @@
 # - every role in .agents/roles has its Claude Code agent in .claude/agents, generated from it, and nothing else is there; a role's
 #   variant: lines (the reviewer's tiers, #998) each add one more agent, the same prompt at another model and effort
 # - every hook an agent role in .claude/agents names exists
-# - permissions.deny in .claude/settings.json is exactly what .antigravityignore lists, as Read rules
+# - permissions.deny in .claude/settings.json is exactly what .antigravityignore lists, as Read rules, plus the fixed rules of extra_deny
 # - every role also has its Codex agent in .codex/agents/<name>.toml and its Antigravity subagent in .agents/agents/<name>.md,
 #   generated from it, and nothing else is there
 # - every nested AGENTS.md has an Antigravity glob rule in .agents/rules that includes it, generated, and nothing else is there
@@ -21,6 +21,7 @@ cd "$(git rev-parse --show-toplevel)"
 # why: Claude Code has no ignore file, only Read deny rules; deriving them keeps the two lists from drifting. Byte order (LC_ALL=C), so
 # a run under any locale writes the same file (#1047)
 expected_deny() {
+    {
     awk '
         /^[ \t]*(#|$)/ { next }
         {
@@ -28,7 +29,26 @@ expected_deny() {
             dir = (p ~ /\/$/); sub(/\/$/, "", p)
             prefix = (p ~ /\//) ? "./" : "./**/"
             print "Read(" prefix p (dir ? "/**" : "") ")"
-        }' .antigravityignore | LC_ALL=C sort -u
+        }' .antigravityignore
+    extra_deny
+    } | LC_ALL=C sort -u
+}
+
+# why: a wrong edit can be reverted, so the model judges it; these commands lose uncommitted work or rewrite pushed history, and an
+# edit to the hooks or settings could switch the rules off, so they are denied outright (#1442). Bash rules match the command text only
+extra_deny() {
+    cat <<'EOF'
+Bash(git * --hard*)
+Bash(git checkout -- *)
+Bash(git clean *)
+Bash(git push --force*)
+Bash(git push -f *)
+Bash(git restore *)
+Bash(git stash clear*)
+Bash(git stash drop *)
+Edit(./.claude/hooks/**)
+Edit(./.claude/settings.json)
+EOF
 }
 
 # agents: one line per agent the roles generate, "<role> <name> <model> <effort> <Codex effort> <Antigravity model>", "-" for none.
