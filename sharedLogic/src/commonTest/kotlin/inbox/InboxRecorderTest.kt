@@ -1,0 +1,409 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.rfc1123
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val START = 1_800_000_000_000L
+private const val HOUR = 3_600_000L
+private const val DAY = 24 * HOUR
+private const val FEED = "https://h/feed"
+private const val SOURCE = "test.ext"
+private const val CHANNEL = "ch1"
+
+private val SOURCE_BUNDLE = """globalThis.extension = {
+  async uploads(id) {
+    const res = await http.get("https://example.org/u/" + id);
+    if (res.status !== 200) throw new Error("refused " + res.status);
+    return { items: [{ id: "old", type: "video", title: "Old", url: "https://e/old", publishedAtMillis: ${START + DAY} }] };
+  }
+};"""
+
+private class RssFx {
+    data class Entry(val id: String, val publishedAt: Long?)
+
+    var now: Long = START
+    var failing: Boolean = false
+    val entries: MutableList<Entry> = mutableListOf()
+    val lib: TestGraph = testGraph(
+        HttpClient(
+            MockEngine {
+                if (failing) respond("", HttpStatusCode.InternalServerError) else respond(rss())
+            },
+        ) { expectSuccess = true },
+        clock = { now },
+    )
+
+    private fun rss(): String = "<rss><channel><title>T</title>" + entries.joinToString("") { entry ->
+        val date = entry.publishedAt?.let { "<pubDate>${rfc1123(it)}</pubDate>" } ?: ""
+        "<item><title>${entry.id}</title><link>https://x/${entry.id}</link><guid>${entry.id}</guid>$date</item>"
+    } + "</channel></rss>"
+
+    suspend fun followPending() {
+        lib.db.subscriptions().upsert(Subscription(RSS_SOURCE, FEED, "T"))
+        lib.db.followStates().upsert(FollowState(RSS_SOURCE, FEED))
+    }
+
+    suspend fun followComplete(baselineAt: Long = START) {
+        lib.db.subscriptions().upsert(Subscription(RSS_SOURCE, FEED, "T"))
+        lib.db.followStates().upsert(FollowState(RSS_SOURCE, FEED, baselineComplete = true, baselineAtMillis = baselineAt))
+    }
+
+    suspend fun round(): RefreshResult = lib.feed.refresh(RefreshMode.ALL)
+
+    suspend fun events(): List<InboxEvent> = lib.db.inbox().list()
+}
+
+private suspend fun extensionGraph(ok: () -> Boolean, clock: () -> Long): TestGraph {
+    val keys = Keys()
+    val l = testGraph(
+        extensionHttp = HttpFetcher { req -> HttpResponse(req.url, if (ok()) 200 else 503, emptyMap(), "") },
+        clock = clock,
+    )
+    l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+    val mb = lenientJson.encodeToString(manifest().copy(id = SOURCE))
+    l.db.extensions().upsertInstalled(
+        InstalledExtension(SOURCE, "https://repo.test/index.json", "Test", "1.0.0", mb, SOURCE_BUNDLE, keys.sign(mb.encodeToByteArray(), SOURCE_BUNDLE.encodeToByteArray())),
+    )
+    return l
+}
+
+private fun event(id: String, generation: Int = 0, ackAtMillis: Long? = null, ackOrigin: InboxAckOrigin? = null) = InboxEvent(
+    source = "a",
+    itemId = id,
+    creatorId = "c1",
+    creatorName = "C1",
+    type = ContentType.VIDEO,
+    title = id,
+    url = "https://x/$id",
+    entryKey = "a:$id",
+    subSource = "a",
+    subCreatorId = "c1",
+    generation = generation,
+    firstSeenAtMillis = START,
+    discovery = InboxDiscovery.DATED,
+    ackAtMillis = ackAtMillis,
+    ackOrigin = ackOrigin,
+)
+
+private fun video(sub: Subscription, id: String, title: String, at: Long, duration: Long = 600) = FeedItem(
+    source = sub.source,
+    itemId = id,
+    creatorId = sub.creatorId,
+    creatorName = sub.name,
+    type = ContentType.VIDEO,
+    title = title,
+    url = "https://x/$id",
+    durationSeconds = duration,
+    publishedAtMillis = at,
+)
+
+class InboxRecorderTest {
+    @Test fun followingThenFirstSuccessfulRefreshSetsBaselineAndRecordsNothing() = runTest {
+        var now = START
+        var ok = false
+        val l = extensionGraph({ ok }, { now })
+        l.subscriptions.subscribe(SOURCE, CreatorRef(CHANNEL, "Chan"), emptySet())
+        assertEquals(FollowState(SOURCE, CHANNEL), l.db.followStates().get(SOURCE, CHANNEL))
+
+        ok = true
+        now = START + HOUR
+        val result = l.feed.refresh(RefreshMode.ALL)
+        assertTrue(result.failed.isEmpty(), "refresh failed: ${result.failed}")
+        assertEquals(
+            FollowState(SOURCE, CHANNEL, generation = 0, baselineComplete = true, baselineAtMillis = now),
+            l.db.followStates().get(SOURCE, CHANNEL),
+        )
+        assertNotNull(l.db.feed().get(SOURCE, "old"))
+        assertEquals(emptyList(), l.db.inbox().list())
+    }
+
+    @Test fun aLaterRoundRecordsANewDatedItem() = runTest {
+        val f = RssFx()
+        f.followComplete(START)
+        f.now = START + DAY
+        f.entries += RssFx.Entry("new", f.now - HOUR)
+        val result = f.round()
+        assertTrue(result.failed.isEmpty(), "refresh failed: ${result.failed}")
+
+        val e = f.events().single()
+        assertEquals(RSS_SOURCE, e.source)
+        assertEquals("$FEED#new", e.itemId)
+        assertEquals("new", e.title)
+        assertEquals(RSS_SOURCE, e.subSource)
+        assertEquals(FEED, e.subCreatorId)
+        assertEquals(0, e.generation)
+        assertEquals(f.now, e.firstSeenAtMillis)
+        assertEquals(InboxDiscovery.DATED, e.discovery)
+        assertEquals("$RSS_SOURCE:$FEED#new", e.entryKey)
+        assertNull(e.ackAtMillis)
+    }
+
+    @Test fun aDatedItemDiscoveredFiveDaysLateAfterTheBaselineIsRecorded() = runTest {
+        val f = RssFx()
+        f.followComplete(START)
+        f.now = START + 10 * DAY
+        f.entries += RssFx.Entry("late", f.now - 5 * DAY)
+        val result = f.round()
+        assertTrue(result.failed.isEmpty(), "refresh failed: ${result.failed}")
+
+        val e = f.events().single()
+        assertEquals("late", e.title)
+        assertEquals(InboxDiscovery.DATED, e.discovery)
+    }
+
+    @Test fun anItemPublishedBeforeTheBaselineIsNotRecorded() = runTest {
+        val f = RssFx()
+        f.followComplete(START)
+        f.now = START + 10 * DAY
+        f.entries += RssFx.Entry("backfill", START - 1)
+        val result = f.round()
+        assertTrue(result.failed.isEmpty(), "refresh failed: ${result.failed}")
+
+        assertNotNull(f.lib.db.feed().get(RSS_SOURCE, "$FEED#backfill"))
+        assertEquals(emptyList(), f.events())
+    }
+
+    @Test fun aFailedFirstRefreshLeavesTheBaselinePending() = runTest {
+        val f = RssFx()
+        f.followPending()
+        f.failing = true
+        f.now = START + HOUR
+        val result = f.round()
+        assertTrue(result.failed.isNotEmpty())
+        val state = assertNotNull(f.lib.db.followStates().get(RSS_SOURCE, FEED))
+        assertFalse(state.baselineComplete)
+        assertNull(state.baselineAtMillis)
+        assertEquals(emptyList(), f.events())
+    }
+
+    @Test fun aRepeatedRefreshRecordsOnce() = runTest {
+        val f = RssFx()
+        f.followComplete(START)
+        f.now = START + DAY
+        f.entries += RssFx.Entry("once", f.now - HOUR)
+        val first = f.round()
+        assertTrue(first.failed.isEmpty(), "refresh failed: ${first.failed}")
+        f.now += HOUR
+        val second = f.round()
+        assertTrue(second.failed.isEmpty(), "refresh failed: ${second.failed}")
+
+        assertEquals(1, f.events().size)
+    }
+
+    @Test fun anUndatedNewItemIsRecordedAsUndated() = runTest {
+        val f = RssFx()
+        f.followComplete(START)
+        f.now = START + DAY
+        f.entries += RssFx.Entry("undated", null)
+        val result = f.round()
+        assertTrue(result.failed.isEmpty(), "refresh failed: ${result.failed}")
+
+        val e = f.events().single()
+        assertEquals("undated", e.title)
+        assertEquals(InboxDiscovery.UNDATED, e.discovery)
+    }
+
+    @Test fun mutedChannelAndNewUploadsOffStillRecord() = runTest {
+        val f = RssFx()
+        f.followComplete(START)
+        f.lib.subscriptions.setNotify(assertNotNull(f.lib.db.subscriptions().get(RSS_SOURCE, FEED)), NotifyMode.NEVER)
+        f.lib.prefs.set(NewUploadsPref, false)
+        f.now = START + DAY
+        f.entries += RssFx.Entry("muted", f.now - HOUR)
+        val result = f.round()
+        assertTrue(result.failed.isEmpty(), "refresh failed: ${result.failed}")
+
+        assertEquals(listOf("muted"), f.events().map { it.title })
+    }
+
+    @Test fun threeTranslationsOfChapterTwelveRecordOneEvent() = runTest {
+        val lib = testGraph(clock = { START + DAY })
+        val sub = Subscription("manga", "show", "Show", kind = SubscriptionKind.SERIES)
+        lib.db.subscriptions().upsert(sub)
+        lib.db.followStates().upsert(FollowState(sub.source, sub.creatorId, baselineComplete = true, baselineAtMillis = START))
+        fun translation(id: String) = FeedItem(
+            source = sub.source,
+            itemId = id,
+            creatorId = sub.creatorId,
+            creatorName = sub.name,
+            type = ContentType.COMIC,
+            title = "Chapter 12 $id",
+            url = "https://x/$id",
+            publishedAtMillis = START + DAY,
+            entry = EntryRef("series-1", "Show", sectionId = "s1", section = 1, number = 12.0),
+        )
+
+        RefreshWrites(lib.koin.get()).run {
+            add(sub, listOf(translation("en"), translation("pt"), translation("es")), null)
+            flush()
+        }
+
+        assertEquals(1, lib.db.inbox().list().size)
+    }
+
+    @Test fun twoLinkedCopiesRecordOneEvent() = runTest {
+        val lib = testGraph(clock = { START + DAY })
+        val a = Subscription("youtube", "UCa", "Alice")
+        val b = Subscription("peertube", "alice@pt", "Alice")
+        lib.db.subscriptions().insertIgnore(listOf(a, b))
+        lib.db.followStates().upsertAll(
+            listOf(
+                FollowState(a.source, a.creatorId, baselineComplete = true, baselineAtMillis = START),
+                FollowState(b.source, b.creatorId, baselineComplete = true, baselineAtMillis = START),
+            ),
+        )
+        lib.mediaLinkRepository.newMediaLink(a.asMember(), b.asMember())
+        lib.mediaLinkRepository.setSourceOrder(listOf(a.source, b.source))
+        val at = START + DAY
+        val first = video(a, "ya", "Rockets explained", at = at - 1_000, duration = 600)
+        val copy = video(b, "pb", "Rockets Explained!", at = at - 500, duration = 601)
+
+        RefreshWrites(lib.koin.get()).run {
+            add(a, listOf(first), null)
+            add(b, listOf(copy), null)
+            flush()
+        }
+
+        val e = lib.db.inbox().list().single()
+        assertEquals("${a.source}:ya", e.entryKey)
+    }
+
+    @Test fun anAcknowledgedEntryIsNotRecordedAgainInTheSameGeneration() = runTest {
+        val lib = testGraph(clock = { START + DAY })
+        val sub = Subscription("manga", "show", "Show", kind = SubscriptionKind.SERIES)
+        lib.db.subscriptions().upsert(sub)
+        lib.db.followStates().upsert(FollowState(sub.source, sub.creatorId, baselineComplete = true, baselineAtMillis = START))
+        fun chapter(id: String) = FeedItem(
+            source = sub.source,
+            itemId = id,
+            creatorId = sub.creatorId,
+            creatorName = sub.name,
+            type = ContentType.COMIC,
+            title = "Chapter 12 $id",
+            url = "https://x/$id",
+            publishedAtMillis = START + DAY,
+            entry = EntryRef("series-1", "Show", sectionId = "s1", section = 1, number = 12.0),
+        )
+
+        RefreshWrites(lib.koin.get()).run {
+            add(sub, listOf(chapter("en")), null)
+            flush()
+        }
+        val recorded = lib.db.inbox().list().single()
+        lib.db.inbox().markAck(listOf(recorded.entryKey), START + DAY, InboxAckOrigin.OPEN)
+
+        RefreshWrites(lib.koin.get()).run {
+            add(sub, listOf(chapter("pt")), null)
+            flush()
+        }
+
+        val events = lib.db.inbox().list()
+        assertEquals(1, events.size)
+        assertEquals("en", events.single().itemId)
+    }
+
+    @Test fun unfollowIncrementsGenerationAndDeletesPendingEvents() = runTest {
+        val lib = testGraph(clock = { START })
+        lib.db.subscriptions().upsert(Subscription("a", "c1", "C1"))
+        lib.db.followStates().upsert(FollowState("a", "c1", generation = 0, baselineComplete = true, baselineAtMillis = START))
+        lib.db.subscriptions().upsert(Subscription("b", "c2", "C2"))
+        lib.db.followStates().upsert(FollowState("b", "c2", generation = 0, baselineComplete = true, baselineAtMillis = START))
+        lib.db.history().upsert(HistoryEntry("a", "h1", ContentType.VIDEO, "h1", "https://x/h1", lastWatchedAtMillis = START))
+        lib.db.tracked().upsert(TrackedWork("a", "s1", ContentType.VIDEO, "S1", addedAtMillis = START, updatedAtMillis = START))
+        lib.db.inbox().insertIgnore(
+            listOf(
+                event("pending"),
+                event("acked", ackAtMillis = START, ackOrigin = InboxAckOrigin.OPEN),
+                event("other", ackAtMillis = null).copy(subSource = "b", subCreatorId = "c2", entryKey = "b:other"),
+            ),
+        )
+
+        lib.subscriptions.remove("a", "c1")
+
+        assertNull(lib.db.subscriptions().get("a", "c1"))
+        val state = assertNotNull(lib.db.followStates().get("a", "c1"))
+        assertEquals(1, state.generation)
+        assertEquals(setOf("acked", "other"), lib.db.inbox().list().map { it.itemId }.toSet())
+        assertEquals(0, assertNotNull(lib.db.followStates().get("b", "c2")).generation)
+        assertNotNull(lib.db.history().get("a", "h1"))
+        assertNotNull(lib.db.tracked().get("a", "s1"))
+    }
+
+    @Test fun refollowIncrementsGenerationAndIgnoresTheOldCatalogue() = runTest {
+        var now = START
+        var ok = true
+        val l = extensionGraph({ ok }, { now })
+        l.subscriptions.subscribe(SOURCE, CreatorRef(CHANNEL, "Chan"), emptySet())
+        val followed = assertNotNull(l.db.followStates().get(SOURCE, CHANNEL))
+        assertEquals(0, followed.generation)
+        assertFalse(followed.baselineComplete)
+        assertNull(followed.baselineAtMillis)
+        now += HOUR
+        assertTrue(l.feed.refresh(RefreshMode.ALL).failed.isEmpty())
+        assertTrue(assertNotNull(l.db.followStates().get(SOURCE, CHANNEL)).baselineComplete)
+
+        l.subscriptions.remove(SOURCE, CHANNEL)
+        val afterRemove = assertNotNull(l.db.followStates().get(SOURCE, CHANNEL))
+        assertEquals(1, afterRemove.generation)
+        assertNull(l.db.subscriptions().get(SOURCE, CHANNEL))
+
+        ok = false
+        now += HOUR
+        l.subscriptions.subscribe(SOURCE, CreatorRef(CHANNEL, "Chan"), emptySet())
+        val refollowed = assertNotNull(l.db.followStates().get(SOURCE, CHANNEL))
+        assertEquals(2, refollowed.generation)
+        assertFalse(refollowed.baselineComplete)
+        assertNull(refollowed.baselineAtMillis)
+
+        ok = true
+        now += HOUR
+        val result = l.feed.refresh(RefreshMode.ALL)
+        assertTrue(result.failed.isEmpty(), "refresh failed: ${result.failed}")
+        assertNotNull(l.db.feed().get(SOURCE, "old"))
+        val afterRefresh = assertNotNull(l.db.followStates().get(SOURCE, CHANNEL))
+        assertTrue(afterRefresh.baselineComplete)
+        assertEquals(now, afterRefresh.baselineAtMillis)
+        assertEquals(2, afterRefresh.generation)
+        assertEquals(emptyList(), l.db.inbox().list())
+    }
+}

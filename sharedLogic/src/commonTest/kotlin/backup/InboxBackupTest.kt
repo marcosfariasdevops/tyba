@@ -1,0 +1,64 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxEvent
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class InboxBackupTest {
+    @Test fun backupMergeKeepsTheHigherFollowGenerationAndACompleteBaseline() = runTest {
+        val src = testGraph()
+        val dst = testGraph()
+        src.db.followStates().upsertAll(
+            listOf(
+                FollowState("rss", "lower-src", generation = 2, baselineComplete = true, baselineAtMillis = 20),
+                FollowState("rss", "higher-src", generation = 4, baselineComplete = false, baselineAtMillis = 40),
+                FollowState("rss", "complete-src", generation = 5, baselineComplete = true, baselineAtMillis = 50),
+                FollowState("rss", "incomplete-src", generation = 6, baselineComplete = false, baselineAtMillis = 70),
+            ),
+        )
+        dst.db.followStates().upsertAll(
+            listOf(
+                FollowState("rss", "lower-src", generation = 3, baselineComplete = false, baselineAtMillis = 30),
+                FollowState("rss", "higher-src", generation = 3, baselineComplete = true, baselineAtMillis = 35),
+                FollowState("rss", "complete-src", generation = 5, baselineComplete = false, baselineAtMillis = 45),
+                FollowState("rss", "incomplete-src", generation = 6, baselineComplete = true, baselineAtMillis = 65),
+            ),
+        )
+
+        dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
+
+        val rows = dst.db.followStates().list().associateBy { it.creatorId }
+        assertEquals(3 to false, rows.getValue("lower-src").let { it.generation to it.baselineComplete })
+        assertEquals(4 to false, rows.getValue("higher-src").let { it.generation to it.baselineComplete })
+        assertEquals(5 to true, rows.getValue("complete-src").let { it.generation to it.baselineComplete })
+        assertEquals(6 to true, rows.getValue("incomplete-src").let { it.generation to it.baselineComplete })
+        assertEquals(40L, rows.getValue("higher-src").baselineAtMillis)
+        assertEquals(50L, rows.getValue("complete-src").baselineAtMillis)
+        assertEquals(65L, rows.getValue("incomplete-src").baselineAtMillis)
+    }
+
+    @Test fun backupMergeDropsInboxEventsOfAnOlderGenerationThanTheLocalFollow() = runTest {
+        val src = testGraph()
+        val dst = testGraph()
+        src.db.followStates().upsert(
+            FollowState("rss", "c1", generation = 2, baselineComplete = true, baselineAtMillis = 20),
+        )
+        dst.db.followStates().upsert(
+            FollowState("rss", "c1", generation = 3, baselineComplete = true, baselineAtMillis = 30),
+        )
+        src.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent("old", source = "rss", subSource = "rss", subCreatorId = "c1", generation = 2),
+                inboxEvent("current", source = "rss", subSource = "rss", subCreatorId = "c1", generation = 3),
+            ),
+        )
+
+        dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
+
+        assertEquals(setOf("current"), dst.db.inbox().list().map { it.itemId }.toSet())
+        assertEquals(3, dst.db.followStates().get("rss", "c1")?.generation)
+    }
+}
