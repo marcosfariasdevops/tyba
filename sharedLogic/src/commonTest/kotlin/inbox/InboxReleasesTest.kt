@@ -58,6 +58,34 @@ class InboxReleasesTest {
         }
     }
 
+    @Test fun anAcknowledgedOlderReleaseSettlesThePendingLinkedChapterUnlessItWasUndone() = runTest {
+        for (origin in listOf(null, InboxAckOrigin.UNDONE)) {
+            val lib = linkedSeries()
+            lib.round(older)
+            val acknowledged = lib.db.inbox().list().single()
+            lib.get<InboxRepository>().acknowledge(setOf(acknowledged.entryKey), InboxAckOrigin.OPEN)
+            val next = chapter(preferred, "a13", hour = 4, number = 13.0)
+            lib.round(a, newer, next)
+            // why: another device recorded the preferred copy before it saw the acknowledgement, so the two rows do not share a key
+            lib.db.inbox().insertIgnore(
+                listOf(
+                    acknowledged.copy(
+                        source = a.source, itemId = a.itemId, creatorId = a.creatorId, entry = a.entry, entryKey = "manga.a:ma:s1/1:12.0",
+                        subSource = a.source, subCreatorId = a.creatorId, ackAtMillis = null, ackOrigin = origin,
+                    ),
+                ),
+            )
+
+            lib.updates.record(emptyList(), INBOX_START + INBOX_DAY)
+
+            val rows = lib.db.inbox().list().associateBy { it.itemId }
+            assertEquals(setOf("b1", "a", "a13"), rows.keys)
+            assertEquals(if (origin == null) InboxAckOrigin.OPEN else InboxAckOrigin.UNDONE, rows.getValue("a").ackOrigin)
+            assertEquals(if (origin == null) rows.getValue("b1").ackAtMillis else null, rows.getValue("a").ackAtMillis)
+            assertEquals(null, rows.getValue("a13").ackAtMillis)
+        }
+    }
+
     /** Each follow has one event of the chapter under the preferred key, and the Inbox shows the chapter once, under the preferred series. */
     private suspend fun TestGraph.assertOneEntryOfBothFollows(message: String? = null) {
         val events = db.inbox().list()

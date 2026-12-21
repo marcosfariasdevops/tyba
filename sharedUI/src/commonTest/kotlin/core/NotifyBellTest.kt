@@ -34,14 +34,14 @@ import kotlin.test.assertEquals
 class NotifyBellTest : UiTest() {
     private fun str(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
-    @Test fun theBellMenuHoldsTheNotificationChoiceAndTheInboxSwitch() = runComposeUiTest {
+    @Test fun theBellMenuHoldsTheNotificationChoiceAndTheInboxCheckbox() = runComposeUiTest {
         var shown by mutableStateOf(true)
         var mode by mutableStateOf(NotifyMode.DEFAULT)
         setContent { TestHost(testGraph()) { NotifyBellAction(mode, { mode = it }, shown) { shown = it } } }
         onNodeWithContentDescription(str(CoreRes.string.notify_channel)).performClick()
 
         val inbox = str(CoreRes.string.inbox_show)
-        onNodeWithText(inbox).assertIsOn().assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+        onNodeWithText(inbox).assertIsOn().assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
         onNodeWithText(inbox).performClick()
         onNodeWithText(inbox).assertIsOff()
         assertEquals(false, shown)
