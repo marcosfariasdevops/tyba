@@ -125,7 +125,7 @@ public data class GroupExclusion(val groupId: Long, val excludedGroupId: Long)
     primaryKeys = ["source", "itemId"],
     foreignKeys = [ForeignKey(Subscription::class, ["source", "creatorId"], ["source", "creatorId"], onDelete = ForeignKey.CASCADE)],
     indices = [
-        Index("source", "creatorId", "type", "publishedAtMillis", "fetchedAtMillis"), Index("publishedAtMillis"),
+        Index("source", "creatorId", "type", "publishedAtMillis", "fetchedAtMillis"), Index("publishedAtMillis"), Index("firstSeenAtMillis"),
         Index(value = ["publishedAtMillis", "fetchedAtMillis", "source", "itemId"], orders = [Index.Order.DESC, Index.Order.DESC, Index.Order.ASC, Index.Order.ASC]),
     ],
 )

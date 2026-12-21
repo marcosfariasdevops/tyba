@@ -36,6 +36,7 @@ A removed device stays out: its `sync_removed` row is synced, so every member dr
 
 ## Rows and conflicts
 - SQLite triggers write each changed row's key to `sync_log` with a hybrid timestamp and the writing device. Deletes are tombstones, dropped after 90 days. A peer's row wins on a greater (timestamp, device). Peers pull by a per-device `seq` cursor.
+- `follow_states` does not use that timestamp rule: higher `generation` wins; at the same generation a completed baseline beats a pending one; when both are complete the later `baselineAtMillis` wins. Its rows seed at `COALESCE(baselineAtMillis, 0)`. `inbox_events` seeds at `COALESCE(ackAtMillis, firstSeenAtMillis)` and then follows the normal row rule.
 - Rows with numeric ids use random 63-bit ids. Devices sync only when their database versions match; protocol 4 is current.
 - Triggers are installed when the database opens and reconciled with the rows when stale. A tombstone is logged before the row goes, and a winning parent re-logs its children. History-like tables seed at their own time. Retention deletes are local and leave no tombstone.
 - Rows that only the author rule cannot settle wait at timestamp -1, unsent, until reviewed (see [What each device syncs](#what-each-device-syncs)).

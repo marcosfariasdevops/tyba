@@ -19,15 +19,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-private class Device(val id: String) {
+private class InboxDevice(val id: String) {
     val library: TestGraph = testGraph()
     val store = SyncStore(library.db)
     val cursors = mutableMapOf<String, Long>()
 }
 
-private suspend fun device(id: String) = Device(id).also { it.store.start(id) }
+private suspend fun inboxDevice(id: String) = InboxDevice(id).also { it.store.start(id) }
 
-private suspend fun pull(to: Device, from: Device) {
+private suspend fun pullInbox(to: InboxDevice, from: InboxDevice) {
     val all = mutableListOf<Change>()
     var cursor = to.cursors[from.id] ?: 0
     while (true) {
@@ -79,7 +79,7 @@ private fun followRow(s: FollowState): String = JsonObject(
 
 class InboxSyncTest {
     @Test fun aPeersUnreadReplayNeverClearsALocalAcknowledgement() = runTest {
-        val b = device("b")
+        val b = inboxDevice("b")
         val local = inboxEvent("e1", ackAtMillis = 100, ackOrigin = InboxAckOrigin.OPEN)
         b.library.db.inbox().upsertAll(listOf(local))
         val pk = """["rss","e1"]"""
@@ -94,7 +94,7 @@ class InboxSyncTest {
     }
 
     @Test fun theEarlierOfTwoAcknowledgementsWinsInSync() = runTest {
-        val b = device("b")
+        val b = inboxDevice("b")
         val first = inboxEvent("e1", ackAtMillis = 100, ackOrigin = InboxAckOrigin.OPEN)
         val second = inboxEvent("e2", ackAtMillis = 300, ackOrigin = InboxAckOrigin.PEER)
         b.library.db.inbox().upsertAll(listOf(first, second))
@@ -117,15 +117,15 @@ class InboxSyncTest {
     }
 
     @Test fun anEventOfAnOlderGenerationFromAnOfflinePeerIsDroppedAfterUnfollow() = runTest {
-        val a = device("a")
-        val b = device("b")
+        val a = inboxDevice("a")
+        val b = inboxDevice("b")
         a.library.db.subscriptions().upsert(Subscription("rss", "c1", "C1"))
         a.library.db.followStates().upsert(
             FollowState("rss", "c1", generation = 0, baselineComplete = true, baselineAtMillis = 10),
         )
         val event = inboxEvent("e1", subSource = "rss", subCreatorId = "c1", generation = 0)
         a.library.db.inbox().upsertAll(listOf(event))
-        pull(b, a)
+        pullInbox(b, a)
         assertEquals(1, b.library.db.inbox().list().size)
 
         a.library.subscriptions.remove("rss", "c1")
@@ -145,7 +145,7 @@ class InboxSyncTest {
 
     @Test fun followStateSyncKeepsTheHigherGeneration() = runTest {
         val pk = """["rss","c1"]"""
-        val localLower = device("b")
+        val localLower = inboxDevice("b")
         localLower.library.db.followStates().upsert(
             FollowState("rss", "c1", generation = 3, baselineComplete = false, baselineAtMillis = 30),
         )
@@ -167,7 +167,7 @@ class InboxSyncTest {
         assertFalse(kept.baselineComplete)
         assertEquals(30L, kept.baselineAtMillis)
 
-        val localHigher = device("b")
+        val localHigher = inboxDevice("b")
         localHigher.library.db.followStates().upsert(
             FollowState("rss", "c1", generation = 3, baselineComplete = false, baselineAtMillis = 30),
         )
@@ -190,7 +190,7 @@ class InboxSyncTest {
 
     @Test fun followStateSyncKeepsACompleteBaselineAtTheSameGeneration() = runTest {
         val pk = """["rss","c1"]"""
-        val localIncomplete = device("b")
+        val localIncomplete = inboxDevice("b")
         localIncomplete.library.db.followStates().upsert(
             FollowState("rss", "c1", generation = 4, baselineComplete = false, baselineAtMillis = 30),
         )
@@ -211,7 +211,7 @@ class InboxSyncTest {
         assertTrue(completed.baselineComplete)
         assertEquals(40L, completed.baselineAtMillis)
 
-        val localComplete = device("b")
+        val localComplete = inboxDevice("b")
         localComplete.library.db.followStates().upsert(
             FollowState("rss", "c1", generation = 4, baselineComplete = true, baselineAtMillis = 40),
         )

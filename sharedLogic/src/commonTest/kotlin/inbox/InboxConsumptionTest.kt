@@ -21,7 +21,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-private fun video(sub: Subscription, id: String, title: String, at: Long, duration: Long = 600) = FeedItem(
+private fun linkedVideo(sub: Subscription, id: String, title: String, at: Long, duration: Long = 600) = FeedItem(
     source = sub.source,
     itemId = id,
     creatorId = sub.creatorId,
@@ -55,8 +55,8 @@ class InboxConsumptionTest {
         lib.mediaLinkRepository.newMediaLink(a.asMember(), b.asMember())
         lib.mediaLinkRepository.setSourceOrder(listOf(a.source, b.source))
         val at = INBOX_START + INBOX_DAY
-        val first = video(a, "ya", "Rockets explained", at = at - 1_000, duration = 600)
-        val copy = video(b, "pb", "Rockets Explained!", at = at - 500, duration = 601)
+        val first = linkedVideo(a, "ya", "Rockets explained", at = at - 1_000, duration = 600)
+        val copy = linkedVideo(b, "pb", "Rockets Explained!", at = at - 500, duration = 601)
         RefreshWrites(lib.koin.get()).run {
             add(a, listOf(first), null)
             add(b, listOf(copy), null)
@@ -91,8 +91,8 @@ class InboxConsumptionTest {
         )
 
         assertEquals(2, lib.db.inbox().list().size)
-        consumed(a.source, "ya")
-        consumed(b.source, "pb")
+        lib.consumed(a.source, "ya")
+        lib.consumed(b.source, "pb")
         val row = assertNotNull(lib.db.history().get(b.source, "pb"))
         assertFalse(row.finished)
     }
@@ -122,11 +122,11 @@ class InboxConsumptionTest {
             durationMillis = 20,
             live = false,
         )
-        consumed("manga", "ch7")
+        lib.consumed("manga", "ch7")
         assertFalse(assertNotNull(lib.db.history().get("manga", "ch7")).finished)
 
         lib.history.markWatched(PlayItem("rss", "v1", ContentType.VIDEO, "v1", "https://x/v1", durationSeconds = 600))
-        consumed("rss", "v1")
+        lib.consumed("rss", "v1")
         assertTrue(assertNotNull(lib.db.history().get("rss", "v1")).finished)
 
         assertEquals(emptyList(), inbox.pendingGroups().first())
@@ -145,6 +145,6 @@ class InboxConsumptionTest {
             durationMillis = 600_000,
         )
 
-        consumed("rss", "v1")
+        lib.consumed("rss", "v1")
     }
 }

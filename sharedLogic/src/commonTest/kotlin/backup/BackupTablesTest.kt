@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMediaLink
@@ -156,7 +157,7 @@ class BackupTablesTest {
     private fun cases(): Map<String, suspend TestGraph.() -> Set<Any>> {
         val result = rows.toMutableMap()
         val follow = BackupTables.all.firstOrNull { "follow_states" in it.roomTables }?.name
-        if (follow != null && follow !in result) result[follow] = { rawRows("SELECT * FROM follow_states ORDER BY source, creatorId") }
+        if (follow != null && follow !in result) result[follow] = { db.followStates().list().map { Triple(it.source, it.creatorId, it.generation) }.toSet() }
         val inbox = BackupTables.all.firstOrNull { "inbox_events" in it.roomTables }?.name
         if (inbox != null && inbox !in result) result[inbox] = { rawRows("SELECT * FROM inbox_events ORDER BY source, itemId") }
         return result
@@ -355,9 +356,43 @@ class BackupTablesTest {
         dst.db.useWriterConnection { it.execSQL("INSERT INTO follow_states (source, creatorId, generation, baselineComplete, baselineAtMillis) VALUES ('rss', 'c1b', 7, 1, 9)") }
         dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
         assertEquals(
-            setOf(listOf("rss", "c1a", "3", "5"), listOf("rss", "c1b", "7", "9")),
-            dst.rawRows("SELECT source, creatorId, generation, baselineAtMillis FROM follow_states ORDER BY source, creatorId"),
+            setOf(
+                listOf<String?>("rss", "c1a", "3", "0", null),
+                listOf<String?>("rss", "c1b", "7", "1", "9"),
+            ),
+            dst.rawRows("SELECT source, creatorId, generation, baselineComplete, baselineAtMillis FROM follow_states ORDER BY source, creatorId"),
         )
+    }
+
+    @Test fun followStateRestoreKeepsLocalCompletedBaselineOnlyAtItsGeneration() = runTest {
+        val src = testGraph()
+        val dst = testGraph()
+        src.db.followStates().upsertAll(
+            listOf(
+                FollowState("rss", "new", generation = 5, baselineComplete = true, baselineAtMillis = 50),
+                FollowState("rss", "same", generation = 4, baselineComplete = true, baselineAtMillis = 40),
+                FollowState("rss", "src-higher", generation = 6, baselineComplete = true, baselineAtMillis = 60),
+                FollowState("rss", "local-higher", generation = 3, baselineComplete = true, baselineAtMillis = 30),
+                FollowState("rss", "src-complete", generation = 2, baselineComplete = true, baselineAtMillis = 20),
+            ),
+        )
+        dst.db.followStates().upsertAll(
+            listOf(
+                FollowState("rss", "same", generation = 4, baselineComplete = true, baselineAtMillis = 44),
+                FollowState("rss", "src-higher", generation = 5, baselineComplete = true, baselineAtMillis = 55),
+                FollowState("rss", "local-higher", generation = 7, baselineComplete = true, baselineAtMillis = 70),
+                FollowState("rss", "src-complete", generation = 2, baselineComplete = false),
+            ),
+        )
+        dst.backup.restore(src.backup.export(), RestoreMode.MERGE)
+        val expected = mapOf(
+            "new" to FollowState("rss", "new", generation = 5, baselineComplete = false),
+            "same" to FollowState("rss", "same", generation = 4, baselineComplete = true, baselineAtMillis = 44),
+            "src-higher" to FollowState("rss", "src-higher", generation = 6, baselineComplete = false),
+            "local-higher" to FollowState("rss", "local-higher", generation = 7, baselineComplete = true, baselineAtMillis = 70),
+            "src-complete" to FollowState("rss", "src-complete", generation = 2, baselineComplete = false),
+        )
+        assertEquals(expected, dst.db.followStates().list().associateBy { it.creatorId })
     }
 
     @Test fun cancellingTheRestoreWhileAnExtensionReinstallsEndsItWithoutFailingTheRest() = runBlocking<Unit> {

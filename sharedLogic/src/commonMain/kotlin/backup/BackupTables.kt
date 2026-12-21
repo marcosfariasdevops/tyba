@@ -401,24 +401,19 @@ private fun followStates() = backupTable(
     MergeRule.UNION,
     export = { db.followStates().list().map { it.toWire() } },
 ) { value, replace, _ ->
-    val restored = value.map { it.toEntity() }
-    if (replace) {
-        db.followStates().deleteAll()
-        db.followStates().upsertAll(restored)
-    } else {
-        val local = db.followStates().list().associateBy { it.source to it.creatorId }
-        val write = restored.mapNotNull { incoming ->
-            val have = local[incoming.source to incoming.creatorId] ?: return@mapNotNull incoming
-            when {
-                incoming.generation > have.generation -> incoming
-                incoming.generation < have.generation -> null
-                incoming.baselineComplete && !have.baselineComplete -> incoming
-                !incoming.baselineComplete && have.baselineComplete -> null
-                else -> null
-            }
+    val local = db.followStates().list().associateBy { it.source to it.creatorId }
+    val rows = value.map { it.toEntity() }.distinctBy { it.source to it.creatorId }.map { restored ->
+        val have = local[restored.source to restored.creatorId]
+        val generation = maxOf(restored.generation, have?.generation ?: Int.MIN_VALUE)
+        if (have != null && have.generation == generation && have.baselineComplete) {
+            have
+        } else {
+            // why: a backup has no feed rows, so a completed baseline in it could not tell the restored catalogue from new discoveries
+            restored.copy(generation = generation, baselineComplete = false, baselineAtMillis = null)
         }
-        if (write.isNotEmpty()) db.followStates().upsertAll(write)
     }
+    if (replace) db.followStates().deleteAll()
+    db.followStates().upsertAll(rows)
 }
 
 private fun inboxEvents() = backupTable(

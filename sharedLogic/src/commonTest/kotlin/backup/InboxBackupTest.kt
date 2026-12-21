@@ -33,10 +33,11 @@ class InboxBackupTest {
         val rows = dst.db.followStates().list().associateBy { it.creatorId }
         assertEquals(3 to false, rows.getValue("lower-src").let { it.generation to it.baselineComplete })
         assertEquals(4 to false, rows.getValue("higher-src").let { it.generation to it.baselineComplete })
-        assertEquals(5 to true, rows.getValue("complete-src").let { it.generation to it.baselineComplete })
+        assertEquals(5 to false, rows.getValue("complete-src").let { it.generation to it.baselineComplete })
         assertEquals(6 to true, rows.getValue("incomplete-src").let { it.generation to it.baselineComplete })
-        assertEquals(40L, rows.getValue("higher-src").baselineAtMillis)
-        assertEquals(50L, rows.getValue("complete-src").baselineAtMillis)
+        assertEquals(null, rows.getValue("lower-src").baselineAtMillis)
+        assertEquals(null, rows.getValue("higher-src").baselineAtMillis)
+        assertEquals(null, rows.getValue("complete-src").baselineAtMillis)
         assertEquals(65L, rows.getValue("incomplete-src").baselineAtMillis)
     }
 

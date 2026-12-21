@@ -55,6 +55,26 @@ public data class Applied(
 /** Last writer wins: the later timestamp, then the greater device id, so every device picks the same row. */
 internal fun newer(ch: Change, local: SyncLogEntry): Boolean = ch.ts > local.ts || (ch.ts == local.ts && ch.device > local.device)
 
+private const val FOLLOW_STATES = "follow_states"
+
+private fun JsonObject.flag(name: String): Boolean = this[name]?.jsonPrimitive?.contentOrNull.let { it == "1" || it == "true" }
+
+/** Positive when the peer's follow state wins: higher generation, then complete baseline, then later completed baseline time; 0 when equal, negative when the local row wins. */
+private fun followStateComparison(incoming: String, local: String): Int = run {
+    val a = rowParser.parseToJsonElement(incoming).jsonObject
+    val b = rowParser.parseToJsonElement(local).jsonObject
+    val ag = a["generation"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+    val bg = b["generation"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+    if (ag != bg) return@run ag.compareTo(bg)
+    val ac = a.flag("baselineComplete")
+    val bc = b.flag("baselineComplete")
+    if (ac != bc) return@run if (ac) 1 else -1
+    if (!ac) return@run 0
+    val at = a["baselineAtMillis"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: Long.MIN_VALUE
+    val bt = b["baselineAtMillis"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: Long.MIN_VALUE
+    at.compareTo(bt)
+}
+
 internal fun SyncLogEntry.toChange(): Change = Change(tbl, pk, ts, device, deleted, row, seq)
 
 private val rowParser = Json { ignoreUnknownKeys = true }
@@ -317,20 +337,19 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     skipped++
                     continue
                 }
-                val special = if (local != null) {
-                    when (ch.table) {
-                        "inbox_events" -> inboxChangeDecision(ch, local)
-                        "follow_states" -> followStateChangeDecision(ch, local)
-                        else -> null
+                val inbox = if (ch.table == "inbox_events" && local != null) inboxChangeDecision(ch, local) else null
+                val follow = if (ch.table == FOLLOW_STATES && !ch.deleted) {
+                    currentRow(this, ch.table, cols, pk)?.let { current ->
+                        runCatchingContained { followStateComparison(ch.row ?: "{}", current) }.getOrNull()
                     }
                 } else {
                     null
                 }
-                if (special == false) {
+                if (inbox == false || (follow != null && follow < 0)) {
                     skipped++
                     continue
                 }
-                if (local != null && special != true && !newer(ch, local)) {
+                if (local != null && !newer(ch, local) && inbox != true && (follow == null || follow <= 0)) {
                     skipped++
                     // why: the peer deleted a row this device edited later; the cascade's child tombstones that follow would empty it, so its children are logged anew to win over them
                     if (ch.deleted && !local.deleted) relogChildren(this, ch.table, pk)
@@ -426,22 +445,6 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             incomingAck != null && (localAck == null || incomingAck < localAck) -> true
             incomingAck == null && localAck != null -> false
             incomingAck != null && localAck != null && incomingAck > localAck -> false
-            else -> null
-        }
-    }
-
-    private fun followStateChangeDecision(ch: Change, local: SyncLogEntry): Boolean? {
-        if (local.deleted || ch.deleted) return null
-        val incoming = ch.row?.let(::parseRow) ?: return null
-        val have = local.row?.let(::parseRow) ?: return null
-        val incomingGeneration = incoming.intValue("generation") ?: return null
-        val localGeneration = have.intValue("generation") ?: return null
-        if (incomingGeneration != localGeneration) return incomingGeneration > localGeneration
-        val incomingComplete = incoming.boolValue("baselineComplete") ?: false
-        val localComplete = have.boolValue("baselineComplete") ?: false
-        return when {
-            incomingComplete && !localComplete -> true
-            !incomingComplete && localComplete -> false
             else -> null
         }
     }
@@ -616,14 +619,6 @@ private fun JsonObject.stringValue(name: String): String? = this[name]?.let { ru
 private fun JsonObject.longValue(name: String): Long? = stringValue(name)?.toLongOrNull()
 
 private fun JsonObject.intValue(name: String): Int? = stringValue(name)?.toIntOrNull()
-
-private fun JsonObject.boolValue(name: String): Boolean? = stringValue(name)?.let { value ->
-    when (value.lowercase()) {
-        "true" -> true
-        "false" -> false
-        else -> value.toIntOrNull()?.let { it != 0 }
-    }
-}
 
 /** A foreign key: [from] columns of the child that must match [to] columns of [parent]. */
 private class ParentKey(val parent: String, val from: List<String>, val to: List<String>)

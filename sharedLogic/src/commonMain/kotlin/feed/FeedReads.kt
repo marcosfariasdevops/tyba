@@ -75,7 +75,7 @@ internal class FeedReads(
             } else {
                 dao.observeFiltered(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, since, now, limit,
+                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, limit,
                 )
             }
 
@@ -87,7 +87,7 @@ internal class FeedReads(
             } else {
                 dao.observeFilteredByChannelCategory(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
+                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
                 )
             }
 
@@ -99,7 +99,7 @@ internal class FeedReads(
             } else {
                 dao.observeFilteredByItemCategory(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
+                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
                 )
             }
         }
