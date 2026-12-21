@@ -1,5 +1,5 @@
 #!/bin/sh
-# PreToolUse hook on Bash for every Claude Code session: sh .claude/hooks/git-guard.sh
+# PreToolUse hook on Bash for every Claude Code and Codex session (.claude/settings.json, .codex/hooks.json): sh .claude/hooks/git-guard.sh
 # A wrong edit can be reverted, so the model judges it; a git command that loses uncommitted work or rewrites pushed history cannot,
 # so it is denied (#1442): reset --hard, clean without -n, checkout -- / . / -f, switch -f / --discard-changes, worktree remove
 # --force, restore of the working tree, stash drop and clear, and
@@ -7,7 +7,8 @@
 # denies it (exit 2, reason on stderr).
 # why: a deny rule matches the raw command text, where * spans spaces, so git -C * restore * also denied a commit whose message said
 # "restore"; this reads the words of each simple command, so only the subcommand and its own flags count. It catches mistakes, not
-# an attempt to hide the command (an expansion, a script): auto mode's classifier still sees every call.
+# an attempt to hide the command (an expansion, a script, eval, xargs): in Claude Code auto mode's classifier still sees every call,
+# in Codex its own approval policy does.
 set -euf
 command=$(jq -r '.tool_input.command // ""')
 case $command in *git*) ;; *) exit 0 ;; esac
@@ -16,7 +17,8 @@ us=$(printf '\037')
 deny() { echo "git-guard: $1. It cannot be undone, so it never runs from an agent; ask the person to run it." >&2; exit 2; }
 
 # words <command>: each simple command on one line, its words separated by the unit separator (0x1f), quotes removed. ; & | ( ) and
-# newlines outside quotes end a command, a backslash before a newline joins the lines, and a here-document's body is skipped. It
+# newlines outside quotes end a command, a backslash before a newline joins the lines, a # comment and a here-document's body are
+# skipped. It
 # exits 3 on an unclosed quote
 words() {
     printf '%s' "$1" | awk '
@@ -59,6 +61,7 @@ words() {
                     hdwait = 1; continue
                 }
                 if (c == "\n") { endword(); if (delim != "") { endcmd(); skipbody(); continue } }
+                if (c == "#" && !inword) { while (i < n && substr(s, i + 1, 1) != "\n") i++; continue }
                 if (c == " " || c == "\t") { endword(); continue }
                 if (c ~ /[;&|()\n]/) { endcmd(); continue }
                 word = word c; inword = 1
@@ -84,14 +87,19 @@ check_command() {
     while [ $# -gt 0 ]; do
         case $1 in
             [A-Za-z_]*=*) case ${1%%=*} in *[!A-Za-z0-9_]*) break ;; esac; shift ;;
-            if | then | else | elif | while | until | do | '{' | '!' | time | env | command | exec | nohup | sudo) shift ;;
+            if | then | else | elif | while | until | do | '{' | '!' | time | command | exec | nohup | sudo) shift ;;
+            env) shift; while [ $# -gt 0 ]; do case $1 in -u | -C) shift; [ $# -eq 0 ] || shift ;; -*) shift ;; *) break ;; esac; done ;;
+            timeout) shift; while [ $# -gt 0 ]; do case $1 in -s | -k) shift; [ $# -eq 0 ] || shift ;; -*) shift ;; *) break ;; esac; done; [ $# -eq 0 ] || shift ;;
             *) break ;;
         esac
     done
     [ $# -gt 0 ] || return 0
     case $1 in
         sh | bash | */sh | */bash)
-            case ${2:-} in --*) ;; -*c*) [ $# -lt 3 ] || check "$3" ;; esac
+            shift
+            while [ $# -gt 0 ]; do
+                case $1 in --*) shift ;; -*c*) [ $# -lt 2 ] || check "$2"; return 0 ;; -*) shift ;; *) return 0 ;; esac
+            done
             return 0 ;;
         git | */git) shift ;;
         *) return 0 ;;

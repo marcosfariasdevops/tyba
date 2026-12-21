@@ -19,7 +19,8 @@ for c in 'git reset --hard' 'git reset --hard origin/dev' 'git -C /x reset --har
     'for w in a b; do git -C "$w" clean -fdx; done' 'if true; then git reset --hard; fi' '{ git stash drop; }' '! git stash drop' \
     'time git push -f' 'env git push -f' 'command git clean -f' "bash -lc 'git reset --hard'" 'git checkout -fq dev' \
     'git switch -f dev' 'git switch --discard-changes dev' 'git worktree remove --force ../x' \
-    "$(printf "cat <<'EOF'\nit's\nEOF\ngit reset --hard")"; do
+    "$(printf "cat <<'EOF'\nit's\nEOF\ngit reset --hard")" "$(printf "# don't keep the old tree\ngit reset --hard")" \
+    "bash -l -c 'git reset --hard'" 'env -i git push -f' 'timeout 60 git push --force' 'timeout -s KILL 5m git clean -f'; do
     expect "blocks: $c" denied "$c"
 done
 for c in 'git status' 'git -C /x commit -m "fix(player): restore the position"' 'git commit -m "chore: clean up --hard and -f"' \
@@ -28,7 +29,8 @@ for c in 'git status' 'git -C /x commit -m "fix(player): restore the position"' 
     'git push --follow-tags' 'git stash list' 'git stash pop' 'git reset --soft HEAD~1' 'ls -f' 'rm -f x' 'echo "git reset --hard"' \
     'git commit -m "unclosed' 'git clean -nd' 'git clean -ndx' 'git switch dev' 'git worktree remove ../x' \
     "$(printf 'cat > f <<EOF\ngit clean -f\nEOF\ngit status')" "$(printf 'cat <<-EOF\n\tgit reset --hard\n\tEOF')" \
-    "$(printf 'git commit -m "a \\\n b"')" 'cat <<< "git clean -f"'; do
+    "$(printf 'git commit -m "a \\\n b"')" 'cat <<< "git clean -f"' "$(printf '# stash first (git reset --hard would lose it)\ngit stash')" \
+    'git log --format=%H#x' 'echo a#b; git status'; do
     expect "allows: $c" run "$c"
 done
 finish_tests
