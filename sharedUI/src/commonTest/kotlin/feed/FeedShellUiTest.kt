@@ -35,6 +35,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -47,11 +48,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.AutoCategoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_collapsed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_expanded
@@ -59,6 +66,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -116,6 +125,7 @@ class FeedShellUiTest : UiTest() {
         type: ContentType,
         ids: List<String>,
         newestAt: Long = now,
+        rating: ContentRating? = null,
     ) {
         runBlocking {
             lib.db.subscriptions().upsert(Subscription(source, creatorId, creatorName, uploadGapMillis = HOUR, family = type.name))
@@ -131,6 +141,7 @@ class FeedShellUiTest : UiTest() {
                         title = "Title $id",
                         url = "https://x/$id",
                         publishedAtMillis = newestAt - index * 1_000L,
+                        contentRating = rating,
                         entryKey = "$source:$id",
                         subSource = source,
                         subCreatorId = creatorId,
@@ -431,6 +442,50 @@ class FeedShellUiTest : UiTest() {
     }
 
     private fun openLabel(label: String) = SemanticsMatcher("click label is $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
+
+    private val adultGroup = "feed-inbox-group-publisher/rss/adult"
+
+    private fun gatedInbox(style: SfwStyle): Pair<TestGraph, ContentGate> {
+        val lib = seeded()
+        seedInboxGroup(lib, "rss", "adult", "Secret Channel", ContentType.VIDEO, listOf("secret1"), rating = ContentRating.EROTICA)
+        runBlocking {
+            lib.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+            lib.prefs.set(SfwStylePref, style)
+            lib.prefs.set(SfwModePref, true)
+        }
+        return lib to ContentGate(sfwMode = true, style = style)
+    }
+
+    @Test fun aBlurredGroupAndItsEntriesAreMasked() = runComposeUiTest {
+        val (lib, gate) = gatedInbox(SfwStyle.BLUR)
+        seedInboxGroup(lib, "rss", "c1", "Video Channel", ContentType.VIDEO, listOf("ev1"), newestAt = now - HOUR)
+        val label = runBlocking { getString(CoreRes.string.sfw_blurred) }
+        setContent { TestHost(lib) { CompositionLocalProvider(LocalContentGate provides gate) { FeedScreen({}, onOpenSubscriptions = {}) } } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
+        waitUntilAtLeastOneExists(hasContentDescription("Inbox, 2 pending"))
+        onNodeWithTag("feed-mode-inbox").performClick()
+        waitUntilAtLeastOneExists(hasTestTag(adultGroup))
+        onNodeWithTag(adultGroup).assert(hasContentDescription(label))
+        onNodeWithText("Video Channel").assertExists()
+
+        onNodeWithTag(adultGroup).performClick()
+        waitUntil { onAllNodes(hasContentDescription(label)).fetchSemanticsNodes().size == 2 }
+        onNode(hasText("Secret", substring = true), useUnmergedTree = true).assertDoesNotExist()
+        onNode(hasText("secret1", substring = true), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun anInboxTheGateEmptiesSaysSoAndOffersToTurnSfwModeOff() = runComposeUiTest {
+        val (lib, gate) = gatedInbox(SfwStyle.HIDE)
+        setContent { TestHost(lib) { CompositionLocalProvider(LocalContentGate provides gate) { FeedScreen({}, onOpenSubscriptions = {}) } } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
+        onNodeWithTag("feed-mode-inbox").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("gate-empty"))
+        onNodeWithText("All caught up").assertDoesNotExist()
+        onNodeWithTag(adultGroup).assertDoesNotExist()
+
+        onNodeWithText("Turn off SFW mode").performClick()
+        waitUntilAtLeastOneExists(hasTestTag(adultGroup))
+    }
 
     @Test fun theInboxEditorHoldsOnlyWhatTheInboxReads() = runComposeUiTest {
         val (lib, groupId) = seededWithGroups()

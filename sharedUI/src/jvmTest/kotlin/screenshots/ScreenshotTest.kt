@@ -16,6 +16,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
@@ -34,9 +35,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
@@ -53,8 +59,6 @@ import io.gitlab.marcosfariasdev.tyba.testing.plus
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_comics
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
@@ -182,10 +186,29 @@ class ScreenshotTest {
 
     @Test fun feed() = every("feed")
 
-    @Test fun feedComics() = every("feed-comics", seedMore = ::seedComics) { open(s(CoreRes.string.feed_kind_comics), description = true) }
+    // why: the showcase follows several families, so Automatic keeps the shared grid and only a Feed set to open on Comics or Music draws their own layouts
+    private suspend fun startOnComics(graph: TestGraph, thumbs: Thumbs) {
+        seedComics(graph, thumbs)
+        graph.prefs.set(FeedStartPref, FeedStart.COMICS)
+    }
 
-    @Test fun feedComicsList() = every("feed-comics-list", seedMore = ::seedComics) {
-        open(s(CoreRes.string.feed_kind_comics), description = true)
+    private suspend fun startOnMusic(graph: TestGraph, thumbs: Thumbs) {
+        seedMusic(graph, thumbs)
+        graph.prefs.set(FeedStartPref, FeedStart.MUSIC)
+    }
+
+    private fun ComposeUiTest.clickTag(tag: String) {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag(tag).performClick()
+        waitForIdle()
+    }
+
+    @Test fun feedComics() = every("feed-comics", seedMore = ::startOnComics)
+
+    /** The Comics chip narrows the shared grid to comics. */
+    @Test fun feedMediaComics() = every("feed-media-comics", seedMore = ::seedComics) { clickTag("feed-media-COMICS") }
+
+    @Test fun feedComicsList() = every("feed-comics-list", seedMore = ::startOnComics) {
         open(s(CoreRes.string.feed_view), description = true)
         open(s(CoreRes.string.layout_list))
         // why: the View options stay open over the list until dismissed; a click on the corner outside the sheet and the menu closes either
@@ -193,7 +216,7 @@ class ScreenshotTest {
         waitForIdle()
     }
 
-    @Test fun feedMusic() = every("feed-music", seedMore = ::seedMusic) { open(s(CoreRes.string.feed_kind_music), description = true) }
+    @Test fun feedMusic() = every("feed-music", seedMore = ::startOnMusic)
 
     // why: the Feed's highlights row (docs/ui.md) needs drowned subscriptions, and the start-up round rewrites every upload gap from the items, so each channel
     // here has items at the cadence its gap says: two hourly channels bury a weekly one, and a comic series is drowned by its volume alone
@@ -226,6 +249,61 @@ class ScreenshotTest {
                 waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(surface).fetchSemanticsNodes().isNotEmpty() }
             }
         }
+    }
+
+    private fun publisher(id: String, name: String, avatar: String) = Subscription("fake-tube", id, name, avatar = avatar, addedAtMillis = NOW - 30 * 86_400_000L, lastRefreshMillis = NOW)
+
+    private fun pending(follow: Subscription, id: String, type: ContentType, title: String, thumb: String, at: Long, entry: EntryRef? = null) = InboxEvent(
+        source = follow.source,
+        itemId = id,
+        creatorId = follow.creatorId,
+        creatorName = follow.name,
+        type = type,
+        title = title,
+        url = "https://fake-tube.example.com/$id",
+        thumbnail = thumb,
+        publishedAtMillis = at,
+        entry = entry,
+        entryKey = "${follow.source}:$id",
+        subSource = follow.source,
+        subCreatorId = follow.creatorId,
+        generation = 0,
+        firstSeenAtMillis = at,
+        discovery = InboxDiscovery.DATED,
+    )
+
+    private suspend fun seedInbox(graph: TestGraph, thumbs: Thumbs) {
+        val hour = 3_600_000L
+        val videos = publisher("ib-videos", "Daily Build Log", thumbs.square(1))
+        val series = publisher("ib-series", "Lantern Street", thumbs.thumb(5)).copy(kind = SubscriptionKind.SERIES)
+        val music = publisher("ib-music", "The Fixture Quartet", thumbs.square(3))
+        val podcast = publisher("ib-podcast", "A Very Long Podcast Name That Does Not Fit On One Line Of A Phone", thumbs.square(4))
+        val follows = listOf(videos, series, music, podcast)
+        graph.db.subscriptions().insertIgnore(follows)
+        graph.db.followStates().upsertAll(follows.map { FollowState(it.source, it.creatorId, baselineComplete = true, baselineAtMillis = NOW - 30 * 24 * hour) })
+        graph.db.inbox().insertIgnore(
+            (1..3).map { n -> pending(videos, "ib-v$n", ContentType.VIDEO, "Building the workshop, part $n", thumbs.thumb(n), NOW - n * hour) } +
+                (1..4).map { n -> pending(series, "ib-c$n", ContentType.COMIC, "Chapter $n", thumbs.thumb(5), NOW - (30 - n) * hour, EntryRef("ib-series", "Lantern Street", "v1", 1, n.toDouble())) } +
+                pending(music, "ib-m1", ContentType.MUSIC, "Four Tests and a Mock", thumbs.square(3), NOW - 50 * hour) +
+                (1..2).map { n -> pending(podcast, "ib-p$n", ContentType.PODCAST, "Episode $n", thumbs.square(4), NOW - (70 + n) * hour) },
+        )
+    }
+
+    // why: the medium shots are 840 dp wide, which is already the expanded width class, so these medium shots are 700 dp, inside the medium class
+    private fun everyClass(name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, steps: ComposeUiTest.() -> Unit) = Width.entries.forEach { w -> listOf(false, true).forEach { shot(w, it, name, seedMore, if (w == Width.MEDIUM) 700 else w.dp, steps) } }
+
+    @Test fun feedInbox() = everyClass("feed-inbox", ::seedInbox) {
+        clickTag("feed-mode-inbox")
+        clickTag("feed-inbox-group-publisher/fake-tube/ib-videos")
+    }
+
+    @Test fun feedInboxEmpty() = everyClass("feed-inbox-empty") { clickTag("feed-mode-inbox") }
+
+    @Test fun feedFilterEditor() = everyClass("feed-filter-editor") {
+        clickTag("feed-filter-action")
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-filter-type-VIDEO-include").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-type-VIDEO-include").performScrollTo().performClick()
+        waitForIdle()
     }
 
     @Test fun library() = every("library") { open(s(Res.string.nav_library)) }

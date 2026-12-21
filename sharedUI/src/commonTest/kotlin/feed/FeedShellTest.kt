@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
@@ -828,5 +829,36 @@ class FeedShellTest : UiTest() {
         assertEquals(listOf("Comic Channel"), vm.inboxGroups.first { it.size == 1 }.map { it.title })
         vm.search("comic")
         assertEquals(2, vm.inboxBadge.first())
+    }
+
+    @Test fun aTypeFeedNarrowsTheInboxToItsMedia() = runTest {
+        seedInbox()
+        val vm = viewModel()
+        vm.selectMode(FeedMode.INBOX)
+        vm.inboxGroups.first { it.size == 2 }
+
+        vm.setKind(FeedKind.COMICS)
+
+        assertEquals(listOf("Comic Channel"), vm.inboxGroups.first { it.size == 1 }.map { it.title })
+        assertEquals(2, vm.inboxBadge.first())
+    }
+
+    @Test fun aSeriesFollowedThroughAChannelMatchesTheChannelsGroup() = runTest {
+        seedInbox()
+        follow("manga", "scans", "Scans", family = "COMIC", gap = HOUR)
+        db.followStates().upsertAll(listOf(FollowState("manga", "scans", baselineComplete = true, baselineAtMillis = now - DAY)))
+        db.inbox().insertIgnore(
+            listOf(inboxEvent("ch1", "manga", "scans", "Scans", ContentType.COMIC, now).copy(entry = EntryRef("work", "The Work", sectionId = "s", section = 1, number = 1.0))),
+        )
+        val groupId = graph.groups.create("Scans only", members = listOf(SubKey("manga", "scans")))
+        val vm = viewModel()
+        vm.selectMode(FeedMode.INBOX)
+        vm.inboxGroups.first { it.size == 3 }
+
+        vm.select(FeedFilter(groupId = groupId))
+        assertEquals(listOf("The Work"), vm.inboxGroups.first { it.size == 1 }.map { it.title })
+
+        vm.select(FeedFilter(excludedGroups = setOf(groupId)))
+        assertEquals(setOf("Video Channel", "Comic Channel"), vm.inboxGroups.first { it.size == 2 }.map { it.title }.toSet())
     }
 }
