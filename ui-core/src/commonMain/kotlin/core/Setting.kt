@@ -104,6 +104,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
@@ -358,6 +359,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_rotate_video
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_rotate_video_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_servers
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_source
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_background_refresh
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_background_refresh_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_every
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_for
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_for_hint
@@ -652,6 +655,7 @@ class Setting private constructor(
 
         val notifyUploads = add(SettingsSection.NOTIFICATIONS, CoreRes.string.notify_uploads, CoreRes.string.notify_uploads_hint, pref = NewUploadsPref)
         val notifyFor = add(SettingsSection.NOTIFICATIONS, CoreRes.string.notify_for, CoreRes.string.notify_for_hint, pref = NotifyForPref)
+        val notifyBackgroundRefresh = add(SettingsSection.NOTIFICATIONS, CoreRes.string.notify_background_refresh, CoreRes.string.notify_background_refresh_hint, pref = BackgroundRefreshPref)
         val notifyEvery = add(SettingsSection.NOTIFICATIONS, CoreRes.string.notify_every, pref = BackgroundCheckPref)
         val updatesRefreshNow = add(SettingsSection.UPDATES_SMART, CoreRes.string.updates_refresh_now, CoreRes.string.updates_refresh_now_hint)
         val updatesSmart = add(SettingsSection.UPDATES_SMART, CoreRes.string.updates_smart, CoreRes.string.updates_smart_hint, pref = SmartUpdatesPref)

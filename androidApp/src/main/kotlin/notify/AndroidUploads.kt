@@ -35,8 +35,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NEW_UPLOADS_SHOWN
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UploadWork
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsText
@@ -50,7 +50,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 import java.util.concurrent.TimeUnit
 
-/** New-upload notifications: a periodic refresh while they are on, and the notifications that refresh rounds announce. */
+/** New-upload notifications, and a periodic background refresh while background refresh is on. */
 object AndroidUploads {
     const val CHANNEL = "uploads"
     const val EXTRA_SOURCE = "tyba.source"
@@ -66,7 +66,7 @@ object AndroidUploads {
         val app = context.applicationContext
         device.onNewUploads = { works -> if (!inForeground) post(app, works) }
         MainScope().launch {
-            combine(prefs.pref(NewUploadsPref), prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.distinctUntilChanged().collect { (on, every) ->
+            combine(prefs.pref(BackgroundRefreshPref), prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.distinctUntilChanged().collect { (on, every) ->
                 val wm = WorkManager.getInstance(app)
                 if (!on) return@collect wm.cancelUniqueWork(WORK).let {}
                 val request = PeriodicWorkRequestBuilder<UploadsWorker>(every.minutes, TimeUnit.MINUTES)

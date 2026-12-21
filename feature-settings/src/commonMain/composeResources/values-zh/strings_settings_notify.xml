@@ -1,0 +1,13 @@
+<resources>
+    <plurals name="notify_every_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <plurals name="notify_every_hours">
+        <item quantity="other">%1$d 小时</item>
+    </plurals>
+    <string name="notify_close_quits">关闭窗口会退出 Tyba，检查也会停止。在 外观 › 布局 中开启“关闭时最小化”即可继续检查。</string>
+    <string name="notify_for_all">所有频道</string>
+    <string name="notify_for_often">我常看的频道</string>
+    <string name="notify_for_chosen">仅我开启的频道</string>
+    <string name="notify_often_empty">还没有频道属于“常看”层级，因此在有观看记录之前不会有通知。此选择会保留。</string>
+</resources>

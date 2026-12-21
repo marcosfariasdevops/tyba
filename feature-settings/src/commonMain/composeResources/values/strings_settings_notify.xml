@@ -1,0 +1,15 @@
+<resources>
+    <plurals name="notify_every_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="notify_every_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="notify_close_quits">Closing the window quits Tyba, so the checks stop. Turn on Minimize when closed in Appearance › Layout to keep them running.</string>
+    <string name="notify_for_all">All channels</string>
+    <string name="notify_for_often">Channels I watch often</string>
+    <string name="notify_for_chosen">Only channels I turn on</string>
+    <string name="notify_often_empty">No channel is in the Frequent watch tier yet, so no notifications will come until there is watch history. The choice is kept.</string>
+</resources>
