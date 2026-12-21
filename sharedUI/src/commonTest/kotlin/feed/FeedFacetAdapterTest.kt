@@ -1,0 +1,85 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.feed
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class FeedFacetAdapterTest {
+    private val group7 = FacetValue(FacetKind.GROUP, "7")
+    private val group3 = FacetValue(FacetKind.GROUP, "3")
+    private val video = FacetValue(FacetKind.MEDIA, ContentType.VIDEO.name)
+    private val podcast = FacetValue(FacetKind.MEDIA, ContentType.PODCAST.name)
+    private val music = FacetValue(FacetKind.MEDIA, ContentType.MUSIC.name)
+    private val daily = FacetValue(FacetKind.FREQUENCY, UploadFrequency.DAILY.name)
+    private val weekly = FacetValue(FacetKind.FREQUENCY, UploadFrequency.WEEKLY.name)
+    private val gaming = FacetValue(FacetKind.SOURCE_CATEGORY, "Gaming")
+    private val news = FacetValue(FacetKind.SOURCE_CATEGORY, "News")
+    private val sports = FacetValue(FacetKind.SOURCE_CATEGORY, "Sports")
+
+    @Test fun groupIncludeRoundTripsThroughTheGroupFacet() {
+        val filter = FeedFilter(groupId = 7L)
+        val selection = filter.toFacetSelection()
+        assertEquals(setOf(group7), selection.included[FacetKind.GROUP])
+        assertEquals(emptySet(), selection.excluded[FacetKind.GROUP].orEmpty())
+        assertEquals(filter, FeedFilter().withFacets(selection))
+    }
+
+    @Test fun groupExclusionsRoundTripThroughTheGroupFacet() {
+        val filter = FeedFilter(excludedGroups = setOf(3L, 7L))
+        val selection = filter.toFacetSelection()
+        assertEquals(setOf(group3, group7), selection.excluded[FacetKind.GROUP])
+        assertEquals(emptySet(), selection.included[FacetKind.GROUP].orEmpty())
+        assertEquals(filter, FeedFilter().withFacets(selection))
+    }
+
+    @Test fun mediaTypeIncludesAndExclusionsRoundTripThroughTheMediaFacet() {
+        val filter = FeedFilter(
+            types = setOf(ContentType.VIDEO, ContentType.PODCAST),
+            excludedTypes = setOf(ContentType.MUSIC),
+        )
+        val selection = filter.toFacetSelection()
+        assertEquals(setOf(video, podcast), selection.included[FacetKind.MEDIA])
+        assertEquals(setOf(music), selection.excluded[FacetKind.MEDIA])
+        assertEquals(filter, FeedFilter().withFacets(selection))
+    }
+
+    @Test fun frequencyIncludesAndExclusionsRoundTripThroughTheFrequencyFacet() {
+        val filter = FeedFilter(
+            frequencies = setOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY),
+            excludedFrequencies = setOf(UploadFrequency.RARELY),
+        )
+        val selection = filter.toFacetSelection()
+        assertEquals(setOf(daily, weekly), selection.included[FacetKind.FREQUENCY])
+        assertEquals(setOf(FacetValue(FacetKind.FREQUENCY, UploadFrequency.RARELY.name)), selection.excluded[FacetKind.FREQUENCY])
+        assertEquals(filter, FeedFilter().withFacets(selection))
+    }
+
+    @Test fun categoryIncludesAndExclusionsRoundTripThroughTheSourceCategoryFacet() {
+        val filter = FeedFilter(
+            categories = setOf("Gaming", "News"),
+            excludedCategories = setOf("Sports"),
+        )
+        val selection = filter.toFacetSelection()
+        assertEquals(setOf(gaming, news), selection.included[FacetKind.SOURCE_CATEGORY])
+        assertEquals(setOf(sports), selection.excluded[FacetKind.SOURCE_CATEGORY])
+        assertEquals(filter, FeedFilter().withFacets(selection))
+    }
+
+    @Test fun everySupportedFieldRoundTripsTogether() {
+        val filter = FeedFilter(
+            groupId = 7L,
+            types = setOf(ContentType.VIDEO, ContentType.PODCAST),
+            categories = setOf("Gaming", "News"),
+            frequencies = setOf(UploadFrequency.WEEKLY),
+            excludedGroups = setOf(3L),
+            excludedTypes = setOf(ContentType.MUSIC),
+            excludedCategories = setOf("Sports"),
+            excludedFrequencies = setOf(UploadFrequency.DAILY),
+        )
+        assertEquals(filter, FeedFilter().withFacets(filter.toFacetSelection()))
+    }
+}
