@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NEW_UPLOADS_SHOWN
@@ -49,6 +50,15 @@ import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 import java.util.concurrent.TimeUnit
+
+/** What the periodic uploads schedule should do on its next preference change. */
+internal sealed interface UploadsSchedule {
+    data object Cancel : UploadsSchedule
+
+    data class Periodic(val minutes: Long) : UploadsSchedule
+}
+
+internal fun uploadsSchedule(backgroundRefresh: Boolean, interval: BackgroundCheck): UploadsSchedule = if (backgroundRefresh) UploadsSchedule.Periodic(interval.minutes) else UploadsSchedule.Cancel
 
 /** New-upload notifications, and a periodic background refresh while background refresh is on. */
 object AndroidUploads {
@@ -68,10 +78,15 @@ object AndroidUploads {
         MainScope().launch {
             combine(prefs.pref(BackgroundRefreshPref), prefs.pref(BackgroundCheckPref)) { on, every -> on to every }.distinctUntilChanged().collect { (on, every) ->
                 val wm = WorkManager.getInstance(app)
-                if (!on) return@collect wm.cancelUniqueWork(WORK).let {}
-                val request = PeriodicWorkRequestBuilder<UploadsWorker>(every.minutes, TimeUnit.MINUTES)
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
-                wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
+                when (val schedule = uploadsSchedule(on, every)) {
+                    UploadsSchedule.Cancel -> wm.cancelUniqueWork(WORK).let {}
+
+                    is UploadsSchedule.Periodic -> {
+                        val request = PeriodicWorkRequestBuilder<UploadsWorker>(schedule.minutes, TimeUnit.MINUTES)
+                            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+                        wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
+                    }
+                }
             }
         }
     }

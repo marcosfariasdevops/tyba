@@ -1,9 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
@@ -54,7 +51,7 @@ class BackgroundRefreshSettingsTest : UiTest() {
         val refreshTitle = runBlocking { getString(refresh.title) }
         val everyTitle = runBlocking { getString(every.title) }
         onNodeWithText(everyTitle).assertExists()
-        onNode(hasText(refreshTitle) and isToggleable()).performClick()
+        onNodeWithText(refreshTitle).performClick()
         waitUntil { runBlocking { graph.prefs.pref(BackgroundRefreshPref).first() } }
     }
 }
