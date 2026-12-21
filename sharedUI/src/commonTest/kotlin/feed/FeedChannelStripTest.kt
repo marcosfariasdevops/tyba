@@ -6,7 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -106,11 +109,13 @@ class FeedChannelStripTest : UiTest() {
         onNode(hasContentDescription("Alpha Video", substring = true)).assertExists()
         onNode(hasContentDescription("Beta Video", substring = true)).assertExists()
 
-        onNodeWithText("Alpha").performClick()
+        // why: a picked channel also shows as an applied chip with the same name
+        val stripChannel = onNode(hasText("Alpha") and hasAnyAncestor(hasTestTag("feed-channel-strip")))
+        stripChannel.performClick()
         waitUntil { onAllNodes(hasContentDescription("Beta Video", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Alpha Video", substring = true)).assertExists()
 
-        onNodeWithText("Alpha").performClick()
+        stripChannel.performClick()
         waitUntil { onAllNodes(hasContentDescription("Beta Video", substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
         waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
