@@ -99,6 +99,11 @@ internal object Tables {
             SyncRole.Synced(SyncType.SUBSCRIPTIONS),
         ),
         Table(
+            "follow_states",
+            BackupRole.Mapped(setOf("source", "creatorId", "generation", "baselineComplete", "baselineAtMillis")),
+            SyncRole.Synced(SyncType.SUBSCRIPTIONS),
+        ),
+        Table(
             "user_groups",
             BackupRole.Mapped(setOf("name", "position", "types", "sources", "allChannels", "autoCategory", "ruleFields", "ruleText", "ruleRegex"), mapOf("id" to NEW_IDS)),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS),
@@ -231,6 +236,11 @@ internal object Tables {
             "updates",
             BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "roundAtMillis", "readAtMillis", "episode", "contentRating", "kind")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "COALESCE(R.readAtMillis, R.roundAtMillis)"),
+        ),
+        Table(
+            "inbox_events",
+            BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "contentRating", "kind", "episode", "entryKey", "subSource", "subCreatorId", "generation", "firstSeenAtMillis", "discovery", "ackAtMillis", "ackOrigin")),
+            SyncRole.Synced(SyncType.HISTORY, seedTime = "COALESCE(R.ackAtMillis, R.firstSeenAtMillis)"),
         ),
         Table(
             "queue",

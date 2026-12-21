@@ -141,6 +141,8 @@ public data class FeedItem(
     override val durationSeconds: Long? = null,
     val publishedAtMillis: Long? = null,
     val fetchedAtMillis: Long = 0,
+    /** When this device or a peer first stored the item; stable across refreshes. */
+    @ColumnInfo(defaultValue = "0") val firstSeenAtMillis: Long = 0,
     @ColumnInfo(defaultValue = "0") override val membersOnly: Boolean = false,
     @ColumnInfo(defaultValue = "0") val short: Boolean = false,
     /** Podcasting 2.0 `podcast:chapters` URL (docs/library.md); RSS items only. */
@@ -189,6 +191,64 @@ public data class UpdateEntry(
     override val contentRating: ContentRating? = null,
     /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); rows from before database 55 read as [ItemKind.MEDIA]. */
     @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
+) : ItemRow {
+    override val itemKind: ItemKind get() = kind
+}
+
+/** How a follow's first successful refresh was established and which epoch its events belong to. The row outlives an unfollow, so the generation is never lost. */
+@Entity(tableName = "follow_states", primaryKeys = ["source", "creatorId"])
+public data class FollowState(
+    val source: String,
+    val creatorId: String,
+    /** The follow epoch: unfollow and refollow increment it, events of an older generation are ignored. */
+    @ColumnInfo(defaultValue = "0") val generation: Int = 0,
+    /** True once the first successful refresh after the follow stored the catalogue. */
+    @ColumnInfo(defaultValue = "0") val baselineComplete: Boolean = false,
+    /** When the baseline completed; null until [baselineComplete]. */
+    val baselineAtMillis: Long? = null,
+)
+
+/** How an [InboxEvent] was discovered: with a publish date, without one after the baseline, or copied from the legacy updates table. */
+public enum class InboxDiscovery { DATED, UNDATED, LEGACY }
+
+/** How an [InboxEvent] was acknowledged: by opening it, marking it seen, consuming it, a peer's ack, or the legacy read state. */
+public enum class InboxAckOrigin { OPEN, MARK_SEEN, CONSUMED, PEER, LEGACY }
+
+/**
+ * One pending publication in the new Inbox (docs/library.md): a snapshot of its display fields plus the logical-entry key,
+ * follow, generation and acknowledgement state. It lives separately from [UpdateEntry] until the legacy table is removed.
+ */
+@Entity(
+    tableName = "inbox_events",
+    primaryKeys = ["source", "itemId"],
+    indices = [Index("ackAtMillis", "subSource", "subCreatorId"), Index("entryKey")],
+)
+public data class InboxEvent(
+    override val source: String,
+    override val itemId: String,
+    override val creatorId: String,
+    override val creatorName: String,
+    override val type: ContentType,
+    override val title: String,
+    override val url: String,
+    override val thumbnail: String? = null,
+    override val durationSeconds: Long? = null,
+    val publishedAtMillis: Long? = null,
+    @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+    @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
+    override val contentRating: ContentRating? = null,
+    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
+    /** Logical-entry key: equivalent copies of one chapter or one linked item share it. */
+    val entryKey: String,
+    /** The follow this event came from. */
+    val subSource: String,
+    val subCreatorId: String,
+    /** The follow generation this event was recorded under. */
+    val generation: Int,
+    val firstSeenAtMillis: Long,
+    val discovery: InboxDiscovery,
+    val ackAtMillis: Long? = null,
+    val ackOrigin: InboxAckOrigin? = null,
 ) : ItemRow {
     override val itemKind: ItemKind get() = kind
 }
@@ -530,6 +590,15 @@ public class Converters {
     @TypeConverter public fun fromRules(v: SmartRules?): String? = v?.let { rulesJson.encodeToString(SmartRules.serializer(), it) }
 
     @TypeConverter public fun toRules(v: String?): SmartRules? = v?.let { rulesJson.decodeFromString(SmartRules.serializer(), it) }
+
+    @TypeConverter public fun fromInboxDiscovery(v: InboxDiscovery): String = v.name
+
+    // why: a discovery from a newer version reads as legacy, not a crash
+    @TypeConverter public fun toInboxDiscovery(v: String): InboxDiscovery = InboxDiscovery.entries.firstOrNull { it.name == v } ?: InboxDiscovery.LEGACY
+
+    @TypeConverter public fun fromInboxAckOrigin(v: InboxAckOrigin?): String? = v?.name
+
+    @TypeConverter public fun toInboxAckOrigin(v: String?): InboxAckOrigin? = v?.let { s -> InboxAckOrigin.entries.firstOrNull { it.name == s } }
 }
 
 private val rulesJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }

@@ -14,11 +14,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
@@ -445,6 +449,39 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
     val kind: ItemKind = ItemKind.MEDIA,
 )
 
+@Serializable internal data class BFollowState(
+    val source: String,
+    val creatorId: String,
+    val generation: Int = 0,
+    val baselineComplete: Boolean = false,
+    val baselineAtMillis: Long? = null,
+)
+
+@Serializable internal data class BInboxEvent(
+    val source: String,
+    val itemId: String,
+    val creatorId: String,
+    val creatorName: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val entryKey: String,
+    val subSource: String,
+    val subCreatorId: String,
+    val generation: Int,
+    val firstSeenAtMillis: Long,
+    val discovery: InboxDiscovery = InboxDiscovery.LEGACY,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val publishedAtMillis: Long? = null,
+    @SerialName("episode") val entry: EntryRef? = null,
+    val thumbnails: List<SizedImage> = emptyList(),
+    val contentRating: ContentRating? = null,
+    val kind: ItemKind = ItemKind.MEDIA,
+    val ackAtMillis: Long? = null,
+    val ackOrigin: InboxAckOrigin? = null,
+)
+
 /** An installed extension, never its code (ADR 0008): restore installs it again from [repoUrl]; [domains] are the ones the user approved. */
 @Serializable internal data class BExtension(val id: String, val repoUrl: String, val name: String, val version: String, val domains: List<String> = emptyList())
 
@@ -578,6 +615,22 @@ internal fun QueueEntry.toWire() = BQueueItem(source, itemId, type, title, url, 
 internal fun BQueueItem.toEntity(position: Int, current: Boolean = this.current) = QueueEntry(position = position, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail, durationSeconds = durationSeconds, current = current, entry = entry, thumbnails = thumbnails, contentRating = contentRating, kind = kind)
 internal fun UpdateEntry.toWire() = BUpdate(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails, contentRating, kind)
 internal fun BUpdate.toEntity() = UpdateEntry(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails, contentRating, kind)
+
+internal fun FollowState.toWire() = BFollowState(source = source, creatorId = creatorId, generation = generation, baselineComplete = baselineComplete, baselineAtMillis = baselineAtMillis)
+internal fun BFollowState.toEntity() = FollowState(source = source, creatorId = creatorId, generation = generation, baselineComplete = baselineComplete, baselineAtMillis = baselineAtMillis)
+
+internal fun InboxEvent.toWire() = BInboxEvent(
+    source = source, itemId = itemId, creatorId = creatorId, creatorName = creatorName, type = type, title = title, url = url,
+    entryKey = entryKey, subSource = subSource, subCreatorId = subCreatorId, generation = generation, firstSeenAtMillis = firstSeenAtMillis,
+    discovery = discovery, thumbnail = thumbnail, durationSeconds = durationSeconds, publishedAtMillis = publishedAtMillis, entry = entry,
+    thumbnails = thumbnails, contentRating = contentRating, kind = kind, ackAtMillis = ackAtMillis, ackOrigin = ackOrigin,
+)
+internal fun BInboxEvent.toEntity() = InboxEvent(
+    source = source, itemId = itemId, creatorId = creatorId, creatorName = creatorName, type = type, title = title, url = url,
+    entryKey = entryKey, subSource = subSource, subCreatorId = subCreatorId, generation = generation, firstSeenAtMillis = firstSeenAtMillis,
+    discovery = discovery, thumbnail = thumbnail, durationSeconds = durationSeconds, publishedAtMillis = publishedAtMillis, entry = entry,
+    thumbnails = thumbnails, contentRating = contentRating, kind = kind, ackAtMillis = ackAtMillis, ackOrigin = ackOrigin,
+)
 
 internal fun mediaLinksToWire(links: List<MediaLink>, members: List<MediaLinkMember>): List<BMediaLink> {
     val byLink = members.groupBy { it.linkId }
