@@ -1000,7 +1000,8 @@ internal class FeedViewModel(
             }
         }
         if (selection.sources.isNotEmpty() && source !in selection.sources) return false
-        if (selection.groupId != null && subKey !in grouped.membersOf(selection.groupId).map { it.key }) return false
+        val groupId = selection.groupId
+        if (groupId != null && subKey !in grouped.membersOf(groupId).map { it.key }) return false
         if (selection.excludedGroups.any { id -> subKey in grouped.membersOf(id).map { it.key } }) return false
         val familyType = subscriptions.firstOrNull { it.key == subKey }?.family?.let { name -> ContentType.entries.firstOrNull { it.name == name } }
         val media = types[subKey].orEmpty().ifEmpty { listOfNotNull(familyType) }
