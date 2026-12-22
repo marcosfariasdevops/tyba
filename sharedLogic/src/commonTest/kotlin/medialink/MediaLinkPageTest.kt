@@ -26,8 +26,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
@@ -325,5 +329,26 @@ class MediaLinkPageTest {
             }
         }
         assertEquals(1, calls.count { it.contains("/uploads/alice") }, "fetched: $calls")
+    }
+
+    @Test fun aRetryFetchesOnlyTheMembersThatFailedAndKeepsTheOthersItems() = runBlocking<Unit> {
+        val lib = graph(chan("alice", items = "[" + upload("p1", "Beta", t0 + day) + "]"), chan("bob", fail = true))
+        val bob = MemberKey("ch.yt", SubscriptionKind.CHANNEL, "bob")
+        val id = lib.mediaLinkRepository.newMediaLink(NewMember(ptKey, "Alice", type = ContentType.VIDEO), NewMember(bob, "Bob", type = ContentType.VIDEO))
+        val retries = MutableStateFlow(0)
+        val pages = copyOnWriteList<MediaLinkPage>()
+        val watching = launch { lib.mediaLinkRepository.mediaLinkPage(id, retries.drop(1)).filterNotNull().collect { pages.add(it) } }
+        withTimeout(10_000) {
+            while (pages.none { p -> p.members.none { it.loading } }) delay(10)
+            retries.value = 1
+            while (calls.count { it.contains("/creator/bob") } < 2) delay(10)
+            while (pages.last().members.any { it.loading }) delay(10)
+        }
+        watching.cancel()
+        assertEquals(1, calls.count { it.contains("/creator/alice") }, "fetched: $calls")
+        assertEquals(1, calls.count { it.contains("/uploads/alice") }, "fetched: $calls")
+        val shown = pages.dropWhile { it.ids().isEmpty() }
+        assertTrue(shown.isNotEmpty() && shown.all { it.ids() == listOf("p1") })
+        assertNotNull(pages.last().members.first { it.view.key == bob }.error)
     }
 }

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,10 +21,12 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -57,9 +61,13 @@ globalThis.extension = {
         }
     }
 
-    private fun ComposeUiTest.open(graph: TestGraph, route: ChannelRoute, large: Boolean = false): ChannelViewModel {
+    private fun ComposeUiTest.open(graph: TestGraph, route: ChannelRoute, large: Boolean = false, gate: ContentGate = ContentGate()): ChannelViewModel {
         val viewModel = testChannelViewModel(graph, route)
-        setContent { TestHost(graph, shell = if (large) testShell(rail = true, large = true) else testShell()) { ChannelScreen(route, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel }) } }
+        setContent {
+            TestHost(graph, shell = if (large) testShell(rail = true, large = true) else testShell()) {
+                CompositionLocalProvider(LocalContentGate provides gate) { ChannelScreen(route, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel }) }
+            }
+        }
         return viewModel
     }
 
@@ -121,6 +129,14 @@ globalThis.extension = {
         waitForIdle()
         onNodeWithTag("detail-follow").assertIsOff()
         onNodeWithContentDescription("Notify about uploads").assertDoesNotExist()
+    }
+
+    @Test fun unfollowingOnAMaskedPageNamesNoOne() = runComposeUiTest(420, 1000) {
+        open(localGraph(alpha), local, gate = ContentGate(sfwMode = true, adultSources = setOf(alpha.source)))
+        waitUntilAtLeastOneExists(hasTestTag("detail-follow") and isOn(), 5_000)
+        onNodeWithTag("detail-follow").performClick()
+        waitUntilAtLeastOneExists(hasText("Unsubscribe"), 5_000)
+        onAllNodes(item("Alpha"), useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun aSourceWithNoChannelPageShowsTheStoredFeedAndSaysSo() = runComposeUiTest(420, 1000) {
