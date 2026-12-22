@@ -11,6 +11,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -36,9 +37,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_mark_watched
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.thumbnails_title
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -127,6 +133,19 @@ class SfwModeTest : UiTest() {
             }
         }
         onAllNodesWithText("18+").assertCountEquals(0)
+    }
+
+    @Test
+    fun theMenuOfABlurredItemNamesNeitherItNorItsCreator() = runComposeUiTest {
+        val graph = testGraph()
+        val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR)
+        val item = PlayItem("a", "1", ContentType.VIDEO, "Secret title", "u", "c", "Secret creator", contentRating = ContentRating.EROTICA)
+        setContent { TestHost(graph) { CompositionLocalProvider(LocalContentGate provides gate) { ItemMenu(true, {}, item, remember { testItemActions(graph).menuEvents() }) } } }
+        val (blurred, thumbnails, watched) = runBlocking { Triple(getString(CoreRes.string.sfw_blurred), getString(CoreRes.string.thumbnails_title), getString(CoreRes.string.history_mark_watched)) }
+        onNodeWithContentDescription(blurred).assertExists()
+        onNodeWithText(watched).assertExists()
+        onAllNodesWithText("Secret", substring = true).assertCountEquals(0)
+        onAllNodesWithText(thumbnails).assertCountEquals(0)
     }
 
     @Test
