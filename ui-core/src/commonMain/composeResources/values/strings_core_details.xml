@@ -8,6 +8,7 @@
     <string name="detail_read_again">Read again</string>
     <string name="detail_watch_again">Watch again</string>
     <string name="detail_listen_again">Listen again</string>
+    <string name="detail_resume_at">Resumes at %1$s</string>
     <string name="detail_read">Read</string>
     <string name="detail_save">Add to library</string>
     <string name="detail_follow">Follow</string>

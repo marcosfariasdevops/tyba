@@ -96,7 +96,7 @@ public data class ShelfState(
     val custom: List<CustomVolume> = emptyList(),
     /** Chapters picked on the page, in the order picked; empty when none or when the shelf is not selectable. */
     val selected: List<String> = emptyList(),
-    /** History of every chapter the shelf knows, by item id. */
+    /** History of every chapter the shelf knows and of the one to continue, by item id. */
     val progress: Map<String, HistoryEntry> = emptyMap(),
     /** The work's own grouping (ADR 0019); null when it follows the global setting. */
     val grouping: SeriesGrouping? = null,
@@ -333,7 +333,8 @@ public class SeriesShelf internal constructor(
 
     private fun forced(r: Raw): Boolean = r.grouping?.overSource == true
 
-    private fun knownIds(r: Raw): List<String> = (series.sections.flatMap { s -> r.pages[s.id]?.walk?.items.orEmpty() } + r.walked.orEmpty()).map { it.id }.distinct()
+    // why: the entry to continue may be in a volume that is not loaded, and the page still says where it goes on
+    private fun knownIds(r: Raw): List<String> = ((series.sections.flatMap { s -> r.pages[s.id]?.walk?.items.orEmpty() } + r.walked.orEmpty()).map { it.id } + listOfNotNull(r.continuing?.itemId)).distinct()
 
     private fun setPage(id: String, page: ShelfPage) {
         raw.update { it.copy(pages = it.pages + (id to page)) }

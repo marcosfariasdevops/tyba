@@ -38,7 +38,7 @@ internal fun VolumePicker(b: SeriesBody, st: ShelfState, onDismiss: () -> Unit) 
                         b.shelf?.open(v.id)
                         onDismiss()
                     }.testTag("volume-pick-${v.id}"),
-                    supportingContent = volumeState(b.words, v).label?.let { { Text(it) } },
+                    supportingContent = volumeState(b, v).label?.let { { Text(it) } },
                     leadingContent = { RadioButton(v.id == open, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )

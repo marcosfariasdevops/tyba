@@ -48,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesSections
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.viewed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
@@ -92,7 +93,19 @@ class SeriesBody(
     val rating: ContentRating? = info?.series?.contentRating,
 ) {
     /** What the shelf calls its volumes and entries. */
-    val words: ShelfWords get() = ShelfWords.of(comic)
+    val words: ShelfWords get() = ShelfWords.of(comic, terms.section)
+
+    /**
+     * The shelf draws covers: a comic's volumes always, a video series' seasons only when each has a picture the others do not, or one has a cover the
+     * user picked. Else it names them, since a row of the same poster tells nothing apart (docs/ui.md).
+     */
+    val showsCovers: Boolean get() {
+        val volumes = shelfState?.volumes.orEmpty()
+        if (comic || volumes.any { volumeOwnCover(this, it) != null }) return true
+        // why: a group the source did not make has only a frame of its first episode
+        val art = volumes.map { v -> v.art?.takeIf { v.volume.kind == VolumeKind.SOURCE } ?: info?.series?.poster }
+        return null !in art && art.distinct().size == art.size
+    }
 
     /** The open section's entries so far; null until they first load. */
     val page: SectionPage? get() = section?.let { pages[it.id] }

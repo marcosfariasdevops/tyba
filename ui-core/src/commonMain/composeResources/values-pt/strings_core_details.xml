@@ -8,6 +8,7 @@
     <string name="detail_read_again">Ler de novo</string>
     <string name="detail_watch_again">Assistir de novo</string>
     <string name="detail_listen_again">Ouvir de novo</string>
+    <string name="detail_resume_at">Continua em %1$s</string>
     <string name="detail_read">Ler</string>
     <string name="detail_save">Adicionar à biblioteca</string>
     <string name="detail_follow">Seguir</string>

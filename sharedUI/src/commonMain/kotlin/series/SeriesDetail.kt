@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.timeProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAbout
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailActions
@@ -67,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackStatusLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_resume_at
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_change
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
@@ -181,11 +183,12 @@ private fun primary(state: SeriesUiState, body: SeriesBody, play: (PlayItem) -> 
         body.finished == body.total -> DetailStep.AGAIN
         else -> DetailStep.OPEN
     }
+    val seen = (body.shelfState?.progress ?: body.progress)[item.itemId]
     return DetailPrimary.Ready(
         step,
         item.type,
         target = item.entry?.let { entryLabel(body.terms, it.section, it.number) },
-        resume = pageProgress((body.shelfState?.progress ?: body.progress)[item.itemId]),
+        resume = pageProgress(seen) ?: timeProgress(seen)?.let { stringResource(CoreRes.string.detail_resume_at, it) },
     ) { play(item) }
 }
 

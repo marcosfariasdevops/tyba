@@ -8,6 +8,7 @@
     <string name="detail_read_again">重新阅读</string>
     <string name="detail_watch_again">重新观看</string>
     <string name="detail_listen_again">重新收听</string>
+    <string name="detail_resume_at">从 %1$s 继续</string>
     <string name="detail_read">阅读</string>
     <string name="detail_save">加入媒体库</string>
     <string name="detail_follow">关注</string>

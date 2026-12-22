@@ -12,6 +12,7 @@
     <string name="entry_issue_short">#%1$s</string>
     <string name="entry_track_short">F%1$s</string>
     <string name="entry_label_join">%1$s %2$s</string>
+    <string name="entry_time_progress">%1$s de %2$s</string>
     <string name="entries_title_episode">Episódios</string>
     <string name="entries_title_chapter">Capítulos</string>
     <string name="entries_title_issue">Edições</string>

@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RemoveDone
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ButtonDefaults
@@ -92,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
@@ -197,7 +199,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_to
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volumes
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // why: docs/library.md, a series' volumes or seasons are a shelf of covers over the chosen one's entries, in one column at every width
@@ -260,8 +261,8 @@ class ShelfWords(
             CoreRes.string.series_season_download_failed, CoreRes.plurals.series_season_download_queued, CoreRes.string.history_mark_watched, CoreRes.string.history_mark_unwatched,
         )
 
-        /** A comic's words, or a video series'. */
-        fun of(comic: Boolean): ShelfWords = if (comic) COMIC else VIDEO
+        /** A comic's words, or a video series', whose groups the series calls [term]. */
+        fun of(comic: Boolean, term: SectionTerm): ShelfWords = (if (comic) COMIC else VIDEO).calling(term)
     }
 }
 
@@ -337,33 +338,37 @@ fun ChapterRowSkeleton(modifier: Modifier = Modifier) {
 fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val st = b.shelfState
     if (b.info == null || st == null) {
-        item(key = "shelf-skeleton", span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton") { VolumeShelfSkeleton() }
+        item(key = "shelf-skeleton", span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton") { if (b.comic) VolumeShelfSkeleton() else SectionChipsSkeleton() }
         // why: only comic and book chapters are number-led rows; a video series lists episodes with a 16:9 thumbnail
         items(4, key = { "chapter-skeleton$it" }, contentType = { "skeleton" }) { if (b.comic) ChapterRowSkeleton() else SkeletonRow(layout.thumbnail, shape = b.entryShape) }
         return
     }
     if (st.noEntries) {
         return item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-            EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
+            EmptyState(if (b.comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Outlined.VideoLibrary, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
         }
     }
     if (st.volumes.size > 1) {
         item(key = "shelf", span = { GridItemSpan(maxLineSpan) }, contentType = "shelf") { VolumeShelf(b, st, layout, actions) }
     } else if (st.walk == ShelfWalk.WALKING) {
         // why: the volumes come from the chapters still loading, so their place is held and the first chapters show below
-        item(key = "shelf-skeleton", span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton") { VolumeShelfSkeleton(cover = shelfCover(layout)) }
+        item(key = "shelf-skeleton", span = { GridItemSpan(maxLineSpan) }, contentType = "skeleton") { if (b.comic) VolumeShelfSkeleton(cover = shelfCover(layout)) else SectionChipsSkeleton() }
     }
     volumeChapters(b, st, layout, open, actions)
 }
 
 private fun shelfCover(layout: GridLayout): Dp = if (paneSizeClass(layout.width).atLeastMedium) WIDE_SHELF_COVER else SHELF_COVER
 
-/** The volumes in a row that scrolls sideways and keeps the chosen one in view; a long shelf also opens as a list ([VolumePicker]). */
+/**
+ * The volumes in a row that scrolls sideways and keeps the chosen one in view: covers, or their names where no picture tells them apart
+ * ([SeriesBody.showsCovers]). A long shelf also opens as a list ([VolumePicker]).
+ */
 @Composable
 private fun VolumeShelf(b: SeriesBody, st: ShelfState, layout: GridLayout, actions: VolumeActions?) {
     val chosen = st.volumes.indexOfFirst { it.id == st.open?.id }.coerceAtLeast(0)
     val state = rememberLazyListState(chosen)
     val cover = shelfCover(layout)
+    val covers = b.showsCovers
     var picking by remember { mutableStateOf(false) }
     // why: the volume to read is known only after the shelf shows, and the list picks one far away; a tap on a volume in view moves nothing
     LaunchedEffect(chosen) {
@@ -383,10 +388,13 @@ private fun VolumeShelf(b: SeriesBody, st: ShelfState, layout: GridLayout, actio
             LazyRow(
                 Modifier.fillMaxWidth().selectableGroup().testTag("volume-shelf"),
                 state,
-                contentPadding = PaddingValues(horizontal = (layout.inset - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm),
+                // why: a cover's tile holds its own padding, a chip has none
+                contentPadding = if (covers) PaddingValues(horizontal = (layout.inset - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm) else PaddingValues(horizontal = layout.inset),
+                horizontalArrangement = Arrangement.spacedBy(if (covers) 0.dp else Spacing.sm),
             ) {
-                items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, cover, actions) }
-                if (actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, cover, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
+                items(st.volumes, key = { it.id }, contentType = { "volume" }) { if (covers) VolumeBook(b, st, it, cover, actions) else SectionChip(b, st, it, actions) }
+                // why: a row of names has no blank cover to offer; the page's menu and the group's make a new one there
+                if (covers && actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, cover, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
             }
         }
     }
@@ -420,12 +428,13 @@ internal class VolumeState(val label: String?, val done: Boolean)
 
 /** How far volume [v] is read, from history: Read, 6/11, 6 read, or its chapter count when none is read. */
 @Composable
-internal fun volumeState(words: ShelfWords, v: ShelfVolume): VolumeState {
+internal fun volumeState(b: SeriesBody, v: ShelfVolume): VolumeState {
+    val words = b.words
     val total = v.count
     val finished = v.finished
     return when {
         total != null && total > 0 && finished >= total -> VolumeState(stringResource(words.done), true)
-        finished == 0 && !v.started -> VolumeState(total?.let { pluralStringResource(words.entries, it, it) }, false)
+        finished == 0 && !v.started -> VolumeState(total?.let { entryCountText(b.terms.entry, it) }, false)
         total != null -> VolumeState(stringResource(CoreRes.string.series_volume_progress, finished, total), false)
         else -> VolumeState(stringResource(words.finishedCount, finished), false)
     }
@@ -436,7 +445,7 @@ internal fun volumeState(words: ShelfWords, v: ShelfVolume): VolumeState {
 private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp, actions: VolumeActions?) {
     val context = LocalPlatformContext.current
     val selected = v.id == st.open?.id
-    val state = volumeState(b.words, v)
+    val state = volumeState(b, v)
     val own = volumeOwnCover(b, v)
     val art = v.art ?: b.info?.series?.poster
     var menu by remember { mutableStateOf(false) }
@@ -517,7 +526,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
 
         v.entries.isEmpty() -> if (failure.isEmpty()) {
             item(key = "empty/${v.id}", span = { GridItemSpan(maxLineSpan) }) {
-                EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
+                EmptyState(if (b.comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Outlined.VideoLibrary, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
             }
         }
 
@@ -548,7 +557,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
 @Composable
 private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: Dp, actions: VolumeActions?) {
     val context = LocalPlatformContext.current
-    val line = listOfNotNull(v.numbers?.let { entryNumbers(b.terms, it) }, v.count?.let { pluralStringResource(b.words.entries, it, it) }).joinToString(" · ").ifEmpty { null }
+    val line = listOfNotNull(v.numbers?.let { entryNumbers(b.terms, it) }, v.count?.let { entryCountText(b.terms.entry, it) }).joinToString(" · ").ifEmpty { null }
     val pickCover = volumeCoverPicker(b, v)
     val own = volumeOwnCover(b, v)
     var viewing by remember { mutableStateOf(false) }
@@ -587,11 +596,11 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
 }
 
 /** An own volume's own cover, null for any other volume or until one is picked. */
-private fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): ByteArray? = v.custom?.let { b.items.covers[b.source to volumeCoverRef(it)] }
+internal fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): ByteArray? = v.custom?.let { b.items.covers[b.source to volumeCoverRef(it)] }
 
 // why: the picker outlives the menu that starts it, so it is remembered where the menu is anchored; only an own volume has a cover to change
 @Composable
-private fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
+internal fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
     val custom = v.custom ?: return {}
     val ref = volumeCoverRef(custom)
     return rememberCoverPicker({ bytes -> b.items.setCover(b.source, ref, bytes) }, rememberCoroutineScope(), LocalNotices.current)
@@ -602,7 +611,7 @@ private fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
  * [actions] and once the volumes are walked, an own volume's Rename, Change chapters, Change cover and Delete, Organize and New volume.
  */
 @Composable
-private fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, dismiss: () -> Unit, viewCover: () -> Unit, pickCover: () -> Unit) {
+internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, dismiss: () -> Unit, viewCover: () -> Unit, pickCover: () -> Unit) {
     val item = @Composable { label: String, icon: ImageVector, tag: String, onClick: () -> Unit ->
         DropdownMenuItem(
             { Text(label) },
@@ -705,7 +714,7 @@ private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     MediaRow(
         ui, b.items.menu, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
-        meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, shown.language?.let(::languageName), shown.publishedAtMillis?.let { relativeTime(it) })
+        meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, timeProgress(seen), shown.language?.let(::languageName), shown.group, shown.publishedAtMillis?.let { relativeTime(it) })
             .joinToString(" · ").ifEmpty { null },
         metaLeading = entryFlags(entry),
         status = entryStatus(play),
