@@ -67,7 +67,7 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
         if (target != null) open.value = null
         onDispose {}
     }
-    KeepCategoryPlace(section, shownPage != null || open.value != null)
+    KeepCategoryPlace(section, shownPage?.name ?: open.value)
     CompositionLocalProvider(LocalOpenPage provides open) {
         val back = { open.value = null }
         val page = open.value
@@ -98,28 +98,28 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
 }
 
 /**
- * Starts a page at its top when [pageOpen] turns true and gives the category's page its place back when it closes, unless a link to the header of [section] closed it.
+ * Starts a [page] at its top when it opens, also over another one, and gives the category's page its place back when it closes (null), unless a link to the header of [section] closed it.
  * why: both are drawn in the one scrolling column of the category, and the tiles that open a page sit at the category's end
  */
 @Composable
-private fun KeepCategoryPlace(section: SettingsSection?, pageOpen: Boolean) {
+private fun KeepCategoryPlace(section: SettingsSection?, page: String?) {
     val scroll = LocalPageScroll.current ?: return
     val focus = LocalSettingFocus.current
     var place by rememberSaveable { mutableIntStateOf(0) }
-    var wasOpen by rememberSaveable { mutableStateOf(pageOpen) }
+    var last by rememberSaveable { mutableStateOf(page) }
     // why: the section when the page last opened or closed: Back from an [InPlace] page keeps it, a link changes it
     var under by rememberSaveable { mutableStateOf(section?.name) }
     // why: read before the page is measured, as a page shorter than the category pulls the scroll up
-    DisposableEffect(pageOpen) {
-        if (pageOpen && !wasOpen) place = scroll.value
+    DisposableEffect(page) {
+        if (page != null && last == null) place = scroll.value
         onDispose {}
     }
-    LaunchedEffect(pageOpen) {
-        if (pageOpen == wasOpen) return@LaunchedEffect
+    LaunchedEffect(page) {
+        if (page == last) return@LaunchedEffect
         val linked = section != null && section.landsOnHeader && section.name != under
-        wasOpen = pageOpen
+        last = page
         under = section?.name
-        if (pageOpen) {
+        if (page != null) {
             scroll.scrollTo(0)
         } else if (focus.target == null && !linked) {
             // why: the category's page is measured in this frame, and the scroll cannot go past what was measured
