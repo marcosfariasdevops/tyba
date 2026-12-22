@@ -77,7 +77,7 @@ class DetailPageTest : UiTest() {
     private val calls = DetailCalls()
 
     @Composable
-    private fun Page(model: DetailModel, contents: DetailContents?) = DetailPage(model, "t", calls.on("sfw off"), { Text(it, Modifier.testTag("bar")) }, contents = contents)
+    private fun Page(model: DetailModel, contents: DetailContents?) = DetailPage(model, "t", calls.on("sfw off"), { Text(it, Modifier.testTag("bar"), maxLines = 1) }, contents = contents)
 
     private fun ComposeUiTest.show(contents: DetailContents? = rows(), gate: ContentGate = ContentGate(), fontScale: Float = 1f, model: (LinkEvents) -> DetailModel) {
         val graph = testGraph()
