@@ -287,7 +287,7 @@ internal fun SeriesScreen(
                     )
                 }
             } else if (isBook) {
-                bookContents(info?.contents, shelfState?.progress?.get(route.seriesId), body.first?.let { book -> { offset -> onPlayFrom(book, offset.toLong()) } })
+                bookContents(info?.contents, shelfState?.progress?.get(route.seriesId), body.first?.let { book -> { offset: Int -> onPlayFrom(book, offset.toLong()) } })
             } else {
                 seriesBody(body, layout, volumeActions, rating, ownTabs = false, onPlay)
             }
