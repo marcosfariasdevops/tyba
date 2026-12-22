@@ -1,5 +1,5 @@
 <resources>
-    <string name="updates_section_smart">Smart updates</string>
+    <string name="updates_section_refresh">Refresh</string>
     <string name="updates_refresh_now">Refresh now</string>
     <string name="updates_refresh_now_hint">Checks the channels that are due. Stop keeps what was already fetched.</string>
     <string name="updates_smart">Smart updates</string>

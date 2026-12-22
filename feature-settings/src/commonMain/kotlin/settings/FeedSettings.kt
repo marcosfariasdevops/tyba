@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_audiobooks
@@ -30,11 +31,12 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_days
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Feed & library › Feed: the type the Feed opens on, and how many days Recent goes back. */
+/** Feed & library › Feed: the type the Feed opens on, and how many days Recent goes back and whether it hides what is finished. */
 @Composable
 fun FeedSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.FEED, shown) {
     ChoiceRow(Setting.feedStart, model.prefs, FeedStart.entries.map { it to stringResource(it.label) })
     ChoiceRow(Setting.feedRecentWindow, model.prefs, RecentWindow.entries.map { it to stringResource(CoreRes.string.updates_days, it.days) })
+    SwitchRow(Setting.feedHideFinished, model.prefs)
 }
 
 /** Feed & library › Library: the section it opens on, and how many episodes a series' groups hold. */

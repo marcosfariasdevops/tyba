@@ -73,7 +73,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import io.ktor.client.HttpClient
@@ -147,7 +146,6 @@ public class TestGraph(public val koin: Koin) {
     public val queueRepository: QueueRepository by lazy { koin.get() }
     public val mediaLinkRepository: MediaLinkRepository by lazy { koin.get() }
     public val tracking: TrackingRepository by lazy { koin.get() }
-    public val updates: UpdatesRepository by lazy { koin.get() }
     public val backup: BackupRepository by lazy { koin.get() }
     public val streams: StreamRepository by lazy { koin.get() }
     public val feed: FeedRepository by lazy { koin.get() }

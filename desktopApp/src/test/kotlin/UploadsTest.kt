@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.SourceOverview
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -126,6 +127,14 @@ class UploadsTest {
         advanceTimeBy(3 * 60 * 60_000L)
         runCurrent()
         assertEquals(2, feed.refreshes.size)
+    }
+
+    // why: AWT's balloons need its tray icon, which shows only while the window is hidden, and a native tray item has none
+    @Test fun aSystemWithNoNotificationServicePostsFromTheAwtTrayOrNotAtAll() {
+        assertEquals(DesktopNotifications.SERVICE, desktopNotifications(service = true, awtTray = false))
+        assertEquals(DesktopNotifications.SERVICE, desktopNotifications(service = true, awtTray = true))
+        assertEquals(DesktopNotifications.TRAY, desktopNotifications(service = false, awtTray = true))
+        assertEquals(DesktopNotifications.NONE, desktopNotifications(service = false, awtTray = false))
     }
 
     @Test fun titlesReachGdbusAsQuotedStrings() {

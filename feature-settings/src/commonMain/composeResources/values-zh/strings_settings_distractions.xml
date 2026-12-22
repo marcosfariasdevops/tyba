@@ -9,4 +9,5 @@
     <string name="hidden_words_kind_channel">标题和频道</string>
     <string name="sfw_style_blur">模糊</string>
     <string name="sfw_style_hide">隐藏</string>
+    <string name="distractions_note">短视频、直播、会员专属内容和隐藏关键词会同时从“最近”和“待看”中消失。视图的筛选可以隐藏更多，但不会让这些内容重新出现。</string>
 </resources>

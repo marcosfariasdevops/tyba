@@ -4,11 +4,16 @@ import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.encodeTranscripts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.parseFeedDateMillis
+import io.ktor.client.HttpClient
+
+private const val MAX_FEED_BYTES = 8L * 1024 * 1024
 
 public data class ParsedFeed(val title: String, val link: String?, val image: String?, val items: List<FeedItem>)
 
@@ -79,6 +84,29 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
         )
     }
     return ParsedFeed(title, link, image, items)
+}
+
+/** Fetches RSS and Atom feeds for a round and for a new follow. */
+internal class RssFeeds(
+    private val http: HttpClient,
+    private val feed: FeedDao,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    private val clock: () -> Long,
+) {
+    /** Fetches and parses the feed at [feedUrl] (at most 8 MB); an item keeps the publish time first stored for it. */
+    suspend fun fetch(feedUrl: String): ParsedFeed {
+        val xml = requireNotNull(http.getCapped(feedUrl, MAX_FEED_BYTES)) { "feed is larger than 8 MB: $feedUrl" }.decodeToString()
+        val now = clock()
+        val parsed = parseFeed(feedUrl, xml, now)
+        // why: a future date is clamped to now, and without the stored time it would move to the newest refresh on every fetch
+        return parsed.copy(
+            items = parsed.items.map { item ->
+                if (item.publishedAtMillis != now) return@map item
+                val first = feed.get(RSS_SOURCE, item.itemId)?.publishedAtMillis ?: return@map item
+                item.copy(publishedAtMillis = first)
+            },
+        )
+    }
 }
 
 public fun normalizeFeedUrl(input: String): String {

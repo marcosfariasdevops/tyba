@@ -5,7 +5,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
@@ -23,7 +24,7 @@ class ItemRowTest {
     @Test fun everyRowRoundTripsItsItemFields() {
         val rows = listOf<Pair<String, ItemRow>>(
             "feed" to FeedItem("rss", "i1", "c1", "Chan", ContentType.VIDEO, "T", "http://u", "http://t", 90, entry = entry),
-            "update" to UpdateEntry("rss", "i1", "c1", "Chan", ContentType.VIDEO, "T", "http://u", "http://t", 90, roundAtMillis = 1, entry = entry),
+            "inbox" to InboxEvent("rss", "i1", "c1", "Chan", ContentType.VIDEO, "T", "http://u", "http://t", 90, entry = entry, entryKey = "k", subSource = "rss", subCreatorId = "c1", generation = 0, firstSeenAtMillis = 1, discovery = InboxDiscovery.DATED),
             "history" to HistoryEntry("rss", "i1", ContentType.VIDEO, "T", "http://u", "c1", "Chan", "http://t", durationMillis = 90_000, lastWatchedAtMillis = 1, entry = entry),
             "queue" to item.toQueueEntry(0),
             "playlist" to item.toPlaylistEntry(1, 0, 1),

@@ -8,8 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -36,8 +36,7 @@ class ItemKindRowsTest {
     @Test fun backupsCarryTheKind() {
         val history = HistoryEntry("src", "s", ContentType.VIDEO, "Series", "u", lastWatchedAtMillis = 1, kind = ItemKind.SERIES)
         assertEquals(ItemKind.SERIES, history.toWire().toEntity().kind)
-        val update = UpdateEntry("src", "s", "c", "C", ContentType.VIDEO, "Series", "u", roundAtMillis = 1, kind = ItemKind.SERIES)
-        assertEquals(ItemKind.SERIES, update.toWire().toEntity().kind)
+        assertEquals(ItemKind.SERIES, inboxEvent("s").copy(kind = ItemKind.SERIES).toWire().toEntity().kind)
         assertEquals(ItemKind.SERIES, series.toQueueEntry(0).toWire().toEntity(0).kind)
         val download = series.toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1)
         assertEquals(ItemKind.SERIES, download.toWire().toEntity(DownloadStatus.DONE).itemKind)

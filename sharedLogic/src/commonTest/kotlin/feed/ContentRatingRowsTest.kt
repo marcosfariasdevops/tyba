@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -15,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -53,7 +53,7 @@ class ContentRatingRowsTest {
         val rows = listOf<ItemRow>(
             feedItem("i", ContentRating.EROTICA),
             historyEntry("i", ContentRating.EROTICA),
-            UpdateEntry(RSS_SOURCE, "i", "c", "Chan", ContentType.COMIC, "i", "u", roundAtMillis = 1, contentRating = ContentRating.EROTICA),
+            inboxEvent("i", contentRating = ContentRating.EROTICA),
             PlayItem(RSS_SOURCE, "i", ContentType.COMIC, "i", "u", contentRating = ContentRating.EROTICA),
         )
         for (r in rows) assertEquals(ContentRating.EROTICA, r.toPlayItem().contentRating, r::class.simpleName)
@@ -65,10 +65,10 @@ class ContentRatingRowsTest {
 
     @Test fun ratingsSurviveTheDatabase() = runBlocking {
         val l = graph("a" to ContentRating.PORNOGRAPHIC)
-        l.db.updates().insertAll(listOf(UpdateEntry(RSS_SOURCE, "a", "c", "Chan", ContentType.COMIC, "a", "u", roundAtMillis = 1, contentRating = ContentRating.SUGGESTIVE)))
+        l.db.inbox().insertIgnore(listOf(inboxEvent("a", contentRating = ContentRating.SUGGESTIVE)))
         assertEquals(ContentRating.PORNOGRAPHIC, l.db.feed().observe().first().single().contentRating)
         assertEquals(ContentRating.PORNOGRAPHIC, l.db.history().get(RSS_SOURCE, "a")!!.contentRating)
-        assertEquals(ContentRating.SUGGESTIVE, l.db.updates().list().single().contentRating)
+        assertEquals(ContentRating.SUGGESTIVE, l.db.inbox().list().single().contentRating)
     }
 
     @Test fun theFeedAndHistoryShowEverythingUnderTheTopLimit() = runBlocking {

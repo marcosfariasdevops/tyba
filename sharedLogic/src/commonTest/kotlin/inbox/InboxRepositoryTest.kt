@@ -375,7 +375,7 @@ class InboxRepositoryTest {
         assertTrue(inbox.entries(key).first().isEmpty())
         assertEquals(0, inbox.pendingGroupCount().first())
 
-        lib.updates.settle()
+        lib.inbox.settle()
 
         assertTrue(lib.db.inbox().list().isEmpty())
     }
@@ -407,7 +407,7 @@ class InboxRepositoryTest {
             ),
         )
 
-        lib.updates.settle()
+        lib.inbox.settle()
 
         val settled = lib.db.inbox().list().single { it.itemId == "pending" }
         assertEquals(ackedAt, settled.ackAtMillis)
@@ -429,12 +429,12 @@ class InboxRepositoryTest {
         assertEquals(1, lib.inbox.pendingGroupCount().first())
         assertEquals(listOf("undone"), lib.inbox.entries(key).first().map { it.itemId })
 
-        lib.updates.settle()
+        lib.inbox.settle()
         assertNull(lib.db.inbox().list().single { it.itemId == "undone" }.ackAtMillis)
 
         // why: the prune takes the acknowledged copy a year later, which must not change what the Inbox shows
         now = INBOX_START + 400 * INBOX_DAY
-        lib.updates.settle()
+        lib.inbox.settle()
         assertEquals(listOf("undone"), lib.db.inbox().list().map { it.itemId })
         assertEquals(1, lib.inbox.pendingGroupCount().first())
 
@@ -457,7 +457,7 @@ class InboxRepositoryTest {
 
         val token = inbox.acknowledgeGroup(InboxGroupKey.Publisher("rss", "c1"))
         assertTrue(lib.db.inbox().list().all { it.ackAtMillis == now })
-        lib.updates.settle()
+        lib.inbox.settle()
         inbox.undo(token)
 
         assertTrue(lib.db.inbox().list().all { it.ackAtMillis == null && it.ackOrigin == InboxAckOrigin.UNDONE })
@@ -479,7 +479,7 @@ class InboxRepositoryTest {
             lib.db.history().upsert(HistoryEntry("rss", id, ContentType.VIDEO, id, "https://x/$id", lastWatchedAtMillis = INBOX_START + INBOX_HOUR))
         }
 
-        lib.updates.settle()
+        lib.inbox.settle()
 
         val rows = lib.db.inbox().list().associateBy { it.itemId }
         assertEquals(INBOX_START + INBOX_HOUR, rows.getValue("watched").ackAtMillis)
