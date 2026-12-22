@@ -19,6 +19,25 @@ What the build does with each recommendation of Gradle's [performance guide](htt
 
 Run it with `gh workflow run build-perf.yml --ref <branch>`, optionally `-f scenarios="ui_abi logic_abi"`. A run that includes a journey scenario also runs the journey's dry run twice with two different requests, as `journey.sh` writes per run (`build/verify/journey-request.properties`; `-P` values would key the configuration cache), and says in the summary whether the second reused the configuration cache. The step summary lists each scenario's mean and median, and the `build-perf` artifact holds `profile-out/` (CSV, HTML, JSON and log) and the Kotlin build reports (`build/reports/kotlin-build/`), which say per compilation whether it ran incrementally and why not.
 
+## CI benchmark
+
+Two CI runs of different pull requests build different trees, so they do not say what a change to the CI did. `sh scripts/dev/benchmark.sh run` measures the jobs of `.github/workflows/ci.yml` on fixed commits, for the `.github` and `scripts/ci` of the pushed branch (`--ref`), and prints wall time, runner minutes, time per job, cache misses and tasks from the build cache:
+
+| Case | Commit against base | Gate |
+|---|---|---|
+| `small` | `55a5581b` against `50a91245`, a fix | light |
+| `large` | `534bc396` against `01a9455e`, a feature | light |
+| `full` | `413ee4ad` against `954d6299`, a milestone into `dev` | full |
+
+- `.github/workflows/benchmark.yml` calls `ci.yml`, so nothing is copied, and its jobs report as `gate / ...`, never as the required `check`. `scripts/ci/fixed-commit.sh` puts the fixed commit under the branch's own CI files. A change outside `.github` and `scripts/ci` (`gradle.properties`, `build-logic`) is not measured.
+- Cold restores no cache. Warm restores what a new branch gets, the caches of `dev` at that moment: compare warm runs only when "Caches of dev at" names the same commit in both (the script warns when it differs). A change to `.github/actions/gradle/action.yml` or to a build file also changes the cache keys.
+- Warm `full` is the floor: its tree was the tip of `dev` when the baseline ran, so everything it needs was cached. Cold is the ceiling. A real gate lies between, so a change to the caches (#1544, #1545) is judged by the usual runs on `dev` and on a milestone's branch (`timings.py` of `.agents/skills/ci-optimization`), not by warm `full`.
+- Wall time is the longest chain of jobs that need each other, as if none waited for a runner; the rest of the run's time has its own column. `timings.py` counts the wait in, so its wall times do not compare with these.
+- A run saves no cache. It leaves out the checks on a pull request's own commits and description, which take seconds.
+- `.agents/skills/ci-optimization/scripts/benchmark.py` runs finished runs again, with the CI they had. Use it for a workflow this one does not call (packages, release, nightly), and `benchmark.sh` to compare the CI of two branches on the same code.
+- Compare medians of three or more runs each, taken with the same script; a difference smaller than the spread is no result. `sh scripts/dev/benchmark.sh table <run id>...` prints the tables again.
+- GitHub dispatches only a workflow it knows: one on the default branch, or one that has run before.
+
 ## Incremental compilation in the shared modules
 
 The Kotlin build reports of `build-perf` (#1241) show why a non-ABI edit in a `commonMain` file of `sharedUI` or `sharedLogic` costs as much as an ABI one (an edit only in `jvmMain` or `androidMain` stays incremental): every such compilation ends in "Non-incremental compilation will be performed: Incremental compilation might be incorrect (KT-62686)". Kotlin 2.4's incremental runner (`IncrementalCompilerRunner`) throws `RequireRebuildForCorrectnessInKMPException` and rebuilds the whole compilation when the dirty set touches a non-leaf fragment, which in a multiplatform compilation is any `commonMain` (or `jvmSharedMain`) file; the safe path for a common edit is a full rebuild, and the only switch off it is the plugin's internal unsafe multiplatform option (`enableUnsafeIncrementalCompilationForMultiplatform` in the runner), which brings back the stale-resolution bug KT-62686 fixed. So the cost of an edit in shared code is the size of its module's compilation (`:sharedUI:compileKotlinJvm` about 33 s of compiler time on CI, `:sharedLogic:compileKotlinJvm` about 20 s), which is what Gradle feature modules reduce.
