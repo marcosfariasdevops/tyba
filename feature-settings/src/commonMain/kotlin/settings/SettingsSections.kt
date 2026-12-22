@@ -37,6 +37,9 @@ object InPlace {
     /** History › Per source: the list; `history:<source>` is one source's page. */
     const val HISTORY_SOURCES = "history"
 
+    /** [HISTORY_SOURCES] opened by a search hit on one of its rows, so Back returns to the results. */
+    const val HISTORY_SOURCES_HIT = "history-hit"
+
     /** Archive › Removed from archive. */
     const val REMOVED_DOWNLOADS = "removed"
 }
@@ -73,7 +76,7 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
         val back = { open.value = null }
         val page = open.value
         when {
-            shownPage != null -> SubPage(stringResource(shownPage.title), { focus.toResults?.invoke() ?: onSection(category.sections.first()) }) { SectionContent(model, shownPage, shownPage, slots) }
+            shownPage != null -> SubPage(stringResource(shownPage.title), { if (!focus.toResults()) onSection(category.sections.first()) }) { SectionContent(model, shownPage, shownPage, slots) }
 
             page == null -> {
                 val tiles: @Composable () -> Unit = { PageTiles(model, category, onSection) }
@@ -91,8 +94,11 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
             else -> slots.historySourcesPage(
                 model,
                 page.substringAfter(':', "").ifEmpty { null },
-                { id -> open.value = InPlace.HISTORY_SOURCES + id?.let { ":$it" }.orEmpty() },
-                back,
+                { id -> open.value = page.substringBefore(':') + id?.let { ":$it" }.orEmpty() },
+                {
+                    back()
+                    if (page.substringBefore(':') == InPlace.HISTORY_SOURCES_HIT) focus.toResults()
+                },
             )
         }
     }

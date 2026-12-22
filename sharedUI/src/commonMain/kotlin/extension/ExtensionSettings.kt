@@ -204,10 +204,8 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
     HoldLanding(hit != null && (installedList == null || openId != null || page != pageOf(hit)))
     // why: Back from the page a search hit opened returns to its results; one opened from the entry page since then returns there
     val leave = {
-        val results = focus.toResults.takeIf { page != null && page == pageOf(section) }
         viewModel.openPage(null)
-        results?.invoke()
-        Unit
+        if (page != null && page == pageOf(section)) focus.toResults()
     }
 
     // why: Settings > Notifications & refresh links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list

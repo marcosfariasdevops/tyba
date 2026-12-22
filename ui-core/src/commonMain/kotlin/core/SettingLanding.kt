@@ -33,9 +33,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** The row a picked search result brings into view and flashes (the one written from [target]), or the [section] whose header a link lands on. */
@@ -54,9 +55,9 @@ class SettingFocus {
     var page by mutableStateOf<SettingsCategory?>(null)
     internal var loading by mutableIntStateOf(0)
 
-    /** Returns to the results the page was opened from; null when the page was not opened by a search, or something else was opened since. */
-    // why: no state, as it is read only when Back is pressed and a new one draws nothing again
-    var toResults: (() -> Unit)? = null
+    /** Returns to the results the page was opened from; false, with nothing done, when the page was not opened by a search or something else was opened since. */
+    // why: it answers when Back is pressed, as whether there are results to return to changes without the page being drawn again
+    var toResults: () -> Boolean = { false }
 
     /** Lands on the row of [setting], also when it was the last one landed on. */
     fun seek(setting: Setting) {
@@ -64,12 +65,18 @@ class SettingFocus {
         target = setting
     }
 
+    /** Ends the wait for a row or a header that has not taken the hit: the person went on without it, and it may not move the page or the focus under their hands. */
+    fun giveUp() {
+        if (landed !== target) target = null
+        section = null
+    }
+
     private fun waitsFor(setting: Setting) = landed !== setting && (page != setting.section.category || loading > 0)
 
     /** Waits until the row of [setting] took the hit, or until its page has what it shows and the row is not on it. */
     suspend fun awaitRow(setting: Setting) {
         // why: only so a page that never answers does not keep a hit for ever
-        withTimeoutOrNull(LAST_RESORT_MILLIS) {
+        within(LAST_RESORT_MILLIS) {
             do {
                 snapshotFlow { waitsFor(setting) }.first { !it }
                 // why: a page left open closes, and the rows of new data are drawn, in the frames after
@@ -81,10 +88,22 @@ class SettingFocus {
     /** Lands on the header of [section], which clears [SettingFocus.section] once it is in view. */
     suspend fun landOnHeader(section: SettingsSection) {
         this.section = section
-        withTimeoutOrNull(LAST_RESORT_MILLIS) { snapshotFlow { this@SettingFocus.section }.first { it != section } }
+        within(LAST_RESORT_MILLIS) { snapshotFlow { this@SettingFocus.section }.first { it != section } }
         // why: a header that never showed is not landed on later
         if (this.section == section) this.section = null
     }
+}
+
+/** Runs [wait] and gives it up after [millis]. */
+// why: withTimeout runs on real time under Compose's desktop dispatcher, where a delay follows the clock of the composition, a test's included
+private suspend fun within(millis: Long, wait: suspend () -> Unit) = coroutineScope {
+    val waiting = launch { wait() }
+    val bound = launch {
+        delay(millis)
+        waiting.cancel()
+    }
+    waiting.join()
+    bound.cancel()
 }
 
 private const val LAST_RESORT_MILLIS = 10_000L

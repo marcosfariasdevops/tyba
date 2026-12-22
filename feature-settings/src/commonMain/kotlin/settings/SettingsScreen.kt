@@ -35,6 +35,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -43,7 +45,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -134,13 +140,14 @@ fun SettingsScreen(
     val margin = window.windowMargin
     val inner = remember { InnerPage() }
     val multiPane = listDetailTwoPane(window)
-    var from by remember { mutableStateOf<SearchHit?>(null) }
+    var from by rememberSaveable(stateSaver = SearchHitSaver) { mutableStateOf<SearchHit?>(null) }
     // why: Back from a hit returns to its results, so a person who opened the wrong one does not type again; on one pane they lie over the list
     val select = { picked: SettingsSection? ->
         val hit = from
         if (picked == null && hit != null) {
             from = null
             focus.target = null
+            focus.section = null
             if (!multiPane) onSection(null)
             scroll.show()
             search.reopen(hit.query)
@@ -148,7 +155,13 @@ fun SettingsScreen(
             onSection(picked)
         }
     }
-    SideEffect { focus.toResults = if (from == null) null else ({ select(null) }) }
+    SideEffect {
+        focus.toResults = {
+            val opened = from != null
+            if (opened) select(null)
+            opened
+        }
+    }
     // why: a link that names a section other than its category's first (Navigator.openSettings(section)) lands on its header; a search hit lands on its row instead
     LaunchedEffect(section) {
         // why: the user went elsewhere, so Back no longer returns to the results
@@ -179,7 +192,7 @@ fun SettingsScreen(
     val listScroll = rememberScrollState()
 
     CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) {
-        Box {
+        Box(Modifier.endsWait(focus)) {
             // why: on one pane the search bar is only in the list pane, so only that pane drives its scroll; a page above it would hand the bar every drag it never laid out to absorb
             Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { multiPane })) {
                 // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
@@ -248,6 +261,24 @@ fun SettingsScreen(
 
 /** The search a page was opened from: its [query], and the [section] its hit opened. */
 private class SearchHit(val query: String, val section: SettingsSection)
+
+private val SearchHitSaver = listSaver<SearchHit?, String>(
+    save = { hit -> if (hit == null) emptyList() else listOf(hit.query, hit.section.name) },
+    restore = { (query, name) -> SettingsSection.of(name)?.let { SearchHit(query, it) } },
+)
+
+/** Ends the wait of a hit in [focus] on the first press, scroll or key in the page. */
+private fun Modifier.endsWait(focus: SettingFocus): Modifier = pointerInput(focus) {
+    awaitPointerEventScope {
+        while (true) {
+            val type = awaitPointerEvent(PointerEventPass.Initial).type
+            if (type == PointerEventType.Press || type == PointerEventType.Scroll) focus.giveUp()
+        }
+    }
+}.onPreviewKeyEvent {
+    if (it.type == KeyEventType.KeyDown) focus.giveUp()
+    false
+}
 
 /** Takes a hit whose row does not show now (its switch is off), which is not there to land on, to the setting that shows it, else to the header of its section. */
 @Composable
