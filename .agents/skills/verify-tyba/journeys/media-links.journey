@@ -55,7 +55,6 @@ tag link-picker-new
 expect Media link
 wait 1000
 shot link-two-members
-desc More options
 click Add member
 expect Add a member to Fixture Comic
 clear
@@ -65,7 +64,6 @@ shot add-member-search-clips
 click Fake Channel Clips
 wait 1000
 expect-desc Fake Channel Clips, Channel on Fake Channel, Not followed
-desc More options
 click Add member
 expect Add a member to Fixture Comic
 wait 1000

@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
@@ -29,6 +30,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -147,6 +149,20 @@ class MediaLinkViewModelTest : UiTest() {
         val member = vm.items.first { it.member?.series != null }.member
         assertEquals(MemberKey("s.ext", SubscriptionKind.SERIES, "saga"), member?.key)
         assertNull(member?.channel)
+    }
+
+    @Test fun aRefreshFetchesAnUnfollowedMemberThatFailedAgain() = runTest {
+        db.subscriptions().insertIgnore(listOf(alpha))
+        val id = graph.mediaLinkRepository.newMediaLink(alpha.asMember(), Subscription("t.ext", "c", "Lantern Films").asMember())
+        val vm = viewModel(id)
+        assertNotNull(vm.uiState.first { s -> s.page?.members.orEmpty().any { it.error != null } }.page)
+        val code = """globalThis.extension = { async creator(id) { return { id, name: "Lantern Films", url: "https://t.test/c" }; }, async uploads() { return { items: [{ id: "v1", type: "video", title: "First film", url: "https://t.test/v1" }] }; } };"""
+        val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
+        graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+        vm.refresh()
+        val page = vm.uiState.first { it.page?.recent.orEmpty().isNotEmpty() }.page
+        assertEquals(listOf("First film"), page?.recent?.map { it.item.title })
+        assertTrue(page?.members.orEmpty().all { it.error == null })
     }
 
     @Test fun theViewButtonsPickIsStoredAsTheChannelLayout() = runTest {
