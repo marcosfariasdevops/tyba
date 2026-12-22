@@ -58,10 +58,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -165,6 +167,15 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         pageOf(section)?.let(viewModel::openPage)
         onDispose {}
     }
+    // why: a search hit in the section that already shows leaves [section] as it was, so the hit itself opens its page over the one the user moved to
+    val hit = LocalSettingFocus.current.target?.section?.takeIf { it.category == SettingsCategory.SOURCES }
+    DisposableEffect(hit) {
+        if (hit != null) {
+            viewModel.openExtension(null)
+            viewModel.openPage(pageOf(hit))
+        }
+        onDispose {}
+    }
     var firstUse by remember { mutableStateOf<RepoPreview?>(null) }
     var removeRepoUrl by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -217,7 +228,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
         // why: the whole text of a failed fetch runs to many lines, so the row names the failure and keeps the text for Details
         if (r.error == null) loadError?.let { ErrorNote(it, stringResource(Res.string.ext_repo_unreachable), { reload++ }, "ext-repo-error") }
-        mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", MaterialTheme.colorScheme.error) }
+        mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", color = MaterialTheme.colorScheme.error) }
     }
 
     if (open != null) {
@@ -305,7 +316,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                             }
                         }
                     }
-                    message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+                    message?.let { SettingNote(stringResource(it), color = if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
                     status()
                     if (repos.none { it.url == OFFICIAL_REPO_URL }) OfficialRepoOffer(r.busy) { r.run { viewModel.addOfficialRepo() } }
                     if (repos.isEmpty()) SettingNote(stringResource(CoreRes.string.ext_no_repos))

@@ -34,4 +34,12 @@
     <string name="settings_backup_hint">Criar, restaurar, backups automáticos</string>
     <string name="settings_pages_integrations">Integrações de terceiros</string>
     <string name="settings_pages_backup">Backup e arquivos</string>
+    <string name="settings_scope_synced">Sincronizado</string>
+    <string name="settings_scope_device">Só neste dispositivo</string>
+    <string name="settings_shows_each_source">Na página de cada fonte</string>
+    <string name="settings_shows_each_extension">Na página de cada extensão</string>
+    <string name="settings_shows_once_hidden">Aparece quando há um canal oculto</string>
+    <string name="settings_shows_once_followed">Aparece quando você segue algo</string>
+    <string name="settings_shows_once_removed">Aparece quando um item é removido do arquivo</string>
+    <string name="settings_shows_once_server">Aparece quando há uma conta de provedor ou um arquivo de servidor</string>
 </resources>

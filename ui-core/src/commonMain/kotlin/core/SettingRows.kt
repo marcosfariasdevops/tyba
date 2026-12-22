@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,20 +65,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
-
-/** The row a picked search result brings into view and flashes (the one written from [target]), or the [section] whose header a link lands on. */
-@Stable
-class SettingFocus {
-    var target by mutableStateOf<Setting?>(null)
-    var section by mutableStateOf<SettingsSection?>(null)
-}
-
-val LocalSettingFocus = staticCompositionLocalOf { SettingFocus() }
 
 /**
  * The page a category opens inside itself (an extension's page, a list under Extensions). On one pane the app bar shows its [title] and takes its back arrow, so the page leaves its own out; on two panes the page draws both.
@@ -99,6 +88,7 @@ val LocalInnerPage = staticCompositionLocalOf<InnerPage?> { null }
 @Composable
 fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
     if (shown != null && shown != section) return
+    val headed = shown == null && section.named
     if (shown == null) {
         val focus = LocalSettingFocus.current
         val requester = remember { BringIntoViewRequester() }
@@ -109,11 +99,15 @@ fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composa
                 focus.section = null
             }
         }
-        Box(Modifier.bringIntoViewRequester(requester)) {
+        val entry = Setting.header(section)
+        val scope = Setting.scopeOf(section)
+        // why: an entry titled as its section has no row, so a search hit on it lands here
+        Box(Modifier.bringIntoViewRequester(requester).then(if (entry == null) Modifier else Modifier.landsOn(entry))) {
             // why: a category with one section would only repeat the page's title
-            if (section.named) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, Setting.header(section)?.help?.let { stringResource(it) })
+            if (headed) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, entry?.help?.let { stringResource(it) }, trailing = if (scope == null) null else ({ ScopeLabel(scope) }))
         }
     }
+    if (!headed) SectionScopeLine(section)
     SettingsGroup { content() }
 }
 
@@ -242,25 +236,12 @@ private fun RowTile(
     toggle: Toggle? = null,
     supportingContent: (@Composable () -> Unit)? = null,
 ) {
-    val focus = LocalSettingFocus.current
-    val target = focus.target
-    val requester = remember { BringIntoViewRequester() }
-    val flash = remember { Animatable(0f) }
+    val landing = rememberLanding(setting)
     val flashColor = MaterialTheme.colorScheme.primary
-    // why: a picked search result lands on its row: scrolled into view, then a tint that fades
-    if (target != null && target.id == setting?.id) {
-        LaunchedEffect(target) {
-            requester.bringIntoView()
-            flash.snapTo(1f)
-            delay(600)
-            flash.animateTo(0f, tween(1_200))
-            if (focus.target === target) focus.target = null
-        }
-    }
     val inGroup = LocalInGroup.current
     val (tileShape, place) = rememberTileShape()
     val base = if (inGroup) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
-    val colors = ListItemDefaults.colors(containerColor = flashColor.copy(alpha = 0.28f * flash.value).compositeOver(base))
+    val colors = ListItemDefaults.colors(containerColor = flashColor.copy(alpha = landing.tint).compositeOver(base))
     // why: Material draws disabled content at 38% of its colour; a row with no click of its own has no enabled state to do it, and a switch row is static to Material
     val dim = if (enabled || onClick != null) Modifier else Modifier.alpha(0.38f)
     val headline: @Composable () -> Unit = {
@@ -274,30 +255,20 @@ private fun RowTile(
             }
         }
     }
-    val supporting: (@Composable () -> Unit)? = when {
-        hint != null && supportingContent != null -> {
-            val hintText = hint
-            val extra = supportingContent
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text(hintText)
-                    extra()
-                }
-            }
-        }
-
-        supportingContent != null -> supportingContent
-
-        hint != null -> {
-            val hintText = hint
-            { Text(hintText) }
-        }
-
-        else -> null
+    val lines = buildList<@Composable () -> Unit> {
+        if (hint != null) add { Text(hint) }
+        if (supportingContent != null) add(supportingContent)
+        // why: the section's header says its settings sync, so only a row that does not says so
+        if (setting?.staysHere == true) add { ScopeLabel(PrefScope.DEVICE) }
+    }
+    val supporting: (@Composable () -> Unit)? = when (lines.size) {
+        0 -> null
+        1 -> lines.single()
+        else -> ({ Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { lines.forEach { it() } } })
     }
     val trail: (@Composable () -> Unit)? = { Row(verticalAlignment = Alignment.CenterVertically, content = trailing) }
     val lead = leading
-    val row = modifier.bringIntoViewRequester(requester).then(place).fillMaxWidth().then(dim)
+    val row = modifier.then(landing.modifier).then(place).fillMaxWidth().then(dim)
     val padding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md)
     val segmented = ListItemDefaults.segmentedColors(containerColor = colors.containerColor)
     val shapes = ListItemDefaults.shapes(shape = tileShape)
@@ -325,7 +296,7 @@ private fun RowTile(
 val TrailingIcon = Modifier.offset(x = Spacing.md)
 
 @Composable
-fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = color)
+fun SettingNote(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = color)
 
 /** A switch that is not a setting of its own (a field of a dialog or an editor). */
 @Composable

@@ -108,6 +108,7 @@ fun SettingsScreen(
     onBack: (() -> Unit)?,
     slots: SettingsSlots,
     settingsViewModel: SettingsViewModel = koinViewModel(),
+    focus: SettingFocus = remember { SettingFocus() },
 ) {
     val model = settingsViewModel.model
     val title = stringResource(CoreRes.string.nav_settings)
@@ -130,10 +131,11 @@ fun SettingsScreen(
     val scroll = rememberBarScroll(BarKind.Search)
     val window = LocalShell.current.window
     val margin = window.windowMargin
-    val focus = remember { SettingFocus() }
     val inner = remember { InnerPage() }
     // why: a link that names a section other than its category's first (Navigator.openSettings(section)) lands on its header; a search hit lands on its row instead
     LaunchedEffect(section) {
+        // why: the user went elsewhere before the hit landed, so nothing there may take it
+        if (focus.target?.section != section) focus.target = null
         val landing = section?.takeIf { focus.target == null && it.landsOnHeader }
         // why: set to null too, so a header that never showed is not landed on once the user has moved to another section
         focus.section = landing
@@ -145,13 +147,24 @@ fun SettingsScreen(
     val categories = SettingsCategory.entries
     val pick = { hit: SettingText ->
         search.close()
-        focus.target = hit.setting
+        focus.seek(hit.setting)
         onSection(hit.setting.section)
     }
-    // why: a result whose row is not on the page (a section with no row of its own) would keep the target until the next page that has a row of that title
+    // why: a row that does not show now (its switch is off) is not there to land on, so the hit goes to the setting that shows it, else to the header of its section
     focus.target?.let { target ->
         LaunchedEffect(target) {
-            delay(4_000)
+            // why: a page may read what it shows from the database first
+            delay(1_500)
+            if (focus.landed !== target) {
+                val under = target.under
+                if (under != null) {
+                    focus.seek(under)
+                    return@LaunchedEffect
+                }
+                if (target.section.landsOnHeader) focus.section = target.section
+            }
+            delay(2_500)
+            if (focus.section == target.section) focus.section = null
             if (focus.target === target) focus.target = null
         }
     }

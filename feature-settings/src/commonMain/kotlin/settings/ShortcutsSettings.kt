@@ -75,6 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionScopeLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
@@ -121,6 +122,7 @@ fun ShortcutsSettings(model: SettingsModel, shown: SettingsSection?) {
         onDispose { KeyRecording.active = false }
     }
 
+    SectionScopeLine(SettingsSection.SHORTCUTS)
     SettingNote(stringResource(SettingsRes.string.shortcuts_edit_help))
     SettingsGroup {
         SettingRow(

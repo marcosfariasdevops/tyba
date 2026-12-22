@@ -127,7 +127,7 @@ internal fun SecretSettingField(spec: SettingSpec, title: String, hint: String?,
         onClear = if (stored) ({ onSet(null) }) else null,
         note = stringResource(if (stored) Res.string.ext_secret_saved else Res.string.ext_secret_unset),
     )
-    if (cleartextHost != null) SettingNote(stringResource(Res.string.ext_secret_cleartext, cleartextHost), MaterialTheme.colorScheme.error)
+    if (cleartextHost != null) SettingNote(stringResource(Res.string.ext_secret_cleartext, cleartextHost), color = MaterialTheme.colorScheme.error)
 }
 
 /** The host of the first of [servers] (the values of an extension's server settings) a secret would go to unencrypted, or null for none. */
