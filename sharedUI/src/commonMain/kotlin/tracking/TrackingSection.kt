@@ -341,7 +341,9 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val views = rememberSavedViewsPicker(saved, viewModel.viewEvents, COLLECTION_TAG).takeIf { list == CollectionList() }
     val offers = remember(list, all, filter.facets, draft) { collectionOffers(list, all, listOfNotNull(filter.facets, draft)) }
     val margin = LocalGridMargin.current
-    if (state.stats) return TrackingStatsPage(state.rows.orEmpty().collection(CollectionFilter(list.copy(status = null), filter.facets.clear(FacetKind.STATUS))), state::scaleOf) { viewModel.showStats(false) }
+    // why: a blocked view shows no works, and counting them would read as if it did
+    val blocked = views?.views?.blocked == true
+    if (state.stats && !blocked) return TrackingStatsPage(state.rows.orEmpty().collection(CollectionFilter(list.copy(status = null), filter.facets.clear(FacetKind.STATUS))), state::scaleOf) { viewModel.showStats(false) }
     val sort = state.sort
     val shown = remember(all, filter, sort) { all.collection(filter, sort) }
     val continuing = remember(state.continuing, shown, filter) { state.continuing.continuing(filter, shown).take(CONTINUE_ROW_MAX) }
@@ -400,7 +402,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                     }
                 }
             }
-            IconAction(Icons.Outlined.Insights, stringResource(Res.string.tracking_stats), { viewModel.showStats(true) })
+            IconAction(Icons.Outlined.Insights, stringResource(Res.string.tracking_stats), { viewModel.showStats(true) }, enabled = !blocked)
             if (tag != null) {
                 var more by remember { mutableStateOf(false) }
                 Box {

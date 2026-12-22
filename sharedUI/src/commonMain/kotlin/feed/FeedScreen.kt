@@ -485,13 +485,14 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             if (highlighted && !expandedWindow) {
                 FeedHighlightsRow(state.highlights, viewModel::openHighlight, alsoNew = alsoNew)
             }
-            // why: the pane ends with this line itself, so it shows here only where there is no pane
-            if (!inbox && !saved.blocked && state.olderInbox > 0 && !(highlighted && expandedWindow)) {
+            // why: the highlights' pane ends with this line itself, so it shows here where there is no pane or the editor has it
+            if (!inbox && !saved.blocked && state.olderInbox > 0 && !(highlighted && expandedWindow && !filtersOpen)) {
                 OlderInboxLink(state.olderInbox, viewModel::openOlder, Modifier.padding(horizontal = Spacing.sm))
             }
             // why: the grid sits in the main pane when the highlights are a pane beside it, so its layout follows the pane's own width
             val inboxBody: @Composable () -> Unit = {
                 val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
+                val inboxSettled by viewModel.inboxSettled.collectAsStateWithLifecycle(searched.isEmpty())
                 val scopeName = inboxScopeName(searched, typedFamily ?: (state.mediaChip as? MediaChipState.Single)?.family, applied, state)
                 RefreshBox(refreshing, ::refresh) {
                     FeedInbox(
@@ -499,6 +500,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         groups = inboxGroups,
                         list = inboxListState,
                         scope = scopeName,
+                        settled = inboxSettled,
                         state,
                         today,
                         zone,
@@ -838,7 +840,7 @@ private const val EVERY_GROUP = ""
 private const val INBOX_NOTICE = "inbox"
 
 /**
- * The Inbox with its [acts]: each tells how many entries it marked seen, with an undo. [opened] holds the ids of the open groups; [ask] is what
+ * The Inbox with its [acts], the ones on the whole list only once it is [settled]: each tells how many entries it marked seen, with an undo. [opened] holds the ids of the open groups; [ask] is what
  * the "older than" question is open for: a group's id, [EVERY_GROUP] or null while it is closed.
  */
 @Composable
@@ -847,6 +849,7 @@ private fun FeedInbox(
     groups: List<InboxGroup>?,
     list: LazyListState,
     scope: String?,
+    settled: Boolean,
     state: FeedUiState,
     today: LocalDate,
     zone: TimeZone,
@@ -873,6 +876,7 @@ private fun FeedInbox(
         state = list,
         expanded = opened,
         scope = scope,
+        settled = settled,
         events = InboxEvents(
             onToggle = onToggle,
             onOpen = ::open,
@@ -892,8 +896,8 @@ private fun FeedInbox(
     val asked = if (ask == null) null else groups?.filter { ask == EVERY_GROUP || it.key.id == ask }
     val close by rememberUpdatedState { onAsk(null) }
     // why: a refresh or another device can settle what the question was about; left open, it would come back with the group
-    val settled = asked?.isEmpty() == true
-    SideEffect(settled) { if (settled) close() }
+    val answered = asked?.isEmpty() == true
+    SideEffect(answered) { if (answered) close() }
     if (!asked.isNullOrEmpty()) {
         val title = if (ask == EVERY_GROUP) null else asked.first().let { if (it.visibility == ContentVisibility.SHOW) it.title else it.title.masked() }
         OlderThanDialog(

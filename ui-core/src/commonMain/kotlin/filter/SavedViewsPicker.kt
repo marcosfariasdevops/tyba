@@ -286,6 +286,9 @@ fun SavedViewsDialogs(picker: SavedViewsPicker) {
     }
 }
 
+/** How long a view's name can be. */
+private const val VIEW_NAME_MAX = 60
+
 /** Asks for the name of a view, which no other view has, and, when the list has a [search] typed, whether the view keeps it. */
 @Composable
 private fun ViewNameDialog(title: String, initial: String, taken: List<String>, search: String, tag: String, onConfirm: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
@@ -299,7 +302,8 @@ private fun ViewNameDialog(title: String, initial: String, taken: List<String>, 
             Column {
                 OutlinedTextField(
                     name,
-                    { name = it },
+                    // why: menus and dialogs show the name whole
+                    { name = it.take(VIEW_NAME_MAX) },
                     Modifier.fillMaxWidth().testTag("$tag-view-name"),
                     label = { Text(stringResource(CoreRes.string.views_name)) },
                     supportingText = if (used) ({ Text(stringResource(CoreRes.string.views_name_taken)) }) else null,

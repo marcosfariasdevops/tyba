@@ -39,6 +39,9 @@ public interface SavedViewRepository {
 
     /** Makes every view of [surface] that picks the value [from] of the facet [kind] pick [to], as its rename asks. */
     public suspend fun renameFacet(surface: ViewSurface, kind: String, from: String, to: String)
+
+    /** Writes the new name [to] of the group [id], called [from] until now, in the Feed's views that pick it; one that knew it by a former id takes [id] too. */
+    public suspend fun renameGroup(id: Long, from: String, to: String)
 }
 
 private const val VIEW_PREFIX = "view."
@@ -88,10 +91,20 @@ internal class StoredSavedViewRepository(private val prefs: PrefStore, private v
 
     override suspend fun setStartView(surface: ViewSurface, id: String?) = prefs.set(startViewPref(surface), id)
 
-    override suspend fun renameFacet(surface: ViewSurface, kind: String, from: String, to: String) {
+    override suspend fun renameFacet(surface: ViewSurface, kind: String, from: String, to: String) = editFacets(surface, kind) { it.takeIf { f -> f.id == from }?.copy(id = to) }
+
+    override suspend fun renameGroup(id: Long, from: String, to: String) {
+        val others = prefs.db.groups().list().mapTo(HashSet()) { it.id.toString() } - id.toString()
+        editFacets(ViewSurface.FEED, GROUP_FACET) { facet ->
+            val picked = facet.id == id.toString() || (facet.id !in others && facet.name.equals(from, ignoreCase = true))
+            if (picked) facet.copy(id = id.toString(), name = to) else null
+        }
+    }
+
+    private suspend fun editFacets(surface: ViewSurface, kind: String, change: (ViewFacet) -> ViewFacet?) {
         val prefix = savedViewPref(surface, "").key
         for (row in prefs.db.settings().list().filter { it.key.startsWith(prefix) }) {
-            edit(surface, row.key.removePrefix(prefix)) { stored -> stored.withViewFacets(kind) { it.takeIf { f -> f.id == from }?.copy(id = to) } }
+            edit(surface, row.key.removePrefix(prefix)) { stored -> stored.withViewFacets(kind, change) }
         }
     }
 

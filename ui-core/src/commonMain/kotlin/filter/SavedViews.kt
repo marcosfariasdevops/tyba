@@ -68,8 +68,8 @@ abstract class SavedViewsEvents(private val repo: SavedViewRepository, private v
     /** Shows the view [id], or the list's default for null. */
     abstract fun open(id: String?)
 
-    /** What the list shows now, with its search when [search] asks for it. */
-    protected abstract fun now(search: Boolean): ViewQuery
+    /** What the list shows now, with its search when [search] asks for it; to save it over [changing], with the picks of it the list cannot hold here. */
+    protected abstract fun now(search: Boolean, changing: SavedView? = null): ViewQuery
 
     /** Marks the view [id] as the one the list shows, which it does already. */
     protected abstract fun shown(id: String)
@@ -86,8 +86,10 @@ abstract class SavedViewsEvents(private val repo: SavedViewRepository, private v
     /** Makes the view [id] ask what the list shows now; its search only when it had one. */
     fun saveChanges(id: String) {
         val view = view(id)?.takeIf { it.readable } ?: return
-        val query = now(search = view.query.text != null)
-        scope.launch { repo.update(surface, id, query) }
+        val query = now(search = view.query.text != null, changing = view)
+        // why: a source that is gone has no name here, and the view keeps the one it was saved with
+        val named = query.facets.map { f -> f.copy(name = f.name ?: view.query.facets.firstOrNull { it.kind == f.kind && it.id == f.id }?.name) }
+        scope.launch { repo.update(surface, id, query.copy(facets = named)) }
     }
 
     fun rename(id: String, name: String) {

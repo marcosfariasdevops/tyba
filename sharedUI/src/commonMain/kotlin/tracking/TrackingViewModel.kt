@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
@@ -134,7 +135,7 @@ internal class TrackingViewModel(
     val viewEvents: SavedViewsEvents = object : SavedViewsEvents(views, ViewSurface.COLLECTION, viewModelScope) {
         override fun open(id: String?) = openView(id)
 
-        override fun now(search: Boolean): ViewQuery = viewNow(search)
+        override fun now(search: Boolean, changing: SavedView?): ViewQuery = viewNow(search)
 
         override fun shown(id: String) {
             activeView.value = id
@@ -208,25 +209,34 @@ internal class TrackingViewModel(
 
     /** Picks [family] on the quick media chips of [list], in place of every other media pick, or All (null). */
     fun pickMedia(list: CollectionList, family: FeedKind?) {
-        val rest = typed.over(list).facets.clear(FacetKind.MEDIA)
-        narrow(list, if (family == null) rest else rest.include(mediaFacet(family), collectionFacets))
+        change(list) { facets -> facets.clear(FacetKind.MEDIA).let { if (family == null) it else it.include(mediaFacet(family), collectionFacets) } }
+    }
+
+    // why: the chips stay in reach beside the editor's pane, and Apply would put back what one of them changed since the editor opened
+    private fun change(list: CollectionList, by: (FacetSelection) -> FacetSelection) {
+        draftOf(draftLines.value)?.takeIf { it.list == list }?.let { stage(it.copy(facets = by(it.facets))) }
+        narrow(list, by(typed.over(list).facets))
     }
 
     /** Finds [text] in [list]. */
     fun search(list: CollectionList, text: String) = keep(typed.over(list).copy(query = text))
 
     /** Takes the pick [value] off [list]. */
-    fun removeFilter(list: CollectionList, value: FacetValue) = narrow(list, typed.over(list).facets.clear(value))
+    fun removeFilter(list: CollectionList, value: FacetValue) = change(list) { it.clear(value) }
 
     /** Takes every pick that has a chip of its own off [list], with the saved view they came from: not the search, nor a single media family, which the quick chips show. */
     fun clearApplied(list: CollectionList) {
         leaveView(list)
-        narrow(list, typed.over(list).facets.let { if (it.singleFamily == null) FacetSelection() else it.only(FacetKind.MEDIA) })
+        val now = typed.over(list).facets
+        val kept = if (now.singleFamily == null) null else FacetKind.MEDIA
+        val lifted = (now.included.values + now.excluded.values).flatten().filter { it.kind != kept }
+        change(list) { facets -> lifted.fold(facets) { rest, value -> rest.clear(value) } }
     }
 
     /** Takes every filter, the saved view and the search off [list]. */
     fun clearFilters(list: CollectionList) {
         leaveView(list)
+        change(list) { FacetSelection() }
         keep(CollectionFilter(list))
     }
 
@@ -324,7 +334,7 @@ internal class TrackingViewModel(
         tracking.renameTag(from, to)
         views.renameFacet(ViewSurface.COLLECTION, FacetKind.WORK_TAG.name, from, to)
         // why: a pick of the old name would match no work, and read as a change to the view that picks the new one
-        keep(typed.copy(facets = typed.facets.renamed(FacetValue(FacetKind.WORK_TAG, from), to)))
+        change(typed.list) { it.renamed(FacetValue(FacetKind.WORK_TAG, from), to) }
     }
 
     /** Takes tag [name] off every work; the caller moves its selection once this returns. */

@@ -21,15 +21,20 @@ internal class CollectionPlace(works: List<TrackedWork>? = null, installed: List
     private val tags = works?.let { trackTags(it).toSet() }
     private val sources = works?.mapTo(HashSet()) { it.source }?.plus(installed.map { it.id })
 
-    /** [view] on this device. */
+    /** [view] on this device; unreadable when it asks for a family or a status this version does not have. */
     fun fit(view: SavedView): ViewFit = view.fit(collectionViewFacets) { facet ->
         val here = when (facet.kind) {
-            FacetKind.MEDIA.name -> FeedKind.entries.any { it.name == facet.id }
-            FacetKind.STATUS.name -> TrackStatus.entries.any { it.name == facet.id }
             FacetKind.WORK_TAG.name -> tags == null || facet.id in tags
-            else -> sources == null || facet.id in sources
+            FacetKind.SOURCE.name -> sources == null || facet.id in sources
+            else -> true
         }
         facet.takeIf { here }
+    }.let { if (view.query.facets.all(::known)) it else it.copy(unreadable = true) }
+
+    private fun known(facet: ViewFacet): Boolean = when (facet.kind) {
+        FacetKind.MEDIA.name -> FeedKind.entries.any { it.isFamily && it.name == facet.id }
+        FacetKind.STATUS.name -> TrackStatus.entries.any { it.name == facet.id }
+        else -> true
     }
 }
 
