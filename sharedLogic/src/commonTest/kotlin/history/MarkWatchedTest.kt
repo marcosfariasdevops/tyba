@@ -8,14 +8,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -61,6 +64,16 @@ class MarkWatchedTest {
         l.history.markWatched(chapter(6))
         reading.join()
         assertTrue(seen.all { it == 0 || it == 5 }, seen.toString())
+    }
+
+    @Test fun aMarkThatFailsHalfwayWritesNothing() = runBlocking {
+        val l = testGraph()
+        val failing = object : TrackingRepository by l.tracking {
+            override suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone) = error("disk full")
+        }
+        val history = RoomHistoryRepository(l.db, l.prefs, l.thisDevice, l.deviceSync, failing, lazy { l.mediaLinkRepository }, l.gatekeeper, l.sourceCalls, l.scope) { 1_000L }
+        assertFailsWith<IllegalStateException> { history.markWatched((1..3).map(::chapter)) }
+        assertEquals(emptyList(), l.db.history().observeOfSeries("a", "m").first())
     }
 
     @Test fun theLastOfSeveralMarkedIsTheLastRead() = runBlocking {
