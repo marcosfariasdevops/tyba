@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
@@ -61,7 +62,7 @@ globalThis.extension = {
     await http.get("https://example.org/series/" + id);
     const d = DATA[id];
     if (!d || d.fail) throw new Error("gone");
-    return { id, title: d.title, url: "https://example.org/s/" + id, poster: d.poster, sections: [{ id: "s1", title: "S1", number: 1 }] };
+    return { id, title: d.title, url: "https://example.org/s/" + id, poster: d.poster, contentRating: d.rating, sections: [{ id: "s1", title: "S1", number: 1 }] };
   },
   async section(id, sectionId, cursor) {
     await http.get("https://example.org/section/" + id);
@@ -90,9 +91,10 @@ class MediaLinkPageTest {
         return """"$id": {"name": "$name", "avatar": $a, "fail": $fail, "items": $items}"""
     }
 
-    private fun ser(id: String, title: String = "Show", poster: String? = null, fail: Boolean = false, entries: String = "[]"): String {
+    private fun ser(id: String, title: String = "Show", poster: String? = null, fail: Boolean = false, entries: String = "[]", rating: String? = null): String {
         val p = quoted(poster)
-        return """"$id": {"title": "$title", "poster": $p, "fail": $fail, "entries": $entries}"""
+        val r = quoted(rating)
+        return """"$id": {"title": "$title", "poster": $p, "fail": $fail, "entries": $entries, "rating": $r}"""
     }
 
     private fun upload(id: String, title: String, at: Long, dur: Long = 600) = """{"id": "$id", "title": "$title", "at": $at, "dur": $dur}"""
@@ -163,6 +165,12 @@ class MediaLinkPageTest {
         assertEquals(listOf("ch.b" to "same", "ch.a" to "twice", "ch.a" to "same"), page.recent.map { it.item.source to it.item.itemId })
         assertEquals(listOf(c.memberKey, a.memberKey, a.memberKey), page.recent.map { it.member })
         assertTrue(page.recent.none { it.item.title == "Beta" })
+    }
+
+    @Test fun aSeriesMemberHasTheRatingItsSourceGaveIt() = runBlocking<Unit> {
+        val lib = graph(ser("sb", "Show B", rating = "erotica"), chan("alice"))
+        val id = lib.mediaLinkRepository.newMediaLink(NewMember(seriesB.memberKey, "Show B", type = ContentType.VIDEO), NewMember(ptKey, "Alice", type = ContentType.VIDEO))
+        assertEquals(mapOf(seriesB.memberKey to ContentRating.EROTICA, ptKey to null), lib.settled(id).members.associate { it.view.key to it.rating })
     }
 
     @Test fun recentMergesAFollowedMembersFeedAndAnUnfollowedMembersFirstPageNewestFirst() = runBlocking<Unit> {

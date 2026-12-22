@@ -17,7 +17,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -42,12 +46,14 @@ class MediaLinkScreenTest : UiTest() {
     private val clips = Subscription("other", "clips", "Alpha clips", description = "Lamps, but shorter.")
     private val stack = NavState()
 
-    private fun ComposeUiTest.open(gate: ContentGate = ContentGate()): Pair<TestGraph, Long> {
+    private fun ComposeUiTest.open(gate: ContentGate = ContentGate(), eroticSeries: Boolean = false): Pair<TestGraph, Long> {
         val graph = testGraph()
         val id = runBlocking {
             graph.db.subscriptions().insertIgnore(listOf(alpha, clips))
+            graph.db.feed().upsertAll(listOf(FeedItem(alpha.source, "a1", alpha.creatorId, alpha.name, ContentType.VIDEO, "Harbour film", "https://h/a1", publishedAtMillis = 1, fetchedAtMillis = 1)))
             val made = graph.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
             graph.mediaLinkRepository.renameMediaLink(made, "Lamps")
+            if (eroticSeries) graph.addEroticSeries(made)
             made
         }
         setContent {
@@ -122,6 +128,36 @@ class MediaLinkScreenTest : UiTest() {
         openMember(1)
         listOf("Alpha", "Lamps", "other").forEach { assertNotTold(it) }
         onNodeWithTag("detail-follow").assertExists()
+    }
+
+    /** Adds a followed series of the general source, whose own rating is above its source's default, to the link [open] makes. */
+    private suspend fun TestGraph.addEroticSeries(link: Long) {
+        val series = Subscription("other", "night", "Night lamps", kind = SubscriptionKind.SERIES)
+        db.channelCache().put(ChannelCacheEntry(series.source, series.creatorId, "series", """{"id":"night","title":"Night lamps","url":"https://h/night","contentRating":"erotica"}""", 1))
+        db.subscriptions().insertIgnore(listOf(series))
+        mediaLinkRepository.addToMediaLink(link, series.asMember(ContentType.COMIC))
+    }
+
+    @Test fun aSeriesRatedAboveItsSourceMasksThePage() = runComposeUiTest(420, 1000) {
+        open(ContentGate(sfwMode = true), eroticSeries = true)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("link-tab-member").fetchSemanticsNodes().size == 3 }
+        waitForIdle()
+        listOf("Night lamps", "Alpha", "Lamps").forEach { assertNotTold(it) }
+    }
+
+    @Test fun aSeriesRatedAboveTheAgeLimitIsLeftOut() = runComposeUiTest(420, 1000) {
+        open(ContentGate(max = ContentRating.SUGGESTIVE), eroticSeries = true)
+        waitUntilAtLeastOneExists(hasTestTag("link-tab-recent"), 5_000)
+        waitForIdle()
+        onAllNodesWithTag("link-tab-member").assertCountEquals(2)
+        assertNotTold("Night lamps")
+    }
+
+    @Test fun aMaskedPageMasksTheRowsOfItsGeneralMembersToo() = runComposeUiTest(420, 1000) {
+        open(ContentGate(sfwMode = true, adultSources = setOf(clips.source)))
+        waitUntilAtLeastOneExists(hasContentDescription("Adult content, blurred", substring = true), 5_000)
+        assertNotTold("Harbour film")
+        assertNotTold("Alpha")
     }
 
     private fun ComposeUiTest.assertNotTold(text: String) = onAllNodes(hasText(text, substring = true) or hasContentDescription(text, substring = true), useUnmergedTree = true).assertCountEquals(0)
