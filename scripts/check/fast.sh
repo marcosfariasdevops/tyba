@@ -5,7 +5,7 @@
 # - the commit lint and the test-commit lint on <base>..HEAD
 # - scripts/check/docs.sh and scripts/check/agents.sh
 # - the shell tests of scripts/dev/tests and scripts/ci when a path they read changed (the checks job's conditions; it runs the
-#   gate, pr-agent trigger and desktop paths tests every time, this script when scripts/ci or .github changed)
+#   gate, fixed commit, pr-agent trigger and desktop paths tests every time, this script when scripts/ci or .github changed)
 # - ktlint on the Kotlin files Spotless checks (<module>/src/**/*.kt, <module>/*.gradle.kts and the root *.gradle.kts) that differ from the merge base,
 #   at the version in gradle/libs.versions.toml, with the rules in .editorconfig (Spotless reads the same file)
 # Usage: sh scripts/check/fast.sh [--fix] [<base ref>]   (default base: origin/dev)
@@ -70,6 +70,7 @@ if changed scripts/ci/affected.sh scripts/ci/affected-test.sh '*.gradle.kts'; th
 if changed scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh '*.gradle.kts'; then run nightly-test quiet sh scripts/ci/nightly-test.sh; fi
 if changed scripts/ci .github; then
     run gate-test quiet sh scripts/ci/gate-test.sh
+    run fixed-commit-test quiet sh scripts/ci/fixed-commit-test.sh
     run pr-agent-trigger-test quiet sh scripts/ci/pr-agent-trigger-test.sh
     run desktop-paths-test quiet sh scripts/ci/desktop-paths-test.sh
 fi

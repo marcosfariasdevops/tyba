@@ -1,0 +1,47 @@
+name: benchmark
+
+# Runs the gate's own jobs (ci.yml) on a fixed commit against a fixed base, with or without caches, so a change to the CI can be compared
+# with what was there before (#1543). It saves no cache and its jobs report as "gate / ...", never as the required check.
+# scripts/dev/benchmark.sh dispatches the cases, waits for them and prints the table (docs/build-performance.md).
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full SHA of the commit to build; it must be on a branch or tag of this repository
+        required: true
+      base:
+        description: Full SHA of the commit to compare it with
+        required: true
+      gate:
+        description: light is the gate of a pull request into a milestone, full the one into dev
+        type: choice
+        options: [light, full]
+        default: light
+      cold:
+        description: Restore no cache
+        type: boolean
+        default: false
+      label:
+        description: The run's name, by which benchmark.sh finds it
+        default: ''
+
+run-name: benchmark ${{ inputs.label || inputs.commit }}
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    # why: a called workflow's jobs may not ask for more than the caller grants, and GitHub checks that for skipped jobs too. ci.yml sets
+    # each job's own permissions: only dependency-submission, which runs on a push to master alone, takes contents: write
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/ci.yml
+    with:
+      commit: ${{ inputs.commit }}
+      base: ${{ inputs.base }}
+      base-ref: ${{ inputs.gate == 'light' && 'milestone/benchmark' || 'benchmark' }}
+      cold: ${{ inputs.cold }}
+    # why: only GRADLE_ENCRYPTION_KEY, without which no configuration cache entry of dev can be read
+    secrets: inherit
