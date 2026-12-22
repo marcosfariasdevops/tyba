@@ -43,8 +43,11 @@ jobs:
             sudo apt-get install -y -qq --no-install-recommends $LIBS >/dev/null
           fi
       - name: record
-        run: ./gradlew :sharedUI:recordScreenshots
+        # why: one part's failed scene must not keep the other parts from recording
+        run: ./gradlew :sharedUI:recordScreenshots --continue
       - name: goldens
+        # why: a failed scene keeps its old PNG, and the others are worth more than a second full run
+        if: success() || failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screen-goldens
