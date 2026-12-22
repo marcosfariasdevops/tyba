@@ -104,6 +104,7 @@
         <item quantity="other">待看中有 %1$d 组较早的内容</item>
     </plurals>
     <string name="feed_media_custom">自定义</string>
+    <string name="feed_media_more">更多媒体类型</string>
     <string name="feed_filter_exclude">排除</string>
     <string name="feed_filter_excluded">排除：%1$s</string>
     <string name="feed_filter_included">包含：%1$s</string>

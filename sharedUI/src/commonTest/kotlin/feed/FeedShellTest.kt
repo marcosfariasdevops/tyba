@@ -441,6 +441,23 @@ class FeedShellTest : UiTest() {
         assertEquals(MediaChipState.Single(FeedKind.SERIES), viewModel(handle.restored()).uiState.value.mediaChip)
     }
 
+    @Test fun theInboxOffersOnlyTheFamiliesItListsAndRecentKeepsTheOnesItHolds() = runTest {
+        seedSeries()
+        graph.subscriptions.setShowInInbox(assertNotNull(db.subscriptions().get("rss", "pod")), false)
+        val vm = viewModel()
+        fun families(state: FeedUiState) = state.mediaChoices.map { it.family }
+        vm.uiState.first { families(it) == listOf(null, FeedKind.VIDEOS, FeedKind.SERIES, FeedKind.PODCASTS) }
+
+        vm.selectMode(FeedMode.INBOX)
+
+        assertEquals(listOf(null, FeedKind.VIDEOS, FeedKind.SERIES), families(vm.uiState.first { it.mode == FeedMode.INBOX }))
+
+        // why: the Inbox still holds what the feed let go, so Recent keeps the way to it
+        db.feed().deleteFetchedBefore(now + DAY)
+        vm.selectMode(FeedMode.RECENT)
+        assertEquals(listOf(null, FeedKind.VIDEOS, FeedKind.SERIES), families(vm.uiState.first { it.mode == FeedMode.RECENT && it.mediaChoices.size == 3 }))
+    }
+
     @Test fun theVideosChipLeavesTheSeriesOut() = runTest {
         seedSeries()
         val vm = viewModel()

@@ -27,9 +27,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.dominantFamilies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.familiesBySubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.includes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.settledTypeCounts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.linkRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
@@ -145,7 +146,7 @@ public interface GroupRepository {
     public fun scopeChoices(): Flow<ScopeChoices>
 
     /**
-     * [scopeChoices] narrowed to [kind]: under a family's feed, only user groups with a member whose items are mostly of that family, and
+     * [scopeChoices] narrowed to [kind]: under a family's feed, only user groups with a member in that family by its items, and
      * only categories of the family (by video, its items; by channel, its subscriptions), hidden categories left out as by channel.
      * A mixed kind ([FeedKind.DYNAMIC]) keeps every group and category.
      */
@@ -373,9 +374,9 @@ internal class RoomGroupRepository(
 
     override fun scopeChoices(kind: FeedKind): Flow<ScopeChoices> {
         if (!kind.isFamily) return scopeChoices()
-        return combine(grouped(), db.feed().observeTypeCounts(), filterCategoriesMostUsedFirst(kind)) { grouped, counts, (mode, categories) ->
-            val families = dominantFamilies(counts)
-            val groups = grouped.userGroups.filter { g -> grouped.membersOf(g.id).any { s -> families[s.key] == kind } }
+        return combine(grouped(), db.settledTypeCounts(), filterCategoriesMostUsedFirst(kind)) { grouped, counts, (mode, categories) ->
+            val families = familiesBySubscription(counts)
+            val groups = grouped.userGroups.filter { g -> grouped.membersOf(g.id).any { s -> kind in families[s.key].orEmpty() } }
             ScopeChoices(groups, mode, categories)
         }
     }
@@ -422,9 +423,9 @@ internal class RoomGroupRepository(
             CategoryMode.VIDEO -> if (kind.isFamily) db.itemCategories().observeMostUsedOfTypes(kind.types.map { it.name }, kind.series) else feedCategories()
 
             CategoryMode.CHANNEL -> if (kind.isFamily) {
-                combine(subscriptionCategories(mode), db.feed().observeTypeCounts(), prefs.pref(HiddenCategoriesPref)) { byKey, counts, hidden ->
-                    val families = dominantFamilies(counts)
-                    mostUsedCategories(byKey.filterKeys { families[it] == kind }, hidden)
+                combine(subscriptionCategories(mode), db.settledTypeCounts(), prefs.pref(HiddenCategoriesPref)) { byKey, counts, hidden ->
+                    val families = familiesBySubscription(counts)
+                    mostUsedCategories(byKey.filterKeys { kind in families[it].orEmpty() }, hidden)
                 }
             } else {
                 combine(subscriptionCategories(mode), prefs.pref(HiddenCategoriesPref)) { byKey, hidden -> mostUsedCategories(byKey, hidden) }

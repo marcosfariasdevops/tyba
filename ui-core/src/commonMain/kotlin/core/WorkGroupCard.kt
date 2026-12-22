@@ -99,8 +99,7 @@ fun WorkGroupCard(
     val artShape = cardShape(group.contentType, ItemKind.SERIES)
     val family = group.contentType.feedKind(series = true)
     val shape = MaterialTheme.shapes.largeIncreased
-    val base = rememberThumbnailCandidates(item, artShape)
-    val candidates = remember(group.poster, base) { listOfNotNull(group.poster) + base.filter { it != group.poster } }
+    val candidates = rememberThumbnailCandidates(item, artShape, group.poster)
     val type = MaterialTheme.typography
     var menuOpen by remember { mutableStateOf(false) }
     val tap: (() -> Unit) = onClick

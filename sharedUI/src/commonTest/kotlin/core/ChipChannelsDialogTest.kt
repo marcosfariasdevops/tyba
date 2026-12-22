@@ -21,8 +21,8 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HeldType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
@@ -234,7 +234,7 @@ class ChipChannelsDialogTest : UiTest() {
                     target,
                     onDismiss = {},
                     onManage = {},
-                    typesOf = mapOf(lofi.key to setOf(ContentType.VIDEO), alpha.key to setOf(ContentType.PODCAST)),
+                    typesOf = mapOf(lofi.key to setOf(HeldType(ContentType.VIDEO, series = false)), alpha.key to setOf(HeldType(ContentType.PODCAST, series = false))),
                     frequenciesOf = mapOf(lofi.key to UploadFrequency.DAILY, alpha.key to UploadFrequency.WEEKLY),
                 )
             }
@@ -247,18 +247,18 @@ class ChipChannelsDialogTest : UiTest() {
         onNodeWithText("Lofi beats").assertDoesNotExist()
     }
 
-    @Test fun aFollowedSeriesOfVideosIsListedUnderSeriesAndNotUnderVideo() = runComposeUiTest(1000, 800) {
+    @Test fun aChannelIsListedUnderSeriesByItsEpisodesAndUnderVideoByItsOtherVideos() = runComposeUiTest(1000, 800) {
         val db = testDatabase()
         val graph = testGraph(db)
-        val show = alpha.copy(kind = SubscriptionKind.SERIES)
+        val typesOf = mapOf(lofi.key to setOf(HeldType(ContentType.VIDEO, series = false)), alpha.key to setOf(HeldType(ContentType.VIDEO, series = true)))
         val grouped = runBlocking {
-            db.subscriptions().insertIgnore(listOf(lofi, show))
+            db.subscriptions().insertIgnore(listOf(lofi, alpha))
             graph.groups.grouped().first()
         }
         var target by mutableStateOf<ChipInspect>(ChipInspect.Series)
         setContent {
             TestHost(graph, shell = testShell(expanded = true)) {
-                ChipChannelsDialog(grouped, emptyMap(), target, onDismiss = {}, onManage = {}, typesOf = mapOf(lofi.key to setOf(ContentType.VIDEO), show.key to setOf(ContentType.VIDEO)))
+                ChipChannelsDialog(grouped, emptyMap(), target, onDismiss = {}, onManage = {}, typesOf = typesOf)
             }
         }
         waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }

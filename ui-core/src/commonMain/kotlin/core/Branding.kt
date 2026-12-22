@@ -70,15 +70,15 @@ private fun variantLadder(item: PlayItem, shape: CardShape, quality: ImageQualit
     return imageLadder(variant.images.filter { it.fits(shape) }, ImageKind.THUMBNAIL, quality)
 }
 
-/** What [item]'s thumbnail tries, in order: a variant that fits [shape] (when portrait or square), DeArrow's (when on and found), the stored sizes for the quality that applies now, then the item's single URL (grill #213 Q3, #214 Q4). */
+/** What [item]'s thumbnail tries, in order: a variant that fits [shape] (when portrait or square), DeArrow's (when on and found), the stored sizes for the quality that applies now, then the item's single URL (grill #213 Q3, #214 Q4). [art], the work's own cover, comes before all of them. */
 @Composable
-fun rememberThumbnailCandidates(item: PlayItem, shape: CardShape = item.cardShape): List<String> {
+fun rememberThumbnailCandidates(item: PlayItem, shape: CardShape = item.cardShape, art: String? = null): List<String> {
     val branding = rememberBranding(item)
     val ctx = LocalBranding.current
     // why: the stored quality on the first frame, so a card does not start one image request with the default and then another (#434)
     val quality by remember(ctx, item.source) { ctx?.quality(item.source) ?: emptyFlow() }
         .collectAsStateWithLifecycle(remember(ctx, item.source) { ctx?.qualityNow(item.source) ?: ImageKind.THUMBNAIL.default })
-    return remember(branding?.thumbnail, item.thumbnails, item.thumbnailVariants, quality, item.thumbnail, shape) {
-        (variantLadder(item, shape, quality) + listOfNotNull(branding?.thumbnail) + imageLadder(item.thumbnails, ImageKind.THUMBNAIL, quality) + listOfNotNull(item.thumbnail)).distinct()
+    return remember(branding?.thumbnail, item.thumbnails, item.thumbnailVariants, quality, item.thumbnail, shape, art) {
+        (listOfNotNull(art) + variantLadder(item, shape, quality) + listOfNotNull(branding?.thumbnail) + imageLadder(item.thumbnails, ImageKind.THUMBNAIL, quality) + listOfNotNull(item.thumbnail)).distinct()
     }
 }

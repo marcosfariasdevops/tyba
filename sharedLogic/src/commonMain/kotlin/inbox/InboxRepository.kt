@@ -82,6 +82,9 @@ public interface InboxRepository {
     /** The number of pending groups, for the badge on Feed and the Inbox tab; counts groups, never events, and takes no filter. */
     public fun pendingGroupCount(): Flow<Int>
 
+    /** The media families [pendingGroups] lists entries of, without a filter, for the media chips over the Inbox; none it leaves out counts. */
+    public fun pendingFamilies(): Flow<Set<FeedKind>>
+
     /** Acknowledges the pending events of [entryKeys], including every equivalent copy sharing a key, in a hidden follow too. */
     public suspend fun acknowledge(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken
 
@@ -120,6 +123,8 @@ internal class RoomInboxRepository(
     ).distinctUntilChanged()
 
     override fun pendingGroupCount(): Flow<Int> = pendingGroups().map { it.size }.distinctUntilChanged()
+
+    override fun pendingFamilies(): Flow<Set<FeedKind>> = pendingGroups().map { groups -> groups.flatMapTo(HashSet()) { it.families } }.distinctUntilChanged()
 
     override suspend fun acknowledge(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken {
         if (entryKeys.isEmpty()) return AckToken(0, emptyList(), 0, origin)

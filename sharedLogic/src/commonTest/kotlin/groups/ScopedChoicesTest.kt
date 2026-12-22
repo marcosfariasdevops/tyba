@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -106,6 +107,27 @@ class ScopedChoicesTest {
         assertEquals(listOf("Drama"), series.categories)
         val videos = graph.groups.scopeChoices(FeedKind.VIDEOS).first()
         assertEquals(listOf("Channels"), videos.groups.map { it.name })
+        assertEquals(listOf("Gaming"), videos.categories)
+    }
+
+    @Test fun aChannelOfEpisodesIsOfferedToTheSeriesFeedAndOneOfBothToTheTwoFeeds() = runTest {
+        val graph = testGraph()
+        graph.prefs.set(AutoCategoryPref, true)
+        val episodes = Subscription("s", "e", "Episodes")
+        val both = Subscription("s", "b", "Both")
+        graph.db.subscriptions().insertIgnore(listOf(episodes, both))
+        fun episode(creator: String, id: String) = item(creator, id, ContentType.VIDEO).copy(entry = EntryRef("show-$creator", "Show", number = 1.0))
+        graph.db.feed().upsertAll(listOf(episode("e", "e1"), episode("b", "b1"), item("b", "b2", ContentType.VIDEO), item("b", "b3", ContentType.VIDEO)))
+        graph.db.subscriptions().setCategory("s", "e", "Drama")
+        graph.db.subscriptions().setCategory("s", "b", "Gaming")
+        graph.groups.create("Episodes group", members = listOf(episodes.key))
+        graph.groups.create("Both group", members = listOf(both.key))
+
+        val series = graph.groups.scopeChoices(FeedKind.SERIES).first()
+        assertEquals(listOf("Episodes group", "Both group"), series.groups.map { it.name })
+        assertEquals(setOf("Drama", "Gaming"), series.categories.toSet())
+        val videos = graph.groups.scopeChoices(FeedKind.VIDEOS).first()
+        assertEquals(listOf("Both group"), videos.groups.map { it.name })
         assertEquals(listOf("Gaming"), videos.categories)
     }
 
