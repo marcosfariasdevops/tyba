@@ -18,6 +18,12 @@ private const val PIP_SCREEN_HEIGHT_SHARE = 0.25f
 
 private class Bounds(val placement: WindowPlacement, val position: WindowPosition, val size: DpSize)
 
+/**
+ * Whether scripts/dev/hot.sh runs the app on a seeded library. Its rows stay as they are, off the network, and the window shrinks to a
+ * phone's width, so a screenshot covers the compact layout too.
+ */
+internal val fixtureRun: Boolean = System.getenv("TYBA_FIXTURE") == "1"
+
 /** Shrinks the window to a corner player while [pip] is on, and puts it back where it was after. */
 @Composable
 fun FrameWindowScope.PipGeometry(pip: Boolean, state: WindowState, platform: PlayerPlatform) {
@@ -49,7 +55,7 @@ fun FrameWindowScope.PipGeometry(pip: Boolean, state: WindowState, platform: Pla
                 state.placement = it.placement
             }
             saved[0] = null
-            window.minimumSize = Dimension(640, 480)
+            window.minimumSize = if (fixtureRun) Dimension(360, 480) else Dimension(640, 480)
         }
         onDispose { }
     }
