@@ -1,4 +1,4 @@
-# docs/library.md: the series page offers Play S1 E1, then Continue S1 E1 once the episode has progress in history; the Episodes panel lists the season.
+# docs/library.md: the series page offers Start watching · S1 E1, then Continue watching · S1 E1 once the episode has progress in history; the Episodes panel lists the season.
 # The player stays in front (docs/ui.md), so the Continue label is read from the series page behind it.
 size desktop
 seed showcase
@@ -6,14 +6,14 @@ click Browse
 click Fake Channel
 click Latest episodes
 card Fixture Show
-expect Play S1 E1
+expect Start watching · S1 E1
 shot play-first
-click Play S1 E1
+click Start watching · S1 E1
 wait 6000
 click Episodes
 shot playing-episodes
 desc Pause   # a pause writes the progress to history
 click Feed
 click Browse
-expect Continue S1 E1
+expect Continue watching · S1 E1
 shot continue

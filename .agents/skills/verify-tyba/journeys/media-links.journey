@@ -22,7 +22,7 @@ click Browse
 click Fake Channel
 click Shows
 card Fixture Comic
-expect Play S1 E1
+expect Start watching · S1 E1
 shot sr2-page
 click Follow
 expect Follow Fixture Comic
@@ -32,7 +32,7 @@ shot sr2-followed
 click Browse
 click Comics
 card Fixture Comic
-expect Read Vol. 1 Ch. 1
+expect Start reading · Vol. 1 Ch. 1
 shot cm1-page
 click Follow
 expect Follow Fixture Comic
