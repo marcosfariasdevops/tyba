@@ -1,10 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.library
 
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -22,6 +28,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class LibraryPanesTest : UiTest() {
@@ -40,6 +48,8 @@ class LibraryPanesTest : UiTest() {
         waitForIdle()
         onNodeWithTag("library-list-pane").assertExists()
         onNodeWithTag("library-detail-pane").assertDoesNotExist()
+        // why: nothing is open beside the list
+        onAllNodes(isSelected() and hasAnyAncestor(hasTestTag("library-list-pane"))).assertCountEquals(0)
         onNode(hasText("Downloads")).performScrollTo().performClick()
         waitForIdle()
         onNodeWithTag("library-detail-pane").assertExists()
@@ -55,10 +65,43 @@ class LibraryPanesTest : UiTest() {
         onNodeWithTag("library-detail-pane").assertExists()
         onNodeWithTag("library-pane-handle").assertExists()
         onNode(hasContentDescription("Back")).assertDoesNotExist()
+        onAllNodes(isSelected() and hasAnyAncestor(hasTestTag("library-list-pane"))).assertCountEquals(1)
         onNode(hasText("Downloads")).performClick()
         waitForIdle()
         onNodeWithTag("library-list-pane").assertExists()
         onNodeWithTag("library-detail-pane").assertExists()
+    }
+
+    /** Each section's row in the list, from the top. */
+    private fun androidx.compose.ui.test.ComposeUiTest.rows() = onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) and hasAnyAncestor(hasTestTag("library-list-pane")))
+        .fetchSemanticsNodes().map { it.boundsInRoot }
+
+    @Test fun aSectionIsAFullTouchTargetThatEndsBeforeTheHandle() = runComposeUiTest(1300, 900) {
+        sections(wide = true)
+        waitForIdle()
+        val rows = rows()
+        assertTrue(rows.all { it.height >= 48f }, "$rows")
+        rows.zipWithNext { a, b -> assertTrue(a.bottom <= b.top, "$a covers $b") }
+        val handle = onNodeWithTag("library-pane-handle").fetchSemanticsNode().boundsInRoot
+        assertTrue(rows.all { it.right <= handle.center.x - 24f }, "$rows reach under $handle")
+    }
+
+    @Test fun withAMouseEverySectionFitsAnExpandedWindow() = runComposeUiTest(1176, 784) {
+        setContent { TestHost(testGraph(), shell = testShell(rail = true, large = true), desktop = true) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        waitForIdle()
+        val rows = rows()
+        assertEquals(12, rows.size)
+        assertTrue(rows.all { it.height >= 44f }, "$rows")
+        assertTrue(rows.last().bottom <= 784f, "$rows")
+    }
+
+    @Test fun theTwoPanesAreCardsWithAGapBetweenThem() = runComposeUiTest(1176, 784) {
+        sections(wide = true)
+        waitForIdle()
+        val list = onNodeWithTag("library-list-pane").fetchSemanticsNode().boundsInRoot
+        val detail = onNodeWithTag("library-detail-pane").fetchSemanticsNode().boundsInRoot
+        assertEquals(264f, list.width)
+        assertEquals(8f, detail.left - list.right)
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.queue(wide: Boolean) {
