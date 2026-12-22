@@ -20,7 +20,9 @@
     <string name="detail_tags">Gêneros e tags</string>
     <string name="detail_my_tags">Minhas tags</string>
     <string name="detail_library_entry">Seu registro na biblioteca</string>
+    <string name="detail_about_work">Sobre %1$s</string>
     <string name="detail_fact_original_title">Título original</string>
+    <string name="detail_fact_work">Faz parte de</string>
     <string name="detail_fact_creator">Autoria</string>
     <string name="detail_fact_narrator">Narração</string>
     <string name="detail_fact_type">Tipo</string>

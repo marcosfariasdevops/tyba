@@ -681,6 +681,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                                         for (entry in entries) feedback = viewModel.menu.perform(entry.toPlayItem(), offer) ?: feedback
                                                                         feedback
                                                                     },
+                                                                    markUnwatched = viewModel.menu.markUnwatched,
                                                                 )
                                                             }
                                                             WorkGroupCard(

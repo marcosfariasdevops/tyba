@@ -170,6 +170,8 @@ internal fun testBookReaderViewModel(graph: TestGraph, item: PlayItem): BookRead
     graph.prefs,
     graph.ioDispatcher,
     graph.scope,
+    LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
+    testItemActions(graph),
 )
 
 /** Settings' ViewModel over [graph], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
@@ -214,6 +216,8 @@ internal fun testReaderViewModel(graph: TestGraph, chapter: PlayItem, startPage:
     graph.watchTogether,
     graph.prefs,
     graph.scope,
+    LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
+    testItemActions(graph),
     ReaderOpen(chapter, startPage),
 )
 
@@ -255,7 +259,7 @@ internal fun joinViewModels(viewModels: List<ViewModel>): Unit = runBlocking { w
 internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads, graph.watchTogether)
 
 /** A menu that offers nothing, for a test of a card or row's own look and semantics. */
-internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> emptyList() }, { _, _ -> null })
+internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> emptyList() }, { _, _ -> null }, { _, _ -> })
 
 /** What a link does over [graph], as Koin builds [LinkTrustUseCase] (ADR 0003). */
 internal fun testLinkEvents(graph: TestGraph): LinkEvents = LinkTrustUseCase(graph.linkResolver, graph.gatekeeper).events()

@@ -227,6 +227,9 @@ public class ItemActions(
             listOfNotNull(watchQueueAction(item, session?.state, session?.selfId))
     }
 
+    /** Marks [itemIds] of [source] unwatched as one change ([HistoryRepository.markUnwatched]), for a row that stands for several releases. */
+    public suspend fun markUnwatched(source: String, itemIds: List<String>): Unit = history.markUnwatched(source, itemIds)
+
     /** Does [action] on [item]; null when there is nothing to tell. A disabled [ItemAction.Download] does nothing. */
     public suspend fun perform(item: PlayItem, action: ItemAction): ItemFeedback? = when (action) {
         ItemAction.HideChannel -> item.creatorId?.let { id ->

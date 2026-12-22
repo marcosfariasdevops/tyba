@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
@@ -64,8 +65,8 @@ globalThis.extension = {
         return lib
     }
 
-    private fun ComposeUiTest.open(lib: TestGraph) {
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
+    private fun ComposeUiTest.open(lib: TestGraph, history: HistoryRepository = lib.history) {
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m"), history = history) }) } }
     }
 
     private fun chapter(n: Int) = hasContentDescription("Ch 0$n", substring = true)
@@ -113,13 +114,21 @@ globalThis.extension = {
             onNode(hasText(action) and hasClickAction()).performClick()
             waitUntilDoesNotExist(hasText("Languages"), 10_000)
         }
-        // why: the row opens the Portuguese release, and the Japanese one is what was read
-        val ja = PlayItem("c.ext", "c1-ja", ContentType.COMIC, "Ch 01", "https://c.test/c1-ja", entry = EntryRef("m", "Manga", "v1", 1, 1.0))
-        runBlocking { lib.history.markWatched(ja) }
-        open(lib)
+        val cleared = mutableListOf<Set<String>>()
+        val history = object : HistoryRepository by lib.history {
+            override suspend fun markUnwatched(source: String, itemIds: List<String>) {
+                cleared += itemIds.toSet()
+                lib.history.markUnwatched(source, itemIds)
+            }
+        }
+        // why: the row opens the Portuguese release, and two others are what was read
+        val others = listOf("c1-ja", "c1-ko").map { PlayItem("c.ext", it, ContentType.COMIC, "Ch 01", "https://c.test/$it", entry = EntryRef("m", "Manga", "v1", 1, 1.0)) }
+        runBlocking { lib.history.markWatched(others) }
+        open(lib, history)
         waitFor(chapter(1) and hasContentDescription("Watched", substring = true))
         pick("Mark as unread")
         waitUntil(timeoutMillis = 10_000) { read().isEmpty() }
+        assertEquals(listOf(setOf("c1-ja", "c1-ko")), cleared.toList(), "one change, not one per release")
         waitUntil(timeoutMillis = 10_000) { count(chapter(1) and hasContentDescription("Watched", substring = true)) == 0 }
         pick("Mark as read")
         waitUntil(timeoutMillis = 10_000) { read() == listOf("c1-pt") }
