@@ -2,12 +2,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.tag
 
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -42,21 +44,24 @@ globalThis.extension = { async series(id) { return { id, title: "Manga", url: "h
         return lib
     }
 
-    @Test fun aSourceThatListsTagsMakesTheirChipsOpenable() = runComposeUiTest(420, 900) {
+    @Test fun aSourceThatListsTagsMakesTheirChipsOpenable() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(tagged)
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("t.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("t.ext", "m")) }) } }
-        waitUntilAtLeastOneExists(hasContentDescription("Works tagged Action"), 5_000)
-        onNodeWithContentDescription("Works tagged Action").assertHasClickAction()
+        waitUntilAtLeastOneExists(hasTestTag("detail-tab-about"), 5_000)
+        onNodeWithTag("detail-tab-about").performClick()
+        waitUntilAtLeastOneExists(hasText("Action") and hasClickAction(), 5_000)
     }
 
-    @Test fun plainGenresAreChipsThatOpenNothing() = runComposeUiTest(420, 900) {
+    @Test fun plainGenresAreNamesThatOpenNothing() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(plain)
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("t.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("t.ext", "m")) }) } }
+        waitUntilAtLeastOneExists(hasTestTag("detail-tab-about"), 5_000)
+        onNodeWithTag("detail-tab-about").performClick()
         waitUntilAtLeastOneExists(hasText("Drama"), 5_000)
         onNodeWithText("Drama").assertHasNoClickAction()
     }
 
-    @Test fun theTagPageListsTheWorksAndPullsTheNextPage() = runComposeUiTest(420, 900) {
+    @Test fun theTagPageListsTheWorksAndPullsTheNextPage() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(tagged)
         setContent {
             TestHost(lib, shell = testShell()) {
@@ -68,7 +73,7 @@ globalThis.extension = { async series(id) { return { id, title: "Manga", url: "h
         waitUntilAtLeastOneExists(hasContentDescription("Second work", substring = true), 5_000)
     }
 
-    @Test fun theTagDestinationResolvesItsViewModelFromItsRouteParameter() = runComposeUiTest(420, 900) {
+    @Test fun theTagDestinationResolvesItsViewModelFromItsRouteParameter() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(tagged)
         setContent {
             TestHost(lib, shell = testShell()) {

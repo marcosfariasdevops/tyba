@@ -442,13 +442,15 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("series-cover-viewer") {
             browseSection("Fake Channel", "Comics")
             card("Fixture Comic")
-            onNodeWithTag("series-cover").performClick()
+            onNodeWithTag("detail-cover").performClick()
             settle()
             expectText("Change cover…")
         }
         shot("series-download-chapters") {
             browseSection("Fake Channel", "Comics")
             card("Fixture Comic")
+            // why: a header with room for two buttons only keeps Download in its menu
+            if (onAllNodes(hasText("Download…")).fetchSemanticsNodes().isEmpty()) clickDesc("More options")
             click("Download…")
             expectText("Download chapters")
         }

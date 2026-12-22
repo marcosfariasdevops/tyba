@@ -121,8 +121,8 @@ globalThis.extension = {
         waitForIdle()
         onNode(chapter(1)).performTouchInput { longClick() }
         waitFor(hasText("1 selected"))
-        waitFor(hasText("Move to volume") and hasClickAction())
-        onNode(hasText("Move to volume") and hasClickAction()).performClick()
+        waitFor(hasContentDescription("Move to volume") and hasClickAction())
+        onNode(hasContentDescription("Move to volume") and hasClickAction()).performClick()
         waitFor(hasText("New volume") and hasClickAction())
         onNode(hasText("New volume") and hasClickAction()).performClick()
         waitFor(hasTestTag("volume-title"))

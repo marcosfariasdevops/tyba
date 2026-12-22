@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
 import androidx.compose.runtime.remember
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -17,7 +16,6 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
-import androidx.compose.ui.unit.width
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
@@ -35,7 +33,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** docs/library.md: a comic's volumes are a shelf of covers; the chosen volume's chapters are listed, beside the shelf on a wide page. */
+/** docs/library.md: a comic's volumes are a shelf of covers; the chosen volume's chapters are listed under it. */
 @OptIn(ExperimentalTestApi::class)
 class ComicVolumesTest : UiTest() {
     // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs
@@ -61,7 +59,7 @@ globalThis.extension = {
         db.history().upsert(HistoryEntry("c.ext", "c$v-$n", ContentType.COMIC, "Ch $v-$n", "https://c.test/$v/$n", lastWatchedAtMillis = n.toLong(), finished = finished, entry = EntryRef("m", "Manga", "v$v", v, n.toDouble())))
     }
 
-    @Test fun theShelfListsTheVolumesAndPickingOneListsItsChapters() = runComposeUiTest(420, 900) {
+    @Test fun theShelfListsTheVolumesAndPickingOneListsItsChapters() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-2", substring = true), 5_000)
@@ -71,7 +69,7 @@ globalThis.extension = {
         onNodeWithTag("volume-v2").assertIsSelected()
     }
 
-    @Test fun itOpensOnTheVolumeBeingReadAndCountsWhatIsRead() = runComposeUiTest(420, 900) {
+    @Test fun itOpensOnTheVolumeBeingReadAndCountsWhatIsRead() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         read(2, 3, finished = true)
         read(2, 4, finished = false)
@@ -81,41 +79,24 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
     }
 
-    @Test fun onAWidePageTheShelfAndTheChaptersArePanesSideBySide() = runComposeUiTest(1300, 900) {
-        val lib = seededGraph()
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
-        waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
-        waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
-        onNodeWithTag("volume-main-pane").assertExists()
-        onNodeWithTag("volume-chapters-pane").assertExists()
-    }
-
-    // why: docs/ui.md, the chapters pane is resized by the same drag handle as every side pane
-    @Test fun draggingTheShelfHandleWidensTheShelf() = runComposeUiTest(1300, 900) {
+    // why: docs/ui.md, a wide page has the header beside one column of the shelf and its chapters, never a third pane
+    @Test fun onAWidePageTheHeaderIsBesideTheShelfAndItsChapters() = runComposeUiTest(1300, 900) {
         val lib = seededGraph()
         setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
-        val before = onNodeWithTag("volume-chapters-pane").getBoundsInRoot().width
-        onNodeWithTag("volume-pane-handle").performMouseInput {
-            moveTo(center)
-            press()
-            repeat(20) {
-                moveBy(Offset(-10f, 0f))
-                advanceEventTime(16)
-            }
-            release()
-        }
-        mainClock.advanceTimeBy(2_000)
-        waitForIdle()
-        val after = onNodeWithTag("volume-chapters-pane").getBoundsInRoot().width
-        assertTrue(after > before, "chapters pane $before then $after")
+        val header = onNodeWithTag("series-header-pane").getBoundsInRoot()
+        val shelf = onNodeWithTag("volume-shelf").getBoundsInRoot()
+        val chapter = onNode(hasContentDescription("Ch 1-1", substring = true)).getBoundsInRoot()
+        assertTrue(shelf.left >= header.right && chapter.left >= header.right, "header $header shelf $shelf chapter $chapter")
+        assertTrue(chapter.top >= shelf.bottom, "shelf $shelf chapter $chapter")
     }
 
-    @Test fun belowAnExpandedPageTheShelfStillHasItsHandle() = runComposeUiTest(700, 900) {
+    @Test fun belowAnExpandedPageEverythingIsOneColumn() = runComposeUiTest(700, 2000) {
         val lib = seededGraph()
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
-        waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
-        onNodeWithTag("volume-pane-handle").assertExists()
+        waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
+        onNodeWithTag("series-header-pane").assertDoesNotExist()
+        assertTrue(onNodeWithTag("volume-shelf").getBoundsInRoot().top >= onNodeWithTag("detail-header").getBoundsInRoot().bottom)
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.openShelf() {
@@ -124,14 +105,14 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-2", substring = true), 5_000)
     }
 
-    @Test fun theSelectedOutlineIsCentredOnTheCover() = runComposeUiTest(420, 900) {
+    @Test fun theSelectedOutlineIsCentredOnTheCover() = runComposeUiTest(420, 2000) {
         openShelf()
         val c = onNodeWithTag("volume-cover-v1", useUnmergedTree = true).getBoundsInRoot()
         val o = onNodeWithTag("volume-outline-v1", useUnmergedTree = true).getBoundsInRoot()
         listOf(c.left to o.left, c.top to o.top, c.right to o.right, c.bottom to o.bottom).forEach { (x, y) -> assertTrue(abs(x.value - y.value) <= 0.5f, "cover $c outline $o") }
     }
 
-    @Test fun rightClickOnAVolumeOffersViewCover() = runComposeUiTest(420, 900) {
+    @Test fun rightClickOnAVolumeOffersViewCover() = runComposeUiTest(420, 2000) {
         openShelf()
         onNodeWithTag("volume-v2").performMouseInput { rightClick() }
         onNodeWithTag("volume-view-cover").assertExists().performClick()
@@ -139,7 +120,7 @@ globalThis.extension = {
         onNodeWithTag("volume-v1").assertIsSelected()
     }
 
-    @Test fun aVolumeCoverViewerHasNoChangeButton() = runComposeUiTest(420, 900) {
+    @Test fun aVolumeCoverViewerHasNoChangeButton() = runComposeUiTest(420, 2000) {
         openShelf()
         onNodeWithTag("volume-v2").performMouseInput { rightClick() }
         onNodeWithTag("volume-view-cover").performClick()
@@ -147,7 +128,7 @@ globalThis.extension = {
         onAllNodesWithText("Change cover", substring = true).assertCountEquals(0)
     }
 
-    @Test fun longPressOnAVolumeOffersViewCover() = runComposeUiTest(420, 900) {
+    @Test fun longPressOnAVolumeOffersViewCover() = runComposeUiTest(420, 2000) {
         openShelf()
         onNodeWithTag("volume-v2").performTouchInput { longClick() }
         onNodeWithTag("volume-view-cover").assertExists()

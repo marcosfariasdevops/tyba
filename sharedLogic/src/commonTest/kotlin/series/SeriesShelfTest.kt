@@ -15,10 +15,12 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -365,4 +367,115 @@ globalThis.extension = {
         val s = make(null, false).until { it.first?.id == "c1-en" }
         assertEquals("c1-en", s.first?.id)
     }
+
+    /** [lib]'s repository, telling [asked] each page it is asked for and failing while [down] says so. */
+    private fun recording(lib: TestGraph, asked: MutableList<String?>, down: () -> Boolean = { false }) = object : SeriesRepository by lib.seriesRepository {
+        override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> {
+            asked += cursor
+            if (down()) throw IllegalStateException("down")
+            return lib.seriesRepository.sectionEntries(source, seriesId, sectionId, cursor, series)
+        }
+
+        override suspend fun allChapters(source: String, series: Series): List<Item> {
+            asked += "all"
+            return lib.seriesRepository.allChapters(source, series)
+        }
+    }
+
+    // why: the shelf is not thread-safe, so it is made and asked on its own dispatcher, or the page and the walk could both ask first
+    private suspend fun <T> on(scope: CoroutineScope, block: suspend () -> T): T = withContext(scope.coroutineContext.minusKey(Job)) { block() }
+
+    private suspend fun recorded(lib: TestGraph, scope: CoroutineScope, asked: MutableList<String?>, down: () -> Boolean = { false }): SeriesShelf {
+        val series = lib.seriesRepository.info(SRC, "m").series
+        return on(scope) { SeriesShelf(scope, recording(lib, asked, down), lib.prefs, SRC, series, null, false) }
+    }
+
+    @Test fun aSectionThatFitsOnePageIsAskedForOnce() = run(pagedCode(8)) { lib, scope, _ ->
+        val asked = mutableListOf<String?>()
+        val shelf = recorded(lib, scope, asked)
+        assertEquals(8, shelf.until { it.walk == ShelfWalk.DONE }.total)
+        assertEquals(listOf<String?>(null), asked)
+    }
+
+    @Test fun theWalkOfOneSectionGoesOnFromItsFirstPage() = run(pagedCode(25)) { lib, scope, _ ->
+        val asked = mutableListOf<String?>()
+        val shelf = recorded(lib, scope, asked)
+        assertEquals(25, shelf.until { it.walk == ShelfWalk.DONE }.total)
+        assertEquals(listOf(null, "11", "21"), asked)
+    }
+
+    @Test fun aFailedFirstPageIsAskedForOnceMoreByTheRetry() = run(pagedCode(8)) { lib, scope, _ ->
+        val asked = mutableListOf<String?>()
+        var down = true
+        val shelf = recorded(lib, scope, asked) { down }
+        val failed = shelf.until { it.walk == ShelfWalk.FAILED }
+        assertEquals("down", failed.walkError)
+        assertEquals(null, failed.first)
+        assertEquals(listOf<String?>(null), asked)
+        down = false
+        on(scope) { shelf.retryAll("all") }
+        assertEquals(8, shelf.until { it.walk == ShelfWalk.DONE }.total)
+        assertEquals(listOf<String?>(null, null), asked)
+    }
+
+    @Test fun restLoadsEveryPageAVolumeHasLeft() = run(pagedSectionsCode) { _, _, make ->
+        val shelf = make(null, false)
+        assertEquals(true, shelf.until { it.open?.chapters?.size == 2 }.open?.more)
+        shelf.rest("v1")
+        val open = assertNotNull(shelf.until { it.open?.complete == true }.open)
+        assertEquals(listOf("c1-1", "c1-2", "c1-3", "c1-4"), open.chapters.map { it.id })
+        assertEquals(false, open.more)
+    }
+
+    @Test fun pickingRowsSelectsEveryReleaseOfEach() = run(translationsCode()) { _, _, make ->
+        val shelf = make(null, true)
+        val rows = shelf.until { it.open?.entries?.size == 2 }.open!!.entries
+        shelf.toggle(rows.first())
+        shelf.pick(rows)
+        val s = shelf.until { it.selectedEntries == 2 }
+        assertEquals(rows.map { it.key }, s.picked.map { it.key })
+        assertEquals(rows.flatMap { it.itemIds }.toSet(), s.selected.toSet())
+
+        val plain = make(null, false)
+        plain.pick(plain.until { it.open?.entries?.size == 2 }.open!!.entries)
+        assertTrue(plain.until { it.open != null }.selected.isEmpty())
+    }
+
+    @Test fun anEntryReadInAnotherLanguageIsRead() = run(translationsCode(single = true)) { lib, _, make ->
+        lib.prefs.set(ReadingLanguagesPref, "pt,en,ja")
+        history("c1-ja", true, "v1")
+        history("c1-en", true, "v1")
+        val s = make(null, false).until { st -> st.walk == ShelfWalk.DONE && st.finished > 0 }
+        assertEquals(1, s.finished)
+        assertEquals(2, s.total)
+    }
+
+    @Test fun theWorkCountsEveryVolumeAndSaysSoOnlyWhenItKnows() {
+        run(sectionsCode()) { _, _, make ->
+            history("c1-1", true, "v1")
+            history("c2-3", true, "v2")
+            val s = make(null, false).until { it.finished == 2 }
+            assertEquals(5, s.total)
+        }
+        run(sectionsCode().replace("number: 2, entryCount: 3", "number: 2")) { _, _, make ->
+            assertEquals(null, make(null, false).until { it.open?.complete == true }.total)
+        }
+        // why: more entries listed than the source counts, so its count says nothing
+        run(pagedSectionsCode.replace("entryCount: 4", "entryCount: 1")) { _, _, make ->
+            assertEquals(null, make(null, false).until { it.open?.chapters?.size == 2 }.total)
+        }
+    }
+
+    @Test fun pickingAChapterKeepsItsVolumeOpenOnceItIsRead() = run(sectionsCode()) { _, _, make ->
+        val shelf = make(null, true)
+        val v1 = assertNotNull(shelf.until { it.open?.entries?.size == 2 }.open)
+        shelf.pick(v1.entries)
+        shelf.until { it.selectedEntries == 2 }
+        shelf.clearSelection()
+        history("c2-3", false, "v2")
+        val s = shelf.until { it.selected.isEmpty() && it.started() }
+        assertEquals("v1", s.open?.id)
+    }
+
+    private fun ShelfState.started() = volumes.any { it.started }
 }

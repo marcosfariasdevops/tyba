@@ -32,6 +32,7 @@ internal fun testSeriesViewModel(graph: TestGraph, route: SeriesRoute, handle: S
     TitlesChangesUseCase(graph.titles),
     LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
     TitleLanguagesUseCase(graph.sourceCalls),
+    graph.inbox,
     route,
     handle,
 )
