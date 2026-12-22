@@ -72,6 +72,15 @@ internal data class TrackingUiState(
         val p = if (picks.list == list) picks else ListPicks(list)
         return CollectionFilter(list.status ?: p.status, list.tag ?: p.tag, family, p.query)
     }
+
+    /** The scale that scores of [type] show in; lives share the videos' and audiobooks the books', as their settings do. */
+    fun scaleOf(type: ContentType): ScoreScale = scales.getValue(
+        when (type) {
+            ContentType.LIVE -> ContentType.VIDEO
+            ContentType.AUDIOBOOK -> ContentType.BOOK
+            else -> type
+        },
+    )
 }
 
 /**
