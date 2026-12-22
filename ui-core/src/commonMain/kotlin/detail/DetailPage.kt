@@ -1,0 +1,194 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.detail
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderBeside
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
+import org.jetbrains.compose.resources.stringResource
+
+/** The two halves of a detail page on one pane. */
+enum class DetailTab { CONTENTS, ABOUT }
+
+/** What the page holds besides itself: its entries, uploads or tracks. */
+@Immutable
+class DetailContents(
+    /** The tab's name, in the object's own words ("Chapters", "Uploads"). */
+    val label: String,
+    /** The grid for a main column of this width (`gridLayout(density, width)`). */
+    val layout: @Composable (width: Dp) -> GridLayout,
+    /**
+     * The rows, with their own section tabs, empty and error states and paging. The page draws them also while the content gate blurs it, so
+     * every row goes through the gate (`MediaEntry`, `withoutHidden`) with the page's rating when it has none of its own. Keys starting with "detail-" are the page's.
+     */
+    val items: LazyGridScope.(layout: GridLayout) -> Unit,
+)
+
+/**
+ * A page's tab and scroll positions, kept across a resize, Back and process death. Contents and About each have their own; a wide page
+ * shows both, whatever [tab] says, and the narrow one comes back to it.
+ */
+@Stable
+class DetailPageState internal constructor(private val picked: MutableState<DetailTab>, val contentsGrid: LazyGridState, val aboutGrid: LazyGridState) {
+    val tab: DetailTab get() = picked.value
+
+    fun select(tab: DetailTab) {
+        if (tab == picked.value) return
+        val from = gridOf(picked.value)
+        val to = gridOf(tab)
+        // why: both grids start with the header, so it stays where it is under the tap; once it is scrolled away the other tab starts under its tabs, not at a header again
+        if (from.firstVisibleItemIndex == 0) {
+            to.requestScrollToItem(0, from.firstVisibleItemScrollOffset)
+        } else if (to.firstVisibleItemIndex == 0) {
+            to.requestScrollToItem(TABS_INDEX)
+        }
+        picked.value = tab
+    }
+
+    private fun gridOf(tab: DetailTab) = if (tab == DetailTab.ABOUT) aboutGrid else contentsGrid
+}
+
+private const val TABS_INDEX = 1
+
+@Composable
+fun rememberDetailPageState(): DetailPageState {
+    val picked = rememberSaveable { mutableStateOf(DetailTab.CONTENTS) }
+    val contents = rememberLazyGridState()
+    val about = rememberLazyGridState()
+    return remember(picked, contents, about) { DetailPageState(picked, contents, about) }
+}
+
+/**
+ * The one layout of a detail page (docs/ui.md, "Detail pages"), from its own width:
+ * - below expanded, one column: [model]'s header, then primary tabs for [contents] (shown first) and About. With only one of the two there are no tabs.
+ * - from expanded, [HeaderBeside]: header and About in the supporting pane, [contents] in the main pane, each with its own scroll and no tabs.
+ * Without [contents] the page stays one column at every width.
+ *
+ * A screen adopts it by mapping its state to a [DetailModel] and its list to [DetailContents], and drawing its `AppBar` in [bar] with the title
+ * it is given: empty while the header shows the title, then the title, masked when the gate blurs it. The bar holds Back, View and what
+ * is not in the header; its scroll behaviour goes on [modifier] (`barScroll`). [tag] names the panes for tests ("$tag-header-pane", "$tag-main-pane").
+ *
+ * The page applies the content gate to the whole model: hidden, only the gate's empty state shows; blurred, the header is masked and About is
+ * left out. [onSfwOff] turns SFW mode off. [onRefresh] adds pull to refresh, busy while [refreshing].
+ */
+@Composable
+fun DetailPage(
+    model: DetailModel,
+    tag: String,
+    onSfwOff: () -> Unit,
+    bar: @Composable (title: String) -> Unit,
+    modifier: Modifier = Modifier,
+    state: DetailPageState = rememberDetailPageState(),
+    contents: DetailContents? = null,
+    refreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
+) = BoxWithConstraints(modifier.fillMaxSize()) {
+    val width = maxWidth
+    val identity = model.identity
+    val gate = LocalContentGate.current
+    val visibility = identity.visibility()
+    val about = model.about.takeIf { visibility == ContentVisibility.SHOW }
+    val beside = contents != null && paneSizeClass(width).atLeastExpanded
+    val grid = if (about != null && contents != null && state.tab == DetailTab.ABOUT) state.aboutGrid else state.contentsGrid
+    val headerGone by remember(grid) { derivedStateOf { grid.firstVisibleItemIndex > 0 } }
+    Column(Modifier.fillMaxSize()) {
+        bar(
+            when {
+                visibility == ContentVisibility.HIDE || beside || !headerGone -> ""
+                visibility == ContentVisibility.BLUR -> identity.title.masked()
+                else -> identity.title
+            },
+        )
+        if (visibility == ContentVisibility.HIDE) {
+            Box(Modifier.weight(1f)) { GateOrEmpty(gate.emptiedBy(listOf(identity), { it.source }, { it.rating }) ?: HiddenBy.AGE_LIMIT, onSfwOff) {} }
+        } else {
+            val column: @Composable (Dp, Boolean) -> Unit = { columnWidth, headerBeside ->
+                RefreshBox(refreshing, onRefresh ?: {}, enabled = onRefresh != null) {
+                    DetailColumn(model, about, contents, columnWidth, headerBeside, state, onSfwOff)
+                }
+            }
+            if (contents == null) {
+                column(width, false)
+            } else {
+                HeaderBeside(
+                    width,
+                    tag,
+                    header = { inset, paneWidth ->
+                        DetailHeader(model, paneWidth, inset, onSfwOff)
+                        DetailAboutContent(model, titled = true, Modifier.padding(horizontal = inset))
+                    },
+                    content = column,
+                )
+            }
+        }
+    }
+}
+
+/** The main column: the header unless it is [beside], the tabs when there is a choice, then the picked half. */
+@Composable
+private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: DetailContents?, width: Dp, beside: Boolean, state: DetailPageState, onSfwOff: () -> Unit) {
+    val inColumn = about != null && !beside
+    val tabs = inColumn && contents != null
+    val showsAbout = inColumn && (contents == null || state.tab == DetailTab.ABOUT)
+    val shown = contents.takeUnless { showsAbout }
+    val layout = shown?.layout?.invoke(width) ?: gridLayout(FeedDensity(list = true), width, multiColumnList = false)
+    MediaGrid(layout, if (tabs && showsAbout) state.aboutGrid else state.contentsGrid) {
+        if (!beside) item(key = "detail-header", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-header") { DetailHeader(model, width, layout.inset, onSfwOff) }
+        if (tabs) item(key = "detail-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-tabs") { DetailTabs(state.tab, contents?.label.orEmpty(), state::select) }
+        if (showsAbout) {
+            item(key = "detail-about", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-about") {
+                DetailAboutContent(model, titled = !tabs, Modifier.padding(horizontal = layout.inset))
+            }
+        }
+        shown?.items?.invoke(this, layout)
+    }
+}
+
+@Composable
+private fun DetailTabs(tab: DetailTab, contentsLabel: String, onPick: (DetailTab) -> Unit) = PrimaryTabRow(tab.ordinal, Modifier.fillMaxWidth().selectableGroup()) {
+    DetailTab.entries.forEach { t ->
+        Tab(
+            selected = t == tab,
+            onClick = { onPick(t) },
+            modifier = Modifier.testTag(if (t == DetailTab.CONTENTS) "detail-tab-contents" else "detail-tab-about"),
+            text = { Text(if (t == DetailTab.CONTENTS) contentsLabel else stringResource(CoreRes.string.about_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        )
+    }
+}
