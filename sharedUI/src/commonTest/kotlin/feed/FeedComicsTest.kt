@@ -94,7 +94,7 @@ class FeedComicsTest : UiTest() {
         val lib = seeded(onlyComics = true)
         val now = System.currentTimeMillis()
         runBlocking {
-            // why: comics hold 80% of the subscriptions, so Automatic resolves to them, and the podcast has no media chip of its own
+            // why: comics hold 80% of the subscriptions, so Automatic resolves to them, and the cards would leave the podcast out
             listOf("w3", "w4").forEach { w ->
                 lib.db.subscriptions().upsert(Subscription("rss", w, "Work $w", kind = SubscriptionKind.SERIES))
                 lib.db.feed().upsertAll(listOf(FeedItem("rss", "c$w", w, "Creator", ContentType.COMIC, "Chapter of $w", "c$w", publishedAtMillis = now, fetchedAtMillis = now)))
@@ -180,7 +180,7 @@ class FeedComicsTest : UiTest() {
 
     @Test fun aCardOnScreenReloadsTheTitlesOfItsWorkLikeAChapterRowDoes() {
         val items = listOf(comicItem("a1", "w1"), comicItem("a2", "w1"), comicItem("b1", "w2"), comicItem("c1", "w3"))
-        val works = listOf("w1", "w2", "w3").map { w -> ComicWork(SubKey("rss", w), "Work $w", null, 1, 1, items.first { it.creatorId == w }) }
+        val works = listOf("w1", "w2", "w3").map { w -> items.first { it.creatorId == w }.let { ComicWork(SubKey("rss", w), "Work $w", null, 1, 1, next = it, newest = it) } }
         // why: the grid's keys of a card (work/…) and of a chapter row (source/itemId) are different strings
         val cards = setOf<Any?>(comicWorkKey(works[0]), comicWorkKey(works[2]))
         assertEquals(listOf(SubKey("rss", "w1"), SubKey("rss", "w3")), onScreenChannels(cards, items, works))
@@ -194,7 +194,7 @@ class FeedComicsTest : UiTest() {
             "rss", "a1", "w1", "Creator", ContentType.COMIC, "Secret chapter title", "a1", publishedAtMillis = 1, fetchedAtMillis = 1,
             entry = EntryRef("w1", "Secret Work", section = 1, number = 4.0), contentRating = ContentRating.EROTICA,
         )
-        return ComicWork(SubKey("rss", "w1"), "Secret Work", null, 2, 1, next)
+        return ComicWork(SubKey("rss", "w1"), "Secret Work", null, 2, 1, next, newest = next)
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.blurredCard(sfwMode: Boolean) {
@@ -220,14 +220,28 @@ class FeedComicsTest : UiTest() {
         onNodeWithContentDescription("Continue from volume 1, chapter 4").assertExists()
     }
 
-    private fun work(key: String, name: String, number: Double) = ComicWork(
-        SubKey("rss", key),
-        name,
-        null,
-        2,
-        1,
-        FeedItem("rss", "c$key", key, "Creator", ContentType.COMIC, "Chapter $number", "c$key", publishedAtMillis = 1, fetchedAtMillis = 1, entry = EntryRef(key, name, section = 1, number = number)),
-    )
+    private fun work(key: String, name: String, number: Double, read: Boolean = false): ComicWork {
+        val chapter = FeedItem("rss", "c$key", key, "Creator", ContentType.COMIC, "Chapter $number", "c$key", publishedAtMillis = 1, fetchedAtMillis = 1, entry = EntryRef(key, name, section = 1, number = number))
+        return ComicWork(SubKey("rss", key), name, null, if (read) 0 else 2, 1, chapter.takeUnless { read }, newest = chapter)
+    }
+
+    @Test fun aWorkReadToTheEndSaysSoAndLinesUpWithAnUnreadOne() = runComposeUiTest(800, 900) {
+        setContent {
+            TestHost(seeded()) {
+                Row(Modifier.fillMaxWidth()) {
+                    ComicWorkCard(work("w1", "Unread", 4.0), {}, {}, Modifier.weight(1f))
+                    ComicWorkCard(work("w2", "Read", 4.0, read = true), {}, {}, Modifier.weight(1f))
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithTag("comic-read-rss/w2").assertExists()
+        onNodeWithTag("comic-unread-rss/w2", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("comic-read-rss/w1").assertDoesNotExist()
+        val unread = workBounds("comic-work-rss/w1")
+        val read = workBounds("comic-work-rss/w2")
+        assertEquals((unread.bottom - unread.top).value, (read.bottom - read.top).value, 1f)
+    }
 
     // why: bounds helpers for the two cards in one row: only the long name wraps, yet both titles reserve two lines (#1164)
     private fun ComposeUiTest.workBounds(tag: String) = onNodeWithTag(tag).getBoundsInRoot()

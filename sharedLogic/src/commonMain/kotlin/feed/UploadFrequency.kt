@@ -97,32 +97,22 @@ internal fun contentTypeOf(name: String?): ContentType? = name?.let { n -> Conte
 
 /**
  * The upload frequencies the chips offer in a feed of [kind] (docs/ui.md): the buckets present among the subscriptions the feed shows,
- * computed from each subscription's family and gap and in [UploadFrequency] order. Automatic and Dynamic count every subscription; a type
- * feed counts the subscriptions whose family belongs to that kind, video series included under [FeedKind.VIDEOS]; null is the "other"
- * family of podcasts, books and audiobooks.
+ * computed from each subscription's family and gap and in [UploadFrequency] order. Automatic and Dynamic count every subscription; a
+ * family's feed counts the subscriptions in that family by their items in [held] ([families]).
  */
-public fun offeredFrequencies(kind: FeedKind?, subscriptions: List<Subscription> = emptyList()): List<UploadFrequency> {
-    val shown = when (kind) {
-        FeedKind.AUTOMATIC, FeedKind.DYNAMIC -> subscriptions
-        else -> subscriptions.filter { sub -> sub.familyType()?.let { it.feedKind() == kind } == true }
-    }
+public fun offeredFrequencies(kind: FeedKind, subscriptions: List<Subscription> = emptyList(), held: Map<SubKey, Set<FeedKind>> = emptyMap()): List<UploadFrequency> {
+    val shown = subscriptions.of(kind, held)
     val present = shown.mapTo(HashSet()) { it.frequency() }
     return UploadFrequency.entries.filter { it in present }
 }
 
 /**
  * The sources the Feed's source filter chip offers in a feed of [kind] (docs/ui.md): the sources of the subscriptions the feed shows, in subscription
- * order. Automatic and All count every subscription; a type feed counts the subscriptions whose media family belongs to that kind, using each
- * subscription's dominant item type in [types] (the same one Automatic counts) and falling back to its stored family.
+ * order, by the same rule as [offeredFrequencies].
  */
-public fun offeredSources(kind: FeedKind, subscriptions: List<Subscription> = emptyList(), types: Map<SubKey, ContentType?> = emptyMap()): List<String> {
-    val shown = if (kind.types.isEmpty()) {
-        subscriptions
-    } else {
-        subscriptions.filter { sub -> (types[sub.key] ?: sub.familyType())?.let { it.feedKind() == kind } == true }
-    }
-    return shown.map { it.source }.distinct()
-}
+public fun offeredSources(kind: FeedKind, subscriptions: List<Subscription> = emptyList(), held: Map<SubKey, Set<FeedKind>> = emptyMap()): List<String> = subscriptions.of(kind, held).map { it.source }.distinct()
+
+private fun List<Subscription>.of(kind: FeedKind, held: Map<SubKey, Set<FeedKind>>): List<Subscription> = if (kind.isFamily) filter { kind in it.families(held[it.key]) } else this
 
 // why: the same buckets as [uploadFrequency], in SQL, so the feed filter runs in the query with the others
 internal const val FREQUENCY_OF_GAP: String = "CASE WHEN s.uploadGapMillis IS NULL THEN 'RARELY' " +

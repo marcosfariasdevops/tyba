@@ -80,7 +80,6 @@ private val MAX_SECTION_ENTRIES = 6
 private val GRID_CELL_WIDTH = 64.dp
 private val PORTRAIT_WIDTH = 56.dp
 private val SQUARE_SIZE = 56.dp
-private val SERIES_WIDTH = 96.dp
 private val VIDEO_AVATAR = 48.dp
 
 /**
@@ -245,20 +244,17 @@ private fun SeeAll(group: HighlightGroup, onClick: () -> Unit) {
 }
 
 private fun Modifier.wideArt(kind: HighlightKind): Modifier = when (kind) {
-    HighlightKind.COMICS, HighlightKind.BOOKS -> width(PORTRAIT_WIDTH)
-    HighlightKind.MUSIC, HighlightKind.PODCASTS -> size(SQUARE_SIZE)
-    HighlightKind.SERIES -> width(SERIES_WIDTH)
+    HighlightKind.SERIES, HighlightKind.COMICS, HighlightKind.BOOKS -> width(PORTRAIT_WIDTH)
+    HighlightKind.MUSIC, HighlightKind.PODCASTS, HighlightKind.AUDIOBOOKS -> size(SQUARE_SIZE)
     HighlightKind.VIDEOS -> size(VIDEO_AVATAR)
 }
 
 @Composable
 private fun HighlightArt(kind: HighlightKind, work: HighlightEntry, modifier: Modifier = Modifier) {
     when (kind) {
-        HighlightKind.COMICS, HighlightKind.BOOKS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.PORTRAIT.aspect))
+        HighlightKind.SERIES, HighlightKind.COMICS, HighlightKind.BOOKS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.PORTRAIT.aspect))
 
-        HighlightKind.SERIES -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.LANDSCAPE.aspect))
-
-        HighlightKind.PODCASTS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.SQUARE.aspect))
+        HighlightKind.PODCASTS, HighlightKind.AUDIOBOOKS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.SQUARE.aspect))
 
         HighlightKind.MUSIC -> Box(modifier.aspectRatio(CardShape.SQUARE.aspect)) {
             HighlightImage(work.cover, work.key.source, Modifier.fillMaxSize())

@@ -163,6 +163,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
@@ -439,7 +440,7 @@ fun Thumbnail(
             if (squareArt && typeBadge) {
                 Badge(Alignment.BottomStart) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BadgeIcon(if (type == ContentType.MUSIC) Icons.Default.MusicNote else Icons.Default.Mic, null)
+                        BadgeIcon(type.feedKind().itemIcon, null)
                         Text(stringResource(typeLabel(type)), style = MaterialTheme.typography.labelSmall, color = OnScrim)
                     }
                 }
@@ -1088,6 +1089,8 @@ fun MediaCard(
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
     shape: CardShape = ui.item.cardShape,
+    /** The cover of the item's work, drawn in place of the item's own thumbnail; the menu still acts on the item as it is. */
+    art: String? = null,
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
     largeAvatar: Boolean = false,
@@ -1104,7 +1107,7 @@ fun MediaCard(
     val tap = onClick
     val shown = rememberBranded(item)
     val displayTitle = rememberCardTitle(item, shown.title)
-    val candidates = rememberThumbnailCandidates(item, shape)
+    val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
@@ -1123,7 +1126,7 @@ fun MediaCard(
             }
         }
     }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status ?: badge, watched, downloaded, menuState, tap != null, openChannel)) {
         if (beside != null) {
             BoxWithConstraints(Modifier.padding(Spacing.sm)) {
                 // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
@@ -1200,6 +1203,8 @@ fun MediaRow(
     creatorAvatar: CreatorAvatar? = null,
     /** The artwork's shape; a square or portrait cover is as wide as keeps a 16:9 frame's height. */
     shape: CardShape = ui.item.cardShape,
+    /** The cover of the item's work, drawn in place of the item's own thumbnail; the menu still acts on the item as it is. */
+    art: String? = null,
     /** Takes the artwork's place (a chapter's number). */
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
@@ -1223,7 +1228,7 @@ fun MediaRow(
     val tap = onClick
     val shown = rememberBranded(item)
     val displayTitle = rememberCardTitle(item, shown.title)
-    val candidates = rememberThumbnailCandidates(item, shape)
+    val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val type = MaterialTheme.typography
@@ -1232,7 +1237,7 @@ fun MediaRow(
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status ?: badge, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
             Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
@@ -1433,19 +1438,31 @@ fun LazyGridScope.pagedTail(
  * The grid's last entry while [list] has more pages: coming into view tells it the end is near, and again when a page lands
  * while it stays in view (a short page); [list] decides whether that pulls, or whether this is a button.
  */
-fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = CoreRes.string.browse_load_more) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = CoreRes.string.browse_load_more) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") { PagedFooter(list, label = label) }
+
+/** What [pagedFooter] draws, for a list that is no grid. */
+@Composable
+fun PagedFooter(
+    list: PagedList,
+    modifier: Modifier = Modifier,
+    label: StringResource = CoreRes.string.browse_load_more,
+    /** Coming into view pulls one page only, then a button asks for more: for a list a landed page does not push out of view. */
+    once: Boolean = false,
+) {
     val end by list.end.collectAsStateWithLifecycle()
     val loaded by list.loaded.collectAsStateWithLifecycle()
-    when (end) {
+    var pulled by remember(list) { mutableStateOf(false) }
+    when (if (once && pulled && end == ListEnd.AUTO) ListEnd.BUTTON else end) {
         ListEnd.AUTO -> {
             DisposableEffect(loaded) {
+                pulled = true
                 list.nearEnd()
                 onDispose {}
             }
-            Spacer(Modifier.fillMaxWidth().height(1.dp))
+            Spacer(modifier.fillMaxWidth().height(1.dp))
         }
 
-        ListEnd.BUTTON, ListEnd.BUSY -> TextButton(list::loadMore, Modifier.fillMaxWidth().padding(Spacing.sm)) {
+        ListEnd.BUTTON, ListEnd.BUSY -> TextButton(list::loadMore, modifier.fillMaxWidth().padding(Spacing.sm)) {
             Text(stringResource(if (end == ListEnd.BUSY) CoreRes.string.autoload_busy else label))
         }
 
@@ -1480,6 +1497,8 @@ fun MediaEntry(
     creatorAvatar: CreatorAvatar? = null,
     /** A card's artwork shape (from the item unless set explicitly). */
     shape: CardShape = ui.item.cardShape,
+    /** The cover of the item's work, drawn in place of the item's own thumbnail; the menu still acts on the item as it is. */
+    art: String? = null,
     /** A comic chapter among videos: in a grid its cover sits beside its title and these facts ([MediaCard]); a compact grid, with no room beside, and a list show it with its item's shape. */
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
@@ -1489,7 +1508,7 @@ fun MediaEntry(
         MediaRow(
             ui, menu, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
             actions = actions, queueActions = queueActions, creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail,
-            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, copies = copies,
+            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
             trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
         )
     } else {
@@ -1497,7 +1516,7 @@ fun MediaEntry(
             ui, menu, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
             compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, copies = copies,
+            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
             beside = beside.takeUnless { layout.compact }, largeAvatar = layout.columns == 1 && !layout.compact,
         )
     }

@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPref
@@ -50,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.TestCore
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.gitlab.marcosfariasdev.tyba.testing.publish
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -131,7 +133,6 @@ class FeedShellTest : UiTest() {
             subscriptions = graph.subscriptions,
             mediaLinks = graph.mediaLinkRepository,
             highlights = highlights,
-            history = graph.history,
             inbox = graph.inbox,
             prefs = graph.prefs,
             archive = noOffer,
@@ -301,7 +302,7 @@ class FeedShellTest : UiTest() {
 
         assertEquals(5, vm.uiState.first { it.items?.size == 5 }.items?.size)
 
-        vm.pickMedia(Family.COMICS)
+        vm.pickMedia(FeedKind.COMICS)
 
         assertEquals(listOf("c"), vm.uiState.first { it.items?.size == 1 }.items?.map { it.itemId })
     }
@@ -375,27 +376,27 @@ class FeedShellTest : UiTest() {
 
         val state = vm.uiState.first { it.mediaChoices.size == 3 }
 
-        assertEquals(listOf(null, Family.VIDEOS, Family.COMICS), state.mediaChoices.map { it.family })
+        assertEquals(listOf(null, FeedKind.VIDEOS, FeedKind.COMICS), state.mediaChoices.map { it.family })
         assertEquals(MediaChipState.All, state.mediaChip)
     }
 
     @Test fun pickMediaReplacesTheMediaFacetImmediatelyAndIsNotRepeatedAsAnAppliedChoice() = runTest {
         seedTwoFamilies()
         val vm = viewModel()
-        vm.uiState.first { it.mediaChoices.any { choice -> choice.family == Family.COMICS } }
+        vm.uiState.first { it.mediaChoices.any { choice -> choice.family == FeedKind.COMICS } }
 
-        vm.pickMedia(Family.VIDEOS)
+        vm.pickMedia(FeedKind.VIDEOS)
 
-        val videos = vm.uiState.first { it.mediaChip == MediaChipState.Single(Family.VIDEOS) }
+        val videos = vm.uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.VIDEOS) }
         assertEquals(setOf(ContentType.VIDEO, ContentType.LIVE), videos.selection.types)
         assertTrue(videos.selection.excludedTypes.isEmpty())
         assertEquals(setOf(ContentType.VIDEO, ContentType.LIVE), videos.listFilter.types)
         assertNull(videos.draft)
         assertTrue(videos.applied.none { it is AppliedChoice.Type })
 
-        vm.pickMedia(Family.COMICS)
+        vm.pickMedia(FeedKind.COMICS)
 
-        val comics = vm.uiState.first { it.mediaChip == MediaChipState.Single(Family.COMICS) }
+        val comics = vm.uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.COMICS) }
         assertEquals(setOf(ContentType.COMIC), comics.selection.types)
         assertTrue(comics.applied.none { it is AppliedChoice.Type })
 
@@ -404,6 +405,92 @@ class FeedShellTest : UiTest() {
         val all = vm.uiState.first { it.mediaChip == MediaChipState.All }
         assertTrue(all.selection.types.isEmpty())
         assertTrue(all.applied.isEmpty())
+    }
+
+    private suspend fun seedSeries() {
+        follow("rss", "c1", "Alpha", family = "VIDEO")
+        db.subscriptions().upsert(Subscription("rss", "show", "Show", family = "VIDEO", kind = SubscriptionKind.SERIES))
+        follow("rss", "pod", "Pod", family = "PODCAST")
+        graph.publish(
+            listOf(
+                item("v", "A video", 3, ContentType.VIDEO, "c1"),
+                item("e", "An episode", 2, ContentType.VIDEO, "show"),
+                item("p", "A podcast", 1, ContentType.PODCAST, "pod"),
+            ),
+        )
+    }
+
+    @Test fun theSeriesChipShowsOnlyTheSeriesInBothTabsAndIsRestored() = runTest {
+        seedSeries()
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        val state = vm.uiState.first { it.mediaChoices.size == 4 && it.items?.size == 3 }
+        assertEquals(listOf(null, FeedKind.VIDEOS, FeedKind.SERIES, FeedKind.PODCASTS), state.mediaChoices.map { it.family })
+        assertEquals(FeedKind.DYNAMIC, state.presented)
+
+        vm.pickMedia(FeedKind.SERIES)
+
+        val series = vm.uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.SERIES) && it.items?.size == 1 }
+        assertEquals(listOf("e"), series.items?.map { it.itemId })
+        assertEquals(FeedKind.SERIES, series.presented)
+        assertTrue(series.selection.series)
+        assertTrue(series.applied.isEmpty())
+        vm.selectMode(FeedMode.INBOX)
+        assertEquals(listOf(setOf(FeedKind.SERIES)), vm.inboxGroups.first { it.size == 1 }.map { it.families })
+        assertEquals(3, vm.inboxBadge.first())
+        assertEquals(MediaChipState.Single(FeedKind.SERIES), viewModel(handle.restored()).uiState.value.mediaChip)
+    }
+
+    @Test fun theInboxOffersOnlyTheFamiliesItListsAndRecentKeepsTheOnesItHolds() = runTest {
+        seedSeries()
+        graph.subscriptions.setShowInInbox(assertNotNull(db.subscriptions().get("rss", "pod")), false)
+        val vm = viewModel()
+        fun families(state: FeedUiState) = state.mediaChoices.map { it.family }
+        vm.uiState.first { families(it) == listOf(null, FeedKind.VIDEOS, FeedKind.SERIES, FeedKind.PODCASTS) }
+
+        vm.selectMode(FeedMode.INBOX)
+
+        assertEquals(listOf(null, FeedKind.VIDEOS, FeedKind.SERIES), families(vm.uiState.first { it.mode == FeedMode.INBOX }))
+
+        // why: the Inbox still holds what the feed let go, so Recent keeps the way to it
+        db.feed().deleteFetchedBefore(now + DAY)
+        vm.selectMode(FeedMode.RECENT)
+        assertEquals(listOf(null, FeedKind.VIDEOS, FeedKind.SERIES), families(vm.uiState.first { it.mode == FeedMode.RECENT && it.mediaChoices.size == 3 }))
+    }
+
+    @Test fun theVideosChipLeavesTheSeriesOut() = runTest {
+        seedSeries()
+        val vm = viewModel()
+        vm.uiState.first { it.items?.size == 3 }
+
+        vm.pickMedia(FeedKind.VIDEOS)
+
+        assertEquals(listOf("v"), vm.uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.VIDEOS) && it.items?.size == 1 }.items?.map { it.itemId })
+    }
+
+    @Test fun anExcludedSeriesIsAnAppliedChoiceThatCanBeRemoved() = runTest {
+        seedSeries()
+        val vm = viewModel()
+        vm.select(FeedFilter(excludedSeries = true))
+        val state = vm.uiState.first { it.items?.size == 2 && it.mediaChip == MediaChipState.Custom }
+        assertEquals(listOf<AppliedChoice>(AppliedChoice.Series(excluded = true)), state.applied)
+
+        vm.removeApplied(AppliedChoice.Series(excluded = true))
+
+        assertEquals(MediaChipState.All, vm.uiState.first { it.items?.size == 3 && it.applied.isEmpty() }.mediaChip)
+    }
+
+    @Test fun aSeriesFeedPickedInSettingsNarrowsBothTabsAndKeepsTheSavedPicks() = runTest {
+        seedSeries()
+        graph.prefs.set(FeedKindPref, FeedKind.SERIES)
+        val vm = viewModel(SavedStateHandle(mapOf("types" to arrayListOf("PODCAST"))))
+
+        val state = vm.uiState.first { it.kind == FeedKind.SERIES && it.items?.size == 1 }
+
+        assertEquals(listOf("e"), state.items?.map { it.itemId })
+        assertEquals(setOf(ContentType.PODCAST), state.selection.types)
+        assertFalse(state.narrowed)
+        assertEquals(1, vm.inboxGroups.first { it.size == 1 }.size)
     }
 
     @Test fun aMultiFamilyEditorSelectionReportsCustomAndAppearsInAppliedChoices() = runTest {
@@ -808,7 +895,7 @@ class FeedShellTest : UiTest() {
         assertEquals(2, vm.inboxBadge.first())
         vm.uiState.first { it.choices?.groups?.any { g -> g.id == groupId } == true }
 
-        vm.pickMedia(Family.VIDEOS)
+        vm.pickMedia(FeedKind.VIDEOS)
 
         assertEquals(listOf("Video Channel"), vm.inboxGroups.first { it.size == 1 }.map { it.title })
         assertEquals(2, vm.inboxBadge.first())

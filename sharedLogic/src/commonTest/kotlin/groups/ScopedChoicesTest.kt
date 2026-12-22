@@ -1,9 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -87,6 +89,46 @@ class ScopedChoicesTest {
         graph.groups.setCategoryHidden("Gaming", true)
         assertEquals(emptyList(), graph.groups.scopeChoices(FeedKind.VIDEOS).first().categories)
         assertEquals(listOf("Story"), graph.groups.scopeChoices(FeedKind.COMICS).first().categories)
+    }
+
+    @Test fun aSeriesOfVideosIsOfferedToTheSeriesFeedAlone() = runTest {
+        val graph = testGraph()
+        graph.prefs.set(VideoCategoriesPref, true)
+        val video = Subscription("s", "v", "Video")
+        val show = Subscription("s", "show", "Show", kind = SubscriptionKind.SERIES)
+        graph.db.subscriptions().insertIgnore(listOf(video, show))
+        graph.db.feed().upsertAll(listOf(item("v", "v1", ContentType.VIDEO, 1), item("show", "e1", ContentType.VIDEO, 2)))
+        graph.db.itemCategories().putAll(listOf(ItemCategory("s", "v1", "Gaming"), ItemCategory("s", "e1", "Drama")))
+        graph.groups.create("Channels", members = listOf(video.key))
+        graph.groups.create("Shows", members = listOf(show.key))
+
+        val series = graph.groups.scopeChoices(FeedKind.SERIES).first()
+        assertEquals(listOf("Shows"), series.groups.map { it.name })
+        assertEquals(listOf("Drama"), series.categories)
+        val videos = graph.groups.scopeChoices(FeedKind.VIDEOS).first()
+        assertEquals(listOf("Channels"), videos.groups.map { it.name })
+        assertEquals(listOf("Gaming"), videos.categories)
+    }
+
+    @Test fun aChannelOfEpisodesIsOfferedToTheSeriesFeedAndOneOfBothToTheTwoFeeds() = runTest {
+        val graph = testGraph()
+        graph.prefs.set(AutoCategoryPref, true)
+        val episodes = Subscription("s", "e", "Episodes")
+        val both = Subscription("s", "b", "Both")
+        graph.db.subscriptions().insertIgnore(listOf(episodes, both))
+        fun episode(creator: String, id: String) = item(creator, id, ContentType.VIDEO).copy(entry = EntryRef("show-$creator", "Show", number = 1.0))
+        graph.db.feed().upsertAll(listOf(episode("e", "e1"), episode("b", "b1"), item("b", "b2", ContentType.VIDEO), item("b", "b3", ContentType.VIDEO)))
+        graph.db.subscriptions().setCategory("s", "e", "Drama")
+        graph.db.subscriptions().setCategory("s", "b", "Gaming")
+        graph.groups.create("Episodes group", members = listOf(episodes.key))
+        graph.groups.create("Both group", members = listOf(both.key))
+
+        val series = graph.groups.scopeChoices(FeedKind.SERIES).first()
+        assertEquals(listOf("Episodes group", "Both group"), series.groups.map { it.name })
+        assertEquals(setOf("Drama", "Gaming"), series.categories.toSet())
+        val videos = graph.groups.scopeChoices(FeedKind.VIDEOS).first()
+        assertEquals(listOf("Both group"), videos.groups.map { it.name })
+        assertEquals(listOf("Gaming"), videos.categories)
     }
 
     @Test fun aGroupFollowsItsMembersDominantTypeWithTiesToTheNewestItem() = runTest {

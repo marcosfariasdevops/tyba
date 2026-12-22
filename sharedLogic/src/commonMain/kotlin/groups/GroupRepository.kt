@@ -19,7 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionTypeCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.isCategory
@@ -29,7 +28,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.familiesBySubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.includes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.settledTypeCounts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.linkRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
@@ -145,9 +146,9 @@ public interface GroupRepository {
     public fun scopeChoices(): Flow<ScopeChoices>
 
     /**
-     * [scopeChoices] narrowed to [kind]: under a type feed, only user groups with a member whose items are mostly of the kind's types, and
-     * only categories of the kind (by video, its items; by channel, subscriptions of its family), hidden categories left out as by channel.
-     * A kind with no types ([FeedKind.DYNAMIC]) keeps every group and category.
+     * [scopeChoices] narrowed to [kind]: under a family's feed, only user groups with a member in that family by its items, and
+     * only categories of the family (by video, its items; by channel, its subscriptions), hidden categories left out as by channel.
+     * A mixed kind ([FeedKind.DYNAMIC]) keeps every group and category.
      */
     public fun scopeChoices(kind: FeedKind): Flow<ScopeChoices>
 
@@ -372,11 +373,10 @@ internal class RoomGroupRepository(
     override fun scopeChoices(): Flow<ScopeChoices> = combine(userGroups(), filterCategoriesMostUsedFirst()) { groups, (mode, categories) -> ScopeChoices(groups, mode, categories) }
 
     override fun scopeChoices(kind: FeedKind): Flow<ScopeChoices> {
-        val types = kind.types
-        if (types.isEmpty()) return scopeChoices()
-        return combine(grouped(), db.feed().observeTypeCounts(), filterCategoriesMostUsedFirst(types)) { grouped, counts, (mode, categories) ->
-            val dominant = dominantTypes(counts)
-            val groups = grouped.userGroups.filter { g -> grouped.membersOf(g.id).any { s -> dominant[s.key]?.let(types::contains) == true } }
+        if (!kind.isFamily) return scopeChoices()
+        return combine(grouped(), db.settledTypeCounts(), filterCategoriesMostUsedFirst(kind)) { grouped, counts, (mode, categories) ->
+            val families = familiesBySubscription(counts)
+            val groups = grouped.userGroups.filter { g -> grouped.membersOf(g.id).any { s -> kind in families[s.key].orEmpty() } }
             ScopeChoices(groups, mode, categories)
         }
     }
@@ -415,20 +415,20 @@ internal class RoomGroupRepository(
         }
     }
 
-    override fun filterCategoriesMostUsedFirst(): Flow<Pair<CategoryMode, List<String>>> = filterCategoriesMostUsedFirst(emptySet())
+    override fun filterCategoriesMostUsedFirst(): Flow<Pair<CategoryMode, List<String>>> = filterCategoriesMostUsedFirst(FeedKind.DYNAMIC)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun filterCategoriesMostUsedFirst(types: Set<ContentType>): Flow<Pair<CategoryMode, List<String>>> = categoryMode().flatMapLatest { mode ->
+    private fun filterCategoriesMostUsedFirst(kind: FeedKind): Flow<Pair<CategoryMode, List<String>>> = categoryMode().flatMapLatest { mode ->
         when (mode) {
-            CategoryMode.VIDEO -> if (types.isEmpty()) feedCategories() else db.itemCategories().observeMostUsedOfTypes(types.map { it.name })
+            CategoryMode.VIDEO -> if (kind.isFamily) db.itemCategories().observeMostUsedOfTypes(kind.types.map { it.name }, kind.series) else feedCategories()
 
-            CategoryMode.CHANNEL -> if (types.isEmpty()) {
-                combine(subscriptionCategories(mode), prefs.pref(HiddenCategoriesPref)) { byKey, hidden -> mostUsedCategories(byKey, hidden) }
-            } else {
-                combine(subscriptionCategories(mode), db.feed().observeTypeCounts(), prefs.pref(HiddenCategoriesPref)) { byKey, counts, hidden ->
-                    val dominant = dominantTypes(counts)
-                    mostUsedCategories(byKey.filterKeys { key -> dominant[key]?.let(types::contains) == true }, hidden)
+            CategoryMode.CHANNEL -> if (kind.isFamily) {
+                combine(subscriptionCategories(mode), db.settledTypeCounts(), prefs.pref(HiddenCategoriesPref)) { byKey, counts, hidden ->
+                    val families = familiesBySubscription(counts)
+                    mostUsedCategories(byKey.filterKeys { kind in families[it].orEmpty() }, hidden)
                 }
+            } else {
+                combine(subscriptionCategories(mode), prefs.pref(HiddenCategoriesPref)) { byKey, hidden -> mostUsedCategories(byKey, hidden) }
             }
 
             CategoryMode.OFF -> flowOf(emptyList())
@@ -542,10 +542,6 @@ private const val MAX_FAILURES_IN_A_ROW = 3
 private class GroupRows(val groups: List<Group>, val members: List<GroupMember>, val bans: List<GroupBan>, val exclusions: List<GroupExclusion>, val links: List<GroupMediaLink>)
 
 private fun categoriesByChannel(rows: List<CreatorCategory>): Map<SubKey, Set<String>> = rows.groupBy({ SubKey(it.source, it.creatorId) }, { it.category }).mapValues { (_, cs) -> cs.toSet() }
-
-// why: the same dominant-type rule as familyCounts in FeedKind.kt, used to scope the chips to the feed kind
-private fun dominantTypes(rows: List<SubscriptionTypeCount>): Map<SubKey, ContentType> = rows.groupBy { SubKey(it.source, it.creatorId) }
-    .mapValues { (_, types) -> types.maxWith(compareBy<SubscriptionTypeCount> { it.items }.thenBy { it.newestMillis }).type }
 
 private fun mostUsedCategories(byKey: Map<SubKey, Set<String>>, hidden: Set<String>): List<String> = byKey.values.flatten().filter { it !in hidden }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
 

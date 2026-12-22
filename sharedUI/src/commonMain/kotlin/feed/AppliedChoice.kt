@@ -13,6 +13,9 @@ internal sealed interface AppliedChoice {
     data class Source(val source: String) : AppliedChoice
     data class Category(val category: String, val excluded: Boolean) : AppliedChoice
     data class Type(val type: ContentType, val excluded: Boolean) : AppliedChoice
+
+    /** The videos and lives of a series, listed with the media types. */
+    data class Series(val excluded: Boolean) : AppliedChoice
     data class Frequency(val frequency: UploadFrequency, val excluded: Boolean) : AppliedChoice
 
     /** The highlight that opened the Inbox: a whole [kind], or its one [work]. */
@@ -22,7 +25,7 @@ internal sealed interface AppliedChoice {
     data object HideWatched : AppliedChoice
 
     /** Whether this choice narrows the Inbox too (docs/ui.md): the others belong to Recent's list alone. */
-    val inInbox: Boolean get() = this is Group || this is Source || this is Type
+    val inInbox: Boolean get() = this is Group || this is Source || this is Type || this is Series
 }
 
 /**
@@ -48,11 +51,12 @@ internal fun appliedChoices(
     categories.forEach { category -> add(AppliedChoice.Category(category, excluded = category in selection.excludedCategories)) }
     // why: a type feed implies its own types, so user type picks are dormant there; a single quick family pick is shown on its chip
     val singleFamily = mediaChip(selection) is MediaChipState.Single
-    if (effective.types.isEmpty() && !singleFamily) {
+    if (!effective.isFamily && !singleFamily) {
         ContentType.entries.forEach { type ->
             val excluded = type in selection.excludedTypes
             if (excluded || type in selection.types) add(AppliedChoice.Type(type, excluded))
         }
+        if (selection.series || selection.excludedSeries) add(AppliedChoice.Series(selection.excludedSeries))
     }
     UploadFrequency.entries.forEach { frequency ->
         if (frequency in frequencies) {

@@ -16,9 +16,12 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -282,6 +285,20 @@ class FeedFilterPanelTest : UiTest() {
         listOf("feed-filter-type-PODCAST", "feed-filter-source-rss", "feed-filter-hide-watched").forEach { tag ->
             onNodeWithTag(tag).performScrollTo().assertHeightIsAtLeast(48.dp)
         }
+    }
+
+    @Test fun scrollingTheFilterPaneLeavesTheFeedsBarInPlace() = runComposeUiTest(1440, 700) {
+        val lib = seeded()
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor(expanded = true)
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-other"))
+        val top = onNodeWithTag("feed-filter-action").getUnclippedBoundsInRoot().top
+
+        onNodeWithTag("feed-filter-source-other").performScrollTo().performClick()
+
+        onNodeWithTag("feed-filter-action").assertTopPositionInRootIsEqualTo(top)
+        // why: a bar that came back on the way up would shrink the pane, and the pane would jump back to its focused row
+        onNodeWithTag("feed-filter-type-VIDEO-include").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun escapingTheOpenPaneClosesItAndRestoresTheHighlightsPane() = runComposeUiTest(1440, 900) {

@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,17 +11,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -37,7 +38,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,31 +50,40 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HelpButton
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowChipRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.chipInspectable
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_collapsed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_exclude
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_excluded
@@ -85,17 +94,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_media_custom
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_media_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_sources
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_include
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_audiobooks
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_books
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_comics
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_music
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_podcasts
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_series
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_videos
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_categories
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_content_types
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -115,51 +131,86 @@ internal class FeedNarrowing(
 )
 
 /**
- * The Feed's one quick row (docs/ui.md): single-select media chips (All, the followed families, and Custom while the editor's media picks
- * or a highlight's scope fit none of them), with the Filters button fixed at the trailing end. The button is a tonal icon button on compact windows and a
+ * The Feed's one quick row (docs/ui.md): single-select media chips (All, the families the feed holds, and Custom while the editor's media picks
+ * or a highlight's scope fit none of them), with the Filters button fixed at the trailing end. The families that do not fit wait in the menu of a
+ * More chip; the selected one is always in the row. The button is a tonal icon button on compact windows and a
  * labelled tonal button from medium width; it stays selected while the editor shows and takes the focus back when it closes.
  */
 @Composable
 internal fun FeedQuickRow(
     choices: List<MediaChoice>,
     chip: MediaChipState,
-    onPickMedia: (Family?) -> Unit,
+    onPickMedia: (FeedKind?) -> Unit,
     applied: Int,
     filtersOpen: Boolean,
     onToggleFilters: () -> Unit,
 ) {
-    val state = rememberScrollState()
-    Row(Modifier.fillMaxWidth().padding(end = LocalGridMargin.current), verticalAlignment = Alignment.CenterVertically) {
-        HorizontalScrollFrame(state, Modifier.weight(1f)) {
-            // why: a handful of fixed chips; a lazy row would give the Feed a second scroll-to-index container
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(state).padding(horizontal = LocalGridMargin.current),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                choices.forEach { choice ->
-                    val family = choice.family
-                    val on = if (family == null) chip == MediaChipState.All else chip == MediaChipState.Single(family)
-                    MediaChip(stringResource(family.label), on, "feed-media-${family?.name ?: "all"}") { onPickMedia(family) }
-                }
-                if (chip == MediaChipState.Custom) {
-                    // why: a mix of media must not read as All; the chip leads to the editor, and it is the row's last, so a narrow window scrolls to it
-                    val shown = remember { BringIntoViewRequester() }
-                    LaunchedEffect(shown) { shown.bringIntoView() }
-                    Box(Modifier.bringIntoViewRequester(shown)) { MediaChip(stringResource(Res.string.feed_media_custom), true, "feed-media-custom", onToggleFilters) }
-                }
-            }
+    // why: a picked family the feed holds nothing of any more still narrows the list, so its chip stays until another is picked
+    val families = (choices.mapNotNull { it.family } + listOfNotNull((chip as? MediaChipState.Single)?.family)).distinct()
+    val chips = buildList {
+        add(RowChip("all", chip == MediaChipState.All, pinned = true) { MediaChip(stringResource(CoreRes.string.feed_kind_all), chip == MediaChipState.All, "feed-media-all") { onPickMedia(null) } })
+        for (family in families) {
+            val on = chip == MediaChipState.Single(family)
+            add(RowChip(family, on) { MediaChip(stringResource(family.label), on, "feed-media-${family.name}") { onPickMedia(family) } })
         }
+        // why: a mix of media must not read as All; the chip leads to the editor
+        if (chip == MediaChipState.Custom) add(RowChip("custom", selected = true, pinned = true) { MediaChip(stringResource(Res.string.feed_media_custom), true, "feed-media-custom", onToggleFilters) })
+    }
+    Row(Modifier.fillMaxWidth().padding(end = LocalGridMargin.current), verticalAlignment = Alignment.CenterVertically) {
+        OverflowChipRow(
+            listOf(ChipSegment(chips, collapseRank = 0)),
+            Modifier.weight(1f),
+            more = { hidden -> MoreMediaChip(hidden.filterIsInstance<FeedKind>(), onPickMedia) },
+        )
         FilterAction(applied, filtersOpen, onToggleFilters)
     }
 }
 
-internal val Family?.label
+/** The media families the quick row has no room for, in a menu. */
+@Composable
+private fun MoreMediaChip(hidden: List<FeedKind>, onPickMedia: (FeedKind?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val description = stringResource(Res.string.feed_media_more)
+    val expansion = stringResource(if (open) Res.string.common_expanded else Res.string.common_collapsed)
+    Box {
+        // why: it opens a menu and holds no pick of its own, so it is an action and not an unchecked filter
+        AssistChip(
+            { open = true },
+            { Text(stringResource(CoreRes.string.common_more), maxLines = 1, softWrap = false) },
+            Modifier.testTag("feed-media-more").semantics {
+                role = Role.DropdownList
+                contentDescription = description
+                stateDescription = expansion
+            },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(AssistChipDefaults.IconSize)) },
+        )
+        DropdownMenu(open, { open = false }) {
+            hidden.forEach { family ->
+                DropdownMenuItem(
+                    { Text(stringResource(family.label)) },
+                    {
+                        open = false
+                        onPickMedia(family)
+                    },
+                    Modifier.testTag("feed-media-${family.name}"),
+                    leadingIcon = { Icon(family.itemIcon, null) },
+                )
+            }
+        }
+    }
+}
+
+/** What the media chips call this kind. */
+internal val FeedKind.label: StringResource
     get() = when (this) {
-        null -> CoreRes.string.feed_kind_all
-        Family.VIDEOS -> CoreRes.string.feed_kind_videos
-        Family.COMICS -> CoreRes.string.feed_kind_comics
-        Family.MUSIC -> CoreRes.string.feed_kind_music
+        FeedKind.AUTOMATIC, FeedKind.DYNAMIC -> CoreRes.string.feed_kind_all
+        FeedKind.VIDEOS -> CoreRes.string.feed_kind_videos
+        FeedKind.SERIES -> CoreRes.string.feed_kind_series
+        FeedKind.COMICS -> CoreRes.string.feed_kind_comics
+        FeedKind.MUSIC -> CoreRes.string.feed_kind_music
+        FeedKind.PODCASTS -> CoreRes.string.feed_kind_podcasts
+        FeedKind.BOOKS -> CoreRes.string.feed_kind_books
+        FeedKind.AUDIOBOOKS -> CoreRes.string.feed_kind_audiobooks
     }
 
 @Composable
@@ -314,6 +365,10 @@ internal fun FeedFilterPanel(
         ContentType.entries.forEach { t ->
             val tag = ScopeTag.Type(t)
             TagRow(stringResource(typeLabel(t)), scope.tagState(tag), "feed-filter-type-${t.name}", ChipInspect.Type(t), onInspect) { onChange(scope.withTag(tag, it)) }
+            // why: a series' videos and lives are a family of their own, so its row follows the two types it is split from
+            if (t == ContentType.LIVE) {
+                TagRow(stringResource(FeedKind.SERIES.itemLabel), scope.tagState(ScopeTag.Series), "feed-filter-type-SERIES", ChipInspect.Series, onInspect) { onChange(scope.withTag(ScopeTag.Series, it)) }
+            }
         }
     }
     if (narrowing.sources.size > 1) {

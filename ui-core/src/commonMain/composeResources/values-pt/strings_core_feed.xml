@@ -20,6 +20,10 @@
     <string name="feed_kind_automatic">Automático</string>
     <string name="feed_kind_all">Todos</string>
     <string name="feed_kind_videos">Vídeos</string>
+    <string name="feed_kind_series">Séries</string>
     <string name="feed_kind_comics">Quadrinhos</string>
     <string name="feed_kind_music">Música</string>
+    <string name="feed_kind_podcasts">Podcasts</string>
+    <string name="feed_kind_books">Livros</string>
+    <string name="feed_kind_audiobooks">Audiolivros</string>
 </resources>

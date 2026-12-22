@@ -23,20 +23,20 @@ internal fun FacetSelection.withHideWatched(hide: Boolean): FacetSelection {
 internal fun FacetSelection.withFilter(filter: FeedFilter): FacetSelection = filter.toFacetSelection().withHideWatched(hidesWatched)
 
 /**
- * The Feed filter's facet picks: the single included group and its exclusions, media types, sources, source categories, and upload
+ * The Feed filter's facet picks: the single included group and its exclusions, media types and series, sources, source categories, and upload
  * frequencies, included and excluded. Subscriptions stay out of the selection.
  */
 public fun FeedFilter.toFacetSelection(): FacetSelection {
     val included = buildMap<FacetKind, Set<FacetValue>> {
         groupId?.let { put(FacetKind.GROUP, setOf(FacetValue(FacetKind.GROUP, it.toString()))) }
-        if (types.isNotEmpty()) put(FacetKind.MEDIA, types.map { FacetValue(FacetKind.MEDIA, it.name) }.toSet())
+        if (types.isNotEmpty() || series) put(FacetKind.MEDIA, mediaFacets(types, series))
         if (sources.isNotEmpty()) put(FacetKind.SOURCE, sources.map { FacetValue(FacetKind.SOURCE, it) }.toSet())
         if (categories.isNotEmpty()) put(FacetKind.SOURCE_CATEGORY, categories.map { FacetValue(FacetKind.SOURCE_CATEGORY, it) }.toSet())
         if (frequencies.isNotEmpty()) put(FacetKind.FREQUENCY, frequencies.map { FacetValue(FacetKind.FREQUENCY, it.name) }.toSet())
     }
     val excluded = buildMap<FacetKind, Set<FacetValue>> {
         if (excludedGroups.isNotEmpty()) put(FacetKind.GROUP, excludedGroups.map { FacetValue(FacetKind.GROUP, it.toString()) }.toSet())
-        if (excludedTypes.isNotEmpty()) put(FacetKind.MEDIA, excludedTypes.map { FacetValue(FacetKind.MEDIA, it.name) }.toSet())
+        if (excludedTypes.isNotEmpty() || excludedSeries) put(FacetKind.MEDIA, mediaFacets(excludedTypes, excludedSeries))
         if (excludedCategories.isNotEmpty()) put(FacetKind.SOURCE_CATEGORY, excludedCategories.map { FacetValue(FacetKind.SOURCE_CATEGORY, it) }.toSet())
         if (excludedFrequencies.isNotEmpty()) put(FacetKind.FREQUENCY, excludedFrequencies.map { FacetValue(FacetKind.FREQUENCY, it.name) }.toSet())
     }
@@ -57,7 +57,14 @@ public fun FeedFilter.withFacets(facets: FacetSelection): FeedFilter = copy(
     excludedTypes = facets.excluded[FacetKind.MEDIA].toContentTypes(),
     excludedCategories = facets.excluded[FacetKind.SOURCE_CATEGORY].orEmpty().map { it.id }.toSet(),
     excludedFrequencies = facets.excluded[FacetKind.FREQUENCY].toFrequencies(),
+    series = seriesFacet in facets.included[FacetKind.MEDIA].orEmpty(),
+    excludedSeries = seriesFacet in facets.excluded[FacetKind.MEDIA].orEmpty(),
 )
+
+/** The videos and lives of a series, the media value beside the content types' names. */
+private val seriesFacet: FacetValue = FacetValue(FacetKind.MEDIA, "SERIES")
+
+private fun mediaFacets(types: Set<ContentType>, series: Boolean): Set<FacetValue> = types.mapTo(LinkedHashSet()) { FacetValue(FacetKind.MEDIA, it.name) }.apply { if (series) add(seriesFacet) }
 
 private fun Set<FacetValue>?.toContentTypes(): Set<ContentType> = orEmpty().mapNotNull { value -> ContentType.entries.firstOrNull { it.name == value.id } }.toSet()
 
