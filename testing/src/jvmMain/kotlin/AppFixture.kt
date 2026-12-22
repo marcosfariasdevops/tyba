@@ -9,8 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 
 /**
  * The app's graph below the UI, built once for a test or a shot: [graph] over [db], a [controller] on a [FakeEngine]
@@ -49,8 +47,7 @@ public class AppFixture(
     /** Stops the player and the graph's background work, then closes [db]. */
     public suspend fun close() {
         if (madeController.isInitialized()) controller.close()
-        // why: closing the DB under a running repository flow crashes SQLite natively (SIGSEGV) and fails later work with "Connection pool is closed"
-        graph.scope.coroutineContext[Job]?.cancelAndJoin()
+        graph.stop()
         db.close()
     }
 }
