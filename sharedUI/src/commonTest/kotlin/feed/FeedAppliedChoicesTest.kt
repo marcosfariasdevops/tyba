@@ -52,6 +52,16 @@ class FeedAppliedChoicesTest {
         )
     }
 
+    @Test fun aSeriesPickIsListedBesideTheTypesAndGoneInATypeFeed() {
+        val selection = FeedFilter(types = setOf(ContentType.COMIC), series = true)
+        assertEquals(
+            setOf(AppliedChoice.Type(ContentType.COMIC, excluded = false), AppliedChoice.Series(excluded = false)),
+            applied(selection, effective = FeedKind.DYNAMIC).toSet(),
+        )
+        assertEquals(listOf<AppliedChoice>(AppliedChoice.Series(excluded = true)), applied(FeedFilter(series = true, excludedSeries = true)))
+        assertEquals(emptyList<AppliedChoice>(), applied(selection, effective = FeedKind.SERIES))
+    }
+
     @Test fun aTypeInBothSetsIsOneExcludedEntry() {
         val selection = FeedFilter(
             types = setOf(ContentType.VIDEO),

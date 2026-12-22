@@ -47,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -247,12 +248,53 @@ class FeedShellUiTest : UiTest() {
         onNodeWithTag("feed-media-all").assertIsNotSelected()
         onNodeWithTag("feed-media-VIDEOS").assertIsNotSelected()
         waitUntil { onAllNodes(hasContentDescription("Video upload", substring = true)).fetchSemanticsNodes().isEmpty() }
-        onNode(hasContentDescription("Comic upload", substring = true)).assertExists()
+        // why: the one picked family takes its own layout, so the comic is its work's card
+        waitUntilAtLeastOneExists(hasTestTag("comic-work-rss/c2"))
 
         onNodeWithTag("feed-media-all").performClick()
         waitUntil { onAllNodes(hasTestTag("feed-media-all") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("feed-media-COMICS").assertIsNotSelected()
         waitUntilAtLeastOneExists(hasContentDescription("Video upload", substring = true))
+    }
+
+    @Test fun familiesThatDoNotFitWaitInTheMoreMenuAndAPickedOneComesIntoTheRow() = runComposeUiTest(411, 891) {
+        val types = listOf(ContentType.VIDEO, ContentType.COMIC, ContentType.MUSIC, ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK)
+        val lib = seeded(*types.map { item(it.name, "${it.name} upload", type = it, creator = if (it == ContentType.COMIC) "c2" else "c1") }.toTypedArray())
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-more"))
+        onNodeWithTag("feed-media-all").assertIsSelected()
+        onNodeWithTag("feed-media-AUDIOBOOKS").assertDoesNotExist()
+        onNodeWithTag("feed-media-SERIES").assertDoesNotExist()
+        val (closed, open) = runBlocking { getString(Res.string.common_collapsed) to getString(Res.string.common_expanded) }
+        fun state(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
+        // why: More holds no pick, so it is a menu's button and not an unchecked filter
+        onNodeWithTag("feed-media-more").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList) and hasContentDescription("More media types") and state(closed) and SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+
+        onNodeWithTag("feed-media-more").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-AUDIOBOOKS"))
+        onNodeWithTag("feed-media-more").assert(state(open))
+        onNodeWithTag("feed-media-AUDIOBOOKS").performClick()
+
+        waitUntil { onAllNodes(hasTestTag("feed-media-AUDIOBOOKS") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { onAllNodes(hasContentDescription("VIDEO upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        onNode(hasContentDescription("AUDIOBOOK upload", substring = true)).assertExists()
+        onNodeWithTag("feed-media-more").assertExists()
+    }
+
+    @Test fun anEpisodeInTheMixedListIsNamedASeries() = runComposeUiTest(1300, 900) {
+        val lib = seeded(item("v1", "Plain video"))
+        runBlocking {
+            lib.db.subscriptions().upsert(Subscription("rss", "show", "Show", family = "VIDEO", kind = SubscriptionKind.SERIES))
+            lib.db.feed().upsertAll(listOf(item("e1", "Second episode", creator = "show")))
+        }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Second episode", substring = true))
+        onNode(hasContentDescription("Second episode", substring = true) and hasContentDescription("Series", substring = true)).assertExists()
+        onNode(hasContentDescription("Plain video", substring = true) and hasContentDescription("Series", substring = true)).assertDoesNotExist()
+
+        onNodeWithTag("feed-media-SERIES").performClick()
+        waitUntil { onAllNodes(hasContentDescription("Plain video", substring = true)).fetchSemanticsNodes().isEmpty() }
+        waitUntilAtLeastOneExists(hasContentDescription("Second episode", substring = true))
     }
 
     @Test fun customMediaChipIsSelectedForAMultiFamilyDraft() = runComposeUiTest {

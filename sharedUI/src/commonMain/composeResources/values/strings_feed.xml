@@ -31,12 +31,13 @@
     <string name="feed_search">Search the feed</string>
     <string name="feed_search_empty">Nothing in the feed matches “%1$s”.</string>
     <string name="feed_search_sources">Search your sources</string>
-    <string name="feed_frequency_help">Subscriptions by the usual gap between their recent uploads, by media family; a gap shorter than a family's first bucket counts as that bucket. Videos: Daily (up to a day and a half), Few a week (up to 4 days), Weekly (up to 2 weeks), Rarely (longer, or too few uploads to tell). Comics, podcasts, books, audiobooks and series of videos: Weekly (up to 10 days, shorter gaps included), Biweekly (up to 20 days), Monthly (up to 45 days), Rarely (longer, or too few uploads to tell). Music (releases, not tracks): Monthly (up to 4 months, shorter gaps included), Rarely (longer, or too few uploads to tell).\n\nPicking more than one shows subscriptions of any picked frequency. Every feed offers only the frequencies its shown subscriptions fall in (Daily, Few a week, Weekly, Biweekly, Monthly, Rarely): Automatic and All count every subscription, and a type feed counts the subscriptions of its family, series included. A frequency a feed does not offer stays saved but does not apply until a feed offers it again.</string>
+    <string name="feed_frequency_help">Subscriptions by the usual gap between their recent uploads, by media family; a gap shorter than a family's first bucket counts as that bucket. Videos: Daily (up to a day and a half), Few a week (up to 4 days), Weekly (up to 2 weeks), Rarely (longer, or too few uploads to tell). Comics, podcasts, books, audiobooks and series of videos: Weekly (up to 10 days, shorter gaps included), Biweekly (up to 20 days), Monthly (up to 45 days), Rarely (longer, or too few uploads to tell). Music (releases, not tracks): Monthly (up to 4 months, shorter gaps included), Rarely (longer, or too few uploads to tell).\n\nPicking more than one shows subscriptions of any picked frequency. Every feed offers only the frequencies its shown subscriptions fall in (Daily, Few a week, Weekly, Biweekly, Monthly, Rarely): Automatic and All count every subscription, and a type feed counts the subscriptions of its family. A frequency a feed does not offer stays saved but does not apply until a feed offers it again.</string>
     <string name="feed_highlights_label">Highlights</string>
     <string name="feed_also_new_label">Also new</string>
     <string name="feed_highlight_series">Series</string>
     <string name="feed_highlight_comics">Comics</string>
     <string name="feed_highlight_books">Books</string>
+    <string name="feed_highlight_audiobooks">Audiobooks</string>
     <string name="feed_highlight_podcasts">Podcasts</string>
     <string name="feed_highlight_music">Music</string>
     <string name="feed_highlight_videos">Videos</string>
@@ -52,10 +53,8 @@
     <string name="feed_highlight_paused">Paused</string>
     <string name="feed_highlight_see_all">See all (%1$d)</string>
     <string name="feed_highlight_see_all_named">See all %1$s (%2$d)</string>
-    <string name="music_shelf_quick_picks">Quick picks</string>
     <string name="music_shelf_new_releases">New releases</string>
-    <string name="music_shelf_continue_listening">Continue listening</string>
-    <string name="music_shelf_more_from_artists">More from artists you listen to</string>
+    <string name="music_shelf_new_tracks">New tracks</string>
     <string name="music_shelf_artists">Artists</string>
     <string name="music_shelf_see_all">See all</string>
     <string name="music_shelf_see_all_named">See all in %1$s</string>
@@ -69,6 +68,7 @@
         <item quantity="other">%1$d new chapters</item>
     </plurals>
     <string name="comics_work_open">Open %1$s</string>
+    <string name="comics_all_read">All read</string>
     <string name="feed_empty_comics">No new chapters.</string>
     <string name="feed_mode_recent">Recent</string>
     <string name="feed_mode_inbox">Inbox</string>
@@ -105,6 +105,7 @@
         <item quantity="other">%1$d groups with older items in the Inbox</item>
     </plurals>
     <string name="feed_media_custom">Custom</string>
+    <string name="feed_media_more">More media types</string>
     <string name="feed_filter_exclude">Exclude</string>
     <string name="feed_filter_excluded">Exclude: %1$s</string>
     <string name="feed_filter_included">Include: %1$s</string>

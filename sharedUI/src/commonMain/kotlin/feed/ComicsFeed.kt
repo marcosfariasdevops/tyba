@@ -4,9 +4,11 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,12 +19,14 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
@@ -67,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_all_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_plain
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_short
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_spoken_chapter
@@ -84,9 +89,9 @@ internal fun comicsGridLayout(density: FeedDensity, width: Dp): GridLayout {
     return GridLayout(density, width, margin = LocalGridMargin.current, fixedColumns = LayoutScreen.FEED_COMICS.columnsFor(density, width.value.toInt(), compact), compactWindow = compact)
 }
 
-/** Opens [work]: its followed series' or channel's page, or the series its newest unread chapter names when the subscription row is gone. */
+/** Opens [work]: its followed series' or channel's page, or the series its newest chapter names when the subscription row is gone. */
 internal fun Navigator.openWork(work: ComicWork, subscription: Subscription?) {
-    val entry = work.next.entry
+    val entry = work.newest.entry
     when {
         subscription != null -> openSubscription(subscription)
         entry != null -> openSeries(SeriesRoute(work.key.source, entry.seriesId, entry.seriesTitle, work.cover))
@@ -103,10 +108,10 @@ internal fun comicWorkKey(work: ComicWork): String = "work/${work.key.source}/${
  */
 internal fun onScreenChannels(keys: Set<Any?>, items: List<FeedItem>, works: List<ComicWork>): List<SubKey> = (items.filter { "${it.source}/${it.itemId}" in keys }.map { SubKey(it.source, it.creatorId) } + works.filter { comicWorkKey(it) in keys }.map { it.key }).distinct()
 
-/** [works] as cover cards in a grid: a tap on the cover or name goes to [onOpen], the Continue button to [onContinue]. */
-internal fun LazyGridScope.comicWorkCards(works: List<ComicWork>, onOpen: (ComicWork) -> Unit, onContinue: (ComicWork) -> Unit) {
+/** [works] as cover cards in a grid: a tap on the cover or name goes to [onOpen], the Continue button hands its chapter to [onContinue]. */
+internal fun LazyGridScope.comicWorkCards(works: List<ComicWork>, onOpen: (ComicWork) -> Unit, onContinue: (FeedItem) -> Unit) {
     items(works, key = ::comicWorkKey, contentType = { "work" }) { work ->
-        ComicWorkCard(work, { onOpen(work) }, { onContinue(work) })
+        ComicWorkCard(work, { onOpen(work) }, onContinue)
     }
 }
 
@@ -127,30 +132,18 @@ fun ComicWorkCardSkeleton(modifier: Modifier = Modifier) {
 }
 
 /**
- * One followed work with new chapters (docs/ui.md): its poster with the unread count badge, its name, and a Continue button naming the first unread
- * chapter. The poster and name open the work; the button is a sibling of that target, so a screen reader reaches both. The gate blurs the cover and
+ * One followed work with recent chapters (docs/ui.md): its poster with the unread count badge, its name, and a Continue button naming the first unread
+ * chapter; once every one is read, a line saying so takes the button's place and the badge goes. The poster and name open the work; the button is a sibling of that target, so a screen reader reaches both. The gate blurs the cover and
  * masks the name where it blurs the chapters.
  */
 @Composable
-internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: () -> Unit, modifier: Modifier = Modifier) {
-    val visibility = LocalContentGate.current.visibility(work.next.source, work.next.contentRating)
+internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: (FeedItem) -> Unit, modifier: Modifier = Modifier) {
+    val chapter = work.next ?: work.newest
+    val visibility = LocalContentGate.current.visibility(chapter.source, chapter.contentRating)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
     val shape = MaterialTheme.shapes.largeIncreased
     val interaction = remember { MutableInteractionSource() }
-    val terms = remember { Terms.of(ContentType.COMIC) }
-    val entry = work.next.entry
-    // why: the button is one line wide, so it names the chapter alone; the volume stays in what a screen reader says
-    val chapter = entry?.number?.let { entryLabel(terms, null, it) }
-    val line = if (chapter == null) stringResource(Res.string.comics_continue_plain) else stringResource(Res.string.comics_continue_short, chapter)
-    val number = entry?.number?.let(::entryNumberText)
-    val volume = entry?.section
-    val spoken = when {
-        number == null -> stringResource(Res.string.comics_continue_plain)
-        volume == null -> stringResource(Res.string.comics_continue_spoken_chapter, number)
-        else -> stringResource(Res.string.comics_continue_spoken_volume, volume, number)
-    }
-    val count = pluralStringResource(Res.plurals.comics_new_chapters, work.unread, work.unread)
     val tag = "${work.key.source}/${work.key.creatorId}"
     Column(modifier.testTag("comic-work-$tag").clip(shape).contrastOutline(shape).background(hoverTone(interaction)).padding(Spacing.sm)) {
         Column(
@@ -166,8 +159,11 @@ internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: () -
                     decorative = true,
                     blurred = blurred,
                 )
-                BadgeBox(Modifier.align(Alignment.TopEnd).padding(Spacing.sm).testTag("comic-unread-$tag"), MaterialTheme.colorScheme.primary) {
-                    Text(work.unread.toString(), Modifier.clearAndSetSemantics { contentDescription = count }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
+                if (work.unread > 0) {
+                    val count = pluralStringResource(Res.plurals.comics_new_chapters, work.unread, work.unread)
+                    BadgeBox(Modifier.align(Alignment.TopEnd).padding(Spacing.sm).testTag("comic-unread-$tag"), MaterialTheme.colorScheme.primary) {
+                        Text(work.unread.toString(), Modifier.clearAndSetSemantics { contentDescription = count }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
+                    }
                 }
             }
             // why: a title that fits one line still reserves two, so cards in a row end at the same height and their Continue buttons line up (#1164)
@@ -180,14 +176,45 @@ internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: () -
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        FilledTonalButton(
-            onContinue,
-            Modifier.fillMaxWidth().padding(top = Spacing.sm).semantics { contentDescription = if (blurred) spoken.masked() else spoken },
-            contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.xs),
-        ) {
-            Icon(Icons.Default.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(if (blurred) line.masked() else line, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        val next = work.next
+        if (next == null) AllRead(Modifier.testTag("comic-read-$tag")) else ContinueButton(next, blurred) { onContinue(next) }
+    }
+}
+
+@Composable
+private fun ContinueButton(next: FeedItem, blurred: Boolean, onClick: () -> Unit) {
+    val terms = remember { Terms.of(ContentType.COMIC) }
+    val entry = next.entry
+    // why: the button is one line wide, so it names the chapter alone; the volume stays in what a screen reader says
+    val chapter = entry?.number?.let { entryLabel(terms, null, it) }
+    val line = if (chapter == null) stringResource(Res.string.comics_continue_plain) else stringResource(Res.string.comics_continue_short, chapter)
+    val number = entry?.number?.let(::entryNumberText)
+    val volume = entry?.section
+    val spoken = when {
+        number == null -> stringResource(Res.string.comics_continue_plain)
+        volume == null -> stringResource(Res.string.comics_continue_spoken_chapter, number)
+        else -> stringResource(Res.string.comics_continue_spoken_volume, volume, number)
+    }
+    FilledTonalButton(
+        onClick,
+        Modifier.fillMaxWidth().padding(top = Spacing.sm).semantics { contentDescription = if (blurred) spoken.masked() else spoken },
+        contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.xs),
+    ) {
+        Icon(Icons.Default.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(if (blurred) line.masked() else line, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// why: as tall as the Continue button with its touch target, so the cards of a row end at the same height
+@Composable
+private fun AllRead(modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(top = Spacing.sm).minimumInteractiveComponentSize().height(ButtonDefaults.MinHeight),
+        horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.IconSpacing, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Check, null, Modifier.size(ButtonDefaults.IconSize), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.comics_all_read), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

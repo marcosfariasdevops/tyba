@@ -18,16 +18,16 @@ public data class ChannelWatch(val source: String, val creatorId: String, val la
 /** When a downloaded item was last watched. */
 public data class DownloadWatch(val source: String, val itemId: String, val lastWatchedAtMillis: Long)
 
-/** How many history entries of [type] were last opened at or after a time, for Automatic (docs/library.md). */
-public data class HistoryTypeCount(val type: ContentType, val items: Int)
+/** How many history entries of [type], in a series or not ([series]), were last opened at or after a time, for Automatic (docs/library.md). */
+public data class HistoryTypeCount(val type: ContentType, val series: Boolean, val items: Int)
 
 @Dao
 public interface HistoryDao {
     @Query("SELECT source, itemId, type, positionMillis, durationMillis, finished FROM history")
     public fun observeStatus(): Flow<List<HistoryStatusRow>>
 
-    /** Each content type's count of history entries last opened at or after [since], for Automatic (docs/library.md). */
-    @Query("SELECT type, COUNT(*) AS items FROM history WHERE lastWatchedAtMillis >= :since GROUP BY type")
+    /** Each content type's count of history entries last opened at or after [since], series apart, for Automatic (docs/library.md). */
+    @Query("SELECT f.type AS type, $SERIES_ROW AS series, COUNT(*) AS items FROM history f WHERE f.lastWatchedAtMillis >= :since GROUP BY f.type, series")
     public fun observeTypeCountsSince(since: Long): Flow<List<HistoryTypeCount>>
 
     /** A cheap signal on every history write, so readers that filter by a time re-read it with the current clock. */

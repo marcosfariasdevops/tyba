@@ -14,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -48,8 +50,10 @@ internal fun TybaDatabase.pendingParts(prefs: PrefStore): Flow<List<InboxGroupRo
 }
 
 // why: a refresh round writes these two feed tables for every follow and the grouped query goes through every pending event, so their
-// writes settle first; a new event or an acknowledgement is read at once
-private fun TybaDatabase.pendingChanges(): Flow<Set<String>> = merge(
-    invalidationTracker.createFlow("inbox_events", "follow_states"),
-    invalidationTracker.createFlow("feed_items", "subscriptions").settled(),
+// writes settle first; a new event, an acknowledgement or a follow's "Show in Inbox" is read at once. Only the settled flow says that the
+// first read is due, so a new collector reads once
+private fun TybaDatabase.pendingChanges(): Flow<Unit> = merge(
+    invalidationTracker.createFlow("inbox_events", "follow_states", emitInitialState = false).map { },
+    subscriptions().observeHiddenFromInbox().distinctUntilChanged().drop(1).map { },
+    invalidationTracker.createFlow("feed_items", "subscriptions").settled().map { },
 ).conflate()

@@ -321,6 +321,7 @@ class FeedHighlightsTest : UiTest() {
             group(HighlightKind.MUSIC, listOf(entry("music", frequency = UploadFrequency.MONTHLY))),
             group(HighlightKind.PODCASTS, listOf(entry("pod", frequency = UploadFrequency.WEEKLY))),
             group(HighlightKind.BOOKS, listOf(entry("book", frequency = UploadFrequency.MONTHLY))),
+            group(HighlightKind.AUDIOBOOKS, listOf(entry("audiobook", frequency = UploadFrequency.MONTHLY))),
             group(HighlightKind.VIDEOS, listOf(entry("video", frequency = UploadFrequency.WEEKLY, paused = true))),
         )
         setContent {
@@ -339,7 +340,8 @@ class FeedHighlightsTest : UiTest() {
         assertSize("book", 56, 84)
         assertSize("music", 56, 56)
         assertSize("pod", 56, 56)
-        assertSize("series", 96, 54)
+        assertSize("series", 56, 84)
+        assertSize("audiobook", 56, 56)
         assertSize("video", 48, 48)
         onNodeWithTag("feed-highlight-work-rss-comic").assertContentDescriptionEquals("Comic, 1 new, Biweekly")
         onNodeWithTag("feed-highlight-work-rss-video").assertContentDescriptionEquals("Video, 1 new, Paused")

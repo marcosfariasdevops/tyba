@@ -47,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_few_per_
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_monthly
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_rarely
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_weekly
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_audiobooks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_counts
@@ -67,7 +68,6 @@ private val COVER_OVERLAP = 20.dp
 private val PORTRAIT_WIDTH = 40.dp
 private val SQUARE_SIZE = 48.dp
 private val VIDEO_SIZE = 44.dp
-private val WIDE_WIDTH = 64.dp
 
 /**
  * The Feed's highlights row (docs/ui.md): a carousel of one card per [HighlightGroup], each with up to three stacked covers, the group's label and its
@@ -127,10 +127,9 @@ private fun CoverStack(group: HighlightGroup) {
         art.indices.reversed().forEach { i ->
             val shape = if (group.kind == HighlightKind.VIDEOS) CircleShape else MaterialTheme.shapes.small
             val sizing = when (group.kind) {
-                HighlightKind.COMICS, HighlightKind.BOOKS -> Modifier.width(PORTRAIT_WIDTH).aspectRatio(CardShape.PORTRAIT.aspect)
-                HighlightKind.MUSIC, HighlightKind.PODCASTS -> Modifier.size(SQUARE_SIZE)
+                HighlightKind.SERIES, HighlightKind.COMICS, HighlightKind.BOOKS -> Modifier.width(PORTRAIT_WIDTH).aspectRatio(CardShape.PORTRAIT.aspect)
+                HighlightKind.MUSIC, HighlightKind.PODCASTS, HighlightKind.AUDIOBOOKS -> Modifier.size(SQUARE_SIZE)
                 HighlightKind.VIDEOS -> Modifier.size(VIDEO_SIZE)
-                HighlightKind.SERIES -> Modifier.width(WIDE_WIDTH).aspectRatio(CardShape.LANDSCAPE.aspect)
             }
             AsyncImage(
                 sourceImageModel(context, art[i].first, art[i].second),
@@ -155,6 +154,7 @@ internal val HighlightKind.label: StringResource
         HighlightKind.SERIES -> Res.string.feed_highlight_series
         HighlightKind.COMICS -> Res.string.feed_highlight_comics
         HighlightKind.BOOKS -> Res.string.feed_highlight_books
+        HighlightKind.AUDIOBOOKS -> Res.string.feed_highlight_audiobooks
         HighlightKind.PODCASTS -> Res.string.feed_highlight_podcasts
         HighlightKind.MUSIC -> Res.string.feed_highlight_music
         HighlightKind.VIDEOS -> Res.string.feed_highlight_videos

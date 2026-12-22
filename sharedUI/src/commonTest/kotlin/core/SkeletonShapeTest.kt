@@ -179,7 +179,7 @@ class SkeletonShapeTest : UiTest() {
         setContent {
             TestHost(testGraph()) {
                 Column(Modifier.width(200.dp)) {
-                    WorkGroupCardSkeleton(shape = CardShape.LANDSCAPE)
+                    WorkGroupCardSkeleton(shape = CardShape.PORTRAIT)
                     WorkGroupCard(group, NoMenu, layout, {}, expanded = false, onToggleExpanded = {})
                 }
             }
@@ -192,7 +192,7 @@ class SkeletonShapeTest : UiTest() {
             "rss", "c1", "w1", "Creator", ContentType.COMIC, "Chapter 1", "https://x/c1",
             publishedAtMillis = 1, fetchedAtMillis = 1, entry = EntryRef("w1", "Work", sectionId = "v1", section = 1, number = 1.0),
         )
-        val work = ComicWork(SubKey("rss", "w1"), "Work", null, 1, 1, chapter)
+        val work = ComicWork(SubKey("rss", "w1"), "Work", null, 1, 1, chapter, newest = chapter)
         setContent {
             TestHost(testGraph()) {
                 Column(Modifier.width(200.dp)) {

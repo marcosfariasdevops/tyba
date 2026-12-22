@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -42,6 +43,7 @@ import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +61,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -78,7 +81,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UpdatesState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.recentAtMillis
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
@@ -87,8 +93,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.AckToken
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
@@ -136,6 +142,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.dayLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryRangesText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
@@ -238,13 +245,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     // why: the Dynamic feed and Automatic resolved to a family pick their layout by themselves (docs/ui.md): with groups, the row below the expanded width class and the pane from it
     val expandedWindow = LocalShell.current.window.atLeastExpanded
     val highlighted = state.layout == FeedLayout.HIGHLIGHTS && !inbox
-    // why: Automatic only chooses how the Feed looks, and the Comics and Music layouts draw one family alone, so it takes them only when no other followed type would
-    // be left out: podcasts and books count too (kinds holds something as soon as two families are followed), though no media chip shows them
-    val family = state.effective.family
-    val mixed = state.kind == FeedKind.AUTOMATIC && family != null && state.mediaChip != MediaChipState.Single(family) && state.kinds.isNotEmpty()
-    val presented = if (mixed) FeedKind.DYNAMIC else state.effective
+    val presented = state.presented
     // why: a type feed picked in Settings fixes the media itself; its chip shows it, and picking any chip goes back to Automatic
-    val typedFamily = if (state.kind == FeedKind.AUTOMATIC) null else state.kind.family
+    val typedFamily = state.kind.takeIf { it.isFamily }
     val alsoNew = state.alsoNew
     val searched = search.query.trim()
     val items = state.items
@@ -301,7 +304,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         followNewest = true
         gridState.scrollToItem(0)
     }
-    val newest = items?.firstOrNull()?.let { it.publishedAtMillis ?: it.fetchedAtMillis }
+    val newest = items?.firstOrNull()?.recentAtMillis(state.recentNow)
     var newestSeen by rememberSaveable(filter.selection, searched) { mutableStateOf<Long?>(null) }
     LaunchedEffect(newest) {
         val seen = newestSeen
@@ -337,22 +340,23 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     fun refresh() = refresh(RefreshMode.SMART)
 
     val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
+    val followKinds = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.kind } }
 
     // why: a Music shelf's See all grid draws its items like this
-    val feedEntry: @Composable (ItemRow, Long?, GridLayout) -> Unit = { item, publishedAtMillis, layout ->
+    val feedEntry: @Composable (FeedItem, GridLayout) -> Unit = { item, layout ->
         val play = remember(item) { item.toPlayItem() }
         val ui = remember(play, state.statuses) { state.statuses.of(play) }
         val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
         val creator = creatorLine(play, extras.copies)
         val open = remember(play, onPlay) { { onPlay(play) } }
-        val creatorKey = item.creatorId?.let { item.source to it }
-        val avatar = remember(avatars[creatorKey]) { CreatorAvatar(avatars[creatorKey]) }
+        val artist = avatars[item.source to item.creatorId]
+        val avatar = remember(artist) { CreatorAvatar(artist) }
         MediaEntry(
             ui,
             viewModel.menu,
             open,
             layout,
-            meta = metaLine(creator, publishedAtMillis),
+            meta = metaLine(creator, item.publishedAtMillis),
             compactMeta = creator,
             actions = extras.actions,
             source = extras.source,
@@ -375,14 +379,14 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         icons,
         inbox,
     )
-    val showTypes = state.kind == FeedKind.AUTOMATIC || state.effective.types.isEmpty()
+    val showTypes = !state.kind.isFamily
     val margin = LocalShell.current.window.windowMargin
     BoxWithConstraints(
         modifier.fillMaxSize().testTag("feed-main-pane"),
     ) {
         val width = maxWidth
         val scroll = rememberBarScroll(BarKind.Search)
-        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        Column(Modifier.fillMaxSize()) {
             val toSources = stringResource(Res.string.feed_search_sources)
             AppBar(
                 stringResource(CoreRes.string.nav_feed),
@@ -517,7 +521,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     // why: the gate is asked about the rows the pager reads (the kind's types included), not the saved picks, or a hidden kind reads as "nothing new"
                     val feedList = StoredList.Feed(state.listFilter, state.limit, searched)
                     // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
-                    // why: the shelves read the page the pager has loaded, on purpose and with no paging tail, so the Feed's filters apply to them as to the grid
+                    // why: the shelves are read off the pager's pages, so the Feed's filters apply to them as to the grid
                     // why: cards the content gate hides are dropped here, so a shelf of only hidden cards leaves no header and all-empty shelves fall to the empty state
                     val shelves = state.shelves.takeIf { presented == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
                     val open = shelves.firstOrNull { it.shelf == state.shelf }
@@ -525,10 +529,11 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     if (open != null) {
                         MediaGrid(layout, gridState, margin) {
                             sectionHeader("shelf/${open.shelf}", layout, trailing = { TextButton({ viewModel.openShelf(null) }, Modifier.testTag("music-back")) { Text(stringResource(Res.string.music_shelf_back)) } }) { stringResource(open.shelf.label) }
-                            items(open.items, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> feedEntry(item, (item as? FeedItem)?.publishedAtMillis, layout) }
+                            items(open.items, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> feedEntry(item, layout) }
+                            pagedTail(pager, more, feedEnd, 1 + open.items.size, layout, shape = presented.loadShape())
                         }
                     } else if (shelves.isNotEmpty()) {
-                        MusicShelves(shelves, state.statuses, margin, onPlay, viewModel::openShelf, onOpenArtist = { artist ->
+                        MusicShelves(shelves, state.statuses, margin, pager, onPlay, viewModel::openShelf, onOpenArtist = { artist ->
                             shell.nav.openChannel(ChannelRoute(artist.source, artist.creatorId, artist.name, artist.avatar))
                         })
                     } else {
@@ -586,12 +591,12 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
                                 if (cards) {
                                     val works = remember(state.works, channelFilter) { channelFilter?.let { key -> state.works.filter { "${it.key.source}/${it.key.creatorId}" == key } } ?: state.works }
-                                    // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with nothing unread says so
+                                    // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with no chapter says so
                                     if (works.isEmpty() && !more) {
                                         EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.feed_empty_comics), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
                                     } else {
                                         MediaGrid(layout, gridState, margin) {
-                                            comicWorkCards(works, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.next.toPlayItem()) })
+                                            comicWorkCards(works, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.toPlayItem()) })
                                             pagedTail(pager, more, feedEnd, works.size, layout, shape = CardShape.PORTRAIT)
                                         }
                                     }
@@ -599,13 +604,21 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
                                     val itemCard: @Composable (FeedItem) -> Unit = { item ->
                                         val play = remember(item) { item.toPlayItem() }
-                                        // why: the Comics feed's rows show the work's cover, not the chapter's thumbnail; a tap and the menu still act on the chapter itself
-                                        val cover = if (comics) avatars[item.source to item.creatorId] else null
-                                        val ui = remember(play, cover, state.statuses) { state.statuses.of(if (cover == null) play else play.copy(thumbnail = cover, thumbnails = emptyList(), thumbnailVariants = emptyList())) }
+                                        val followed = item.source to item.creatorId
+                                        val series = item.isSeriesMedia(followKinds[followed])
+                                        // why: the Comics feed's rows and a series' entries draw the work's cover; a tap and the menu act on the entry as it is, so what they store keeps its own thumbnail
+                                        val cover = when {
+                                            comics -> avatars[followed]
+                                            series -> state.art.poster(item.source, item.entry?.seriesId ?: item.creatorId)
+                                            else -> null
+                                        }
+                                        val ui = remember(play, state.statuses) { state.statuses.of(play) }
                                         val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
                                         val creator = creatorLine(play, extras.copies)
                                         val open = remember(play, onPlay) { { onPlay(play) } }
-                                        val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
+                                        val avatar = remember(avatars[followed]) { CreatorAvatar(avatars[followed]) }
+                                        val shape = cardShape(item.type, if (series) ItemKind.SERIES else item.itemKind)
+                                        val badge = badgeFamily(item, series, presented)?.let { stringResource(it.itemLabel) }
                                         MediaEntry(
                                             ui,
                                             viewModel.menu,
@@ -616,11 +629,14 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                             actions = extras.actions,
                                             source = extras.source,
                                             creatorAvatar = if (comics) null else avatar,
+                                            badge = badge,
+                                            shape = shape,
+                                            art = cover,
                                             copies = extras.copies,
                                         )
                                     }
                                     if (comics) {
-                                        val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                                        val days = remember(visible, today, state.recentNow) { groupByDay(visible, today, zone) { it.recentAtMillis(state.recentNow) } }
                                         MediaGrid(layout, gridState, margin) {
                                             days.forEach { (day, dayItems) ->
                                                 sectionHeader("day/$day", layout) { dayLabel(day) }
@@ -630,7 +646,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                         }
                                     } else {
                                         val buckets = state.workGroups
-                                        val days = remember(buckets, today) { groupByDay(buckets, today, zone) { bucket -> bucket.entries.first().let { it.publishedAtMillis ?: it.fetchedAtMillis } } }
+                                        val days = remember(buckets, today, state.recentNow) { groupByDay(buckets, today, zone) { bucket -> bucket.entries.first().recentAtMillis(state.recentNow) } }
                                         MediaGrid(layout, gridState, margin) {
                                             days.forEach { (day, dayBuckets) ->
                                                 sectionHeader("day/$day", layout) { dayLabel(day) }
@@ -707,7 +723,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     }
                 }
             }
-            val body: @Composable (Dp) -> Unit = { bodyWidth -> if (inbox) inboxBody() else recentBody(bodyWidth) }
+            // why: only the list moves the bar; a side pane scrolling it away would change the pane's own height under the scroll
+            val body: @Composable (Dp) -> Unit = { bodyWidth -> Box(Modifier.fillMaxSize().barScroll(scroll)) { if (inbox) inboxBody() else recentBody(bodyWidth) } }
             if (expandedWindow) {
                 // why: the highlights show as Material's supporting pane from the expanded width class, the grid in the main pane, resized on the same anchors as every side pane;
                 // the scaffold stays when the groups come and go (the pane hides in the Unified layout) and while the filter panel takes the side pane, so the grid keeps its state
@@ -790,7 +807,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
 
 /** What narrows the Inbox now, as the chips name it, for the acts that reach only what it lists; null when nothing does. */
 @Composable
-private fun inboxScopeName(searched: String, family: Family?, applied: List<AppliedChoice>, state: FeedUiState): String? {
+private fun inboxScopeName(searched: String, family: FeedKind?, applied: List<AppliedChoice>, state: FeedUiState): String? {
     val query = if (searched.isEmpty()) null else stringResource(Res.string.feed_inbox_scope_search, searched)
     // why: a highlight's own chip names its scope, also when the scope is a whole family
     val media = if (state.highlight == null) family?.let { stringResource(it.label) } else null
@@ -859,7 +876,8 @@ private fun FeedInbox(
     val asked = if (ask == null) null else groups?.filter { ask == EVERY_GROUP || it.key.id == ask }
     val close by rememberUpdatedState { onAsk(null) }
     // why: a refresh or another device can settle what the question was about; left open, it would come back with the group
-    LaunchedEffect(asked?.isEmpty()) { if (asked?.isEmpty() == true) close() }
+    val settled = asked?.isEmpty() == true
+    SideEffect(settled) { if (settled) close() }
     if (!asked.isNullOrEmpty()) {
         val title = if (ask == EVERY_GROUP) null else asked.first().let { if (it.visibility == ContentVisibility.SHOW) it.title else it.title.masked() }
         OlderThanDialog(
@@ -877,6 +895,7 @@ private fun ChipInspect.toScopeTag(): ScopeTag = when (this) {
     is ChipInspect.UserGroup -> ScopeTag.Group(group.id)
     is ChipInspect.AutoCategory -> ScopeTag.Category(category)
     is ChipInspect.Type -> ScopeTag.Type(type)
+    ChipInspect.Series -> ScopeTag.Series
     is ChipInspect.Frequency -> ScopeTag.Frequency(frequency)
 }
 
@@ -987,6 +1006,16 @@ private sealed interface FeedCell {
     }
 }
 
+/** The family a card in a list of [presented] names on its artwork, null when the artwork says it already. */
+internal fun badgeFamily(item: FeedItem, series: Boolean, presented: FeedKind): FeedKind? {
+    // why: square art, a live and a video's length say what they are, and a whole series' thumbnail has the series badge by itself; two
+    // covers of the same shape need the word, unless the whole list is one family
+    val family = item.type.feedKind(series)
+    val whole = item.itemKind == ItemKind.SERIES
+    val portrait = cardShape(item.type, if (series) ItemKind.SERIES else item.itemKind) == CardShape.PORTRAIT
+    return family.takeIf { portrait && !presented.isFamily && !(whole && family == FeedKind.SERIES) }
+}
+
 private fun feedGroupKey(bucket: WorkBucket.Group<FeedItem>): String = bucket.entries.first().let { "group/${it.source}/${it.itemId}" }
 
 private val feedReadingOrder: Comparator<FeedItem> = compareBy<FeedItem>(
@@ -996,18 +1025,5 @@ private val feedReadingOrder: Comparator<FeedItem> = compareBy<FeedItem>(
     { it.itemId },
 )
 
-/** The media family a type feed shows, null for the mixed ones. */
-private val FeedKind.family: Family?
-    get() = when (this) {
-        FeedKind.VIDEOS -> Family.VIDEOS
-        FeedKind.COMICS -> Family.COMICS
-        FeedKind.MUSIC -> Family.MUSIC
-        FeedKind.AUTOMATIC, FeedKind.DYNAMIC -> null
-    }
-
-/** The card shape the default grid of [this] kind loads and pages with: square for Music, portrait for Comics, else landscape. */
-private fun FeedKind.loadShape(): CardShape = when (this) {
-    FeedKind.MUSIC -> CardShape.SQUARE
-    FeedKind.COMICS -> CardShape.PORTRAIT
-    else -> CardShape.LANDSCAPE
-}
+/** The card shape the grid of [this] layout loads and pages with (docs/ui.md): the shape of the family's own cards, landscape for the mixed grid. */
+private fun FeedKind.loadShape(): CardShape = types.firstOrNull()?.let { cardShape(it) } ?: if (series) CardShape.PORTRAIT else CardShape.LANDSCAPE

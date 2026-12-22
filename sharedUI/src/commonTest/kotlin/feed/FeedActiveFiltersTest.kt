@@ -14,6 +14,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -36,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -288,6 +291,13 @@ class FeedActiveFiltersTest : UiTest() {
 
     @Composable
     private fun QuickRow(applied: Int) = FeedQuickRow(listOf(MediaChoice(null)), MediaChipState.All, {}, applied, filtersOpen = false, onToggleFilters = {})
+
+    @Test fun aPickedFamilyTheFeedHoldsNothingOfKeepsItsChip() = runComposeUiTest(411, 891) {
+        setContent { TestHost(testGraph()) { FeedQuickRow(listOf(MediaChoice(null), MediaChoice(FeedKind.VIDEOS)), MediaChipState.Single(FeedKind.PODCASTS), {}, applied = 0, filtersOpen = false, onToggleFilters = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-PODCASTS"))
+        onNodeWithTag("feed-media-PODCASTS").assertIsSelected()
+        onNodeWithTag("feed-media-all").assertIsNotSelected()
+    }
 
     @Test fun atNinetyNineTheCompactFilterBadgeShowsTheExactCount() = runComposeUiTest(411, 891) {
         setContent { TestHost(testGraph()) { QuickRow(99) } }

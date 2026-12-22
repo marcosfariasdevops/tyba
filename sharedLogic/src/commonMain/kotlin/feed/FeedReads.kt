@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionTypeCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.feedKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
@@ -17,6 +18,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -69,36 +71,36 @@ internal class FeedReads(
             categories.isEmpty() && excludedCategories.isEmpty() -> if (since != null && now != null) {
                 dao.observeFilteredRecent(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, since, now, limit,
+                    anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, since, now, limit,
                 )
             } else {
                 dao.observeFiltered(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, limit,
+                    anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, limit,
                 )
             }
 
             mode == CategoryMode.CHANNEL -> if (since != null && now != null) {
                 dao.observeFilteredByChannelCategoryRecent(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
+                    anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
                 )
             } else {
                 dao.observeFilteredByChannelCategory(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
+                    anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
                 )
             }
 
             else -> if (since != null && now != null) {
                 dao.observeFilteredByItemCategoryRecent(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
+                    anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
                 )
             } else {
                 dao.observeFilteredByItemCategory(
                     noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
-                    types.isEmpty(), types, excludedTypes.isEmpty(), excludedTypes, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
+                    anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
                 )
             }
         }
@@ -143,7 +145,11 @@ private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: D
     val groupTypes = group?.types.orEmpty().map { it.name }
     val excludedGroupMembers = scope.excludedMembers
     val types = filter.types.map { it.name }
+    val series = filter.series
+    val anyType = types.isEmpty() && !series
     val excludedTypes = filter.excludedTypes.map { it.name }
+    val excludedSeries = filter.excludedSeries
+    val anyExcludedType = excludedTypes.isEmpty() && !excludedSeries
     val sources = filter.sources.toList()
     val showShorts = !d.hideShorts
     val showLives = !d.hideLives
@@ -166,3 +172,8 @@ internal fun <T> Flow<T>.settled(): Flow<T> = flow {
     var first = true
     emitAll(debounce { if (first) 0L else FEED_DEBOUNCE_MILLIS }.onEach { first = false })
 }
+
+// why: the counts go through every feed row, so the writes settle before the read and not after it
+
+/** [FeedDao.typeCounts][io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedDao.typeCounts] again once the feed's or the subscriptions' writes settle. */
+internal fun TybaDatabase.settledTypeCounts(): Flow<List<SubscriptionTypeCount>> = invalidationTracker.createFlow("feed_items", "subscriptions").settled().conflate().map { feed().typeCounts() }
