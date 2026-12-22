@@ -113,6 +113,8 @@ class MediaLinkScreenTest : UiTest() {
         onNodeWithText("Films about lamps.").assertExists()
         onNodeWithText("Alpha clips · other").assertExists()
         onNodeWithText("Lamps, but shorter.").assertExists()
+        // why: a fact of the whole page would have no member it comes from
+        onNodeWithText("Source").assertDoesNotExist()
     }
 
     @Test fun aMemberTheAgeLimitHidesIsLeftOutAndTheOthersStay() = runComposeUiTest(420, 1000) {
