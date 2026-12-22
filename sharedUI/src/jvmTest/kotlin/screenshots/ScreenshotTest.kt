@@ -568,11 +568,47 @@ class ScreenshotTest {
             }
             "v$v" to """{"items":[$entries]}"""
         }
-        // why: the cache draws the page at once and the source answers with the same, so the shot holds no recovery card and does not wait on the JS runtime
-        (volumes.mapKeys { "season:${it.key}" } + ("series" to series)).forEach { (key, json) -> graph.db.channelCache().put(ChannelCacheEntry(source, id, key, json, NOW)) }
-        val code = "const volumes = {${volumes.entries.joinToString(",") { (k, v) -> "\"$k\": $v" }}}; globalThis.extension = { async series() { return $series; }, async section(id, volume) { return volumes[volume]; } };"
-        val manifest = """{"id":"$source","name":"Harbor Comics","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["fake-tube.example.com"],"capabilities":["detail"]}"""
+        serve(graph, source, "Harbor Comics", id, series, volumes)
+    }
+
+    /** Installs [source], which has the one work [id] with [sections] by id. */
+    // why: the cache draws the page at once and the source answers with the same, so the shot holds no recovery card and does not wait on the JS runtime
+    private suspend fun serve(graph: TestGraph, source: String, name: String, id: String, series: String, sections: Map<String, String>) {
+        (sections.mapKeys { "season:${it.key}" } + ("series" to series)).forEach { (key, json) -> graph.db.channelCache().put(ChannelCacheEntry(source, id, key, json, NOW)) }
+        val code = "const sections = {${sections.entries.joinToString(",") { (k, v) -> "\"$k\": $v" }}}; globalThis.extension = { async series() { return $series; }, async section(id, section) { return sections[section]; } };"
+        val manifest = """{"id":"$source","name":"$name","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["fake-tube.example.com"],"capabilities":["detail"]}"""
         graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("fake-tube.example.com"))
+    }
+
+    /** A followed and saved show of three seasons and its specials, the second season part watched; [art] gives each season a picture of its own. */
+    private suspend fun seedShow(graph: TestGraph, thumbs: Thumbs, art: Boolean) {
+        val id = "ls-show"
+        val title = "The Tidewatch Tapes"
+        val source = "harbor.shows"
+        val url = "https://fake-tube.example.com/$id"
+        val follow = publisher(id, title, thumbs.thumb(5)).copy(source = source, kind = SubscriptionKind.SERIES)
+        val day = 86_400_000L
+        fun ref(s: Int, n: Int) = EntryRef(id, title, "s$s", s, n.toDouble())
+        fun age(s: Int, n: Int) = NOW - (12 - minOf((s - 1) * 4 + n, 11)) * 7 * day
+        graph.db.subscriptions().insertIgnore(listOf(follow))
+        graph.db.followStates().upsertAll(listOf(FollowState(source, id, baselineComplete = true, baselineAtMillis = NOW - 90 * day)))
+        graph.db.inbox().insertIgnore((3..4).map { n -> pending(follow, "$id-2-$n", ContentType.VIDEO, "Episode $n", thumbs.thumb(n), age(2, n), ref(2, n)) })
+        graph.db.tracked().upsert(TrackedWork(source, id, ContentType.VIDEO, title, url, thumbs.thumb(5), TrackStatus.CURRENT, null, 5, null, addedAtMillis = NOW - 60 * day, updatedAtMillis = NOW - day))
+        graph.db.history().insertAll(
+            (1..6).map { at ->
+                val s = (at + 3) / 4
+                val n = (at - 1) % 4 + 1
+                HistoryEntry(source, "$id-$s-$n", ContentType.VIDEO, "Episode $n", "$url/$s/$n", positionMillis = if (at == 6) 750_000 else 1_440_000, durationMillis = 1_440_000, finished = at < 6, lastWatchedAtMillis = NOW - (7 - at) * day, entry = ref(s, n))
+            },
+        )
+        val names = listOf("The first reel is blank", "Low water", "Someone else's voice on the tape", "What the harbor master kept")
+        fun thumbnail(s: Int) = if (art) ""","thumbnail":"${thumbs.thumb(s + 1)}"""" else ""
+        val seasons = (1..3).joinToString(",") { s -> """{"id":"s$s","title":"Season $s","number":$s,"entryCount":4${thumbnail(s)}}""" } + """,{"id":"sp","title":"Specials","entryCount":1${thumbnail(4)}}"""
+        val series = """{"id":"$id","title":"$title","url":"$url","type":"video","poster":"${thumbs.thumb(5)}","year":2021,"genres":["Mystery","Drama"],"ongoing":true,"creator":{"id":"ls-studio","name":"Pier Nine Pictures"},"description":"A box of tapes washes ashore, and every one of them was recorded next year.","sections":[$seasons]}"""
+        fun episode(s: Int, n: Int) = """{"id":"$id-$s-$n","type":"video","title":"${names[n - 1]}","url":"$url/$s/$n","thumbnail":"${thumbs.thumb((s + n) % 6)}","durationSeconds":1440,"publishedAtMillis":${age(s, n)},"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"s$s","section":$s,"number":$n}}"""
+        val special = """{"id":"$id-sp-1","type":"video","title":"The missing reel","url":"$url/sp/1","durationSeconds":2700,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"sp"}}"""
+        val sections = (1..3).associate { s -> "s$s" to """{"items":[${(1..4).joinToString(",") { n -> episode(s, n) }}]}""" } + ("sp" to """{"items":[$special]}""")
+        serve(graph, source, "Harbor Shows", id, series, sections)
     }
 
     // why: a phone's page starts with the header, so the entries below it are not composed until the page scrolls to them
@@ -585,6 +621,12 @@ class ScreenshotTest {
 
     /** A comic page: what to continue, the shelf of volumes and the chosen one's chapters, read, part read and new. */
     @Test fun seriesVolumes() = everyClass("series-volumes", ::seedLongComic) { openWork("The Lighthouse Ledger") }
+
+    /** A show whose seasons have no art of their own: they are named in a row, over the episodes of the one being watched. */
+    @Test fun seriesSeasons() = everyClass("series-seasons", { graph, thumbs -> seedShow(graph, thumbs, art = false) }) { openWork("The Tidewatch Tapes") }
+
+    /** The same show from a source that has a picture of each season. */
+    @Test fun seriesSeasonCovers() = everyClass("series-season-covers", { graph, thumbs -> seedShow(graph, thumbs, art = true) }) { openWork("The Tidewatch Tapes") }
 
     /** The search, filters and order over the chapters. */
     @Test fun seriesTools() = everyClass("series-tools", ::seedLongComic) {

@@ -224,6 +224,13 @@ globalThis.extension = {
         }
     }
 
+    @Test fun theItemToContinueHasItsProgressWhateverVolumeIsOpen() = run(sectionsCode()) { _, _, make ->
+        history("c2-3", finished = false, section = "v2")
+        val s = make("v1", false).until { "c2-3" in it.progress && it.open?.chapters?.isNotEmpty() == true }
+        assertEquals("v1", s.open?.id)
+        assertTrue(s.volume("v2").chapters.isEmpty(), "its volume was not asked for")
+    }
+
     @Test fun aChosenVolumeWinsAndIsKept() = run(pagedCode(25)) { _, _, make ->
         val shelf = make("block:3", false)
         assertEquals("block:3", shelf.until { it.walk == ShelfWalk.DONE }.open?.id)
