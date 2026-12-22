@@ -164,6 +164,17 @@ class TrackingViewModelTest : UiTest() {
         assertNull(vm.next(offered.work))
     }
 
+    // why: a saved work can be of any type, and a type with no scale to draw its score in would take the whole list down
+    @Test fun everyTypeHasAScaleAndLivesAndAudiobooksShareTheirFamilys() = runTest {
+        val graph = testGraph()
+        graph.prefs.set(scoreScalePref(ContentType.VIDEO), ScoreScale.FACES_3)
+        graph.prefs.set(scoreScalePref(ContentType.BOOK), ScoreScale.POINT_100)
+        val state = trackingViewModel(graph).uiState.first { it.scaleOf(ContentType.BOOK) == ScoreScale.POINT_100 && it.scaleOf(ContentType.VIDEO) == ScoreScale.FACES_3 }
+        assertEquals(ScoreScale.POINT_100, state.scaleOf(ContentType.AUDIOBOOK))
+        assertEquals(ScoreScale.FACES_3, state.scaleOf(ContentType.LIVE))
+        ContentType.entries.forEach { state.scaleOf(it) }
+    }
+
     @Test fun eachTypeHasItsStoredScoreScale() = runTest {
         val graph = testGraph()
         graph.prefs.set(scoreScalePref(ContentType.COMIC), ScoreScale.STARS_5)

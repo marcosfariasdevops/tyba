@@ -305,14 +305,13 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val scope = rememberCoroutineScope()
     val runner = rememberActionRunner()
     val nav = LocalShell.current.nav
-    fun scaleOf(t: ContentType) = state.scales.getValue(if (t == ContentType.LIVE) ContentType.VIDEO else t)
     // why: everything in the list before the chips narrow it, so the chips offer what the list holds
     val all = remember(rows, list) { rows.orEmpty().collection(CollectionFilter(list.status, tag), TrackSort.UPDATED) }
     // why: the media chip is kept from list to list, so it narrows only a list that holds that family
     val filter = state.filter(list).let { f -> f.copy(family = f.family?.takeIf { k -> all.any { it.family == k } }) }
     val offers = remember(list, all, filter) { filterOffers(list, all, filter) }
     val margin = LocalGridMargin.current
-    if (state.stats) return TrackingStatsPage(rows.orEmpty().collection(CollectionFilter(tag = filter.tag, family = filter.family), TrackSort.UPDATED), ::scaleOf) { viewModel.showStats(false) }
+    if (state.stats) return TrackingStatsPage(rows.orEmpty().collection(CollectionFilter(tag = filter.tag, family = filter.family), TrackSort.UPDATED), state::scaleOf) { viewModel.showStats(false) }
     val sort = state.sort
     val shown = remember(all, filter, sort) { all.collection(filter, sort) }
     val continuing = remember(state.continuing, shown, filter.query) {
@@ -421,7 +420,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                         }
                         item("works", { GridItemSpan(maxLineSpan) }, contentType = "heading") { SectionHeader(title, Spacing.xs) }
                     }
-                    items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { TrackedCard(it, scaleOf(it.type), state.covers[it.source to it.seriesId]) { s -> viewModel.setStatus(it, s) } }
+                    items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { TrackedCard(it, state.scaleOf(it.type), state.covers[it.source to it.seriesId]) { s -> viewModel.setStatus(it, s) } }
                 }
                 ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
             }
