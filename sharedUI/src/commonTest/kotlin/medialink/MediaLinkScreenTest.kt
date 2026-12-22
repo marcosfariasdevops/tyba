@@ -96,9 +96,11 @@ class MediaLinkScreenTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("link-filter-source-other-include"), 5_000)
         viewModel.filters.cancel()
         waitForIdle()
+        // why: a card draws its title without semantics and says it in its description
+        waitUntilAtLeastOneExists(hasContentDescription("Harbour film", substring = true), 5_000)
         viewModel.filters.pickMedia(FeedKind.COMICS)
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Harbour film", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
-        onAllNodes(hasText("Lamp comic", substring = true), useUnmergedTree = true).onFirst().assertExists()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Harbour film", substring = true)).fetchSemanticsNodes().isEmpty() }
+        onAllNodes(hasContentDescription("Lamp comic", substring = true)).onFirst().assertExists()
         viewModel.filters.pickMedia(FeedKind.MUSIC)
         waitUntilAtLeastOneExists(hasText("Nothing matches", substring = true), 5_000)
     }

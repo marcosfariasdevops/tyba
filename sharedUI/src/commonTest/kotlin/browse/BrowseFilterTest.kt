@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -37,6 +38,8 @@ class BrowseFilterTest : UiTest() {
 
     private fun item(source: String, id: String, type: ContentType) = SourcedItem(source, Item(id, type, "Title $id", "https://x/$id"))
 
+    // why: a card draws its title without semantics and says it in its description
+    private fun ComposeUiTest.cards(title: String) = onAllNodes(hasContentDescription(title, substring = true)).fetchSemanticsNodes().size
     private fun ComposeUiTest.count(text: String) = onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size
     private fun ComposeUiTest.await(count: Int, tag: String) = waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size == count }
 
@@ -62,15 +65,15 @@ class BrowseFilterTest : UiTest() {
         onNodeWithTag("results-filter-apply").performClick()
         await(1, "results-loaded")
         assertEquals(1, count("Showing 2 of 3 loaded results"))
-        waitUntil(timeoutMillis = WAIT) { count("Title v1") == 0 }
+        waitUntil(timeoutMillis = WAIT) { cards("Title v1") == 0 }
         onNodeWithTag("results-active-source-one").performClick()
-        waitUntil(timeoutMillis = WAIT) { count("Title v1") > 0 }
+        waitUntil(timeoutMillis = WAIT) { cards("Title v1") > 0 }
         assertEquals(FacetSelection(), filters.now.picks)
     }
 
     @Test fun resultsOfOneSourceAndKindOfferNoFilter() = runComposeUiTest(1000, 1600) {
         show(listOf(item("one", "c1", ContentType.COMIC), item("one", "c2", ContentType.COMIC)))
-        waitUntil(timeoutMillis = WAIT) { count("Title c1") > 0 }
+        waitUntil(timeoutMillis = WAIT) { cards("Title c1") > 0 }
         assertEquals(0, onAllNodesWithTag("results-filter-action").fetchSemanticsNodes().size)
     }
 }
