@@ -27,8 +27,6 @@ flowchart LR
 - **Media link page** (from its row in Subscriptions, or a suggestion): a [detail page](#detail-pages) with no source of its own. Its tabs are Recent, one per member and About. A member's tab has the icons of its type and source (a warning icon when it failed) and is read as "name, type on source"; while the gate blurs the page it shows the masked name and is read by its type and whether it is followed or failed. On it are the member's own Follow and Go to channel or Go to series, then its items. Edit members is in the header, Add member, Rename and Avatar in the overflow, and the preferred source under the actions once the members come from two sources. The content is specified in [library](library.md#media-links).
 - **Feed on a compact window** has a strip above the grid with the channels of the current feed, ordered by newest item, each a 40 dp avatar with a one-line name and an "all" entry that opens Subscriptions. A tap filters the feed inline to that channel (a second tap clears it); a long press opens the channel. The strip follows the active filter. Single-column cards use the 40 dp `CardAvatar`; multi-column cards and rows keep 28 dp.
 
-- Code: `UpdatesRepository.kt` in `sharedLogic/src/commonMain/kotlin/updates/` (built by Koin from the updates and feed DAOs, `ContentGatekeeper`, the HTTP client and the clock) holds the rounds with their read marks (`rounds`, `markRead`, `markAllRead`), records what a refresh round found (`record`), settles after it (`settle`, [library](library.md#subscriptions)) and fetches an RSS or Atom feed (`fetchFeed`).
-
 ```mermaid
 flowchart TD
     bar[Search bar] --> tabs[Recent and Inbox tabs]
