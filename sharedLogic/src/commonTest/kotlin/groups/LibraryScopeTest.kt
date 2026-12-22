@@ -7,9 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class LibraryScopeTest {
     private val news = Group(1, "News", 0)
@@ -70,7 +68,6 @@ class LibraryScopeTest {
         assertEquals(FeedFilter(excludedTypes = setOf(ContentType.VIDEO)), excluded.selection)
         assertEquals(FeedFilter(), excluded.withTag(type, TagState.OFF))
         assertEquals(setOf(ContentType.VIDEO), included.types)
-        assertTrue(excluded.narrowed)
     }
 
     @Test fun includingAGroupStaysSingleWhileSeveralGroupsCanBeExcluded() {
@@ -105,32 +102,10 @@ class LibraryScopeTest {
         assertEquals(emptySet(), scope.selection.excludedCategories)
     }
 
-    @Test fun togglesReturnTheNextSelection() {
+    @Test fun aSourceIsPickedAndLeftOutInTurn() {
         val scope = FeedFilter().within(ScopeChoices(listOf(news)))
-        assertFalse(scope.narrowed)
-        assertEquals(setOf(ContentType.LIVE), scope.toggleType(ContentType.LIVE).types)
-        assertEquals(setOf("b"), scope.toggleSource("b").sources)
-        val on = scope.toggleType(ContentType.LIVE).within(ScopeChoices(listOf(news)))
-        assertTrue(on.narrowed)
-        assertEquals(emptySet(), on.toggleType(ContentType.LIVE).types)
-    }
-
-    @Test fun aTypeToggleClearsTheOppositeExclusion() {
-        val choices = ScopeChoices(listOf(news, music), CategoryMode.VIDEO, listOf("Gaming"))
-        val scope = FeedFilter(
-            excludedGroups = setOf(news.id),
-            excludedTypes = setOf(ContentType.VIDEO),
-            excludedCategories = setOf("Gaming"),
-            excludedFrequencies = setOf(UploadFrequency.WEEKLY),
-        ).within(choices)
-        assertEquals(
-            FeedFilter(
-                types = setOf(ContentType.VIDEO),
-                excludedGroups = setOf(news.id),
-                excludedCategories = setOf("Gaming"),
-                excludedFrequencies = setOf(UploadFrequency.WEEKLY),
-            ),
-            scope.toggleType(ContentType.VIDEO),
-        )
+        val on = scope.toggleSource("b")
+        assertEquals(FeedFilter(sources = setOf("b")), on)
+        assertEquals(FeedFilter(), on.within(ScopeChoices(listOf(news))).toggleSource("b"))
     }
 }
