@@ -75,6 +75,8 @@ class DetailIdentity(
     val originalTitle: String? = null,
     /** A wide decorative image over the header; one that does not load leaves no space. */
     val banner: String? = null,
+    /** What the page is or counts, in words, where the fields above cannot say it ("1.2M subscribers", "Media link"). Left out, as a count is, while the content gate blurs the page. */
+    val summary: String? = null,
 )
 
 /** Whether the publisher still adds to a work; not the user's own status, which is [DetailSave.status]. */
@@ -90,9 +92,9 @@ sealed interface DetailArt {
     @Immutable
     class Cover(val candidates: List<String>, val type: ContentType, val shape: CardShape, val pinned: ByteArray? = null, val onOpen: (() -> Unit)? = null) : DetailArt
 
-    /** A creator's round avatar; without an image, the title's initial. */
+    /** A creator's round avatar; without an image, the title's initial. [source] is the image's own source where the page has none (a media link shows a member's avatar). */
     @Immutable
-    class Portrait(val imageUrl: String? = null) : DetailArt
+    class Portrait(val imageUrl: String? = null, val source: String? = null) : DetailArt
 
     /** A playlist's first covers. */
     @Immutable
@@ -188,7 +190,13 @@ class DetailAbout(
     val libraryEntry: (@Composable () -> Unit)? = null,
     /** Opens it at its source. */
     val onOpenSource: (() -> Unit)? = null,
+    /** What each object the page joins says of itself (a media link's members), one after the other and never merged. */
+    val parts: List<DetailPart> = emptyList(),
 )
+
+/** One joined object's own description; [title] says whose it is and which source gave it. */
+@Immutable
+class DetailPart(val title: String, val synopsis: DetailSynopsis)
 
 /** The full description, and what its links need (`LinkedText`). With [onSeek] (the player's details) its timestamps seek [current], the item that plays. */
 @Immutable
