@@ -2,6 +2,14 @@
 
 Tyba's screens are planned in one Penpot file, on [penpot.app](https://design.penpot.app). Agents read and edit it through Penpot's official MCP server, [`@penpot/mcp`](https://www.npmjs.com/package/@penpot/mcp), with no wrapper of our own.
 
+The frames are drawn by the code in `design/`, which makes the whole file at once and an image of each frame in `design/frames`. Work from those images: they need no Penpot, no open tab and no key.
+
+## Change the frames
+
+- **A new screen or a big change** goes in `design/screens`, drawn with the pieces of `design/kit.mjs`. `cd design && npm ci && node build.mjs` writes the images and the `.penpot` file (not committed) in seconds; `CHROMIUM` names the browser when Playwright finds none. The owner imports that file from the project's menu in Penpot, where it arrives as a new file.
+- **Reading or a small edit** of the open file can go through the MCP server, below. Do not draw whole frames through it: a frame is hundreds of calls, and the tab stops answering while Penpot works through them.
+- An approved change made by hand in Penpot goes back into `design/screens`, or the next build loses it.
+
 ## Limits
 
 - The server works on a file open in the Penpot editor: the browser tab and the plugin's panel must stay open for the whole session. It is no headless API.
@@ -40,5 +48,5 @@ Use Penpot's hosted server ([Penpot's guide](https://help.penpot.app/mcp/)):
 - **Pick the session.** With one tab connected the server uses it. With several it lists their ids and refuses to guess: the person copies the id from the plugin's panel of the right tab and gives it to the agent.
 - **Read first.** The first call of a session is read-only: `high_level_overview`, then an `execute_code` that only lists the file's name, pages and components. Check the name before any write, since another file may be the one open.
 - **Export to compare.** `export_shape` gives a frame as an image, to set beside a screenshot of the same size and theme.
-- **Draw one frame per call.** A call has about 60 seconds, and one that draws several frames runs out. After a timeout read the page before repeating the call, since part of it may have been saved.
+- **After a timeout read the page first.** A call has about 60 seconds, and one that ran out may still have saved its changes, so repeating it can draw them twice.
 - **"Tab appears to be suspended"** means the browser put the Penpot tab to sleep: bring it to the front and keep it visible while the agent draws.
