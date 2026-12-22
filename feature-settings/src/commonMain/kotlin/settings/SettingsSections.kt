@@ -37,6 +37,9 @@ object InPlace {
     /** History › Per source: the list; `history:<source>` is one source's page. */
     const val HISTORY_SOURCES = "history"
 
+    /** [HISTORY_SOURCES] opened by a search hit on one of its rows, so Back returns to the results. */
+    const val HISTORY_SOURCES_HIT = "history-hit"
+
     /** Archive › Removed from archive. */
     const val REMOVED_DOWNLOADS = "removed"
 }
@@ -53,7 +56,7 @@ internal val SettingsSection.landsOnHeader: Boolean get() = page == null && this
 /**
  * A category drawn as its sections (docs/ui.md): the inline ones under their headers, then a tile for each that is a page of its own. [section] is the one a link, a
  * search hit or a tile opened, and the only record of the page that is open, so a link always wins over the page left open; Back from it returns to the category's first
- * section through [onSection]. The Devices category's inline sections are one page of the devices feature, which draws the tiles after them.
+ * section through [onSection], or to the results of the search that opened it. The Devices category's inline sections are one page of the devices feature, which draws the tiles after them.
  */
 @Composable
 fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: SettingsSection?, slots: SettingsSlots, onSection: (SettingsSection) -> Unit) {
@@ -62,17 +65,18 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
     // why: keyed by the section, so a page saved under one section does not come back over another that a link opened while Settings was away
     val open = key(section) { rememberSaveable { mutableStateOf<String?>(null) } }
     // why: a search hit in the section that already shows leaves [section] unchanged, so the hit itself closes the page over its row
-    val target = LocalSettingFocus.current.target
+    val focus = LocalSettingFocus.current
+    val target = focus.target
     DisposableEffect(target) {
         if (target != null) open.value = null
         onDispose {}
     }
-    KeepCategoryPlace(section, shownPage != null || open.value != null)
+    KeepCategoryPlace(section, shownPage?.name ?: open.value)
     CompositionLocalProvider(LocalOpenPage provides open) {
         val back = { open.value = null }
         val page = open.value
         when {
-            shownPage != null -> SubPage(stringResource(shownPage.title), { onSection(category.sections.first()) }) { SectionContent(model, shownPage, shownPage, slots) }
+            shownPage != null -> SubPage(stringResource(shownPage.title), { if (!focus.toResults()) onSection(category.sections.first()) }) { SectionContent(model, shownPage, shownPage, slots) }
 
             page == null -> {
                 val tiles: @Composable () -> Unit = { PageTiles(model, category, onSection) }
@@ -90,36 +94,39 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
             else -> slots.historySourcesPage(
                 model,
                 page.substringAfter(':', "").ifEmpty { null },
-                { id -> open.value = InPlace.HISTORY_SOURCES + id?.let { ":$it" }.orEmpty() },
-                back,
+                { id -> open.value = page.substringBefore(':') + id?.let { ":$it" }.orEmpty() },
+                {
+                    back()
+                    if (page.substringBefore(':') == InPlace.HISTORY_SOURCES_HIT) focus.toResults()
+                },
             )
         }
     }
 }
 
 /**
- * Starts a page at its top when [pageOpen] turns true and gives the category's page its place back when it closes, unless a link to the header of [section] closed it.
+ * Starts a [page] at its top when it opens, also over another one, and gives the category's page its place back when it closes (null), unless a link to the header of [section] closed it.
  * why: both are drawn in the one scrolling column of the category, and the tiles that open a page sit at the category's end
  */
 @Composable
-private fun KeepCategoryPlace(section: SettingsSection?, pageOpen: Boolean) {
+private fun KeepCategoryPlace(section: SettingsSection?, page: String?) {
     val scroll = LocalPageScroll.current ?: return
     val focus = LocalSettingFocus.current
     var place by rememberSaveable { mutableIntStateOf(0) }
-    var wasOpen by rememberSaveable { mutableStateOf(pageOpen) }
+    var last by rememberSaveable { mutableStateOf(page) }
     // why: the section when the page last opened or closed: Back from an [InPlace] page keeps it, a link changes it
     var under by rememberSaveable { mutableStateOf(section?.name) }
     // why: read before the page is measured, as a page shorter than the category pulls the scroll up
-    DisposableEffect(pageOpen) {
-        if (pageOpen && !wasOpen) place = scroll.value
+    DisposableEffect(page) {
+        if (page != null && last == null) place = scroll.value
         onDispose {}
     }
-    LaunchedEffect(pageOpen) {
-        if (pageOpen == wasOpen) return@LaunchedEffect
+    LaunchedEffect(page) {
+        if (page == last) return@LaunchedEffect
         val linked = section != null && section.landsOnHeader && section.name != under
-        wasOpen = pageOpen
+        last = page
         under = section?.name
-        if (pageOpen) {
+        if (page != null) {
             scroll.scrollTo(0)
         } else if (focus.target == null && !linked) {
             // why: the category's page is measured in this frame, and the scroll cannot go past what was measured

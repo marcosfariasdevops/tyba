@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
@@ -60,7 +61,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_no_domains
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_manual_title
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -91,9 +91,9 @@ internal fun ManualInstallSection(shown: SettingsSection?, onInstall: suspend (U
     Section(SettingsSection.MANUAL_INSTALL, shown) {
         SettingNote(stringResource(Res.string.ext_manual_hint))
         ActionRow(
-            stringResource(CoreRes.string.ext_manual_title),
-            stringResource(Res.string.ext_manual_formats),
+            Setting.extManualTitle,
             action = stringResource(Res.string.ext_manual_file),
+            hint = stringResource(Res.string.ext_manual_formats),
             enabled = !r.busy,
             secondary = stringResource(Res.string.ext_manual_paste),
             onSecondary = {

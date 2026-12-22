@@ -90,7 +90,7 @@ fun SecretsRow(model: SettingsModel) {
         val groups = SecretGroup.entries.filter { group -> state.unreadable.any { secretGroup(it) == group } }
         val labels = groups.map { stringResource(groupLabel(it)) }
         Box(Modifier.testTag("secrets-unreadable")) {
-            SettingNote(stringResource(SettingsRes.string.secrets_unreadable, labels.joinToString(", ")), MaterialTheme.colorScheme.error)
+            SettingNote(stringResource(SettingsRes.string.secrets_unreadable, labels.joinToString(", ")), color = MaterialTheme.colorScheme.error)
         }
     }
 }

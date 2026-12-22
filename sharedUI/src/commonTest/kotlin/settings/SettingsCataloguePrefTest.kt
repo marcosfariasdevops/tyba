@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.words
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.flow.first
@@ -30,7 +31,7 @@ class SettingsCataloguePrefTest : UiTest() {
 
     @Test
     fun noEntryTextIsAFormatString() = runBlocking {
-        val formats = Setting.all.flatMap { listOfNotNull(it.title, it.hint, it.searchHint, it.help) }.distinct()
+        val formats = Setting.all.flatMap { listOfNotNull(it.title, it.hint, it.searchHint, it.help, it.words, it.note, it.section.words) }.distinct()
             .filter { Regex("%\\d*\\$?[sd]").containsMatchIn(getString(it)) }.map { it.key }
         assertEquals(emptyList(), formats, "settings rows show these strings without their arguments")
     }

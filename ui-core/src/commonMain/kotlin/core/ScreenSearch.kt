@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -46,6 +47,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -68,7 +70,15 @@ enum class BarKind { Small, Search, Medium }
 @Stable
 class BarScroll(val top: TopAppBarScrollBehavior?, val search: SearchBarScrollBehavior?) {
     val connection: NestedScrollConnection get() = checkNotNull(top?.nestedScrollConnection ?: search?.nestedScrollConnection)
+
+    /** Brings a bar that scrolled away back whole, as a scroll up does. */
+    fun show() {
+        connection.onPreScroll(Offset(0f, WHOLE_BAR), NestedScrollSource.UserInput)
+    }
 }
+
+// why: more than any bar is tall; the behaviour stops at the whole bar
+private const val WHOLE_BAR = 100_000f
 
 /** Material's behaviour for [kind]: the bar returns on any scroll up; the flexible bar collapses its title until the content is at its top again. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +97,12 @@ fun Modifier.barScroll(scroll: BarScroll?): Modifier = if (scroll == null) this 
 class BarSearch(val state: SearchBarState, val query: String, private val onQuery: (String) -> Unit, private val scope: CoroutineScope) {
     fun collapse() {
         scope.launch { state.animateToCollapsed() }
+    }
+
+    /** Opens the results of [query], as when they were left. */
+    fun reopen(query: String) {
+        onQuery(query)
+        scope.launch { state.animateToExpanded() }
     }
 
     /** Ends the search: empties the field and puts the bar back. */

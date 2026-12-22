@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -38,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.about_native
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.about_version
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
@@ -79,6 +81,12 @@ fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String
     val version = aboutFile("version.txt", readAbout)?.trim().orEmpty()
     val chevron: @Composable () -> Unit = { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
+    // why: a search hit is a row of the category's page, which What's new covers
+    val hit = LocalSettingFocus.current.target
+    DisposableEffect(hit) {
+        if (hit != null) page = null
+        onDispose {}
+    }
     // why: docs/ui.md, What's new opens in place like the other pages inside a category; the license and the library list stay full-window text
     if (page == AboutPage.CHANGELOG) {
         SubPage(stringResource(CoreRes.string.about_changelog), { page = null }) { ChangelogView(aboutFile("CHANGELOG.md", readAbout).orEmpty()) }

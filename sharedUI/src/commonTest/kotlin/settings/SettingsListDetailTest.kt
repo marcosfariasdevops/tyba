@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -123,6 +124,19 @@ class SettingsListDetailTest : UiTest() {
         waitForIdle()
         assertEquals(SettingsSection.THEME, section)
         onNodeWithText(s(CoreRes.string.settings_section_screen_layouts)).assertIsDisplayed()
+    }
+
+    @Test fun aLinkFromOnePageToAnotherStartsAtItsTop() = runComposeUiTest(1300, 500) {
+        val graph = testGraph()
+        val shell = testShell(rail = true, large = true)
+        var section by mutableStateOf<SettingsSection?>(SettingsSection.SCREEN_LAYOUTS)
+        setContent { TestHost(graph, shell = shell, desktop = true) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        onNodeWithTag("layout-row-SEARCH").performScrollTo().assertIsDisplayed()
+        onNodeWithContentDescription(s(CoreRes.string.nav_back)).assertIsNotDisplayed()
+        section = SettingsSection.SHORTCUTS
+        waitForIdle()
+        onNodeWithTag("layout-row-SEARCH").assertDoesNotExist()
+        onNodeWithContentDescription(s(CoreRes.string.nav_back)).assertIsDisplayed()
     }
 
     @Test fun privacyLinksToTheContentRating() = runComposeUiTest(1300, 900) {

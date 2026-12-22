@@ -64,7 +64,7 @@ fun HistorySection(model: SettingsModel, shown: SettingsSection?, slots: Setting
     val focus = LocalSettingFocus.current
     // why: a search hit on a per-source row opens the Per source page that holds it
     DisposableEffect(focus.target) {
-        if (focus.target in PerSourceRows && page.value == null) page.value = InPlace.HISTORY_SOURCES
+        if (focus.target in PerSourceRows && page.value == null) page.value = InPlace.HISTORY_SOURCES_HIT
         onDispose {}
     }
     Section(SettingsSection.HISTORY, shown) {
