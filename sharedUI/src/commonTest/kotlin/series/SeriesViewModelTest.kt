@@ -192,6 +192,8 @@ class SeriesViewModelTest : UiTest() {
         val db = testDatabase()
         db.subscriptions().insertIgnore(listOf(follow))
         val vm = viewModel(graph = testGraph(db))
+        // why: the follow is read by a flow of its own, so the first state with the saved work may not have it yet
+        vm.uiState.first { it.followed }
         vm.save(work)
         assertTrue(vm.uiState.first { it.tracked != null }.followed)
         vm.removeTracking()

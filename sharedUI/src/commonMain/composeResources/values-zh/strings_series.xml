@@ -11,5 +11,5 @@
     <string name="series_languages_default">使用默认设置</string>
     <string name="series_unfollow">取消关注</string>
     <string name="series_unfollow_title">取消关注 %1$s？</string>
-    <string name="series_unfollow_body">它的内容将从动态和分组中移除。你的媒体库和历史记录不变。</string>
+    <string name="series_unfollow_body">它的内容将从动态和分组中移除，通知设置也会删除。你的媒体库和历史记录不变。</string>
 </resources>

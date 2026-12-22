@@ -63,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -129,7 +130,9 @@ internal fun LibraryScreen(
     tracking: TrackingViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val tracked = tracking.uiState.collectAsStateWithLifecycle().value.rows.orEmpty()
+    val collection by tracking.uiState.collectAsStateWithLifecycle()
+    val gate = LocalContentGate.current
+    val tracked = remember(collection, gate) { collection.shown(gate).rows.orEmpty() }
     val section = state.picked ?: state.start
     // why: a tag's list holds the tag's works of every status
     val trackList = CollectionList(state.trackStatus.takeIf { state.trackTag == null }, state.trackTag)
