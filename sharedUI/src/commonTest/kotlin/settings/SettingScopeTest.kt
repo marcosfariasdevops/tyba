@@ -40,6 +40,7 @@ class SettingScopeTest : UiTest() {
         assertEquals(PrefScope.SYNCED, Setting.scopeOf(SettingsSection.QUALITY))
         assertEquals(PrefScope.DEVICE, Setting.scopeOf(SettingsSection.SCREEN_LAYOUTS))
         assertEquals(PrefScope.DEVICE, Setting.scopeOf(SettingsSection.APP_LOCK))
+        assertEquals(PrefScope.DEVICE, Setting.scopeOf(SettingsSection.SYNC_DATA))
         assertNull(Setting.scopeOf(SettingsSection.TRANSFER))
         // why: its title already says it
         assertNull(Setting.scopeOf(SettingsSection.THIS_DEVICE))

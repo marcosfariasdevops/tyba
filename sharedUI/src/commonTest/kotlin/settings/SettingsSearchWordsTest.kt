@@ -54,6 +54,17 @@ class SettingsSearchWordsTest {
         assertEquals(emptyList(), lists.filter { name !in words[it].orEmpty() }, languages[i])
     }
 
+    // why: the two rows of Library sat under Layout, in Appearance & accessibility, before they had a section of their own
+    @Test fun librarysRowsAreFoundByThePlaceTheyHadUnderAppearance() = listOf("Appearance & accessibility, Layout", "Aparência e acessibilidade, Layout", "外观与无障碍、布局").forEachIndexed { i, place ->
+        assertEquals(true, place in read(languages[i])[SettingsSection.LIBRARY.words.key].orEmpty(), languages[i])
+    }
+
+    @Test fun portugueseFindsWhatIsKeptOfflineByBothItsWords() {
+        val words = read("values-pt")
+        val lists = listOf(SettingsSection.ARCHIVE, SettingsSection.MANUAL, SettingsSection.CHAPTERS).map { words[it.words.key].orEmpty() }
+        assertEquals(emptyList(), lists.filter { "salvar" !in it || "guardar" !in it })
+    }
+
     @Test fun everyLanguageHasTheSameWordLists() {
         val used = (SettingsSection.entries.map { it.words.key } + Setting.all.mapNotNull { it.words?.key }).toSet()
         languages.forEach { language ->

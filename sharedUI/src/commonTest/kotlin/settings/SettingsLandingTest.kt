@@ -1,19 +1,47 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingFocus
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberLanding
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -24,12 +52,35 @@ class SettingsLandingTest : UiTest() {
     private val focus = SettingFocus()
     private var section by mutableStateOf<SettingsSection?>(null)
 
-    private fun ComposeUiTest.open(desktop: Boolean) {
-        val graph = testGraph()
+    /** Opens Settings over [graph]; [updates] takes the place of the Smart updates rows. */
+    private fun ComposeUiTest.open(desktop: Boolean, graph: TestGraph = testGraph(), reach: BackgroundReach? = null, updates: (@Composable () -> Unit)? = null) {
         val shell = testShell(rail = true, large = true)
-        setContent { TestHost(graph, shell = shell, desktop = desktop) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}), focus = focus) } }
+        setContent {
+            TestHost(graph, shell = shell, desktop = desktop) {
+                CompositionLocalProvider(LocalBackgroundReach provides reach) {
+                    val app = rememberSettingsSlots(lock = null, onJoinWatch = {})
+                    val slots = if (updates == null) app else remember(app) { app.withUpdates(updates) }
+                    SettingsScreen(section, { section = it }, null, slots = slots, focus = focus)
+                }
+            }
+        }
         waitForIdle()
     }
+
+    private fun SettingsSlots.withUpdates(rows: @Composable () -> Unit) = SettingsSlots(
+        readAbout = readAbout,
+        readerDefaults = readerDefaults,
+        sources = sources,
+        devices = devices,
+        lockRows = lockRows,
+        mihonImport = mihonImport,
+        mihonNotImported = mihonNotImported,
+        historyRows = historyRows,
+        historySourcesPage = historySourcesPage,
+        notifications = notifications,
+        smartUpdates = { _, _ -> rows() },
+        autoload = autoload,
+    )
 
     private fun ComposeUiTest.hit(setting: Setting) {
         runOnIdle {
@@ -79,5 +130,90 @@ class SettingsLandingTest : UiTest() {
         runOnIdle { section = SettingsSection.ABOUT }
         waitForIdle()
         assertNull(focus.target)
+    }
+
+    private class Reach : BackgroundReach {
+        override val batteryExempt = MutableStateFlow(true)
+        override val wifiNameAllowed = MutableStateFlow(true)
+        override fun requestBatteryExemption() = Unit
+        override fun requestWifiName() = Unit
+    }
+
+    // why: the state each of these rows waits for: sync on and listening, a folder for the automatic backups, a hidden channel, a list of Wi-Fi networks
+    @Test fun aRowThatShowsOnlyInSomeStateTakesTheHitInIt() = runComposeUiTest(1300, 2400) {
+        val graph = testGraph()
+        try {
+            runBlocking {
+                graph.prefs.set(SyncOnPref, true)
+                graph.prefs.set(AutoBackupFolderPref, "/backups")
+                graph.prefs.set(HiddenChannelsPref, listOf(HiddenChannel("src", "noisy", "Noisy")))
+                graph.prefs.set(SyncNetworkPolicyPref, SyncNetworkPolicy.WIFI_LIST)
+                graph.prefs.set(SyncWifiNetworksPref, listOf("Home"))
+                graph.deviceSync.start()
+            }
+            open(desktop = false, graph = graph, reach = Reach())
+            val rows = listOf(
+                Setting.devicesName, Setting.devicesSync, Setting.devicesPair, Setting.syncNow, Setting.syncPause, Setting.devicesCheck,
+                Setting.devicesNetworkWifi, Setting.devicesNetworkAdd, Setting.devicesNetworkVpn, Setting.dataAutoInterval, Setting.dataAutoKeep, Setting.hiddenChannelsTitle,
+            )
+            // why: a machine with no network but loopback has no address to show
+            val addresses = if (localNetwork().any { ':' !in it.address }) listOf(Setting.devicesAddresses) else emptyList()
+            val passed = (rows + addresses).filter {
+                hit(it)
+                focus.landed !== it
+            }
+            assertEquals(emptyList(), passed.map { it.id })
+        } finally {
+            runBlocking { graph.deviceSync.stop() }
+        }
+    }
+
+    @Test fun aHitWaitsForARowItsPageLoadsLate() = runComposeUiTest(1300, 900) {
+        var loaded by mutableStateOf(false)
+        open(desktop = true) {
+            HoldLanding(!loaded)
+            if (loaded) SettingRow(Setting.updatesChannels)
+        }
+        hit(Setting.updatesChannels)
+        mainClock.advanceTimeBy(6_000)
+        assertNull(focus.landed)
+        assertEquals(Setting.updatesChannels.id, focus.target?.id)
+        runOnIdle { loaded = true }
+        waitUntil(timeoutMillis = 10_000) { focus.landed === Setting.updatesChannels }
+    }
+
+    @Test fun aHitOnAPageThatNeverLoadsIsDroppedInTheEnd() = runComposeUiTest(1300, 900) {
+        open(desktop = true) { HoldLanding(true) }
+        hit(Setting.updatesChannels)
+        mainClock.advanceTimeBy(30_000)
+        waitUntil(timeoutMillis = 10_000) { focus.target == null }
+        assertNull(focus.landed)
+    }
+
+    // why: a note takes no keyboard focus, and touch mode gives none to any row, so a screen reader would hear nothing
+    @Test fun aHitThatTakesNoFocusSaysItsTitle() = runComposeUiTest(1300, 900) {
+        open(desktop = true)
+        hit(Setting.hiddenWordsTitle)
+        val said = hasTestTag("landing-announcement") and hasContentDescription(runBlocking { getString(Setting.hiddenWordsTitle.title) })
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(said).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(said).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun aRowLeftInTheMiddleOfItsFlashKeepsNoTint() = runComposeUiTest {
+        val left = SettingFocus()
+        var tint by mutableFloatStateOf(0f)
+        setContent {
+            CompositionLocalProvider(LocalSettingFocus provides left) {
+                val landing = rememberLanding(Setting.aboutLicense)
+                Box(landing.modifier.size(10.dp))
+                val now = landing.tint
+                SideEffect { tint = now }
+            }
+        }
+        runOnIdle { left.seek(Setting.aboutLicense) }
+        waitUntil(timeoutMillis = 10_000) { tint > 0f }
+        runOnIdle { left.seek(Setting.aboutSource) }
+        waitForIdle()
+        assertEquals(0f, tint)
     }
 }
