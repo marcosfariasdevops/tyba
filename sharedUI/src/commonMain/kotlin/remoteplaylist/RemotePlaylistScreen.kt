@@ -22,10 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
@@ -34,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PrefState
@@ -51,7 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailContents
@@ -99,8 +95,6 @@ internal fun RemotePlaylistScreen(route: RemotePlaylistRoute, onPlay: (PlayItem)
 @Composable
 private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePlaylistEvents, route: RemotePlaylistRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, lastShape: PrefState<CardShape>) {
     val items = state.items
-    val shown = items?.withoutHidden({ it.ui.item.source }, { it.ui.item.contentRating })
-    val hiddenBy = items?.let { all -> LocalContentGate.current.emptiedBy(all, { it.ui.item.source }, { it.ui.item.contentRating }) }
     val label = stringResource(CoreRes.string.detail_fact_entries)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
@@ -120,7 +114,7 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
                 label,
                 { gridLayout(state.density, it) },
                 loading = items == null,
-                items = { layout, _ -> remoteRows(shown, hiddenBy, state, events, layout, lastShape.value, onPlay) },
+                items = { layout, _ -> remoteRows(state, events, layout, lastShape.value, onPlay) },
             ),
             refreshing = state.busy,
             onRefresh = events.onRefresh,
@@ -135,15 +129,17 @@ private fun remotePlaylistDetail(state: RemotePlaylistUiState, events: RemotePla
     val scope = rememberCoroutineScope()
     val rows = state.items
     val items = remember(rows) { rows?.map { it.ui.item } }
-    val loaded = items.orEmpty()
-    val count = if (route.itemCount >= 0) route.itemCount.toInt() else loaded.size.takeIf { it > 0 && state.cursor == null }
+    val listed = items?.size?.takeIf { it > 0 && state.cursor == null }
+    val count = if (route.itemCount >= 0) route.itemCount.toInt() else listed
+    // why: the source counts the items the gate hides too, and the place is one among those listed
+    val total = if (state.partial) listed else count
     val play: (List<PlayItem>) -> Unit = { list -> scope.launch { playAll(list, events.menu, onPlay) } }
     val creatorId = route.creatorId
     return DetailModel(
         DetailIdentity(
             route.title,
             route.source,
-            art = DetailArt.Collage(if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.thumbnail }),
+            art = DetailArt.Collage(if (items.isNullOrEmpty() && !state.partial) listOfNotNull(route.thumbnail) else state.covers),
             sourceName = sourceLabel(route.source, state.sources.installed.orEmpty()),
             creators = listOfNotNull(
                 creatorId?.let { id -> DetailCreator(route.creatorName ?: id) { nav.openChannel(ChannelRoute(route.source, id, route.creatorName, route.creatorAvatar)) } },
@@ -151,7 +147,7 @@ private fun remotePlaylistDetail(state: RemotePlaylistUiState, events: RemotePla
             summary = count?.let { stringResource(CoreRes.string.channel_playlist_count, it) },
         ),
         DetailActions(
-            primary = playlistPrimary(items, state.resume, count, play),
+            primary = playlistPrimary(items, state.resume, total, play),
             // why: what it saves is a copy that stays in sync, so once it is in the library there is nothing more to do here
             save = DetailSave(state.saved?.let { stringResource(Res.string.playlists_synced) }, enabled = state.saved == null && !state.saving, events.onSave),
             secondary = playlistSecondary(items, state.resume != null, play),
@@ -159,8 +155,9 @@ private fun remotePlaylistDetail(state: RemotePlaylistUiState, events: RemotePla
     )
 }
 
-/** The rows of [shown], what the gate leaves of the loaded items, with paging; [hiddenBy] says what emptied it. */
-private fun LazyGridScope.remoteRows(shown: List<RemoteEntry>?, hiddenBy: HiddenBy?, state: RemotePlaylistUiState, events: RemotePlaylistEvents, layout: GridLayout, shape: CardShape, onPlay: (PlayItem) -> Unit) {
+/** The rows of the items the gate leaves, with paging. */
+private fun LazyGridScope.remoteRows(state: RemotePlaylistUiState, events: RemotePlaylistEvents, layout: GridLayout, shape: CardShape, onPlay: (PlayItem) -> Unit) {
+    val shown = state.items
     state.error?.let { msg ->
         item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
             Text(stringResource(CoreRes.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
@@ -172,7 +169,7 @@ private fun LazyGridScope.remoteRows(shown: List<RemoteEntry>?, hiddenBy: Hidden
         // why: only a failed load replaces the empty state and paging; a failed save shows its error above the list
         shown.isEmpty() -> if (!state.loadFailed) {
             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                GateOrEmpty(hiddenBy, events.onSfwOff) {
+                GateOrEmpty(state.hiddenBy, events.onSfwOff) {
                     EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
                 }
             }

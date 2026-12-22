@@ -18,7 +18,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The main action of a playlist's page: carries on at [resume] with the items after it, else plays them all. [items] is null until they load and [total] while
- * the playlist's length is not known, which leaves the place out. [play] plays a list in its order.
+ * the playlist's length is not known, which leaves the place out, as a length below the place does. [play] plays a list in its order.
  */
 @Composable
 internal fun playlistPrimary(items: List<PlayItem>?, resume: PlaylistResume?, total: Int?, play: (List<PlayItem>) -> Unit): DetailPrimary? {
@@ -29,7 +29,7 @@ internal fun playlistPrimary(items: List<PlayItem>?, resume: PlaylistResume?, to
     return DetailPrimary.Ready(
         DetailStep.CONTINUE,
         next.type,
-        target = total?.let { stringResource(Res.string.playlists_place, resume.index + 1, it) },
+        target = total?.takeIf { it > resume.index }?.let { stringResource(Res.string.playlists_place, resume.index + 1, it) },
         resume = resumeText(resume.seen),
     ) { play(items.drop(resume.index)) }
 }
