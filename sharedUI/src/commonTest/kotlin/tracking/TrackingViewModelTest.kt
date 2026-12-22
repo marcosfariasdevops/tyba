@@ -66,7 +66,7 @@ class TrackingViewModelTest : UiTest() {
 
     private fun work(id: String, status: TrackStatus = TrackStatus.CURRENT, vararg tags: String) = TrackedWork("s", id, ContentType.VIDEO, "Work $id", status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList())
 
-    private fun trackingViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()) = TrackingViewModel(graph.tracking, graph.seriesRepository, graph.artwork, graph.extensions, handle, graph.prefs).also { made += it }
+    private fun trackingViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()) = TrackingViewModel(graph.tracking, graph.seriesRepository, graph.artwork, graph.extensions, handle, graph.prefs, graph.get()).also { made += it }
 
     private fun TestScope.viewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): TrackingViewModel = trackingViewModel(graph, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
 

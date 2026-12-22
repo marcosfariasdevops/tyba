@@ -33,12 +33,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -142,6 +147,31 @@ class CollectionScreenTest : UiTest() {
         waitUntilDoesNotExist(hasTestTag("collection-filter-sheet"), 10_000)
         onNode(card("Alpha")).assertExists()
         onNodeWithTag("collection-active-filters").assertDoesNotExist()
+    }
+
+    @Test fun aSavedViewNarrowsTheWorksAndOneThatLostItsTagShowsNone() = runComposeUiTest(400, 900) {
+        val graph = library()
+        val views = graph.get<SavedViewRepository>()
+        fun saved(name: String, tag: String) = runBlocking { views.create(ViewSurface.COLLECTION, name, ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, tag)))) }
+        val cozy = saved("Calm nights", "Cozy")
+        val gone = saved("Old list", "Gone")
+        open(graph, wide = false)
+        fun pick(id: String) {
+            onNodeWithTag("collection-views-action").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("collection-view-$id"), 10_000)
+            onNodeWithTag("collection-view-$id").performClick()
+        }
+        pick(cozy)
+        waitUntilDoesNotExist(card("Beta"), 10_000)
+        onNode(card("Alpha")).assertExists()
+        onNode(hasTestTag("collection-views-active") and hasContentDescription("Saved view: Calm nights")).assertExists()
+
+        pick(gone)
+        waitUntilAtLeastOneExists(hasTestTag("collection-views-blocked"), 10_000)
+        onNode(card("Alpha")).assertDoesNotExist()
+        onNode(hasText("Open the default") and hasClickAction()).performClick()
+        waitUntilAtLeastOneExists(card("Beta"), 10_000)
+        onNodeWithTag("collection-views-active").assertDoesNotExist()
     }
 
     @Test fun theSearchFiltersTheWorksInPlace() = runComposeUiTest(1300, 900) {

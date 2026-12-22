@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -64,6 +65,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi): Module = 
             single<GroupRepository> { graph.groups }
             single<MediaLinkRepository> { graph.mediaLinkRepository }
             single<UpdatesRepository> { graph.updates }
+            single<SavedViewRepository> { graph.get() }
             single<BookmarkRepository> { graph.bookmarkRepository }
             single<SeriesRepository> { graph.seriesRepository }
             single<PlaylistRepository> { graph.playlistRepository }

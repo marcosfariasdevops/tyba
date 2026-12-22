@@ -89,6 +89,7 @@ class FeedSkeletonTest : UiTest() {
             layout = core.density,
             installedSources = core.sources,
             artwork = WorkArtUseCase(graph.subscriptions, graph.artwork),
+            views = graph.get(),
             clock = { 1_000L },
             handle = SavedStateHandle(),
         )

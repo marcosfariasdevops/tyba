@@ -1,0 +1,286 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.feed
+
+import androidx.lifecycle.SavedStateHandle
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.TestCore
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val NOW = 1_790_000_000_000L
+
+/** docs/ui.md: the Feed's saved views hold its tab, its picks and, when asked, its search; showing one writes no preference. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class FeedSavedViewsTest : UiTest() {
+    @BeforeTest fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    private val made = mutableListOf<FeedViewModel>()
+
+    @AfterTest fun reset() {
+        joinViewModels(made)
+        Dispatchers.resetMain()
+    }
+
+    private val graph: TestGraph = testGraph()
+    private val stored: SavedViewRepository = graph.get()
+
+    private val noOffer = object : ArchiveOffer {
+        override fun shown(): Flow<Boolean> = flowOf(false)
+
+        override suspend fun accept() = Unit
+
+        override suspend fun decline() = Unit
+    }
+
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): FeedViewModel {
+        val core = TestCore(graph)
+        return FeedViewModel(
+            feed = graph.feed,
+            groups = graph.groups,
+            subscriptions = graph.subscriptions,
+            mediaLinks = graph.mediaLinkRepository,
+            highlights = graph.get<FeedHighlights>(),
+            inbox = graph.inbox,
+            prefs = graph.prefs,
+            archive = noOffer,
+            refresher = {},
+            titles = {},
+            status = core.status,
+            itemActions = core.actions,
+            gate = core.gate,
+            layout = core.density,
+            installedSources = core.sources,
+            artwork = WorkArtUseCase(graph.subscriptions, graph.artwork),
+            views = stored,
+            clock = { NOW },
+            handle = handle,
+        ).also { vm ->
+            made += vm
+            backgroundScope.launch { vm.uiState.collect {} }
+            backgroundScope.launch { vm.savedViews.collect {} }
+        }
+    }
+
+    private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
+
+    private suspend fun seed() {
+        listOf("c1" to ContentType.VIDEO, "c2" to ContentType.COMIC).forEach { (creator, type) ->
+            graph.db.subscriptions().upsert(Subscription("rss", creator, "Channel $creator", family = type.name))
+            graph.db.feed().upsertAll(listOf(FeedItem("rss", "i$creator", creator, "Channel $creator", type, "Item $creator", "u$creator", publishedAtMillis = NOW - 1_000, fetchedAtMillis = NOW)))
+        }
+    }
+
+    private val comics = ViewQuery(listOf(ViewFacet(FacetKind.MEDIA.name, ContentType.COMIC.name)), mode = "RECENT")
+
+    private suspend fun FeedViewModel.saved(name: String, search: Boolean = false): String {
+        viewEvents.save(name, search)
+        return savedViews.first { it.active?.name == name }.active!!.id
+    }
+
+    /** Waits until the Feed knows its groups, whose picks it drops once they are gone. */
+    private suspend fun FeedViewModel.loaded() = uiState.first { it.choices != null && it.subscriptions != null }
+
+    @Test fun aViewBringsTheChoiceBackAndWritesNoPreference() = runTest {
+        seed()
+        val vm = viewModel()
+        vm.loaded()
+        vm.pickMedia(FeedKind.COMICS)
+        vm.pick("rss/c2")
+        vm.hideWatched(true)
+        val id = vm.saved("Comics")
+        assertFalse(vm.savedViews.first { it.active != null }.changed)
+
+        vm.viewEvents.open(null)
+        val plain = vm.uiState.first { it.selection == FeedFilter() && !it.hideWatched }
+        assertNull(plain.channel)
+
+        vm.viewEvents.open(id)
+        val shown = vm.uiState.first { it.hideWatched }
+        assertEquals(MediaChipState.Single(FeedKind.COMICS), shown.mediaChip)
+        assertEquals("rss/c2", shown.channel)
+        assertFalse(graph.prefs.prefValue(HideWatchedPref))
+        assertEquals(FeedKindPref.default, graph.prefs.prefValue(FeedKindPref))
+    }
+
+    @Test fun aViewKeepsItsTabAndItsSearchOnlyWhenAsked() = runTest {
+        seed()
+        val vm = viewModel()
+        vm.loaded()
+        vm.selectMode(FeedMode.INBOX)
+        vm.search(" tides ")
+        vm.hideWatched(true)
+        val without = vm.saved("Without")
+        val with = vm.saved("With", search = true)
+        val queries = stored.views(ViewSurface.FEED).first { it.size == 2 }.associate { it.id to it.query }
+        assertEquals(mapOf(without to ViewQuery(mode = "INBOX"), with to ViewQuery(mode = "INBOX", text = "tides")), queries)
+
+        vm.selectMode(FeedMode.RECENT)
+        vm.viewEvents.open(with)
+        assertEquals("tides", vm.query)
+        assertEquals(FeedMode.INBOX, vm.uiState.first { it.mode == FeedMode.INBOX }.mode)
+        vm.viewEvents.open(without)
+        assertEquals("", vm.query)
+    }
+
+    @Test fun aChangeIsToldApartUntilItIsSavedAndClearFiltersLeavesTheView() = runTest {
+        seed()
+        val vm = viewModel()
+        vm.loaded()
+        vm.pickMedia(FeedKind.COMICS)
+        val id = vm.saved("Comics")
+        vm.hideWatched(true)
+        assertTrue(vm.savedViews.first { it.changed }.canSave)
+        assertNull(stored.views(ViewSurface.FEED).first { it.isNotEmpty() }.single().query.hideFinished)
+        vm.viewEvents.saveChanges(id)
+        vm.savedViews.first { !it.changed }
+        assertEquals(true, stored.views(ViewSurface.FEED).first { it.single().query.hideFinished != null }.single().query.hideFinished)
+
+        vm.selectMode(FeedMode.INBOX)
+        assertTrue(vm.savedViews.first { it.changed }.changed)
+        vm.clearFilters()
+        assertNull(vm.savedViews.first { it.active == null }.active)
+        assertEquals(1, stored.views(ViewSurface.FEED).first { it.isNotEmpty() }.size)
+    }
+
+    @Test fun aViewOverATypeFeedShowsItsOwnMediaAndTheDefaultBringsTheTypeFeedBack() = runTest {
+        seed()
+        graph.prefs.set(FeedKindPref, FeedKind.VIDEOS)
+        val id = stored.create(ViewSurface.FEED, "Comics", comics)
+        val vm = viewModel()
+        vm.uiState.first { it.kind == FeedKind.VIDEOS && it.choices != null }
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.viewEvents.open(id)
+        val shown = vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.items?.size == 1 }
+        assertEquals(listOf("ic2"), shown.items.orEmpty().map { it.itemId })
+        assertFalse(vm.savedViews.first { it.active != null }.changed)
+        assertEquals(FeedKind.VIDEOS, graph.prefs.prefValue(FeedKindPref))
+        vm.viewEvents.open(null)
+        assertEquals(FeedKind.VIDEOS, vm.uiState.first { it.kind == FeedKind.VIDEOS }.kind)
+    }
+
+    @Test fun aViewWhoseGroupIsDeletedNamesItAndNeverReadsAsAll() = runTest {
+        seed()
+        val group = graph.db.groups().insert(Group(name = "News", position = 0))
+        val vm = viewModel()
+        vm.uiState.first { it.choices?.groups?.isNotEmpty() == true }
+        vm.select(FeedFilter(groupId = group))
+        val id = vm.saved("News")
+        assertFalse(vm.savedViews.first { it.active != null }.blocked)
+
+        graph.db.groups().delete(group)
+        val gone = vm.savedViews.first { it.blocked }
+        assertEquals(listOf("News"), gone.active?.gone?.map { it.name })
+        assertFalse(gone.canSave)
+
+        vm.selectMode(FeedMode.INBOX)
+        assertTrue(vm.savedViews.first { it.changed }.blocked, "the other tab does not make it read as all either")
+        vm.viewEvents.open(null)
+        assertFalse(vm.savedViews.first { it.active == null }.blocked)
+        vm.viewEvents.open(id)
+        assertTrue(vm.savedViews.first { it.active != null }.blocked)
+    }
+
+    /** What a restore leaves: the view names a group by the id it had on the device of the backup. */
+    @Test fun aGroupIsFoundByNameUnderItsNewId() = runTest {
+        seed()
+        val group = graph.db.groups().insert(Group(name = "news", position = 0))
+        val id = stored.create(ViewSurface.FEED, "News", ViewQuery(listOf(ViewFacet(GROUP_FACET, "1", name = "News")), mode = "RECENT"))
+        stored.setStartView(ViewSurface.FEED, id)
+        stored.startView(ViewSurface.FEED).first { it == id }
+        val vm = viewModel()
+        assertEquals(group, vm.uiState.first { it.choices != null && it.selection.groupId == group }.selection.groupId)
+        val views = vm.savedViews.first { it.active != null && !it.changed }
+        assertTrue(views.active!!.whole)
+        assertFalse(views.blocked)
+    }
+
+    @Test fun aSourceThatIsGoneShowsNothingAndIsNamed() = runTest {
+        seed()
+        val id = stored.create(ViewSurface.FEED, "Old site", ViewQuery(listOf(ViewFacet(FacetKind.SOURCE.name, "old", name = "Old site")), mode = "RECENT"))
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.viewEvents.open(id)
+        val views = vm.savedViews.first { it.blocked }
+        assertEquals(listOf("Old site"), views.active?.gone?.map { it.name })
+        assertEquals(setOf("old"), vm.uiState.first { it.selection.sources.isNotEmpty() }.selection.sources)
+    }
+
+    @Test fun aViewANewerVersionWroteIsNotShownWiderNorOverwritten() = runTest {
+        seed()
+        val query = comics.copy(facets = comics.facets + ViewFacet("MOOD", "calm"))
+        val id = stored.create(ViewSurface.FEED, "Calm", query)
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.viewEvents.open(id)
+        val views = vm.savedViews.first { it.active != null }
+        assertTrue(views.blocked)
+        assertFalse(views.active!!.readable)
+        assertFalse(views.canSave)
+    }
+
+    @Test fun theFeedOpensOnThePinnedViewAndARestoredOneAsItWasLeft() = runTest {
+        seed()
+        val id = stored.create(ViewSurface.FEED, "Comics", comics)
+        stored.setStartView(ViewSurface.FEED, id)
+        stored.startView(ViewSurface.FEED).first { it == id }
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        assertEquals(MediaChipState.Single(FeedKind.COMICS), vm.uiState.value.mediaChip)
+        assertEquals(id, vm.savedViews.first { it.active != null }.active?.id)
+        vm.clearFilters()
+
+        val back = viewModel(handle.restored())
+        assertEquals(FeedFilter(), back.uiState.value.selection)
+        assertNull(back.savedViews.first { it.entries.isNotEmpty() }.active)
+    }
+
+    @Test fun theDefaultIsTheHideFinishedPreferenceAndAViewCanSayOtherwise() = runTest {
+        seed()
+        graph.prefs.set(HideWatchedPref, true)
+        val vm = viewModel()
+        vm.uiState.first { it.hideWatched && it.choices != null }
+        vm.hideWatched(false)
+        val id = vm.saved("With finished")
+        vm.viewEvents.open(null)
+        vm.uiState.first { it.hideWatched }
+        vm.viewEvents.open(id)
+        assertFalse(vm.uiState.first { !it.hideWatched }.hideWatched)
+        assertTrue(graph.prefs.prefValue(HideWatchedPref))
+    }
+}
