@@ -47,6 +47,13 @@ class SettingsSearchWordsTest {
         assertEquals(emptyList(), missing, language)
     }
 
+    // why: Library had an Updates section up to 0.13; the Feed's Inbox took its place, and Library opens on All works where it opened on Updates
+    @Test fun theFormerUpdatesSectionLeadsToTheFeedAndToWhereLibraryOpens() = listOf("Updates", "Novidades", "更新").forEachIndexed { i, name ->
+        val words = read(languages[i])
+        val lists = listOf(SettingsSection.FEED.words.key, checkNotNull(Setting.libraryStart.words).key)
+        assertEquals(emptyList(), lists.filter { name !in words[it].orEmpty() }, languages[i])
+    }
+
     @Test fun everyLanguageHasTheSameWordLists() {
         val used = (SettingsSection.entries.map { it.words.key } + Setting.all.mapNotNull { it.words?.key }).toSet()
         languages.forEach { language ->

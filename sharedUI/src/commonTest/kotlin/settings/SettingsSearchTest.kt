@@ -99,6 +99,8 @@ class SettingsSearchTest : UiTest() {
             "closed captions" to Setting.playbackCaptions,
             "OPML" to Setting.dataImport,
             "fingerprint" to Setting.lockSwitch,
+            "inbox" to Setting.feedRecentWindow,
+            "all works" to Setting.libraryStart,
         )
         assertEquals(emptyMap(), expected.filter { (query, setting) -> setting !in found(query) })
     }
