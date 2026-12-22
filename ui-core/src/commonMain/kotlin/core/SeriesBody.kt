@@ -255,8 +255,8 @@ fun LazyGridScope.seriesBody(
     // why: entries the gate hides all of are not an empty section; say what hides them instead of an empty grid
     val hiddenBy = page?.items?.let { b.gate.emptiedBy(it, { e -> e.source }, { e -> e.contentRating ?: b.rating }) }
     when {
-        // why: the sections reach the page a frame after the series does, and until then it is not a series without entries
-        b.info == null || (page == null && (section != null || b.info.series.sections.isNotEmpty())) -> if (b.audio) {
+        // why: a refresh can bring a series without sections while the open one is still to load
+        b.loadingEntries || (section != null && page == null) -> if (b.audio) {
             items(6, key = { "audio-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) { ChapterRowSkeleton() }
         } else {
             loadingSkeletons(layout, 6, shape = b.entryShape)

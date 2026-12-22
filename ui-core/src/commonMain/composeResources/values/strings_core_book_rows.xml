@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="book_row_percent">%1$d%%</string>
+    <string name="book_row_percent">%1$d%</string>
     <string name="book_toc">Contents</string>
     <string name="book_toc_empty">This book has no table of contents.</string>
 </resources>

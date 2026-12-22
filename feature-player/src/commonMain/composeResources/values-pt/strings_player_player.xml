@@ -88,7 +88,7 @@
     <string name="player_aspect_crop">Preencher</string>
     <string name="player_aspect_stretch">Esticar</string>
     <string name="player_volume_boost">Reforço de volume</string>
-    <string name="player_volume_boost_value">%1$d%%</string>
+    <string name="player_volume_boost_value">%1$d%</string>
     <string name="player_ab_loop">Repetição A–B</string>
     <string name="player_ab_loop_off">Desligado</string>
     <string name="player_ab_loop_set_a">Marcar A (%1$s)</string>
