@@ -22,7 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.ExpandLess
@@ -299,7 +299,7 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
             close()
             events.onOlder(group)
         }
-        OverflowItem(stringResource(if (work) CoreRes.string.series_open else CoreRes.string.channel_open), Icons.Default.AccountCircle) {
+        OverflowItem(stringResource(if (work) CoreRes.string.series_open else CoreRes.string.channel_open), Icons.AutoMirrored.Filled.ArrowForward) {
             close()
             when {
                 group.key is InboxGroupKey.Series -> nav.openSeries(SeriesRoute(source, creatorId, group.title, art.poster(source, creatorId)))

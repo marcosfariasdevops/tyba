@@ -45,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -283,6 +284,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
     val ratingPending = page == null || (state.ratingPending && members.any { it.view.tabKey == state.tabKey })
     val rating = if (ratingPending) null else gate.strictest(members.ifEmpty { page.members })
     val blurred = (ratingPending && gate.sfwMode) || gate.visibility("", rating) == ContentVisibility.BLUR
+    val masked = blurred && !ratingPending
     // why: a row says who made it, so while the page masks its members' names an unrated row of a general member goes by the page's rating too
     val rowGate = remember(gate, members, blurred) { if (blurred) gate.copy(adultSources = gate.adultSources + members.map { it.view.key.source }) else gate }
     val density = items.density
@@ -320,9 +322,9 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
     val face = faces.firstOrNull { it.key == link?.avatarMember } ?: faces.firstOrNull()
     val overflow = listOfNotNull(
         // why: a second labelled button pushes the menu to a line of its own on a phone and in the pane
-        DetailAction(stringResource(SubscriptionsRes.string.media_link_add_member), Icons.Default.PersonAdd) { events.onAddingMember(true) },
-        DetailAction(stringResource(SubscriptionsRes.string.media_link_rename), Icons.Default.Edit) { events.onRenaming(true) },
-        if (faces.size > 1) DetailAction(stringResource(SubscriptionsRes.string.media_link_avatar), Icons.Default.AccountCircle) { pickingAvatar = true } else null,
+        DetailAction(stringResource(SubscriptionsRes.string.media_link_add_member), Icons.Default.PersonAdd, enabled = !blurred) { events.onAddingMember(true) },
+        DetailAction(stringResource(SubscriptionsRes.string.media_link_rename), Icons.Default.Edit, enabled = !blurred) { events.onRenaming(true) },
+        if (faces.size > 1) DetailAction(stringResource(SubscriptionsRes.string.media_link_avatar), Icons.Default.AccountCircle, enabled = !blurred) { pickingAvatar = true } else null,
     )
     val watched = if (state.watchedMillis > 0) stringResource(SubscriptionsRes.string.media_link_watched, watchTime(state.watchedMillis)) else null
     val parts = members.mapNotNull { m ->
@@ -340,12 +342,13 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
             sourceName = members.map { it.view.key }.filter { !it.isReference }.map { sourceLabel(it.source, extensions) }.distinct().joinToString(", ").ifEmpty { null },
             summary = listOfNotNull(stringResource(SubscriptionsRes.string.media_link), watched).joinToString(" · "),
         ),
-        // why: editing the link needs its members' names, avatars and sources, which are what a masked page hides
-        if (link == null || blurred) {
+        // why: editing the link needs its members' names, avatars and sources, which are what a masked page hides; while a rating loads the
+        // actions only wait, so the header keeps its height
+        if (link == null || masked) {
             DetailActions()
         } else {
             DetailActions(
-                secondary = listOf(DetailAction(stringResource(SubscriptionsRes.string.media_link_edit_members), Icons.Default.Group) { events.onEditing(true) }),
+                secondary = listOf(DetailAction(stringResource(SubscriptionsRes.string.media_link_edit_members), Icons.Default.Group, enabled = !blurred) { events.onEditing(true) }),
                 overflow = overflow,
             )
         },
@@ -445,8 +448,16 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
         )
     }
 
-    // why: a dialog that edits the link names its members, so none stays open over a page that came to be masked
+    // why: a dialog that edits the link names its members, so none stays open over a page that came to be masked, nor comes back with the names
     val editable = !blurred
+    SideEffect(masked) {
+        if (masked) {
+            pickingAvatar = false
+            events.onRenaming(false)
+            events.onEditing(false)
+            events.onAddingMember(false)
+        }
+    }
     if (pickingAvatar && editable) AvatarDialog(faces, face?.key, extensions, events.onAvatar) { pickingAvatar = false }
 
     val l = link
@@ -465,7 +476,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
             dismissButton = { TextButton({ events.onRenaming(false) }) { Text(stringResource(CoreRes.string.common_cancel)) } },
         )
     }
-    if (state.editing && editable && l != null) EditMembersDialog(sources, l, page.members, state.error, events, onAddMember = { events.onAddingMember(true) }) { events.onEditing(false) }
+    if (state.editing && editable && l != null) EditMembersDialog(sources, l, page.members, page.members.filter { it !in members }.mapTo(HashSet()) { it.view.key }, state.error, events, onAddMember = { events.onAddingMember(true) }) { events.onEditing(false) }
     if (state.addingMember && editable && l != null) AddMemberScreen(l) { events.onAddingMember(false) }
     // why: removing members down to one removes the media link, so the page has nothing left to show
     val backNow by rememberUpdatedState(onBack)
@@ -680,10 +691,11 @@ private fun LazyGridScope.recentItems(
 
 /**
  * Edit members: drag a member's grip, or use Move up and Move down, to reorder the tabs; Follow or Unfollow each one; remove one, which
- * removes the media link once one member is left (the page then closes); [onAddMember] opens Add member.
+ * removes the media link once one member is left (the page then closes); [onAddMember] opens Add member. The members the gate leaves out,
+ * [hidden], are not listed and keep their places in the order.
  */
 @Composable
-private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, states: List<MemberState>, error: String?, events: MediaLinkEvents, onAddMember: () -> Unit, onDismiss: () -> Unit) {
+private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, states: List<MemberState>, hidden: Set<MemberKey>, error: String?, events: MediaLinkEvents, onAddMember: () -> Unit, onDismiss: () -> Unit) {
     val extensions = sources.installed.orEmpty()
     var removing by remember { mutableStateOf<MemberView?>(null) }
     AlertDialog(
@@ -692,7 +704,11 @@ private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, st
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("link-edit-list")) {
                 error?.let { Text(stringResource(SubscriptionsRes.string.media_link_failed, it), Modifier.padding(bottom = Spacing.sm), color = MaterialTheme.colorScheme.error) }
-                ReorderableItems(link.members, onCommit = { order -> events.onReorder(order.map { it.key }) }) { m, reorder ->
+                val shown = remember(link.members, hidden) { link.members.filter { it.key !in hidden } }
+                ReorderableItems(shown, onCommit = { order ->
+                    val next = order.iterator()
+                    events.onReorder(link.members.map { if (it.key in hidden) it.key else next.next().key })
+                }) { m, reorder ->
                     val up = stringResource(SubscriptionsRes.string.source_order_up, m.name)
                     val down = stringResource(SubscriptionsRes.string.source_order_down, m.name)
                     val state = states.firstOrNull { it.view.key == m.key } ?: MemberState(m, loading = false, error = null)

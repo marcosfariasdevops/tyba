@@ -532,13 +532,13 @@ private fun builtinName(b: BuiltinPlaylist): StringResource = when (b) {
 }
 
 /** Tells what an item action did, in the same words on every surface (lists and the player). [perform] runs the follow-up a notice offers. */
-private suspend fun Notices.tell(f: ItemFeedback, perform: suspend (ItemOffer) -> Unit, onQueue: (QueueChange) -> Unit) {
+private suspend fun Notices.tell(f: ItemFeedback, blurred: Boolean, perform: suspend (ItemOffer) -> Unit, onQueue: (QueueChange) -> Unit) {
     when (f) {
         is ItemFeedback.Saved -> show(getString(CoreRes.string.playlists_saved, getString(builtinName(f.playlist))))
 
         ItemFeedback.DownloadAdded -> show(getString(CoreRes.string.dlmenu_added))
 
-        is ItemFeedback.ChannelHidden -> show(getString(CoreRes.string.hidden_channels_hidden_notice, f.name))
+        is ItemFeedback.ChannelHidden -> show(getString(CoreRes.string.hidden_channels_hidden_notice, if (blurred) f.name.masked() else f.name))
 
         is ItemFeedback.Queued -> {
             val text = getString(
@@ -592,12 +592,13 @@ fun rememberPerform(
     onQueue: (QueueChange) -> Unit = {},
 ): (ItemOffer) -> Unit {
     val uriHandler = LocalUriHandler.current
+    val blurred = rememberVisibility(item) == ContentVisibility.BLUR
     suspend fun perform(a: ItemOffer) {
         when (val f = act(item, a)) {
             null -> Unit
             ItemFeedback.ChoosePlaylist -> choosePlaylist()
             is ItemFeedback.Open -> uriHandler.openWeb(f.url)
-            else -> notices.tell(f, { perform(it) }, onQueue)
+            else -> notices.tell(f, blurred, { perform(it) }, onQueue)
         }
     }
     return { a -> scope.launch { perform(a) } }
