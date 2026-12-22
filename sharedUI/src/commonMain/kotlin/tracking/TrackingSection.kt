@@ -76,26 +76,34 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.CollectionFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.collection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.continuing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SFW_BADGE
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
@@ -105,12 +113,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_clear_filters
@@ -152,6 +163,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_current
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -287,14 +299,17 @@ private fun CollectionList.title(type: ContentType?): String = tag ?: status?.le
 private const val CONTINUE_ROW_MAX = 20
 
 /**
- * The saved works of [list] (docs/library.md): a Continue row of the ones opened last, over a poster grid. The search, the chips (status, tag and media, each
+ * The saved works of [list] (docs/library.md): a Continue row of what was opened last, over a poster grid, both as the content gate leaves them. The search, the chips (status, tag and media, each
  * shown when it has something to choose), a sort and Statistics work on the saved works alone. An entry to continue goes to [onPlay]. A tag's list also
  * renames and deletes the tag (docs/backup.md); [onTag] moves to the renamed tag, or away (null) once the tag is gone.
  */
 @Composable
 internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, onPlay: (PlayItem) -> Unit, onTag: (String?) -> Unit, viewModel: TrackingViewModel = koinViewModel()) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val rows = state.rows
+    val stored by viewModel.uiState.collectAsStateWithLifecycle()
+    val rows = stored.rows
+    val gate = LocalContentGate.current
+    // why: the list, its chips, its counts and Statistics all start from what the gate leaves, so none tells of a hidden work
+    val state = remember(stored, gate) { stored.shown(gate) }
     val tag = list.tag
     val onTagNow by rememberUpdatedState(onTag)
     DisposableEffect(rows, tag) {
@@ -306,17 +321,30 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val runner = rememberActionRunner()
     val nav = LocalShell.current.nav
     // why: everything in the list before the chips narrow it, so the chips offer what the list holds
-    val all = remember(rows, list) { rows.orEmpty().collection(CollectionFilter(list.status, tag), TrackSort.UPDATED) }
+    val all = remember(state.rows, list) { state.rows.orEmpty().collection(CollectionFilter(list.status, tag), TrackSort.UPDATED) }
     // why: the media chip is kept from list to list, so it narrows only a list that holds that family
     val filter = state.filter(list).let { f -> f.copy(family = f.family?.takeIf { k -> all.any { it.family == k } }) }
     val offers = remember(list, all, filter) { filterOffers(list, all, filter) }
     val margin = LocalGridMargin.current
-    if (state.stats) return TrackingStatsPage(rows.orEmpty().collection(CollectionFilter(tag = filter.tag, family = filter.family), TrackSort.UPDATED), state::scaleOf) { viewModel.showStats(false) }
+    if (state.stats) return TrackingStatsPage(state.rows.orEmpty().collection(CollectionFilter(tag = filter.tag, family = filter.family), TrackSort.UPDATED), state::scaleOf) { viewModel.showStats(false) }
     val sort = state.sort
     val shown = remember(all, filter, sort) { all.collection(filter, sort) }
-    val continuing = remember(state.continuing, shown, filter.query) {
-        val here = shown.mapTo(HashSet()) { it.source to it.seriesId }
-        if (filter.query.isBlank()) state.continuing.filter { (it.work.source to it.work.seriesId) in here }.take(CONTINUE_ROW_MAX) else emptyList()
+    val continuing = remember(state.continuing, shown, filter) { state.continuing.continuing(filter, shown).take(CONTINUE_ROW_MAX) }
+    var opening by remember { mutableStateOf<String?>(null) }
+    val continueRow: @Composable () -> Unit = {
+        ContinueRow(continuing, state.covers, { state.visibility(gate, it) == ContentVisibility.BLUR }, opening.takeIf { runner.busy }, margin - Spacing.xs) { c ->
+            val work = c.work
+            if (work == null) {
+                onPlay(c.last.toPlayItem())
+            } else {
+                val run = runner.runIfIdle {
+                    val item = viewModel.next(work)
+                    // why: a source that is offline or names no next entry still has the work's page to pick from
+                    if (item != null) onPlay(item) else nav.openSeries(work.route())
+                }
+                if (run != null) opening = c.id
+            }
+        }
     }
     val type = all.filter { filter.family == null || it.family == filter.family }.oneType()
     val title = list.title(type)
@@ -389,15 +417,20 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 }
             }
 
-            shown.isEmpty() && all.isNotEmpty() -> EmptyState(
-                Icons.Outlined.CollectionsBookmark,
-                stringResource(Res.string.tracking_no_match),
-                actionLabel = stringResource(Res.string.feed_clear_filters),
-                onAction = { viewModel.clearFilters(list) },
-                actionIcon = Icons.Default.ClearAll,
-            )
-
-            shown.isEmpty() -> EmptyState(Icons.Outlined.CollectionsBookmark, stringResource(Res.string.tracking_empty))
+            shown.isEmpty() -> Column(Modifier.fillMaxSize()) {
+                if (continuing.isNotEmpty()) Box(Modifier.padding(horizontal = margin - Spacing.xs)) { continueRow() }
+                if (all.isEmpty()) {
+                    GateOrEmpty(stored.hiddenBy(gate, list), viewModel::turnSfwOff) { EmptyState(Icons.Outlined.CollectionsBookmark, stringResource(Res.string.tracking_empty)) }
+                } else {
+                    EmptyState(
+                        Icons.Outlined.CollectionsBookmark,
+                        stringResource(Res.string.tracking_no_match),
+                        actionLabel = stringResource(Res.string.feed_clear_filters),
+                        onAction = { viewModel.clearFilters(list) },
+                        actionIcon = Icons.Default.ClearAll,
+                    )
+                }
+            }
 
             else -> Box(Modifier.fillMaxSize()) {
                 LazyVerticalGrid(
@@ -409,18 +442,12 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     if (continuing.isNotEmpty()) {
-                        item("continue", { GridItemSpan(maxLineSpan) }, contentType = "continue") {
-                            ContinueRow(continuing, state.covers, margin - Spacing.xs) { w ->
-                                runner.runIfIdle {
-                                    val item = viewModel.next(w.work)
-                                    // why: a source that is offline or names no next entry still has the work's page to pick from
-                                    if (item != null) onPlay(item) else nav.openSeries(w.work.route())
-                                }
-                            }
-                        }
+                        item("continue", { GridItemSpan(maxLineSpan) }, contentType = "continue") { continueRow() }
                         item("works", { GridItemSpan(maxLineSpan) }, contentType = "heading") { SectionHeader(title, Spacing.xs) }
                     }
-                    items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { TrackedCard(it, state.scaleOf(it.type), state.covers[it.source to it.seriesId]) { s -> viewModel.setStatus(it, s) } }
+                    items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { w ->
+                        TrackedCard(w, state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR) { s -> viewModel.setStatus(w, s) }
+                    }
                 }
                 ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
             }
@@ -462,21 +489,26 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
 /** The page of this work. */
 internal fun TrackedWork.route(): SeriesRoute = SeriesRoute(source, seriesId, title, poster)
 
-/** The work's poster in the shape every series has, or the user's own cover ([custom]). */
+/** The work's poster in the shape every series has, or the user's own cover ([custom]); [blurred] by the content gate, it says only that it is adult. */
 @Composable
-internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, modifier: Modifier, overlay: @Composable BoxScope.() -> Unit = {}) {
+internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, blurred: Boolean, modifier: Modifier, overlay: @Composable BoxScope.() -> Unit = {}) {
     val context = LocalPlatformContext.current
     Box(modifier.aspectRatio(CardShape.PORTRAIT.aspect).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-        (custom ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
+        (custom ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
+        if (blurred) {
+            Box(Modifier.matchParentSize().background(sfwScrim()))
+            BadgeBox(Modifier.align(Alignment.Center)) { Text(SFW_BADGE, style = MaterialTheme.typography.labelLarge, color = OnScrim) }
+        }
         overlay()
     }
 }
 
 @Composable
-private fun TrackedCard(w: TrackedWork, scale: ScoreScale, custom: ByteArray?, onStatus: (TrackStatus) -> Unit) {
+private fun TrackedCard(w: TrackedWork, scale: ScoreScale, custom: ByteArray?, blurred: Boolean, onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
+    val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else w.title
     val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
         TrackStatus.entries.forEach { s ->
             DropdownMenuItem(
@@ -493,9 +525,9 @@ private fun TrackedCard(w: TrackedWork, scale: ScoreScale, custom: ByteArray?, o
     ContextMenuBox(statuses) { right ->
         Column(
             right.testTag("tracked-card").clip(MaterialTheme.shapes.medium).clickable { nav.openSeries(w.route()) }
-                .padding(Spacing.xs).semantics(mergeDescendants = true) { contentDescription = w.title },
+                .padding(Spacing.xs).semantics(mergeDescendants = true) { contentDescription = label },
         ) {
-            WorkPoster(w, custom, Modifier.fillMaxWidth()) {
+            WorkPoster(w, custom, blurred, Modifier.fillMaxWidth()) {
                 w.score?.let { s ->
                     Row(
                         Modifier.align(Alignment.TopEnd).padding(Spacing.xs).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f))
@@ -517,7 +549,7 @@ private fun TrackedCard(w: TrackedWork, scale: ScoreScale, custom: ByteArray?, o
             }
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f).padding(top = Spacing.xs)) {
-                    Text(w.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (blurred) w.title.masked() else w.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(w.progressText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Box {

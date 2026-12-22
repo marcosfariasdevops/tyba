@@ -7,20 +7,28 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.CollectionFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.SavedWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.collection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,13 +59,14 @@ internal data class ListPicks(val list: CollectionList = CollectionList(), val s
 
 /**
  * What the collection and Library's list of its parts draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing saved";
- * [continuing] is what the Continue row offers; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
+ * [continuing] is what the Continue row offers and [ratings] the age ratings known of the works, which the content gate reads; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
  * [family] is the media chip picked, which every list keeps, and [picks] the filters of the list they were picked in.
  */
 @Immutable
 internal data class TrackingUiState(
     val rows: List<TrackedWork>? = null,
-    val continuing: List<ContinueWork> = emptyList(),
+    val continuing: List<ContinueItem> = emptyList(),
+    val ratings: Map<SubKey, ContentRating> = emptyMap(),
     val covers: Covers = Covers(emptyMap()),
     val family: FeedKind? = null,
     val picks: ListPicks = ListPicks(),
@@ -72,6 +81,21 @@ internal data class TrackingUiState(
         val p = if (picks.list == list) picks else ListPicks(list)
         return CollectionFilter(list.status ?: p.status, list.tag ?: p.tag, family, p.query)
     }
+
+    /** What [gate] does with [work], by the rating known of it, else by its source's. */
+    fun visibility(gate: ContentGate, work: TrackedWork): ContentVisibility = gate.visibility(work.source, ratings[SubKey(work.source, work.seriesId)])
+
+    /** What [gate] does with [item]: the stricter of its entry's and its work's. */
+    fun visibility(gate: ContentGate, item: ContinueItem): ContentVisibility = maxOf(gate.visibility(item.last), item.work?.let { visibility(gate, it) } ?: ContentVisibility.SHOW)
+
+    /** This state without what [gate] hides; blurred works stay, for their cards to blur. */
+    fun shown(gate: ContentGate): TrackingUiState = copy(
+        rows = rows?.filter { visibility(gate, it) != ContentVisibility.HIDE },
+        continuing = continuing.filter { visibility(gate, it) != ContentVisibility.HIDE },
+    )
+
+    /** Why [gate] hides every work of [list]; null when it holds none or one shows. */
+    fun hiddenBy(gate: ContentGate, list: CollectionList): HiddenBy? = gate.emptiedBy(rows.orEmpty().collection(CollectionFilter(list.status, list.tag), TrackSort.UPDATED), { it.source }, { ratings[SubKey(it.source, it.seriesId)] })
 
     /** The scale that scores of [type] show in; lives share the videos' and audiobooks the books', as their settings do. */
     fun scaleOf(type: ContentType): ScoreScale = scales.getValue(
@@ -88,7 +112,7 @@ internal data class TrackingUiState(
  * filters, the search, the sort, the Statistics page and the rename and delete dialogs of a tag. All of it but the rows lives in [handle], so it survives
  * process death. Which list is open stays with Library's selection.
  */
-internal class TrackingViewModel(private val tracking: TrackingRepository, private val series: SeriesRepository, artwork: ArtworkRepository, handle: SavedStateHandle, prefs: PrefStore) : ViewModel() {
+internal class TrackingViewModel(private val tracking: TrackingRepository, private val series: SeriesRepository, artwork: ArtworkRepository, handle: SavedStateHandle, private val prefs: PrefStore) : ViewModel() {
     private val familyName = handle.getMutableStateFlow<String?>(FAMILY, null)
 
     // why: the list a pick belongs to, its status and its tag, then the picks: one value, so a pick and the list it was made in never part
@@ -101,7 +125,7 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, priva
     // why: the search field reads its text in the frame it is typed; the filtered list follows through the state
     private var typed: ListPicks by mutableStateOf(readPicks(picked.value))
 
-    private val works = combine(tracking.works(), tracking.continuing(), artwork.customCovers()) { rows, continuing, covers -> Works(rows, continuing, Covers(covers)) }
+    private val works = combine(tracking.savedWorks(), artwork.customCovers()) { saved, covers -> Works(saved, Covers(covers)) }
 
     private val narrowing = combine(familyName, picked, sort) { family, p, order -> Narrowing(familyOf(family), readPicks(p), sortOf(order)) }
 
@@ -113,7 +137,7 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, priva
     private val scales = combine(scaleStates) { ScoreScaleTypes.zip(it.toList()).toMap() }
 
     val uiState: StateFlow<TrackingUiState> = combine(works, narrowing, dialogs, scales) { w, n, d, s ->
-        TrackingUiState(w.rows, w.continuing, w.covers, n.family, n.picks, n.sort, d.stats, d.renaming, d.deleting, s)
+        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.ratings, w.covers, n.family, n.picks, n.sort, d.stats, d.renaming, d.deleting, s)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
@@ -178,6 +202,11 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, priva
         deleting.value = open
     }
 
+    /** Turns SFW mode off, the way out of a list it emptied. */
+    fun turnSfwOff() {
+        viewModelScope.launch { prefs.set(SfwModePref, false) }
+    }
+
     /** Moves [work] to [status] from its menu. */
     fun setStatus(work: TrackedWork, status: TrackStatus) {
         viewModelScope.launch { tracking.setStatus(work.source, work.seriesId, status) }
@@ -189,7 +218,7 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, priva
     /** Takes tag [name] off every work; the caller moves its selection once this returns. */
     suspend fun deleteTag(name: String) = tracking.deleteTag(name)
 
-    private data class Works(val rows: List<TrackedWork>, val continuing: List<ContinueWork>, val covers: Covers)
+    private data class Works(val saved: SavedWorks, val covers: Covers)
 
     private data class Narrowing(val family: FeedKind?, val picks: ListPicks, val sort: TrackSort)
 
