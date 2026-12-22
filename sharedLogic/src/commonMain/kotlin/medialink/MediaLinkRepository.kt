@@ -269,7 +269,7 @@ internal class RoomMediaLinkRepository(
         combine(shown, around) { (view, uploads, got), (d, order, next) -> view?.let { page(it, uploads, got, d, order, next, seriesRatings(it)) } }.distinctUntilChanged().collect { send(it) }
     }
 
-    // why: read with each answer, so the page never shows a series by its source's default and then by its own rating; a fetch or a refresh stores the header first
+    // why: read with each answer, so a series whose header is stored counts by its own rating from the first one; a header stored later counts from the next answer
     private suspend fun seriesRatings(view: MediaLinkView): Map<MemberKey, ContentRating> = buildMap {
         for (key in view.members.map { it.key }) {
             if (key.kind != SubscriptionKind.SERIES || key.isReference) continue

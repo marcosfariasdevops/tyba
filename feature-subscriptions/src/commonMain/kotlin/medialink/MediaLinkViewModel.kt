@@ -276,7 +276,7 @@ class MediaLinkViewModel(
         addingMember.value = show
     }
 
-    /** Fetches every followed member again, the unfollowed ones when one of them failed, and the open member's own page. */
+    /** Fetches every followed member again, the unfollowed ones that failed, and the open member's own page. */
     fun refresh() {
         reload.value += 1
         attempts.value += 1
