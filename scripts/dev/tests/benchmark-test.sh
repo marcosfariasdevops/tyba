@@ -5,13 +5,13 @@
 benchmark=$scripts/dev/benchmark.sh
 export BENCHMARK_INTERVAL=0 XDG_CACHE_HOME="$tmp/cache"
 
-# job <id> <name> <conclusion> <minute it starts> <minute it ends>, created 5 s before it starts
+# job <id> <name> <conclusion> <minute it starts> <minute it ends> [<minutes it waited before>]
 job() {
-    printf '{"id":%s,"name":"gate / %s","conclusion":"%s","created_at":"2026-01-01T00:%02d:00Z","started_at":"2026-01-01T00:%02d:05Z","completed_at":"2026-01-01T00:%02d:05Z"}' "$1" "$2" "$3" "$4" "$4" "$5"
+    printf '{"id":%s,"name":"gate / %s","conclusion":"%s","created_at":"2026-01-01T00:%02d:00Z","started_at":"2026-01-01T00:%02d:00Z","completed_at":"2026-01-01T00:%02d:00Z"}' "$1" "$2" "$3" $(($4 - ${6:-0})) "$4" "$5"
 }
-# a_run <id> <title> <jobs, comma separated>
+# a_run <id> <title> <jobs, comma separated> [<attempt>]
 a_run() {
-    gh_rule 0 "run view $1 --json *" "echo '{\"displayTitle\":\"$2\",\"status\":\"completed\"}'"
+    gh_rule 0 "run view $1 --json *" "echo '{\"displayTitle\":\"$2\",\"status\":\"completed\",\"attempt\":${4:-1}}'"
     gh_rule 0 "api repos/{owner}/{repo}/actions/runs/$1/jobs*" "echo '{\"jobs\":[$3]}'"
 }
 warm_log="cat <<'LOG'
@@ -23,20 +23,20 @@ LOG"
 
 # The table: medians and spread of the green runs, a red one listed and left out
 new_repo
-a_run 1 'benchmark small warm 1 s' "$(job 11 checks success 0 1),$(job 12 compile success 1 7),$(job 13 lint skipped 1 1)"
-a_run 2 'benchmark small warm 2 s' "$(job 21 checks success 0 1),$(job 22 compile success 1 9)"
+a_run 1 'benchmark small warm 1 s' "$(job 11 checks success 0 1),$(job 12 compile success 2 8 1),$(job 13 lint skipped 1 1)"
+a_run 2 'benchmark small warm 2 s' "$(job 21 checks success 0 1),$(job 22 compile success 1 9),$(job 23 check success 9 10)"
 a_run 3 'benchmark small warm 3 s' "$(job 31 checks success 0 1),$(job 32 compile failure 1 40)"
 gh_rule 0 '*jobs/12/logs' "$warm_log"
 gh_rule 0 '*jobs/22/logs' "$warm_log"
 gh_rule 0 '*jobs/*/logs' 'echo nothing'
 out=$(sh "$benchmark" table 1 2 3 2>&1) && code=0 || code=$?
 expect "a red run exits 1" [ "$code" = 1 ]
-expect "the case's medians" has "$out" "| small | warm | 2 | 8 (7 to 9) | 8 (7 to 9) | 1 | 4 of 11 |"
+expect "the case's medians" has "$out" "| small | warm | 2 | 8.5 (7 to 10) | 8.5 (7 to 10) | 1 | 4 of 11 |"
 expect "the job's medians" has "$out" "| small | warm | compile | 7 (6 to 8) | 1 | 4 of 11 |"
 expect "a job without Gradle has no tasks" has "$out" "| small | warm | checks | 1 (1 to 1) | 0 | - |"
 expect "a skipped job is left out" ! has "$out" "| lint |"
 expect "a skipped job's log is not read" ! gh_called '*jobs/13/logs'
-expect "a green run's row" has "$out" "| 1 | small | warm | green | 7 | 7 | 5 | 7bf6dfd6 |"
+expect "a green run's row" has "$out" "| 1 | small | warm | green | 7 | 60 | 7 | 7bf6dfd6 |"
 expect "a red run's row names the job" has "$out" "| 3 | small | warm | compile failure |"
 sh "$benchmark" table 1 2 > /dev/null 2>&1 && code=0 || code=$?
 expect "green runs exit 0" [ "$code" = 0 ]
@@ -45,14 +45,22 @@ expect "a job without Gradle has its log left alone" ! gh_called '*jobs/11/logs'
 gh_rule 0 'run view 4 --json *' "echo '{\"displayTitle\":\"benchmark small warm 4 s\",\"status\":\"in_progress\"}'"
 sh "$benchmark" table 4 > /dev/null 2>&1 && code=0 || code=$?
 expect "a run that has not ended is refused" [ "$code" = 1 ]
-expect "and not kept" [ ! -e "$tmp/cache/tyba/benchmark/4/run" ]
+expect "runs with the caches of one commit get no warning" ! has "$out" "different commits of dev"
+a_run 5 'benchmark small warm 5 s' "$(job 51 checks success 0 1),$(job 52 compile success 1 3)" 2
+out=$(sh "$benchmark" table 1 5 2>&1) && code=0 || code=$?
+expect "a run started again exits 1" [ "$code" = 1 ]
+expect "it is marked" has "$out" "| 5 | small | warm | attempt 2, left out |"
+expect "and is in no median" has "$out" "| small | warm | 1 | 7 (7 to 7) |"
+sed -i 's/7bf6dfd6809c4067c977a20e0d9a56e501cdd30b/1234567890c4067c977a20e0d9a56e501cdd30b0/' "$tmp/cache/tyba/benchmark/2/22.log"
+out=$(sh "$benchmark" table 1 2 2>&1) || true
+expect "caches of two commits of dev are said" has "$out" "different commits of dev (12345678 7bf6dfd6)"
 
 # run: dispatches each case, finds it by its name and waits under the job limit
 new_repo
 cat > "$FAKE_GH/dispatch" <<'EOF'
 n=$(($(cat "$FAKE_GH/n" 2> /dev/null || echo 100) + 1))
 echo $n > "$FAKE_GH/n"
-for a; do case $a in label=*) echo "{\"databaseId\":$n,\"status\":\"completed\",\"displayTitle\":\"benchmark ${a#label=}\"}" >> "$FAKE_GH/runs" ;; esac; done
+for a; do case $a in label=*) echo "{\"databaseId\":$n,\"attempt\":1,\"status\":\"completed\",\"displayTitle\":\"benchmark ${a#label=}\"}" >> "$FAKE_GH/runs" ;; esac; done
 echo "https://github.com/o/r/actions/runs/$n"
 EOF
 gh_rule 0 'workflow run benchmark.yml *' 'sh "$FAKE_GH/dispatch" "$@"'
@@ -71,6 +79,18 @@ expect "it says which run it started" has "$out" "started 101: small cold 1"
 expect "the table covers both" has "$out" "| full | warm | 2 |"
 # why: small takes 2 of the 6 jobs and full takes 6, so full must wait for small to end
 expect "it waits before going over the limit" [ "$(sed -n '/^workflow run/=' "$FAKE_GH/calls" | sed -n 2p)" -gt "$(sed -n '/^run list/=' "$FAKE_GH/calls" | head -1)" ]
+
+# A dispatch GitHub refuses costs its own run, not the table of the others
+new_repo
+gh_rule 1 'workflow run benchmark.yml * -f gate=full *' 'echo refused >&2'
+gh_rule 0 'workflow run benchmark.yml *' 'echo https://github.com/o/r/actions/runs/1'
+gh_rule 0 'run list --workflow benchmark.yml *' "echo '[{\"databaseId\":1,\"status\":\"completed\"}]'"
+a_run 1 'benchmark small warm 1 s' "$(job 12 compile success 1 7)"
+gh_rule 0 '*jobs/12/logs' "$warm_log"
+out=$(sh "$benchmark" run --ref a --runs 1 --cache warm full small 2>&1) && code=0 || code=$?
+expect "a refused dispatch exits 1" [ "$code" = 1 ]
+expect "and is named" has "$out" 'could not start "full warm 1'
+expect "the other run still has its table" has "$out" "| small | warm | 1 |"
 
 new_repo
 sh "$benchmark" run --ref a nosuch > /dev/null 2>&1 && code=0 || code=$?
