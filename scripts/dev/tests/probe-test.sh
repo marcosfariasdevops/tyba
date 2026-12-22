@@ -92,11 +92,12 @@ expect "it counts the tests" has "$out" 'Tests in a run: 1.'
 
 # Nothing ran: no pass, and no second try
 project
-echo 'echo "e: file:///x/Foo.kt:1:2 Unresolved reference"; exit 1' > fake
+echo 'echo "> Configure project :a"; echo "e: file:///x/Foo.kt:1:2 Unresolved reference"; exit 1' > fake
 job run ':a:jvmTest' '' 5
 expect "a compile error ends the runs" [ "$code $(wc -l < gradle-calls)" = '1 1' ]
 job answer ':a:jvmTest' '' 5
 expect "the answer shows it" has "$out" 'Unresolved reference'
+expect "without Gradle's usual lines" ! has "$out" 'Configure project'
 expect "and says what was left" has "$out" 'the other 4 were not started'
 project
 : > fake

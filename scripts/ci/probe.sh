@@ -170,7 +170,7 @@ for name, hits in sorted(failures.items(), key=lambda item: -len(item[1])):
 shown = failed[:1] if failed and not failures else runs[-1:] if len(runs) > len(ended) else []
 for d in shown:
     log = [line.replace(os.getcwd() + "/", "") for line in (d / "log").read_text(errors="replace").splitlines()]
-    says = re.compile(r"^(e|w): |FAILED|^\S+\.(kts?|java|xml):\d+|^> (?!Task )|^\* What went wrong|^probe\.sh: |error:")
+    says = re.compile(r"^(e|w): |FAILED|^\S+\.(kts?|java|xml):\d+|^> (?!Task |Configure |Run with )|^\* What went wrong|^probe\.sh: |error:")
     lines = [line for line in log if says.search(line)][:40] if d in failed else []
     print(f"\nThe log of run {d.name}:\n")
     print("\n".join(f"    {line[:300]}" for line in lines or log[-15:]))
