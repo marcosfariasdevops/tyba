@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -10,10 +13,12 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
@@ -26,14 +31,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_palette
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.distractions_shorts
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_recent_window
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_per_source
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_rotate_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_content
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_library
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_privacy
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_watching
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_integrations
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_hide
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -104,15 +113,52 @@ class SettingsSearchScreenTest : UiTest() {
         return opened
     }
 
-    @Test fun aTrackerRowOpensTrackingInLibraryAndFeed() = runComposeUiTest {
-        assertEquals(SettingsSection.TRACKERS, pickResult("AniList", s(CoreRes.string.settings_cat_library)))
+    @Test fun aTrackerAccountOpensInIntegrations() = runComposeUiTest {
+        assertEquals(SettingsSection.TRACKERS, pickResult("AniList", s(CoreRes.string.settings_cat_integrations)))
     }
 
-    @Test fun aDeArrowRowOpensItsPageInWatchingAndListening() = runComposeUiTest {
-        assertEquals(SettingsSection.DEARROW, pickResult("DeArrow", s(CoreRes.string.settings_cat_watching)))
+    @Test fun aDeArrowRowOpensItsPageInIntegrations() = runComposeUiTest {
+        assertEquals(SettingsSection.DEARROW, pickResult("DeArrow", s(CoreRes.string.settings_cat_integrations)))
     }
 
-    @Test fun aWireGuardRowOpensTheWireGuardPageInPrivacy() = runComposeUiTest {
-        assertEquals(SettingsSection.WIREGUARD, pickResult(s(CoreRes.string.net_tunnel_rotate_start), s(CoreRes.string.settings_cat_privacy)))
+    @Test fun aWireGuardRowOpensTheWireGuardPageInNetwork() = runComposeUiTest {
+        assertEquals(SettingsSection.WIREGUARD, pickResult(s(CoreRes.string.net_tunnel_rotate_start), s(CoreRes.string.net_section)))
+    }
+
+    /** Searches Settings for the row [title] on the page that shows and picks it. */
+    private fun ComposeUiTest.pickRow(title: String) {
+        onNodeWithTag("settings-search").performClick()
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput(title)
+        val result = hasText(title, substring = true) and hasText("— ", substring = true)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(result).onFirst().performClick()
+        waitForIdle()
+    }
+
+    @Test fun aHitOnTheCategorysOwnRowClosesThePageOverIt() = runComposeUiTest(1300, 900) {
+        val graph = testGraph()
+        val shell = testShell(rail = true, large = true)
+        var section by mutableStateOf<SettingsSection?>(SettingsSection.THEME)
+        setContent { TestHost(graph, shell = shell) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        onNodeWithText(s(CoreRes.string.settings_section_screen_layouts)).performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("layout-row-FEED").assertExists()
+        pickRow(s(CoreRes.string.appearance_palette))
+        onNodeWithTag("layout-row-FEED").assertDoesNotExist()
+        onNodeWithTag("theme-palette").assertExists()
+    }
+
+    // why: a page that is no section of its own leaves the section as it was, and so does a hit in that section, so only the hit itself can close the page; the section is the category's first, as landing on another's header scrolls the search bar away
+    @Test fun aHitInTheSectionThatShowsClosesThePageOpenedFromIt() = runComposeUiTest(1300, 2400) {
+        val graph = testGraph()
+        val shell = testShell(rail = true, large = true)
+        setContent { TestHost(graph, shell = shell) { SettingsScreen(SettingsSection.FEED, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        onNodeWithText(s(CoreRes.string.history_per_source)).performClick()
+        waitForIdle()
+        onNodeWithContentDescription(s(CoreRes.string.nav_back)).assertExists()
+        pickRow(s(CoreRes.string.feed_recent_window))
+        onNodeWithContentDescription(s(CoreRes.string.nav_back)).assertDoesNotExist()
+        onNodeWithText(s(CoreRes.string.feed_recent_window)).assertExists()
     }
 }

@@ -171,7 +171,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.pair_scan
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** What Settings › Devices asks of its ViewModel; each is one of [DevicesViewModel]'s functions. */
+/** What Settings › Devices, sync & backup asks of its ViewModel; each is one of [DevicesViewModel]'s functions. */
 internal class DevicesEvents(
     val onSyncOn: (Boolean) -> Unit,
     val onPaused: (Boolean) -> Unit,
@@ -195,11 +195,18 @@ internal class DevicesEvents(
 )
 
 /**
- * Settings › Devices: [state] and [events] are [DevicesViewModel]'s, [pairing] and [pairingEvents] [PairingViewModel]'s, for the pairing and connection-check dialogs.
+ * Settings › Devices, sync & backup, with [pages], the tiles of its other pages, last: [state] and [events] are [DevicesViewModel]'s, [pairing] and [pairingEvents] [PairingViewModel]'s, for the pairing and connection-check dialogs.
  * why: [pairing] is read only while a dialog is open, so discovery, the pair link and the device list are not collected for a page that shows neither
  */
 @Composable
-internal fun DevicesSettings(state: DevicesUiState, events: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents, shown: SettingsSection?) {
+internal fun DevicesSettings(
+    state: DevicesUiState,
+    events: DevicesEvents,
+    pairing: @Composable () -> PairingUiState,
+    pairingEvents: PairingEvents,
+    shown: SettingsSection?,
+    pages: @Composable () -> Unit = {},
+) {
     DisposableEffect(requestedDevicePage.value) {
         requestedDevicePage.value?.let {
             events.onOpen(it)
@@ -232,6 +239,7 @@ internal fun DevicesSettings(state: DevicesUiState, events: DevicesEvents, pairi
         ConnectionRows(state)
         WatchJoinRow(events.onJoinWatch)
     }
+    pages()
 }
 
 internal val SyncType.setting: Setting

@@ -53,8 +53,8 @@
     <string name="reader_tap_zones_dismiss">Tap anywhere to close</string>
     <string name="reader_tap_zones_show">Show tap zones</string>
     <string name="reader_settings_close">Close reading settings</string>
-    <string name="reader_saved_for_work">Changes here are saved for this work. Other works follow Settings &gt; Reader.</string>
-    <string name="reader_saved_as_default">This chapter is not part of a work, so changes here set the defaults in Settings &gt; Reader.</string>
+    <string name="reader_saved_for_work">Changes here are saved for this work. Other works follow Settings &gt; Reading.</string>
+    <string name="reader_saved_as_default">This chapter is not part of a work, so changes here set the defaults in Settings &gt; Reading.</string>
     <string name="reader_use_defaults">Use defaults</string>
     <plurals name="reader_missing">
         <item quantity="one">%1$d chapter missing in between</item>

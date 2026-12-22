@@ -103,7 +103,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 ## Extensions
 
-Every source is a sandboxed, signed extension; the app itself holds no scraping code. The [official repository](https://github.com/marcosfariasdevops/tyba-official-extensions) comes pre-added under **Settings › Sources › Repositories**, so its extensions are one tap away (nothing is installed until you pick one):
+Every source is a sandboxed, signed extension; the app itself holds no scraping code. The [official repository](https://github.com/marcosfariasdevops/tyba-official-extensions) comes pre-added under **Settings › Sources & extensions › Repositories**, so its extensions are one tap away (nothing is installed until you pick one):
 
 | Kind | Extensions |
 |---|---|
@@ -112,7 +112,7 @@ Every source is a sandboxed, signed extension; the app itself holds no scraping 
 | Public-domain and openly licensed media | Project Gutenberg, Standard Ebooks, Wikisource, Open Library, Internet Archive (LibriVox, Prelinger, Old Time Radio), NASA Image and Video Library, Wikimedia Commons, Pepper&Carrot |
 | Feeds you add | Podcast feeds by address, with chapters and transcripts |
 
-The official repository holds no scraper: nothing that works around a paywall, DRM or sign-in. Under **Settings › Sources › Repositories** you can also add other repositories; their key fingerprint is shown and trusted once. You can also install an extension manually under **Install manually** using a `.zip`, `.jar`, `.tar`, or `.tar.gz` archive containing `manifest.json` and the `.js` bundle, or by pasting both directly.
+The official repository holds no scraper: nothing that works around a paywall, DRM or sign-in. Under **Settings › Sources & extensions › Repositories** you can also add other repositories; their key fingerprint is shown and trusted once. You can also install an extension manually under **Install manually** using a `.zip`, `.jar`, `.tar`, or `.tar.gz` archive containing `manifest.json` and the `.js` bundle, or by pasting both directly.
 
 > [!IMPORTANT]
 > Manually installed extensions are unsigned and do not auto-update ([ADR 0004](docs/adr/0004-extension-trust.md)).

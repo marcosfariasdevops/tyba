@@ -1,6 +1,6 @@
 <resources>
     <string name="dlmenu_card_title">归档你观看的内容？</string>
-    <string name="dlmenu_card_body">观看超过 30 秒的内容将自动保留一份副本，最多 10 GB。你可以在 设置 › 下载 中更改。</string>
+    <string name="dlmenu_card_body">观看超过 30 秒的内容将自动保留一份副本，最多 10 GB。你可以在 设置 › 下载与存储 中更改。</string>
     <string name="dlmenu_card_on">开启</string>
     <string name="dlmenu_card_later">暂不</string>
 </resources>

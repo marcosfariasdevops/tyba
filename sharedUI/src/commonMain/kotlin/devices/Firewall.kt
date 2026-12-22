@@ -121,7 +121,7 @@ private val HostFirewall.after
         HostFirewall.OTHER -> Res.string.firewall_after_other
     }
 
-/** Settings › Devices › Connection: the ports other devices need and how to open them on each kind of host, this one picked first. */
+/** Settings › Devices, sync & backup › Connection: the ports other devices need and how to open them on each kind of host, this one picked first. */
 @Composable
 internal fun FirewallGuide(boundPort: Int?, modifier: Modifier = Modifier) {
     val detected = remember { thisHostFirewall() }

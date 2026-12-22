@@ -109,7 +109,7 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 
 ## Extensões
 
-Cada fonte é uma extensão assinada, isolada em sandbox; o app em si não traz código de scraping. O [repositório oficial](https://github.com/marcosfariasdevops/tyba-official-extensions) já vem adicionado em **Configurações › Fontes › Repositórios**, então as extensões dele estão a um toque (nada é instalado até você escolher):
+Cada fonte é uma extensão assinada, isolada em sandbox; o app em si não traz código de scraping. O [repositório oficial](https://github.com/marcosfariasdevops/tyba-official-extensions) já vem adicionado em **Configurações › Fontes e extensões › Repositórios**, então as extensões dele estão a um toque (nada é instalado até você escolher):
 
 | Tipo | Extensões |
 |---|---|
@@ -118,7 +118,7 @@ Cada fonte é uma extensão assinada, isolada em sandbox; o app em si não traz 
 | Mídia em domínio público ou com licença aberta | Project Gutenberg, Standard Ebooks, Wikisource, Open Library, Internet Archive (LibriVox, Prelinger, Old Time Radio), NASA Image and Video Library, Wikimedia Commons, Pepper&Carrot |
 | Feeds que você adiciona | Feeds de podcast pelo endereço, com capítulos e transcrições |
 
-O repositório oficial não tem scrapers: nada que contorne paywall, DRM ou login. Em **Configurações › Fontes › Repositórios** você também pode adicionar outros repositórios; a impressão digital da chave aparece e é confirmada uma única vez. Também é possível instalar uma extensão manualmente em **Instalar manualmente** com um arquivo `.zip`, `.jar`, `.tar` ou `.tar.gz` contendo `manifest.json` e o bundle `.js`, ou colando os dois diretamente.
+O repositório oficial não tem scrapers: nada que contorne paywall, DRM ou login. Em **Configurações › Fontes e extensões › Repositórios** você também pode adicionar outros repositórios; a impressão digital da chave aparece e é confirmada uma única vez. Também é possível instalar uma extensão manualmente em **Instalar manualmente** com um arquivo `.zip`, `.jar`, `.tar` ou `.tar.gz` contendo `manifest.json` e o bundle `.js`, ou colando os dois diretamente.
 
 > [!IMPORTANT]
 > Extensões instaladas manualmente não são assinadas e não atualizam automaticamente ([ADR 0004](docs/adr/0004-extension-trust.md)).

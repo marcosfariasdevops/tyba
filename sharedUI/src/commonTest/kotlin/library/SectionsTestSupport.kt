@@ -101,7 +101,7 @@ internal fun shelfEnv(
     onSubscribe: (Pair<String, CreatorRef>) -> Unit = {},
 ): ShelfEnv = ShelfEnv(width, subs, names, icons, density, ItemMenuEvents({ _, _ -> emptyFlow() }, { _, _ -> emptyList() }, { _, _ -> null }), {}, ItemStatuses(), onSubscribe, prefs)
 
-/** Settings › Extensions' ViewModel over [graph], as Koin builds it (docs/ui.md), with [handle] as its saved state. */
+/** Settings › Sources & extensions' ViewModel over [graph], as Koin builds it (docs/ui.md), with [handle] as its saved state. */
 internal fun sectionExtensionsViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = ExtensionsViewModel(
     graph.extensions,
     handle,
