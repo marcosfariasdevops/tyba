@@ -45,6 +45,8 @@ case ${1:-} in
             while read -r file; do
                 case " $keep " in *" $file "*) ;; *) rm -f "$file" ;; esac
             done < "$notes/build-cache-unused"
+            # why: the task's name comes from a file Gradle keeps for itself; a 0 here after a Gradle update means that it changed
+            echo "build-cache: newest outputs of build-logic kept: $(printf '%s' "$keep" | wc -w)"
         else
             echo "build-cache: no entry was used, the unused ones stay"
         fi

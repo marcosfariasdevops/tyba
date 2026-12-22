@@ -449,7 +449,7 @@ jobs:
 
   # why: the one Gradle home every job restores (#1544). It is built from nothing, in one Gradle call with the tasks of all the jobs, so it
   # holds what they use and nothing of older versions; their build caches, saved a moment ago, leave it to download and transform (2.5 min in
-  # run 51062362782; the jobs then ran with no download, their build cache on or off). Only when the build files changed
+  # run 51062362782; the jobs then ran with no download, their build cache on and, but for configure, off). Only when the build files changed
   # since the last one, only on dev, and off the critical path (the check job does not wait for it). With a failed job there is none, and the
   # last home stays
   gradle-home:

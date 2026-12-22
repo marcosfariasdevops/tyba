@@ -37,7 +37,7 @@ superseded() {
 }
 
 # why: a pull request opened before #1544 holds gradle-build- entries of its own, and a restore looks at its own ref first, so they would
-# stand in for its base's until it closes. The first run after it saves without what they hold, so the next one builds that again, once
+# stand in for its base's until it closes. Remove this, and its call in gradle-save, once none of those is open. The first run after it saves without what they hold, so the next one builds that again, once
 retired() {
     case $REF in refs/pull/*) ;; *) echo "caches: $REF is no pull request, nothing deleted"; return 0 ;; esac
     start=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_started_at) || {
