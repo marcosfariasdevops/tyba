@@ -18,7 +18,7 @@ shot dialog
 slide score-slider 8
 expect Very good
 click Save
-expect Plan to watch · 0/7
+expect Plan to watch
 click Follow
 expect Follow Fixture Show
 nth 2 Follow
@@ -27,14 +27,14 @@ shot series-tracked
 desc More
 shot episode-menu
 click Mark as watched
-expect Watching · 1/7
+expect Watching
 shot series-progress
-click Watching · 1/7
-click Watching
+tag detail-save
+nth 2 Watching
 click Watched
 shot dialog-watched
 click Save
-expect Watched · 1/7
+expect Watched
 click Library
 click Watched
 expect-card Fixture Show

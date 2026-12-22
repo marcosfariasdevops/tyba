@@ -20,9 +20,12 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
@@ -101,6 +104,27 @@ globalThis.extension = {
         waitFor(hasText("English · EN Scans"))
     }
 
+    @Test fun theMenuMarksTheChapterWhicheverReleaseWasRead() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph()
+        fun read() = runBlocking { lib.db.history().observeOfSeries("c.ext", "m").first().filter { it.finished }.map { it.itemId } }
+        fun pick(action: String) {
+            onAllNodes(hasContentDescription("More") and hasAnyAncestor(chapter(1))).onFirst().performClick()
+            waitFor(hasText(action) and hasClickAction())
+            onNode(hasText(action) and hasClickAction()).performClick()
+            waitUntilDoesNotExist(hasText("Languages"), 10_000)
+        }
+        // why: the row opens the Portuguese release, and the Japanese one is what was read
+        val ja = PlayItem("c.ext", "c1-ja", ContentType.COMIC, "Ch 01", "https://c.test/c1-ja", entry = EntryRef("m", "Manga", "v1", 1, 1.0))
+        runBlocking { lib.history.markWatched(ja) }
+        open(lib)
+        waitFor(chapter(1) and hasContentDescription("Watched", substring = true))
+        pick("Mark as unread")
+        waitUntil(timeoutMillis = 10_000) { read().isEmpty() }
+        waitUntil(timeoutMillis = 10_000) { count(chapter(1) and hasContentDescription("Watched", substring = true)) == 0 }
+        pick("Mark as read")
+        waitUntil(timeoutMillis = 10_000) { read() == listOf("c1-pt") }
+    }
+
     @Test fun aSingleTranslationLooksAsBefore() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         waitFor(hasTestTag("volume-v2"))
@@ -121,8 +145,8 @@ globalThis.extension = {
         waitForIdle()
         onNode(chapter(1)).performTouchInput { longClick() }
         waitFor(hasText("1 selected"))
-        waitFor(hasText("Move to volume") and hasClickAction())
-        onNode(hasText("Move to volume") and hasClickAction()).performClick()
+        waitFor(hasContentDescription("Move to volume") and hasClickAction())
+        onNode(hasContentDescription("Move to volume") and hasClickAction()).performClick()
         waitFor(hasText("New volume") and hasClickAction())
         onNode(hasText("New volume") and hasClickAction()).performClick()
         waitFor(hasTestTag("volume-title"))

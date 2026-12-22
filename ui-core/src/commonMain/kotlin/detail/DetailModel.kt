@@ -151,9 +151,9 @@ enum class DetailStep { OPEN, START, CONTINUE, AGAIN }
 @Immutable
 class DetailSave(val status: String?, val enabled: Boolean = true, val onClick: () -> Unit)
 
-/** Follow for new publications. [bell] shows only while [followed]. */
+/** Follow for new publications. [bell] shows only while [followed]. Not [enabled] while it cannot run yet, as in [DetailSave]. */
 @Immutable
-class DetailFollow(val followed: Boolean, val onChange: (Boolean) -> Unit, val bell: DetailBell? = null)
+class DetailFollow(val followed: Boolean, val onChange: (Boolean) -> Unit, val bell: DetailBell? = null, val enabled: Boolean = true)
 
 /** How a follow notifies, and whether the Inbox shows it (`NotifyBellAction`). */
 @Immutable

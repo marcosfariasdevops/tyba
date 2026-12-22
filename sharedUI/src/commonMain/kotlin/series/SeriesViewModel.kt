@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -24,7 +25,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
@@ -36,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -55,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.BookFileImport
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkEvents
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -95,7 +103,7 @@ internal data class SeriesSettings(
 /**
  * What the page's items and dialogs read (docs/ui.md): every item's status ([statuses]), the own covers by source and ref ([covers], an own volume's
  * among them), the trackers the user is signed in to ([trackers]) and the work's links on them ([trackerLinks]), and the groups the Follow dialog
- * offers ([grouped], loaded only while it is open).
+ * offers ([grouped], loaded only while it is open), and the entries waiting in the Inbox, by item id ([pending]).
  */
 internal data class SeriesItems(
     val statuses: ItemStatuses = ItemStatuses.EMPTY,
@@ -103,6 +111,7 @@ internal data class SeriesItems(
     val trackers: List<TrackerService> = emptyList(),
     val trackerLinks: Map<TrackerService, String> = emptyMap(),
     val grouped: GroupedSubscriptions? = null,
+    val pending: Set<String> = emptySet(),
 )
 
 /**
@@ -121,6 +130,8 @@ internal data class SeriesUiState(
     val hasCopy: Boolean = true,
     val reload: Int = 0,
     val refreshing: Boolean = false,
+    /** The rating kept from an earlier load, for the content gate while this one runs; null when none is. */
+    val storedRating: ContentRating? = null,
     val dialogs: Set<SeriesDialog> = emptySet(),
     val trackerLinking: TrackerService? = null,
     val settings: SeriesSettings = SeriesSettings(),
@@ -155,6 +166,10 @@ internal class SeriesViewModel(
     titles: TitlesChangesUseCase,
     linkTrust: LinkTrustUseCase,
     titleLanguagesUseCase: TitleLanguagesUseCase,
+    inbox: InboxRepository,
+    private val history: HistoryRepository,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val background: CoroutineScope,
     private val route: SeriesRoute,
     private val handle: SavedStateHandle,
     /** Where the local copy's file check runs. */
@@ -192,6 +207,7 @@ internal class SeriesViewModel(
         reloads,
         refreshing,
     ) { browses, cover, copy, reload, busy -> Extras(browses, cover, copy, reload, busy) }
+        .combine(flow { emit(seriesRepository.storedRating(source, seriesId)) }.onStart<ContentRating?> { emit(null) }) { extras, rating -> extras.copy(rating = rating) }
 
     private val dialogs = combine(openDialogs, linking) { open, service ->
         Dialogs(SeriesDialog.entries.filter { it.name in open }.toSet(), TrackerService.entries.firstOrNull { it.name == service })
@@ -211,6 +227,9 @@ internal class SeriesViewModel(
 
     private val trackers: Flow<List<TrackerService>> = combine(TrackerService.entries.map { s -> prefs.pref(trackerAccountPref(s)).map { a -> s.takeIf { a != null } } }) { it.filterNotNull() }
 
+    // why: an entry stops being new once it is opened or cleared from the Inbox, whatever its progress says (docs/library.md)
+    private val pending: Flow<Set<String>> = inbox.entries(InboxGroupKey.Series(WorkKey(source, seriesId))).map { events -> events.map { it.itemId }.toSet() }
+
     private val items = combine(
         itemStatus.statuses().onStart { emit(itemStatus.statusesNow()) },
         artwork.customCovers().onStart { emit(emptyMap()) },
@@ -219,9 +238,10 @@ internal class SeriesViewModel(
         // why: the groups are read only while the Follow dialog is open
         openDialogs.map { SeriesDialog.FOLLOW.name in it }.distinctUntilChanged().flatMapLatest { open -> if (open) groups.grouped() else flowOf(null) },
     ) { statuses, covers, signedIn, linked, grouped -> SeriesItems(statuses, covers, signedIn, linked, grouped) }
+        .combine(pending.onStart { emit(emptySet()) }) { items, ids -> items.copy(pending = ids) }
 
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
-        SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, o.dialogs, o.trackerLinking, s, i)
+        SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
 
     /** The stored languages the user reads, raw (comma-separated); the page resolves them against the app language. */
@@ -324,6 +344,23 @@ internal class SeriesViewModel(
     /** Queues [chapters] for download; the number queued, 0 when every one was there already. */
     suspend fun downloadChapters(chapters: List<SeriesChapter>): Int = downloads.downloadChapters(chapters)
 
+    /**
+     * Marks the picked [entries] finished, or not, together: finished, each in the release its row opens unless it is finished in another already; not
+     * finished, in every release that was ([EntryTranslations.toMark]).
+     */
+    fun mark(entries: List<EntryTranslations>, finished: Boolean) {
+        val statuses = uiState.value.items.statuses
+        val changed = entries.flatMap { e -> e.toMark(finished) { statuses.status(source, it.id).watched } }
+        // why: a large selection takes a while, and leaving the page meanwhile must not cut it short
+        background.launch { if (finished) history.markWatched(changed.map { it.toPlayItem(source) }) else history.markUnwatched(source, changed.map { it.id }) }
+    }
+
+    /** Queues the picked [entries], each in the release its row opens; one already downloaded or that cannot be opened is left out. Returns how many were queued. */
+    suspend fun download(entries: List<EntryTranslations>): Int {
+        val statuses = uiState.value.items.statuses
+        return downloadChapters(entries.map { it.shown }.filter { it.unavailable == null && !statuses.status(source, it.id).downloaded }.map { SeriesChapter(it.toPlayItem(source), read = false, downloaded = false) })
+    }
+
     /** Imports a book file the page picked (a book on this device whose copy is missing, or another one). */
     suspend fun importBook(bytes: ByteArray, fileName: String?): BookFileImport = importBookFile(localBooks, bytes, fileName)
 
@@ -394,7 +431,7 @@ internal class SeriesViewModel(
 
     private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val allTracked: List<TrackedWork>, val continuing: SeriesContinue?)
 
-    private data class Extras(val browsesTags: Boolean, val customCover: CustomCover?, val hasCopy: Boolean, val reload: Int, val refreshing: Boolean)
+    private data class Extras(val browsesTags: Boolean, val customCover: CustomCover?, val hasCopy: Boolean, val reload: Int, val refreshing: Boolean, val rating: ContentRating? = null)
 
     private data class Dialogs(val dialogs: Set<SeriesDialog>, val trackerLinking: TrackerService?)
 

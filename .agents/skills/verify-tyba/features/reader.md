@@ -4,7 +4,7 @@ A comic chapter (docs/reader.md) opens in the reader instead of the player, from
 
 ## Sub-features
 
-- `reader-open`: `Read Vol. 1 Ch. 1` (or `Continue …`) on a comic's series page, a chapter row, History, Queue.
+- `reader-open`: `Start reading · Vol. 1 Ch. 1` (or `Continue reading · …`) on a comic's series page, a chapter row, History, Queue.
 - `reader-paged`: right to left (Fixture Comic's hint) and left to right; one page per screen on a phone, spreads on a desktop window; the cover and the wide scan stand alone.
 - `reader-vertical`: the column, page gap none, small, large; the 800x12000 strips of Fixture Webtoon in slices.
 - `reader-progress`: the page is written to history (`history.positionMillis` is the 0-based page, `durationMillis` the page count); Continue lands on it.
@@ -22,7 +22,7 @@ Preconditions:
 
 - `seed showcase`, which installs the fake-channel extension with its comics and writes their page images locally (the journey runs offline). The fake-sources "Fake Comics" source serves a mirror of Fixture Comic; reach it from Browse by searching `Fixture Comic`. The fixture works are described in [media-links.md](media-links.md).
 
-- **Spreads, right to left, resume, next chapter.** Commands: `journeys/reader-paged-desktop.journey`: `key Left` turns forward, `desc Close the reader` leaves, `click Continue Vol. 1 Ch. 1` comes back, `key End` then `key Left` goes past the last page. Must show: the cover alone, the spread with page 4 on the left of page 5 drawn reversed, the same spread after Continue, `Vol. 1 Ch. 2` in the top bar.
+- **Spreads, right to left, resume, next chapter.** Commands: `journeys/reader-paged-desktop.journey`: `key Left` turns forward, `desc Close the reader` leaves, `click Continue reading · Vol. 1 Ch. 1` comes back, `key End` then `key Left` goes past the last page. Must show: the cover alone, the spread with page 4 on the left of page 5 drawn reversed, the same spread after Continue, `Vol. 1 Ch. 2` in the top bar.
 - **One page per screen.** Commands: `journeys/reader-paged-phone.journey`.
 - **Vertical.** Commands: `journeys/reader-vertical.journey`: `desc Reading settings`, `click Vertical`, `desc Close reading settings`, `key PageDown`, then the gap (`click Layout` first: the gap is on the Layout tab).
 - **Mihon details.** Commands: `journeys/reader-mihon-details.journey` on the Fake Comics mirror (`submit Fixture Comic`, `card Fixture Comic, Fake Comics`). Must show: the start page, the `1 / 3` chip, the sheet, the white surface, "1 chapter missing in between" with Read next, then `Vol. 1 Ch. 3`.

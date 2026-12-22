@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_chapter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_episode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_issue
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_track
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_time_progress
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_track_short
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_progress
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_arc_n
@@ -105,6 +106,10 @@ public fun entryCountText(term: EntryTerm, count: Int): String = when (term) {
     EntryTerm.ISSUE -> pluralStringResource(CoreRes.plurals.entries_count_issue, count, count)
     EntryTerm.TRACK -> pluralStringResource(CoreRes.plurals.entries_count_track, count, count)
 }
+
+/** Entry [numbers] that are text already ("1–10"), in the series' own term: "Ch. 1–10". */
+@Composable
+fun entryNumbers(terms: Terms, numbers: String): String = stringResource(terms.entry.short(), numbers)
 
 private fun SectionTerm.numbered(): StringResource = when (this) {
     SectionTerm.SEASON -> CoreRes.string.section_season_n
@@ -183,6 +188,19 @@ fun creatorLine(item: PlayItem, copies: List<FeedItem> = emptyList()): String? =
 fun pageProgress(e: HistoryEntry?): String? {
     val label = e?.progress?.pageLabel ?: return null
     return stringResource(CoreRes.string.reader_page_progress, label.page, label.count)
+}
+
+/**
+ * "12:30 of 24:00": where an episode watched part way goes on, from its history row, or only "12:30" while its length is unknown; null for anything
+ * else, and where the player starts over (`Progress.resumeMillis`).
+ */
+@Composable
+fun timeProgress(e: HistoryEntry?): String? {
+    if (e == null) return null
+    val at = e.progress.resumeMillis.takeIf { it > 0 } ?: return null
+    val position = duration(at / 1000)
+    val length = e.durationMillis?.takeIf { it > 0 } ?: return position
+    return stringResource(CoreRes.string.entry_time_progress, position, duration(length / 1000))
 }
 
 /** The counts a source shows for an entry, as one line: "1.2K views · 34 likes · 12 comments"; null when it shows none (API 1.29.0). */

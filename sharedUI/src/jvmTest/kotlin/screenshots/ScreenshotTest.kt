@@ -13,13 +13,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -27,6 +31,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -59,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -441,6 +448,51 @@ class ScreenshotTest {
         waitForIdle()
     }
 
+    // why: the detail page's contract (docs/ui.md) is no destination, so its shots draw it over fixture data; medium is 700 dp, inside the medium class
+    private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = sceneShot(name, widths, gate, steps) { graph, thumbs ->
+        val shown = remember { model(testLinkEvents(graph), thumbs) }
+        DetailPage(shown, "detail", {}, { AppBar(it, onBack = {}) }, contents = rows())
+    }
+
+    @OptIn(DelicateCoilApi::class)
+    private fun sceneShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, scene: @Composable (TestGraph, Thumbs) -> Unit) = widths.forEach { w ->
+        listOf(false, true).forEach { dark ->
+            val thumbs = Thumbs(File(work, "thumbs"))
+            val fixture = testFixture()
+            runDesktopComposeUiTest(if (w == Width.MEDIUM) 700 else w.dp, w.height) {
+                // why: an App shot before this one leaves its loader behind, which refuses files outside that App's own folders
+                SingletonImageLoader.setUnsafe { ImageLoader.Builder(it).build() }
+                setContent {
+                    CompositionLocalProvider(LocalDensity provides Density(1f), LocalContentGate provides gate) {
+                        focus = LocalFocusManager.current
+                        TestHost(fixture.graph, shell = testShell(rail = w != Width.COMPACT, large = w == Width.EXPANDED)) {
+                            TybaTheme(colors = if (dark) TybaDark else TybaLight) {
+                                Surface { scene(fixture.graph, thumbs) }
+                            }
+                        }
+                    }
+                }
+                waitForIdle()
+                warmThumbnails(thumbs)
+                steps()
+                settle("$name ${w.label} dark=$dark")
+                onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${w.label}-${if (dark) "dark" else "light"}-$name.png").path, tolerance)
+            }
+            runBlocking { fixture.close() }
+        }
+    }
+
+    @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5), banner = thumbs.thumb(1)) }
+
+    // why: from expanded About sits under the header, which detail-rich already shows
+    @Test fun detailAbout() = detailShot("detail-about", listOf(Width.COMPACT, Width.MEDIUM), steps = { clickTag("detail-tab-about") }) { links, thumbs -> richDetail(links, cover = thumbs.thumb(5)) }
+
+    @Test fun detailSparse() = detailShot("detail-sparse") { _, _ -> sparseDetail() }
+
+    @Test fun detailBlurred() = detailShot("detail-blurred", gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR)) { links, thumbs ->
+        richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5), banner = thumbs.thumb(1))
+    }
+
     /** Saved works of several families, lists and tags, three of them opened; the pages of two are cached, so they open with no extension. */
     private suspend fun seedCollection(graph: TestGraph, thumbs: Thumbs) {
         val hour = 3_600_000L
@@ -533,49 +585,128 @@ class ScreenshotTest {
     /** Saved and followed. */
     @Test fun seriesFollowed() = everyClass("series-followed", ::seedCollection) { openWork("Lantern Street") }
 
-    // why: the detail page's contract (docs/ui.md) is no destination, so its shots draw it over fixture data; medium is 700 dp, inside the medium class
-    private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = sceneShot(name, widths, gate, steps) { graph, thumbs ->
-        val shown = remember { model(testLinkEvents(graph), thumbs) }
-        DetailPage(shown, "detail", {}, { AppBar(it, onBack = {}) }, contents = rows())
-    }
-
-    @OptIn(DelicateCoilApi::class)
-    private fun sceneShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, scene: @Composable (TestGraph, Thumbs) -> Unit) = widths.forEach { w ->
-        listOf(false, true).forEach { dark ->
-            val thumbs = Thumbs(File(work, "thumbs"))
-            val fixture = testFixture()
-            runDesktopComposeUiTest(if (w == Width.MEDIUM) 700 else w.dp, w.height) {
-                // why: an App shot before this one leaves its loader behind, which refuses files outside that App's own folders
-                SingletonImageLoader.setUnsafe { ImageLoader.Builder(it).build() }
-                setContent {
-                    CompositionLocalProvider(LocalDensity provides Density(1f), LocalContentGate provides gate) {
-                        focus = LocalFocusManager.current
-                        TestHost(fixture.graph, shell = testShell(rail = w != Width.COMPACT, large = w == Width.EXPANDED)) {
-                            TybaTheme(colors = if (dark) TybaDark else TybaLight) {
-                                Surface { scene(fixture.graph, thumbs) }
-                            }
-                        }
-                    }
-                }
-                waitForIdle()
-                warmThumbnails(thumbs)
-                steps()
-                settle("$name ${w.label} dark=$dark")
-                onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${w.label}-${if (dark) "dark" else "light"}-$name.png").path, tolerance)
+    /** A long comic followed and saved: eight volumes, two read, the newest chapters waiting in the Inbox and one chapter in two languages. */
+    private suspend fun seedLongComic(graph: TestGraph, thumbs: Thumbs) {
+        val id = "lc-comic"
+        val title = "The Lighthouse Ledger"
+        val source = "harbor.comics"
+        val follow = publisher(id, title, thumbs.thumb(3)).copy(source = source, kind = SubscriptionKind.SERIES)
+        val day = 86_400_000L
+        fun ref(n: Int) = EntryRef(id, title, "v${(n + 4) / 5}", (n + 4) / 5, n.toDouble())
+        graph.db.subscriptions().insertIgnore(listOf(follow))
+        graph.db.followStates().upsertAll(listOf(FollowState(follow.source, id, baselineComplete = true, baselineAtMillis = NOW - 30 * day)))
+        graph.db.inbox().insertIgnore((14..15).map { n -> pending(follow, "$id-$n", ContentType.COMIC, "Chapter $n", thumbs.thumb(3), NOW - (16 - n) * day, ref(n)) })
+        graph.db.tracked().upsert(
+            TrackedWork(source, id, ContentType.COMIC, title, "https://fake-tube.example.com/$id", thumbs.thumb(3), TrackStatus.CURRENT, null, 11, null, addedAtMillis = NOW - 9 * day, updatedAtMillis = NOW - day, notes = "Reread volume 2 before the finale.")
+                .withTags(listOf("Cozy", "Lighthouses")),
+        )
+        graph.db.history().insertAll(
+            (1..11).map { n ->
+                HistoryEntry(source, "$id-$n", ContentType.COMIC, "Chapter $n", "https://fake-tube.example.com/$id/$n", positionMillis = if (n == 11) 6 else 23, durationMillis = 24, finished = n < 11, lastWatchedAtMillis = NOW - (12 - n) * day, entry = ref(n))
+            },
+        )
+        val names = listOf("The keeper's first night", "Salt on the stairs", "A lamp for nobody", "What the fog left behind", "The long way to the pier")
+        val sections = (1..8).joinToString(",") { v -> """{"id":"v$v","title":"Volume $v","number":$v,"entryCount":5,"thumbnail":"${thumbs.thumb(v + 2)}"}""" }
+        val series = """{"id":"$id","title":"$title","url":"https://fake-tube.example.com/$id","type":"comic","sectionLabel":"volume","poster":"${thumbs.thumb(3)}","year":2019,"genres":["Mystery","Slice of life"],"ongoing":true,"languages":["en","pt-br"],"creator":{"id":"lc-author","name":"Mara Fielding"},"description":"Two keepers and one lamp, on a pier that nobody visits, and a ledger that names every ship before it sinks.","sections":[$sections]}"""
+        val volumes = (1..8).associate { v ->
+            val entries = (v * 5 - 4..v * 5).flatMap { n -> if (n == 12) listOf(n to "en", n to "pt-br") else listOf(n to "en") }.joinToString(",") { (n, language) ->
+                """{"id":"$id-$n${if (language == "en") "" else "-pt"}","type":"comic","title":"${names[(n - 1) % 5]}","url":"https://fake-tube.example.com/$id/$n","language":"$language","group":"Harbor Scans","publishedAtMillis":${NOW - (16 - minOf(n, 15)) * day},"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"v$v","section":$v,"number":$n}}"""
             }
-            runBlocking { fixture.close() }
+            "v$v" to """{"items":[$entries]}"""
         }
+        serve(graph, source, "Harbor Comics", id, series, volumes)
     }
 
-    @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5), banner = thumbs.thumb(1)) }
+    /** Installs [source], which has the one work [id] with [sections] by id. */
+    // why: the cache draws the page at once and the source answers with the same, so the shot holds no recovery card and does not wait on the JS runtime
+    private suspend fun serve(graph: TestGraph, source: String, name: String, id: String, series: String, sections: Map<String, String>) {
+        (sections.mapKeys { "season:${it.key}" } + ("series" to series)).forEach { (key, json) -> graph.db.channelCache().put(ChannelCacheEntry(source, id, key, json, NOW)) }
+        val code = "const sections = {${sections.entries.joinToString(",") { (k, v) -> "\"$k\": $v" }}}; globalThis.extension = { async series() { return $series; }, async section(id, section) { return sections[section]; } };"
+        val manifest = """{"id":"$source","name":"$name","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["fake-tube.example.com"],"capabilities":["detail"]}"""
+        graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("fake-tube.example.com"))
+    }
 
-    // why: from expanded About sits under the header, which detail-rich already shows
-    @Test fun detailAbout() = detailShot("detail-about", listOf(Width.COMPACT, Width.MEDIUM), steps = { clickTag("detail-tab-about") }) { links, thumbs -> richDetail(links, cover = thumbs.thumb(5)) }
+    /** A followed and saved show of three seasons and its specials, the second season part watched; [art] gives each season a picture of its own. */
+    private suspend fun seedShow(graph: TestGraph, thumbs: Thumbs, art: Boolean) {
+        val id = "ls-show"
+        val title = "The Tidewatch Tapes"
+        val source = "harbor.shows"
+        val url = "https://fake-tube.example.com/$id"
+        val follow = publisher(id, title, thumbs.thumb(5)).copy(source = source, kind = SubscriptionKind.SERIES)
+        val day = 86_400_000L
+        fun ref(s: Int, n: Int) = EntryRef(id, title, "s$s", s, n.toDouble())
+        fun age(s: Int, n: Int) = NOW - (12 - minOf((s - 1) * 4 + n, 11)) * 7 * day
+        graph.db.subscriptions().insertIgnore(listOf(follow))
+        graph.db.followStates().upsertAll(listOf(FollowState(source, id, baselineComplete = true, baselineAtMillis = NOW - 90 * day)))
+        graph.db.inbox().insertIgnore((3..4).map { n -> pending(follow, "$id-2-$n", ContentType.VIDEO, "Episode $n", thumbs.thumb(n), age(2, n), ref(2, n)) })
+        graph.db.tracked().upsert(TrackedWork(source, id, ContentType.VIDEO, title, url, thumbs.thumb(5), TrackStatus.CURRENT, null, 5, null, addedAtMillis = NOW - 60 * day, updatedAtMillis = NOW - day))
+        graph.db.history().insertAll(
+            (1..6).map { at ->
+                val s = (at + 3) / 4
+                val n = (at - 1) % 4 + 1
+                HistoryEntry(source, "$id-$s-$n", ContentType.VIDEO, "Episode $n", "$url/$s/$n", positionMillis = if (at == 6) 750_000 else 1_440_000, durationMillis = 1_440_000, finished = at < 6, lastWatchedAtMillis = NOW - (7 - at) * day, entry = ref(s, n))
+            },
+        )
+        val names = listOf("The first reel is blank", "Low water", "Someone else's voice on the tape", "What the harbor master kept")
+        fun thumbnail(s: Int) = if (art) ""","thumbnail":"${thumbs.thumb(s + 1)}"""" else ""
+        val seasons = (1..3).joinToString(",") { s -> """{"id":"s$s","title":"Season $s","number":$s,"entryCount":4${thumbnail(s)}}""" } + """,{"id":"sp","title":"Specials","entryCount":1${thumbnail(4)}}"""
+        val series = """{"id":"$id","title":"$title","url":"$url","type":"video","poster":"${thumbs.thumb(5)}","year":2021,"genres":["Mystery","Drama"],"ongoing":true,"creator":{"id":"ls-studio","name":"Pier Nine Pictures"},"description":"A box of tapes washes ashore, and every one of them was recorded next year.","sections":[$seasons]}"""
+        fun episode(s: Int, n: Int) = """{"id":"$id-$s-$n","type":"video","title":"${names[n - 1]}","url":"$url/$s/$n","thumbnail":"${thumbs.thumb((s + n) % 6)}","durationSeconds":1440,"publishedAtMillis":${age(s, n)},"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"s$s","section":$s,"number":$n}}"""
+        val special = """{"id":"$id-sp-1","type":"video","title":"The missing reel","url":"$url/sp/1","durationSeconds":2700,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"sp"}}"""
+        val sections = (1..3).associate { s -> "s$s" to """{"items":[${(1..4).joinToString(",") { n -> episode(s, n) }}]}""" } + ("sp" to """{"items":[$special]}""")
+        serve(graph, source, "Harbor Shows", id, series, sections)
+    }
 
-    @Test fun detailSparse() = detailShot("detail-sparse") { _, _ -> sparseDetail() }
+    // why: a phone's page starts with the header, so the entries below it are not composed until the page scrolls to them
+    private fun ComposeUiTest.scrollPageTo(m: SemanticsMatcher) {
+        val page = hasScrollToNodeAction() and (hasAnyDescendant(hasTestTag("detail-header")) or hasAnyDescendant(hasTestTag("volume-shelf")))
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(page).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(page).onFirst().performScrollToNode(m)
+        waitForIdle()
+    }
 
-    @Test fun detailBlurred() = detailShot("detail-blurred", gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR)) { links, thumbs ->
-        richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5), banner = thumbs.thumb(1))
+    /** A comic page: what to continue, the shelf of volumes and the chosen one's chapters, read, part read and new. */
+    @Test fun seriesVolumes() = everyClass("series-volumes", ::seedLongComic) { openWork("The Lighthouse Ledger") }
+
+    /** A show whose seasons have no art of their own: they are named in a row, over the episodes of the one being watched. */
+    @Test fun seriesSeasons() = everyClass("series-seasons", { graph, thumbs -> seedShow(graph, thumbs, art = false) }) { openWork("The Tidewatch Tapes") }
+
+    /** The same show from a source that has a picture of each season. */
+    @Test fun seriesSeasonCovers() = everyClass("series-season-covers", { graph, thumbs -> seedShow(graph, thumbs, art = true) }) { openWork("The Tidewatch Tapes") }
+
+    /** The search, filters and order over the chapters. */
+    @Test fun seriesTools() = everyClass("series-tools", ::seedLongComic) {
+        openWork("The Lighthouse Ledger")
+        scrollPageTo(hasTestTag("volume-tools"))
+        clickTag("volume-tools")
+        scrollPageTo(hasTestTag("entry-tools"))
+        clickTag("entry-newest")
+    }
+
+    /** Picked chapters and the bar that acts on them. */
+    @Test fun seriesSelection() = everyClass("series-selection", ::seedLongComic) {
+        openWork("The Lighthouse Ledger")
+        val row = hasContentDescription("The keeper's first night", substring = true)
+        scrollPageTo(row)
+        onNode(row).performTouchInput { longClick() }
+        waitForIdle()
+    }
+
+    /** The list a long shelf opens as. */
+    @Test fun seriesVolumePicker() = everyClass("series-volume-picker", ::seedLongComic) {
+        openWork("The Lighthouse Ledger")
+        scrollPageTo(hasTestTag("volume-see-all"))
+        clickTag("volume-see-all")
+    }
+
+    // why: from expanded About sits under the header, which series-volumes already shows
+    @Test fun seriesAbout() = listOf(Width.COMPACT, Width.MEDIUM).forEach { w ->
+        listOf(false, true).forEach { dark ->
+            shot(w, dark, "series-about", ::seedLongComic, if (w == Width.MEDIUM) 700 else w.dp) {
+                openWork("The Lighthouse Ledger")
+                clickTag("detail-tab-about")
+            }
+        }
     }
 
     /** Info over a reader (docs/reader.md): a sheet on compact, a dialog above. */
