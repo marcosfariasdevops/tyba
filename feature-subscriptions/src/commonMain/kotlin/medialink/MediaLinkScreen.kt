@@ -107,6 +107,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -186,6 +188,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPart
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSections
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSynopsis
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterSheet
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterState
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetRows
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.NoMatchState
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.facetName
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PlaylistArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelBody
@@ -265,14 +277,14 @@ fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: (
             viewModel.sections,
         )
     }
-    MediaLinkContent(state, items, events, route, onPlay, onBack, prefs)
+    MediaLinkContent(state, items, viewModel.filters, events, route, onPlay, onBack, prefs)
 }
 
 /** The strictest of what [members] count as, each its own rating or else its source's default; null with no members. */
 private fun ContentGate.strictest(members: List<MemberState>): ContentRating? = members.maxOfOrNull { effective(it.view.key.source, it.rating) }
 
 @Composable
-private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, events: MediaLinkEvents, route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, prefs: PrefStore? = null) {
+private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, filters: FacetFilters, events: MediaLinkEvents, route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, prefs: PrefStore? = null) {
     val page = state.page
     val link = page?.link
     val gate = LocalContentGate.current
@@ -329,6 +341,12 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
         val source = m.view.key.source
         DetailPart(attributed(m.view, extensions), DetailSynopsis(text, LinkContext(source), events.links, events.menu, onPlay = onPlay))
     }
+    val recentRows = remember(page?.recent, gate) { page?.recent.orEmpty().filter { gate.visibility(it.item) != ContentVisibility.HIDE } }
+    val recentFacets = remember(recentRows) { FacetRows(recentRows, RecentItem::facets) }
+    val picked by filters.state.collectAsStateWithLifecycle(filters.now)
+    // why: the filters name the members' sources, which a masked page does not tell
+    val filter = if (blurred) FacetFilterState() else recentFacets.offered(picked)
+    val facetLabel: @Composable (FacetValue) -> String = { facetName(it, extensions) }
     val model = DetailModel(
         DetailIdentity(
             link?.name ?: route.name ?: stringResource(CoreRes.string.a11y_sr_loading),
@@ -372,7 +390,15 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
                 selected == null -> {
                     val continues = page.continues.filter { c -> members.any { it.view.key == c.key } }
                     continueItem(continues, members, state.progress, blurred, extensions, layout, onPlay)
-                    recentItems(page.recent, members.any { it.loading }, gate, layout, sources, items.statuses, events, onPlay)
+                    if (filter.offers.isNotEmpty()) {
+                        item(key = "recent-filters", span = { GridItemSpan(maxLineSpan) }, contentType = "filters") { FacetFilterBar(filters, filter, "link", name = facetLabel) }
+                    }
+                    val shown = recentFacets.narrowed(filter.picks)
+                    if (shown.isEmpty() && recentRows.isNotEmpty()) {
+                        item(key = "recent-no-match", span = { GridItemSpan(maxLineSpan) }) { NoMatchState(Icons.Outlined.VideoLibrary, filters::clear, Modifier.heightIn(max = 320.dp)) }
+                    } else {
+                        recentItems(page.recent, shown, members.any { it.loading }, gate, layout, sources, items.statuses, events, onPlay)
+                    }
                 }
 
                 else -> {
@@ -425,6 +451,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
         }
     }
 
+    if (selected == null) FacetFilterSheet(filters, filter, "link", facetLabel)
     unfollowing?.let { m ->
         ConfirmDialog(
             title = stringResource(CoreRes.string.subs_unsub_title),
@@ -463,6 +490,9 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
         onDispose {}
     }
 }
+
+/** The values the filters of Recent know this row by: a copy on another member counts for that member's source too. */
+private fun RecentItem.facets(): List<FacetValue> = listOf(familyFacet(item.type.feedKind(item.isSeriesMedia(member.kind)))) + (listOf(item) + otherCopies).map { FacetValue(FacetKind.SOURCE, it.source) }.distinct()
 
 /** Whose something is and which source gave it: "Alpha · RSS". */
 @Composable
@@ -629,11 +659,12 @@ private fun memberDescription(m: MemberState, extensions: List<InstalledExtensio
 }
 
 /**
- * Recent as the Feed shows items: each copy group once, with its source badge and the other copies' icons and Play on actions. What [gate] hides is
- * left out, and an emptied list says why; [loading], a member is still being fetched, so an empty list is not empty yet.
+ * [shown], what the gate and the filters leave of [recent], as the Feed shows items: each copy group once, with its source badge and the other copies' icons
+ * and Play on actions. A list that [gate] emptied says why; [loading], a member is still being fetched, so an empty list is not empty yet.
  */
 private fun LazyGridScope.recentItems(
     recent: List<RecentItem>,
+    shown: List<RecentItem>,
     loading: Boolean,
     gate: ContentGate,
     layout: GridLayout,
@@ -644,7 +675,6 @@ private fun LazyGridScope.recentItems(
 ) {
     val extensions = sources.installed.orEmpty()
     val icons = sources.extensionIcons
-    val shown = recent.filter { gate.visibility(it.item) != ContentVisibility.HIDE }
     if (shown.isEmpty() && loading) {
         loadingSkeletons(layout)
     } else if (shown.isEmpty()) {

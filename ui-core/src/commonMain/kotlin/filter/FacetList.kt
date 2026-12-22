@@ -103,6 +103,12 @@ fun FacetFilteredList(
     if (open && !wide) FilterEditorSheet(tag, filters::apply, filters::reset, filters::cancel, content = editor)
 }
 
+/** The editor of [filters] as the modal sheet at every width, open while [state] holds a draft: for a page whose supporting pane holds its header. */
+@Composable
+fun FacetFilterSheet(filters: FacetFilters, state: FacetFilterState, tag: String, name: @Composable (FacetValue) -> String) {
+    if (state.draft != null) FilterEditorSheet(tag, filters::apply, filters::reset, filters::cancel) { FacetFilterPanel(state, tag, filters::edit, { Modifier }, name) }
+}
+
 /** The body of a list's filter editor: every value on offer by facet, with what the draft says of it. */
 @Composable
 private fun FacetFilterPanel(

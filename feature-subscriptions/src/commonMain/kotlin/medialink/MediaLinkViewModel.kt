@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionsFactory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PlaylistArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelItems
@@ -147,6 +148,9 @@ class MediaLinkViewModel(
     handle: SavedStateHandle,
 ) : ViewModel() {
     private val id = route.id
+
+    /** What narrows Recent by media and source. */
+    val filters = FacetFilters(handle)
 
     private val tab = handle.getMutableStateFlow(TAB, RECENT_TAB)
     private val renaming = handle.getMutableStateFlow(RENAMING, false)
