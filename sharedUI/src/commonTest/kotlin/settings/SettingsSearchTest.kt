@@ -45,9 +45,27 @@ class SettingsSearchTest : UiTest() {
         assertEquals(null, Setting.header(SettingsSection.THIS_DEVICE))
     }
 
-    @Test fun everyWordMustMatchInTheTitleOrTheHint() {
+    @Test fun everyWordMustMatchWhereverItStands() {
         assertEquals(listOf("Default quality"), titles("quality height"))
-        assertEquals(emptyList(), titles("quality silence"))
+        assertEquals(listOf("Skip silence"), titles("playback silence"))
+        assertEquals(emptyList(), titles("silence height"))
+    }
+
+    @Test fun theBestAnswerComesFirst() {
+        fun entry(title: String, hint: String? = null, words: String = "", sectionWords: String = "") = SettingText(Setting.playbackQuality, title, hint, "Playback", null, words = words, sectionWords = sectionWords)
+        val hint = entry("Pause history", hint = "Nothing is added to the proxy")
+        val section = entry("Resolver", sectionWords = "proxy, DNS")
+        val word = entry("Route", words = "Proxy")
+        val inside = entry("Use a proxy")
+        val start = entry("Proxy for images")
+        val exact = entry("Proxy")
+        assertEquals(listOf(exact, start, inside, word, hint, section), searchSettings("proxy", listOf(hint, section, word, inside, start, exact)))
+    }
+
+    @Test fun punctuationSeparatesWordsAndIsNoWordItself() {
+        val entry = SettingText(Setting.dlsetArchive, "Archive", null, "Downloads & storage", null, sectionWords = "Downloads & data, Wi-Fi")
+        listOf("downloads & data", "downloads data", "wi-fi", "wi fi").forEach { assertEquals(listOf(entry), searchSettings(it, listOf(entry)), it) }
+        assertEquals(emptyList(), searchSettings("&", listOf(entry)))
     }
 
     @Test fun titleMatchesComeBeforeHintMatches() = assertEquals(listOf("Quality", "Other"), searchSettings("quality", listOf(text("Other", "Best quality"), text("Quality"))).map { it.title })
@@ -58,9 +76,50 @@ class SettingsSearchTest : UiTest() {
         assertEquals(emptyList(), titles("zzz"))
     }
 
-    @Test fun labelNamesCategoryAndSection() {
-        assertEquals("Skip silence — Playback › Quality", text("Skip silence").label)
-        assertEquals("Theme — Playback", text("Theme", sectionTitle = null).label)
+    @Test fun thePlaceNamesCategoryAndSection() {
+        assertEquals("Playback › Quality", text("Skip silence").place)
+        assertEquals("Playback", text("Theme", sectionTitle = null).place)
+    }
+
+    private val index by lazy { runBlocking { Setting.all.map { settingText(it) } } }
+
+    private fun found(query: String) = searchSettings(query, index).map { it.setting }
+
+    @Test fun aSettingIsFoundByWhatElsePeopleCallIt() {
+        val expected = mapOf(
+            "dark mode" to Setting.appearanceMode,
+            "incognito" to Setting.playbackPauseHistory,
+            "SOCKS5" to Setting.netProxy,
+            "dns over https" to Setting.netDoh,
+            "NSFW" to Setting.sfwMode,
+            "passwords" to Setting.secrets,
+            "release notes" to Setting.aboutChangelog,
+            "logs" to Setting.diagnostics,
+            "vpn" to Setting.netTunnel,
+            "closed captions" to Setting.playbackCaptions,
+            "OPML" to Setting.dataImport,
+            "fingerprint" to Setting.lockSwitch,
+        )
+        assertEquals(emptyMap(), expected.filter { (query, setting) -> setting !in found(query) })
+    }
+
+    @Test fun aSettingIsFoundByItsCategoryAndItsSection() {
+        SettingsSection.entries.filter { it.named }.forEach { section ->
+            val place = runBlocking { getString(section.category.title) + " " + getString(section.title) }
+            assertEquals(emptyList(), Setting.all.filter { it.section == section } - found(place).toSet(), section.name)
+        }
+    }
+
+    @Test fun aSettingThatDependsOnAnotherNamesItAndSitsBesideIt() = runBlocking {
+        val dependent = index.filter { it.setting.under != null }
+        assertTrue(dependent.isNotEmpty())
+        dependent.forEach { t ->
+            val under = checkNotNull(t.setting.under)
+            assertEquals(under.section, t.setting.section, t.setting.id)
+            assertTrue(getString(under.title) in t.note.orEmpty(), t.setting.id)
+        }
+        // why: a row that is always there needs no word on when it shows
+        assertEquals(null, settingText(Setting.playbackQuality).note)
     }
 
     @Test fun everySectionHasSettings() {

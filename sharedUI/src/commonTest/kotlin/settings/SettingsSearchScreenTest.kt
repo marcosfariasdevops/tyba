@@ -22,7 +22,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.settings_search_depends
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.settings_search_none
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
@@ -32,6 +34,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_palette
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_keep
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.distractions_shorts
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_recent_window
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_per_source
@@ -63,40 +67,41 @@ class SettingsSearchScreenTest : UiTest() {
 
     private fun ComposeUiTest.closeShowing() = onAllNodesWithContentDescription(s(CoreRes.string.search_close)).fetchSemanticsNodes().isNotEmpty()
 
-    private val shortsLabel get() = "${s(CoreRes.string.distractions_shorts)} — ${s(CoreRes.string.settings_cat_content)} › ${s(CoreRes.string.settings_section_hide)}"
+    // why: a result's row is one node, with its title and its place each a text of it
+    private val shorts get() = hasText(s(CoreRes.string.distractions_shorts)) and hasText("${s(CoreRes.string.settings_cat_content)} › ${s(CoreRes.string.settings_section_hide)}")
 
     @Test fun onACompactWindowSearchOpensFullScreenListsMatchesWithTheirPlaceAndBackClosesIt() = runComposeUiTest {
         search(wide = false)
         assertEquals(true, closeShowing())
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(shorts).fetchSemanticsNodes().isNotEmpty() }
         onAllNodesWithContentDescription(s(CoreRes.string.search_close)).onLast().performClick()
         waitForIdle()
         assertEquals(false, closeShowing())
-        onAllNodesWithText(shortsLabel).assertCountEquals(0)
+        onAllNodes(shorts).assertCountEquals(0)
     }
 
     @Test fun fromMediumSearchIsADockedDropdownWithNoFullScreenBackArrow() = runComposeUiTest {
         search(wide = true)
         assertEquals(false, closeShowing())
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(shorts).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun escapeClosesTheViewAndDropsTheQuery() = runComposeUiTest {
         search(wide = true)
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(shorts).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performKeyInput { pressKey(Key.Escape) }
         waitForIdle()
-        onAllNodesWithText(shortsLabel).assertCountEquals(0)
+        onAllNodes(shorts).assertCountEquals(0)
     }
 
     @Test fun pickingAResultOpensItsSectionAndClearsTheSearch() = runComposeUiTest {
         var opened: SettingsSection? = null
         search(wide = true) { opened = it }
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(shortsLabel).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText(shortsLabel).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(shorts).fetchSemanticsNodes().isNotEmpty() }
+        onNode(shorts).performClick()
         assertEquals(SettingsSection.DISTRACTIONS, opened)
         waitForIdle()
-        onAllNodesWithText(shortsLabel).assertCountEquals(0)
+        onAllNodes(shorts).assertCountEquals(0)
     }
 
     @Test fun aQueryWithNoMatchSaysSo() = runComposeUiTest {
@@ -104,10 +109,32 @@ class SettingsSearchScreenTest : UiTest() {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(SettingsRes.string.settings_search_none).replace("%1\$s", "zzzz")).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun aQueryOfSpacesIsNoSearchWithoutResults() = runComposeUiTest {
+        search(wide = false, query = "  ")
+        waitForIdle()
+        onAllNodesWithText(s(SettingsRes.string.settings_search_none).substringBefore("%"), substring = true).assertCountEquals(0)
+    }
+
+    @Test fun aResultSaysWhichSettingItsRowDependsOn() = runComposeUiTest {
+        search(wide = true, query = s(CoreRes.string.data_auto_keep))
+        val depends = s(SettingsRes.string.settings_search_depends).replace("%1\$s", s(CoreRes.string.data_auto))
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(s(CoreRes.string.data_auto_keep)) and hasText(depends)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun aStoredValueIsNotFound() = runComposeUiTest {
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(DohUrlPref, "https://resolver.example/hush") }
+        setContent { TestHost(graph, shell = testShell()) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        onNodeWithTag("settings-search").performClick()
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput("hush")
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(SettingsRes.string.settings_search_none).replace("%1\$s", "hush")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun ComposeUiTest.pickResult(query: String, category: String): SettingsSection? {
         var opened: SettingsSection? = null
         search(wide = true, query = query) { opened = it }
-        val result = hasText(query, substring = true) and hasText("— $category", substring = true)
+        val result = hasText(query, substring = true) and hasText("$category › ", substring = true)
         waitUntil(timeoutMillis = 5_000) { onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(result).onFirst().performClick()
         return opened
@@ -130,7 +157,7 @@ class SettingsSearchScreenTest : UiTest() {
         onNodeWithTag("settings-search").performClick()
         waitForIdle()
         onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput(title)
-        val result = hasText(title, substring = true) and hasText("— ", substring = true)
+        val result = hasText(title, substring = true) and hasText(" › ", substring = true)
         waitUntil(timeoutMillis = 5_000) { onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(result).onFirst().performClick()
         waitForIdle()

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -84,6 +86,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_filter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
@@ -478,6 +481,15 @@ class ScreenshotTest {
     @Test fun settingsNetwork() = everyClass("settings-network") {
         open(s(CoreRes.string.nav_settings))
         category(SettingsCategory.NETWORK)
+    }
+
+    /** What a search of Settings answers: each setting with its place, and what a row that does not always show depends on. */
+    @Test fun settingsSearch() = everyClass("settings-search") {
+        open(s(CoreRes.string.nav_settings))
+        clickTag("settings-search")
+        onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput("DNS")
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(s(CoreRes.string.net_doh_filter)) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
     }
 
     @Test fun settingsScreenLayouts() = everyClass("settings-screen-layouts") {
