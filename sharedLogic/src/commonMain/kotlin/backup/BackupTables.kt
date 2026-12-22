@@ -295,7 +295,13 @@ private fun subscriptions() = backupTable(
     val localSubs = db.subscriptions().list().associateBy { it.key }
     val backupKeys = value.map { SubKey(it.source, it.creatorId) }.toSet()
     // why: deleting every subscription would cascade away the whole feed; only the ones the backup lacks go
-    if (replace) localSubs.values.filter { it.key !in backupKeys }.forEach { db.subscriptions().delete(it.source, it.creatorId) }
+    if (replace) {
+        localSubs.values.filter { it.key !in backupKeys }.forEach {
+            db.subscriptions().delete(it.source, it.creatorId)
+            // why: a backup without inbox events leaves that table alone, and a follow that is gone has nothing pending; what was read stays as history
+            db.inbox().deletePending(it.source, it.creatorId)
+        }
+    }
     for (s in value) {
         val local = localSubs[SubKey(s.source, s.creatorId)]
         val restored = s.toEntity(local)

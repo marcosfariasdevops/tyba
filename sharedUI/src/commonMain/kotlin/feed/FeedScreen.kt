@@ -415,10 +415,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             FeedQuickRow(
                                 choices = state.mediaChoices,
                                 chip = typedFamily?.let { MediaChipState.Single(it) } ?: state.mediaChip,
-                                onPickMedia = { picked ->
-                                    if (typedFamily != null) viewModel.setKind(FeedKind.AUTOMATIC)
-                                    viewModel.pickMedia(picked)
-                                },
+                                onPickMedia = viewModel::pickMedia,
                                 applied = applied.size,
                                 filtersOpen = filtersOpen,
                                 onToggleFilters = { if (filtersOpen) viewModel.cancelDraft() else viewModel.openEditor() },

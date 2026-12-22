@@ -80,6 +80,26 @@ class InboxBackupTest {
         assertEquals(3, dst.db.followStates().get("rss", "c1")?.generation)
     }
 
+    // why: a file saved without the history section, or before the Inbox existed, has no events, so its restore leaves that table alone
+    @Test fun aReplaceWithAFileWithoutInboxEventsDropsThePendingOnesOfFollowsItLacks() = runTest {
+        val src = testGraph()
+        src.follow("rss", "kept")
+        val dst = testGraph()
+        dst.follow("rss", "kept")
+        dst.follow("rss", "gone")
+        dst.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent("k", source = "rss", subSource = "rss", subCreatorId = "kept"),
+                inboxEvent("g", source = "rss", subSource = "rss", subCreatorId = "gone"),
+                inboxEvent("read", source = "rss", subSource = "rss", subCreatorId = "gone").copy(ackAtMillis = 150, ackOrigin = InboxAckOrigin.OPEN),
+            ),
+        )
+
+        dst.backup.restore(src.backup.export(DEFAULT_BACKUP_SECTIONS - BackupSection.HISTORY), RestoreMode.REPLACE)
+
+        assertEquals(setOf("k", "read"), dst.db.inbox().list().map { it.itemId }.toSet())
+    }
+
     @Test fun aBackupCarriesShowInInboxAndAMergeKeepsTheLocalChoice() = runTest {
         val src = testGraph()
         src.db.subscriptions().insertIgnore(listOf(Subscription("rss", "hidden", "Hidden", showInInbox = false), Subscription("rss", "shown", "Shown")))

@@ -403,12 +403,13 @@ internal class FeedViewModel(
         val scope = if (kind == FeedKind.AUTOMATIC) FeedKind.DYNAMIC else effective
         val listed = subs.filter { it.showInInbox }
         val follows = FeedKind.entries.filter { it in followed }.associateWith { family -> listed.filter { family in it.families(familiesOf[it.key]) }.mapTo(HashSet()) { it.key } }
-        FeedKinds(kinds, kind, resolved, offeredFrequencies(scope, subs, familiesOf), offeredSources(scope, subs, familiesOf), follows, pending)
+        FeedKinds(kinds, kind, resolved, offeredFrequencies(scope, subs, familiesOf), offeredSources(scope, subs, familiesOf), follows, pending, start == FeedStart.LAST_USED)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
         startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, picked.value).let { kind ->
-            FeedKinds(emptyList(), kind, FeedKind.DYNAMIC, offeredFrequencies(kind.shown(FeedKind.DYNAMIC), emptyList()), emptyList(), emptyMap(), emptySet())
+            val lastUsed = prefs.prefState(FeedStartPref).value == FeedStart.LAST_USED
+            FeedKinds(emptyList(), kind, FeedKind.DYNAMIC, offeredFrequencies(kind.shown(FeedKind.DYNAMIC), emptyList()), emptyList(), emptyMap(), emptySet(), lastUsed)
         },
     )
 
@@ -736,9 +737,16 @@ internal class FeedViewModel(
         pick(null)
     }
 
-    /** Picks [family] on the quick media chip, immediately replacing the media facet with it, or All for null. */
+    /**
+     * Picks [family] on the quick media chip, immediately replacing the media facet with it, or All for null. A type feed gives way to Automatic,
+     * and while the Feed opens on Last used the pick is stored for the next start; no other way to a media facet stores one.
+     */
     fun pickMedia(family: FeedKind?) {
         setHighlight(null)
+        if (feedKinds.value.kind.isFamily) openShelf(null)
+        // why: pinned before the store, or the stored family would turn this Feed into a type feed over the facet the chip writes
+        showKind(FeedKind.AUTOMATIC)
+        storeLastUsed(family ?: FeedKind.AUTOMATIC)
         inDraft { it.withMedia(family ?: FeedKind.DYNAMIC) }
         apply(selection.value.withMedia(family ?: FeedKind.DYNAMIC))
     }
@@ -840,13 +848,33 @@ internal class FeedViewModel(
         viewModelScope.launch { prefs.set(LayoutScreen.FEED_COMICS.pref, density) }
     }
 
-    /** Takes the kind the switcher picked: it lasts until the app closes, and is stored as the last used kind; the list refilters once it reaches the state. A highlight's scope ends with the kind. */
+    /** Shows [kind] until the app closes, and stores it while the Feed opens on Last used; the list refilters once it reaches the state. A highlight's scope ends with the kind. */
     fun setKind(kind: FeedKind) {
         setHighlight(null)
         openShelf(null)
+        showKind(kind)
+        storeLastUsed(kind)
+    }
+
+    private fun showKind(kind: FeedKind) {
         picked.value = kind
         handle[KIND] = kind.name
+    }
+
+    /** Stores [kind] as what Last used opens on; a fixed or Automatic start leaves the stored one alone. */
+    private fun storeLastUsed(kind: FeedKind) {
+        if (!feedKinds.value.lastUsed) return
+        handle[KIND_STORED] = true
         viewModelScope.launch { prefs.set(FeedKindPref, kind) }
+    }
+
+    /** Lifts the media chip with the other picks, whether the Feed opened on it or it was picked since; a facet that no chip stored stores nothing. */
+    private fun liftChip() {
+        if (feedKinds.value.kind.isFamily) {
+            setKind(FeedKind.AUTOMATIC)
+        } else if (handle.contains(KIND_STORED)) {
+            storeLastUsed(FeedKind.AUTOMATIC)
+        }
     }
 
     /** Opens the Inbox on the pending entries of the highlight group [kind], or of its one [work]; the Inbox's own search starts empty. */
@@ -871,11 +899,12 @@ internal class FeedViewModel(
             if (highlight.value != null) return setHighlight(null)
             setView(null)
             // why: a type feed narrows the Inbox by its own media, which no pick holds
-            if (feedKinds.value.scope.isFamily) setKind(FeedKind.AUTOMATIC)
+            liftChip()
             inDraft { FeedFilter() }
             updateApplied(FeedFilter())
             return
         }
+        liftChip()
         inDraft { FeedFilter() }
         setView(null)
         setChannel(null)
@@ -1048,7 +1077,8 @@ internal class FeedViewModel(
         val shown = view.feedMode()
         handle[VIEW] = id
         // why: a view holds its own media, so a type feed picked in Settings rests while it shows; the default brings it back
-        if (id == null || kind.isFamily) handle[KIND] = FeedKind.AUTOMATIC.name.takeIf { id != null }
+        // why: once a chip is stored, the stored kind is the next start's; the default of this Feed is then every family, not that chip
+        if (id == null || kind.isFamily) handle[KIND] = FeedKind.AUTOMATIC.name.takeIf { id != null || handle.contains(KIND_STORED) }
         handle[MODE] = shown.name
         handle[queryKey(shown)] = view.text.orEmpty()
         handle[CHANNEL] = view.facets.channel()
@@ -1204,7 +1234,10 @@ internal class FeedViewModel(
 
     private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: FeedKinds, val shelves: List<MusicShelfContent>)
 
-    /** What the subscriptions and the feed offer; [follows] holds each followed family with the subscriptions the Inbox lists of it, and [pending] the families it lists entries of. */
+    /**
+     * What the subscriptions and the feed offer; [follows] holds each followed family with the subscriptions the Inbox lists of it, [pending] the
+     * families it lists entries of, and [lastUsed] says whether the Feed opens on the chip picked last.
+     */
     private class FeedKinds(
         val kinds: List<FeedKind>,
         val kind: FeedKind,
@@ -1213,6 +1246,7 @@ internal class FeedViewModel(
         val offeredSources: List<String>,
         val follows: Map<FeedKind, Set<SubKey>>,
         val pending: Set<FeedKind>,
+        val lastUsed: Boolean,
     ) {
         val effective: FeedKind get() = kind.shown(resolved)
 
@@ -1287,6 +1321,7 @@ internal class FeedViewModel(
         const val SHELF = "shelf"
         const val LIMIT = "limit"
         const val KIND = "kind"
+        const val KIND_STORED = "kind.stored"
         const val HIGHLIGHT = "highlight"
         const val HIGHLIGHT_WORK = "highlight.work"
         const val HIGHLIGHT_FOLLOWS = "highlight.follows"

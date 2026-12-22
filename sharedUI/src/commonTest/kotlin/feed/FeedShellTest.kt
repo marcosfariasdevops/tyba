@@ -298,7 +298,6 @@ class FeedShellTest : UiTest() {
         // why: the videos lead here, so Automatic resolves to the same kind the saved type feed shows
         vm.uiState.first { it.items?.size == 4 && it.resolved == FeedKind.VIDEOS }
 
-        vm.setKind(FeedKind.AUTOMATIC)
         vm.pickMedia(null)
 
         assertEquals(5, vm.uiState.first { it.items?.size == 5 }.items?.size)
