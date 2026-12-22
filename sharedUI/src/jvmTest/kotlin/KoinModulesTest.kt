@@ -48,7 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -140,7 +139,6 @@ class KoinModulesTest {
             assertSame(koin.get<LocalBookRepository>(), koin.get<LocalBookRepository>())
             assertSame(koin.get<QueueRepository>(), koin.get<QueueRepository>())
             assertSame(koin.get<TrackingRepository>(), koin.get<TrackingRepository>())
-            assertSame(koin.get<UpdatesRepository>(), koin.get<UpdatesRepository>())
             assertSame(koin.get<ChannelRepository>(), koin.get<ChannelRepository>())
             assertSame(koin.get<SubscriptionRepository>(), koin.get<SubscriptionRepository>())
             assertSame(koin.get<FeedRepository>(), koin.get<FeedRepository>())

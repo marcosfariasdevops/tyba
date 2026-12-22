@@ -333,7 +333,7 @@ class MigrationTest {
         val queue = db.queue().list().associateBy { it.itemId }
         assertEquals(5.0, queue.getValue("e25").entry?.number)
         assertEquals(null, queue.getValue("plain").entry)
-        assertEquals("sr", db.updates().list().single().entry?.seriesId)
+        assertEquals("sr", db.inbox().list().single().entry?.seriesId)
         assertEquals("sr", db.playlists().entries(1).single().entry?.seriesId)
         assertEquals("sr", db.downloads().get("pt", "e24")?.entry?.seriesId)
         db.close()
@@ -678,7 +678,7 @@ class MigrationTest {
         val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
             assertEquals(ItemKind.MEDIA, db.feed().observe().first().single().kind)
-            assertEquals(ItemKind.MEDIA, db.updates().list().single().kind)
+            assertEquals(ItemKind.MEDIA, db.inbox().list().single().kind)
             assertEquals(ItemKind.MEDIA, db.history().list().single().kind)
             assertEquals(ItemKind.MEDIA, db.downloads().get("rss", "d")?.itemKind)
             assertEquals(ItemKind.MEDIA, db.queue().list().single().kind)
@@ -751,19 +751,36 @@ class MigrationTest {
                 listOf("rss", "u-unread", "plain", "Plain", "PODCAST", "Unread", "http://u-unread", "33", "LEGACY", null, null, "rss:u-unread", "rss", "plain", "0", "MEDIA"),
             )
             assertEquals(expected, inbox)
-            assertEquals(
-                listOf(
-                    listOf<String?>("manga", "u-chapter", null),
-                    listOf<String?>("rss", "u-read", "22"),
-                    listOf<String?>("rss", "u-unread", null),
-                ),
-                rowsAt(file, "SELECT source, itemId, readAtMillis FROM updates ORDER BY source, itemId"),
-            )
             val indexColumns = rowsAt(file, "SELECT name FROM pragma_index_list('inbox_events')").map { it.single()!! }.associateWith { name ->
                 rowsAt(file, "SELECT name FROM pragma_index_info('$name') ORDER BY seqno").map { it.single()!! }
             }
             assertTrue(indexColumns.values.any { it == listOf("ackAtMillis", "subSource", "subCreatorId") }, "missing ack/sub indexes: $indexColumns")
             assertTrue(indexColumns.values.any { it == listOf("entryKey") }, "missing entryKey index: $indexColumns")
+        } finally {
+            file.deleteQuietly()
+        }
+    }
+
+    @Test fun v56To57DropsTheUpdatesTableAndItsSyncLogAndKeepsTheInbox() = runBlocking<Unit> {
+        val file = fileAt(56) {
+            execSQL("INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis) VALUES ('rss', 'u', 'c', 'C', 'VIDEO', 't', 'u', 1)")
+            execSQL(
+                "INSERT INTO inbox_events (source, itemId, creatorId, creatorName, type, title, url, entryKey, subSource, subCreatorId, generation, firstSeenAtMillis, discovery) " +
+                    "VALUES ('rss', 'u', 'c', 'C', 'VIDEO', 't', 'u', 'rss:u', 'rss', 'c', 0, 1, 'LEGACY')",
+            )
+            execSQL("INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('updates', '[\"rss\",\"u\"]', 1, 'a', 0, 1, '{}')")
+            execSQL("INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('inbox_events', '[\"rss\",\"u\"]', 1, 'a', 0, 2, '{}')")
+        }
+        // why: without the app's open callback, so what is left of the sync log is the migration's doing
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        try {
+            assertEquals(listOf("u"), db.inbox().list().map { it.itemId })
+        } finally {
+            db.close()
+        }
+        try {
+            assertEquals(emptyList(), rowsAt(file, "SELECT name FROM sqlite_master WHERE tbl_name = 'updates'"))
+            assertEquals(listOf(listOf<String?>("inbox_events")), rowsAt(file, "SELECT tbl FROM sync_log"))
         } finally {
             file.deleteQuietly()
         }

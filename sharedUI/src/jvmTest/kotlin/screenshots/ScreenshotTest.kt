@@ -655,7 +655,7 @@ class ScreenshotTest {
         }
     }
 
-    // why: the detail page's contract (docs/ui.md) is no destination, and a creator's or a media link's page is drawn without the way to it, so these shots draw the page alone over fixture data; medium is 700 dp, inside the medium class
+    // why: for a scene the app is not opened for (a component with no destination of its own, or a page whose way there is not the point), drawn alone over fixture data; medium is 700 dp, inside the medium class
     @OptIn(DelicateCoilApi::class)
     private fun sceneShot(
         name: String,

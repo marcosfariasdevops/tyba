@@ -78,7 +78,7 @@ class InboxReleasesTest {
                 ),
             )
 
-            lib.updates.settle()
+            lib.inbox.settle()
 
             val rows = lib.db.inbox().list().associateBy { it.itemId }
             assertEquals(setOf("b1", "a", "a13"), rows.keys)
@@ -108,7 +108,7 @@ class InboxReleasesTest {
         // why: three devices recorded the copies apart, so no two of the rows share a key
         lib.db.inbox().insertIgnore(listOf(acknowledged.pendingCopy(a, "device-1:12", InboxAckOrigin.UNDONE), acknowledged.pendingCopy(newer, "device-2:12")))
 
-        lib.updates.settle()
+        lib.inbox.settle()
 
         val rows = lib.db.inbox().list().associateBy { it.itemId }
         assertNotNull(rows.getValue("b1").ackAtMillis)
@@ -124,7 +124,7 @@ class InboxReleasesTest {
         val gone = chapter(preferred, "gone", hour = 1)
         lib.db.inbox().insertIgnore(listOf(acknowledged.pendingCopy(a, "device-1:12"), acknowledged.pendingCopy(gone, "device-1:12", InboxAckOrigin.UNDONE)))
 
-        lib.updates.settle()
+        lib.inbox.settle()
 
         assertNull(lib.db.inbox().list().single { it.itemId == "a" }.ackAtMillis)
     }
@@ -137,7 +137,7 @@ class InboxReleasesTest {
         lib.inbox.acknowledge(setOf(lib.db.inbox().list().single().entryKey), InboxAckOrigin.OPEN)
 
         lib.round(secondSeason)
-        lib.updates.settle()
+        lib.inbox.settle()
 
         val rows = lib.db.inbox().list().associateBy { it.itemId }
         assertNotNull(rows.getValue("s1e1").ackAtMillis)
