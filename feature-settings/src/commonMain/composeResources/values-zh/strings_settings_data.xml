@@ -37,7 +37,7 @@
     <string name="data_categories_cleared">已清除分类</string>
     <string name="data_backup_title">备份内容</string>
     <string name="data_section_titles_hint">订阅、分组、媒体关联和追踪列表及其标签</string>
-    <string name="data_section_history_hint">观看历史、进度、更新和下载记录</string>
+    <string name="data_section_history_hint">观看历史、进度和下载记录</string>
     <string name="data_section_playlists_hint">播放列表、文件夹、书签和播放队列</string>
     <string name="data_section_extensions_hint">仓库、扩展（从其仓库重新安装）和域名授权</string>
     <string name="data_section_settings_hint">你的设备共享的设置</string>

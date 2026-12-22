@@ -347,7 +347,7 @@ private fun runKey(r: HistoryRow.Run): String = "run/${r.latest.source}/${checkN
 
 /** "Part 3 of 12 · Creator" for a multi-part item (partIndex is 1-based), else the creator; an entry names "Series · S2 E5" in its place. */
 @Composable
-private fun historyMeta(e: HistoryEntry, copies: List<FeedItem> = emptyList()): String? {
+internal fun historyMeta(e: HistoryEntry, copies: List<FeedItem> = emptyList()): String? {
     val creator = e.toPlayItem().channelTargets(copies).map { it.creator }.channelLabel().ifEmpty { e.creatorName }
     val who = listOfNotNull(e.entry?.let { entryMeta(it, Terms.of(e.type)) } ?: creator, pageProgress(e)).joinToString(" · ").ifEmpty { null }
     val count = e.partCount?.takeIf { it >= 2 } ?: return who
