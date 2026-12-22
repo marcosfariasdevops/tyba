@@ -156,7 +156,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.memberTypeLabel
@@ -420,13 +419,6 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
             }
         },
         tabs,
-        loading = when {
-            page == null -> true
-            selected == null -> members.any { it.loading } && page.recent.none { gate.visibility(it.item) != ContentVisibility.HIDE }
-            channel != null -> channel.loading
-            series != null -> series.loadingEntries
-            else -> false
-        },
     )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
