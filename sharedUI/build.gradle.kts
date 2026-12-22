@@ -107,6 +107,10 @@ configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclud
 // golden run never rides on the other tests' load; `check` runs verifyScreenshots, `recordScreenshots` rewrites the goldens.
 tasks.named<Test>("jvmTest") { filter.excludeTestsMatching("*.screenshots.*") }
 
+// why: one JVM runs all of this module's UI tests, and Gradle's default heap of 512 MB ran out at about 1800 of them: the worker then hung
+// on an OutOfMemoryError until the job's timeout, with no test named
+tasks.withType<Test>().configureEach { maxHeapSize = "1g" }
+
 fun screenshotTask(name: String, mode: String) = tasks.register<Test>(name) {
     group = "verification"
     val compilation = kotlin.targets.getByName("jvm").compilations.getByName("test")
