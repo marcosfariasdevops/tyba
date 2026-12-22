@@ -31,6 +31,7 @@ expect "scripts/check/docs.sh
 scripts/release/tag.sh
 packaging/flatpak/x.yml
 .github/workflows/nightly.yml
+.github/workflows/nightly-report.yml
 .github/workflows/release.yml
 .github/workflows/pr-agent.yml
 .github/workflows/review.yml

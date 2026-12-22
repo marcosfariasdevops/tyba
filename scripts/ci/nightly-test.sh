@@ -70,5 +70,34 @@ if [ "$got" != "$want" ]; then
     failed=1
 fi
 
+# report <open issue, or ""> <conclusion> <the gh calls that write, one per line>
+report() {
+    : > "$NIGHTLY_STATE/gh-calls"
+    PATH="$NIGHTLY_STATE/bin:$PATH" GH_REPO=owner/repo OPEN_ISSUE=$1 GH_CALLS="$NIGHTLY_STATE/gh-calls" \
+        sh scripts/ci/nightly.sh report desktop "$2" 42 > /dev/null
+    got=$(cat "$NIGHTLY_STATE/gh-calls")
+    if [ "$got" != "$3" ]; then
+        printf 'FAIL report %s with open issue %s\n  want: %s\n  got:  %s\n' "$2" "${1:-none}" "$3" "$got"
+        failed=1
+    fi
+}
+mkdir -p "$NIGHTLY_STATE/bin"
+cat > "$NIGHTLY_STATE/bin/gh" <<'EOF'
+#!/bin/sh
+case "$1 $2" in
+    "issue list") printf '%s' "$OPEN_ISSUE" ;;
+    "api "*) echo "- package-macos-x64: failure" ;;
+    "issue create") echo "issue create $4 $8" >> "$GH_CALLS" ;;
+    *) echo "$1 $2 $3" >> "$GH_CALLS" ;;
+esac
+EOF
+chmod +x "$NIGHTLY_STATE/bin/gh"
+report "" success ""
+report 7 success "issue close 7"
+report "" failure "label create nightly
+issue create The nightly run of desktop fails owner"
+report 7 failure "issue comment 7"
+report 7 cancelled ""
+
 [ $failed = 0 ] && echo "nightly.sh: all cases pass"
 exit $failed

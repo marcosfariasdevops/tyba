@@ -13,12 +13,13 @@ on:
         type: boolean
         default: false
   # why: dev is the default branch, so the schedule builds dev. In this workflow, not a job of nightly.yml, so a failure
-  # has its own run and notification and is not lost among the fuzzing findings. Off the full hour, when GitHub delays schedules most
+  # has its own run and issue (nightly-report.yml) and is not lost among the fuzzing findings. Off the full hour, when GitHub delays schedules most
   schedule:
     - cron: '23 3 * * *'
   # why: builds the packages of a branch on request, for a Kotlin change that could break one (gh workflow run desktop.yml --ref <branch>)
   workflow_dispatch:
   # why: a pull request into a milestone branch runs the light gate (ADR 0024); the milestone's pull request into dev builds the packages
+  # when the milestone changed the packaging
   pull_request:
     branches-ignore: ['milestone/**']
     # why: only what decides how a package is made. macOS runners are scarce, none of the first 32 red runs came from a Kotlin change, and
@@ -126,7 +127,9 @@ jobs:
   # why: only this job writes, and only when release.yml asks; the package jobs keep the read-only token
   upload:
     needs: package
-    if: ${{ inputs.upload }}
+    # why: a macOS job GitHub finds no runner for must not hold back the packages that built (#1549, release 0.14.0). The run stays red, and
+    # rerunning its failed jobs builds the missing package and runs this again, which replaces the files
+    if: ${{ !cancelled() && inputs.upload }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

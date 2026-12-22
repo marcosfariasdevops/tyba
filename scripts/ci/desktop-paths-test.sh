@@ -62,8 +62,9 @@ expect yes desktopApp/build.gradle.kts desktopApp/proguard-rules.pro packaging/m
     build-logic/convention/src/main/kotlin/Conventions.kt gradle/libs.versions.toml gradle/wrapper/gradle-wrapper.properties \
     build.gradle.kts settings.gradle.kts gradle.properties scripts/ci/jdk.sh scripts/release/version.sh .github/workflows/desktop.yml
 
-# why: the paths above leave Kotlin changes to the nightly run and the release to its own call, so losing either would go unseen
-for trigger in schedule workflow_call; do
+# why: the paths above leave Kotlin changes to the nightly run and the release to its own call and the check
+# before it to a run by hand, so losing one would go unseen
+for trigger in schedule workflow_call workflow_dispatch; do
     awk -v key="  $trigger:" '/^on:$/ { on=1; next } on && /^[^ ]/ { exit } on && $0 == key { found=1 } END { exit !found }' "$workflow" || {
         printf 'desktop.yml: the %s trigger is missing\n' "$trigger" >&2
         exit 1
