@@ -37,4 +37,12 @@
     <string name="notify_for_often">我常看的频道</string>
     <string name="notify_for_chosen">仅我开启的频道</string>
     <string name="notify_often_empty">还没有频道属于“常看”层级，因此在有观看记录之前不会有通知。此选择会保留。</string>
+    <string name="notify_system_allowed">已允许</string>
+    <string name="notify_system_blocked">已在 Android 设置中阻止，因此不会显示通知。刷新和“待看”不受影响。</string>
+    <string name="notify_system_open">打开设置</string>
+    <string name="notify_desktop_tray">在此系统上，只有窗口隐藏到托盘时 Tyba 才能通知你。在 外观 › 布局 中开启“关闭时最小化”即可隐藏到托盘。</string>
+    <string name="notify_desktop_none">此系统没有显示通知的服务，因此 Tyba 无法通知你。新内容仍会出现在“最近”和“待看”中。</string>
+    <string name="refresh_battery_none">Android 未设限制</string>
+    <string name="refresh_battery_delayed">Android 可能为省电而推迟检查，因此新内容可能晚于此处设置的间隔出现</string>
+    <string name="refresh_battery_stopped">Android 限制了 Tyba 的电池用量，因此不会在后台检查。打开应用时仍会刷新。</string>
 </resources>

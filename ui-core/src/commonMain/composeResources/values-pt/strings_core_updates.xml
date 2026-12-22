@@ -1,5 +1,5 @@
 <resources>
-    <string name="updates_section_smart">Atualizações inteligentes</string>
+    <string name="updates_section_refresh">Atualização</string>
     <string name="updates_refresh_now">Atualizar agora</string>
     <string name="updates_refresh_now_hint">Verifica os canais que estão na vez. Parar mantém o que já foi buscado.</string>
     <string name="updates_smart">Atualizações inteligentes</string>

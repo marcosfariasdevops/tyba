@@ -51,8 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_short
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -204,7 +202,7 @@ class GroupRulesUiTest : UiTest() {
         setContent { TestApp(graph, testPlayerUi(graph)) }
         val subscriptions = hasContentDescription(s(CoreRes.string.nav_subscriptions)) and hasClickAction()
         onAllNodes(subscriptions).onFirst().performClick()
-        val manage = (hasText(s(Res.string.subs_groups_short)) or hasContentDescription(s(CoreRes.string.subs_manage_groups))) and hasClickAction()
+        val manage = hasContentDescription(s(CoreRes.string.subs_manage_groups)) and hasClickAction()
         onAllNodes(manage).onFirst().performClick()
         val group = hasTestTag("group-row") or hasTestTag("group-card")
         onAllNodes(group).onFirst().performClick()

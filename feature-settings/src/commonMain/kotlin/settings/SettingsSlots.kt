@@ -38,7 +38,7 @@ class SettingsSlots(
     val historySourcesPage: @Composable (model: SettingsModel, openId: String?, onOpen: (String?) -> Unit, onBack: () -> Unit) -> Unit,
     /** Notifications & refresh › Notifications, under its header when `shown` is null or alone when it is `shown` (the updates feature's). */
     val notifications: @Composable (model: SettingsModel, shown: SettingsSection?) -> Unit,
-    /** Notifications & refresh › Smart updates, under its header when `shown` is null or alone when it is `shown` (the updates feature's). */
+    /** Notifications & refresh › Refresh, under its header when `shown` is null or alone when it is `shown` (the updates feature's). */
     val smartUpdates: @Composable (model: SettingsModel, shown: SettingsSection?) -> Unit,
     /** Notifications & refresh › Autoload, under its header when `shown` is null or alone when it is `shown` (the updates feature's). */
     val autoload: @Composable (model: SettingsModel, shown: SettingsSection?) -> Unit,

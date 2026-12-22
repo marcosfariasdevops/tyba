@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -24,7 +23,6 @@ class BackupSectionsTest {
     private val sub = Subscription(RSS_SOURCE, "http://a", "A", url = "http://a")
     private fun hist(id: String, at: Long, pos: Long = 0) = HistoryEntry("rss", id, ContentType.VIDEO, id, "http://$id", positionMillis = pos, lastWatchedAtMillis = at)
     private fun work(id: String, at: Long, notes: String = "") = TrackedWork("rss", id, ContentType.VIDEO, id, notes = notes, addedAtMillis = 1, updatedAtMillis = at)
-    private fun update(id: String, read: Long?) = UpdateEntry("rss", id, "c", "C", ContentType.VIDEO, id, "http://$id", roundAtMillis = 5, readAtMillis = read)
     private fun queued(id: String, position: Int, current: Boolean = false) = QueueEntry(position = position, source = "rss", itemId = id, type = ContentType.VIDEO, title = id, url = "http://$id", current = current)
 
     @Test fun anExportHoldsOnlyThePickedSectionsAndARestoreTouchesNothingElse() = runTest {
@@ -90,32 +88,26 @@ class BackupSectionsTest {
         assertEquals(1, dst.db.playlists().list().count { it.builtin == null })
     }
 
-    @Test fun mergeKeepsReadMarksAndAddsTheBackupsQueueAfterTheLocalOne() = runTest {
+    @Test fun mergeAddsTheBackupsQueueAfterTheLocalOne() = runTest {
         val src = testGraph()
-        src.db.updates().insertIgnore(listOf(update("u1", read = 7), update("u2", read = null), update("u3", read = 8)))
         src.db.queue().insert(queued("q1", 0, current = true))
         src.db.queue().insert(queued("q2", 1))
         val dst = testGraph()
-        dst.db.updates().insertIgnore(listOf(update("u1", read = null), update("u2", read = 3)))
         dst.db.queue().insert(queued("q0", 0, current = true))
         dst.db.queue().insert(queued("q2", 1))
         dst.backup.restore(src.backup.export())
-        val u = dst.db.updates().list().associateBy { it.itemId }
-        assertEquals(mapOf("u1" to 7L, "u2" to 3L, "u3" to 8L), u.mapValues { it.value.readAtMillis })
         val q = dst.db.queue().list()
         assertEquals(listOf("q0", "q2", "q1"), q.map { it.itemId })
         assertEquals(listOf("q0"), q.filter { it.current }.map { it.itemId })
     }
 
-    @Test fun replaceSwapsTheQueueAndUpdates() = runTest {
+    @Test fun replaceSwapsTheQueue() = runTest {
         val src = testGraph()
         src.db.queue().insert(queued("q1", 0))
         val dst = testGraph()
         dst.db.queue().insert(queued("q0", 0))
-        dst.db.updates().insertIgnore(listOf(update("u0", null)))
         dst.backup.restore(src.backup.export(), RestoreMode.REPLACE)
         assertEquals(listOf("q1"), dst.db.queue().list().map { it.itemId })
-        assertEquals(emptyList(), dst.db.updates().list())
     }
 
     @Test fun personalizationAndNetworkTravelButSecretsAndDeviceStateNever() = runTest {
