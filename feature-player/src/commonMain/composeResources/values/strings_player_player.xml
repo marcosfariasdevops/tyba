@@ -88,7 +88,7 @@
     <string name="player_aspect_crop">Fill</string>
     <string name="player_aspect_stretch">Stretch</string>
     <string name="player_volume_boost">Volume boost</string>
-    <string name="player_volume_boost_value">%1$d%%</string>
+    <string name="player_volume_boost_value">%1$d%</string>
     <string name="player_ab_loop">A–B loop</string>
     <string name="player_ab_loop_off">Off</string>
     <string name="player_ab_loop_set_a">Set A (%1$s)</string>

@@ -360,25 +360,27 @@ private fun BookReaderEntry(
         when (val state = load) {
             is BookReaderLoad.Ready -> BookReaderReady(player, together, item, state.book, state.startOffset, prefs, watch, uiState, actions, close, infoOpen, { infoOpen = it }) { pageShown = true }
 
-            // why: Surface hands its minimum size to its children, which would stretch the bar over the message; the Box does not
-            else -> Box(Modifier.fillMaxSize()) {
+            // why: the bar takes its own height, so it never covers the message in a short window
+            else -> Column(Modifier.fillMaxSize()) {
                 BackHandler { if (infoOpen) infoOpen = false else close() }
-                when (state) {
-                    BookReaderLoad.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                BookTopBar(item.entry?.seriesTitle ?: item.title, null, close, onInfo = { infoOpen = true })
+                Box(Modifier.weight(1f)) {
+                    when (state) {
+                        BookReaderLoad.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
 
-                    BookReaderLoad.Unsupported -> BookReaderMessage(stringResource(ReaderRes.string.book_reader_unsupported), close)
+                        BookReaderLoad.Unsupported -> BookReaderMessage(stringResource(ReaderRes.string.book_reader_unsupported), close)
 
-                    BookReaderLoad.NotOnDevice -> BookReaderMessage(stringResource(ReaderRes.string.book_reader_not_on_device), close)
+                        BookReaderLoad.NotOnDevice -> BookReaderMessage(stringResource(ReaderRes.string.book_reader_not_on_device), close)
 
-                    is BookReaderLoad.Refused -> BookReaderMessage(stringResource(state.reason.message()), close)
+                        is BookReaderLoad.Refused -> BookReaderMessage(stringResource(state.reason.message()), close)
 
-                    is BookReaderLoad.Failed -> if (diagnoseSourceError(state.error) != SourceErrorKind.OTHER) {
-                        BookReaderRecovery(state.error, { attempt++ }, close, extensions, device)
-                    } else {
-                        BookReaderMessage(state.message, close) { attempt++ }
+                        is BookReaderLoad.Failed -> if (diagnoseSourceError(state.error) != SourceErrorKind.OTHER) {
+                            BookReaderRecovery(state.error, { attempt++ }, close, extensions, device)
+                        } else {
+                            BookReaderMessage(state.message, close) { attempt++ }
+                        }
                     }
                 }
-                BookTopBar(item.entry?.seriesTitle ?: item.title, null, close, Modifier.align(Alignment.TopCenter), onInfo = { infoOpen = true })
             }
         }
     }

@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -79,7 +80,7 @@ class MarkWatchedTest {
         val failing = object : TrackingRepository by l.tracking {
             override suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone): Unit = error("disk full")
         }
-        val history = RoomHistoryRepository(l.db, l.prefs, l.thisDevice, l.deviceSync, failing, lazy { l.mediaLinkRepository }, l.gatekeeper, l.sourceCalls, l.scope) { 1_000L }
+        val history = RoomHistoryRepository(l.db, l.prefs, l.thisDevice, l.deviceSync, failing, lazy { l.mediaLinkRepository }, l.gatekeeper, l.sourceCalls, l.scope, l.defaultDispatcher) { 1_000L }
         assertFailsWith<IllegalStateException> { history.markWatched((1..3).map(::chapter)) }
         assertEquals(emptyList(), l.db.history().observeOfSeries("a", "m").first())
     }

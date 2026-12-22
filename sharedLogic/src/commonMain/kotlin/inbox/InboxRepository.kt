@@ -105,7 +105,10 @@ public interface InboxView {
  * never writes the finished state.
  */
 public interface InboxRepository {
-    /** The Inbox under [filter], which may change while a screen shows it. */
+    /**
+     * The Inbox under [filter], which may change while a screen shows it. The view shares its reads, so it collects [filter] in the repository's own scope, not
+     * the caller's, for as long as something reads the view: a filter that depends on the caller's scope must end with it.
+     */
     public fun view(filter: Flow<InboxFilter>): InboxView
 
     /** Pending events that pass [filter], grouped by series work or followed publisher, newest event first, then key. */

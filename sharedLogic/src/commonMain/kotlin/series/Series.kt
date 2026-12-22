@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.matchPending
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookContentsEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -44,6 +45,8 @@ public data class SeriesInfo(
     val error: String? = null,
     /** Typed cause of [error] while in memory; cleared on success and retry. */
     val errorCause: Throwable? = null,
+    /** A local book's table of contents; empty for any other series, and for a book without one. */
+    val contents: List<BookContentsEntry> = emptyList(),
 )
 
 // why: cached section pages written before inheritance can still hold unrated entries

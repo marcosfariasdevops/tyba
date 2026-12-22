@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeysUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -89,14 +90,17 @@ internal class BrowseViewModel(
     /** What the item menu of a card does. */
     val menu = actions.menuEvents()
 
-    /** What a page's frame does besides searching: the menu, Subscribe and the search results' switches. */
-    val frame = BrowseFrameEvents(menu, ::subscribe, { setDensity(LayoutScreen.SEARCH, it) }, ::setHideSubscribed, ::turnSfwOff)
+    /** What a page's frame does besides searching: the menu, Subscribe and the search results' switches and filters. */
+    val frame = BrowseFrameEvents(menu, ::subscribe, { setDensity(LayoutScreen.SEARCH, it) }, ::setHideSubscribed, ::turnSfwOff, FacetFilters(handle))
 
     /** The search field every Browse page shares: its query, scope, results and suggestions. */
     val field = SearchField(browse, handle, viewModelScope)
 
     /** The search of a "See all N" page: one source's full results, apart from the grouped results. */
     val resultsSearch = browse.searchSession(viewModelScope)
+
+    /** What narrows the results of that page, kept over process death as the page itself is. */
+    val resultsFilters = FacetFilters(handle, "results")
 
     /** The "See all" page [resultsSearch] holds the results of. */
     private var resultsFor: BrowseResultsRoute? = null
@@ -172,6 +176,7 @@ internal class BrowseViewModel(
     fun showResults(route: BrowseResultsRoute) {
         if (resultsFor != route) {
             resultsFor = route
+            resultsFilters.over("${route.source}/${route.query}")
             resultsSearch.clear()
             resultsSearch.setScope(listOf(route.source))
             resultsSearch.submit(route.query)

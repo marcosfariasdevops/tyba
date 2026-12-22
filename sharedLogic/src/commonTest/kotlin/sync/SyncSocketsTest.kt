@@ -27,6 +27,7 @@ class SyncSocketsTest {
             }
         } finally {
             sync.stop()
+            graph.stop()
             graph.db.close()
         }
     }
@@ -43,6 +44,7 @@ class SyncSocketsTest {
             }
         } finally {
             watch.end()
+            graph.stop()
             graph.db.close()
         }
     }

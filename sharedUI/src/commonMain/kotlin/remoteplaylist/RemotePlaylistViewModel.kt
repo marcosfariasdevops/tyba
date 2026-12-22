@@ -12,13 +12,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistResume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.playlistResume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -46,13 +54,18 @@ import kotlinx.coroutines.launch
 internal data class RemoteEntry(val ui: MediaItemUi, val publishedAtMillis: Long?)
 
 /**
- * What a source playlist's page draws (docs/library.md). [items] is null until the first page answers; [cursor] is the next page's, null on the last;
+ * What a source playlist's page draws (docs/library.md). [items] is what the content gate leaves of the loaded ones, null until the first page answers,
+ * [partial] says that it hides some and [hiddenBy] that it hides them all; [covers] are the pictures of the first ones it shows in clear; [cursor] is the next page's, null on the last;
  * [busy] is a page loading and [saving] a save running; [saved] is the library's copy of this playlist, null while it is not saved;
- * [error] is the text of the last failed load or save, [loadFailed] whether that was the load, which stops paging; [density] is the page's layout and [sources] the installed extensions its origin chips name.
+ * [error] is the text of the last failed load or save, [loadFailed] whether that was the load, which stops paging; [density] is the page's layout,
+ * [sources] the installed extensions, which name its source, and [resume] where the playlist goes on among [items].
  */
 @Immutable
 internal data class RemotePlaylistUiState(
     val items: List<RemoteEntry>? = null,
+    val partial: Boolean = false,
+    val hiddenBy: HiddenBy? = null,
+    val covers: List<String?> = emptyList(),
     val cursor: String? = null,
     val busy: Boolean = false,
     val saving: Boolean = false,
@@ -61,12 +74,24 @@ internal data class RemotePlaylistUiState(
     val loadFailed: Boolean = false,
     val density: FeedDensity = LayoutScreen.REMOTE_PLAYLIST.default,
     val sources: InstalledSources = InstalledSources(),
+    val resume: PlaylistResume? = null,
 )
+
+/** The loaded entries as the content gate leaves them: the header and its actions go by the same [shown] ones as the rows. */
+private class GatedEntries(val shown: List<RemoteEntry>, val partial: Boolean, val hiddenBy: HiddenBy?, val covers: List<String?>)
+
+private fun gated(all: List<RemoteEntry>, gate: ContentGate): GatedEntries {
+    val verdicts = all.map { it to gate.visibility(it.ui.item.source, it.ui.item.contentRating) }
+    val shown = verdicts.filter { it.second != ContentVisibility.HIDE }.map { it.first }
+    // why: the page is not masked for one of its items, so a cover the gate blurs on its row is left out of the header
+    val covers = verdicts.filter { it.second == ContentVisibility.SHOW }.take(PREVIEW_COUNT).map { it.first.ui.item.thumbnail }
+    return GatedEntries(shown, shown.size < all.size, gate.emptiedBy(all, { it.ui.item.source }, { it.ui.item.contentRating }), covers)
+}
 
 /**
  * A source playlist, paged through [channels], each item with its status from [itemStatus], and saved to the library as a synced playlist through
- * [playlists]; [actions] are its items' menu. The playlist is the destination's [route], a Koin parameter ([remotePlaylistParameters]); the first page loads when
- * the ViewModel is made.
+ * [playlists]; [gate] hides items from the list and from what the page plays, [actions] are the items' menu and [history] says where it goes on. The
+ * playlist is the destination's [route], a Koin parameter ([remotePlaylistParameters]); the first page loads when the ViewModel is made.
  */
 internal class RemotePlaylistViewModel(
     private val channels: ChannelRepository,
@@ -75,7 +100,9 @@ internal class RemotePlaylistViewModel(
     actions: ItemActions,
     layout: LayoutDensityUseCase,
     sources: InstalledSourcesUseCase,
+    gate: ContentGateUseCase,
     private val prefs: PrefStore,
+    history: HistoryRepository,
     private val route: RemotePlaylistRoute,
 ) : ViewModel() {
     private val paging = MutableStateFlow(Paging())
@@ -85,12 +112,27 @@ internal class RemotePlaylistViewModel(
         .map { ps -> ps.firstOrNull { it.playlist.remoteSource == route.source && it.playlist.remoteId == route.playlistId }?.playlist }
         .distinctUntilChanged()
 
-    private val entries: Flow<List<RemoteEntry>?> = combine(paging.map { it.items }.distinctUntilChanged(), itemStatus.statuses().onStart { emit(itemStatus.statusesNow()) }) { items, statuses ->
-        items?.map { RemoteEntry(statuses.of(it.toPlayItem(route.source)), it.publishedAtMillis) }
+    private val entries: Flow<GatedEntries?> = combine(paging.map { it.items }.distinctUntilChanged(), itemStatus.statuses().onStart { emit(itemStatus.statusesNow()) }, gate.gate()) { items, statuses, g ->
+        items?.map { RemoteEntry(statuses.of(it.toPlayItem(route.source)), it.publishedAtMillis) }?.let { gated(it, g) }
     }
 
     val uiState: StateFlow<RemotePlaylistUiState> = combine(paging, entries, saved, density, sources.sources().onStart { emit(InstalledSources()) }) { p, e, s, d, i ->
-        RemotePlaylistUiState(e, p.cursor, p.loading, p.saving, s, p.loadError ?: p.saveError, p.loadError != null, d, i)
+        RemotePlaylistUiState(
+            items = e?.shown,
+            partial = e?.partial == true,
+            hiddenBy = e?.hiddenBy,
+            covers = e?.covers.orEmpty(),
+            cursor = p.cursor,
+            busy = p.loading,
+            saving = p.saving,
+            saved = s,
+            error = p.loadError ?: p.saveError,
+            loadFailed = p.loadError != null,
+            density = d,
+            sources = i,
+        )
+    }.combine(history.watched().onStart { emit(emptyMap()) }) { s, watched ->
+        s.copy(resume = s.items?.let { rows -> playlistResume(rows.map { it.ui.item }, watched) })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), RemotePlaylistUiState(density = density.value))
 
     /** What the items' menus offer and do. */

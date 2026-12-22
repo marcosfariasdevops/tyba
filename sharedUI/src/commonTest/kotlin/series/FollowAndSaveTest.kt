@@ -1,9 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -18,9 +21,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -53,10 +59,14 @@ globalThis.extension = {
         return lib
     }
 
-    private fun ComposeUiTest.open(followed: Boolean = false, saved: Boolean = false) {
+    private fun ComposeUiTest.open(followed: Boolean = false, saved: Boolean = false, gate: ContentGate = ContentGate()) {
         val lib = seededGraph(followed, saved)
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
-        waitFor(hasContentDescription("Ch 1", substring = true))
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                CompositionLocalProvider(LocalContentGate provides gate) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) }
+            }
+        }
+        waitFor(if (gate.sfwMode) hasTestTag("detail-follow") else hasContentDescription("Ch 1", substring = true))
     }
 
     private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)
@@ -96,6 +106,42 @@ globalThis.extension = {
         waitFor(hasText("Follow") and hasClickAction())
         assertNotNull(saved())
         onNode(hasText("Plan to read", substring = true) and hasClickAction()).assertExists()
+    }
+
+    @Test fun theDialogsOfABlurredPageDoNotNameTheWork() = runComposeUiTest(420, 2000) {
+        // why: a source for adults, so its unrated work is masked
+        open(followed = true, saved = true, gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR, adultSources = setOf("c.ext")))
+        val named = hasText("Manga", substring = true) or hasContentDescription("Manga", substring = true)
+        fun unnamed() = onAllNodes(named, useUnmergedTree = true).assertCountEquals(0)
+        waitFor(hasText("Following") and hasClickAction())
+        click("Following")
+        waitFor(hasText("Stop following •••••?"))
+        unnamed()
+        click("Cancel")
+        onNode(hasText("Plan to read", substring = true) and hasClickAction()).performClick()
+        waitFor(hasTestTag("tracking-dialog"))
+        waitFor(hasText("•••••") and hasAnyAncestor(hasTestTag("tracking-dialog")))
+        unnamed()
+        click("Remove from library")
+        waitFor(hasText("Remove ••••• from your library?"))
+        unnamed()
+    }
+
+    @Test fun theFollowDialogOfABlurredPageDoesNotNameTheWork() = runComposeUiTest(420, 2000) {
+        open(gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR, adultSources = setOf("c.ext")))
+        waitFor(hasText("Follow") and hasClickAction())
+        click("Follow")
+        waitFor(hasTestTag("subscribe-dialog"))
+        onAllNodes(hasText("Manga", substring = true), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun aBlurredPageDoesNotOfferToLinkTheWork() = runComposeUiTest(420, 2000) {
+        open(gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR, adultSources = setOf("c.ext")))
+        val more = hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-actions"))
+        waitFor(more)
+        onNode(more).performClick()
+        waitFor(hasText("Change cover", substring = true))
+        onNode(hasText("Add to media link", substring = true)).assertDoesNotExist()
     }
 
     @Test fun removingFromTheLibraryKeepsFollowing() = runComposeUiTest(420, 2000) {

@@ -29,8 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -43,8 +41,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -107,10 +103,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -127,22 +121,14 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.StartupNotice
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_excluded
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_included
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_failed_show
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_no_extension
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_has_rule
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_kept_notice
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import kotlinx.coroutines.CoroutineScope
@@ -633,51 +619,3 @@ fun ChipPopup(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit
         }
     }
 }
-
-/** "All" (kept inline) then one chip per group, pick one; collapses after the categories. [stateOf] and [onTap] let the Feed show and clear exclusions. */
-fun groupSegment(
-    groups: List<Group>,
-    selected: Long?,
-    title: String,
-    onInspect: ((Group) -> Unit)? = null,
-    stateOf: ((Group) -> TagState)? = null,
-    onTap: ((Group) -> Unit)? = null,
-    onSelect: (Long?) -> Unit,
-) = ChipSegment(
-    listOf(RowChip("all", selected == null, pinned = true) { FilterChip(selected == null, { onSelect(null) }, { Text(stringResource(CoreRes.string.common_all)) }) }) +
-        groups.map { g ->
-            val state = stateOf?.invoke(g) ?: if (selected == g.id) TagState.INCLUDED else TagState.OFF
-            val excluded = state == TagState.EXCLUDED
-            val on = state != TagState.OFF
-            RowChip("group/${g.id}", on) {
-                val inspectLabel = stringResource(CoreRes.string.groups_channels)
-                val stateLabel = when (state) {
-                    TagState.INCLUDED -> stringResource(CoreRes.string.common_included)
-                    TagState.EXCLUDED -> stringResource(CoreRes.string.common_excluded)
-                    TagState.OFF -> null
-                }
-                // why: a sparkle tells a group that follows a rule (docs/library.md) from one picked by hand
-                FilterChip(
-                    on,
-                    { if (onTap != null) onTap(g) else onSelect(if (excluded) null else g.id) },
-                    { Text(g.name, textDecoration = if (excluded) TextDecoration.LineThrough else null) },
-                    modifier = (if (onInspect == null) Modifier else Modifier.chipInspectable("group/${g.id}", inspectLabel) { onInspect(g) }).then(
-                        if (stateLabel == null) Modifier else Modifier.semantics { stateDescription = stateLabel },
-                    ),
-                    leadingIcon = when {
-                        excluded -> {
-                            { Icon(Icons.Default.Block, null, Modifier.size(FilterChipDefaults.IconSize)) }
-                        }
-
-                        g.rule != null -> {
-                            { Icon(Icons.Default.AutoAwesome, stringResource(CoreRes.string.groups_has_rule), Modifier.size(16.dp)) }
-                        }
-
-                        else -> null
-                    },
-                )
-            }
-        },
-    collapseRank = 1,
-    title = title,
-)

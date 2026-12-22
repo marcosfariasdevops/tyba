@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testAppModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -108,13 +110,6 @@ class ReaderTopBarTest : UiTest() {
         waitForIdle()
     }
 
-    /** Waits for [done], which work on a real thread turns true. */
-    private fun ComposeUiTest.waitFor(done: () -> Boolean) = waitUntil(timeoutMillis = 20_000) {
-        // why: on the Android host nothing composes until the test idles or looks at the tree, so a condition on a plain value alone may wait for ever (#1503)
-        waitForIdle()
-        done()
-    }
-
     private fun ComposeUiTest.shows(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun aBookNotOnThisDeviceKeepsItsMessageInSight() = runComposeUiTest(400, 800) {
@@ -122,6 +117,12 @@ class ReaderTopBarTest : UiTest() {
         waitFor { shows("book-message") }
         assertBarLeavesThePage("book-top-bar")
         onNodeWithText("Close the reader").assertIsDisplayed()
+    }
+
+    @Test fun aMessageInAShortWindowIsUnderTheBar() = runComposeUiTest(800, 320) {
+        openBook(LOCAL_SOURCE, "absent")
+        waitFor { shows("book-message") }
+        assertTrue(onNodeWithTag("book-message").getBoundsInRoot().top >= onNodeWithTag("book-top-bar").getBoundsInRoot().bottom)
     }
 
     @Test fun aBookThatFailedKeepsItsMessageInSight() = runComposeUiTest(400, 800) {

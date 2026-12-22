@@ -9,11 +9,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SubscriptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
@@ -96,24 +99,29 @@ class SubscriptionsViewModelTest : UiTest() {
         assertEquals(listOf(SubKey("rss", "https://h/alpha")), restored.uiState.first { it.groupsFor != null }.groupsFor)
     }
 
-    @Test fun theMediaLinksChipIsKeptOnlyWhileALinkExists() = runTest {
-        seed()
-        val vm = subscriptions()
-        vm.setLinksOnly(true)
-        vm.uiState.first { it.subscriptions != null }
-        // why: with no media link the chip is not offered, so it must not keep hiding everything
-        assertTrue(!vm.uiState.value.linksOnly)
-    }
-
     @Test fun aGroupPickIsKeptWhileTheGroupExistsAndDropsOnceItGoes() = runTest {
         seed()
-        val id = graph.groups.create("Music")
+        val music = groupFacet(graph.groups.create("Music", members = listOf(alpha.key)))
         val vm = subscriptions()
-        vm.uiState.first { it.choices != null }
-        vm.selectScope(FeedFilter(groupId = id))
-        assertEquals(id, vm.uiState.first { it.scope.selection.groupId == id }.scope.selection.groupId)
-        graph.groups.delete(id)
-        assertNull(vm.uiState.first { it.scope.selection.groupId == null }.scope.selection.groupId)
+        assertEquals(listOf(music), vm.uiState.first { it.choices != null }.filter.offers[FacetKind.GROUP])
+        vm.filters.toggleEditor()
+        vm.filters.edit(music, Polarity.EXCLUDE)
+        vm.filters.apply()
+        assertEquals(listOf("Beta"), vm.uiState.first { it.rows.size == 1 }.rows.map { it.name })
+        graph.groups.delete(music.id.toLong())
+        assertEquals(0, vm.uiState.first { it.rows.size == 2 }.filter.picks.activeCount)
+    }
+
+    @Test fun theSearchFindsAMediaLinkByAnyOfItsChannels() = runTest {
+        seed()
+        val gamma = Subscription("other", "g", "Gâmma")
+        db.subscriptions().upsert(gamma)
+        graph.mediaLinkRepository.newMediaLink(alpha.asMember(), gamma.asMember())
+        val vm = subscriptions()
+        vm.uiState.first { it.rows.size == 2 }
+        vm.search("gamma")
+        val state = vm.uiState.first { it.rows.size == 1 }
+        assertTrue(state.narrowed && state.rows.single() is SubscriptionRow.Linked)
     }
 
     @Test fun failedSubscriptionsListsOnlyTheFailedOnes() = runTest {

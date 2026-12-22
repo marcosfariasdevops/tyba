@@ -52,7 +52,6 @@
     <string name="common_off">Off</string>
     <string name="common_include">Include</string>
     <string name="common_exclude_from_feed">Exclude from Feed</string>
-    <string name="common_included">Included</string>
     <string name="common_excluded">Excluded</string>
     <string name="common_expanded">Expanded</string>
     <string name="common_collapsed">Collapsed</string>

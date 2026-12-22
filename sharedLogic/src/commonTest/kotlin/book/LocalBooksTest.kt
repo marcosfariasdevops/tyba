@@ -37,6 +37,26 @@ class LocalBooksTest {
         assertEquals(listOf(r.hash + ".epub"), lib.booksDir.children().map { it.name })
     }
 
+    @Test fun aBooksContentsSayWhereEachLineStarts() = runBlocking {
+        val lib = testGraph()
+        val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
+        val document = lib.localBooks.open(LOCAL_SOURCE, hash).use { it.document }
+        val contents = lib.localBooks.work(hash).contents
+        assertEquals(listOf("One", "Two"), contents.map { it.title })
+        assertEquals(document.toc.map { document.offsetOf(BookPosition(it.chapter, it.block)) }, contents.map { it.offset })
+        assertTrue(contents[0].offset < contents[1].offset)
+        assertEquals(contents, lib.seriesRepository.info(LOCAL_SOURCE, hash).contents)
+    }
+
+    @Test fun aBookWithoutItsCopyHasItsTitleAndNoContents() = runBlocking {
+        val lib = testGraph()
+        val hash = lib.localBooks.importBook(Buffer().write(testEpub())).hash
+        lib.localBooks.removeCopy(hash)
+        val work = lib.localBooks.work(hash)
+        assertEquals("A Test Book", work.series.title)
+        assertTrue(work.series.sections.isEmpty() && work.contents.isEmpty())
+    }
+
     @Test fun importingTwiceKeepsOneRowAndItsStatus() = runBlocking {
         val lib = testGraph()
         val bytes = testEpub()

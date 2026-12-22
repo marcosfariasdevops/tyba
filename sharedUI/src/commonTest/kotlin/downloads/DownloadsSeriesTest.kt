@@ -60,10 +60,23 @@ class DownloadsSeriesTest : UiTest() {
         assertEquals("0 of 2 · 2 left", seriesSummary(s, words(s)))
     }
 
-    @Test fun kindChipsShowOnlyWithBothKinds() {
-        assertEquals(listOf(DownloadFilter.ALL, DownloadFilter.IN_PROGRESS), downloadFilters(listOf(row("1"))))
-        assertEquals(listOf(DownloadFilter.ALL, DownloadFilter.IN_PROGRESS), downloadFilters(listOf(row("v", type = ContentType.VIDEO, number = null))))
-        assertEquals(DownloadFilter.entries, downloadFilters(listOf(row("1"), row("v", type = ContentType.VIDEO, number = null))))
+    @Test fun aSeriesAnyChapterOfWhichIsLeftShowsWithAllOfThem() {
+        val rows = listOf(row("1", size = 5), row("2", DownloadStatus.FAILED, number = 2.0), row("v", type = ContentType.VIDEO, number = null))
+        val series = seriesDownloads(rows)
+        val shown = shownDownloads(rows.filter { it.state == DownloadState.FAILED }, series, "", DownloadSort.RECENT)
+        assertEquals(listOf(2), shown.series.map { it.rows.size })
+        assertEquals(emptyList(), shown.videos)
+        assertEquals(series, shownDownloads(rows, series, "sériés a", DownloadSort.RECENT).series)
+        assertEquals(listOf("v"), shownDownloads(rows, series, "title v", DownloadSort.RECENT).videos.map { it.itemId })
+    }
+
+    @Test fun theOrderAppliesToTheVideos() {
+        fun video(id: String, size: Long) = row(id, type = ContentType.VIDEO, number = null, size = size)
+        val rows = listOf(video("b", 1), video("c", 3), video("a", 2))
+        fun ids(sort: DownloadSort) = shownDownloads(rows, emptyList(), "", sort).videos.map { it.itemId }
+        assertEquals(listOf("b", "c", "a"), ids(DownloadSort.RECENT))
+        assertEquals(listOf("a", "b", "c"), ids(DownloadSort.TITLE))
+        assertEquals(listOf("c", "a", "b"), ids(DownloadSort.SIZE))
     }
 
     @Test fun chapterRowOffersOneActionPerState() {

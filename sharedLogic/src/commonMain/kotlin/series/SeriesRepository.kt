@@ -203,7 +203,7 @@ internal class RoomSeriesRepository(
 ) : SeriesRepository {
 
     override suspend fun info(source: String, seriesId: String): SeriesInfo {
-        if (source == LOCAL_SOURCE) return SeriesInfo(source, localBooks.series(seriesId), followed = false)
+        if (source == LOCAL_SOURCE) return localBooks.work(seriesId).let { SeriesInfo(source, it.series, followed = false, contents = it.contents) }
         val sub = db.subscriptions().get(source, seriesId)?.takeIf { it.kind == SubscriptionKind.SERIES }
         val entry = CacheEntry.series(source, seriesId)
         val cached = sourceCalls.read(entry)
