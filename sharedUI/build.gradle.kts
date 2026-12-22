@@ -107,6 +107,9 @@ configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclud
 // golden run never rides on the other tests' load; `check` runs verifyScreenshots, `recordScreenshots` rewrites the goldens.
 tasks.named<Test>("jvmTest") { filter.excludeTestsMatching("*.screenshots.*") }
 
+// why: one JVM runs every UI test, and at 1800 tests the default 512 MB filled up in the last classes, whose tests then timed out or ran out of heap (#1470)
+tasks.withType<Test>().configureEach { maxHeapSize = "1g" }
+
 fun screenshotTask(name: String, mode: String) = tasks.register<Test>(name) {
     group = "verification"
     val compilation = kotlin.targets.getByName("jvm").compilations.getByName("test")
