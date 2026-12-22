@@ -91,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.view
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
@@ -138,6 +139,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moreSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedFooter
@@ -223,6 +225,8 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val name = info?.name ?: sub?.name ?: route.name ?: stringResource(CoreRes.string.a11y_sr_loading)
     val avatar = info?.avatar ?: sub?.avatar ?: route.avatar
     val density = state.density
+    // why: DetailPage masks the page itself; a dialog opened over it has to mask the name too
+    val blurred = LocalContentGate.current.visibility(route.source, null) == ContentVisibility.BLUR
     val nav = LocalShell.current.nav
     val uri = LocalUriHandler.current
     val prefs = koinInject<PrefStore>()
@@ -324,7 +328,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     if (state.confirmUnsub) {
         ConfirmDialog(
             title = stringResource(CoreRes.string.subs_unsub_title),
-            text = stringResource(CoreRes.string.subs_unsub_body, name),
+            text = stringResource(CoreRes.string.subs_unsub_body, if (blurred) name.masked() else name),
             confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
             destructive = true,
             onConfirm = viewModel::unsubscribe,

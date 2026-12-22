@@ -278,8 +278,10 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
     val gate = LocalContentGate.current
     // why: the page passes its strictest member's rating, so a member the gate hides is left out rather than hiding the others with it
     val members = remember(page, gate) { page?.members.orEmpty().filter { gate.shows(it.view.key.source, it.rating) } }
-    val rating = gate.strictest(members.ifEmpty { page?.members.orEmpty() })
-    val blurred = gate.visibility("", rating) == ContentVisibility.BLUR
+    // why: while the open series' own rating loads, its source's default would pass for it and show what the header then masks
+    val ratingPending = page == null || (state.ratingPending && members.any { it.view.tabKey == state.tabKey })
+    val rating = if (ratingPending) null else gate.strictest(members.ifEmpty { page.members })
+    val blurred = (ratingPending && gate.sfwMode) || gate.visibility("", rating) == ContentVisibility.BLUR
     // why: a row says who made it, so while the page masks its members' names an unrated row of a general member goes by the page's rating too
     val rowGate = remember(gate, members, blurred) { if (blurred) gate.copy(adultSources = gate.adultSources + members.map { it.view.key.source }) else gate }
     val density = items.density
@@ -312,8 +314,9 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
     var pickingAvatar by remember { mutableStateOf(false) }
     var unfollowing by remember { mutableStateOf<MemberView?>(null) }
 
-    val face = members.firstOrNull { it.view.key == link?.avatarMember }?.view
     val faces = members.map { it.view }.filter { it.avatar != null }
+    // why: the link's own pick may be a member the gate hides
+    val face = faces.firstOrNull { it.key == link?.avatarMember } ?: faces.firstOrNull()
     val overflow = listOfNotNull(
         // why: a second labelled button pushes the menu to a line of its own on a phone and in the pane
         DetailAction(stringResource(SubscriptionsRes.string.media_link_add_member), Icons.Default.PersonAdd) { events.onAddingMember(true) },
@@ -332,7 +335,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
             source = null,
             art = DetailArt.Portrait(face?.avatar, face?.key?.source),
             rating = rating,
-            ratingPending = page == null,
+            ratingPending = ratingPending,
             sourceName = members.map { it.view.key }.filter { !it.isReference }.map { sourceLabel(it.source, extensions) }.distinct().joinToString(", ").ifEmpty { null },
             summary = listOfNotNull(stringResource(SubscriptionsRes.string.media_link), watched).joinToString(" · "),
         ),
@@ -425,14 +428,14 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
     unfollowing?.let { m ->
         ConfirmDialog(
             title = stringResource(CoreRes.string.subs_unsub_title),
-            text = stringResource(CoreRes.string.subs_unsub_body, m.name),
+            text = stringResource(CoreRes.string.subs_unsub_body, if (blurred) m.name.masked() else m.name),
             confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
             destructive = true,
             onConfirm = { events.onUnfollow(m.key) },
             onDismiss = { unfollowing = null },
         )
     }
-    if (pickingAvatar) AvatarDialog(faces, link?.avatarMember, extensions, events.onAvatar) { pickingAvatar = false }
+    if (pickingAvatar) AvatarDialog(faces, face?.key, extensions, events.onAvatar) { pickingAvatar = false }
 
     val l = link
     if (state.renaming && l != null) {
@@ -465,13 +468,12 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
 @Composable
 private fun attributed(m: MemberView, extensions: List<InstalledExtension>): String = m.name + " · " + if (m.key.isReference) stringResource(CoreRes.string.media_link_reference) else sourceLabel(m.key.source, extensions)
 
-/** A member's tab: its source and type icons, its name and an error mark when it failed; only the masked name while the gate blurs the page. */
+/** A member's tab: its source and type icons, its name and an error mark when it failed; the masked name and the error mark while the gate blurs the page. */
 @Composable
 private fun memberSection(m: MemberState, sources: InstalledSources, blurred: Boolean): DetailSection {
     val v = m.view
-    if (blurred) return DetailSection(v.tabKey, v.name.masked(), tag = "link-tab-member")
-    return DetailSection(v.tabKey, v.name, memberDescription(m, sources.installed.orEmpty()), "link-tab-member") {
-        MemberIcons(listOf(v.key to v.member.type), sources, 16.dp)
+    return DetailSection(v.tabKey, if (blurred) v.name.masked() else v.name, memberDescription(m, sources.installed.orEmpty(), blurred), "link-tab-member") {
+        if (!blurred) MemberIcons(listOf(v.key to v.member.type), sources, 16.dp)
         if (m.error != null) Icon(Icons.Default.Warning, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
     }
 }
@@ -609,15 +611,15 @@ private fun ContinueButton(c: MemberContinue, progress: HistoryEntry?, blurred: 
     HeaderButton(if (item.type.readable) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow, label, { onPlay(item) }, HeaderButtonStyle.TONAL)
 }
 
-/** What a member is, in words: its name, its type and its source, and whether it is followed, on no source, or failed to load. */
+/** What a member is, in words: its name, its type and its source, and whether it is followed, on no source, or failed to load. [blurred], neither its name nor its source. */
 @Composable
-private fun memberDescription(m: MemberState, extensions: List<InstalledExtension>): String {
+private fun memberDescription(m: MemberState, extensions: List<InstalledExtension>, blurred: Boolean = false): String {
     val v = m.view
     val type = memberTypeLabel(v.key.kind, v.member.type)
-    val base = if (v.key.isReference) {
-        listOf(v.name, type, stringResource(CoreRes.string.media_link_reference)).joinToString(", ")
-    } else {
-        stringResource(SubscriptionsRes.string.media_link_member_label, v.name, type, sourceLabel(v.key.source, extensions))
+    val base = when {
+        blurred -> type
+        v.key.isReference -> listOf(v.name, type, stringResource(CoreRes.string.media_link_reference)).joinToString(", ")
+        else -> stringResource(SubscriptionsRes.string.media_link_member_label, v.name, type, sourceLabel(v.key.source, extensions))
     }
     return listOfNotNull(
         base,

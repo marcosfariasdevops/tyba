@@ -47,6 +47,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -93,8 +95,9 @@ public interface MediaLinkRepository {
     /**
      * Media link [id]'s page; null when the link does not exist. Each unfollowed, non-reference member is fetched once per collection (ADR
      * 0071 "An unfollowed member lives on the page only"), through the source cache (docs/network.md), and its cached name and avatar refreshed.
+     * Each value of [retries] fetches the ones whose fetch failed again and leaves the others as they are.
      */
-    public fun mediaLinkPage(id: Long): Flow<MediaLinkPage?>
+    public fun mediaLinkPage(id: Long, retries: Flow<*> = emptyFlow<Unit>()): Flow<MediaLinkPage?>
 
     /**
      * Follows member [key] of media link [id] with no groups ticked: a channel through [SubscriptionRepository.subscribe], a series through
@@ -227,19 +230,28 @@ internal class RoomMediaLinkRepository(
     override fun mediaLinkUploads(id: Long): Flow<List<FeedItem>> = combine(db.mediaLinks().observeUploads(id), channelRepository.distractions()) { items, d -> items.filterNot { d.hides(Surface.MEDIA_LINK_PAGE, it.candidate()) } }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun mediaLinkPage(id: Long): Flow<MediaLinkPage?> = channelFlow {
+    override fun mediaLinkPage(id: Long, retries: Flow<*>): Flow<MediaLinkPage?> = channelFlow {
         val fetched = MutableStateFlow<Map<MemberKey, Fetched>>(emptyMap())
         val link = mediaLink(id)
+        fun fetch(m: MemberView) = launch {
+            val f = fetchUnfollowed(m.member)
+            fetched.update { it + (m.key to f) }
+        }
         launch {
             val started = HashSet<MemberKey>()
             link.collect { view ->
                 for (m in view?.members.orEmpty()) {
                     if (m.followed || m.key.isReference || !started.add(m.key)) continue
-                    launch {
-                        val f = fetchUnfollowed(m.member)
-                        fetched.update { it + (m.key to f) }
-                    }
+                    fetch(m)
                 }
+            }
+        }
+        launch {
+            retries.collect {
+                val failed = link.first()?.members.orEmpty().filter { !it.followed && fetched.value[it.key]?.error != null }
+                // why: without an answer a member reads as loading, so a retry while it is fetched again leaves it alone
+                fetched.update { got -> got - failed.map { it.key }.toSet() }
+                failed.forEach(::fetch)
             }
         }
         val continues = link.map { v -> v?.members.orEmpty().filter { it.key.kind == SubscriptionKind.SERIES && !it.key.isReference }.map { it.key to it.member.type } }
