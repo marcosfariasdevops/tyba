@@ -63,8 +63,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
@@ -117,7 +119,19 @@ import org.jetbrains.compose.resources.stringResource
 /** What the content gate does with a page about this. */
 @Composable
 @ReadOnlyComposable
-internal fun DetailIdentity.visibility(): ContentVisibility = LocalContentGate.current.visibility(source, rating)
+internal fun DetailIdentity.visibility(): ContentVisibility {
+    val gate = LocalContentGate.current
+    val key = source.orEmpty()
+    val now = gate.visibility(key, gate.ratingOf(this))
+    // why: a guess masks and never hides, or a safe page would flash the gate's empty state on every load
+    return if (now == ContentVisibility.HIDE && gate.visibility(key, rating) != ContentVisibility.HIDE) ContentVisibility.BLUR else now
+}
+
+/**
+ * The rating the page and its rows go by. While it loads and nothing is stored, SFW mode takes the strictest; the age limit alone needs no guess, since
+ * the host drops what a source lists above it.
+ */
+internal fun ContentGate.ratingOf(identity: DetailIdentity): ContentRating? = identity.rating ?: ContentRating.PORNOGRAPHIC.takeIf { identity.ratingPending && sfwMode }
 
 internal val PublicationStatus.label: StringResource
     get() = when (this) {
@@ -143,7 +157,7 @@ fun DetailHeader(model: DetailModel, width: Dp, inset: Dp, onSfwOff: () -> Unit,
     Column(modifier.padding(horizontal = inset, vertical = Spacing.md).testTag("detail-header"), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         if (!blurred) identity.banner?.let { DetailBanner(it, identity.source, ((width - inset * 2) / 6).coerceAtMost(BannerMaxHeight)) }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-            DetailArtwork(identity, wide, blurred)
+            identity.art?.let { DetailArtwork(it, identity, wide, blurred) }
             DetailNames(identity, blurred, Modifier.weight(1f))
         }
         model.actions.primary?.let { DetailPrimaryAction(it, wide, blurred) }
@@ -160,7 +174,7 @@ fun DetailHeader(model: DetailModel, width: Dp, inset: Dp, onSfwOff: () -> Unit,
 private val BannerMaxHeight = 120.dp
 
 @Composable
-private fun DetailBanner(url: String, source: String, height: Dp) {
+private fun DetailBanner(url: String, source: String?, height: Dp) {
     var failed by remember(url) { mutableStateOf(false) }
     if (failed) return
     Box(Modifier.fillMaxWidth().height(height).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("detail-banner")) {
@@ -175,8 +189,8 @@ private fun DetailBanner(url: String, source: String, height: Dp) {
 }
 
 @Composable
-private fun DetailArtwork(identity: DetailIdentity, wide: Boolean, blurred: Boolean) {
-    when (val art = identity.art) {
+private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, wide: Boolean, blurred: Boolean) {
+    when (art) {
         is DetailArt.Cover -> {
             val view = stringResource(CoreRes.string.series_cover_view)
             val shape = MaterialTheme.shapes.medium
@@ -244,24 +258,24 @@ private fun ButtonContent(icon: ImageVector, label: String) {
     Text(label)
 }
 
-private fun DetailPrimary.Ready.verb(): StringResource = when (step) {
-    DetailStep.OPEN -> if (type.readable) CoreRes.string.detail_read else CoreRes.string.player_play
+private fun verb(step: DetailStep, type: ContentType?): StringResource = when (step) {
+    DetailStep.OPEN -> if (type?.readable == true) CoreRes.string.detail_read else CoreRes.string.player_play
 
     DetailStep.START -> when {
-        type.readable -> CoreRes.string.detail_start_reading
-        type.squareArt -> CoreRes.string.detail_start_listening
+        type?.readable == true -> CoreRes.string.detail_start_reading
+        type?.squareArt == true -> CoreRes.string.detail_start_listening
         else -> CoreRes.string.detail_start_watching
     }
 
     DetailStep.CONTINUE -> when {
-        type.readable -> CoreRes.string.detail_continue_reading
-        type.squareArt -> CoreRes.string.detail_continue_listening
+        type?.readable == true -> CoreRes.string.detail_continue_reading
+        type?.squareArt == true -> CoreRes.string.detail_continue_listening
         else -> CoreRes.string.detail_continue_watching
     }
 
     DetailStep.AGAIN -> when {
-        type.readable -> CoreRes.string.detail_read_again
-        type.squareArt -> CoreRes.string.detail_listen_again
+        type?.readable == true -> CoreRes.string.detail_read_again
+        type?.squareArt == true -> CoreRes.string.detail_listen_again
         else -> CoreRes.string.detail_watch_again
     }
 }
@@ -273,8 +287,8 @@ private fun DetailPrimaryAction(primary: DetailPrimary, wide: Boolean, blurred: 
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     when (primary) {
         is DetailPrimary.Ready -> {
-            val label = listOfNotNull(stringResource(primary.verb()), primary.target.takeUnless { blurred }).joinToString(" · ")
-            Button(primary.onClick, button) { ButtonContent(if (primary.type.readable) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow, label) }
+            val label = listOfNotNull(primary.label ?: stringResource(verb(primary.step, primary.type)), primary.target.takeUnless { blurred }).joinToString(" · ")
+            Button(primary.onClick, button) { ButtonContent(if (primary.type?.readable == true) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow, label) }
             primary.resume.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = quiet) }
         }
 
@@ -300,19 +314,24 @@ private fun DetailPrimaryAction(primary: DetailPrimary, wide: Boolean, blurred: 
     }
 }
 
+/** The most labelled buttons beside the primary one, Save and Follow included. */
+private const val WIDE_LABELS = 3
+private const val NARROW_LABELS = 2
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailSecondaryActions(actions: DetailActions, wide: Boolean) {
     val save = actions.save
     val follow = actions.follow
     val bell = follow?.bell?.takeIf { follow.followed }
-    // why: three labelled buttons wrap a narrow header to one per line, so the least used of them moves to the overflow
-    val inline = actions.download?.takeIf { wide || save == null || follow == null }
-    val overflow = listOfNotNull(actions.download.takeIf { inline == null }) + actions.overflow
-    if (save == null && follow == null && inline == null && overflow.isEmpty()) return
+    // why: three labelled buttons wrap a narrow header to one per line, so the least used of them move to the overflow
+    val room = (if (wide) WIDE_LABELS else NARROW_LABELS) - listOfNotNull(save, follow).size
+    val inline = actions.secondary.take(room)
+    val overflow = actions.secondary.drop(room) + actions.overflow
+    if (save == null && follow == null && inline.isEmpty() && overflow.isEmpty()) return
     FlowRow(Modifier.testTag("detail-actions"), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
         save?.let {
-            FilledTonalButton(it.onClick, Modifier.testTag("detail-save")) {
+            FilledTonalButton(it.onClick, Modifier.testTag("detail-save"), enabled = it.enabled) {
                 ButtonContent(if (it.status == null) Icons.Default.LibraryAdd else Icons.Default.LibraryAddCheck, it.status ?: stringResource(CoreRes.string.detail_save))
             }
         }
@@ -321,7 +340,7 @@ private fun DetailSecondaryActions(actions: DetailActions, wide: Boolean) {
                 ButtonContent(if (it.followed) Icons.Default.Check else Icons.Default.Add, stringResource(if (it.followed) CoreRes.string.detail_following else CoreRes.string.detail_follow))
             }
         }
-        inline?.let { OutlinedButton(it.onClick, Modifier.testTag("detail-download"), enabled = it.enabled) { ButtonContent(it.icon, it.label) } }
+        inline.forEach { OutlinedButton(it.onClick, Modifier.testTag("detail-secondary"), enabled = it.enabled) { ButtonContent(it.icon, it.label) } }
         // why: the icon buttons wrap together, so a narrow pane never leaves the overflow alone on its own line
         if (bell != null || overflow.isNotEmpty()) {
             Row {

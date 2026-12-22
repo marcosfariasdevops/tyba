@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.detail
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -18,16 +20,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
@@ -57,17 +64,25 @@ class DetailContents(
     val layout: @Composable (width: Dp) -> GridLayout,
     /**
      * The rows, with their own section tabs, empty and error states and paging. The page draws them also while the content gate blurs it, so
-     * every row goes through the gate (`MediaEntry`, `withoutHidden`) with the page's rating when it has none of its own. Keys starting with "detail-" are the page's.
+     * every row goes through the gate (`MediaEntry`, `withoutHidden`) with its own rating, or `rating` when it has none: the page's, and the strictest
+     * while that one loads ([DetailIdentity.ratingPending]). Keys starting with "detail-" are the page's.
      */
-    val items: LazyGridScope.(layout: GridLayout) -> Unit,
+    val items: LazyGridScope.(layout: GridLayout, rating: ContentRating?) -> Unit,
 )
 
 /**
- * A page's tab and scroll positions, kept across a resize, Back and process death. Contents and About each have their own; a wide page
- * shows both, whatever [tab] says, and the narrow one comes back to it.
+ * A page's tab and scroll positions, kept across a resize, Back and process death. Contents, About and the supporting pane each have their own;
+ * a wide page shows everything, whatever [tab] says, and the narrow one comes back to it. [contentsGrid] counts the page's header and tabs
+ * before the rows on a narrow page and only the rows on a wide one, so paging counts from its end.
  */
 @Stable
-class DetailPageState internal constructor(private val picked: MutableState<DetailTab>, val contentsGrid: LazyGridState, val aboutGrid: LazyGridState) {
+class DetailPageState internal constructor(
+    private val picked: MutableState<DetailTab>,
+    private val wide: MutableState<Boolean?>,
+    val contentsGrid: LazyGridState,
+    val aboutGrid: LazyGridState,
+    val paneScroll: ScrollState,
+) {
     val tab: DetailTab get() = picked.value
 
     fun select(tab: DetailTab) {
@@ -75,12 +90,34 @@ class DetailPageState internal constructor(private val picked: MutableState<Deta
         val from = gridOf(picked.value)
         val to = gridOf(tab)
         // why: both grids start with the header, so it stays where it is under the tap; once it is scrolled away the other tab starts under its tabs, not at a header again
-        if (from.firstVisibleItemIndex == 0) {
-            to.requestScrollToItem(0, from.firstVisibleItemScrollOffset)
-        } else if (to.firstVisibleItemIndex == 0) {
-            to.requestScrollToItem(TABS_INDEX)
+        if (wide.value != true) {
+            if (from.firstVisibleItemIndex == 0) {
+                to.requestScrollToItem(0, from.firstVisibleItemScrollOffset)
+            } else if (to.firstVisibleItemIndex == 0) {
+                to.requestScrollToItem(TABS_INDEX)
+            }
         }
         picked.value = tab
+    }
+
+    /**
+     * Moves the contents to the same row when the page turns [beside] or back, since only the narrow list has [lead] items of the page (header, tabs)
+     * before the rows. Contents at their start show the header again, and a header or tabs at the top give the first row.
+     */
+    // why: a grid left alone holds its place by the first item's key, which hides the header above that row, and a restored grid has only the index
+    internal fun arrange(beside: Boolean, lead: Int) {
+        val was = wide.value
+        if (was == beside) return
+        wide.value = beside
+        if (was == null) return
+        val first = contentsGrid.firstVisibleItemIndex
+        val offset = contentsGrid.firstVisibleItemScrollOffset
+        when {
+            beside && first < lead -> contentsGrid.requestScrollToItem(0)
+            beside -> contentsGrid.requestScrollToItem(first - lead, offset)
+            first == 0 && offset == 0 -> contentsGrid.requestScrollToItem(0)
+            else -> contentsGrid.requestScrollToItem(first + lead, offset)
+        }
     }
 
     private fun gridOf(tab: DetailTab) = if (tab == DetailTab.ABOUT) aboutGrid else contentsGrid
@@ -91,9 +128,11 @@ private const val TABS_INDEX = 1
 @Composable
 fun rememberDetailPageState(): DetailPageState {
     val picked = rememberSaveable { mutableStateOf(DetailTab.CONTENTS) }
+    val wide = rememberSaveable { mutableStateOf<Boolean?>(null) }
     val contents = rememberLazyGridState()
     val about = rememberLazyGridState()
-    return remember(picked, contents, about) { DetailPageState(picked, contents, about) }
+    val pane = rememberScrollState()
+    return remember(picked, wide, contents, about, pane) { DetailPageState(picked, wide, contents, about, pane) }
 }
 
 /**
@@ -103,7 +142,7 @@ fun rememberDetailPageState(): DetailPageState {
  * Without [contents] the page stays one column at every width.
  *
  * A screen adopts it by mapping its state to a [DetailModel] and its list to [DetailContents], and drawing its `AppBar` in [bar] with the title
- * it is given: empty while the header shows the title, then the title, masked when the gate blurs it. The bar holds Back, View and what
+ * it is given: empty while any of the header shows, then the title, masked when the gate blurs it. The bar holds Back, View and what
  * is not in the header; its scroll behaviour goes on [modifier] (`barScroll`). [tag] names the panes for tests ("$tag-header-pane", "$tag-main-pane").
  *
  * The page applies the content gate to the whole model: hidden, only the gate's empty state shows; blurred, the header is masked and About is
@@ -128,17 +167,20 @@ fun DetailPage(
     val about = model.about.takeIf { visibility == ContentVisibility.SHOW }
     val beside = contents != null && paneSizeClass(width).atLeastExpanded
     val grid = if (about != null && contents != null && state.tab == DetailTab.ABOUT) state.aboutGrid else state.contentsGrid
-    val headerGone by remember(grid) { derivedStateOf { grid.firstVisibleItemIndex > 0 } }
+    var paneHeader by remember { mutableIntStateOf(0) }
+    val headerGone by remember(state, grid, beside) { derivedStateOf { if (beside) paneHeader in 1..state.paneScroll.value else grid.firstVisibleItemIndex > 0 } }
+    // why: runs before the grid is measured, so the contents never show at the other layout's place
+    SideEffect { state.arrange(beside, lead = if (about != null && contents != null) TABS_INDEX + 1 else TABS_INDEX) }
     Column(Modifier.fillMaxSize()) {
         bar(
             when {
-                visibility == ContentVisibility.HIDE || beside || !headerGone -> ""
+                visibility == ContentVisibility.HIDE || !headerGone -> ""
                 visibility == ContentVisibility.BLUR -> identity.title.masked()
                 else -> identity.title
             },
         )
         if (visibility == ContentVisibility.HIDE) {
-            Box(Modifier.weight(1f)) { GateOrEmpty(gate.emptiedBy(listOf(identity), { it.source }, { it.rating }) ?: HiddenBy.AGE_LIMIT, onSfwOff) {} }
+            Box(Modifier.weight(1f)) { GateOrEmpty(gate.emptiedBy(listOf(identity), { it.source.orEmpty() }, { it.rating }) ?: HiddenBy.AGE_LIMIT, onSfwOff) {} }
         } else {
             val column: @Composable (Dp, Boolean) -> Unit = { columnWidth, headerBeside ->
                 RefreshBox(refreshing, onRefresh ?: {}, enabled = onRefresh != null) {
@@ -152,9 +194,10 @@ fun DetailPage(
                     width,
                     tag,
                     header = { inset, paneWidth ->
-                        DetailHeader(model, paneWidth, inset, onSfwOff)
+                        DetailHeader(model, paneWidth, inset, onSfwOff, Modifier.onSizeChanged { paneHeader = it.height })
                         DetailAboutContent(model, titled = true, Modifier.padding(horizontal = inset))
                     },
+                    headerScroll = state.paneScroll,
                     content = column,
                 )
             }
@@ -169,6 +212,7 @@ private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: Deta
     val tabs = inColumn && contents != null
     val showsAbout = inColumn && (contents == null || state.tab == DetailTab.ABOUT)
     val shown = contents.takeUnless { showsAbout }
+    val rating = LocalContentGate.current.ratingOf(model.identity)
     val layout = shown?.layout?.invoke(width) ?: gridLayout(FeedDensity(list = true), width, multiColumnList = false)
     MediaGrid(layout, if (tabs && showsAbout) state.aboutGrid else state.contentsGrid) {
         if (!beside) item(key = "detail-header", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-header") { DetailHeader(model, width, layout.inset, onSfwOff) }
@@ -178,7 +222,7 @@ private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: Deta
                 DetailAboutContent(model, titled = !tabs, Modifier.padding(horizontal = layout.inset))
             }
         }
-        shown?.items?.invoke(this, layout)
+        shown?.items?.invoke(this, layout, rating)
     }
 }
 

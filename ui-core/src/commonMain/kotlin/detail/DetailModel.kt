@@ -49,16 +49,23 @@ class DetailModel(
 )
 
 /**
- * Who or what the page is about. [source] is the source key: with [rating] it decides what the content gate does with the whole page, so a
- * screen passes the rating the source gave and never hides or masks anything itself. [title] is shown whole. [sourceName] is the source's
- * name for people (`sourceLabel`).
+ * Who or what the page is about. [title] is shown whole; [sourceName] is the source's name for people (`sourceLabel`).
+ *
+ * [source] (the source key) and [rating] decide what the content gate does with the whole page, so a screen never hides or masks anything
+ * itself. An object of several sources (a media link) has a null [source], which counts as a general one, and passes the strictest rating of its members.
+ *
+ * A null [rating] is the source's default, so for a general source it means safe. While the detail that carries the rating loads, pass the
+ * rating already stored for it, or [ratingPending] when there is none: in SFW mode the page is then masked and its rows get the strictest
+ * rating. Once the load ends, with a rating or without, or with an error, [ratingPending] is false.
  */
 @Immutable
 class DetailIdentity(
     val title: String,
-    val source: String,
-    val art: DetailArt,
+    val source: String?,
+    /** Null where the surface already shows it (the player) or there is none. */
+    val art: DetailArt? = null,
     val rating: ContentRating? = null,
+    val ratingPending: Boolean = false,
     val sourceName: String? = null,
     val creators: List<DetailCreator> = emptyList(),
     val type: ContentType? = null,
@@ -94,14 +101,15 @@ sealed interface DetailArt {
 
 /**
  * What the user can do. The parts are independent: saving never follows, following never saves, and the bell belongs to a follow.
- * [primary] is the page's one filled button; on a narrow header [download] moves into the overflow with [overflow] once Save and Follow are both there.
+ * [primary] is the page's one filled button. [secondary] are labelled buttons in order of use (Download, Shuffle, Hide): a header shows at most
+ * three labelled buttons with Save and Follow, two below medium, and puts the rest first in the overflow, before [overflow].
  */
 @Immutable
 class DetailActions(
     val primary: DetailPrimary? = null,
     val save: DetailSave? = null,
     val follow: DetailFollow? = null,
-    val download: DetailAction? = null,
+    val secondary: List<DetailAction> = emptyList(),
     val overflow: List<DetailAction> = emptyList(),
 )
 
@@ -110,9 +118,18 @@ sealed interface DetailPrimary {
     /**
      * Opens an entry. [step] and [type] pick the words (Start reading, Continue watching, Listen again). [target] is the entry's short label
      * (`entryLabel`: "Ch. 12"), never its title, so the button stays short; [resume] says where it resumes and shows under the button.
+     * [label] replaces the words where they do not fit ("Play all"); like every action's label it never names the object, its creator or an entry.
+     * A null [type] is for mixed contents, which play.
      */
     @Immutable
-    class Ready(val step: DetailStep, val type: ContentType, val target: String? = null, val resume: String? = null, val onClick: () -> Unit) : DetailPrimary
+    class Ready(
+        val step: DetailStep,
+        val type: ContentType?,
+        val target: String? = null,
+        val resume: String? = null,
+        val label: String? = null,
+        val onClick: () -> Unit,
+    ) : DetailPrimary
 
     /** The entry to open is not known yet. */
     data object Loading : DetailPrimary
@@ -129,9 +146,9 @@ sealed interface DetailPrimary {
 /** Where the user stands with what the primary action opens. [AGAIN] is only for something finished. */
 enum class DetailStep { OPEN, START, CONTINUE, AGAIN }
 
-/** Save to the library: [status] is the library's own word for where the work is ("Reading"), null while it is not saved. */
+/** Save to the library: [status] is the library's own word for where the work is ("Reading"), null while it is not saved. Not [enabled] while it cannot run yet (the work still loads, a save is running). */
 @Immutable
-class DetailSave(val status: String?, val onClick: () -> Unit)
+class DetailSave(val status: String?, val enabled: Boolean = true, val onClick: () -> Unit)
 
 /** Follow for new publications. [bell] shows only while [followed]. */
 @Immutable
@@ -141,7 +158,7 @@ class DetailFollow(val followed: Boolean, val onChange: (Boolean) -> Unit, val b
 @Immutable
 class DetailBell(val mode: NotifyMode, val onMode: (NotifyMode) -> Unit, val inInbox: Boolean, val onInbox: (Boolean) -> Unit)
 
-/** One more action: a button or an overflow row. */
+/** One more action: a button or an overflow row. [label] shows also on a page the content gate blurs, so it says what the action does ("Download chapters") and never names the object, its creator or an entry. */
 @Immutable
 class DetailAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
 
@@ -173,9 +190,17 @@ class DetailAbout(
     val onOpenSource: (() -> Unit)? = null,
 )
 
-/** The full description, and what its links need (`LinkedText`). */
+/** The full description, and what its links need (`LinkedText`). With [onSeek] (the player's details) its timestamps seek [current], the item that plays. */
 @Immutable
-class DetailSynopsis(val text: String, val context: LinkContext, val links: LinkEvents, val menu: ItemMenuEvents, val onPlay: (PlayItem) -> Unit)
+class DetailSynopsis(
+    val text: String,
+    val context: LinkContext,
+    val links: LinkEvents,
+    val menu: ItemMenuEvents,
+    val current: PlayItem? = null,
+    val onSeek: ((Long) -> Unit)? = null,
+    val onPlay: (PlayItem) -> Unit,
+)
 
 /** A genre or tag of the source; [onOpen] lists its works when the source gives the tag an id and can list it. */
 @Immutable

@@ -54,7 +54,7 @@ fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier =
     Column(modifier.widthIn(max = Sizes.textMax).padding(bottom = Spacing.lg).testTag("detail-about")) {
         about.synopsis?.takeIf { it.text.isNotBlank() }?.let { s ->
             if (titled) SectionHeader(stringResource(CoreRes.string.about_title), inset = 0.dp)
-            LinkedText(s.text, s.context, s.links, s.menu, s.onPlay, Modifier.padding(top = Spacing.sm).testTag("detail-synopsis"), style = MaterialTheme.typography.bodyLarge)
+            LinkedText(s.text, s.context, s.links, s.menu, s.onPlay, Modifier.padding(top = Spacing.sm).testTag("detail-synopsis"), style = MaterialTheme.typography.bodyLarge, current = s.current, onSeek = s.onSeek)
         }
         val facts = factsOf(model.identity, about)
         if (facts.isNotEmpty()) {
