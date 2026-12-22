@@ -590,7 +590,7 @@ class FeedShellTest : UiTest() {
         assertTrue(graph.prefs.pref(HideWatchedPref).first())
     }
 
-    @Test fun applyingTheDraftIsTheOnlyWriteToHideWatchedPref() = runTest {
+    @Test fun applyingTheDraftHidesFinishedInThisViewAndWritesNoPref() = runTest {
         seedFeed(item("a", "A video", 1))
         val vm = viewModel()
         val before = vm.uiState.first { it.items != null && !it.hideWatched }.listFilter
@@ -606,8 +606,8 @@ class FeedShellTest : UiTest() {
         vm.applyDraft()
 
         val applied = vm.uiState.first { it.draft == null && it.hideWatched }
-        assertTrue(applied.hideWatched)
-        assertTrue(graph.prefs.pref(HideWatchedPref).first())
+        assertEquals(before.copy(hideFinished = true), applied.listFilter)
+        assertFalse(graph.prefs.pref(HideWatchedPref).first())
     }
 
     @Test fun theDraftSurvivesRecreationAndCancelDiscardsIt() = runTest {
@@ -699,10 +699,10 @@ class FeedShellTest : UiTest() {
         assertEquals(FeedFilter(), cleared.selection)
         assertNull(cleared.channel)
         assertFalse(cleared.hideWatched)
-        assertFalse(graph.prefs.pref(HideWatchedPref).first())
+        assertTrue(graph.prefs.pref(HideWatchedPref).first())
     }
 
-    @Test fun theInboxAppliesAndClearsOnlyTheFacetsItReads() = runTest {
+    @Test fun theInboxSharesEveryPickButTheChannelAndHideFinished() = runTest {
         val (includedGroup, excludedGroup) = seedAllFacets()
         val vm = viewModel()
         vm.uiState.first {
@@ -730,8 +730,10 @@ class FeedShellTest : UiTest() {
                 AppliedChoice.Group(includedGroup, excluded = false),
                 AppliedChoice.Group(excludedGroup, excluded = true),
                 AppliedChoice.Source("src1"),
+                AppliedChoice.Category("Story", excluded = false),
                 AppliedChoice.Type(ContentType.VIDEO, excluded = false),
                 AppliedChoice.Type(ContentType.COMIC, excluded = false),
+                AppliedChoice.Frequency(UploadFrequency.DAILY, excluded = false),
             ),
             vm.uiState.first { it.mode == FeedMode.INBOX }.applied.toSet(),
         )
@@ -739,21 +741,20 @@ class FeedShellTest : UiTest() {
         vm.openEditor()
         vm.resetDraft()
         val draft = assertNotNull(vm.uiState.first { it.draft != null && FacetKind.GROUP !in it.draft.included }.draft)
-        assertEquals(setOf(FacetKind.SOURCE_CATEGORY, FacetKind.FREQUENCY), draft.included.keys)
+        assertTrue(draft.included.isEmpty())
         assertEquals(setOf(FacetKind.STATUS), draft.excluded.keys)
         vm.cancelDraft()
         vm.clearFilters()
 
         val cleared = vm.uiState.first { it.draft == null && it.applied.isEmpty() }
-        val kept = FeedFilter(categories = setOf("Story"), frequencies = setOf(UploadFrequency.DAILY))
-        assertEquals(kept, cleared.selection)
+        assertEquals(FeedFilter(), cleared.selection)
         assertEquals("src1/hourly", cleared.channel)
         assertTrue(cleared.hideWatched)
 
         vm.selectMode(FeedMode.RECENT)
 
         assertEquals(
-            setOf(AppliedChoice.Category("Story", excluded = false), AppliedChoice.Frequency(UploadFrequency.DAILY, excluded = false), AppliedChoice.Channel("src1/hourly"), AppliedChoice.HideWatched),
+            setOf(AppliedChoice.Channel("src1/hourly"), AppliedChoice.HideWatched),
             vm.uiState.first { it.mode == FeedMode.RECENT }.applied.toSet(),
         )
     }
@@ -910,6 +911,38 @@ class FeedShellTest : UiTest() {
         vm.select(FeedFilter(sources = setOf("yt")))
         assertEquals(listOf("Comic Channel"), vm.inboxGroups.first { it.size == 1 }.map { it.title })
         vm.search("comic")
+        assertEquals(2, vm.inboxBadge.first())
+    }
+
+    @Test fun theInboxSearchReadsTheEntriesUnderThePicks() = runTest {
+        seedInbox()
+        val vm = viewModel()
+        vm.selectMode(FeedMode.INBOX)
+        val all = vm.inboxGroups.first { it.size == 2 }
+
+        vm.search(" COMIC channel ")
+
+        assertEquals(listOf("Comic Channel"), vm.inboxGroups.first { it.size == 1 }.map { it.title })
+
+        vm.pickMedia(FeedKind.VIDEOS)
+
+        assertEquals(emptyList(), vm.inboxGroups.first { it.isEmpty() })
+
+        vm.search("")
+        vm.pickMedia(null)
+
+        assertEquals(all, vm.inboxGroups.first { it.size == 2 })
+    }
+
+    @Test fun theInboxReadsTheFrequencyPick() = runTest {
+        seedInbox()
+        val vm = viewModel()
+        vm.selectMode(FeedMode.INBOX)
+        vm.inboxGroups.first { it.size == 2 }
+
+        vm.select(FeedFilter(frequencies = setOf(UploadFrequency.MONTHLY)))
+
+        assertEquals(emptyList(), vm.inboxGroups.first { it.isEmpty() })
         assertEquals(2, vm.inboxBadge.first())
     }
 

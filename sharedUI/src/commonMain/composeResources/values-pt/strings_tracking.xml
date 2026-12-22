@@ -72,10 +72,10 @@
         <item quantity="one">Ela sai de %1$d obra, que continua nas suas listas.</item>
         <item quantity="other">Ela sai de %1$d obras, que continuam nas suas listas.</item>
     </plurals>
+    <string name="tracking_tag_delete_body_uncounted">Ela sai de todas as obras que a têm, e as obras continuam nas suas listas.</string>
     <string name="tracking_collection">Coleção</string>
     <string name="tracking_search">Buscar em %1$s</string>
     <string name="tracking_filter_status">Status</string>
-    <string name="tracking_filter_tag">Tag</string>
     <string name="tracking_no_match">Nenhuma obra corresponde</string>
     <string name="tracking_continue">Continuar</string>
     <string name="tracking_continue_after">Depois de %1$s</string>

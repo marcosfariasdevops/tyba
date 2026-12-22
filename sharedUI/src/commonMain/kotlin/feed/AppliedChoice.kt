@@ -25,28 +25,25 @@ internal sealed interface AppliedChoice {
     data object HideWatched : AppliedChoice
 
     /** Whether this choice narrows the Inbox too (docs/ui.md): the others belong to Recent's list alone. */
-    val inInbox: Boolean get() = this is Group || this is Source || this is Type || this is Series
+    val inInbox: Boolean get() = this !is Channel && this != HideWatched
 }
 
 /**
  * The active choices that narrow the Feed now, in panel order: groups included and excluded, sources, categories, media types,
- * frequencies, channel, then Hide finished. Picks the effective type feed no longer offers are dormant and not listed.
+ * frequencies, channel, then Hide finished. A source or frequency the Feed no longer offers still narrows it, so it stays listed; the media
+ * picks rest under a type feed, which reads its own media.
  * A single quick media family pick is represented by the media chip and not repeated here; a custom multi-family selection is listed.
  */
 internal fun appliedChoices(
     selection: FeedFilter,
     effective: FeedKind,
     offeredSources: List<String>,
-    frequencies: List<UploadFrequency>,
     hideWatched: Boolean,
     channel: String? = null,
 ): List<AppliedChoice> = buildList {
     val groups = (listOfNotNull(selection.groupId) + selection.excludedGroups).distinct()
     groups.forEach { id -> add(AppliedChoice.Group(id, excluded = id in selection.excludedGroups)) }
-    // why: one offered source leaves nothing to pick between, so a saved pick on it does not narrow the Feed
-    if (offeredSources.size > 1) {
-        offeredSources.filter { it in selection.sources }.forEach { add(AppliedChoice.Source(it)) }
-    }
+    (offeredSources + selection.sources.sorted()).distinct().filter { it in selection.sources }.forEach { add(AppliedChoice.Source(it)) }
     val categories = (selection.categories + selection.excludedCategories).distinct().sorted()
     categories.forEach { category -> add(AppliedChoice.Category(category, excluded = category in selection.excludedCategories)) }
     // why: a type feed implies its own types, so user type picks are dormant there; a single quick family pick is shown on its chip
@@ -59,10 +56,8 @@ internal fun appliedChoices(
         if (selection.series || selection.excludedSeries) add(AppliedChoice.Series(selection.excludedSeries))
     }
     UploadFrequency.entries.forEach { frequency ->
-        if (frequency in frequencies) {
-            val excluded = frequency in selection.excludedFrequencies
-            if (excluded || frequency in selection.frequencies) add(AppliedChoice.Frequency(frequency, excluded))
-        }
+        val excluded = frequency in selection.excludedFrequencies
+        if (excluded || frequency in selection.frequencies) add(AppliedChoice.Frequency(frequency, excluded))
     }
     channel?.let { add(AppliedChoice.Channel(it)) }
     if (hideWatched) add(AppliedChoice.HideWatched)

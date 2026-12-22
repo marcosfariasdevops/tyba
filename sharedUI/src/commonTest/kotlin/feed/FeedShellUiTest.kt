@@ -60,14 +60,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_collapsed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_collapsed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -265,7 +264,7 @@ class FeedShellUiTest : UiTest() {
         onNodeWithTag("feed-media-all").assertIsSelected()
         onNodeWithTag("feed-media-AUDIOBOOKS").assertDoesNotExist()
         onNodeWithTag("feed-media-SERIES").assertDoesNotExist()
-        val (closed, open) = runBlocking { getString(Res.string.common_collapsed) to getString(Res.string.common_expanded) }
+        val (closed, open) = runBlocking { getString(CoreRes.string.common_collapsed) to getString(CoreRes.string.common_expanded) }
         fun state(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
         // why: More holds no pick, so it is a menu's button and not an unchecked filter
         onNodeWithTag("feed-media-more").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList) and hasContentDescription("More media types") and state(closed) and SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
@@ -466,8 +465,8 @@ class FeedShellUiTest : UiTest() {
     @Test fun anInboxGroupSaysWhetherItIsExpanded() = runComposeUiTest {
         val lib = seeded()
         seedInboxGroup(lib, "rss", "c1", "Video Channel", ContentType.VIDEO, listOf("ev1"))
-        val collapsed = runBlocking { getString(Res.string.common_collapsed) }
-        val expanded = runBlocking { getString(Res.string.common_expanded) }
+        val collapsed = runBlocking { getString(CoreRes.string.common_collapsed) }
+        val expanded = runBlocking { getString(CoreRes.string.common_expanded) }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
         onNodeWithTag("feed-mode-inbox").performClick()
@@ -528,7 +527,7 @@ class FeedShellUiTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag(adultGroup))
     }
 
-    @Test fun theInboxEditorHoldsOnlyWhatTheInboxReads() = runComposeUiTest {
+    @Test fun theInboxEditorHoldsEveryFacetButHideFinished() = runComposeUiTest {
         val (lib, groupId) = seededWithGroups()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor()
@@ -542,9 +541,9 @@ class FeedShellUiTest : UiTest() {
         openEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$groupId"))
         onNodeWithTag("feed-filter-type-VIDEO").assertExists()
+        onNodeWithTag("feed-filter-category-Gaming").assertExists()
+        onNodeWithTag("feed-filter-frequency-DAILY").assertExists()
         onNodeWithTag("feed-filter-hide-watched").assertDoesNotExist()
-        onNodeWithTag("feed-filter-frequency-DAILY").assertDoesNotExist()
-        onNodeWithTag("feed-filter-category-Gaming").assertDoesNotExist()
     }
 
     // why: a label a row leaves too little width for is cut or breaks inside a word, and both show in its text layout

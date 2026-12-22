@@ -157,6 +157,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.badgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.isRail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
@@ -181,7 +182,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.feed.badgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockUi

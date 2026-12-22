@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SharedRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.last24h
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
@@ -61,8 +62,9 @@ public interface FeedRepository {
 
     /**
      * The newest [limit] feed items that pass [filter], newest first, updated on every write. A [FeedFilter.groupId]
-     * that no longer exists acts as no group. Filtering and the limit run in SQL, so a write re-reads at most [limit] rows;
-     * with hidden words set it reads more as needed to fill the page.
+     * that no longer exists acts as no group. [text] is a [TextSearch][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch] over the title,
+     * the channel and the series. Filtering and the limit run in SQL, so a write re-reads at most [limit] rows; hidden words and the content gate
+     * make it read more as needed to fill the page, so fewer than [limit] items are all there are.
      */
     public fun items(filter: FeedFilter, limit: Int = FEED_PAGE, text: String = ""): Flow<List<FeedItem>>
 
@@ -171,9 +173,12 @@ internal class RoomFeedRepository(
     private val onScreenAvatars = Mutex()
     private val avatarsAsked: MutableSet<SubKey> = concurrentSet()
 
+    // why: the counts go through every feed row and the Feed reads three things off them at once
+    private val typeCounts = SharedRead(backgroundScope, db.settledTypeCounts())
+
     override val updates: StateFlow<UpdatesState> get() = refreshing.state
 
-    override fun items(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = gatekeeper.gated(feedReads.beforeGate(filter, limit, text))
+    override fun items(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = feedReads.page(filter, limit, text, gatekeeper.contentGate())
 
     override fun pager(scope: CoroutineScope, limit: Int): FeedPager = FeedPager(scope, { f, t, n -> items(f, n, t) }, channelRepository.autoload(AutoloadList.FEED), limit)
 
@@ -237,13 +242,13 @@ internal class RoomFeedRepository(
         }
     }
 
-    override fun followedFamilies(): Flow<Set<FeedKind>> = db.settledTypeCounts().map(::heldFamilies).distinctUntilChanged()
+    override fun followedFamilies(): Flow<Set<FeedKind>> = typeCounts.flow.map(::heldFamilies).distinctUntilChanged()
 
-    override fun subscriptionFamilies(): Flow<Map<FeedKind, Int>> = db.settledTypeCounts().map(::familyCounts).distinctUntilChanged()
+    override fun subscriptionFamilies(): Flow<Map<FeedKind, Int>> = typeCounts.flow.map(::familyCounts).distinctUntilChanged()
 
-    override fun familiesByFollow(): Flow<Map<SubKey, Set<FeedKind>>> = db.settledTypeCounts().map(::familiesBySubscription).distinctUntilChanged()
+    override fun familiesByFollow(): Flow<Map<SubKey, Set<FeedKind>>> = typeCounts.flow.map(::familiesBySubscription).distinctUntilChanged()
 
-    override fun subscriptionItemTypes(): Flow<Map<SubKey, Set<HeldType>>> = db.settledTypeCounts().map(::heldTypes).distinctUntilChanged()
+    override fun subscriptionItemTypes(): Flow<Map<SubKey, Set<HeldType>>> = typeCounts.flow.map(::heldTypes).distinctUntilChanged()
 
     override fun subscriptionFrequencies(): Flow<Map<SubKey, UploadFrequency>> = db.subscriptions().observe()
         .map { subs -> subs.associate { it.key to it.frequency() } }

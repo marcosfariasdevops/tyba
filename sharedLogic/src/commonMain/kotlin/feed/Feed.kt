@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
@@ -35,6 +36,10 @@ public data class FeedFilter(
     val series: Boolean = false,
     /** Whether to leave the videos and lives of a series out, beside [excludedTypes]; an exclusion wins over [series]. */
     val excludedSeries: Boolean = false,
+    /** Only this followed channel's items, within the other picks; null keeps every channel. */
+    val channel: SubKey? = null,
+    /** Whether items whose history says finished are left out; null follows [HideWatchedPref]. */
+    val hideFinished: Boolean? = null,
 ) {
     init {
         require((recentSinceMillis == null) == (recentNowMillis == null)) {
@@ -54,7 +59,7 @@ public fun Group.includes(source: String, member: Boolean): Boolean = (allChanne
 /** How many items the feed shows at first; the screen asks for this many more each time it scrolls near the end. */
 public const val FEED_PAGE: Int = 200
 
-/** Feed › Hide finished: leaves out items whose history says finished. */
+/** Feed › Hide finished: leaves out items whose history says finished, while the view has no choice of its own ([FeedFilter.hideFinished]). */
 public val HideWatchedPref: Pref<Boolean> = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
 
 /** The window of the Feed's Recent view: items whose recency time falls within this many days of now. */

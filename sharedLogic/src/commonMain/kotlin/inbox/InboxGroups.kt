@@ -31,7 +31,8 @@ internal fun inboxGroups(parts: List<InboxGroupRow>, gate: ContentGate): List<In
     }
     .sortedWith(compareByDescending<InboxGroup> { it.newestAtMillis }.thenBy { it.key.orderKey() })
 
-private fun InboxGroupRow.groupKey(): InboxGroupKey = if (isSeries != 0) {
+/** The group this part belongs to. */
+internal fun InboxGroupRow.groupKey(): InboxGroupKey = if (isSeries != 0) {
     InboxGroupKey.Series(WorkKey(groupSource, groupKeyId))
 } else {
     InboxGroupKey.Publisher(groupSource, groupKeyId)

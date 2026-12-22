@@ -117,7 +117,7 @@ internal class RoomTrackingRepository(
     private val http: HttpClient,
     /** [Clock]. */
     private val clock: () -> Long,
-    /** [DefaultDispatcher], for decoding the cached series. */
+    /** [DefaultDispatcher], for decoding the cached series and putting the collection together. */
     private val defaultDispatcher: CoroutineDispatcher,
 ) : TrackingRepository {
 
@@ -126,7 +126,7 @@ internal class RoomTrackingRepository(
     override fun savedWorks(): Flow<SavedWorks> = combine(works(), savedSeries(), historyRatings(), db.history().observeLastOpened(), db.history().observeUnsavedListening()) { rows, series, seen, opened, listening ->
         val works = rows.map { w -> series[SubKey(w.source, w.seriesId)]?.totalEntries()?.let { w.copy(total = it) } ?: w }
         SavedWorks(works, seen + series.mapNotNull { (key, s) -> s.contentRating?.let { key to it } }, continueItems(works, opened, listening))
-    }
+    }.flowOn(defaultDispatcher)
 
     /** The cached series of the saved works; one that no longer decodes counts as absent. */
     private fun savedSeries(): Flow<Map<SubKey, Series>> = db.channelCache().observeSavedSeries().distinctUntilChanged().map { rows ->

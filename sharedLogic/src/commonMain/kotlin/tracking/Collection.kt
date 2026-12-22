@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.LastOpened
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
@@ -15,29 +14,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 /** How the collection orders its works. */
 public enum class TrackSort { UPDATED, TITLE, SCORE, ADDED }
 
-/** What narrows the collection (docs/library.md): a list, a tag, a media family and words to find; null or blank leaves that part open. */
-public data class CollectionFilter(val status: TrackStatus? = null, val tag: String? = null, val family: FeedKind? = null, val query: String = "")
-
 // why: a saved work is a whole series, so its videos and lives are the Series family, never single videos
 
 /** The media family of a saved work, named as the Feed names it. */
 public val TrackedWork.family: FeedKind get() = type.feedKind(series = true)
 
-/** The works that fit every part of [by], in the order of [sort]; [TrackSort.UPDATED] keeps the order they come in. */
-public fun List<TrackedWork>.collection(by: CollectionFilter, sort: TrackSort): List<TrackedWork> {
-    val words = by.query.split(' ').filter { it.isNotBlank() }
-    val found = filter { w ->
-        (by.status == null || w.status == by.status) &&
-            (by.tag == null || by.tag in w.tagList) &&
-            (by.family == null || w.family == by.family) &&
-            words.all { word -> w.title.contains(word, ignoreCase = true) || w.tagList.any { it.contains(word, ignoreCase = true) } }
-    }
-    return when (sort) {
-        TrackSort.UPDATED -> found
-        TrackSort.TITLE -> found.sortedBy { it.title.lowercase() }
-        TrackSort.SCORE -> found.sortedByDescending { it.score ?: -1 }
-        TrackSort.ADDED -> found.sortedByDescending { it.addedAtMillis }
-    }
+/** These works in the order of [sort]; [TrackSort.UPDATED] keeps the order they come in, and works that tie keep it too. */
+public fun List<TrackedWork>.inOrder(sort: TrackSort): List<TrackedWork> = when (sort) {
+    TrackSort.UPDATED -> this
+    TrackSort.TITLE -> sortedBy { it.title.lowercase() }
+    TrackSort.SCORE -> sortedByDescending { it.score ?: -1 }
+    TrackSort.ADDED -> sortedByDescending { it.addedAtMillis }
 }
 
 /**
@@ -72,18 +59,4 @@ private val HistoryEntry.resumes: Boolean get() = !finished && (progress.resumeM
 private val HistoryEntry.pastFirstPart: Boolean get() {
     val part = partIndex ?: 1
     return part > 1 || (part < (partCount ?: 1) && Progress.reached(type, positionMillis, durationMillis))
-}
-
-/**
- * What a list narrowed by [by] continues, given the [works] it shows: those works, and the items of no saved work, which count as in progress and have
- * no tag. A search offers nothing to continue.
- */
-public fun List<ContinueItem>.continuing(by: CollectionFilter, works: List<TrackedWork>): List<ContinueItem> {
-    if (by.query.isNotBlank()) return emptyList()
-    val here = works.mapTo(HashSet()) { it.source to it.seriesId }
-    val takesItems = by.tag == null && (by.status == null || by.status == TrackStatus.CURRENT)
-    return filter { c ->
-        val work = c.work
-        if (work == null) takesItems && (by.family == null || by.family == c.last.type.feedKind()) else (work.source to work.seriesId) in here
-    }
 }

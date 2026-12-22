@@ -79,7 +79,7 @@ class FeedChipsTest : UiTest() {
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
-    @Test fun theHideWatchedRowIsStagedAndApplyWritesThePref() = runComposeUiTest(1300, 900) {
+    @Test fun theHideWatchedRowIsStagedAndApplyHidesInThisViewAlone() = runComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
@@ -91,11 +91,11 @@ class FeedChipsTest : UiTest() {
                 it.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On
             }
         }
-        assertTrue(!runBlocking { lib.prefs.prefValue(HideWatchedPref) })
+        onNodeWithTag("feed-active-hide-watched").assertDoesNotExist()
         onNodeWithTag("feed-filter-apply").performClick()
         waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
-        waitUntil { runBlocking { lib.prefs.prefValue(HideWatchedPref) } }
-        assertTrue(runBlocking { lib.prefs.prefValue(HideWatchedPref) })
+        waitUntilAtLeastOneExists(hasTestTag("feed-active-hide-watched"))
+        assertTrue(!runBlocking { lib.prefs.prefValue(HideWatchedPref) })
     }
 
     @Test fun aTypeFeedsEditorHidesTheTypeRowsAndOffersOnlyItsOwnSources() = runComposeUiTest(1300, 900) {

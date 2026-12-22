@@ -1,0 +1,19 @@
+<resources>
+    <string name="filter_title">Filters</string>
+    <string name="filter_close">Close filters</string>
+    <string name="filter_apply">Apply</string>
+    <string name="filter_reset">Reset</string>
+    <string name="filter_exclude">Exclude</string>
+    <string name="filter_excluded">Exclude: %1$s</string>
+    <string name="filter_included">Include: %1$s</string>
+    <plurals name="filter_applied">
+        <item quantity="one">Filters, %1$d applied</item>
+        <item quantity="other">Filters, %1$d applied</item>
+    </plurals>
+    <string name="filter_remove">Remove filter: %1$s</string>
+    <string name="filter_remove_exclusion">Remove exclusion: %1$s</string>
+    <string name="filter_clear">Clear filters</string>
+    <string name="filter_media_custom">Custom</string>
+    <string name="filter_media_more">More media types</string>
+    <string name="filter_sources">Sources</string>
+</resources>

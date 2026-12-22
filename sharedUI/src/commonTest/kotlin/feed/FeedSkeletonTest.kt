@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxView
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
@@ -67,7 +68,9 @@ class FeedSkeletonTest : UiTest() {
     }
 
     private fun slowInbox(graph: TestGraph): InboxRepository = object : InboxRepository by graph.inbox {
-        override fun pendingGroups(filter: InboxFilter): Flow<List<InboxGroup>> = flow<List<InboxGroup>> { awaitCancellation() }
+        override fun view(filter: Flow<InboxFilter>): InboxView = object : InboxView by graph.inbox.view(filter) {
+            override val groups: Flow<List<InboxGroup>> = flow { awaitCancellation() }
+        }
     }
 
     private fun slowFeedViewModel(graph: TestGraph, inbox: InboxRepository = graph.inbox): FeedViewModel {
