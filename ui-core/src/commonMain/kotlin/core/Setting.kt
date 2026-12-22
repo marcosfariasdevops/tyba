@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RecentWindowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryPausedPref
@@ -275,6 +276,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_search_key
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.failed_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_recent_window
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_recent_window_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_start_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.firewall_search_hint
@@ -685,6 +688,7 @@ class Setting private constructor(
         val appearanceMode = add(SettingsSection.THEME, CoreRes.string.appearance_mode, pref = ThemeModePref)
         val appearanceInterface = add(SettingsSection.LAYOUT, CoreRes.string.appearance_interface, CoreRes.string.appearance_interface_hint, pref = UiLayoutPref)
         val feedStart = add(SettingsSection.FEED, CoreRes.string.feed_start, CoreRes.string.feed_start_hint, pref = FeedStartPref)
+        val feedRecentWindow = add(SettingsSection.FEED, CoreRes.string.feed_recent_window, CoreRes.string.feed_recent_window_hint, pref = RecentWindowPref)
         val libraryStart = add(SettingsSection.LIBRARY, CoreRes.string.library_start, CoreRes.string.library_start_hint, pref = StartSectionPref)
         val closeMinimizes = add(SettingsSection.LAYOUT, CoreRes.string.close_minimizes, searchOnly = CoreRes.string.close_minimizes_hint, pref = CloseMinimizesPref, desktopOnly = true)
         val seriesEpisodesPerGroup = add(SettingsSection.LIBRARY, CoreRes.string.series_season_per_group, CoreRes.string.series_season_per_group_hint, pref = EpisodeBlockPref)

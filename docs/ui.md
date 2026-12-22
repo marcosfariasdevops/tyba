@@ -90,7 +90,7 @@ Thirteen categories, one per intent, in four rounded groups with no titles (the 
 1. **Appearance & accessibility**: Theme, Layout (interface, close minimizes on desktop), App language, Accessibility; pages Screen layouts (grid or list and columns per screen) and Keyboard shortcuts (desktop only).
 2. **Playback**: Video and audio, Audio language, Subtitles, Gestures, Trusted links.
 3. **Reading**: the comic reader's defaults (Reading, Layout, Display) and the book reader's (Books).
-4. **Feed & library**: Feed (the type it opens on), Library (the section it opens on, episodes per group), Subscriptions (failed, add feed, categories), Tracking (track automatically, score scales), History (with its per-source page).
+4. **Feed & library**: Feed (the type it opens on, how many days Recent goes back), Library (the section it opens on, episodes per group), Subscriptions (failed, add feed, categories), Tracking (track automatically, score scales), History (with its per-source page).
 5. **Content & languages**: content rating (the age limit, SFW mode and its Blur or Hide style, the last two only above Suggestive), reading languages, titles and descriptions, Hide (Shorts, lives, Up next, Explore, members-only, hidden words and channels).
 6. **Notifications & refresh**: Notifications, Smart updates, Load more as you scroll.
 7. **Sources & extensions**: the Extensions entry page.

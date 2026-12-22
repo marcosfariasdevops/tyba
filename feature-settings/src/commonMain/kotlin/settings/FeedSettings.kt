@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.feed_start_last_used
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RecentWindow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EpisodeBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeRow
@@ -21,13 +22,15 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_automatic
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_comics
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_music
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_videos
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_days
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Feed & library › Feed: the type the Feed opens on. */
+/** Feed & library › Feed: the type the Feed opens on, and how many days Recent goes back. */
 @Composable
 fun FeedSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.FEED, shown) {
     ChoiceRow(Setting.feedStart, model.prefs, FeedStart.entries.map { it to stringResource(it.label) })
+    ChoiceRow(Setting.feedRecentWindow, model.prefs, RecentWindow.entries.map { it to stringResource(CoreRes.string.updates_days, it.days) })
 }
 
 /** Feed & library › Library: the section it opens on, and how many episodes a series' groups hold. */
