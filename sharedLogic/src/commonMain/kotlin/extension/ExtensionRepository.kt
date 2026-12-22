@@ -30,7 +30,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteTree
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.saved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
