@@ -626,7 +626,8 @@ internal fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
 
 /**
  * The menu of volume [v], the same from its three-dots button, a right click on its cover or name and a long press on its cover: View cover (null
- * [viewCover] leaves it out, on a page the content gate blurs), then, with [actions] and once the volumes are walked, an own volume's Rename, Change chapters, Change cover and Delete, Organize and New volume.
+ * [viewCover] leaves it out, on a page the content gate blurs), then, with [actions] and once the volumes are walked, an own volume's Rename,
+ * Change chapters (neither on a blurred page, since their form opens on the name), Change cover and Delete, Organize and New volume.
  */
 @Composable
 internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, dismiss: () -> Unit, viewCover: (() -> Unit)?, pickCover: () -> Unit) {
@@ -646,8 +647,10 @@ internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, acti
     if (actions == null || st.walk == ShelfWalk.WALKING) return
     val custom = v.custom
     if (custom != null) {
-        item(stringResource(CoreRes.string.series_volume_rename), Icons.Default.Edit, "volume-rename") { actions.show(VolumeDialog.Rename(custom)) }
-        item(stringResource(b.words.changeEntries), Icons.Default.Tune, "volume-change-entries") { actions.show(VolumeDialog.Edit(custom)) }
+        if (!b.blurred()) {
+            item(stringResource(CoreRes.string.series_volume_rename), Icons.Default.Edit, "volume-rename") { actions.show(VolumeDialog.Rename(custom)) }
+            item(stringResource(b.words.changeEntries), Icons.Default.Tune, "volume-change-entries") { actions.show(VolumeDialog.Edit(custom)) }
+        }
         item(stringResource(CoreRes.string.series_volume_change_cover), Icons.Default.Image, "volume-change-cover", pickCover)
         item(stringResource(b.words.delete), Icons.Default.Delete, "volume-delete") { actions.delete(custom) }
     }
