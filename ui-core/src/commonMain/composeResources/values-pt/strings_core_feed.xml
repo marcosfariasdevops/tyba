@@ -17,6 +17,8 @@
     <string name="feed_view">Ver</string>
     <string name="feed_start">Abrir o Feed em</string>
     <string name="feed_start_hint">O tipo que o Feed mostra quando o app abre. Um tipo escolhido no Feed vale até o app fechar.</string>
+    <string name="feed_recent_window">Recentes mostra os últimos</string>
+    <string name="feed_recent_window_hint">Até quando voltam a lista Recentes e os destaques do Feed</string>
     <string name="feed_kind_automatic">Automático</string>
     <string name="feed_kind_all">Todos</string>
     <string name="feed_kind_videos">Vídeos</string>

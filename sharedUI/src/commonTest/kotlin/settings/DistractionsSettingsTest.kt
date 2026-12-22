@@ -53,7 +53,7 @@ class DistractionsSettingsTest : UiTest() {
 
     @Test
     fun theCommentsSwitchSitsWithPlaybackAndTheHideSwitchesWithContent() {
-        assertEquals(SettingsCategory.WATCHING, Setting.distractionsComments.section.category)
+        assertEquals(SettingsCategory.PLAYBACK, Setting.distractionsComments.section.category)
         assertEquals(SettingsCategory.CONTENT, Setting.distractionsShorts.section.category)
     }
 }

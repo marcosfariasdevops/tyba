@@ -184,18 +184,18 @@ private fun checkLabel(c: BackgroundCheck): String = if (c.minutes < 60) {
     pluralStringResource(Res.plurals.notify_every_hours, (c.minutes / 60).toInt(), (c.minutes / 60).toInt())
 }
 
-/** Library & feed › Notifications. */
+/** Notifications & refresh › Notifications. */
 @Composable
 internal fun NotificationsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.NOTIFICATIONS, shown) { NotificationRows(model) }
 
-/** Library & feed › Smart updates, then a card for each source. */
+/** Notifications & refresh › Smart updates, then a card for each source. */
 @Composable
 internal fun SmartUpdatesSection(model: SettingsModel, shown: SettingsSection?) {
     Section(SettingsSection.UPDATES_SMART, shown) { SmartRows(model) }
     if (shown == null || shown == SettingsSection.UPDATES_SMART) SourceCards(model)
 }
 
-/** Library & feed › Load more as you scroll. */
+/** Notifications & refresh › Load more as you scroll. */
 @Composable
 internal fun AutoloadSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.AUTOLOAD, shown) { AutoloadRows(model) }
 

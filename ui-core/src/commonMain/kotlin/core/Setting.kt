@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RecentWindowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryPausedPref
@@ -275,6 +276,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_search_key
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.failed_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_recent_window
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_recent_window_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_start_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.firewall_search_hint
@@ -545,12 +548,12 @@ class Setting private constructor(
         val historySourceRecord = add(SettingsSection.HISTORY, CoreRes.string.history_source_record, CoreRes.string.history_source_record_hint)
         val historySourceKeep = add(SettingsSection.HISTORY, CoreRes.string.history_source_keep, CoreRes.string.history_keep_hint)
         val historySourceClear = add(SettingsSection.HISTORY, CoreRes.string.history_source_clear)
-        val trackingAuto = add(SettingsSection.TRACKERS, CoreRes.string.tracking_auto, CoreRes.string.tracking_auto_hint, pref = TrackSeriesPref)
-        val trackingScaleVideo = add(SettingsSection.TRACKERS, CoreRes.string.tracking_scale_video, CoreRes.string.tracking_scale_hint, pref = scoreScalePref(ContentType.VIDEO))
-        val trackingScalePodcast = add(SettingsSection.TRACKERS, CoreRes.string.tracking_scale_podcast, pref = scoreScalePref(ContentType.PODCAST))
-        val trackingScaleMusic = add(SettingsSection.TRACKERS, CoreRes.string.tracking_scale_music, pref = scoreScalePref(ContentType.MUSIC))
-        val trackingScaleComic = add(SettingsSection.TRACKERS, CoreRes.string.tracking_scale_comic, pref = scoreScalePref(ContentType.COMIC))
-        val trackingScaleBook = add(SettingsSection.TRACKERS, CoreRes.string.tracking_scale_book, pref = scoreScalePref(ContentType.BOOK))
+        val trackingAuto = add(SettingsSection.TRACKING, CoreRes.string.tracking_auto, CoreRes.string.tracking_auto_hint, pref = TrackSeriesPref)
+        val trackingScaleVideo = add(SettingsSection.TRACKING, CoreRes.string.tracking_scale_video, CoreRes.string.tracking_scale_hint, pref = scoreScalePref(ContentType.VIDEO))
+        val trackingScalePodcast = add(SettingsSection.TRACKING, CoreRes.string.tracking_scale_podcast, pref = scoreScalePref(ContentType.PODCAST))
+        val trackingScaleMusic = add(SettingsSection.TRACKING, CoreRes.string.tracking_scale_music, pref = scoreScalePref(ContentType.MUSIC))
+        val trackingScaleComic = add(SettingsSection.TRACKING, CoreRes.string.tracking_scale_comic, pref = scoreScalePref(ContentType.COMIC))
+        val trackingScaleBook = add(SettingsSection.TRACKING, CoreRes.string.tracking_scale_book, pref = scoreScalePref(ContentType.BOOK))
         val gesturesEnabled = add(SettingsSection.GESTURES, CoreRes.string.gestures_enabled, CoreRes.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, CoreRes.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, CoreRes.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))
@@ -631,8 +634,8 @@ class Setting private constructor(
 
         val failedTitle = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.failed_title)
         val dataAddFeed = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_add_feed, CoreRes.string.data_add_feed_hint)
-        val dataImport = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_import, CoreRes.string.data_import_hint)
-        val dataExport = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_export, CoreRes.string.data_export_hint)
+        val dataImport = add(SettingsSection.TRANSFER, CoreRes.string.data_import, CoreRes.string.data_import_hint)
+        val dataExport = add(SettingsSection.TRANSFER, CoreRes.string.data_export, CoreRes.string.data_export_hint)
         val dataCategoryMode = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_category_mode, searchOnly = CoreRes.string.data_category_off_hint)
         val dataClearCategories = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_clear_categories, CoreRes.string.data_clear_categories_hint)
         val dataBackup = add(SettingsSection.BACKUP, CoreRes.string.data_backup, CoreRes.string.data_backup_hint)
@@ -685,22 +688,23 @@ class Setting private constructor(
         val appearanceMode = add(SettingsSection.THEME, CoreRes.string.appearance_mode, pref = ThemeModePref)
         val appearanceInterface = add(SettingsSection.LAYOUT, CoreRes.string.appearance_interface, CoreRes.string.appearance_interface_hint, pref = UiLayoutPref)
         val feedStart = add(SettingsSection.FEED, CoreRes.string.feed_start, CoreRes.string.feed_start_hint, pref = FeedStartPref)
-        val libraryStart = add(SettingsSection.LAYOUT, CoreRes.string.library_start, CoreRes.string.library_start_hint, pref = StartSectionPref)
+        val feedRecentWindow = add(SettingsSection.FEED, CoreRes.string.feed_recent_window, CoreRes.string.feed_recent_window_hint, pref = RecentWindowPref)
+        val libraryStart = add(SettingsSection.LIBRARY, CoreRes.string.library_start, CoreRes.string.library_start_hint, pref = StartSectionPref)
         val closeMinimizes = add(SettingsSection.LAYOUT, CoreRes.string.close_minimizes, searchOnly = CoreRes.string.close_minimizes_hint, pref = CloseMinimizesPref, desktopOnly = true)
-        val seriesEpisodesPerGroup = add(SettingsSection.LAYOUT, CoreRes.string.series_season_per_group, CoreRes.string.series_season_per_group_hint, pref = EpisodeBlockPref)
-        val appearanceScreenFeed = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_feed, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenFeedComics = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_feed_comics, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenHistory = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_history, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenDownloads = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_downloads, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenBrowse = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_browse, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenChannel = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_channel, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenRemotePlaylist = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_remote_playlist, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenPlaylists = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_playlists, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenPlaylist = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_playlist, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenSubscriptions = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_subscriptions, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenGroups = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_groups, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenSeries = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_series, searchOnly = CoreRes.string.appearance_layout_hint)
-        val appearanceScreenSearch = add(SettingsSection.LAYOUT, CoreRes.string.appearance_screen_search, searchOnly = CoreRes.string.appearance_layout_hint)
+        val seriesEpisodesPerGroup = add(SettingsSection.LIBRARY, CoreRes.string.series_season_per_group, CoreRes.string.series_season_per_group_hint, pref = EpisodeBlockPref)
+        val appearanceScreenFeed = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_feed, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenFeedComics = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_feed_comics, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenHistory = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_history, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenDownloads = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_downloads, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenBrowse = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_browse, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenChannel = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_channel, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenRemotePlaylist = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_remote_playlist, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenPlaylists = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_playlists, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenPlaylist = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_playlist, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenSubscriptions = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_subscriptions, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenGroups = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_groups, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenSeries = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_series, searchOnly = CoreRes.string.appearance_layout_hint)
+        val appearanceScreenSearch = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_search, searchOnly = CoreRes.string.appearance_layout_hint)
 
         val a11yHighContrast = add(SettingsSection.ACCESSIBILITY, CoreRes.string.a11y_high_contrast, CoreRes.string.a11y_high_contrast_hint, pref = HighContrastPref)
         val a11yAnimations = add(SettingsSection.ACCESSIBILITY, CoreRes.string.a11y_animations, CoreRes.string.a11y_animations_hint, pref = AnimationsPref)
