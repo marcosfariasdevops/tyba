@@ -97,7 +97,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
@@ -322,7 +321,7 @@ internal fun SeriesScreen(
                     LoadingBar(refreshing)
                 }
             },
-            columnModifier = Modifier.barScroll(scroll),
+            barScroll = scroll,
             contents = contents,
             refreshing = refreshing,
             onRefresh = viewModel::refresh,

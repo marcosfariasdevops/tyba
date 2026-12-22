@@ -55,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderBeside
@@ -64,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barColour
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
@@ -215,8 +217,8 @@ fun rememberDetailPageState(): DetailPageState {
  * The cover's colour is behind the top of the page, bar included ([backdropColour]); from expanded each pane has it.
  *
  * A screen adopts it by mapping its state to a [DetailModel] and its list to [DetailContents], and drawing its `AppBar` in [bar] with what
- * [DetailBar] gives it. The bar holds Back, View and what is not in the header, and is over the contents alone from expanded; its scroll behaviour
- * goes on [columnModifier] (`barScroll`), which is around the bar and what scrolls under it. [tag] names the panes for tests ("$tag-header-pane",
+ * [DetailBar] gives it. The bar holds Back, View and what is not in the header, and is over the contents alone from expanded; [barScroll]
+ * is that bar's scroll behaviour, which follows what scrolls under it. [tag] names the panes for tests ("$tag-header-pane",
  * "$tag-main-pane").
  *
  * The page applies the content gate to the whole model: hidden, only the gate's empty state shows; blurred, the header is masked and About is
@@ -229,7 +231,7 @@ fun DetailPage(
     onSfwOff: () -> Unit,
     bar: @Composable (DetailBar) -> Unit,
     modifier: Modifier = Modifier,
-    columnModifier: Modifier = Modifier,
+    barScroll: BarScroll? = null,
     state: DetailPageState = rememberDetailPageState(),
     contents: DetailContents? = null,
     refreshing: Boolean = false,
@@ -261,7 +263,7 @@ fun DetailPage(
         else -> identity.title
     }
     val column: @Composable (Dp, Boolean) -> Unit = { columnWidth, headerBeside ->
-        Box(columnModifier.fillMaxSize()) {
+        Box(Modifier.barScroll(barScroll).fillMaxSize()) {
             if (headerBeside) {
                 Backdrop(backdrop, ContentsBackdrop)
             } else {

@@ -62,7 +62,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
@@ -158,7 +157,7 @@ internal fun LibraryPlaylistPage(summary: PlaylistSummary, state: PlaylistsUiSta
                 LoadingBar(state.syncing)
             }
         },
-        columnModifier = Modifier.barScroll(scroll),
+        barScroll = scroll,
         state = page,
         contents = DetailContents(label, { gridLayout(state.contentsDensity, it) }, loading = state.items == null, items = { layout, _ -> playlistRows(playlist, state, events, layout, onPlay) }),
         refreshing = state.syncing,

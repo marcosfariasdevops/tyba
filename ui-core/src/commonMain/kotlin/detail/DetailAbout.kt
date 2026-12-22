@@ -141,7 +141,8 @@ private val RowHeight = 28.dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FactRow(line: FactLine) {
-    val (open, named) = line.values.partition { it.onOpen != null }
+    val open = line.values.mapNotNull { link -> link.onOpen?.let { link.name to it } }
+    val named = line.values.filter { it.onOpen == null }
     val height = if (open.isEmpty()) RowHeight else Sizes.touchTarget
     val label = with(LocalDensity.current) { LabelWidth.toDp() }.coerceAtMost(LabelMax)
     val text = MaterialTheme.typography.bodyMedium
@@ -151,11 +152,11 @@ private fun FactRow(line: FactLine) {
     Row(Modifier.fillMaxWidth().then(if (open.isEmpty()) Modifier.semantics(mergeDescendants = true) {} else Modifier)) {
         Text(stringResource(line.kind.label), cell.width(label).padding(end = Spacing.sm), style = text, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(Modifier.weight(1f)) {
-            open.forEachIndexed { i, link ->
+            open.forEachIndexed { i, (name, onOpen) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        link.name,
-                        Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = link.onOpen ?: {}).then(cell).widthIn(min = Sizes.touchTarget),
+                        name,
+                        Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onOpen).then(cell).widthIn(min = Sizes.touchTarget),
                         style = value,
                         color = MaterialTheme.colorScheme.primary,
                     )

@@ -152,7 +152,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
@@ -455,7 +454,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
                         }
                         LoadingBar(state.loading || members.any { it.loading } || channel?.state?.loading == true)
                     },
-                    columnModifier = Modifier.barScroll(scroll),
+                    barScroll = scroll,
                     contents = contents,
                     refreshing = state.refreshing,
                     onRefresh = events.onRefresh,
