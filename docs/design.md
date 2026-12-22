@@ -25,11 +25,20 @@ Tyba's screens are planned in one Penpot file, on [penpot.app](https://design.pe
    codex mcp add penpot --url http://localhost:4401/mcp
    ```
 
-The server listens on `localhost` only. An agent in a cloud session cannot reach it; run the agent on the same machine, or use Penpot's hosted server ([Penpot's guide](https://help.penpot.app/mcp/)). That one takes a personal key: keep it in the agent's own configuration, never in this repository, an issue or a pull request, and the same goes for a share link that opens the file.
+The server listens on `localhost` only, so an agent in a cloud session cannot reach it.
+
+### From a cloud session
+
+Use Penpot's hosted server ([Penpot's guide](https://help.penpot.app/mcp/)):
+
+1. Turn on the MCP server in the Penpot account, which gives an address with a personal key.
+2. Add that address as a custom connector in the agent's account ([claude.ai connectors](https://claude.ai/customize/connectors)). Never put it in this repository, an issue, a pull request or a chat, and the same goes for a share link that opens the file.
+3. Open the Tyba file in Penpot and connect it to the MCP server from its menu. Until then every call answers "No Penpot sessions are connected".
 
 ## Work in a session
 
 - **Pick the session.** With one tab connected the server uses it. With several it lists their ids and refuses to guess: the person copies the id from the plugin's panel of the right tab and gives it to the agent.
 - **Read first.** The first call of a session is read-only: `high_level_overview`, then an `execute_code` that only lists the file's name, pages and components. Check the name before any write, since another file may be the one open.
 - **Export to compare.** `export_shape` gives a frame as an image, to set beside a screenshot of the same size and theme.
-- **A call that times out** usually means the browser put the tab to sleep: bring it to the front, or pin it, and connect again.
+- **Draw one frame per call.** A call has about 60 seconds, and one that draws several frames runs out. After a timeout read the page before repeating the call, since part of it may have been saved.
+- **"Tab appears to be suspended"** means the browser put the Penpot tab to sleep: bring it to the front and keep it visible while the agent draws.
