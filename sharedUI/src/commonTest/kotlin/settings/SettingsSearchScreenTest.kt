@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -22,6 +25,8 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.settings_search_
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_no_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -29,8 +34,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_palette
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.distractions_shorts
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_per_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_rotate_start
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_pause_history
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_content
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_integrations
@@ -118,23 +125,40 @@ class SettingsSearchScreenTest : UiTest() {
         assertEquals(SettingsSection.WIREGUARD, pickResult(s(CoreRes.string.net_tunnel_rotate_start), s(CoreRes.string.net_section)))
     }
 
-    // why: the section stays the same here, as it does when a hit names the section that is already open, so only the hit itself can close the page
-    @Test fun aHitOnTheCategorysOwnRowClosesThePageOverIt() = runComposeUiTest(1300, 900) {
-        val graph = testGraph()
-        val shell = testShell(rail = true, large = true)
-        setContent { TestHost(graph, shell = shell) { SettingsScreen(SettingsSection.THEME, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
-        onNodeWithText(s(CoreRes.string.settings_section_screen_layouts)).performScrollTo().performClick()
-        waitForIdle()
-        onNodeWithTag("layout-row-FEED").assertExists()
+    /** Searches Settings for the row [title] on the page that shows and picks it. */
+    private fun ComposeUiTest.pickRow(title: String) {
         onNodeWithTag("settings-search").performClick()
         waitForIdle()
-        val palette = s(CoreRes.string.appearance_palette)
-        onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput(palette)
-        val result = hasText(palette, substring = true) and hasText("— ", substring = true)
+        onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput(title)
+        val result = hasText(title, substring = true) and hasText("— ", substring = true)
         waitUntil(timeoutMillis = 5_000) { onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(result).onFirst().performClick()
         waitForIdle()
+    }
+
+    @Test fun aHitOnTheCategorysOwnRowClosesThePageOverIt() = runComposeUiTest(1300, 900) {
+        val graph = testGraph()
+        val shell = testShell(rail = true, large = true)
+        var section by mutableStateOf<SettingsSection?>(SettingsSection.THEME)
+        setContent { TestHost(graph, shell = shell) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        onNodeWithText(s(CoreRes.string.settings_section_screen_layouts)).performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("layout-row-FEED").assertExists()
+        pickRow(s(CoreRes.string.appearance_palette))
         onNodeWithTag("layout-row-FEED").assertDoesNotExist()
         onNodeWithTag("theme-palette").assertExists()
+    }
+
+    // why: a page that is no section of its own leaves the section as it was, and so does a hit in that section, so only the hit itself can close the page
+    @Test fun aHitInTheSectionThatShowsClosesThePageOpenedFromIt() = runComposeUiTest(1300, 900) {
+        val graph = testGraph()
+        val shell = testShell(rail = true, large = true)
+        setContent { TestHost(graph, shell = shell) { SettingsScreen(SettingsSection.HISTORY, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        onNodeWithText(s(CoreRes.string.history_per_source)).performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithText(s(Res.string.history_no_sources)).assertExists()
+        pickRow(s(CoreRes.string.playback_pause_history))
+        onNodeWithText(s(Res.string.history_no_sources)).assertDoesNotExist()
+        onNodeWithText(s(CoreRes.string.playback_pause_history)).assertExists()
     }
 }

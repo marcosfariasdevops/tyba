@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
@@ -472,7 +475,8 @@ class NetworkSettingsTest : UiTest() {
     @Test
     fun networkKeepsItsOwnRowsAndOpensTheWireGuardPage() = runComposeUiTest {
         val graph = tunnelGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.NETWORK, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        var section by mutableStateOf<SettingsSection?>(SettingsSection.NETWORK)
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithTag("proxy-row").performScrollTo().assertExists()
         onNodeWithTag("tunnel-switch").assertDoesNotExist()
         onNode(hasText(str(CoreRes.string.net_wireguard_title)) and hasText(str(SettingsRes.string.net_off))).performScrollTo().performClick()

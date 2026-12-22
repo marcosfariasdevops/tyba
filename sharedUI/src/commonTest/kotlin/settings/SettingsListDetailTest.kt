@@ -98,7 +98,8 @@ class SettingsListDetailTest : UiTest() {
         val wide = testShell(rail = true, large = true)
         val narrow = testShell()
         var shell by mutableStateOf(wide)
-        setContent { TestHost(graph, shell = shell) { SettingsScreen(SettingsSection.THEME, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        var section by mutableStateOf<SettingsSection?>(SettingsSection.THEME)
+        setContent { TestHost(graph, shell = shell) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithText(s(CoreRes.string.settings_section_screen_layouts)).performScrollTo().performClick()
         waitForIdle()
         onNodeWithTag("layout-row-SEARCH").performScrollTo().assertIsDisplayed()
@@ -112,12 +113,15 @@ class SettingsListDetailTest : UiTest() {
     @Test fun aPageStartsAtItsTopAndBackReturnsToItsTile() = runComposeUiTest(400, 500) {
         val graph = testGraph()
         val shell = testShell()
-        setContent { TestHost(graph, shell = shell) { SettingsScreen(SettingsSection.THEME, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        var section by mutableStateOf<SettingsSection?>(SettingsSection.THEME)
+        setContent { TestHost(graph, shell = shell) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithText(s(CoreRes.string.settings_section_screen_layouts)).performScrollTo().performClick()
         waitForIdle()
         onNodeWithTag("layout-row-FEED").assertIsDisplayed()
+        assertEquals(SettingsSection.SCREEN_LAYOUTS, section)
         onNodeWithContentDescription(s(CoreRes.string.nav_back)).performClick()
         waitForIdle()
+        assertEquals(SettingsSection.THEME, section)
         onNodeWithText(s(CoreRes.string.settings_section_screen_layouts)).assertIsDisplayed()
     }
 
@@ -134,7 +138,8 @@ class SettingsListDetailTest : UiTest() {
     @Test fun theDevicesCategoryOpensItsBackupAndImportPages() = runComposeUiTest(1300, 900) {
         val graph = testGraph()
         val shell = testShell(rail = true, large = true)
-        setContent { TestHost(graph, shell = shell) { SettingsScreen(SettingsSection.THIS_DEVICE, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        var section by mutableStateOf<SettingsSection?>(SettingsSection.THIS_DEVICE)
+        setContent { TestHost(graph, shell = shell) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         listOf(SettingsSection.BACKUP to Setting.dataRestore, SettingsSection.TRANSFER to Setting.dataImport).forEach { (page, row) ->
             onNodeWithText(s(checkNotNull(page.page?.hint))).performScrollTo().performClick()
             waitForIdle()

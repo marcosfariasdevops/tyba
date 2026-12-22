@@ -167,9 +167,9 @@ class SettingsInventoryTest : UiTest() {
         openEach(SettingsSection.entries.filter { desktop || !it.desktopOnly }, desktop) { s ->
             missing += Setting.all.filter { it.section == s && it.shownOn(desktop) && !onPage(it.title) }
         }
-        // why: hyphenation shows where the platform hyphenates, which is what runs the test and not the interface it draws
+        // why: hyphenation shows where the platform hyphenates and the correction's scope where the system has no whole-screen correction to suggest instead; what runs the test decides both, not the interface it draws
         val expected = conditional.filter { it.shownOn(desktop) }
-        assertEquals(expected.map { it.id }.sorted(), (missing - Setting.bookHyphenation).map { it.id }.sorted())
+        assertEquals(expected.map { it.id }.sorted(), (missing - setOf(Setting.bookHyphenation, Setting.a11yCcScope)).map { it.id }.sorted())
     }
 
     @Test fun everySettingShowsWhereItIsListedOnTheDesktop() = everySettingShowsWhereItIsListed(desktop = true)
