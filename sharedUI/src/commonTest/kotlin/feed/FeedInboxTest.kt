@@ -234,6 +234,22 @@ class FeedInboxTest : UiTest() {
         waitUntil { pendingIds(lib) == setOf("a1") }
     }
 
+    @Test fun aGroupNamesEachFamilyOfItsEntries() = runComposeUiTest {
+        val lib = library(
+            item("a1", "alpha"),
+            item("a2", "alpha", ContentType.PODCAST),
+            item("e1", "show").copy(entry = EntryRef("saga", "The Saga", number = 1.0)),
+        )
+        openInbox(lib, group("alpha"))
+        for (family in listOf("Video", "Podcast", "Series")) assertTrue(onAllNodesWithText(family, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), family)
+
+        onNodeWithTag("feed-media-SERIES").performClick()
+
+        gone(group("alpha"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-series/rss/saga"))
+        onNodeWithTag("feed-inbox-mark-all").assertTextEquals("Mark seen: Series")
+    }
+
     @Test fun olderThanOffersTheAgesThatReachTheOldestEntryAndLeavesNewerOnes() = runComposeUiTest {
         val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - 40 * DAY), item("b1", "beta"))
         openInbox(lib, group("alpha"))

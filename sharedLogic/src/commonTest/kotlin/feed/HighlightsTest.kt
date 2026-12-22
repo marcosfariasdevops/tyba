@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -58,7 +59,7 @@ class HighlightsTest {
             ContentType.LIVE to HighlightKind.SERIES,
             ContentType.COMIC to HighlightKind.COMICS,
             ContentType.BOOK to HighlightKind.BOOKS,
-            ContentType.AUDIOBOOK to HighlightKind.BOOKS,
+            ContentType.AUDIOBOOK to HighlightKind.AUDIOBOOKS,
             ContentType.PODCAST to HighlightKind.PODCASTS,
             ContentType.MUSIC to HighlightKind.MUSIC,
         )
@@ -72,12 +73,39 @@ class HighlightsTest {
             ContentType.MUSIC to HighlightKind.MUSIC,
             ContentType.COMIC to HighlightKind.COMICS,
             ContentType.BOOK to HighlightKind.BOOKS,
-            ContentType.AUDIOBOOK to HighlightKind.BOOKS,
+            ContentType.AUDIOBOOK to HighlightKind.AUDIOBOOKS,
             ContentType.VIDEO to HighlightKind.VIDEOS,
             ContentType.LIVE to HighlightKind.VIDEOS,
         )
         assertEquals(ContentType.entries.toSet(), expected.keys)
         expected.forEach { (type, kind) -> assertEquals(kind, highlightKind(SubscriptionKind.CHANNEL, type), "channel of $type") }
+    }
+
+    @Test fun aChannelsEpisodesAreSeriesAndNoOtherTypeMoves() {
+        for (type in ContentType.entries) {
+            val expected = if (type == ContentType.VIDEO || type == ContentType.LIVE) HighlightKind.SERIES else highlightKind(SubscriptionKind.CHANNEL, type)
+            assertEquals(expected, highlightKind(SubscriptionKind.CHANNEL, type, series = true), type.name)
+        }
+    }
+
+    @Test fun aVideoSeriesIsDrawnWithItsPosterBeforeAnEpisodesStill() {
+        val entries = highlightGroups(
+            listOf(
+                work("poster", ContentType.VIDEO, SubscriptionKind.SERIES, newest = 2, cover = "still", avatar = "poster.png"),
+                work("still", ContentType.VIDEO, SubscriptionKind.SERIES, newest = 1, cover = "still"),
+            ),
+            nowMillis = 0,
+        ).single().entries
+        assertEquals(listOf("poster.png", "still"), entries.map { it.cover })
+    }
+
+    @Test fun pendingEpisodesAndStandaloneVideosCountApart() {
+        val rows = listOf(event("a", "1", ContentType.VIDEO, 50), event("a", "2", ContentType.VIDEO, 10).copy(entry = EntryRef("show", "Show", number = 2.0)), event("a", "3", ContentType.VIDEO, 20).copy(entry = EntryRef("show", "Show", number = 3.0)))
+        val summary = pendingOf(rows, ContentGate()).getValue(SubKey("s", "a"))
+        assertEquals(ContentType.VIDEO, summary.dominantType)
+        assertTrue(summary.series)
+        assertEquals(3, summary.newItems)
+        assertFalse(pendingOf(rows.take(1), ContentGate()).getValue(SubKey("s", "a")).series)
     }
 
     @Test fun noDrownedSubscriptionsMakeNoGroups() {
@@ -98,6 +126,7 @@ class HighlightsTest {
             listOf(
                 work("rare", ContentType.VIDEO),
                 work("music", ContentType.MUSIC),
+                work("audiobooks", ContentType.AUDIOBOOK),
                 work("books", ContentType.BOOK, SubscriptionKind.SERIES),
                 work("series", ContentType.VIDEO, SubscriptionKind.SERIES),
                 work("pod", ContentType.PODCAST),
@@ -105,7 +134,7 @@ class HighlightsTest {
             ),
             nowMillis = 0,
         )
-        assertEquals(listOf(HighlightKind.SERIES, HighlightKind.COMICS, HighlightKind.MUSIC, HighlightKind.PODCASTS, HighlightKind.BOOKS, HighlightKind.VIDEOS), groups.map { it.kind })
+        assertEquals(listOf(HighlightKind.SERIES, HighlightKind.COMICS, HighlightKind.MUSIC, HighlightKind.PODCASTS, HighlightKind.BOOKS, HighlightKind.AUDIOBOOKS, HighlightKind.VIDEOS), groups.map { it.kind })
     }
 
     @Test fun entriesComeNewestFirst() {
@@ -364,12 +393,21 @@ class HighlightsTest {
         l.db.subscriptions().upsert(Subscription("s", "hourly", "hourly", uploadGapMillis = HOUR_MILLIS))
         val types = listOf(ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK, ContentType.COMIC, ContentType.MUSIC, ContentType.VIDEO)
         for (type in types) l.db.subscriptions().upsert(Subscription("s", type.name, type.name, uploadGapMillis = 30 * DAY_MILLIS))
-        l.publish(types.map { item(it.name, "i-${it.name}", it, 100) })
+        l.db.subscriptions().upsert(Subscription("s", "show", "Show", uploadGapMillis = 30 * DAY_MILLIS, kind = SubscriptionKind.SERIES))
+        l.publish(types.map { item(it.name, "i-${it.name}", it, 100) } + item("show", "episode", ContentType.VIDEO, 100))
 
         val groups = l.get<FeedHighlights>().highlights().first()
 
         assertEquals(
-            mapOf(HighlightKind.COMICS to 1, HighlightKind.MUSIC to 1, HighlightKind.PODCASTS to 1, HighlightKind.BOOKS to 2, HighlightKind.VIDEOS to 1),
+            mapOf(
+                HighlightKind.SERIES to 1,
+                HighlightKind.COMICS to 1,
+                HighlightKind.MUSIC to 1,
+                HighlightKind.PODCASTS to 1,
+                HighlightKind.BOOKS to 1,
+                HighlightKind.AUDIOBOOKS to 1,
+                HighlightKind.VIDEOS to 1,
+            ),
             groups.associate { it.kind to it.works },
         )
     }

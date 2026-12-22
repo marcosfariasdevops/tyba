@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -87,6 +88,25 @@ class ScopedChoicesTest {
         graph.groups.setCategoryHidden("Gaming", true)
         assertEquals(emptyList(), graph.groups.scopeChoices(FeedKind.VIDEOS).first().categories)
         assertEquals(listOf("Story"), graph.groups.scopeChoices(FeedKind.COMICS).first().categories)
+    }
+
+    @Test fun aSeriesOfVideosIsOfferedToTheSeriesFeedAlone() = runTest {
+        val graph = testGraph()
+        graph.prefs.set(VideoCategoriesPref, true)
+        val video = Subscription("s", "v", "Video")
+        val show = Subscription("s", "show", "Show", kind = SubscriptionKind.SERIES)
+        graph.db.subscriptions().insertIgnore(listOf(video, show))
+        graph.db.feed().upsertAll(listOf(item("v", "v1", ContentType.VIDEO, 1), item("show", "e1", ContentType.VIDEO, 2)))
+        graph.db.itemCategories().putAll(listOf(ItemCategory("s", "v1", "Gaming"), ItemCategory("s", "e1", "Drama")))
+        graph.groups.create("Channels", members = listOf(video.key))
+        graph.groups.create("Shows", members = listOf(show.key))
+
+        val series = graph.groups.scopeChoices(FeedKind.SERIES).first()
+        assertEquals(listOf("Shows"), series.groups.map { it.name })
+        assertEquals(listOf("Drama"), series.categories)
+        val videos = graph.groups.scopeChoices(FeedKind.VIDEOS).first()
+        assertEquals(listOf("Channels"), videos.groups.map { it.name })
+        assertEquals(listOf("Gaming"), videos.categories)
     }
 
     @Test fun aGroupFollowsItsMembersDominantTypeWithTiesToTheNewestItem() = runTest {

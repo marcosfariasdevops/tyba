@@ -219,6 +219,54 @@ class ScreenshotTest {
 
     @Test fun feedMusic() = every("feed-music", seedMore = ::startOnMusic)
 
+    /** One follow of each family with new entries, on top of the showcase's videos, lives, music and podcasts. */
+    private suspend fun seedFamilies(graph: TestGraph, thumbs: Thumbs) {
+        val hour = 3_600_000L
+        val show = publisher("fm-show", "Harbor Lights", thumbs.thumb(6)).copy(kind = SubscriptionKind.SERIES)
+        val anime = publisher("fm-anime", "Paper Moon Station", thumbs.thumb(2)).copy(kind = SubscriptionKind.SERIES)
+        val comic = publisher("fm-comic", "Lantern Street", thumbs.thumb(5)).copy(kind = SubscriptionKind.SERIES)
+        val podcast = publisher("fm-podcast", "Slow Software Stories", thumbs.square(4))
+        val books = publisher("fm-books", "Fixture Press", thumbs.square(0))
+        val audiobooks = publisher("fm-audiobooks", "The Reading Room", thumbs.square(7))
+        graph.db.subscriptions().insertIgnore(listOf(show, anime, comic, podcast, books, audiobooks))
+        fun upload(follow: Subscription, n: Int, type: ContentType, title: String, thumb: String, hoursAgo: Int, entry: EntryRef? = null) = FeedItem(
+            follow.source, "${follow.creatorId}-$n", follow.creatorId, follow.name, type, title, "https://fake-tube.example.com/${follow.creatorId}/$n", thumbnail = thumb,
+            durationSeconds = if (type == ContentType.COMIC || type == ContentType.BOOK) null else 1_500L * n, publishedAtMillis = NOW - hoursAgo * hour, fetchedAtMillis = NOW - hoursAgo * hour, entry = entry,
+        )
+        fun entry(follow: Subscription, n: Int) = EntryRef(follow.creatorId, follow.name, "s1", 1, n.toDouble())
+        graph.publish(
+            (1..3).map { n -> upload(show, n, ContentType.VIDEO, "Episode $n: the long way to the pier", thumbs.thumb(n), 8 - 2 * n, entry(show, n)) } +
+                upload(anime, 1, ContentType.VIDEO, "Episode 1: a ticket for two", thumbs.thumb(3), 1, entry(anime, 1)) +
+                upload(comic, 1, ContentType.COMIC, "Chapter 1", thumbs.thumb(5), 1, entry(comic, 1)) +
+                (1..2).map { n -> upload(podcast, n, ContentType.PODCAST, "Story $n: the release that would not end", thumbs.square(4), 5 * n) } +
+                (1..3).map { n -> upload(books, n, ContentType.BOOK, "A Field Guide to Fixtures, volume $n", thumbs.thumb(n + 2), 1 + 3 * n) } +
+                (1..3).map { n -> upload(audiobooks, n, ContentType.AUDIOBOOK, "The Keeper of Tests, part $n", thumbs.square(n + 4), 2 + 3 * n) },
+        )
+    }
+
+    // why: on a phone the later families wait in the row's More menu
+    private fun ComposeUiTest.pickFamily(family: String) {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("feed-media-more")
+        clickTag("feed-media-$family")
+    }
+
+    /** Every family in one list: the row's overflow, and each family's artwork shape and name. */
+    @Test fun feedFamilies() = everyClass("feed-families", ::seedFamilies) { waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-SERIES").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() } }
+
+    @Test fun feedFamiliesMore() = listOf(false, true).forEach { shot(Width.COMPACT, it, "feed-families-more", ::seedFamilies) { clickTag("feed-media-more") } }
+
+    @Test fun feedMediaSeries() = everyClass("feed-media-series", ::seedFamilies) { pickFamily("SERIES") }
+
+    @Test fun feedMediaPodcasts() = everyClass("feed-media-podcasts", ::seedFamilies) { pickFamily("PODCASTS") }
+
+    @Test fun feedMediaBooks() = everyClass("feed-media-books", ::seedFamilies) { pickFamily("BOOKS") }
+
+    @Test fun feedMediaAudiobooks() = everyClass("feed-media-audiobooks", ::seedFamilies) { pickFamily("AUDIOBOOKS") }
+
+    /** The Inbox names each group's family beside its count. */
+    @Test fun feedInboxFamilies() = everyClass("feed-inbox-families", ::seedFamilies) { clickTag("feed-mode-inbox") }
+
     // why: the Feed's highlights row (docs/ui.md) needs drowned subscriptions, and the start-up round rewrites every upload gap from the items, so each channel
     // here has items at the cadence its gap says: two hourly channels bury a weekly one, and a comic series is drowned by its volume alone
     private suspend fun seedDrowned(graph: TestGraph, thumbs: Thumbs) {

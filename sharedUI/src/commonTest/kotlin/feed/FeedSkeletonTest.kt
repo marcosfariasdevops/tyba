@@ -78,7 +78,6 @@ class FeedSkeletonTest : UiTest() {
             subscriptions = graph.subscriptions,
             mediaLinks = graph.mediaLinkRepository,
             highlights = graph.get<FeedHighlights>(),
-            history = graph.history,
             inbox = inbox,
             prefs = graph.prefs,
             archive = noOffer,

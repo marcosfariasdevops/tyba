@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
@@ -170,6 +172,42 @@ class InboxFilterTest {
         lib.inbox.acknowledgeGroup(quiet)
         withTimeout(900) { reads.first { it > before + 1 } }
         reader.cancelAndJoin()
+    }
+
+    @Test fun aNewReaderReadsTheGroupsOnceAndAFollowHiddenFromTheInboxLeavesAtOnce() = runBlocking {
+        val lib = seeded()
+        val reads = MutableStateFlow(0)
+        val reader = launch { lib.db.pendingParts(lib.prefs).collect { reads.update { it + 1 } } }
+        reads.first { it > 0 }
+        delay(1_500)
+        assertEquals(1, reads.value)
+
+        lib.db.subscriptions().setShowInInbox("yt", "quiet", shown = false)
+        withTimeout(900) { reads.first { it > 1 } }
+        assertEquals(mapOf<InboxGroupKey, Int>(busy to 4), lib.counts())
+        reader.cancelAndJoin()
+    }
+
+    @Test fun aSeriesIsPickedAndLeftOutApartFromTheVideosOfTheSameFollow() = runTest {
+        val lib = seeded()
+        lib.publish(listOf(item("episode", "rss", "busy", hour = 6).copy(entry = EntryRef("show", "Show", number = 1.0))))
+
+        assertEquals(1, lib.counts(InboxFilter(series = true)).values.sum())
+        assertEquals(mapOf<InboxGroupKey, Int>(busy to 3, quiet to 1), lib.counts(InboxFilter(types = setOf(ContentType.VIDEO))))
+        assertEquals(mapOf<InboxGroupKey, Int>(busy to 4, quiet to 1), lib.counts(InboxFilter(excludedSeries = true)))
+
+        val token = lib.inbox.acknowledgeAll(lib.counts().keys, filter = InboxFilter(series = true))
+        assertEquals(1, token.entries)
+        assertEquals(setOf("video", "short", "live", "members", "other"), lib.pendingIds())
+    }
+
+    @Test fun aShortOfAnOlderFollowGenerationGoesWithTheFeedPrune() = runTest {
+        val lib = seeded()
+        lib.db.followStates().upsert(FollowState("rss", "busy", generation = 1, baselineComplete = true, baselineAtMillis = INBOX_START))
+
+        lib.db.feed().deleteFetchedBefore(INBOX_START + INBOX_DAY)
+
+        assertTrue(lib.db.feed().list().isEmpty(), "an entry no Inbox shows keeps no feed row")
     }
 
     @Test fun aHiddenWordHidesEntriesAndTheBadgeFollows() = runTest {

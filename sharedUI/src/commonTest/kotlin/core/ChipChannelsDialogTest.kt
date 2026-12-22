@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
@@ -244,5 +245,26 @@ class ChipChannelsDialogTest : UiTest() {
         target = ChipInspect.Frequency(UploadFrequency.WEEKLY)
         waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Lofi beats").assertDoesNotExist()
+    }
+
+    @Test fun aFollowedSeriesOfVideosIsListedUnderSeriesAndNotUnderVideo() = runComposeUiTest(1000, 800) {
+        val db = testDatabase()
+        val graph = testGraph(db)
+        val show = alpha.copy(kind = SubscriptionKind.SERIES)
+        val grouped = runBlocking {
+            db.subscriptions().insertIgnore(listOf(lofi, show))
+            graph.groups.grouped().first()
+        }
+        var target by mutableStateOf<ChipInspect>(ChipInspect.Series)
+        setContent {
+            TestHost(graph, shell = testShell(expanded = true)) {
+                ChipChannelsDialog(grouped, emptyMap(), target, onDismiss = {}, onManage = {}, typesOf = mapOf(lofi.key to setOf(ContentType.VIDEO), show.key to setOf(ContentType.VIDEO)))
+            }
+        }
+        waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Lofi beats").assertDoesNotExist()
+        target = ChipInspect.Type(ContentType.VIDEO)
+        waitUntil { onAllNodesWithText("Lofi beats").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Alpha").assertDoesNotExist()
     }
 }

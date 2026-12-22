@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
@@ -131,7 +132,6 @@ class FeedViewModelTest : UiTest() {
             subscriptions = graph.subscriptions,
             mediaLinks = graph.mediaLinkRepository,
             highlights = highlights,
-            history = graph.history,
             inbox = graph.inbox,
             prefs = graph.prefs,
             archive = noOffer,
@@ -349,16 +349,16 @@ class FeedViewModelTest : UiTest() {
         seedDrowned()
         val vm = viewModel()
         vm.uiState.first { it.highlights.size == 2 && it.items?.size == 3 }
-        vm.pickMedia(Family.VIDEOS)
-        val before = vm.uiState.first { it.mediaChip == MediaChipState.Single(Family.VIDEOS) }
+        vm.pickMedia(FeedKind.VIDEOS)
+        val before = vm.uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.VIDEOS) }
 
         // why: the hourly channel is a video channel the highlight leaves out
         vm.openHighlight(HighlightKind.VIDEOS)
         assertEquals(MediaChipState.Custom, vm.uiState.first { it.highlight != null && it.mode == FeedMode.INBOX }.mediaChip)
         vm.selectMode(FeedMode.RECENT)
-        // why: no chip stands for podcasts
+        // why: the one podcast is all of Podcasts, so its chip stands for the highlight
         vm.openHighlight(HighlightKind.PODCASTS)
-        assertEquals(MediaChipState.Custom, vm.uiState.first { it.highlight?.kind == HighlightKind.PODCASTS && it.mode == FeedMode.INBOX }.mediaChip)
+        assertEquals(MediaChipState.Single(FeedKind.PODCASTS), vm.uiState.first { it.highlight?.kind == HighlightKind.PODCASTS && it.mode == FeedMode.INBOX }.mediaChip)
 
         vm.selectMode(FeedMode.RECENT)
 
@@ -377,7 +377,7 @@ class FeedViewModelTest : UiTest() {
 
         vm.openHighlight(HighlightKind.COMICS)
 
-        assertEquals(MediaChipState.Single(Family.COMICS), vm.uiState.first { it.highlight != null && it.mode == FeedMode.INBOX }.mediaChip)
+        assertEquals(MediaChipState.Single(FeedKind.COMICS), vm.uiState.first { it.highlight != null && it.mode == FeedMode.INBOX }.mediaChip)
     }
 
     @Test fun oneWorkOfAHighlightOpensTheInboxOnItAlone() = runTest {
@@ -489,7 +489,7 @@ class FeedViewModelTest : UiTest() {
         assertEquals(2, vm.uiState.first { it.olderInbox > 0 }.olderInbox)
 
         // why: the line opens the Inbox under the same picks and with no search, so it counts what the Inbox then lists
-        vm.pickMedia(Family.VIDEOS)
+        vm.pickMedia(FeedKind.VIDEOS)
         vm.uiState.first { it.olderInbox == 1 }
         vm.selectMode(FeedMode.INBOX)
         vm.search("an older search")
@@ -600,29 +600,24 @@ class FeedViewModelTest : UiTest() {
         assertEquals(FeedLayout.UNIFIED, vm.uiState.first { it.kind == FeedKind.VIDEOS && it.highlights.isEmpty() }.layout)
     }
 
-    private suspend fun heard(id: String, at: Long, finished: Boolean = false) = db.history().upsert(HistoryEntry("rss", id, ContentType.MUSIC, "Title $id", "u$id", creatorId = "c1", creatorName = "Channel c1", lastWatchedAtMillis = at, finished = finished))
-
-    @Test fun theMusicKindBuildsShelvesFromTheFeedAndTheHistory() = runTest {
-        seed(item("v", "A video", 1), item("new", "New song", 3, ContentType.MUSIC), item("heard", "Heard song", 2, ContentType.MUSIC))
-        heard("heard", now - 500)
-        heard("half", now - 100)
+    @Test fun theMusicKindBuildsShelvesFromTheRecentMusicAlone() = runTest {
+        seed(item("v", "A video", 1), item("new", "New song", 3, ContentType.MUSIC), item("heard", "Heard song", 2, ContentType.MUSIC), item("ep", "An EP", 1, ContentType.MUSIC).copy(releaseKind = ReleaseKind.EP))
+        db.history().upsert(HistoryEntry("rss", "half", ContentType.MUSIC, "Half heard", "uhalf", creatorId = "c1", creatorName = "Channel c1", lastWatchedAtMillis = now - 100))
+        db.history().upsert(HistoryEntry("rss", "heard", ContentType.MUSIC, "Heard song", "uheard", creatorId = "c1", creatorName = "Channel c1", lastWatchedAtMillis = now - 500, finished = true))
         graph.prefs.set(FeedKindPref, FeedKind.MUSIC)
-        val vm = viewModel()
 
-        val state = vm.uiState.first { it.kind == FeedKind.MUSIC && it.shelves.size == 4 }
+        val state = viewModel().uiState.first { it.kind == FeedKind.MUSIC && it.shelves.size == 3 }
 
-        assertEquals(listOf(MusicShelf.QUICK_PICKS, MusicShelf.CONTINUE_LISTENING, MusicShelf.MORE_FROM_ARTISTS, MusicShelf.ARTISTS), state.shelves.map { it.shelf })
-        assertEquals(listOf("new", "heard"), state.shelves.first { it.shelf == MusicShelf.QUICK_PICKS }.items.map { it.itemId })
-        assertEquals(listOf("half", "heard"), state.shelves.first { it.shelf == MusicShelf.CONTINUE_LISTENING }.items.map { it.itemId })
-        assertEquals(listOf("new"), state.shelves.first { it.shelf == MusicShelf.MORE_FROM_ARTISTS }.items.map { it.itemId })
+        assertEquals(listOf(MusicShelf.NEW_RELEASES, MusicShelf.NEW_TRACKS, MusicShelf.ARTISTS), state.shelves.map { it.shelf })
+        assertEquals(listOf("ep"), state.shelves.first { it.shelf == MusicShelf.NEW_RELEASES }.items.map { it.itemId })
+        assertEquals(listOf("new", "heard"), state.shelves.first { it.shelf == MusicShelf.NEW_TRACKS }.items.map { it.itemId })
         assertEquals(listOf("c1"), state.shelves.first { it.shelf == MusicShelf.ARTISTS }.artists.map { it.creatorId })
+        assertEquals(state.items?.map { it.itemId }?.sorted(), state.shelves.flatMap { it.items }.map { it.itemId }.sorted(), "the shelves hold what the list holds")
     }
 
-    // why: Dynamic is picked, so music history does not turn the Feed into the Music shelves
     @Test fun otherKindsHaveNoShelves() = runTest {
         follow("video", ContentType.VIDEO)
         follow("music", ContentType.MUSIC)
-        heard("music-1", now - 100)
         graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
         val vm = viewModel()
         val state = vm.uiState.first { it.items?.size == 2 }
@@ -630,17 +625,27 @@ class FeedViewModelTest : UiTest() {
         assertTrue(state.shelves.isEmpty())
     }
 
-    @Test fun automaticResolvedToMusicShowsTheShelvesWithoutPickingMusic() = runTest {
+    @Test fun automaticShowsTheShelvesOnlyWhileMusicIsAllTheFeedHolds() = runTest {
         repeat(9) { follow("band$it", ContentType.MUSIC) }
-        follow("video", ContentType.VIDEO)
         val vm = viewModel()
 
-        val state = vm.uiState.first { it.effective == FeedKind.MUSIC && it.shelves.isNotEmpty() }
+        val state = vm.uiState.first { it.shelves.isNotEmpty() }
 
         assertEquals(FeedKind.AUTOMATIC, state.kind)
-        assertEquals(listOf(MusicShelf.QUICK_PICKS, MusicShelf.ARTISTS), state.shelves.map { it.shelf })
-        assertEquals(9, state.shelves.first { it.shelf == MusicShelf.QUICK_PICKS }.items.size)
+        assertEquals(FeedKind.MUSIC, state.presented)
+        assertEquals(listOf(MusicShelf.NEW_TRACKS, MusicShelf.ARTISTS), state.shelves.map { it.shelf })
+        assertEquals(9, state.shelves.first { it.shelf == MusicShelf.NEW_TRACKS }.items.size)
         assertEquals(9, state.shelves.first { it.shelf == MusicShelf.ARTISTS }.artists.size)
+
+        follow("video", ContentType.VIDEO)
+
+        val mixed = vm.uiState.first { it.items?.size == 10 && it.shelves.isEmpty() }
+        assertEquals(FeedKind.MUSIC, mixed.resolved)
+        assertEquals(FeedKind.DYNAMIC, mixed.presented)
+
+        vm.pickMedia(FeedKind.MUSIC)
+
+        assertEquals(FeedKind.MUSIC, vm.uiState.first { it.shelves.isNotEmpty() }.presented)
     }
 
     @Test fun seeingAllOfAShelfIsKeptInTheSavedStateAndClearsWhenTheKindChanges() = runTest {
@@ -650,15 +655,15 @@ class FeedViewModelTest : UiTest() {
         val vm = viewModel(handle)
         vm.uiState.first { it.kind == FeedKind.MUSIC && it.shelves.isNotEmpty() }
 
-        vm.openShelf(MusicShelf.QUICK_PICKS)
+        vm.openShelf(MusicShelf.NEW_TRACKS)
 
-        assertEquals(MusicShelf.QUICK_PICKS, vm.uiState.first { it.shelf != null }.shelf)
-        assertEquals(MusicShelf.QUICK_PICKS, viewModel(handle.restored()).uiState.first { it.shelf != null }.shelf)
+        assertEquals(MusicShelf.NEW_TRACKS, vm.uiState.first { it.shelf != null }.shelf)
+        assertEquals(MusicShelf.NEW_TRACKS, viewModel(handle.restored()).uiState.first { it.shelf != null }.shelf)
 
         vm.openShelf(null)
         assertNull(vm.uiState.first { it.shelf == null }.shelf)
 
-        vm.openShelf(MusicShelf.QUICK_PICKS)
+        vm.openShelf(MusicShelf.NEW_TRACKS)
         vm.setKind(FeedKind.AUTOMATIC)
         assertNull(vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.shelf == null }.shelf)
     }
@@ -973,7 +978,7 @@ class FeedViewModelTest : UiTest() {
         val state = viewModel().uiState.first { it.kind == FeedKind.COMICS && it.works.size == 2 }
         assertEquals(listOf("Work two", "Work one"), state.works.map { it.name })
         assertEquals(listOf(1, 3), state.works.map { it.unread })
-        assertEquals(listOf("b1", "a1"), state.works.map { it.next.itemId })
+        assertEquals(listOf("b1", "a1"), state.works.map { it.next?.itemId })
         assertEquals(listOf(null, "poster-1"), state.works.map { it.cover })
     }
 
@@ -983,7 +988,20 @@ class FeedViewModelTest : UiTest() {
         vm.uiState.first { it.works.singleOrNull()?.unread == 2 }
         graph.history.markWatched(chapter("a1", "w1", 10, 1.0).toPlayItem())
         val state = vm.uiState.first { it.works.singleOrNull()?.unread == 1 }
-        assertEquals("a2", state.works.single().next.itemId)
+        assertEquals("a2", state.works.single().next?.itemId)
+    }
+
+    @Test fun aWorkReadToItsNewestChapterKeepsItsCard() = runTest {
+        seedComics(chapter("a1", "w1", 10, 1.0), chapter("b1", "w2", 20, 1.0))
+        val vm = viewModel()
+        vm.uiState.first { it.works.size == 2 }
+
+        graph.history.markWatched(chapter("b1", "w2", 20, 1.0).toPlayItem())
+
+        val state = vm.uiState.first { state -> state.works.any { it.unread == 0 } }
+        assertEquals(listOf("Work two", "Work one"), state.works.map { it.name })
+        assertNull(state.works.first().next)
+        assertEquals(2, state.items?.size, "the cards stand for the chapters the list holds")
     }
 
     @Test fun theComicsKindOffersNoVideoCategory() = runTest {
@@ -1027,19 +1045,20 @@ class FeedViewModelTest : UiTest() {
         assertEquals(listOf("Work one"), state.works.map { it.name })
     }
 
-    // why: four comic works and a video channel, so Automatic resolves to Comics (at least 80%) while Dynamic is still on offer
-    @Test fun theCardsShowWhileAutomaticResolvesToComics() = runTest {
+    @Test fun automaticShowsTheCardsOnlyWhileComicsAreAllTheFeedHolds() = runTest {
         (1..4).forEach { n -> db.subscriptions().upsert(Subscription("rss", "w$n", "Work $n", kind = SubscriptionKind.SERIES)) }
         db.feed().upsertAll(listOf(chapter("a1", "w1", 10, 1.0), chapter("a2", "w1", 20, 2.0), chapter("b1", "w2", 30, 1.0), chapter("c1", "w3", 40, 1.0), chapter("d1", "w4", 50, 1.0)))
-        follow("video", ContentType.VIDEO)
         val vm = viewModel()
-        val state = vm.uiState.first { it.resolved == FeedKind.COMICS && it.works.size == 4 }
+        val state = vm.uiState.first { it.works.size == 4 }
         assertEquals(FeedKind.AUTOMATIC, state.kind)
         assertEquals(2, state.works.first { it.key.creatorId == "w1" }.unread)
 
-        vm.setKind(FeedKind.DYNAMIC)
+        follow("video", ContentType.VIDEO)
 
-        assertTrue(vm.uiState.first { it.kind == FeedKind.DYNAMIC }.works.isEmpty())
+        // why: comics still lead, but the video would be missing from the cards
+        val mixed = vm.uiState.first { it.items?.size == 6 && it.works.isEmpty() }
+        assertEquals(FeedKind.COMICS, mixed.resolved)
+        assertEquals(FeedKind.DYNAMIC, mixed.presented)
     }
 
     @Test fun otherKindsHaveNoCards() = runTest {
