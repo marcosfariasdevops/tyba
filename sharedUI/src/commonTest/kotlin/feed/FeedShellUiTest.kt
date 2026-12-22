@@ -528,7 +528,7 @@ class FeedShellUiTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag(adultGroup))
     }
 
-    @Test fun theInboxEditorHoldsOnlyWhatTheInboxReads() = runComposeUiTest {
+    @Test fun theInboxEditorHoldsEveryFacetButHideFinished() = runComposeUiTest {
         val (lib, groupId) = seededWithGroups()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor()
@@ -542,9 +542,9 @@ class FeedShellUiTest : UiTest() {
         openEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$groupId"))
         onNodeWithTag("feed-filter-type-VIDEO").assertExists()
+        onNodeWithTag("feed-filter-category-Gaming").assertExists()
+        onNodeWithTag("feed-filter-frequency-DAILY").assertExists()
         onNodeWithTag("feed-filter-hide-watched").assertDoesNotExist()
-        onNodeWithTag("feed-filter-frequency-DAILY").assertDoesNotExist()
-        onNodeWithTag("feed-filter-category-Gaming").assertDoesNotExist()
     }
 
     // why: a label a row leaves too little width for is cut or breaks inside a word, and both show in its text layout

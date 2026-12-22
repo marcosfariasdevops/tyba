@@ -114,6 +114,8 @@ class FeedChannelStripTest : UiTest() {
         stripChannel.performClick()
         waitUntil { onAllNodes(hasContentDescription("Beta Video", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Alpha Video", substring = true)).assertExists()
+        // why: the strip keeps the channels the pick left out of the list, so another one is a tap away
+        onNode(hasText("Beta") and hasAnyAncestor(hasTestTag("feed-channel-strip"))).assertExists()
 
         stripChannel.performClick()
         waitUntil { onAllNodes(hasContentDescription("Beta Video", substring = true)).fetchSemanticsNodes().isNotEmpty() }
