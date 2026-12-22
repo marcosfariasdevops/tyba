@@ -69,7 +69,7 @@ class MarkWatchedTest {
     @Test fun aMarkThatFailsHalfwayWritesNothing() = runBlocking {
         val l = testGraph()
         val failing = object : TrackingRepository by l.tracking {
-            override suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone) = error("disk full")
+            override suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone): Unit = error("disk full")
         }
         val history = RoomHistoryRepository(l.db, l.prefs, l.thisDevice, l.deviceSync, failing, lazy { l.mediaLinkRepository }, l.gatekeeper, l.sourceCalls, l.scope) { 1_000L }
         assertFailsWith<IllegalStateException> { history.markWatched((1..3).map(::chapter)) }
