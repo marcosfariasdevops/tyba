@@ -36,7 +36,8 @@ internal const val COLLECTION_TAG = "collection"
 /**
  * The collection's toolbar (docs/ui.md): the media families of [offers] as quick chips, when there are any to choose between, with the Filters button, then what
  * narrows the list as removable chips. A single media family is shown by its quick chip alone. [type] words the statuses, [installed] names the sources, and
- * [views] is the picker of the saved views, which All works alone has.
+ * [views] is the picker of the saved views for the button before Filters, null where the bar's overflow has them; [active] names the view shown among the
+ * applied filters. All works alone has views.
  */
 @Composable
 internal fun CollectionFilterBar(
@@ -50,6 +51,7 @@ internal fun CollectionFilterBar(
     onRemove: (FacetValue) -> Unit,
     onClear: () -> Unit,
     views: SavedViewsPicker? = null,
+    active: SavedViewsPicker? = views,
 ) {
     val family = picks.singleFamily
     val media = offers[FacetKind.MEDIA].orEmpty()
@@ -67,8 +69,8 @@ internal fun CollectionFilterBar(
             showMedia = media.isNotEmpty(),
             views = views?.let { { SavedViewsButton(it) } },
         )
-        AppliedFilters(applied, COLLECTION_TAG, onRemove, onClear, view = views?.takeIf { it.views.active != null }?.let { { ActiveViewChip(it) } })
-        if (views != null) SavedViewNotice(views.views)
+        AppliedFilters(applied, COLLECTION_TAG, onRemove, onClear, view = active?.takeIf { it.views.active != null }?.let { { ActiveViewChip(it) } })
+        if (active != null) SavedViewNotice(active.views)
     }
 }
 
