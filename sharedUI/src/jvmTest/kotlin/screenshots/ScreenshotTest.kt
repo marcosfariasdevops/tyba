@@ -325,10 +325,10 @@ class ScreenshotTest {
     }
 
     // why: on a phone the later families wait in the row's More menu
-    private fun ComposeUiTest.pickFamily(family: String) {
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isNotEmpty() }
-        if (onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("feed-media-more")
-        clickTag("feed-media-$family")
+    private fun ComposeUiTest.pickFamily(family: String, list: String = "feed") {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("$list-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("$list-media-more")
+        clickTag("$list-media-$family")
     }
 
     /** Every family in one list: the row's overflow, and each family's artwork shape and name. */
@@ -556,7 +556,7 @@ class ScreenshotTest {
         open(s(Res.string.nav_library))
         clickTag("collection-views-action")
         open("Calm nights")
-        clickTag("collection-media-COMICS")
+        pickFamily("COMICS", list = "collection")
         clickTag("collection-views-active")
     }
 
