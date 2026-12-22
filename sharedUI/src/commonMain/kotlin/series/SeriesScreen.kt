@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.LocalPlatformContext
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
@@ -78,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChapterSelectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CoverViewer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -98,13 +101,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCoverPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguageChipState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.seriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shelfLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
@@ -116,6 +122,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailContents
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSections
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberBookFilePicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -136,9 +144,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkDialog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_toc
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.getPluralString
@@ -149,9 +159,15 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
 
-/** A series page (ADR 0019): everything it shows and does is [viewModel]'s; an entry's tap goes to [onPlay]. */
+/** A series page (ADR 0019): everything it shows and does is [viewModel]'s; an entry's tap goes to [onPlay], and a line of a book's contents to [onPlayFrom], with its place in the text. */
 @Composable
-internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, viewModel: SeriesViewModel = koinViewModel(parameters = seriesParameters(route))) {
+internal fun SeriesScreen(
+    route: SeriesRoute,
+    onPlay: (PlayItem) -> Unit,
+    onBack: () -> Unit,
+    onPlayFrom: (PlayItem, Long) -> Unit = { item, _ -> onPlay(item) },
+    viewModel: SeriesViewModel = koinViewModel(parameters = seriesParameters(route)),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val extensions = koinInject<ExtensionRepository>()
     val device = koinInject<DeviceState>()
@@ -175,7 +191,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
     val chipState = rememberTitleLanguageChipState()
     val scale = settings.scale
     val items = SeriesItemsUi(state.items.statuses, viewModel.menu, viewModel::sfwOff, state.items.covers, viewModel::setOwnCover)
-    val body = rememberSeriesBody(viewModel.sections, items, route.source, route.seriesId, info, state.reload, tracked?.type, selectable = true, pending = state.items.pending) { viewModel.settled() }
+    val body = rememberSeriesBody(viewModel.sections, items, route.source, route.seriesId, info, state.reload, tracked?.type, selectable = true, pending = state.items.pending, continuing = state.continuing?.item?.itemId) { viewModel.settled() }
     val shelfState = body.shelfState
     // why: a volume dialog holds the shelf's own volumes and the picked chapters, which a saved state cannot hold, so the page keeps it
     var volumeDialog by remember(route) { mutableStateOf<VolumeDialog?>(null) }
@@ -239,6 +255,8 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                 notify = viewModel::setNotify,
                 inInbox = viewModel::setShowInInbox,
                 linkTracker = viewModel::linkTracker,
+                mark = viewModel::mark,
+                playAll = { list -> scope.launch { playAll(list, viewModel.menu, onPlay) } },
                 links = viewModel.links,
                 menu = viewModel.menu,
             ),
@@ -247,30 +265,38 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
         val loadRecovery = sourceRecovery(body.page?.errorCause) { body.section?.id?.let(body.retry) }
             ?: sourceRecovery(shelfState?.open?.errorCause) { shelfState?.open?.id?.let { body.shelf?.retry(it) } }
             ?: sourceRecovery(shelfState?.walkErrorCause) { body.shelf?.retryWalk() }
+        // why: a copy that is there and still cannot be read has no section, and the shelf says there is nothing to read
+        val isBook = isLocal && series?.sections?.isEmpty() != true
+        // why: the discs of an album or the parts of a book share the page's one tab row with About
+        val sections = if (!body.shelved && body.sections.size > 1) DetailSections(body.sections.map { DetailSection(it.id, body.sectionLabel(it)) }, body.section?.id.orEmpty(), body.select) else null
+        val rows: LazyGridScope.(GridLayout, ContentRating?) -> Unit = { layout, rating ->
+            if (loadRecovery != null) {
+                item(key = "load-recovery", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
+                    SourceRecovery(loadRecovery.first, loadRecovery.second, extensions, device, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm))
+                }
+            }
+            if (isLocal && !hasCopy) {
+                item(key = "not-here", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
+                    EmptyState(
+                        Icons.Default.AutoStories,
+                        stringResource(Res.string.local_not_here),
+                        Modifier.heightIn(max = 320.dp),
+                        actionLabel = stringResource(Res.string.local_open_file),
+                        onAction = openBookFile,
+                        actionIcon = Icons.Default.AutoStories,
+                    )
+                }
+            } else if (isBook) {
+                bookContents(info?.contents, shelfState?.progress?.get(route.seriesId), body.first?.let { book -> { offset: Int -> onPlayFrom(book, offset.toLong()) } })
+            } else {
+                seriesBody(body, layout, volumeActions, rating, ownTabs = false, onPlay)
+            }
+        }
         val contents = DetailContents(
-            stringResource(body.terms.entry.titleRes()),
-            { w -> if (body.shelved) shelfLayout(w) else gridLayout(settings.density, w) },
-            { layout, rating ->
-                if (loadRecovery != null) {
-                    item(key = "load-recovery", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
-                        SourceRecovery(loadRecovery.first, loadRecovery.second, extensions, device, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm))
-                    }
-                }
-                if (isLocal && !hasCopy) {
-                    item(key = "not-here", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
-                        EmptyState(
-                            Icons.Default.AutoStories,
-                            stringResource(Res.string.local_not_here),
-                            Modifier.heightIn(max = 320.dp),
-                            actionLabel = stringResource(Res.string.local_open_file),
-                            onAction = openBookFile,
-                            actionIcon = Icons.Default.AutoStories,
-                        )
-                    }
-                } else {
-                    seriesBody(body, layout, volumeActions, rating, onPlay)
-                }
-            },
+            stringResource(if (isLocal) CoreRes.string.book_toc else body.terms.entry.titleRes()),
+            { w -> if (body.shelved || body.audio) shelfLayout(w) else gridLayout(settings.density, w) },
+            items = rows,
+            sections = sections,
             loading = body.loadingEntries,
         )
         DetailPage(
@@ -289,7 +315,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                             series?.takeIf { it.languages.size >= 2 }?.let { s ->
                                 WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
                             }
-                            if (!body.shelved) ViewAction(LayoutScreen.SERIES, settings.density, width, viewModel::setDensity)
+                            if (!body.shelved && !body.audio) ViewAction(LayoutScreen.SERIES, settings.density, width, viewModel::setDensity)
                         }
                     }
                     LoadingBar(refreshing)
@@ -303,16 +329,18 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
     }
 
     VolumeDialogs(viewModel.volumeEvents, body, volumeDialog) { volumeDialog = it }
-    if (state.shows(SeriesDialog.COVER)) {
+    val blurred = state.blurred(route.source)
+    val name = (series?.title ?: route.title.orEmpty()).let { if (blurred) it.masked() else it }
+    if (state.shows(SeriesDialog.COVER) && !blurred) {
         CoverViewer(
             cover,
-            series?.title ?: route.title.orEmpty(),
+            name,
             pickCover,
             onReset = if (customCover != null) viewModel::resetCover else null,
         ) { viewModel.hide(SeriesDialog.COVER) }
     }
     if (state.shows(SeriesDialog.DOWNLOAD)) series?.let { s -> DownloadChaptersSheet(body.words, s.id, { viewModel.seriesChapters(s.title) }, downloadChapters) { viewModel.hide(SeriesDialog.DOWNLOAD) } }
-    if (state.shows(SeriesDialog.LINK)) {
+    if (state.shows(SeriesDialog.LINK) && !blurred) {
         val s = series
         val member = NewMember(
             MemberKey(route.source, SubscriptionKind.SERIES, route.seriesId),
@@ -323,10 +351,10 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
         )
         AddToMediaLinkScreen(member) { viewModel.hide(SeriesDialog.LINK) }
     }
-    state.trackerLinking?.let { service -> tracked?.let { w -> TrackerLinkDialog(w, service, state.items.trackerLinks[service], viewModel.trackerEvents) { viewModel.linkTracker(null) } } }
+    state.trackerLinking?.takeUnless { blurred }?.let { service -> tracked?.let { w -> TrackerLinkDialog(w, service, state.items.trackerLinks[service], viewModel.trackerEvents) { viewModel.linkTracker(null) } } }
     if (state.shows(SeriesDialog.FOLLOW)) {
         series?.let { s ->
-            SubscribeDialog(state.items.grouped, route.source, CreatorRef(s.id, s.title, s.poster), { viewModel.hide(SeriesDialog.FOLLOW) }, series = true) { ids, names ->
+            SubscribeDialog(state.items.grouped, route.source, CreatorRef(s.id, s.title, s.poster), { viewModel.hide(SeriesDialog.FOLLOW) }, series = true, masked = blurred) { ids, names ->
                 viewModel.follow(s, ids, names)
             }
         }
@@ -342,12 +370,13 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                 onSave = viewModel::save,
                 onRemove = if (tracked != null) ({ viewModel.show(SeriesDialog.REMOVE_TRACKING) }) else null,
                 onDismiss = { viewModel.hide(SeriesDialog.EDIT) },
+                masked = blurred,
             )
         }
     }
     if (state.shows(SeriesDialog.REMOVE_TRACKING)) {
         ConfirmDialog(
-            title = stringResource(Res.string.tracking_remove_title, series?.title ?: route.title.orEmpty()),
+            title = stringResource(Res.string.tracking_remove_title, name),
             text = stringResource(Res.string.tracking_remove_body),
             confirmLabel = stringResource(Res.string.tracking_remove),
             destructive = true,
@@ -356,7 +385,6 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
         )
     }
     if (state.shows(SeriesDialog.REMOVE_COPY)) {
-        val name = series?.title ?: route.title.orEmpty()
         ConfirmDialog(
             title = stringResource(Res.string.local_remove),
             text = stringResource(Res.string.local_remove_confirm, name),
@@ -368,7 +396,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
     }
     if (state.shows(SeriesDialog.UNFOLLOW)) {
         ConfirmDialog(
-            title = stringResource(Res.string.series_unfollow_title, series?.title ?: route.title.orEmpty()),
+            title = stringResource(Res.string.series_unfollow_title, name),
             text = stringResource(Res.string.series_unfollow_body),
             confirmLabel = stringResource(Res.string.series_unfollow),
             icon = Icons.Default.Close,

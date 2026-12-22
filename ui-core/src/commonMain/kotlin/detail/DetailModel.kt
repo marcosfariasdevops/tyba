@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.detail
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -98,9 +100,9 @@ sealed interface DetailArt {
     @Immutable
     class Portrait(val imageUrl: String? = null, val source: String? = null) : DetailArt
 
-    /** A playlist's first covers. */
+    /** A playlist's first covers, each from the source in its place in [sources] (the page's own where that has none); without any, [emptyIcon]. */
     @Immutable
-    class Collage(val thumbnails: List<String?>) : DetailArt
+    class Collage(val thumbnails: List<String?>, val sources: List<String?> = emptyList(), val emptyIcon: ImageVector = Icons.AutoMirrored.Filled.PlaylistPlay) : DetailArt
 }
 
 /**

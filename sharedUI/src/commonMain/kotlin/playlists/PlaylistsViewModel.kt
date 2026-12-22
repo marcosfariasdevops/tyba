@@ -8,18 +8,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.FolderSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistResume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.playlistResume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
@@ -76,7 +81,7 @@ internal sealed interface SmartTarget {
  * What Playlists draws (docs/ui.md). [playlists] is null until the first query answers, so the first frame is a skeleton; [open] is the playlist page showing
  * (null: the grid) and [items] its rows, null until they load; [folder] is the folder chip picked. [dialog] and [smart] are what is open over them.
  * [itemUis] is each row's item state by "source/itemId", [sources] the installed extensions and their icons, [density] the layout of the grid, [contentsDensity] the
- * layout of an open playlist and [hiddenBy] the setting that hides every row of the open playlist, when one does.
+ * layout of an open playlist, [hiddenBy] the setting that hides every row of the open playlist, when one does, and [resume] where that playlist goes on.
  */
 @Immutable
 internal data class PlaylistsUiState(
@@ -94,6 +99,7 @@ internal data class PlaylistsUiState(
     val density: FeedDensity = LayoutScreen.PLAYLISTS.default,
     val contentsDensity: FeedDensity = LayoutScreen.PLAYLIST.default,
     val hiddenBy: HiddenBy? = null,
+    val resume: PlaylistResume? = null,
 )
 
 /**
@@ -110,6 +116,7 @@ internal class PlaylistsViewModel(
     layout: LayoutDensityUseCase,
     gate: ContentGateUseCase,
     actions: ItemActions,
+    history: HistoryRepository,
 ) : ViewModel() {
     /** What an item's menu does on the rows of an open playlist. */
     val menu: ItemMenuEvents = actions.menuEvents()
@@ -151,13 +158,14 @@ internal class PlaylistsViewModel(
         PlaylistsUiState(all, chips, r.open, r.folder, rows, busy, error, dialog, smart)
     }
 
-    val uiState: StateFlow<PlaylistsUiState> = combine(core, chrome) { s, c ->
+    val uiState: StateFlow<PlaylistsUiState> = combine(core, chrome, history.watched().onStart { emit(emptyMap()) }) { s, c, watched ->
         s.copy(
             itemUis = s.items.orEmpty().associate { "${it.entry.source}/${it.entry.itemId}" to c.statuses.of(it.entry.toPlayItem()) },
             sources = c.sources,
             density = c.density,
             contentsDensity = c.contentsDensity,
             hiddenBy = c.hiddenBy,
+            resume = resumeOf(s, watched),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), PlaylistsUiState(density = density.value, contentsDensity = contentsDensity.value))
 
@@ -276,6 +284,13 @@ internal class PlaylistsViewModel(
     /** Turns SFW mode off, the way out of a playlist it emptied. */
     fun turnSfwOff() {
         viewModelScope.launch { prefs.set(SfwModePref, false) }
+    }
+
+    // why: Liked and Disliked collect what the user reacted to, mostly watched already, so there is no place in them to carry on from
+    private fun resumeOf(s: PlaylistsUiState, watched: Map<String, HistoryEntry>): PlaylistResume? {
+        val builtin = s.playlists?.firstOrNull { it.playlist.id == s.open }?.playlist?.builtin
+        if (builtin == BuiltinPlaylist.LIKED || builtin == BuiltinPlaylist.DISLIKED) return null
+        return s.items?.let { rows -> playlistResume(rows.map { it.entry.toPlayItem() }, watched) }
     }
 
     private class Chrome(val statuses: ItemStatuses, val sources: InstalledSources, val density: FeedDensity, val contentsDensity: FeedDensity, val hiddenBy: HiddenBy?)

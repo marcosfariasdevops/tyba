@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -122,6 +123,12 @@ class ReaderTopBarTest : UiTest() {
         waitFor { shows("book-message") }
         assertBarLeavesThePage("book-top-bar")
         onNodeWithText("Close the reader").assertIsDisplayed()
+    }
+
+    @Test fun aMessageInAShortWindowIsUnderTheBar() = runComposeUiTest(800, 320) {
+        openBook(LOCAL_SOURCE, "absent")
+        waitFor { shows("book-message") }
+        assertTrue(onNodeWithTag("book-message").getBoundsInRoot().top >= onNodeWithTag("book-top-bar").getBoundsInRoot().bottom)
     }
 
     @Test fun aBookThatFailedKeepsItsMessageInSight() = runComposeUiTest(400, 800) {

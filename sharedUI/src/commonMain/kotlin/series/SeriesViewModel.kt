@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesContinue
@@ -353,6 +354,11 @@ internal class SeriesViewModel(
         val changed = entries.flatMap { e -> e.toMark(finished) { statuses.status(source, it.id).watched } }
         // why: a large selection takes a while, and leaving the page meanwhile must not cut it short
         background.launch { if (finished) history.markWatched(changed.map { it.toPlayItem(source) }) else history.markUnwatched(source, changed.map { it.id }) }
+    }
+
+    /** Marks [item] finished, or not (a book on this device, which has no row of its own to do it from). */
+    fun mark(item: PlayItem, finished: Boolean) {
+        background.launch { if (finished) history.markWatched(item) else history.markUnwatched(item.source, item.itemId) }
     }
 
     /** Queues the picked [entries], each in the release its row opens; one already downloaded or that cannot be opened is left out. Returns how many were queued. */

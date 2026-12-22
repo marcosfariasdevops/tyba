@@ -1,11 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
@@ -74,7 +79,7 @@ globalThis.extension = {
         assertNull(all.cursor)
     }
 
-    @Test fun theOriginChipsNameTheInstalledSource() = runTest {
+    @Test fun thePageNamesTheInstalledSource() = runTest {
         val vm = viewModel(seededGraph(paged))
         assertEquals(mapOf("t.ext" to "T"), vm.uiState.first { it.sources.installed != null }.sources.names)
     }
@@ -85,6 +90,37 @@ globalThis.extension = {
         vm.setDensity(FeedDensity(list = true))
         assertTrue(vm.uiState.first { it.density.list }.density.list)
         assertEquals(FeedDensity(list = true), lib.prefs.pref(LayoutScreen.REMOTE_PLAYLIST.pref).first { it != null })
+    }
+
+    @Test fun theLoadedItemsSayWhereThePlaylistGoesOn() = runTest {
+        val lib = seededGraph(failsAfterTheFirstPage)
+        lib.history.recordProgress(PlayItem("t.ext", "v1", ContentType.VIDEO, "First", "https://t.test/v1"), 60_000, 600_000, live = false)
+        val resume = viewModel(lib).uiState.first { it.resume != null }.resume
+        assertEquals(0, resume?.index)
+        assertEquals(60_000, resume?.seen?.positionMillis)
+    }
+
+    private val rated = """
+const item = (id, rating) => ({ id, type: "video", title: id, url: "https://t.test/" + id, thumbnail: "https://t.test/" + id + ".png", contentRating: rating });
+globalThis.extension = { async playlist() { return { items: [item("v1", "erotica"), item("v2", "pornographic"), item("v3", "safe")] }; } };"""
+
+    @Test fun theHeaderShowsNoCoverTheGateMasksAndCountsNothingItHides() = runTest {
+        val lib = seededGraph(rated)
+        lib.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        lib.history.recordProgress(PlayItem("t.ext", "v3", ContentType.VIDEO, "v3", "https://t.test/v3"), 60_000, 600_000, live = false)
+        val vm = viewModel(lib)
+        val all = vm.uiState.first { it.items?.size == 3 && it.resume != null }
+        assertFalse(all.partial)
+        assertEquals(listOf("v1", "v2", "v3").map { "https://t.test/$it.png" }, all.covers)
+        assertEquals(2, all.resume?.index)
+        // why: the limit hides the second item and SFW mode blurs the first
+        lib.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+        lib.prefs.set(SfwModePref, true)
+        val gated = vm.uiState.first { it.covers.size == 1 }
+        assertEquals(listOf("v1", "v3"), gated.items?.map { it.ui.item.itemId })
+        assertEquals(listOf("https://t.test/v3.png"), gated.covers)
+        assertTrue(gated.partial)
+        assertEquals(1, vm.uiState.first { it.resume?.index != 2 }.resume?.index)
     }
 
     @Test fun aFailedFirstPageLeavesAnEmptyListAndTheError() = runTest {
