@@ -36,10 +36,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetRows
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -96,6 +98,8 @@ internal class DownloadsViewModel(
     layout: LayoutDensityUseCase,
     gate: ContentGateUseCase,
     actions: ItemActions,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], for narrowing and sorting the rows in memory. */
+    defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
     /** What an item's menu does on the video rows. */
     val menu: ItemMenuEvents = actions.menuEvents()
@@ -145,7 +149,7 @@ internal class DownloadsViewModel(
             v.filter.picks.activeCount > 0 || v.query.isNotBlank(),
             c.sources.installed.orEmpty(),
         )
-    }.onEach { s ->
+    }.flowOn(defaultDispatcher).onEach { s ->
         // why: deleting a series' last chapter leaves nothing to show, so its detail closes, and with it the dialogs that were about it
         if (s.rows != null && selected.value.isNotEmpty() && s.selectedKey == null) select(null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), DownloadsUiState(filter = filters.now, density = density.value))

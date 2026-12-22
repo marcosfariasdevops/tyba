@@ -321,7 +321,7 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
                             }
                             sourcedItems(results.rows, mainLayout, env, showSource = false)
                             if (results.narrowed) {
-                                if (more) narrowedTail(search::loadMore)
+                                if (more) narrowedTail(end, search::loadMore)
                             } else {
                                 pagedTail(search, more, end, shown.size, mainLayout, shape = majorityCardShape(shown.map { it.item.cardShape }) ?: shape)
                             }

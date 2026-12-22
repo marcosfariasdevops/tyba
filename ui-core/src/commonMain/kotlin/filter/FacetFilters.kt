@@ -16,13 +16,15 @@ data class FacetFilterState(val picks: FacetSelection = FacetSelection(), val dr
 /**
  * The local filters of one list (docs/ui.md), the state holder its screen passes down instead of the ViewModel that owns it: what is picked and the staged draft
  * of the editor. Both live in [handle], so they survive process death, and neither writes a preference. Each value is included or excluded, several per facet.
+ * [owner] keeps apart the lists that share one [handle]. A quick chip or an applied one used beside the open editor changes its draft too, so applying it keeps
+ * the change.
  */
-class FacetFilters(handle: SavedStateHandle) {
-    private val picked = handle.getMutableStateFlow(PICKS, ArrayList<String>())
+class FacetFilters(handle: SavedStateHandle, owner: String = "") {
+    private val picked = handle.getMutableStateFlow(owner + PICKS, ArrayList<String>())
 
     // why: an empty list is a closed editor, since the draft of an open one starts with a line of its own
-    private val staged = handle.getMutableStateFlow(DRAFT, ArrayList<String>())
-    private val list = handle.getMutableStateFlow(LIST, "")
+    private val staged = handle.getMutableStateFlow(owner + DRAFT, ArrayList<String>())
+    private val list = handle.getMutableStateFlow(owner + LIST, "")
 
     val state: Flow<FacetFilterState> = combine(picked, staged) { picks, draft -> stateOf(picks, draft) }
 
@@ -30,22 +32,18 @@ class FacetFilters(handle: SavedStateHandle) {
     val now: FacetFilterState get() = stateOf(picked.value, staged.value)
 
     /** Picks [family] on the quick media chips, in place of every other media pick, or All (null). */
-    fun pickMedia(family: FeedKind?) {
-        val rest = now.picks.clear(FacetKind.MEDIA)
-        keep(if (family == null) rest else rest.include(familyFacet(family), EitherWay))
-    }
+    fun pickMedia(family: FeedKind?) = change { it.withMedia(family) }
 
     /** Takes the pick [value] off the list. */
-    fun remove(value: FacetValue) = keep(now.picks.clear(value))
+    fun remove(value: FacetValue) = change { it.clear(value) }
 
     /** Takes every pick off the list. */
-    fun clear() = keep(FacetSelection())
+    fun clear() = change { FacetSelection() }
 
     /** Takes off every pick that has a chip of its own: not a single media family, which the quick chips show. */
     fun clearApplied() {
         val family = now.picks.quickFamily
-        clear()
-        if (family != null) pickMedia(family)
+        change { FacetSelection().withMedia(family) }
     }
 
     /** Opens the editor on what narrows the list now, or closes it without its edits. */
@@ -92,6 +90,14 @@ class FacetFilters(handle: SavedStateHandle) {
     }
 
     private fun Map<FacetKind, Set<FacetValue>>.kept(offered: (FacetValue) -> Boolean) = mapValues { (_, values) -> values.filterTo(LinkedHashSet(), offered) }.filterValues { it.isNotEmpty() }
+
+    private fun FacetSelection.withMedia(family: FeedKind?): FacetSelection = clear(FacetKind.MEDIA).let { if (family == null) it else it.include(familyFacet(family), EitherWay) }
+
+    private fun change(by: (FacetSelection) -> FacetSelection) {
+        val held = now
+        keep(by(held.picks))
+        held.draft?.let { stage(by(it)) }
+    }
 
     private fun keep(picks: FacetSelection) {
         picked.value = ArrayList(picks.toLines())

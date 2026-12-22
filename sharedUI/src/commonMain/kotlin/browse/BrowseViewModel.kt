@@ -99,8 +99,8 @@ internal class BrowseViewModel(
     /** The search of a "See all N" page: one source's full results, apart from the grouped results. */
     val resultsSearch = browse.searchSession(viewModelScope)
 
-    /** What narrows the results of that page; they are searched again after process death, so its filters are not saved either. */
-    val resultsFilters = FacetFilters(SavedStateHandle())
+    /** What narrows the results of that page, kept over process death as the page itself is. */
+    val resultsFilters = FacetFilters(handle, "results")
 
     /** The "See all" page [resultsSearch] holds the results of. */
     private var resultsFor: BrowseResultsRoute? = null

@@ -248,7 +248,7 @@ internal fun SearchResults(
                             sourcedItems(rows.take(perSource), mainLayout, env, showSource = false)
                         }
                         if (results.narrowed) {
-                            if (more) narrowedTail(session.search::loadMore)
+                            if (more) narrowedTail(end, session.search::loadMore)
                             return@MediaGrid
                         }
                         val before = 1 + (if (strip) 1 else 0) + groups.sumOf { (_, rows) -> 1 + rows.take(perSource).size }

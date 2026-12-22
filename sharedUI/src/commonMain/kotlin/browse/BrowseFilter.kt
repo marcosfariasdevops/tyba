@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -33,6 +34,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_results_loaded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_loading
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.autoload_busy
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.browse_load_more
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -82,10 +85,20 @@ internal fun LoadedCount(results: LoadedResults, modifier: Modifier = Modifier) 
 
 /**
  * The end of results that a filter narrows: a button that loads the next page. A filter that leaves few rows keeps the end of the list in view, which would
- * ask the sources for page after page, so the next one waits for a press.
+ * ask the sources for page after page, so the next one waits for a press. [end] is the list's: with more pages to come, none means that one is loading.
  */
-internal fun LazyGridScope.narrowedTail(onLoadMore: () -> Unit) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+internal fun LazyGridScope.narrowedTail(end: ListEnd, onLoadMore: () -> Unit) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
     Box(Modifier.fillMaxWidth().padding(Spacing.md), contentAlignment = Alignment.Center) {
-        TextButton(onLoadMore, Modifier.testTag("results-load-more")) { Text(stringResource(CoreRes.string.browse_load_more)) }
+        TextButton(onLoadMore, Modifier.testTag("results-load-more"), enabled = end != ListEnd.NONE) {
+            Text(
+                stringResource(
+                    when (end) {
+                        ListEnd.NONE -> CoreRes.string.a11y_sr_loading
+                        ListEnd.BUSY -> CoreRes.string.autoload_busy
+                        ListEnd.AUTO, ListEnd.BUTTON -> CoreRes.string.browse_load_more
+                    },
+                ),
+            )
+        }
     }
 }
