@@ -28,16 +28,14 @@ public sealed interface ScopeTag {
 
 /**
  * A library scope: the [selection] that narrows the Feed or the Subscriptions list, with every pick the [ScopeChoices]
- * no longer offer already dropped, and the chips to show. [withTag] and the toggles return the next selection.
+ * no longer offer already dropped, and the chips to show. [withTag] and [toggleSource] return the next selection.
  */
 public class LibraryScope internal constructor(public val selection: FeedFilter, private val choices: ScopeChoices?) {
     /** Null until the choices have loaded. */
     public val groups: List<Group>? get() = choices?.groups
     public val categories: List<String> get() = choices?.categories.orEmpty()
     public val group: Group? get() = groups?.firstOrNull { it.id == selection.groupId }
-    public val narrowed: Boolean get() = selection != FeedFilter()
 
-    public fun toggleType(type: ContentType): FeedFilter = selection.copy(types = selection.types.toggle(type), excludedTypes = selection.excludedTypes - type)
     public fun toggleSource(source: String): FeedFilter = selection.copy(sources = selection.sources.toggle(source))
 
     /** Where [tag] stands for this scope: excluded when in its excluded set, included when picked, else off. */
