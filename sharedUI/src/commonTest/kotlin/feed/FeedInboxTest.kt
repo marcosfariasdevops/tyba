@@ -9,6 +9,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -120,7 +122,7 @@ class FeedInboxTest : UiTest() {
         openInbox(lib, group("alpha"))
         onNodeWithTag(group("alpha")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
-        onNodeWithTag("feed-inbox-seen-rss/a1").assertContentDescriptionEquals("Mark seen").performClick()
+        onNodeWithTag("feed-inbox-seen-rss/a1").assertTouchHeightIsEqualTo(48.dp).assertContentDescriptionEquals("Mark seen").performClick()
 
         gone("feed-inbox-seen-rss/a1")
         assertEquals(setOf("a2"), pendingIds(lib))

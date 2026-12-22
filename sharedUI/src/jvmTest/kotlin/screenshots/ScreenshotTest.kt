@@ -298,8 +298,14 @@ class ScreenshotTest {
         clickTag("feed-inbox-group-publisher/fake-tube/ib-videos")
     }
 
+    // why: the media chips come from the feed's items, and the showcase's feed holds no comic
+    private suspend fun seedInboxAndComics(graph: TestGraph, thumbs: Thumbs) {
+        seedInbox(graph, thumbs)
+        seedComics(graph, thumbs)
+    }
+
     /** The Comics chip narrows the Inbox, so the act on all of it names the scope; the group's menu is open over it. */
-    @Test fun feedInboxFiltered() = everyClass("feed-inbox-filtered", ::seedInbox) {
+    @Test fun feedInboxFiltered() = everyClass("feed-inbox-filtered", ::seedInboxAndComics) {
         clickTag("feed-mode-inbox")
         clickTag("feed-media-COMICS")
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-inbox-group-publisher/fake-tube/ib-videos").fetchSemanticsNodes().isEmpty() }
