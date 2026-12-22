@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
@@ -87,18 +88,36 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.ABOUT to listOf("about_changelog", "about_license", "about_libraries", "about_source", "diagnostics"),
     )
 
-    // why: rows that show only in a state the test's library is not in, or under a title of their own; each has a test of its own where it shows
+    // why: rows that show only in a state the test's library is not in; the tests of each feature show them in it
     private val conditional = setOf(
-        // the rating is above Suggestive
-        Setting.sfwMode, Setting.sfwStyle,
+        // a colour correction is on
+        Setting.a11yCcIntensity,
+        // the platform lets the drags move its own volume and brightness
+        Setting.gesturesVolumeScope, Setting.gesturesBrightnessScope,
         // a source's own page
         Setting.historySourceRecord, Setting.historySourceKeep, Setting.historySourceClear, Setting.extSearchKey,
+        // the rating is above Suggestive
+        Setting.sfwMode, Setting.sfwStyle,
+        // a channel is hidden
+        Setting.hiddenChannelsTitle,
+        // new uploads notify
+        Setting.notifyFor,
+        // a source is followed
+        Setting.updatesChannels, Setting.updatesRateLimit,
+        // an item was removed from the archive
+        Setting.dlsetRemoved,
+        // sync is on; the name is asked in a dialog
+        Setting.devicesPair, Setting.syncNow, Setting.syncPause, Setting.devicesAddresses, Setting.devicesCheck, Setting.devicesName,
+        // the platform can keep sync running in the background
+        Setting.devicesReachable, Setting.devicesBattery, Setting.devicesBatteryHelp, Setting.devicesNetwork, Setting.devicesNetworkWifi, Setting.devicesNetworkAdd, Setting.devicesNetworkVpn,
         // a folder for the automatic backups is chosen
         Setting.dataAutoInterval, Setting.dataAutoKeep,
-        // the platform has a lock, and it is on
-        Setting.lockSwitch, Setting.lockTimeout, Setting.lockChange, Setting.lockNow,
         // the resolver has variants, or is a custom one
         Setting.netDohFilter, Setting.netDohUrl,
+        // the tunnel has an account or servers
+        Setting.netTunnelSource, Setting.netTunnelProvider, Setting.netTunnelCountry, Setting.netTunnelCity, Setting.netTunnelFreePlan, Setting.netTunnelServers,
+        // the lock is on
+        Setting.lockTimeout, Setting.lockChange, Setting.lockNow,
     )
 
     @Test fun everySectionHoldsItsSettings() = assertEquals(
@@ -123,7 +142,12 @@ class SettingsInventoryTest : UiTest() {
 
     private fun string(r: StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.onPage(r: StringResource): Boolean = onAllNodes(hasText(string(r)) and hasAnyAncestor(hasTestTag("settings-detail-pane")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    // why: most rows show their title alone; a chip adds a count to it ("Queue · 3 items"), a note goes on after it ("Hidden words: …"), and a switch in a card only has it as its description
+    private fun ComposeUiTest.onPage(r: StringResource): Boolean {
+        val title = string(r)
+        val shown = hasText(title) or hasText("$title · ", substring = true) or hasText("$title: ", substring = true) or hasContentDescription(title)
+        return onAllNodes(shown and hasAnyAncestor(hasTestTag("settings-detail-pane")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
 
     /** Opens each section in turn on a two-pane window, as a link or a search hit does, and hands it to [check]. */
     private fun ComposeUiTest.openEach(sections: List<SettingsSection>, desktop: Boolean, check: (SettingsSection) -> Unit) {
@@ -139,11 +163,13 @@ class SettingsInventoryTest : UiTest() {
     }
 
     private fun everySettingShowsWhereItIsListed(desktop: Boolean) = runComposeUiTest(1300, 2400) {
-        val missing = mutableListOf<String>()
+        val missing = mutableListOf<Setting>()
         openEach(SettingsSection.entries.filter { desktop || !it.desktopOnly }, desktop) { s ->
-            missing += Setting.all.filter { it.section == s && it.shownOn(desktop) && !onPage(it.title) }.map { it.id }
+            missing += Setting.all.filter { it.section == s && it.shownOn(desktop) && !onPage(it.title) }
         }
-        assertEquals(conditional.filter { it.shownOn(desktop) }.map { it.id }.sorted(), missing.sorted())
+        // why: hyphenation shows where the platform hyphenates, which is what runs the test and not the interface it draws
+        val expected = conditional.filter { it.shownOn(desktop) }
+        assertEquals(expected.map { it.id }.sorted(), (missing - Setting.bookHyphenation).map { it.id }.sorted())
     }
 
     @Test fun everySettingShowsWhereItIsListedOnTheDesktop() = everySettingShowsWhereItIsListed(desktop = true)
