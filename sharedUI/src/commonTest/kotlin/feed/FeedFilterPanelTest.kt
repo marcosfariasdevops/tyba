@@ -9,15 +9,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
@@ -29,7 +27,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -42,7 +42,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
-import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -50,8 +49,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
@@ -62,10 +59,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.filterHolds
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.tapsSet
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_hides
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_same
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_sources_only_shown
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -79,6 +81,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** #1321 and #1463: the Feed's staged filter editor is a bottom sheet below the expanded width class and a side pane from it. */
 @OptIn(ExperimentalTestApi::class)
@@ -149,14 +152,6 @@ class FeedFilterPanelTest : UiTest() {
         waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() && onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
     }
 
-    private fun ComposeUiTest.waitForToggle(tag: String, value: ToggleableState) {
-        waitUntil {
-            onAllNodesWithTag(tag).fetchSemanticsNodes().any {
-                it.config.getOrNull(SemanticsProperties.ToggleableState) == value
-            }
-        }
-    }
-
     @Test fun compactSheetShowsTheEditorButtonsAndApplyCommitsTheDraft() = runComposeUiTest(411, 891) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
@@ -173,7 +168,7 @@ class FeedFilterPanelTest : UiTest() {
 
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-other"))
         onNodeWithTag("feed-filter-source-other").performScrollTo().performClick()
-        waitForToggle("feed-filter-source-other", ToggleableState.On)
+        waitUntil { filterHolds("feed-filter-source-other", Polarity.INCLUDE) }
         onNodeWithTag("feed-filter-apply").performClick()
         waitForEditorClosed()
         waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }
@@ -232,37 +227,34 @@ class FeedFilterPanelTest : UiTest() {
         waitUntilAtLeastOneExists(hasText(text(Res.string.feed_hide_watched_here_shows)))
     }
 
-    @Test fun aSourceRowShowsItsSourceIconBesideTheName() = runComposeUiTest(1440, 900) {
-        val db = testDatabase()
-        val lib = testGraph(db)
-        val now = System.currentTimeMillis()
-        runBlocking {
-            lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST)
-            db.extensions().insertRepos(listOf(Repo("https://r.example/index.json", "k")))
-            val manifest = """{"id":"rss","name":"RSS","version":"1","minApi":"2.0.0","audience":"general","domains":[],"capabilities":[],"icon":"data:image/png;base64,iVBORw0KGgoA"}"""
-            db.extensions().upsertInstalled(InstalledExtension("rss", "https://r.example/index.json", "RSS", "1", manifest, "", "sig", 0))
-            db.subscriptions().upsert(Subscription("rss", "pod", "Pod"))
-            db.subscriptions().upsert(Subscription("other", "vid", "Vid"))
-            db.feed().upsertAll(
-                listOf(
-                    FeedItem("rss", "p1", "pod", "Pod", ContentType.PODCAST, "Pod upload", "p1", publishedAtMillis = now, fetchedAtMillis = now),
-                    FeedItem("other", "v1", "vid", "Vid", ContentType.VIDEO, "Vid upload", "v1", publishedAtMillis = now, fetchedAtMillis = now),
-                ),
-            )
-        }
+    @Test fun theFeedShowsSourcesButHidesNoneAndSaysSo() = runComposeUiTest(1440, 900) {
+        val lib = seeded()
+        val note = runBlocking { getString(Res.string.feed_sources_only_shown) }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor(expanded = true)
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-rss"))
-        waitUntil {
-            onAllNodes(
-                hasContentDescription("Podcast / RSS") and hasAnyAncestor(hasTestTag("feed-filter-source-rss")),
-                useUnmergedTree = true,
-            ).fetchSemanticsNodes().isNotEmpty()
-        }
-        onNode(
-            hasText("Podcast / RSS") and hasAnyAncestor(hasTestTag("feed-filter-source-rss")),
-            useUnmergedTree = true,
-        ).assertExists()
+        pickFilter("feed-filter-source-other")
+        waitUntil { filterHolds("feed-filter-source-other", Polarity.INCLUDE) }
+        onNodeWithText(note).assertDoesNotExist()
+
+        tapsSet("feed", Polarity.EXCLUDE)
+        waitUntilAtLeastOneExists(hasText(note))
+        onNodeWithTag("feed-filter-source-rss").assertIsNotEnabled()
+        // why: what a tap does changes no pick, so the source stays picked and says so
+        assertTrue(filterHolds("feed-filter-source-other", Polarity.INCLUDE))
+        tapsSet("feed", Polarity.INCLUDE)
+        waitUntil { onAllNodesWithText(note).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-filter-source-rss").assertIsEnabled()
+    }
+
+    @Test fun theGroupsStandInTheOrderOfTheFrame() = runComposeUiTest(1440, 900) {
+        val lib = seeded()
+        runBlocking { lib.groups.create("Favorites") }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor(expanded = true)
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-other"))
+        val tops = listOf("Type", "Group", "Source").map { title -> onNode(hasText(title) and isHeading() and hasAnyAncestor(hasTestTag("feed-filter-pane"))).getUnclippedBoundsInRoot().top }
+        assertEquals(tops.sorted(), tops)
+        assertTrue(onNodeWithTag("feed-filter-hide-watched").getUnclippedBoundsInRoot().top > tops.last())
     }
 
     @Test fun theHighlightsKeepTheirPlaceWhileTheFilterPaneTakesTheirs() = runComposeUiTest(1440, 500) {
@@ -304,7 +296,7 @@ class FeedFilterPanelTest : UiTest() {
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
-    @Test fun everyTappablePanelRowIsAtLeast48DpTall() = runComposeUiTest(1440, 900) {
+    @Test fun everyTargetOfThePanelIsAtLeast48DpTall() = runComposeUiTest(1440, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor(expanded = true)
@@ -312,7 +304,7 @@ class FeedFilterPanelTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-rss"))
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-hide-watched"))
         listOf("feed-filter-type-PODCAST", "feed-filter-source-rss", "feed-filter-hide-watched").forEach { tag ->
-            onNodeWithTag(tag).performScrollTo().assertHeightIsAtLeast(48.dp)
+            onNodeWithTag(tag).performScrollTo().fetchSemanticsNode().let { assertTrue(it.touchBoundsInRoot.height >= 48f, tag) }
         }
     }
 
@@ -327,7 +319,7 @@ class FeedFilterPanelTest : UiTest() {
 
         onNodeWithTag("feed-filter-action").assertTopPositionInRootIsEqualTo(top)
         // why: a bar that came back on the way up would shrink the pane, and the pane would jump back to its focused row
-        onNodeWithTag("feed-filter-type-VIDEO-include").performScrollTo().assertIsDisplayed()
+        onNodeWithTag("feed-filter-type-VIDEO").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun escapingTheOpenPaneClosesItAndRestoresTheHighlightsPane() = runComposeUiTest(1440, 900) {
@@ -348,7 +340,7 @@ class FeedFilterPanelTest : UiTest() {
         openEditor(expanded = true)
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-other"))
         onNodeWithTag("feed-filter-source-other").performScrollTo().performClick()
-        waitForToggle("feed-filter-source-other", ToggleableState.On)
+        waitUntil { filterHolds("feed-filter-source-other", Polarity.INCLUDE) }
         runOnIdle { systemBack() }
         waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
@@ -409,8 +401,8 @@ class FeedFilterPanelTest : UiTest() {
         var shell by mutableStateOf(testShell(rail = true))
         setContent { TestHost(lib, shell = shell) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor(expanded = true)
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST-include"))
-        onNodeWithTag("feed-filter-type-PODCAST-include").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST"))
+        pickFilter("feed-filter-type-PODCAST")
         shell = testShell()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-sheet"))
         waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }

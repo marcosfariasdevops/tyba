@@ -1,4 +1,4 @@
-# features/feed.md: the seeded Feed, narrowed by a group chip and a type row in the filter panel.
+# features/feed.md: the seeded Feed, narrowed by a group chip and a type chip in the filter editor.
 size desktop
 expect-card Episode 112
 shot feed

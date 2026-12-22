@@ -61,6 +61,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -338,16 +340,16 @@ class FeedShellUiTest : UiTest() {
         )
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-VIDEO-include"))
-        onNodeWithTag("feed-filter-type-VIDEO-include").performScrollTo().performClick()
-        onNodeWithTag("feed-filter-type-COMIC-include").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-VIDEO"))
+        pickFilter("feed-filter-type-VIDEO")
+        pickFilter("feed-filter-type-COMIC")
         applyEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-media-custom"))
         onNodeWithTag("feed-media-custom").assertIsSelected()
         onNodeWithTag("feed-media-all").assertIsNotSelected()
         onNodeWithTag("feed-media-VIDEOS").assertIsNotSelected()
         onNodeWithTag("feed-media-COMICS").assertIsNotSelected()
-        onNodeWithText("Custom").assertExists()
+        onNodeWithText("2 types").assertExists()
     }
 
     @Test fun applyCommitsTheDraftAndCancelDiscardsIt() = runComposeUiTest {
@@ -430,7 +432,7 @@ class FeedShellUiTest : UiTest() {
         onNode(hasContentDescription("Beta upload", substring = true)).assertExists()
     }
 
-    @Test fun excludedValueShowsExcludePrefixOnItsAppliedChip() = runComposeUiTest {
+    @Test fun aHiddenValueSaysNoOnItsAppliedChip() = runComposeUiTest {
         val db = testDatabase()
         val lib = testGraph(db)
         runBlocking {
@@ -446,11 +448,11 @@ class FeedShellUiTest : UiTest() {
         }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-frequency-DAILY-exclude"))
-        onNodeWithTag("feed-filter-frequency-DAILY-exclude").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-frequency-DAILY"))
+        pickFilter("feed-filter-frequency-DAILY", Polarity.EXCLUDE)
         applyEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-frequency-DAILY"))
-        onNode(hasText("Exclude: Daily") and hasAnyAncestor(hasTestTag("feed-active-frequency-DAILY")), useUnmergedTree = true).assertExists()
+        onNode(hasText("No Daily") and hasAnyAncestor(hasTestTag("feed-active-frequency-DAILY")), useUnmergedTree = true).assertExists()
         waitUntil { onAllNodes(hasContentDescription("Daily upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Weekly upload", substring = true)).assertExists()
     }
@@ -465,10 +467,10 @@ class FeedShellUiTest : UiTest() {
         onNodeWithText("All tags").assertDoesNotExist()
 
         openEditor()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$groupId-include"))
-        onNodeWithTag("feed-filter-group-$groupId-include").performScrollTo().performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-category-Gaming-include"))
-        onNodeWithTag("feed-filter-category-Gaming-include").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$groupId"))
+        pickFilter("feed-filter-group-$groupId")
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-category-Gaming"))
+        pickFilter("feed-filter-category-Gaming")
         applyEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-group-$groupId"))
         onNodeWithTag("feed-active-category-Gaming").assertExists()
@@ -594,6 +596,17 @@ class FeedShellUiTest : UiTest() {
         assertTrue(paragraph.height <= layout.size.height + 1f, "$text in $within: ${paragraph.height} px of text height in ${layout.size.height}")
     }
 
+    @Test fun aMixThatHidesATypeIsCalledCustom() = runComposeUiTest {
+        val lib = seeded(item("v1", "Video upload", type = ContentType.VIDEO, creator = "c1"), item("c1", "Comic upload", type = ContentType.COMIC, creator = "c2"))
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor()
+        pickFilter("feed-filter-type-COMIC", Polarity.EXCLUDE)
+        applyEditor()
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-custom"))
+        onNodeWithTag("feed-media-custom").assertIsSelected()
+        onNodeWithText("Custom").assertExists()
+    }
+
     @Test fun theEditorKeepsItsLabelsWholeOnAPhoneAtTheLargestFont() = runComposeUiTest(360, 800) {
         val lib = seeded(item("v1", "Video upload"))
         setContent { TestHost(lib) { CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) { FeedScreen({}, onOpenSubscriptions = {}) } } }
@@ -603,9 +616,8 @@ class FeedShellUiTest : UiTest() {
         assertWhole("Reset", "feed-filter-reset")
         assertWhole("Apply", "feed-filter-apply")
         onNodeWithTag("feed-filter-type-AUDIOBOOK").performScrollTo()
-        assertWhole("Audiobook", "feed-filter-type-AUDIOBOOK")
-        assertWhole("Include", "feed-filter-type-AUDIOBOOK")
-        assertWhole("Exclude", "feed-filter-type-AUDIOBOOK")
+        assertWhole("Audiobooks", "feed-filter-type-AUDIOBOOK")
+        assertWhole("Hide", "feed-filter-tap-hide")
     }
 
     @Test fun inboxShowsAllCaughtUpWhenEmpty() = runComposeUiTest {
