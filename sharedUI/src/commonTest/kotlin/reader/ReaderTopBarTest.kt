@@ -2,8 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -91,12 +93,15 @@ class ReaderTopBarTest : UiTest() {
         openBook(LOCAL_SOURCE, "absent")
         waitForMessage()
         assertBarLeavesThePage("book-top-bar")
+        onNodeWithText("Close the reader").assertIsDisplayed()
     }
 
     @Test fun aBookThatFailedKeepsItsMessageInSight() = runComposeUiTest(400, 800) {
         openBook(SRC, "broken")
         waitForMessage()
         assertBarLeavesThePage("book-top-bar")
+        onNodeWithText("Retry").assertIsDisplayed()
+        onNodeWithText("Close the reader").assertIsDisplayed()
     }
 
     @Test fun aLoadingBookKeepsItsSpinnerInSight() = runComposeUiTest(400, 800) {
