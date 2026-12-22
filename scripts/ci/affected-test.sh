@@ -37,6 +37,9 @@ packaging/flatpak/x.yml
 .github/workflows/review.yml
 .github/workflows/record-screenshots.yml
 .github/workflows/benchmark.yml
+.github/workflows/probe.yml
+scripts/ci/probe.sh
+scripts/ci/record-scenes.sh
 .pr_agent.toml
 .antigravityignore
 .agents/skills/a/SKILL.md

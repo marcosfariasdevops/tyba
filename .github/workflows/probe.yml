@@ -1,0 +1,77 @@
+name: probe
+
+# Runs chosen Gradle tasks on a branch, a test up to 50 times, and says what failed, so nobody edits a workflow on a throwaway branch for it
+# (#1548). scripts/dev/probe.sh dispatches it, waits and prints the answer; scripts/ci/probe.sh holds the allowed tasks.
+# why: no ref input, as in record-screenshots.yml: the job runs the dispatched branch's own code, never a fork's
+on:
+  workflow_dispatch:
+    inputs:
+      tasks:
+        description: Gradle tasks, separated by spaces, such as :sharedUI:testAndroidHostTest or :sharedLogic:detektChecks
+        required: true
+      tests:
+        description: Test filters, separated by spaces, such as *FeedTest; for test tasks only
+        default: ''
+      times:
+        description: How often to run the tests, 1 to 50
+        default: '1'
+
+run-name: probe ${{ inputs.tasks }} ${{ inputs.tests }} x${{ inputs.times }}
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # why: the inputs reach the shell only as these variables, which scripts/ci/probe.sh checks before anything uses them
+    env:
+      TASKS: ${{ inputs.tasks }}
+      TESTS: ${{ inputs.tests }}
+      TIMES: ${{ inputs.times }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: check
+        id: check
+        run: sh scripts/ci/probe.sh check | tee -a "$GITHUB_OUTPUT"
+        shell: bash
+      # why: no encryption key, so no secret at all: dev holds no configuration cache entry for this job, and the runs share the runner's own
+      - uses: ./.github/actions/gradle
+        with:
+          fallback-job: ${{ steps.check.outputs.fallback }}
+          save-build-cache: 'false'
+      # why: the desktop tests and the goldens load AWT and Skia, which need these X11 and OpenGL libraries (as in ci.yml's tests job)
+      - name: desktop-libs
+        env:
+          LIBS: libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6
+        run: |
+          set -- $LIBS
+          if [ "$(dpkg-query -W -f='${db:Status-Status}\n' "$@" 2>/dev/null | grep -cx installed)" = "$#" ]; then
+            echo "desktop-libs: installed in the image"
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends $LIBS >/dev/null
+          fi
+      # why: a limit of its own, so a hung test still leaves the job time to say which runs ended
+      - name: run
+        id: run
+        timeout-minutes: 45
+        run: sh scripts/ci/probe.sh run
+      - name: answer
+        if: ${{ always() && steps.run.outcome != 'skipped' }}
+        run: sh scripts/ci/probe.sh answer
+      - name: reports
+        if: ${{ always() && steps.run.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe
+          path: build/probe
+          retention-days: 7
+      # why: a branch's entries are read by no other run and push dev's out (#1505). actions/cache saves after the job and has no switch; it
+      # saves nothing when its paths are gone. Keep them equal to what .github/actions/gradle gives actions/cache
+      - name: save no cache
+        if: ${{ always() }}
+        run: rm -rf ~/.gradle/caches/build-cache-1 .gradle/configuration-cache build-logic/convention/build build-logic/.gradle "$RUNNER_TEMP/android-sdk"

@@ -63,7 +63,8 @@ quiet() {
         return 1
     }
 }
-if changed scripts/dev scripts/check scripts/hooks scripts/release .claude/hooks .claude/settings.json .github/workflows/cache-cleanup.yml .github/workflows/review.yml; then
+# why: probe-test.sh covers the two scripts/ci scripts named here, which no other job of the gate reads (#1548)
+if changed scripts/dev scripts/check scripts/hooks scripts/release scripts/ci/probe.sh scripts/ci/record-scenes.sh .claude/hooks .claude/settings.json .github/workflows/cache-cleanup.yml .github/workflows/review.yml; then
     for t in scripts/dev/tests/*-test.sh; do [ -f "$t" ] && run "$(basename "$t" .sh)" quiet sh "$t"; done
 fi
 if changed scripts/ci/affected.sh scripts/ci/affected-test.sh '*.gradle.kts'; then run affected-test quiet sh scripts/ci/affected-test.sh; fi
