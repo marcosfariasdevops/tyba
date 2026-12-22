@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
@@ -51,6 +52,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi): Module = 
             single<ExtensionRepository> { graph.extensions }
             single<FeedRepository> { graph.feed }
             single<FeedHighlights> { graph.get() }
+            single<InboxRepository> { graph.inbox }
             single<ChannelRepository> { graph.channels }
             single<SubscriptionRepository> { graph.subscriptions }
             single<BackupRepository> { graph.backup }

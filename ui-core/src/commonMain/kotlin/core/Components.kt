@@ -146,6 +146,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_has_rule
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_kept_notice
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -154,8 +155,19 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The app's one snackbar: [show] returns at once and outlives the screen that called it. */
 class Notices(val host: SnackbarHostState, private val scope: CoroutineScope) {
+    private val latest = HashMap<String, Job>()
+
     fun show(message: String, action: String? = null, onAction: () -> Unit = {}) {
         scope.launch { if (host.showSnackbar(message, action, duration = durationFor(action)) == SnackbarResult.ActionPerformed) onAction() }
+    }
+
+    /** Like [showSuspending], in place of the last notice of the same [kind], shown or still waiting, so the action on screen is the latest one's. */
+    fun showLatest(kind: String, message: String, action: String, onAction: suspend () -> Unit) {
+        latest.remove(kind)?.cancel()
+        latest[kind] = scope.launch {
+            // why: the action runs apart from this job, or the next notice of the kind would cancel it half way
+            if (host.showSnackbar(message, action, duration = durationFor(action)) == SnackbarResult.ActionPerformed) scope.launch { onAction() }
+        }
     }
 
     /** Like [show], for an action that suspends; the caller is not held while the snackbar is up. */

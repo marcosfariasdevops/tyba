@@ -19,7 +19,7 @@ internal typealias EntriesOfCreator = suspend (source: String, creatorId: String
 /**
  * The copies of an item (docs/library.md): the releases of its numbered entry in the feed of [creatorId], the match groups of all of
  * them, and the releases of each matched entry. A match group holds only the newest release of a number per source (copyGroups), so
- * the group of one release alone misses the others.
+ * the group of one release alone misses the others. copyGroups matches by number alone, so a match in another section is no copy.
  */
 internal suspend fun logicalEntry(
     db: TybaDatabase,
@@ -49,12 +49,20 @@ internal suspend fun logicalEntry(
         val key = ItemKey(match.source, match.itemId)
         if (key in baseKeys) continue
         val copy = db.feed().get(key.source, key.itemId) ?: continue
+        if (inDifferentSections(entry, copy.entry)) continue
         add(key, copy.creatorId, copy.entry)
     }
     // why: every copy must give the same key, so the group is picked by its own order and not by the copy the search began at
     val group = matches.minWithOrNull(compareBy<FeedMatch>({ it.linkId }, { it.groupKey }))
     val shown = group?.let { baseKeys[ItemKey(it.preferredSource, it.preferredItemId)] }
     return LogicalEntry(baseKeys.keys, baseKeys.values.toSet(), numbers, shown ?: inboxBaseKey(source, itemId, entry))
+}
+
+/** Whether two entries name different sections, as episode 1 of two seasons does; an entry without a section can be in any. */
+internal fun inDifferentSections(a: EntryRef?, b: EntryRef?): Boolean {
+    val first = a?.section ?: return false
+    val second = b?.section ?: return false
+    return first != second
 }
 
 /** The base logical key of an item: its section-aware series entry when it has a numbered entry, else its source and item id. */

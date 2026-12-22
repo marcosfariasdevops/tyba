@@ -209,8 +209,8 @@ class FeedShellUiTest : UiTest() {
         seedInboxGroup(lib, "yt", "c2", "Comic Channel", ContentType.COMIC, listOf("ev3"))
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
-        waitUntilAtLeastOneExists(hasContentDescription("Inbox, 2 pending"))
-        onNodeWithContentDescription("Inbox, 2 pending").assertExists()
+        waitUntilAtLeastOneExists(hasContentDescription("Inbox, 2 groups pending"))
+        onNodeWithContentDescription("Inbox, 2 groups pending").assertExists()
         onNode(hasText("2") and hasAnyAncestor(hasTestTag("feed-mode-inbox")), useUnmergedTree = true).assertExists()
         onNodeWithTag("feed-mode-inbox").performClick()
         waitUntil { onAllNodes(hasTestTag("feed-mode-inbox") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
@@ -221,7 +221,7 @@ class FeedShellUiTest : UiTest() {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
-        onNodeWithContentDescription("Inbox, 0 pending").assertDoesNotExist()
+        onNode(hasContentDescription("pending", substring = true)).assertDoesNotExist()
         onNodeWithText("Inbox").assertExists()
         onNode(hasText("0") and hasAnyAncestor(hasTestTag("feed-mode-inbox")), useUnmergedTree = true).assertDoesNotExist()
     }
@@ -461,7 +461,7 @@ class FeedShellUiTest : UiTest() {
         val label = runBlocking { getString(CoreRes.string.sfw_blurred) }
         setContent { TestHost(lib) { CompositionLocalProvider(LocalContentGate provides gate) { FeedScreen({}, onOpenSubscriptions = {}) } } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
-        waitUntilAtLeastOneExists(hasContentDescription("Inbox, 2 pending"))
+        waitUntilAtLeastOneExists(hasContentDescription("Inbox, 2 groups pending"))
         onNodeWithTag("feed-mode-inbox").performClick()
         waitUntilAtLeastOneExists(hasTestTag(adultGroup))
         onNodeWithTag(adultGroup).assert(hasContentDescription(label))

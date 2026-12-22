@@ -122,7 +122,6 @@ class LibraryScopeTest {
             sources = setOf("a"),
             categories = setOf("Gaming", "Music"),
             frequencies = setOf(UploadFrequency.DAILY),
-            subscriptions = setOf(SubKey("rss", "v")),
             excludedGroups = setOf(music.id),
             excludedTypes = setOf(ContentType.PODCAST),
             excludedCategories = setOf("Gaming"),

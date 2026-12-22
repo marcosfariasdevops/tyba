@@ -5,7 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,27 +18,42 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -46,12 +64,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.eventAtMillis
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -65,13 +88,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_collapsed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_dates
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_mark_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_mark_entry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_mark_group
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_mark_older
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_mark_scope
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_older
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_older_days
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_older_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_open_first
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_show
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -82,9 +119,28 @@ internal val InboxGroupKey.id: String
         is InboxGroupKey.Publisher -> "publisher/$subSource/$subCreatorId"
     }
 
-/** The rows the Inbox list draws: a group, then, while it is open, its entries. */
+/** What the Inbox list hands back: an entry opened or marked seen, and the acts on a whole group. */
+@Immutable
+internal class InboxEvents(
+    /** Opens or closes the group of this id. */
+    val onToggle: (String) -> Unit,
+    val onOpen: (InboxEvent) -> Unit,
+    val onSeen: (InboxEvent) -> Unit,
+    /** Opens the first pending entry of a group, in the work's order. */
+    val onOpenFirst: (InboxGroup) -> Unit,
+    val onGroupSeen: (InboxGroup) -> Unit,
+    /** Asks how old a group's entries must be to be marked seen; null asks for every listed group. */
+    val onOlder: (InboxGroup?) -> Unit,
+    val onAllSeen: () -> Unit,
+)
+
+/** The rows the Inbox list draws: the acts on the whole list, then each group and, while it is open, its entries. */
 private sealed interface InboxRow {
     val key: String
+
+    data object Acts : InboxRow {
+        override val key: String get() = "acts"
+    }
 
     data class Head(val group: InboxGroup, val open: Boolean) : InboxRow {
         override val key: String get() = group.key.id
@@ -100,20 +156,21 @@ private const val SKELETON_ROWS = 8
 
 /**
  * The Feed's Inbox (docs/ui.md): the pending groups, each opening onto its entries. [groups] is null while they load, which shows row
- * skeletons; an empty list draws [empty]. [entries] is read only for the groups in [expanded].
+ * skeletons; an empty list draws [empty]. [entries] is read only for the groups in [expanded]. [scope] names what narrows the list, for the
+ * act that marks all of it seen; null when nothing does.
  */
 @Composable
 internal fun InboxList(
     groups: List<InboxGroup>?,
     state: LazyListState,
     expanded: List<String>,
-    onToggle: (String) -> Unit,
+    scope: String?,
+    events: InboxEvents,
     entries: (InboxGroupKey) -> Flow<List<InboxEvent>>,
     subscriptions: List<Subscription>,
     art: WorkArt,
     today: LocalDate,
     zone: TimeZone,
-    onPlay: (PlayItem) -> Unit,
     empty: @Composable () -> Unit,
 ) {
     if (groups == null) {
@@ -131,31 +188,62 @@ internal fun InboxList(
     val loaded = open.associate { group ->
         group.key.id to key(group.key.id) {
             val flow = remember { entries(group.key) }
-            val events by flow.collectAsStateWithLifecycle(emptyList())
-            events
+            val listed by flow.collectAsStateWithLifecycle(emptyList())
+            listed
         }
     }
-    val rows = buildList {
+    val rows = buildList<InboxRow> {
+        add(InboxRow.Acts)
         groups.forEach { group ->
-            val events = loaded[group.key.id]
-            add(InboxRow.Head(group, events != null))
-            events?.forEach { add(InboxRow.Entry(group, it)) }
+            val listed = loaded[group.key.id]
+            add(InboxRow.Head(group, listed != null))
+            listed?.forEach { add(InboxRow.Entry(group, it)) }
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = Sizes.formMax).fillMaxSize().testTag("feed-inbox-list"), state) {
             items(rows, key = { it.key }, contentType = { it::class }) { row ->
                 when (row) {
-                    is InboxRow.Head -> GroupRow(row, subscriptions, art, today, zone, onToggle)
-                    is InboxRow.Entry -> EntryRow(row.event, today, zone, onPlay)
+                    InboxRow.Acts -> ListActs(scope, groups.any { hasOlder(it.oldestPendingAtMillis, today, zone) }, events)
+                    is InboxRow.Head -> GroupRow(row, subscriptions, art, today, zone, events)
+                    is InboxRow.Entry -> EntryRow(row.event, today, zone, events)
                 }
             }
+        }
+        ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    }
+}
+
+/** The acts on every listed group, naming the [scope] they reach when a search or a filter narrows the list. */
+@Composable
+private fun ListActs(scope: String?, older: Boolean, events: InboxEvents) {
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm), horizontalArrangement = Arrangement.End, itemVerticalAlignment = Alignment.CenterVertically) {
+        TextButton({ events.onOlder(null) }, Modifier.testTag("feed-inbox-older-than"), enabled = older) { Text(stringResource(Res.string.feed_inbox_mark_older)) }
+        TextButton(events.onAllSeen, Modifier.testTag("feed-inbox-mark-all"), contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+            Icon(Icons.Default.DoneAll, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(if (scope == null) stringResource(Res.string.feed_inbox_mark_all) else stringResource(Res.string.feed_inbox_mark_scope, scope), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
+/**
+ * Moves keyboard focus off a row that is about to leave the list, or it would fall back to the start of the window. [held] says whether the
+ * row's own button has the focus; a tap leaves the focus alone.
+ */
+private class RowFocus(private val manager: FocusManager) {
+    var held = false
+
+    fun leave(up: Boolean = false) {
+        if (!held) return
+        val first = if (up) FocusDirection.Up else FocusDirection.Down
+        val second = if (up) FocusDirection.Down else FocusDirection.Up
+        if (!manager.moveFocus(first)) manager.moveFocus(second)
+    }
+}
+
 @Composable
-private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art: WorkArt, today: LocalDate, zone: TimeZone, onToggle: (String) -> Unit) {
+private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art: WorkArt, today: LocalDate, zone: TimeZone, events: InboxEvents) {
     val group = row.group
     val (source, creatorId) = when (val k = group.key) {
         is InboxGroupKey.Publisher -> k.subSource to k.subCreatorId
@@ -165,47 +253,76 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
     val blurred = group.visibility != ContentVisibility.SHOW
     val expansion = stringResource(if (row.open) Res.string.common_expanded else Res.string.common_collapsed)
     val action = stringResource(if (row.open) Res.string.feed_inbox_hide else Res.string.feed_inbox_show)
-    ListItem(
-        headlineContent = { GatedTitle(group.title, blurred) },
-        supportingContent = { Text(dateLabel(group.newestAtMillis, today, zone)) },
-        leadingContent = {
-            when {
-                cover != null -> Thumbnail(
-                    listOf(cover),
-                    group.contentTypes.firstOrNull() ?: ContentType.COMIC,
-                    Modifier.width(Sizes.avatar),
-                    aspect = CardShape.PORTRAIT.aspect,
-                    shape = MaterialTheme.shapes.small,
-                    itemSource = source,
-                    decorative = true,
-                    blurred = blurred,
-                )
+    val manager = LocalFocusManager.current
+    val focus = remember(manager) { RowFocus(manager) }
+    val menu: @Composable (close: () -> Unit) -> Unit = { close ->
+        OverflowItem(stringResource(Res.string.feed_inbox_open_first), Icons.Default.PlayArrow) {
+            close()
+            events.onOpenFirst(group)
+        }
+        OverflowItem(stringResource(Res.string.feed_inbox_mark_group), Icons.Default.DoneAll) {
+            // why: an open group's entries leave with it, so the row above is the one that stays
+            focus.leave(up = row.open)
+            close()
+            events.onGroupSeen(group)
+        }
+        OverflowItem(stringResource(Res.string.feed_inbox_mark_older), Icons.Default.History, enabled = hasOlder(group.oldestPendingAtMillis, today, zone)) {
+            close()
+            events.onOlder(group)
+        }
+    }
+    ContextMenuBox({ close -> menu(close) }) { contextMenu ->
+        ListItem(
+            headlineContent = { GatedTitle(group.title, blurred) },
+            supportingContent = {
+                Column {
+                    Text(pluralStringResource(Res.plurals.feed_highlight_new, group.pendingCount, group.pendingCount), style = MaterialTheme.typography.labelLarge)
+                    val newest = rememberDateLabel(group.newestAtMillis, today, zone)
+                    val oldest = rememberDateLabel(group.oldestPendingAtMillis, today, zone)
+                    Text(if (newest == oldest) newest else stringResource(Res.string.feed_inbox_dates, newest, oldest))
+                }
+            },
+            leadingContent = {
+                when {
+                    cover != null -> Thumbnail(
+                        listOf(cover),
+                        group.contentTypes.firstOrNull() ?: ContentType.COMIC,
+                        Modifier.width(Sizes.avatar),
+                        aspect = CardShape.PORTRAIT.aspect,
+                        shape = MaterialTheme.shapes.small,
+                        itemSource = source,
+                        decorative = true,
+                        blurred = blurred,
+                    )
 
-                // why: an avatar or its initial would name the channel the title masks
-                blurred -> Box(Modifier.size(Sizes.avatar).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+                    // why: an avatar or its initial would name the channel the title masks
+                    blurred -> Box(Modifier.size(Sizes.avatar).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
 
-                else -> Avatar(group.title, subscriptions.firstOrNull { SubKey(it.source, it.creatorId) in group.follows }?.avatar, Sizes.avatar, source = source)
-            }
-        },
-        trailingContent = {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Text(pluralStringResource(Res.plurals.feed_highlight_new, group.pendingCount, group.pendingCount), style = MaterialTheme.typography.labelLarge)
-                Icon(if (row.open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
-            }
-        },
-        // why: the arrow has no name, so the row itself says whether it is open and what a tap does
-        modifier = Modifier.clickable(onClickLabel = action, role = Role.Button) { onToggle(group.key.id) }
-            .semantics { stateDescription = expansion }.testTag("feed-inbox-group-${group.key.id}"),
-    )
+                    else -> Avatar(group.title, subscriptions.firstOrNull { SubKey(it.source, it.creatorId) in group.follows }?.avatar, Sizes.avatar, source = source)
+                }
+            },
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (row.open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+                    Box(Modifier.testTag("feed-inbox-menu-${group.key.id}").onFocusChanged { focus.held = it.hasFocus }) { OverflowAction { close -> menu(close) } }
+                }
+            },
+            // why: the arrow has no name, so the row itself says whether it is open and what a tap does
+            modifier = contextMenu.clickable(onClickLabel = action, role = Role.Button) { events.onToggle(group.key.id) }
+                .semantics { stateDescription = expansion }.testTag("feed-inbox-group-${group.key.id}"),
+        )
+    }
 }
 
 @Composable
-private fun EntryRow(event: InboxEvent, today: LocalDate, zone: TimeZone, onPlay: (PlayItem) -> Unit) {
+private fun EntryRow(event: InboxEvent, today: LocalDate, zone: TimeZone, events: InboxEvents) {
     val blurred = LocalContentGate.current.visibility(event) != ContentVisibility.SHOW
     val shape = cardShape(event.type, event.itemKind)
+    val manager = LocalFocusManager.current
+    val focus = remember(manager) { RowFocus(manager) }
     ListItem(
         headlineContent = { GatedTitle(event.title, blurred) },
-        supportingContent = { Text(dateLabel(event.publishedAtMillis ?: event.firstSeenAtMillis, today, zone)) },
+        supportingContent = { Text(rememberDateLabel(event.eventAtMillis, today, zone)) },
         leadingContent = {
             Thumbnail(
                 listOfNotNull(event.thumbnail),
@@ -218,7 +335,18 @@ private fun EntryRow(event: InboxEvent, today: LocalDate, zone: TimeZone, onPlay
                 blurred = blurred,
             )
         },
-        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { onPlay(event.toPlayItem()) }.padding(start = Spacing.xl),
+        trailingContent = {
+            IconAction(
+                Icons.Default.Done,
+                stringResource(Res.string.feed_inbox_mark_entry),
+                {
+                    focus.leave()
+                    events.onSeen(event)
+                },
+                Modifier.testTag("feed-inbox-seen-${event.source}/${event.itemId}").onFocusChanged { focus.held = it.hasFocus },
+            )
+        },
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { events.onOpen(event) }.padding(start = Spacing.xl),
     )
 }
 
@@ -234,4 +362,49 @@ private fun GatedTitle(title: String, blurred: Boolean) {
 }
 
 @Composable
-private fun dateLabel(millis: Long, today: LocalDate, zone: TimeZone): String = dayLabel(remember(millis, today, zone) { groupByDay(listOf(millis), today, zone) { it }.first().first })
+private fun rememberDateLabel(millis: Long, today: LocalDate, zone: TimeZone): String = dayLabel(remember(millis, today, zone) { groupByDay(listOf(millis), today, zone) { it }.first().first })
+
+/** The ages the "older than" dialog offers, in days. */
+private val OLDER_THAN_DAYS = listOf(1, 7, 30, 90, 365)
+
+/** The start of the day [days] before [today]: what came out before it is older than that. */
+internal fun olderThanCutoff(days: Int, today: LocalDate, zone: TimeZone): Long = today.minus(days, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds()
+
+private fun hasOlder(oldestMillis: Long, today: LocalDate, zone: TimeZone): Boolean = oldestMillis < olderThanCutoff(OLDER_THAN_DAYS.first(), today, zone)
+
+/**
+ * Asks how old the entries of [scope] (a group's title or what narrows the list; null for the whole Inbox) must be to be marked seen, and
+ * hands the time they must be older than to [onPick]. It offers only the ages that reach [oldestMillis], the oldest of them.
+ */
+@Composable
+internal fun OlderThanDialog(scope: String?, oldestMillis: Long, today: LocalDate, zone: TimeZone, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+    AdaptiveDialog(
+        title = stringResource(Res.string.feed_inbox_older_title),
+        onDismiss = onDismiss,
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
+        tag = "feed-inbox-older-dialog",
+        header = { if (scope != null) Text(scope, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            OLDER_THAN_DAYS.map { it to olderThanCutoff(it, today, zone) }.filter { (_, cutoff) -> oldestMillis < cutoff }.forEach { (days, cutoff) ->
+                TextButton(
+                    {
+                        onDismiss()
+                        onPick(cutoff)
+                    },
+                    Modifier.fillMaxWidth().testTag("feed-inbox-older-$days"),
+                ) { Text(pluralStringResource(Res.plurals.feed_inbox_older_days, days, days), Modifier.fillMaxWidth()) }
+            }
+        }
+    }
+}
+
+/** The way to the entries older than Recent's window: a line saying how many groups, [count], hold some in the Inbox. */
+@Composable
+internal fun OlderInboxLink(count: Int, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onOpen, modifier.testTag("feed-inbox-older"), contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+        Icon(Icons.Default.Inbox, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(pluralStringResource(Res.plurals.feed_inbox_older, count, count))
+    }
+}

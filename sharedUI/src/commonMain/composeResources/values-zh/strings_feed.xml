@@ -2,7 +2,10 @@
     <string name="feed_stop">停止</string>
     <string name="feed_refresh">刷新</string>
     <string name="feed_empty_no_subs">还没有订阅。请在“订阅”中添加，或在 设置 › 数据与备份 中导入。</string>
-    <string name="feed_empty_no_items">这里还没有内容。</string>
+    <plurals name="feed_empty_recent">
+        <item quantity="one">最近 %1$d 天没有新内容。</item>
+        <item quantity="other">最近 %1$d 天没有新内容。</item>
+    </plurals>
     <string name="feed_empty_filtered">没有符合筛选条件的内容。</string>
     <string name="feed_empty_open_subscriptions">前往订阅</string>
     <string name="feed_clear_filters">清除筛选</string>
@@ -69,12 +72,37 @@
     <string name="feed_mode_recent">最近</string>
     <string name="feed_mode_inbox">待看</string>
     <plurals name="feed_inbox_pending">
-        <item quantity="one">待看，%1$d 项</item>
-        <item quantity="other">待看，%1$d 项</item>
+        <item quantity="one">待看，%1$d 组</item>
+        <item quantity="other">待看，%1$d 组</item>
+    </plurals>
+    <plurals name="feed_inbox_badge">
+        <item quantity="one">待看中有 %1$d 组</item>
+        <item quantity="other">待看中有 %1$d 组</item>
     </plurals>
     <string name="feed_inbox_caught_up">全部看完了</string>
     <string name="feed_inbox_show">显示新内容</string>
     <string name="feed_inbox_hide">隐藏新内容</string>
+    <string name="feed_inbox_dates">%1$s · 最早 %2$s</string>
+    <string name="feed_inbox_open_first">打开第一个待看项</string>
+    <string name="feed_inbox_mark_entry">标为已看</string>
+    <string name="feed_inbox_mark_group">将整组标为已看</string>
+    <string name="feed_inbox_mark_all">全部标为已看</string>
+    <string name="feed_inbox_scope_search">“%1$s”</string>
+    <string name="feed_inbox_mark_scope">标为已看：%1$s</string>
+    <string name="feed_inbox_mark_older">将更早的标为已看…</string>
+    <string name="feed_inbox_older_title">将早于以下时间的标为已看</string>
+    <plurals name="feed_inbox_older_days">
+        <item quantity="one">%1$d 天</item>
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="feed_inbox_marked">
+        <item quantity="one">已将 %1$d 项标为已看</item>
+        <item quantity="other">已将 %1$d 项标为已看</item>
+    </plurals>
+    <plurals name="feed_inbox_older">
+        <item quantity="one">待看中有 %1$d 组较早的内容</item>
+        <item quantity="other">待看中有 %1$d 组较早的内容</item>
+    </plurals>
     <string name="feed_media_custom">自定义</string>
     <string name="feed_filter_exclude">排除</string>
     <string name="feed_filter_excluded">排除：%1$s</string>

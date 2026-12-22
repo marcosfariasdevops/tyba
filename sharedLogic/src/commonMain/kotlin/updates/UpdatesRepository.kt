@@ -21,14 +21,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * The Updates tab (docs/ui.md): the uploads each refresh round found, grouped by round, and their read state; recording what a round found; and fetching an RSS or Atom feed.
+ * The Updates tab (docs/ui.md): the uploads each refresh round found, grouped by round, and their read state; recording what a round found and
+ * settling after it; and fetching an RSS or Atom feed.
  */
 public interface UpdatesRepository {
     /** The Updates tab: what each refresh round found, newest round first, as the content gate leaves it. */
     public fun rounds(): Flow<List<UpdateRound>>
-
-    /** How many updates are unread; the Library destination's badge, counting only what the content gate leaves in the list. */
-    public fun unread(): Flow<Int>
 
     public suspend fun markRead(source: String, itemId: String)
 
@@ -37,8 +35,14 @@ public interface UpdatesRepository {
     /** Fetches and parses the RSS or Atom feed at [feedUrl] (at most 8 MB); an item keeps the publish time first stored for it. */
     public suspend fun fetchFeed(feedUrl: String): ParsedFeed
 
-    /** Lists [items] as seen by the round at [roundAt] and drops what is older than [UPDATES_KEEP_MILLIS]. */
+    /** Lists [items] as seen by the round at [roundAt]. */
     public suspend fun record(items: List<FeedItem>, roundAt: Long)
+
+    /**
+     * Ends a round, once for all its [record]s: gives the pending Inbox events the acknowledgement or the history of their copies, then drops
+     * the updates older than [UPDATES_KEEP_MILLIS] and the events acknowledged over a year ago.
+     */
+    public suspend fun settle()
 }
 
 private const val MAX_FEED_BYTES = 8L * 1024 * 1024
@@ -53,8 +57,6 @@ internal class RoomUpdatesRepository(
 ) : UpdatesRepository {
 
     override fun rounds(): Flow<List<UpdateRound>> = gatekeeper.gated(db.updates().observe()).map(::groupRounds)
-
-    override fun unread(): Flow<Int> = gatekeeper.gated(db.updates().observe()).map { rows -> rows.count { it.readAtMillis == null } }
 
     override suspend fun markRead(source: String, itemId: String): Unit = db.updates().markRead(source, itemId, clock())
 
@@ -75,6 +77,15 @@ internal class RoomUpdatesRepository(
     }
 
     override suspend fun record(items: List<FeedItem>, roundAt: Long) {
+        if (items.isEmpty()) return
+        db.updates().insertIgnore(
+            items.map {
+                UpdateEntry(it.source, it.itemId, it.creatorId, it.creatorName, it.type, it.title, it.url, it.thumbnail, it.durationSeconds, it.publishedAtMillis, roundAt, entry = it.entry, thumbnails = it.thumbnails, contentRating = it.contentRating, kind = it.kind)
+            },
+        )
+    }
+
+    override suspend fun settle() {
         val now = clock()
         // why: only the prune is local and leaves no sync tombstones; the settled acknowledgements sync like any other
         db.useWriterConnection { tx ->
@@ -94,11 +105,5 @@ internal class RoomUpdatesRepository(
                 }
             }
         }
-        if (items.isEmpty()) return
-        db.updates().insertIgnore(
-            items.map {
-                UpdateEntry(it.source, it.itemId, it.creatorId, it.creatorName, it.type, it.title, it.url, it.thumbnail, it.durationSeconds, it.publishedAtMillis, roundAt, entry = it.entry, thumbnails = it.thumbnails, contentRating = it.contentRating, kind = it.kind)
-            },
-        )
     }
 }

@@ -101,7 +101,11 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
 
     suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?) = batch.add(RefreshRow(sub.key, refresh.clock(), error, fetched))
 
-    suspend fun flush() = batch.flush()
+    /** Writes what is left and settles the round. */
+    suspend fun flush() {
+        batch.flush()
+        refresh.updates.settle()
+    }
 
     private suspend fun write(rows: List<RefreshRow>) {
         val subs = if (news == null || posting == null) refresh.db.subscriptions().list() else emptyList()

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
@@ -35,6 +37,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -113,7 +116,7 @@ internal class FeedNarrowing(
 
 /**
  * The Feed's one quick row (docs/ui.md): single-select media chips (All, the followed families, and Custom while the editor's media picks
- * fit none of them), with the Filters button fixed at the trailing end. The button is a tonal icon button on compact windows and a
+ * or a highlight's scope fit none of them), with the Filters button fixed at the trailing end. The button is a tonal icon button on compact windows and a
  * labelled tonal button from medium width; it stays selected while the editor shows and takes the focus back when it closes.
  */
 @Composable
@@ -140,8 +143,10 @@ internal fun FeedQuickRow(
                     MediaChip(stringResource(family.label), on, "feed-media-${family?.name ?: "all"}") { onPickMedia(family) }
                 }
                 if (chip == MediaChipState.Custom) {
-                    // why: a mix of media picked in the editor must not read as All; the chip leads back to where it is changed
-                    MediaChip(stringResource(Res.string.feed_media_custom), true, "feed-media-custom", onToggleFilters)
+                    // why: a mix of media must not read as All; the chip leads to the editor, and it is the row's last, so a narrow window scrolls to it
+                    val shown = remember { BringIntoViewRequester() }
+                    LaunchedEffect(shown) { shown.bringIntoView() }
+                    Box(Modifier.bringIntoViewRequester(shown)) { MediaChip(stringResource(Res.string.feed_media_custom), true, "feed-media-custom", onToggleFilters) }
                 }
             }
         }
@@ -149,7 +154,7 @@ internal fun FeedQuickRow(
     }
 }
 
-private val Family?.label
+internal val Family?.label
     get() = when (this) {
         null -> CoreRes.string.feed_kind_all
         Family.VIDEOS -> CoreRes.string.feed_kind_videos

@@ -2,11 +2,16 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -20,6 +25,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -36,11 +43,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.testing.publish
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,8 +76,22 @@ class FeedHighlightsTest : UiTest() {
                 lib.db.subscriptions().upsert(Subscription("rss", "pod", "Pod", uploadGapMillis = 30 * DAY))
                 items += listOf(upload("w1", "weekly"), upload("p1", "pod", ContentType.PODCAST))
             }
-            lib.db.feed().upsertAll(items)
+            lib.publish(items)
         }
+    }
+
+    private var systemBack: () -> Unit = {}
+
+    @Composable
+    private fun SystemBack(content: @Composable () -> Unit) {
+        val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+        val input = remember { DirectNavigationEventInput() }
+        DisposableEffect(dispatcher) {
+            dispatcher?.addInput(input)
+            onDispose { dispatcher?.removeInput(input) }
+        }
+        systemBack = { input.backCompleted() }
+        content()
     }
 
     private fun entry(
@@ -95,47 +118,70 @@ class FeedHighlightsTest : UiTest() {
         onNodeWithTag("feed-highlight-PODCASTS").assertTextEquals("Podcasts", "1 work · 1 new")
     }
 
-    @Test fun tappingACardNarrowsTheGridAndTappingItAgainClears() = runComposeUiTest(500, 900) {
+    private fun ComposeUiTest.awaitScope(shown: String, hidden: String) {
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-publisher/rss/$shown"))
+        waitUntil { onAllNodes(hasTestTag("feed-inbox-group-publisher/rss/$hidden")).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-mode-inbox").assertIsSelected()
+    }
+
+    @Test fun tappingACardOpensTheInboxOnItsWorksAndBackReturns() = runComposeUiTest(500, 900) {
+        val lib = seeded(drowned = true)
+        setContent { TestHost(lib) { SystemBack { FeedScreen({}, onOpenSubscriptions = {}) } } }
+        waitUntilAtLeastOneExists(hasText("Videos"))
+        onNodeWithTag("feed-highlight-VIDEOS").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+
+        awaitScope("weekly", hidden = "pod")
+        // why: the hourly channel is a video channel too, so the scope is not all of Videos and the row must not say so
+        onNodeWithTag("feed-media-custom").assertIsSelected()
+        onNodeWithTag("feed-media-all").assertIsNotSelected()
+        onNodeWithTag("feed-highlights").assertDoesNotExist()
+        onNodeWithTag("feed-inbox-mark-all").assertTextEquals("Mark seen: Videos")
+
+        runOnIdle { systemBack() }
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-VIDEOS"))
+        onNodeWithTag("feed-media-all").assertIsSelected()
+        onNodeWithTag("feed-media-custom").assertDoesNotExist()
+        onNodeWithTag("feed-mode-recent").assertIsSelected()
+        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
+    }
+
+    @Test fun removingTheHighlightsChipShowsTheWholeInbox() = runComposeUiTest(500, 900) {
         val lib = seeded(drowned = true)
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasText("Videos"))
-        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
-        onNodeWithTag("feed-highlight-VIDEOS").assertIsNotSelected().performClick()
-
-        waitUntilAtLeastOneExists(hasContentDescription("Weekly upload", substring = true))
-        onNodeWithTag("feed-highlight-VIDEOS").assertIsSelected()
-        waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true)).fetchSemanticsNodes().isEmpty() }
-        onNode(hasContentDescription("Pod upload", substring = true)).assertDoesNotExist()
-
         onNodeWithTag("feed-highlight-VIDEOS").performClick()
+        awaitScope("weekly", hidden = "pod")
 
-        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
-        onNodeWithTag("feed-highlight-VIDEOS").assertIsNotSelected()
+        onNodeWithTag("feed-active-highlight-VIDEOS").performClick()
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-publisher/rss/pod"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-publisher/rss/hourly"))
     }
 
-    @Test fun aPickSurvivesTheWindowWideningToThePaneAndNarrowingBackToTheRow() = runComposeUiTest(1300, 900) {
+    @Test fun aSeenHighlightLeavesTheRow() = runComposeUiTest(500, 900) {
         val lib = seeded(drowned = true)
-        var shell by mutableStateOf(testShell())
-        setContent { TestHost(lib, shell = shell) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasText("Videos"))
-        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
-        onNodeWithTag("feed-highlight-VIDEOS").performClick()
-        waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-PODCASTS"))
 
-        shell = testShell(rail = true)
+        runBlocking { lib.inbox.acknowledgeGroup(InboxGroupKey.Publisher("rss", "pod")) }
+        // why: the highlights read a change a second after it, as the Feed does
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("feed-highlight-PODCASTS")).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-highlight-VIDEOS").assertExists()
 
-        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-section-VIDEOS"))
-        onNodeWithTag("feed-highlights").assertDoesNotExist()
-        onNodeWithTag("feed-highlight-section-VIDEOS").assertIsSelected()
-        onNode(hasContentDescription("Hourly upload", substring = true)).assertDoesNotExist()
-        onNode(hasContentDescription("Weekly upload", substring = true)).assertExists()
+        runBlocking { lib.inbox.acknowledgeGroup(InboxGroupKey.Publisher("rss", "weekly")) }
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("feed-highlights")).fetchSemanticsNodes().isEmpty() }
+    }
 
-        shell = testShell()
-
-        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-VIDEOS"))
-        onNodeWithTag("feed-highlights-pane").assertDoesNotExist()
-        onNodeWithTag("feed-highlight-VIDEOS").assertIsSelected()
-        onNode(hasContentDescription("Hourly upload", substring = true)).assertDoesNotExist()
+    @Test fun olderPendingEntriesLeadToTheInbox() = runComposeUiTest(500, 900) {
+        val lib = seeded(drowned = false)
+        val old = now - 60 * DAY
+        runBlocking { lib.publish(listOf(upload("h0", "hourly").copy(publishedAtMillis = old, fetchedAtMillis = old))) }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-older"))
+        onNodeWithTag("feed-inbox-older").assertTextEquals("1 group with older items in the Inbox").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-publisher/rss/hourly"))
+        onNodeWithTag("feed-inbox-older").assertDoesNotExist()
     }
 
     @Test fun thePaneListsEveryGroupWithItsWorksOnAnExpandedWindow() = runComposeUiTest(1300, 900) {
@@ -157,29 +203,35 @@ class FeedHighlightsTest : UiTest() {
             lib.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
             lib.prefs.set(SfwModePref, true)
             lib.db.subscriptions().upsert(Subscription("rss", "comic", "Comic", avatar = "https://example.invalid/avatar.png", uploadGapMillis = 30 * DAY, kind = SubscriptionKind.SERIES))
-            lib.db.feed().upsertAll(listOf(upload("c1", "comic", ContentType.COMIC).copy(contentRating = ContentRating.EROTICA)))
+            lib.publish(listOf(upload("c1", "comic", ContentType.COMIC).copy(contentRating = ContentRating.EROTICA)))
         }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-comic"))
         onNodeWithTag("feed-highlight-work-rss-comic").assertTextEquals("•••••", "1 new · Rarely")
     }
 
-    @Test fun tappingASectionHeaderNarrowsTheGridAndTappingItAgainClears() = runComposeUiTest(1300, 900) {
+    @Test fun aSectionHeaderOpensTheInboxOnItsWorks() = runComposeUiTest(1300, 900) {
         val lib = seeded(drowned = true)
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-highlight-section-VIDEOS"))
-        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
-        onNodeWithTag("feed-highlight-section-VIDEOS").assertIsNotSelected().performClick()
-
-        waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true)).fetchSemanticsNodes().isEmpty() }
-        onNodeWithTag("feed-highlight-section-VIDEOS").assertIsSelected()
-        onNode(hasContentDescription("Weekly upload", substring = true)).assertExists()
-        onNode(hasContentDescription("Pod upload", substring = true)).assertDoesNotExist()
-
         onNodeWithTag("feed-highlight-section-VIDEOS").performClick()
 
-        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
-        onNodeWithTag("feed-highlight-section-VIDEOS").assertIsNotSelected()
+        awaitScope("weekly", hidden = "pod")
+        waitUntil { onAllNodes(hasTestTag("feed-highlights-pane")).fetchSemanticsNodes().all { it.boundsInRoot.isEmpty } }
+    }
+
+    @Test fun aTileOpensTheInboxOnItsOneWorkAndNamesIt() = runComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = true)
+        runBlocking {
+            lib.db.subscriptions().upsert(Subscription("rss", "monthly", "Monthly", uploadGapMillis = 30 * DAY))
+            lib.publish(listOf(upload("m1", "monthly")))
+        }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-monthly"))
+        onNodeWithTag("feed-highlight-work-rss-monthly").performClick()
+
+        awaitScope("monthly", hidden = "weekly")
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-mark-all") and hasText("Mark seen: Monthly"))
     }
 
     @Test fun thePaneIsAbsentOnAnExpandedWindowWithNothingDrowned() = runComposeUiTest(1300, 900) {
@@ -208,10 +260,10 @@ class FeedHighlightsTest : UiTest() {
 
     @Test fun aSectionShowsAtMostSixEntriesAndSeeAll() = runComposeUiTest(400, 1200) {
         val entries = (1..7).map { entry("w$it") }
-        var picked: HighlightKind? = null
+        var opened: Pair<HighlightKind, SubKey?>? = null
         setContent {
             TestHost(testGraph()) {
-                Box(Modifier.size(360.dp, 1200.dp)) { FeedHighlightsPane(listOf(group(HighlightKind.COMICS, entries)), null, { picked = it }) }
+                Box(Modifier.size(360.dp, 1200.dp)) { FeedHighlightsPane(listOf(group(HighlightKind.COMICS, entries)), { kind, work -> opened = kind to work }) }
             }
         }
         waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-w1"))
@@ -221,7 +273,9 @@ class FeedHighlightsTest : UiTest() {
             .assertTextEquals("See all (7)")
             .assertContentDescriptionEquals("See all Comics (7)")
             .performClick()
-        assertEquals(HighlightKind.COMICS, picked)
+        assertEquals(HighlightKind.COMICS to null, opened)
+        onNodeWithTag("feed-highlight-work-rss-w2").performClick()
+        assertEquals(HighlightKind.COMICS to SubKey("rss", "w2"), opened)
     }
 
     @Test fun aNarrowPaneShowsAGridOfCoverCellsWithBadgesAndNames() = runComposeUiTest(400, 900) {
@@ -231,7 +285,7 @@ class FeedHighlightsTest : UiTest() {
         )
         setContent {
             TestHost(testGraph()) {
-                Box(Modifier.size(260.dp, 900.dp)) { FeedHighlightsPane(listOf(group(HighlightKind.COMICS, entries)), null, {}) }
+                Box(Modifier.size(260.dp, 900.dp)) { FeedHighlightsPane(listOf(group(HighlightKind.COMICS, entries)), { _, _ -> }) }
             }
         }
         waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-a"))
@@ -271,7 +325,7 @@ class FeedHighlightsTest : UiTest() {
         )
         setContent {
             TestHost(testGraph()) {
-                Box(Modifier.size(360.dp, 1700.dp)) { FeedHighlightsPane(groups, null, {}) }
+                Box(Modifier.size(360.dp, 1700.dp)) { FeedHighlightsPane(groups, { _, _ -> }) }
             }
         }
         waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-series"))

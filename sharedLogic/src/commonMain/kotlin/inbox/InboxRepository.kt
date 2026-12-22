@@ -7,13 +7,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
 /** The key of one pending Inbox group: a series work, or a followed publisher without entries. */
@@ -39,8 +44,12 @@ public data class InboxGroup(
     val visibility: ContentVisibility = ContentVisibility.SHOW,
 )
 
-/** The rows one acknowledgement changed, with the acknowledgement time and origin it wrote, so [InboxRepository.undo] restores exactly them. */
+/**
+ * The rows one acknowledgement changed, with the acknowledgement time and origin it wrote, so [InboxRepository.undo] restores exactly them.
+ * [entries] is how many entries they were: the copies of one entry count once.
+ */
 public class AckToken internal constructor(
+    public val entries: Int,
     internal val rows: List<InboxAckRow>,
     internal val atMillis: Long,
     internal val origin: InboxAckOrigin,
@@ -56,53 +65,61 @@ internal const val INBOX_ACK_KEEP_MILLIS: Long = 365L * 24 * 60 * 60 * 1000
 
 /**
  * The pending Inbox reads and acknowledgements (issue #1461, docs/library.md). Groups, entries, counts and the group acknowledgements leave
- * out the follows whose "Show in Inbox" is off, unless a shown follow holds the same entry, and the entries the content gate hides; an entry
- * the gate blurs stays and counts.
+ * out the follows whose "Show in Inbox" is off, unless a shown follow holds the same entry, the entries the Feed's distraction rules (hidden
+ * words, Shorts, lives, members-only) hide and those the content gate hides; an entry the gate blurs stays and counts. An acknowledgement
+ * never writes the finished state.
  */
 public interface InboxRepository {
-    /** Pending events grouped by series work or followed publisher, newest event first, then key. */
-    public fun pendingGroups(): Flow<List<InboxGroup>>
+    /** Pending events that pass [filter], grouped by series work or followed publisher, newest event first, then key. */
+    public fun pendingGroups(filter: InboxFilter = InboxFilter()): Flow<List<InboxGroup>>
 
-    /** The pending events of one group: reading order for a series, newest first for a publisher. */
-    public fun entries(key: InboxGroupKey): Flow<List<InboxEvent>>
+    /** The pending events of one group that pass [filter]: reading order for a series, newest first for a publisher. */
+    public fun entries(key: InboxGroupKey, filter: InboxFilter = InboxFilter()): Flow<List<InboxEvent>>
 
-    /** The number of pending groups, for the badge on Feed and the Inbox tab; counts groups, never events. */
+    /** The number of pending groups, for the badge on Feed and the Inbox tab; counts groups, never events, and takes no filter. */
     public fun pendingGroupCount(): Flow<Int>
 
     /** Acknowledges the pending events of [entryKeys], including every equivalent copy sharing a key, in a hidden follow too. */
     public suspend fun acknowledge(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken
 
-    /** Acknowledges the pending events of [key], or only those older than [olderThanMillis] when given, with every copy sharing a key. */
-    public suspend fun acknowledgeGroup(key: InboxGroupKey, olderThanMillis: Long? = null): AckToken
+    /** Acknowledges the pending events of [key] that pass [filter], or only those older than [olderThanMillis] when given, with every copy sharing a key. */
+    public suspend fun acknowledgeGroup(key: InboxGroupKey, olderThanMillis: Long? = null, filter: InboxFilter = InboxFilter()): AckToken
 
-    /** Acknowledges every pending event of [keys]. */
-    public suspend fun acknowledgeAll(keys: Set<InboxGroupKey>): AckToken
+    /** [acknowledgeGroup] for every one of [keys] at once, undone by one token. */
+    public suspend fun acknowledgeAll(keys: Set<InboxGroupKey>, olderThanMillis: Long? = null, filter: InboxFilter = InboxFilter()): AckToken
 
     /** Clears the acknowledgement of exactly the rows [token] acknowledged while they still hold its time and origin. */
     public suspend fun undo(token: AckToken)
 }
 
 /** [InboxRepository] over the Room inbox table, filtering to each shown follow's current generation, computing groups in SQL and gating them through [gatekeeper]. */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class RoomInboxRepository(
     private val db: TybaDatabase,
     private val gatekeeper: ContentGatekeeper,
+    private val prefs: PrefStore,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : InboxRepository {
-    // why: these queries read subscriptions, which a refresh round writes for every follow, so an unchanged result is not emitted again
-    override fun pendingGroups(): Flow<List<InboxGroup>> = combine(db.inbox().observePendingGroups(), gatekeeper.contentGate(), ::inboxGroups).distinctUntilChanged()
+    // why: these queries read subscriptions and feed_items, which a refresh round writes for every follow, so an unchanged result is not emitted again
+    override fun pendingGroups(filter: InboxFilter): Flow<List<InboxGroup>> = combine(db.pendingParts(prefs), gatekeeper.contentGate()) { parts, gate ->
+        inboxGroups(parts.filter { filter.accepts(SubKey(it.subSource, it.subCreatorId), it.type) }, gate)
+    }.distinctUntilChanged()
 
-    override fun entries(key: InboxGroupKey): Flow<List<InboxEvent>> = gatekeeper.gated(
-        when (key) {
-            is InboxGroupKey.Series -> db.inbox().observeSeriesEntries(key.work.source, key.work.seriesId)
-            is InboxGroupKey.Publisher -> db.inbox().observePublisherEntries(key.subSource, key.subCreatorId)
+    override fun entries(key: InboxGroupKey, filter: InboxFilter): Flow<List<InboxEvent>> = gatekeeper.gated(
+        prefs.distractions().flatMapLatest { rules ->
+            val (shorts, lives, membersOnly) = Triple(!rules.hideShorts, !rules.hideLives, !rules.hideMembersOnly)
+            when (key) {
+                is InboxGroupKey.Series -> db.inbox().observeSeriesEntries(key.work.source, key.work.seriesId, shorts, lives, membersOnly)
+                is InboxGroupKey.Publisher -> db.inbox().observePublisherEntries(key.subSource, key.subCreatorId, shorts, lives, membersOnly)
+            }.map { events -> events.filter { filter.accepts(it.follow, it.type) && it.passes(rules) } }
         },
     ).distinctUntilChanged()
 
     override fun pendingGroupCount(): Flow<Int> = pendingGroups().map { it.size }.distinctUntilChanged()
 
     override suspend fun acknowledge(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken {
-        if (entryKeys.isEmpty()) return AckToken(emptyList(), 0, origin)
+        if (entryKeys.isEmpty()) return AckToken(0, emptyList(), 0, origin)
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 acknowledgeKeys(entryKeys, origin)
@@ -110,21 +127,19 @@ internal class RoomInboxRepository(
         }
     }
 
-    override suspend fun acknowledgeGroup(key: InboxGroupKey, olderThanMillis: Long?): AckToken {
-        val gate = gatekeeper.contentGateNow()
-        return db.useWriterConnection { tx ->
-            tx.immediateTransaction {
-                acknowledgeKeys(pendingGroupKeys(key, olderThanMillis, gate), InboxAckOrigin.MARK_SEEN)
-            }
-        }
-    }
+    override suspend fun acknowledgeGroup(key: InboxGroupKey, olderThanMillis: Long?, filter: InboxFilter): AckToken = acknowledgeAll(setOf(key), olderThanMillis, filter)
 
-    override suspend fun acknowledgeAll(keys: Set<InboxGroupKey>): AckToken {
-        if (keys.isEmpty()) return AckToken(emptyList(), 0, InboxAckOrigin.MARK_SEEN)
+    override suspend fun acknowledgeAll(keys: Set<InboxGroupKey>, olderThanMillis: Long?, filter: InboxFilter): AckToken {
+        if (keys.isEmpty()) return AckToken(0, emptyList(), 0, InboxAckOrigin.MARK_SEEN)
         val gate = gatekeeper.contentGateNow()
+        val rules = prefs.distractionsNow()
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                acknowledgeKeys(keys.flatMapTo(HashSet()) { pendingGroupKeys(it, null, gate) }, InboxAckOrigin.MARK_SEEN)
+                // why: a group acknowledgement covers what the group lists, so an entry a filter, a rule or the gate hides stays pending
+                val listed = keys.flatMap { key ->
+                    gate.visible(pendingOf(key, olderThanMillis, rules)).filter { filter.accepts(it.follow, it.type) && it.passes(rules) }
+                }
+                acknowledgeKeys(listed.mapTo(HashSet()) { it.entryKey }, InboxAckOrigin.MARK_SEEN)
             }
         }
     }
@@ -142,23 +157,25 @@ internal class RoomInboxRepository(
         }
     }
 
-    // why: a group acknowledgement covers what the group lists, so an entry the gate hides stays pending
-    private suspend fun pendingGroupKeys(key: InboxGroupKey, olderThanMillis: Long?, gate: ContentGate): Set<String> = when (key) {
-        is InboxGroupKey.Series -> db.inbox().pendingOfSeries(key.work.source, key.work.seriesId, olderThanMillis)
-        is InboxGroupKey.Publisher -> db.inbox().pendingOfPublisher(key.subSource, key.subCreatorId, olderThanMillis)
-    }.let { gate.visible(it) }.mapTo(HashSet()) { it.entryKey }
+    private suspend fun pendingOf(key: InboxGroupKey, olderThanMillis: Long?, rules: Distractions): List<InboxEvent> = when (key) {
+        is InboxGroupKey.Series ->
+            db.inbox().pendingOfSeries(key.work.source, key.work.seriesId, olderThanMillis, !rules.hideShorts, !rules.hideLives, !rules.hideMembersOnly)
+
+        is InboxGroupKey.Publisher ->
+            db.inbox().pendingOfPublisher(key.subSource, key.subCreatorId, olderThanMillis, !rules.hideShorts, !rules.hideLives, !rules.hideMembersOnly)
+    }
 
     // why: a copy in another group is acknowledged and kept in the token too; left pending, it would take this acknowledgement at the next
     // settling, and the undo could not bring the entry back
     private suspend fun acknowledgeKeys(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken {
         val rows = entryKeys.chunked(KEY_CHUNK).flatMap { db.inbox().pendingByEntryKeys(it) }
-        if (rows.isEmpty()) return AckToken(emptyList(), 0, origin)
+        if (rows.isEmpty()) return AckToken(0, emptyList(), 0, origin)
         val now = clock()
         for ((source, sameSource) in rows.groupBy { it.source }) {
             for (ids in sameSource.map { it.itemId }.distinct().chunked(KEY_CHUNK)) {
                 db.inbox().markAckByIds(source, ids, now, origin)
             }
         }
-        return AckToken(rows.map { InboxAckRow(it.source, it.itemId) }, now, origin)
+        return AckToken(rows.distinctBy { it.entryKey }.size, rows.map { InboxAckRow(it.source, it.itemId) }, now, origin)
     }
 }

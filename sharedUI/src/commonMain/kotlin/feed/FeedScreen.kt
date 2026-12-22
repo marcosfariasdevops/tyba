@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -61,9 +62,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
@@ -80,6 +83,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.AckToken
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
@@ -103,6 +108,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
@@ -131,6 +137,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryRangesText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
@@ -151,12 +158,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_clear_filters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_all_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_filtered
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_items
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_open_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_recent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_caught_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_marked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_scope_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_progress
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_refresh
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_refresh_all
@@ -171,6 +180,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_show
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -179,7 +189,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -196,13 +210,17 @@ private const val LOAD_AHEAD = 40
 @Composable
 internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}, viewModel: FeedViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val applied = state.applied
     val failures by viewModel.failures.collectAsStateWithLifecycle()
     val extensions = koinInject<ExtensionRepository>()
     val device = koinInject<DeviceState>()
     val search = rememberBarSearch(viewModel.query, viewModel::search)
     val pending by viewModel.inboxBadge.collectAsStateWithLifecycle(0)
     val inbox = state.mode == FeedMode.INBOX
+    // why: read only while the Inbox shows; null until its groups load
+    val inboxGroups = if (inbox) viewModel.inboxGroups.collectAsStateWithLifecycle(null).value else null
+    // why: a highlight's one work is named only while a group shows its name, so the chip tells nothing the content gate masks
+    val named = inboxGroups.orEmpty().any { it.visibility == ContentVisibility.SHOW }
+    val applied = state.applied.map { if (it is AppliedChoice.Highlight && !named) it.copy(work = null) else it }
     val filter = state.scope
     val pager = viewModel.list
     val zone = remember { TimeZone.currentSystemDefault() }
@@ -232,9 +250,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val items = state.items
     val feedEnd = state.end
     val more = state.more
-    // why: the Comics feed keeps its own layout, so the Feed's grid of video cards and the comics' grid of covers each stay as the user left them;
-    // a highlight pick switches its cards to the plain grid of those subscriptions' items, as Dynamic's pick does
-    val comics = presented == FeedKind.COMICS && state.highlight == null
+    // why: the Comics feed keeps its own layout, so the Feed's grid of video cards and the comics' grid of covers each stay as the user left them
+    val comics = presented == FeedKind.COMICS
     val density = if (comics) state.comicsDensity else state.density
     val subs = state.subscriptions
     val installed = state.installed
@@ -246,6 +263,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val inboxScroll = remember { viewModel.scrollPosition(FeedMode.INBOX) }
     val gridState = rememberLazyGridState(recentScroll.first, recentScroll.second)
     val inboxListState = rememberLazyListState(inboxScroll.first, inboxScroll.second)
+    // why: held here, so the highlights keep their place while the filter editor takes the pane
+    val highlightsList = rememberLazyListState()
+    val highlightsGrid = rememberLazyGridState()
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }.collect { (index, offset) ->
             viewModel.saveScrollPosition(index, offset, FeedMode.RECENT)
@@ -257,7 +277,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         }
     }
     var expandedGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // why: held here, since the Inbox is drawn anew after a visit to Recent and when a resize moves it into or out of the panes
     var openInboxGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var olderAsk by rememberSaveable { mutableStateOf<String?>(null) }
     // why: the draft lives in the ViewModel, so the editor stays open with the same edits when a resize swaps the sheet for the pane
     val draft = state.draft
     val filtersOpen = draft != null
@@ -305,6 +327,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     }
 
     val shell = LocalShell.current
+    // why: a highlight opened the Inbox, so back returns to the highlights it came from
+    BackHandler(enabled = inbox && state.highlight != null) { viewModel.selectMode(FeedMode.RECENT) }
     fun refresh(mode: RefreshMode) {
         if (refreshing) return
         followNewest = true
@@ -436,31 +460,44 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     onAll = onOpenSubscriptions,
                 )
             }
-            // why: below the expanded width class only (the pane takes over from it); the row stays while a pick empties the grid, so its card can be tapped again
+            // why: below the expanded width class only (the pane takes over from it)
             if (highlighted && !expandedWindow) {
-                FeedHighlightsRow(state.highlights, state.highlight, viewModel::pickHighlight, alsoNew = alsoNew)
+                FeedHighlightsRow(state.highlights, viewModel::openHighlight, alsoNew = alsoNew)
+            }
+            // why: the pane ends with this line itself, so it shows here only where there is no pane
+            if (!inbox && state.olderInbox > 0 && !(highlighted && expandedWindow)) {
+                OlderInboxLink(state.olderInbox, viewModel::openOlder, Modifier.padding(horizontal = Spacing.sm))
             }
             // why: the grid sits in the main pane when the highlights are a pane beside it, so its layout follows the pane's own width
             val inboxBody: @Composable () -> Unit = {
                 val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
-                val inboxGroups by viewModel.inboxGroups.collectAsStateWithLifecycle(null)
+                val scopeName = inboxScopeName(searched, typedFamily ?: (state.mediaChip as? MediaChipState.Single)?.family, applied, state)
                 RefreshBox(refreshing, ::refresh) {
-                    InboxList(
+                    FeedInbox(
+                        viewModel.inboxActs,
                         groups = inboxGroups?.let { all -> if (searched.isEmpty()) all else all.filter { it.title.contains(searched, ignoreCase = true) } },
-                        state = inboxListState,
-                        expanded = openInboxGroups,
+                        list = inboxListState,
+                        scope = scopeName,
+                        state,
+                        today,
+                        zone,
+                        onPlay,
+                        opened = openInboxGroups,
                         onToggle = { id -> openInboxGroups = if (id in openInboxGroups) openInboxGroups - id else openInboxGroups + id },
-                        entries = viewModel::inboxEntries,
-                        subscriptions = subs.orEmpty(),
-                        art = state.art,
-                        today = today,
-                        zone = zone,
-                        onPlay = onPlay,
+                        ask = olderAsk,
+                        onAsk = { olderAsk = it },
                     ) {
                         // why: the badge counts every pending group, so an empty list with a count above zero is the search's or the filters' doing
                         when {
+                            subs != null && subs.isEmpty() ->
+                                EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
+
                             pending > 0 && searched.isNotEmpty() ->
                                 EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched))
+
+                            // why: a highlight opens on what it held, so an empty scope is one the user got through
+                            pending > 0 && state.highlight != null ->
+                                EmptyState(Icons.Default.DoneAll, stringResource(Res.string.feed_inbox_caught_up), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = viewModel::clearFilters)
 
                             pending > 0 ->
                                 EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = viewModel::clearFilters)
@@ -475,16 +512,14 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             val recentBody: @Composable (Dp) -> Unit = { gridWidth ->
                 RefreshBox(refreshing, ::refresh) {
                     val current = items
-                    // why: a highlight pick on the Comics feed switches its cards to the grid of those subscriptions' items, as Dynamic's pick does
                     val cards = comics && !density.list
                     val layout = if (cards) comicsGridLayout(density, gridWidth) else gridLayout(density, gridWidth)
-                    // why: the gate is asked about the rows the pager reads (the kind's types and the highlight pick included), not the saved picks, or a hidden kind reads as "nothing new"
+                    // why: the gate is asked about the rows the pager reads (the kind's types included), not the saved picks, or a hidden kind reads as "nothing new"
                     val feedList = StoredList.Feed(state.listFilter, state.limit, searched)
                     // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
                     // why: the shelves read the page the pager has loaded, on purpose and with no paging tail, so the Feed's filters apply to them as to the grid
                     // why: cards the content gate hides are dropped here, so a shelf of only hidden cards leaves no header and all-empty shelves fall to the empty state
-                    // why: a highlight pick on the Music feed switches its shelves to the grid of those subscriptions' items, as Dynamic's pick does
-                    val shelves = state.shelves.takeIf { presented == FeedKind.MUSIC && state.highlight == null && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
+                    val shelves = state.shelves.takeIf { presented == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
                     val open = shelves.firstOrNull { it.shelf == state.shelf }
                     BackHandler(enabled = open != null) { viewModel.openShelf(null) }
                     if (open != null) {
@@ -502,7 +537,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 val skeletonShown = rememberSkeletonDelay()
                                 val kind = presented
                                 when {
-                                    kind == FeedKind.MUSIC && state.highlight == null && searched.isEmpty() && channelFilter == null ->
+                                    kind == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null ->
                                         if (skeletonShown.value) MusicShelvesSkeleton(Modifier.fillMaxSize())
 
                                     kind == FeedKind.MUSIC -> MediaGrid(layout, margin = margin) {
@@ -541,7 +576,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             FeedView.NO_ITEMS -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
                                 EmptyState(
                                     if (comics) Icons.AutoMirrored.Outlined.MenuBook else Icons.Outlined.Subscriptions,
-                                    stringResource(if (comics) Res.string.feed_empty_comics else Res.string.feed_empty_no_items),
+                                    if (comics) stringResource(Res.string.feed_empty_comics) else pluralStringResource(Res.plurals.feed_empty_recent, state.window.days, state.window.days),
                                     actionLabel = stringResource(Res.string.feed_refresh),
                                     onAction = ::refresh,
                                 )
@@ -697,7 +732,15 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 onCancel = viewModel::cancelDraft,
                             )
                         } else {
-                            FeedHighlightsPane(state.highlights, state.highlight, viewModel::pickHighlight, alsoNew = alsoNew)
+                            FeedHighlightsPane(
+                                state.highlights,
+                                viewModel::openHighlight,
+                                alsoNew = alsoNew,
+                                older = state.olderInbox,
+                                onOpenInbox = viewModel::openOlder,
+                                list = highlightsList,
+                                grid = highlightsGrid,
+                            )
                         }
                     },
                 )
@@ -741,6 +784,91 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             typesOf = state.typesOf,
             frequenciesOf = state.frequenciesOf,
             titleOverride = titleOverride,
+        )
+    }
+}
+
+/** What narrows the Inbox now, as the chips name it, for the acts that reach only what it lists; null when nothing does. */
+@Composable
+private fun inboxScopeName(searched: String, family: Family?, applied: List<AppliedChoice>, state: FeedUiState): String? {
+    val query = if (searched.isEmpty()) null else stringResource(Res.string.feed_inbox_scope_search, searched)
+    // why: a highlight's own chip names its scope, also when the scope is a whole family
+    val media = if (state.highlight == null) family?.let { stringResource(it.label) } else null
+    val picks = appliedLabels(applied, state.installed, state.choices?.groups.orEmpty(), state.subscriptions.orEmpty())
+    return (listOfNotNull(query, media) + picks).joinToString(", ").ifEmpty { null }
+}
+
+/** What [FeedInbox]'s "older than" question is about when it is every listed group, not one group's id. */
+private const val EVERY_GROUP = ""
+
+/** The kind the Inbox's notices go by, so the undo of the latest act replaces the one before. */
+private const val INBOX_NOTICE = "inbox"
+
+/**
+ * The Inbox with its [acts]: each tells how many entries it marked seen, with an undo. [opened] holds the ids of the open groups; [ask] is what
+ * the "older than" question is open for: a group's id, [EVERY_GROUP] or null while it is closed.
+ */
+@Composable
+private fun FeedInbox(
+    acts: InboxActs,
+    groups: List<InboxGroup>?,
+    list: LazyListState,
+    scope: String?,
+    state: FeedUiState,
+    today: LocalDate,
+    zone: TimeZone,
+    onPlay: (PlayItem) -> Unit,
+    opened: List<String>,
+    onToggle: (String) -> Unit,
+    ask: String?,
+    onAsk: (String?) -> Unit,
+    empty: @Composable () -> Unit,
+) {
+    val notices = LocalNotices.current
+    val marked: suspend (AckToken) -> Unit = { token ->
+        // why: a refresh or another device can settle the entries first, and then there is nothing to undo
+        if (token.entries > 0) {
+            notices.showLatest(INBOX_NOTICE, getPluralString(Res.plurals.feed_inbox_marked, token.entries, token.entries), getString(CoreRes.string.player_undo)) { acts.undo(token) }
+        }
+    }
+    fun open(event: InboxEvent) {
+        acts.opened(event)
+        onPlay(event.toPlayItem())
+    }
+    InboxList(
+        groups = groups,
+        state = list,
+        expanded = opened,
+        scope = scope,
+        events = InboxEvents(
+            onToggle = onToggle,
+            onOpen = ::open,
+            onSeen = { acts.markSeen(it, marked) },
+            onOpenFirst = { acts.openFirst(it.key, ::open) },
+            onGroupSeen = { acts.markGroupsSeen(setOf(it.key), done = marked) },
+            onOlder = { onAsk(it?.key?.id ?: EVERY_GROUP) },
+            onAllSeen = { acts.markGroupsSeen(groups.orEmpty().mapTo(HashSet()) { it.key }, done = marked) },
+        ),
+        entries = acts::entries,
+        subscriptions = state.subscriptions.orEmpty(),
+        art = state.art,
+        today = today,
+        zone = zone,
+        empty = empty,
+    )
+    val asked = if (ask == null) null else groups?.filter { ask == EVERY_GROUP || it.key.id == ask }
+    val close by rememberUpdatedState { onAsk(null) }
+    // why: a refresh or another device can settle what the question was about; left open, it would come back with the group
+    LaunchedEffect(asked?.isEmpty()) { if (asked?.isEmpty() == true) close() }
+    if (!asked.isNullOrEmpty()) {
+        val title = if (ask == EVERY_GROUP) null else asked.first().let { if (it.visibility == ContentVisibility.SHOW) it.title else it.title.masked() }
+        OlderThanDialog(
+            title ?: scope,
+            asked.minOf { it.oldestPendingAtMillis },
+            today,
+            zone,
+            onPick = { cutoff -> acts.markGroupsSeen(asked.mapTo(HashSet()) { it.key }, cutoff, marked) },
+            onDismiss = close,
         )
     }
 }
