@@ -265,9 +265,14 @@ class FeedShellUiTest : UiTest() {
         onNodeWithTag("feed-media-all").assertIsSelected()
         onNodeWithTag("feed-media-AUDIOBOOKS").assertDoesNotExist()
         onNodeWithTag("feed-media-SERIES").assertDoesNotExist()
+        val (closed, open) = runBlocking { getString(Res.string.common_collapsed) to getString(Res.string.common_expanded) }
+        fun state(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
+        // why: More holds no pick, so it is a menu's button and not an unchecked filter
+        onNodeWithTag("feed-media-more").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList) and hasContentDescription("More media types") and state(closed) and SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
 
         onNodeWithTag("feed-media-more").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-media-AUDIOBOOKS"))
+        onNodeWithTag("feed-media-more").assert(state(open))
         onNodeWithTag("feed-media-AUDIOBOOKS").performClick()
 
         waitUntil { onAllNodes(hasTestTag("feed-media-AUDIOBOOKS") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }

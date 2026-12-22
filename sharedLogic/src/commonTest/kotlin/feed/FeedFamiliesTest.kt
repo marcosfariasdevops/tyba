@@ -1,14 +1,18 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HeldType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxFilter
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.publish
@@ -17,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 private const val NOW: Long = 100 * DAY_MILLIS
 
@@ -125,20 +130,62 @@ class FeedFamiliesTest {
         assertEquals(mapOf("channel" to setOf(FeedKind.VIDEOS), "comic" to setOf(FeedKind.COMICS), "show" to setOf(FeedKind.SERIES)), byFollow)
     }
 
-    @Test fun aFamilyOnlyTheInboxStillHoldsIsOfferedUntilItsLastEntryGoes() = runTest {
+    @Test fun aFamilyOnlyTheInboxStillHoldsIsPendingUntilItsLastEntryGoes() = runTest {
         val lib = seeded(listOf(item("plain", "channel", ContentType.VIDEO), item("podcast", "pod", ContentType.PODCAST)))
         lib.db.feed().deleteFetchedBefore(NOW + DAY_MILLIS)
-        assertEquals(setOf(FeedKind.VIDEOS, FeedKind.PODCASTS), lib.feed.followedFamilies().first())
+        assertEquals(emptySet(), lib.feed.followedFamilies().first())
+        assertEquals(setOf(FeedKind.VIDEOS, FeedKind.PODCASTS), lib.inbox.pendingFamilies().first())
 
         // why: an entry of an older follow generation shows nowhere, so it offers no family
         lib.db.followStates().upsert(FollowState("s", "pod", generation = 1, baselineComplete = true, baselineAtMillis = NOW))
-        assertEquals(setOf(FeedKind.VIDEOS), lib.feed.followedFamilies().first())
+        assertEquals(setOf(FeedKind.VIDEOS), lib.inbox.pendingFamilies().first())
         lib.inbox.acknowledge(setOf("s:plain"), InboxAckOrigin.OPEN)
-        assertEquals(emptySet(), lib.feed.followedFamilies().first())
+        assertEquals(emptySet(), lib.inbox.pendingFamilies().first())
     }
 
-    @Test fun theDominantTypeOfAFollowedSeriesIsStillItsContentType() = runTest {
-        val lib = seeded(listOf(item("e1", "show", ContentType.VIDEO)))
-        assertEquals(ContentType.VIDEO, lib.feed.subscriptionTypes().first()[SubKey("s", "show")])
+    @Test fun aFamilyTheInboxDoesNotListIsNotPending() = runTest {
+        val lib = seeded(
+            listOf(
+                item("plain", "channel", ContentType.VIDEO),
+                item("live", "channel", ContentType.LIVE),
+                item("podcast", "pod", ContentType.PODCAST),
+                item("spoiler", "author", ContentType.BOOK),
+                item("adult", "artist", ContentType.MUSIC).copy(contentRating = ContentRating.EROTICA),
+                item("e1", "show", ContentType.VIDEO, entry = episode("show", 1)),
+            ),
+        )
+        lib.subscriptions.setShowInInbox(assertNotNull(lib.db.subscriptions().get("s", "pod")), false)
+        lib.prefs.set(HiddenWordsPref, listOf(HiddenWord("spoiler")))
+
+        val listed = lib.inbox.pendingGroups().first().flatMap { it.families }.toSet()
+
+        assertEquals(setOf(FeedKind.VIDEOS, FeedKind.SERIES), listed)
+        assertEquals(listed, lib.inbox.pendingFamilies().first())
+        assertEquals(setOf(FeedKind.VIDEOS, FeedKind.SERIES, FeedKind.PODCASTS, FeedKind.BOOKS, FeedKind.MUSIC), lib.feed.followedFamilies().first())
+    }
+
+    @Test fun theFamiliesOfAFollowAreTheOnesOfItsItems() = runTest {
+        val lib = seeded(
+            listOf(
+                item("e1", "show", ContentType.VIDEO),
+                item("plain", "channel", ContentType.VIDEO),
+                item("entry", "channel", ContentType.VIDEO, entry = episode("other", 1)),
+                item("whole", "episodes", ContentType.VIDEO, kind = ItemKind.SERIES),
+                item("chapter", "comic", ContentType.COMIC, entry = episode("comic", 1)),
+            ),
+        )
+        assertEquals(
+            mapOf(
+                "show" to setOf(FeedKind.SERIES),
+                "channel" to setOf(FeedKind.VIDEOS, FeedKind.SERIES),
+                "episodes" to setOf(FeedKind.SERIES),
+                "comic" to setOf(FeedKind.COMICS),
+            ),
+            lib.feed.familiesByFollow().first().mapKeys { it.key.creatorId },
+        )
+        val types = lib.feed.subscriptionItemTypes().first()
+        assertEquals(setOf(HeldType(ContentType.VIDEO, series = true), HeldType(ContentType.VIDEO, series = false)), types[SubKey("s", "channel")])
+        assertEquals(setOf(HeldType(ContentType.VIDEO, series = true)), types[SubKey("s", "show")])
+        assertEquals(setOf(HeldType(ContentType.COMIC, series = false)), types[SubKey("s", "comic")])
     }
 }

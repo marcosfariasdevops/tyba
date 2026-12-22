@@ -606,20 +606,19 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                         val play = remember(item) { item.toPlayItem() }
                                         val followed = item.source to item.creatorId
                                         val series = item.isSeriesMedia(followKinds[followed])
-                                        // why: the Comics feed's rows and a series' entries show the work's cover, not the entry's thumbnail; a tap and the menu still act on the entry itself
+                                        // why: the Comics feed's rows and a series' entries draw the work's cover; a tap and the menu act on the entry as it is, so what they store keeps its own thumbnail
                                         val cover = when {
                                             comics -> avatars[followed]
                                             series -> state.art.poster(item.source, item.entry?.seriesId ?: item.creatorId)
                                             else -> null
                                         }
-                                        val ui = remember(play, cover, state.statuses) { state.statuses.of(if (cover == null) play else play.copy(thumbnail = cover, thumbnails = emptyList(), thumbnailVariants = emptyList())) }
+                                        val ui = remember(play, state.statuses) { state.statuses.of(play) }
                                         val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
                                         val creator = creatorLine(play, extras.copies)
                                         val open = remember(play, onPlay) { { onPlay(play) } }
                                         val avatar = remember(avatars[followed]) { CreatorAvatar(avatars[followed]) }
                                         val shape = cardShape(item.type, if (series) ItemKind.SERIES else item.itemKind)
-                                        // why: square art, a live and a video's length say what they are; two covers of the same shape need the word, unless the whole list is one family
-                                        val badge = if (shape == CardShape.PORTRAIT && !presented.isFamily) stringResource(item.type.feedKind(series).itemLabel) else null
+                                        val badge = badgeFamily(item, series, presented)?.let { stringResource(it.itemLabel) }
                                         MediaEntry(
                                             ui,
                                             viewModel.menu,
@@ -632,6 +631,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                             creatorAvatar = if (comics) null else avatar,
                                             badge = badge,
                                             shape = shape,
+                                            art = cover,
                                             copies = extras.copies,
                                         )
                                     }
@@ -1004,6 +1004,16 @@ private sealed interface FeedCell {
     data class Many(val bucket: WorkBucket.Group<FeedItem>) : FeedCell {
         override val key: String get() = feedGroupKey(bucket)
     }
+}
+
+/** The family a card in a list of [presented] names on its artwork, null when the artwork says it already. */
+internal fun badgeFamily(item: FeedItem, series: Boolean, presented: FeedKind): FeedKind? {
+    // why: square art, a live and a video's length say what they are, and a whole series' thumbnail has the series badge by itself; two
+    // covers of the same shape need the word, unless the whole list is one family
+    val family = item.type.feedKind(series)
+    val whole = item.itemKind == ItemKind.SERIES
+    val portrait = cardShape(item.type, if (series) ItemKind.SERIES else item.itemKind) == CardShape.PORTRAIT
+    return family.takeIf { portrait && !presented.isFamily && !(whole && family == FeedKind.SERIES) }
 }
 
 private fun feedGroupKey(bucket: WorkBucket.Group<FeedItem>): String = bucket.entries.first().let { "group/${it.source}/${it.itemId}" }

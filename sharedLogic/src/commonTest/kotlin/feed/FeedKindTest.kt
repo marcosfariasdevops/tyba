@@ -177,8 +177,36 @@ class FeedKindTest {
     }
 
     @Test fun aFollowedSeriesOfVideosCountsAsSeries() {
-        val rows = listOf(row("show", ContentType.VIDEO, 3).copy(series = true), row("comic", ContentType.COMIC, 3).copy(series = true), row("channel", ContentType.VIDEO, 3))
+        val rows = listOf(row("show", ContentType.VIDEO, 3).copy(series = 3), row("comic", ContentType.COMIC, 3), row("channel", ContentType.VIDEO, 3))
         assertEquals(mapOf(FeedKind.SERIES to 1, FeedKind.COMICS to 1, FeedKind.VIDEOS to 1), familyCounts(rows))
+    }
+
+    @Test fun aChannelCountsAsSeriesWhenHalfOfItsVideosAreEpisodes() {
+        fun counted(episodes: Int) = familyCounts(listOf(row("channel", ContentType.VIDEO, 4).copy(series = episodes))).keys.single()
+        assertEquals(listOf(FeedKind.VIDEOS, FeedKind.VIDEOS, FeedKind.SERIES, FeedKind.SERIES, FeedKind.SERIES), (0..4).map(::counted))
+    }
+
+    @Test fun aSubscriptionIsOfferedUnderTheFamiliesOfItsMostCommonItems() {
+        val rows = listOf(
+            row("channel", ContentType.VIDEO, 3),
+            row("episodes", ContentType.VIDEO, 3).copy(series = 3),
+            row("both", ContentType.VIDEO, 3).copy(series = 1),
+            row("both", ContentType.COMIC, 2),
+            row("lives", ContentType.VIDEO, 2).copy(series = 2),
+            row("lives", ContentType.LIVE, 1),
+            row("reader", ContentType.COMIC, 3),
+            row("reader", ContentType.VIDEO, 2).copy(series = 1),
+        )
+        assertEquals(
+            mapOf(
+                "channel" to setOf(FeedKind.VIDEOS),
+                "episodes" to setOf(FeedKind.SERIES),
+                "both" to setOf(FeedKind.VIDEOS, FeedKind.SERIES),
+                "lives" to setOf(FeedKind.VIDEOS, FeedKind.SERIES),
+                "reader" to setOf(FeedKind.COMICS),
+            ),
+            familiesBySubscription(rows).mapKeys { it.key.creatorId },
+        )
     }
 
     @Test fun historyCountsPerFamilyWithTheSeriesApart() {

@@ -105,6 +105,7 @@
         <item quantity="other">%1$d groups with older items in the Inbox</item>
     </plurals>
     <string name="feed_media_custom">Custom</string>
+    <string name="feed_media_more">More media types</string>
     <string name="feed_filter_exclude">Exclude</string>
     <string name="feed_filter_excluded">Exclude: %1$s</string>
     <string name="feed_filter_included">Include: %1$s</string>

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HeldType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -105,8 +106,8 @@ class FeedExclusionsTest {
 
     @Test fun channelListsForTypeAndFrequencyMenusReadTheStoredData() = runBlocking<Unit> {
         val l = seeded()
-        assertEquals(setOf(ContentType.VIDEO), l.feed.subscriptionItemTypes().first()[SubKey("a", "c1")])
-        assertEquals(setOf(ContentType.PODCAST), l.feed.subscriptionItemTypes().first()[SubKey("a", "c2")])
+        assertEquals(setOf(HeldType(ContentType.VIDEO, series = false)), l.feed.subscriptionItemTypes().first()[SubKey("a", "c1")])
+        assertEquals(setOf(HeldType(ContentType.PODCAST, series = false)), l.feed.subscriptionItemTypes().first()[SubKey("a", "c2")])
         val frequencies = l.feed.subscriptionFrequencies().first()
         assertEquals(UploadFrequency.DAILY, frequencies[SubKey("a", "c1")])
         assertEquals(UploadFrequency.WEEKLY, frequencies[SubKey("a", "c2")])

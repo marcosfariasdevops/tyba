@@ -105,6 +105,7 @@
         <item quantity="other">%1$d grupos com itens mais antigos em Pendentes</item>
     </plurals>
     <string name="feed_media_custom">Personalizado</string>
+    <string name="feed_media_more">Mais tipos de mídia</string>
     <string name="feed_filter_exclude">Excluir</string>
     <string name="feed_filter_excluded">Excluir: %1$s</string>
     <string name="feed_filter_included">Incluir: %1$s</string>

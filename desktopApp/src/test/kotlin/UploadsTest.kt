@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.ui.window.TrayState
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HeldType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
@@ -72,9 +72,9 @@ class UploadsTest {
 
         override fun subscriptionFamilies(): Flow<Map<FeedKind, Int>> = emptyFlow()
 
-        override fun subscriptionTypes(): Flow<Map<SubKey, ContentType?>> = emptyFlow()
+        override fun familiesByFollow(): Flow<Map<SubKey, Set<FeedKind>>> = emptyFlow()
 
-        override fun subscriptionItemTypes(): Flow<Map<SubKey, Set<ContentType>>> = emptyFlow()
+        override fun subscriptionItemTypes(): Flow<Map<SubKey, Set<HeldType>>> = emptyFlow()
 
         override fun subscriptionFrequencies(): Flow<Map<SubKey, UploadFrequency>> = emptyFlow()
 
