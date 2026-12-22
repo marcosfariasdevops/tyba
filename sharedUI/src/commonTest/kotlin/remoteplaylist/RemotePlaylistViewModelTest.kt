@@ -1,11 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
@@ -74,7 +76,7 @@ globalThis.extension = {
         assertNull(all.cursor)
     }
 
-    @Test fun theOriginChipsNameTheInstalledSource() = runTest {
+    @Test fun thePageNamesTheInstalledSource() = runTest {
         val vm = viewModel(seededGraph(paged))
         assertEquals(mapOf("t.ext" to "T"), vm.uiState.first { it.sources.installed != null }.sources.names)
     }
@@ -85,6 +87,14 @@ globalThis.extension = {
         vm.setDensity(FeedDensity(list = true))
         assertTrue(vm.uiState.first { it.density.list }.density.list)
         assertEquals(FeedDensity(list = true), lib.prefs.pref(LayoutScreen.REMOTE_PLAYLIST.pref).first { it != null })
+    }
+
+    @Test fun theLoadedItemsSayWhereThePlaylistGoesOn() = runTest {
+        val lib = seededGraph(failsAfterTheFirstPage)
+        lib.history.recordProgress(PlayItem("t.ext", "v1", ContentType.VIDEO, "First", "https://t.test/v1"), 60_000, 600_000, live = false)
+        val resume = viewModel(lib).uiState.first { it.resume != null }.resume
+        assertEquals(0, resume?.index)
+        assertEquals(60_000, resume?.seen?.positionMillis)
     }
 
     @Test fun aFailedFirstPageLeavesAnEmptyListAndTheError() = runTest {

@@ -18,6 +18,7 @@ internal fun testRemotePlaylistViewModel(graph: TestGraph, route: RemotePlaylist
     LayoutDensityUseCase(graph.prefs),
     InstalledSourcesUseCase(graph.extensions, graph.prefs),
     graph.prefs,
+    graph.history,
     route,
 )
 

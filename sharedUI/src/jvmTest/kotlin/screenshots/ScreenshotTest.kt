@@ -510,6 +510,7 @@ class ScreenshotTest {
     @Test fun detailBlurred() = detailShot("detail-blurred", gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR)) { links, thumbs ->
         richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5), banner = thumbs.thumb(1))
     }
+
     /** Saved works of several families, lists and tags, three of them opened; the pages of two are cached, so they open with no extension. */
     private suspend fun seedCollection(graph: TestGraph, thumbs: Thumbs) {
         val hour = 3_600_000L
