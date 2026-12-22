@@ -34,11 +34,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_active_remove_exclusion
@@ -130,6 +132,14 @@ private fun rememberChips(applied: List<AppliedChoice>, installed: List<Installe
                     key = "type/${choice.type.name}",
                     tag = "feed-active-type-${choice.type.name}",
                     label = FilterLabel.Resource(typeLabel(choice.type)),
+                    excluded = choice.excluded,
+                )
+
+                is AppliedChoice.Series -> ActiveFilterChip(
+                    choice = choice,
+                    key = "type/SERIES",
+                    tag = "feed-active-type-SERIES",
+                    label = FilterLabel.Resource(FeedKind.SERIES.itemLabel),
                     excluded = choice.excluded,
                 )
 

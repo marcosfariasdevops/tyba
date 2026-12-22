@@ -23,6 +23,9 @@ public sealed interface ScopeTag {
     public data class Group(val id: Long) : ScopeTag
     public data class Category(val name: String) : ScopeTag
     public data class Type(val type: ContentType) : ScopeTag
+
+    /** The videos and lives of a series ([FeedFilter.series]). */
+    public data object Series : ScopeTag
     public data class Frequency(val frequency: UploadFrequency) : ScopeTag
 }
 
@@ -63,6 +66,12 @@ public class LibraryScope internal constructor(public val selection: FeedFilter,
             else -> TagState.OFF
         }
 
+        ScopeTag.Series -> when {
+            selection.excludedSeries -> TagState.EXCLUDED
+            selection.series -> TagState.INCLUDED
+            else -> TagState.OFF
+        }
+
         is ScopeTag.Frequency -> when {
             tag.frequency in selection.excludedFrequencies -> TagState.EXCLUDED
             tag.frequency in selection.frequencies -> TagState.INCLUDED
@@ -89,6 +98,8 @@ public class LibraryScope internal constructor(public val selection: FeedFilter,
             TagState.INCLUDED -> selection.copy(types = selection.types + tag.type, excludedTypes = selection.excludedTypes - tag.type)
             TagState.EXCLUDED -> selection.copy(types = selection.types - tag.type, excludedTypes = selection.excludedTypes + tag.type)
         }
+
+        ScopeTag.Series -> selection.copy(series = state == TagState.INCLUDED, excludedSeries = state == TagState.EXCLUDED)
 
         is ScopeTag.Frequency -> when (state) {
             TagState.OFF -> selection.copy(frequencies = selection.frequencies - tag.frequency, excludedFrequencies = selection.excludedFrequencies - tag.frequency)
@@ -155,6 +166,7 @@ public fun FeedFilter.within(choices: ScopeChoices?): LibraryScope {
 public fun FeedFilter.saved(): List<Any?> = listOf(
     groupId, types.map { it.name }, sources.toList(), categories.toList(), frequencies.map { it.name },
     excludedGroups.toList(), excludedTypes.map { it.name }, excludedCategories.toList(), excludedFrequencies.map { it.name },
+    series, excludedSeries,
 )
 
 /** The selection [saved] wrote. */
@@ -168,6 +180,8 @@ public fun feedFilterOf(saved: List<Any?>): FeedFilter = FeedFilter(
     excludedTypes = saved.strings(6).map(ContentType::valueOf).toSet(),
     excludedCategories = saved.strings(7).toSet(),
     excludedFrequencies = saved.strings(8).map(UploadFrequency::valueOf).toSet(),
+    series = saved.getOrNull(9) == true,
+    excludedSeries = saved.getOrNull(10) == true,
 )
 
 // why: a saved state holds plain lists, so each element is checked as it is read; a cast to List<String> would not be

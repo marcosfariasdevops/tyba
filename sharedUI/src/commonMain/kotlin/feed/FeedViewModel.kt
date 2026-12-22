@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.musicShelves
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredFrequencies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredKinds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.offeredSources
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.recentAtMillis
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.recentCutoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.resolveAutomatic
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.shown
@@ -55,7 +56,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
@@ -139,41 +139,40 @@ internal enum class FeedMode { RECENT, INBOX }
  */
 internal data class HighlightScope(val kind: HighlightKind, val follows: Set<SubKey>, val work: SubKey? = null)
 
-/** One media family the quick media chips can pick, with the content types it covers. */
-internal enum class Family(val types: Set<ContentType>) {
-    VIDEOS(setOf(ContentType.VIDEO, ContentType.LIVE)),
-    COMICS(setOf(ContentType.COMIC)),
-    MUSIC(setOf(ContentType.MUSIC)),
-}
-
-/** One entry of the quick media chip row: All (null) or one followed media family. */
-internal data class MediaChoice(val family: Family?)
+/** One entry of the quick media chip row: All (null) or one media family the feed or the Inbox holds. */
+internal data class MediaChoice(val family: FeedKind?)
 
 /** What the quick media chip row shows for the committed media facet. */
 internal sealed interface MediaChipState {
     data object All : MediaChipState
-    data class Single(val family: Family) : MediaChipState
+    data class Single(val family: FeedKind) : MediaChipState
     data object Custom : MediaChipState
-}
-
-private fun ContentType.family(): Family? = when (this) {
-    ContentType.VIDEO, ContentType.LIVE -> Family.VIDEOS
-    ContentType.COMIC -> Family.COMICS
-    ContentType.MUSIC -> Family.MUSIC
-    ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK -> null
 }
 
 // why: a follow with no items in the feed yet has only its stored family to go by
 private fun Subscription.storedType(): ContentType? = ContentType.entries.firstOrNull { it.name == family }
 
 internal fun mediaChip(selection: FeedFilter): MediaChipState {
-    if (selection.types.isEmpty() && selection.excludedTypes.isEmpty()) return MediaChipState.All
-    val family = Family.entries.firstOrNull { it.types == selection.types }
-    return if (selection.excludedTypes.isEmpty() && family != null) MediaChipState.Single(family) else MediaChipState.Custom
+    if (!selection.narrowsMedia) return MediaChipState.All
+    val family = FeedKind.entries.firstOrNull { it.isFamily && selection == selection.withMedia(it) }
+    return if (family == null) MediaChipState.Custom else MediaChipState.Single(family)
 }
 
 /** The chip while a highlight's [scope] stands in for the picks: the family whose [follows] it holds, all and only them, else Custom; never All, since a scope narrows the Inbox. */
-private fun mediaChip(scope: HighlightScope, follows: Map<Family, Set<SubKey>>): MediaChipState = Family.entries.firstOrNull { follows[it] == scope.follows }?.let { MediaChipState.Single(it) } ?: MediaChipState.Custom
+private fun mediaChip(scope: HighlightScope, follows: Map<FeedKind, Set<SubKey>>): MediaChipState = follows.entries.firstOrNull { it.value == scope.follows }?.let { MediaChipState.Single(it.key) } ?: MediaChipState.Custom
+
+/**
+ * The family whose own layout the list takes, [FeedKind.DYNAMIC] for the mixed grid: the type feed picked in Settings, the one picked media chip,
+ * or the only family of [families]. What Automatic resolved to never counts, so a layout of one family is never drawn over a list of several.
+ */
+private fun presentedKind(kind: FeedKind, selection: FeedFilter, families: Set<FeedKind>): FeedKind {
+    if (kind.isFamily) return kind
+    return when (val chip = mediaChip(selection)) {
+        MediaChipState.All -> families.singleOrNull() ?: FeedKind.DYNAMIC
+        is MediaChipState.Single -> chip.family
+        MediaChipState.Custom -> FeedKind.DYNAMIC
+    }
+}
 
 /**
  * What the Feed draws (docs/ui.md). [items] is null until the first query answers, so the first frame is a skeleton; [subscriptions] likewise;
@@ -190,7 +189,7 @@ internal data class FeedUiState(
     val selection: FeedFilter = FeedFilter(),
     /** The primary navigation: Recent or Inbox. */
     val mode: FeedMode = FeedMode.RECENT,
-    /** The quick media chips: All and the followed families. */
+    /** The quick media chips: All and the families the feed or the Inbox holds. */
     val mediaChoices: List<MediaChoice> = listOf(MediaChoice(null)),
     /** What the quick media chips show for the committed media facet. */
     val mediaChip: MediaChipState = MediaChipState.All,
@@ -212,12 +211,16 @@ internal data class FeedUiState(
     val matches: MatchIndex = MatchIndex.EMPTY,
     val statuses: ItemStatuses = ItemStatuses.EMPTY,
     val sources: InstalledSources = InstalledSources(),
-    /** The kinds the feed's families offer (podcasts, books and audiobooks count as one); empty while it holds fewer than two families. */
+    /** The kinds the feed's families offer; empty while it holds fewer than two families. */
     val kinds: List<FeedKind> = emptyList(),
     /** The picked kind; one the offer no longer holds reads as [FeedKind.AUTOMATIC]. */
     val kind: FeedKind = FeedKind.AUTOMATIC,
     /** What Automatic resolves to from the subscriptions; [FeedKind.DYNAMIC] while none leads. */
     val resolved: FeedKind = FeedKind.DYNAMIC,
+    /** The family whose own layout Recent takes (Comics cards, Music shelves, a skeleton's shape), or [FeedKind.DYNAMIC] for the mixed grid; it never narrows the list. */
+    val presented: FeedKind = FeedKind.DYNAMIC,
+    /** The time Recent's window ends at, which dates an entry with no date of its own by its discovery. */
+    val recentNow: Long = 0L,
     /** The frequency chips the effective kind offers (docs/ui.md): the buckets present among the subscriptions it shows, in bucket order. */
     val frequencies: List<UploadFrequency> = emptyList(),
     /** The sources the source filter offers under the effective kind (docs/ui.md); a saved source pick outside this list does not apply. */
@@ -230,11 +233,11 @@ internal data class FeedUiState(
     val olderInbox: Int = 0,
     /** Recent's window. */
     val window: RecentWindow = RecentWindowPref.default,
-    /** The shelves of the Music feed (the effective kind is Music), those that hold something; empty under every other kind. */
+    /** The shelves of the Music layout ([presented] is Music), those that hold something; empty under every other. */
     val shelves: List<MusicShelfContent> = emptyList(),
     /** The shelf See all narrowed the Music feed to, or null for the shelves. */
     val shelf: MusicShelf? = null,
-    /** The Comics feed's cards (docs/ui.md): the followed works with new chapters among [items], newest update first; empty outside the Comics kind. */
+    /** The Comics layout's cards (docs/ui.md): the works the chapters among [items] belong to, newest update first; empty when [presented] is another. */
     val works: List<ComicWork> = emptyList(),
     /** The Comics feed's own grid or list, apart from [density]. */
     val comicsDensity: FeedDensity = LayoutScreen.FEED_COMICS.default,
@@ -259,10 +262,7 @@ internal data class FeedUiState(
 
     /** Whether a pick narrows the list; picks an explicit type feed does not offer (its hidden types and unoffered frequency buckets) stay saved but do not count while it shows. */
     val narrowed: Boolean get() {
-        val typedFeed = kind != FeedKind.AUTOMATIC && effective.types.isNotEmpty()
-        val visible = selection.copy(
-            types = if (typedFeed) emptySet() else selection.types,
-            excludedTypes = if (typedFeed) emptySet() else selection.excludedTypes,
+        val visible = (if (kind.isFamily) selection.withMedia(FeedKind.DYNAMIC) else selection).copy(
             frequencies = selection.frequencies.filter { it in frequencies }.toSet(),
             excludedFrequencies = selection.excludedFrequencies.filter { it in frequencies }.toSet(),
             sources = selection.sources.filter { it in offeredSources }.toSet(),
@@ -299,7 +299,6 @@ internal class FeedViewModel(
     subscriptions: SubscriptionRepository,
     mediaLinks: MediaLinkRepository,
     highlights: FeedHighlights,
-    history: HistoryRepository,
     private val inbox: InboxRepository,
     private val prefs: PrefStore,
     private val archive: ArchiveOffer,
@@ -343,7 +342,7 @@ internal class FeedViewModel(
     private val feedKinds = combine(
         combine(prefs.pref(FeedKindPref), prefs.pref(FeedStartPref), picked) { stored, start, pick -> Triple(stored, start, pick) },
         combine(
-            feed.followedTypes(),
+            feed.followedFamilies(),
             feed.subscriptionFamilies(),
             feed.consumedFamilies(clock),
             subscriptions.all(),
@@ -353,15 +352,13 @@ internal class FeedViewModel(
         },
     ) { (stored, start, pick), (followed, families, consumed, subs, types) ->
         val kinds = offeredKinds(followed)
-        // why: the family Automatic resolves to must be one the switcher offers; with fewer than two families the switcher hides, so the sole family still resolves
-        val offeredFamilies = kinds.filter { it.types.isNotEmpty() }.toSet().ifEmpty { followed.mapNotNull { it.feedKind() }.toSet() }
         val kind = startKind(stored, start, pick).takeIf { it in kinds } ?: FeedKind.AUTOMATIC
-        val resolved = resolveAutomatic(consumed, families, offeredFamilies)
+        val resolved = resolveAutomatic(consumed, families, followed)
         val effective = kind.shown(resolved)
         // why: Automatic is a presentation preference only; in the All view its offers stay the whole Feed's, not the resolved family's
         val scope = if (kind == FeedKind.AUTOMATIC) FeedKind.DYNAMIC else effective
-        val mediaFamilies = Family.entries.filter { family -> followed.any { it in family.types } }
-        val follows = mediaFamilies.associateWith { family -> subs.filter { it.showInInbox && (types[it.key] ?: it.storedType())?.family() == family }.mapTo(HashSet()) { it.key } }
+        val shownFollows = subs.filter { it.showInInbox }.groupBy({ sub -> (types[sub.key] ?: sub.storedType())?.let(sub::feedKind) }, { it.key })
+        val follows = FeedKind.entries.filter { it in followed }.associateWith { shownFollows[it].orEmpty().toSet() }
         FeedKinds(kinds, kind, resolved, offeredFrequencies(scope, subs), offeredSources(scope, subs, types), follows)
     }.stateIn(
         viewModelScope,
@@ -451,18 +448,15 @@ internal class FeedViewModel(
 
     private val inboxPart = combine(highlightGroups, highlight, olderInbox) { groups, scope, older -> InboxPart(groups, scope, older) }
 
-    // why: the history is read only while the Music feed shows (picked, or Automatic resolved to it), so the other kinds pay nothing for the shelves
-    private val heard = feedKinds.map { it.effective == FeedKind.MUSIC }.distinctUntilChanged().flatMapLatest { music -> if (music) history.entries() else flowOf(emptyList()) }
-
     // why: the shelves are picked from the page the Feed's own query reads, so the scope's picks, Hide finished, the content gate and the distraction filters apply as they do to the grid
-    private val shelves = combine(pager.items, heard, feedKinds, subscriptions.all()) { items, played, kinds, subs ->
-        if (kinds.effective == FeedKind.MUSIC && items != null) musicShelves(items, played, clock(), subs) else emptyList()
+    private val shelves = combine(pager.items, selection, feedKinds, subscriptions.all(), recentNow) { items, picked, kinds, subs, now ->
+        if (kinds.presented(picked) == FeedKind.MUSIC && items != null) musicShelves(items, subs, now) else emptyList()
     }
 
     private val listPart = combine(pager.items, pager.end, pager.more, feedKinds, shelves) { items, end, more, kinds, shelves ->
         // why: saved with each page so a restored process asks for as many items as were shown
         handle[LIMIT] = pager.limit
-        ListPart(items, end, more, pager.limit, kinds.kinds, kinds.kind, kinds.resolved, kinds.frequencies, kinds.offeredSources, kinds.follows, shelves)
+        ListPart(items, end, more, pager.limit, kinds, shelves)
     }
 
     // why: the chips follow the explicit kind the list shows (Automatic stays on All), so a stale pick drops through within
@@ -481,7 +475,7 @@ internal class FeedViewModel(
     private val categories = inspecting.flatMapLatest { key -> if (key?.startsWith(CATEGORY_KEY) == true) groups.channelCategories() else flowOf(emptyMap()) }
 
     // why: a type or frequency chip's channel list is read only while its menu is open
-    private val itemTypes: Flow<Map<SubKey, Set<ContentType>>> = inspecting.flatMapLatest { key -> if (key?.startsWith(TYPE_KEY) == true) feed.subscriptionItemTypes() else flowOf(emptyMap()) }
+    private val itemTypes: Flow<Map<SubKey, Set<ContentType>>> = inspecting.flatMapLatest { key -> if (key == SERIES_KEY || key?.startsWith(TYPE_KEY) == true) feed.subscriptionItemTypes() else flowOf(emptyMap()) }
 
     private val frequenciesOf: Flow<Map<SubKey, UploadFrequency>> = inspecting.flatMapLatest { key -> if (key?.startsWith(FREQUENCY_KEY) == true) feed.subscriptionFrequencies() else flowOf(emptyMap()) }
 
@@ -511,6 +505,9 @@ internal class FeedViewModel(
 
     val uiState: StateFlow<FeedUiState> = combine(listPart, sourcePart, flagsPart, viewPart, shownPart) { l, s, f, v, shown ->
         val visible = l.items.orEmpty().let { list -> v.channel?.let { key -> list.filter { "${it.source}/${it.creatorId}" == key } } ?: list }
+        val kinds = l.kinds
+        val presented = kinds.presented(s.selection)
+        val now = shown.recent.now
         FeedUiState(
             items = l.items,
             end = l.end,
@@ -520,8 +517,8 @@ internal class FeedViewModel(
             installed = s.installed,
             selection = s.selection,
             mode = shown.recent.mode,
-            mediaChoices = listOf(MediaChoice(null)) + l.follows.keys.map { MediaChoice(it) },
-            mediaChip = f.inbox.scope?.takeIf { shown.recent.mode == FeedMode.INBOX }?.let { mediaChip(it, l.follows) } ?: mediaChip(s.selection),
+            mediaChoices = listOf(MediaChoice(null)) + kinds.follows.keys.map { MediaChoice(it) },
+            mediaChip = f.inbox.scope?.takeIf { shown.recent.mode == FeedMode.INBOX }?.let { mediaChip(it, kinds.follows) } ?: mediaChip(s.selection),
             draft = v.draft,
             choices = s.choices,
             hideWatched = f.hideWatched,
@@ -537,24 +534,26 @@ internal class FeedViewModel(
             matches = shown.matches,
             statuses = shown.statuses,
             sources = shown.sources,
-            kinds = l.kinds,
-            kind = l.kind,
-            resolved = l.resolved,
-            frequencies = l.frequencies,
-            offeredSources = l.offeredSources,
+            kinds = kinds.kinds,
+            kind = kinds.kind,
+            resolved = kinds.resolved,
+            presented = presented,
+            recentNow = now,
+            frequencies = kinds.frequencies,
+            offeredSources = kinds.offeredSources,
             highlights = f.inbox.groups,
             highlight = f.inbox.scope,
             olderInbox = f.inbox.older,
             window = shown.recent.window,
             shelves = l.shelves,
             shelf = v.shelf,
-            works = worksOf(l, s, shown.statuses),
+            works = if (presented == FeedKind.COMICS) worksOf(l.items.orEmpty(), s.subscriptions, now, shown.statuses) else emptyList(),
             comicsDensity = v.comicsDensity,
             // why: built from this snapshot's own values, not the pager's fields, so the filter cannot lag the state it sits in
-            listFilter = narrowed(s.selection, l.kind, l.frequencies, l.offeredSources, shown.recent),
+            listFilter = narrowed(s.selection, kinds.kind, kinds.frequencies, kinds.offeredSources, shown.recent),
             typesOf = v.typesOf,
             frequenciesOf = v.frequenciesOf,
-            workGroups = groupWorks(visible, feedFlow(s.subscriptions.orEmpty()), zone, { it.workKey() }, { it.publishedAtMillis }, { it.fetchedAtMillis }),
+            workGroups = groupWorks(visible, feedFlow(s.subscriptions.orEmpty()), zone, { it.workKey() }, { it.recentAtMillis(now) }, { it.fetchedAtMillis }),
             art = shown.art,
         )
     }.stateIn(
@@ -574,6 +573,8 @@ internal class FeedViewModel(
             statuses = status.statusesNow(),
             kind = feedKinds.value.kind,
             resolved = feedKinds.value.resolved,
+            presented = feedKinds.value.presented(selection.value),
+            recentNow = recentNow.value,
             frequencies = feedKinds.value.frequencies,
             listFilter = narrowed(selection.value, feedKinds.value.kind, feedKinds.value.frequencies, feedKinds.value.offeredSources, currentRecent()),
         ),
@@ -645,9 +646,9 @@ internal class FeedViewModel(
     }
 
     /** Picks [family] on the quick media chip, immediately replacing the media facet with it, or All for null. */
-    fun pickMedia(family: Family?) {
+    fun pickMedia(family: FeedKind?) {
         setHighlight(null)
-        apply(selection.value.copy(types = family?.types.orEmpty(), excludedTypes = emptySet()))
+        apply(selection.value.withMedia(family ?: FeedKind.DYNAMIC))
     }
 
     /** Opens the staged filter editor with a snapshot of the committed selection and Hide finished. */
@@ -705,6 +706,7 @@ internal class FeedViewModel(
             is ChipInspect.UserGroup -> GROUP_KEY + target.group.id
             is ChipInspect.AutoCategory -> CATEGORY_KEY + target.category
             is ChipInspect.Type -> TYPE_KEY + target.type.name
+            ChipInspect.Series -> SERIES_KEY
             is ChipInspect.Frequency -> FREQUENCY_KEY + target.frequency.name
             null -> null
         }
@@ -756,8 +758,8 @@ internal class FeedViewModel(
             // why: the picks rest under a highlight's scope, so lifting it brings them back with their chips
             if (highlight.value != null) return setHighlight(null)
             // why: a type feed narrows the Inbox by its own media, which no pick holds
-            if (feedKinds.value.scope.types.isNotEmpty()) setKind(FeedKind.AUTOMATIC)
-            updateApplied(selection.value.copy(groupId = null, excludedGroups = emptySet(), types = emptySet(), excludedTypes = emptySet(), sources = emptySet()))
+            if (feedKinds.value.scope.isFamily) setKind(FeedKind.AUTOMATIC)
+            updateApplied(selection.value.withMedia(FeedKind.DYNAMIC).copy(groupId = null, excludedGroups = emptySet(), sources = emptySet()))
             return
         }
         pick(null)
@@ -807,6 +809,8 @@ internal class FeedViewModel(
         }
 
         is AppliedChoice.Type -> base.within(offered.value).withTag(ScopeTag.Type(choice.type), TagState.OFF)
+
+        is AppliedChoice.Series -> base.within(offered.value).withTag(ScopeTag.Series, TagState.OFF)
 
         is AppliedChoice.Frequency -> base.within(offered.value).withTag(ScopeTag.Frequency(choice.frequency), TagState.OFF)
 
@@ -905,41 +909,35 @@ internal class FeedViewModel(
     private fun narrowed(f: FeedFilter, recent: RecentFeedState): FeedFilter = narrowed(f, feedKinds.value.kind, feedKinds.value.frequencies, feedKinds.value.offeredSources, recent)
 
     /** [f] with its types from the picked explicit kind (Automatic leaves the media facet to the user), frequencies and sources kept only from the ones offered, and carrying Recent's window. */
-    private fun narrowed(f: FeedFilter, kind: FeedKind, offered: List<UploadFrequency>, offeredSources: List<String>, recent: RecentFeedState): FeedFilter {
-        val typedKind = kind != FeedKind.AUTOMATIC && kind.types.isNotEmpty()
-        return f.copy(
-            types = if (typedKind) kind.types else f.types,
-            excludedTypes = if (typedKind) emptySet() else f.excludedTypes,
-            // why: before the offers load, keep saved source picks so the first frame does not silently drop them
-            sources = if (offeredSources.isEmpty()) f.sources else f.sources.filter { it in offeredSources }.toSet(),
-            frequencies = f.frequencies.filter { it in offered }.toSet(),
-            excludedFrequencies = f.excludedFrequencies.filter { it in offered }.toSet(),
-            recentSinceMillis = recentCutoff(recent.now, recent.window),
-            recentNowMillis = recent.now,
-        )
-    }
+    private fun narrowed(f: FeedFilter, kind: FeedKind, offered: List<UploadFrequency>, offeredSources: List<String>, recent: RecentFeedState): FeedFilter = (if (kind.isFamily) f.withMedia(kind) else f).copy(
+        // why: before the offers load, keep saved source picks so the first frame does not silently drop them
+        sources = if (offeredSources.isEmpty()) f.sources else f.sources.filter { it in offeredSources }.toSet(),
+        frequencies = f.frequencies.filter { it in offered }.toSet(),
+        excludedFrequencies = f.excludedFrequencies.filter { it in offered }.toSet(),
+        recentSinceMillis = recentCutoff(recent.now, recent.window),
+        recentNowMillis = recent.now,
+    )
 
     // why: read off the pager's rows, so the cards follow the gate, the hidden words and every pick of the Feed; a chapter counts as unread by the Hide finished predicate
-    private fun worksOf(l: ListPart, s: SourcePart, statuses: ItemStatuses): List<ComicWork> {
-        if (l.kind.shown(l.resolved) != FeedKind.COMICS) return emptyList()
-        val items = l.items.orEmpty()
+    private fun worksOf(items: List<FeedItem>, subscriptions: List<Subscription>, now: Long, statuses: ItemStatuses): List<ComicWork> {
         // why: a status tick (playback progress) re-emits the statuses far more often than a chapter turns read, so the works are regrouped only when the rows, the subscriptions or a read flag change
         val watched = items.filterTo(HashSet()) { statuses.of(it.toPlayItem()).status.watched }
-        worksMemo?.takeIf { it.items == items && it.subscriptions == s.subscriptions && it.watched == watched }?.let { return it.works }
-        val works = comicWorks(items, s.subscriptions) { it in watched }
-        worksMemo = WorksMemo(items, s.subscriptions, watched, works)
+        worksMemo?.takeIf { it.items == items && it.subscriptions == subscriptions && it.now == now && it.watched == watched }?.let { return it.works }
+        val works = comicWorks(items, subscriptions, now) { it in watched }
+        worksMemo = WorksMemo(items, subscriptions, now, watched, works)
         return works
     }
 
     private var worksMemo: WorksMemo? = null
 
-    private class WorksMemo(val items: List<FeedItem>, val subscriptions: List<Subscription>, val watched: Set<FeedItem>, val works: List<ComicWork>)
+    private class WorksMemo(val items: List<FeedItem>, val subscriptions: List<Subscription>, val now: Long, val watched: Set<FeedItem>, val works: List<ComicWork>)
 
     private fun inspectOf(key: String?, choices: ScopeChoices?): ChipInspect? = when {
         key == null || choices == null -> null
         key.startsWith(GROUP_KEY) -> choices.groups.firstOrNull { it.id == key.removePrefix(GROUP_KEY).toLongOrNull() }?.let { ChipInspect.UserGroup(it) }
         key.startsWith(CATEGORY_KEY) -> ChipInspect.AutoCategory(key.removePrefix(CATEGORY_KEY))
         key.startsWith(TYPE_KEY) -> ContentType.entries.firstOrNull { it.name == key.removePrefix(TYPE_KEY) }?.let { ChipInspect.Type(it) }
+        key == SERIES_KEY -> ChipInspect.Series
         key.startsWith(FREQUENCY_KEY) -> UploadFrequency.entries.firstOrNull { it.name == key.removePrefix(FREQUENCY_KEY) }?.let { ChipInspect.Frequency(it) }
         else -> null
     }
@@ -955,6 +953,8 @@ internal class FeedViewModel(
         handle[EXCLUDED_TYPES] = ArrayList(f.excludedTypes.map { it.name })
         handle[EXCLUDED_CATEGORIES] = ArrayList(f.excludedCategories)
         handle[EXCLUDED_FREQUENCIES] = ArrayList(f.excludedFrequencies.map { it.name })
+        handle[SERIES] = f.series
+        handle[EXCLUDED_SERIES] = f.excludedSeries
     }
 
     // why: a saved name an update of the app has since dropped reads as no pick, not a crash on restore
@@ -968,6 +968,8 @@ internal class FeedViewModel(
         excludedTypes = handle.get<List<String>>(EXCLUDED_TYPES).orEmpty().mapNotNull { n -> ContentType.entries.firstOrNull { it.name == n } }.toSet(),
         excludedCategories = handle.get<List<String>>(EXCLUDED_CATEGORIES).orEmpty().toSet(),
         excludedFrequencies = handle.get<List<String>>(EXCLUDED_FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
+        series = handle.get<Boolean>(SERIES) == true,
+        excludedSeries = handle.get<Boolean>(EXCLUDED_SERIES) == true,
     )
 
     private fun readMode(): FeedMode = handle.get<String>(MODE)?.let { name -> FeedMode.entries.firstOrNull { it.name == name } } ?: FeedMode.RECENT
@@ -1022,6 +1024,8 @@ internal class FeedViewModel(
         sources = filter.sources,
         follows = filter.groupId?.let { id -> grouped.membersOf(id).mapTo(HashSet()) { it.key } },
         excludedFollows = filter.excludedGroups.flatMapTo(HashSet()) { id -> grouped.membersOf(id).map { it.key } },
+        series = filter.series,
+        excludedSeries = filter.excludedSeries,
     )
 
     private fun startKind(stored: FeedKind, start: FeedStart, pick: FeedKind?): FeedKind = pick ?: start.kind ?: stored
@@ -1036,12 +1040,15 @@ internal class FeedViewModel(
 
     private data class RecentFeedState(val mode: FeedMode, val now: Long, val window: RecentWindow)
 
-    private data class FeedFamilies(val followed: Set<ContentType>, val families: Map<FeedKind?, Int>, val consumed: Map<FeedKind?, Int>, val subs: List<Subscription>, val types: Map<SubKey, ContentType?>)
+    private data class FeedFamilies(val followed: Set<FeedKind>, val families: Map<FeedKind, Int>, val consumed: Map<FeedKind, Int>, val subs: List<Subscription>, val types: Map<SubKey, ContentType?>)
 
-    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>, val offeredSources: List<String>, val follows: Map<Family, Set<SubKey>>, val shelves: List<MusicShelfContent>)
+    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: FeedKinds, val shelves: List<MusicShelfContent>)
 
-    private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>, val offeredSources: List<String>, val follows: Map<Family, Set<SubKey>>) {
+    /** What the subscriptions and the feed offer; [follows] holds each followed family with the subscriptions the Inbox lists of it. */
+    private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>, val offeredSources: List<String>, val follows: Map<FeedKind, Set<SubKey>>) {
         val effective: FeedKind get() = kind.shown(resolved)
+
+        fun presented(selection: FeedFilter): FeedKind = presentedKind(kind, selection, follows.keys)
 
         val scope: FeedKind get() = if (kind == FeedKind.AUTOMATIC) FeedKind.DYNAMIC else effective
 
@@ -1082,6 +1089,8 @@ internal class FeedViewModel(
         const val EXCLUDED_TYPES = "excludedTypes"
         const val EXCLUDED_CATEGORIES = "excludedCategories"
         const val EXCLUDED_FREQUENCIES = "excludedFrequencies"
+        const val SERIES = "series"
+        const val EXCLUDED_SERIES = "excludedSeries"
         const val CHANNEL = "channel"
         const val INSPECT = "inspect"
         const val SHELF = "shelf"
@@ -1094,6 +1103,7 @@ internal class FeedViewModel(
         const val GROUP_KEY = "g:"
         const val CATEGORY_KEY = "c:"
         const val TYPE_KEY = "t:"
+        const val SERIES_KEY = "s"
         const val FREQUENCY_KEY = "f:"
 
         /** The facets the Inbox reads; the others narrow only Recent. */

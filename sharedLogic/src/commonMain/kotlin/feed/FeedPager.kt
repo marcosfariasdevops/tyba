@@ -22,6 +22,12 @@ import kotlinx.coroutines.launch
 internal val newestFirst: Comparator<FeedItem> = compareBy<FeedItem> { it.publishedAtMillis == null }
     .thenByDescending { it.publishedAtMillis }.thenByDescending { it.fetchedAtMillis }.thenBy { it.source }.thenBy { it.itemId }
 
+/** The order of the Recent queries (FeedDao's RECENT_FIRST) at [nowMillis]: by recency, ties by source and id. */
+internal fun recentFirst(nowMillis: Long): Comparator<FeedItem> = compareByDescending<FeedItem> { it.recentAtMillis(nowMillis) }.thenBy { it.source }.thenBy { it.itemId }
+
+/** The order the query of this filter reads in. */
+private val FeedFilter.order: Comparator<FeedItem> get() = recentNowMillis?.let(::recentFirst) ?: newestFirst
+
 /**
  * The Feed's list: [items] is the newest [limit] items of the current filter and text, and the limit grows by [FEED_PAGE] as the end is reached.
  * Newer items written above never push shown ones out: the limit grows by as many first.
@@ -97,7 +103,7 @@ public class FeedPager(
     private fun show(q: Query, rows: List<FeedItem>) {
         val shown = itemsFlow.value
         // why: the list would jump under the reader if the oldest shown items fell past the limit, so the bigger read replaces this one
-        if (shown != null && shownFor == (q.filter to q.text) && pushesOut(shown, rows, q.limit)) {
+        if (shown != null && shownFor == (q.filter to q.text) && pushesOut(shown, rows, q)) {
             val known = shown.mapTo(HashSet()) { it.source to it.itemId }
             limit = q.limit + rows.count { (it.source to it.itemId) !in known }.coerceAtLeast(1)
             query.value = q.copy(limit = limit)
@@ -108,7 +114,7 @@ public class FeedPager(
         sync()
     }
 
-    private fun pushesOut(shown: List<FeedItem>, rows: List<FeedItem>, limit: Int) = shown.isNotEmpty() && rows.size >= limit && newestFirst.compare(rows.last(), shown.last()) < 0
+    private fun pushesOut(shown: List<FeedItem>, rows: List<FeedItem>, q: Query) = shown.isNotEmpty() && rows.size >= q.limit && q.filter.order.compare(rows.last(), shown.last()) < 0
 
     // why: a full page means more may exist; the next one is asked for only once this one has arrived
     private fun sync() = puller.update(itemsFlow.value.let { it != null && it.size >= limit }, false, itemsFlow.value?.size ?: 0)

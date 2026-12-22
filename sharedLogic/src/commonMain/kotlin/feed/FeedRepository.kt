@@ -103,11 +103,11 @@ public interface FeedRepository {
     /** [source]'s channels with their tier, cadence and next check, in the order a round walks them. */
     public suspend fun channelUpdates(source: String): List<ChannelUpdate>
 
-    /** The content types the feed holds now, for the kinds the Feed offers (docs/ui.md). */
-    public fun followedTypes(): Flow<Set<ContentType>>
+    /** The media families the feed and the pending Inbox entries hold now, for the kinds and the media chips the Feed offers (docs/ui.md). */
+    public fun followedFamilies(): Flow<Set<FeedKind>>
 
-    /** The subscriptions per family, for Automatic (docs/library.md): each counts once by its most common content type; null is the family of podcasts, books and audiobooks. Again whenever the feed changes. */
-    public fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>>
+    /** The subscriptions per family, for Automatic (docs/library.md): each counts once by its most common content type. Again whenever the feed changes. */
+    public fun subscriptionFamilies(): Flow<Map<FeedKind, Int>>
 
     /** Each subscription's dominant content type, the one [subscriptionFamilies] counts by; null when it has no feed items. Again whenever the feed changes. */
     public fun subscriptionTypes(): Flow<Map<SubKey, ContentType?>>
@@ -120,12 +120,12 @@ public interface FeedRepository {
 
     /**
      * The history entries per family last opened within [AUTOMATIC_WINDOW_MILLIS] before the repository's clock, for Automatic (docs/library.md):
-     * each counts once by its content type's [feedKind]; null is the family of podcasts, books and audiobooks. Again whenever history changes.
+     * each counts once by its [feedKind]. Again whenever history changes.
      */
-    public fun consumedFamilies(): Flow<Map<FeedKind?, Int>>
+    public fun consumedFamilies(): Flow<Map<FeedKind, Int>>
 
     /** Like [consumedFamilies], reading the window from [now]. */
-    public fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind?, Int>>
+    public fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind, Int>>
 
     /**
      * Fetches creator() for every subscription without an avatar or a stored description whose source supports it, at most [AVATAR_CONCURRENCY]
@@ -234,9 +234,9 @@ internal class RoomFeedRepository(
         }
     }
 
-    override fun followedTypes(): Flow<Set<ContentType>> = db.feed().observeTypes().map { it.toSet() }.distinctUntilChanged()
+    override fun followedFamilies(): Flow<Set<FeedKind>> = db.feed().observeTypes().map { held -> held.mapTo(HashSet()) { it.type.feedKind(it.series) } }.distinctUntilChanged()
 
-    override fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>> = db.feed().observeTypeCounts().map(::familyCounts).distinctUntilChanged()
+    override fun subscriptionFamilies(): Flow<Map<FeedKind, Int>> = db.feed().observeTypeCounts().map(::familyCounts).distinctUntilChanged()
 
     override fun subscriptionTypes(): Flow<Map<SubKey, ContentType?>> = db.feed().observeTypeCounts()
         .map { rows -> rows.groupBy { SubKey(it.source, it.creatorId) }.mapValues { (_, types) -> dominantSubscriptionType(types) } }
@@ -250,12 +250,12 @@ internal class RoomFeedRepository(
         .map { subs -> subs.associate { it.key to it.frequency() } }
         .distinctUntilChanged()
 
-    override fun consumedFamilies(): Flow<Map<FeedKind?, Int>> = consumedFamilies(clock)
+    override fun consumedFamilies(): Flow<Map<FeedKind, Int>> = consumedFamilies(clock)
 
     // why: the DAO query takes the window start, so every history or subscription write re-reads it with the current clock instead of keeping the
     // one first read
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind?, Int>> = combine(db.history().observeCount(), db.subscriptions().observe()) { _, _ -> Unit }
+    override fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind, Int>> = combine(db.history().observeCount(), db.subscriptions().observe()) { _, _ -> Unit }
         .flatMapLatest { db.history().observeTypeCountsSince(now() - AUTOMATIC_WINDOW_MILLIS) }
         .map(::historyFamilyCounts)
         .distinctUntilChanged()

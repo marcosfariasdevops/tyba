@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,22 +85,27 @@ private sealed interface Slot {
 }
 
 // why: as many filter chips as fit, then a compact filter icon trigger (docs/ui.md) opening all filters in a popup or sheet; a mouse cannot swipe a row sideways, and a measured rule fits any width
+
+/**
+ * The chips of [segments] on one line; the ones that do not fit go behind a More chip that opens all of them, or [overflow], in a popup.
+ * [more] draws that chip and what it opens itself, from the [RowChip.key] of each chip the row has no room for.
+ */
 @Composable
-fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = Modifier, overflow: (@Composable () -> Unit)? = null) {
-    var open by remember { mutableStateOf(false) }
+fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = Modifier, more: (@Composable (hidden: List<Any>) -> Unit)? = null, overflow: (@Composable () -> Unit)? = null) {
     val flat = segments.flatMapIndexed { si, seg -> seg.chips.map { si to it } }
     val dividers = segments.indices.filter { segments[it].divider }.toSet()
     val hasActive = flat.any { (_, chip) -> chip.selected && !chip.pinned }
+    val trigger: @Composable (List<Any>) -> Unit = more ?: { hidden -> MoreFilters(hidden.size, hasActive, segments, overflow) }
     SubcomposeLayout(modifier.fillMaxWidth().clipToBounds().semantics { isTraversalGroup = true }.padding(horizontal = LocalGridMargin.current)) { c ->
         val loose = Constraints(maxHeight = c.maxHeight)
         val spacing = Spacing.sm.roundToPx()
-        val collapsible = flat.count { (si, chip) -> segments[si].collapseRank != null && !chip.pinned && !chip.selected }
+        val collapsible = flat.filter { (si, chip) -> segments[si].collapseRank != null && !chip.pinned && !chip.selected }.map { (_, chip) -> chip.key }
         // why: measured in slots that are never placed and carry no semantics, so a hidden chip is not in the accessibility tree
         val probes = subcompose("measure") {
             val silent = Modifier.clearAndSetSemantics {}
             flat.forEach { (_, chip) -> Box(silent) { chip.content() } }
             Box(silent) { RowDivider() }
-            Box(silent) { MoreChip(collapsible, false, false) {} }
+            Box(silent) { trigger(collapsible) }
         }.map { it.measure(loose).width }
         val divider = probes[flat.size]
         val moreGuess = probes[flat.size + 1]
@@ -110,22 +114,16 @@ fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = Modifier, 
             ChipSlot(si, probes[i], rank != null && !chip.pinned && !chip.selected, rank ?: Int.MAX_VALUE)
         }
         val hidden = hiddenChips(slots, c.maxWidth, spacing, divider, dividers, moreGuess)
-        val more = if (hidden.isEmpty()) {
+        val moreSlot = if (hidden.isEmpty()) {
             null
         } else {
-            subcompose(Slot.More) {
-                Box {
-                    DisposableEffect(Unit) { onDispose { open = false } }
-                    MoreChip(hidden.size, open, hasActive) { open = true }
-                    if (open) ChipPopup({ open = false }) { if (overflow != null) overflow() else FilterChips(segments) }
-                }
-            }.single().measure(loose)
+            subcompose(Slot.More) { Box { trigger(hidden.sorted().map { flat[it].second.key }) } }.single().measure(loose)
         }
         val shown = slots.indices.filter { it !in hidden }
         val chips = shown.associateWith { i -> flat[i].let { (si, chip) -> subcompose(Slot.Chip(si, chip.key)) { chip.content() }.map { it.measure(loose) } } }
         val dividerSlots = shown.zipWithNext().filter { (a, b) -> slots[a].segment != slots[b].segment && slots[b].segment in dividers }.map { it.second }
         val dividerPlaceables = dividerSlots.associateWith { subcompose(Slot.Divider(it)) { RowDivider() }.single().measure(loose) }
-        val height = (shown.flatMap { chips.getValue(it) } + listOfNotNull(more)).maxOfOrNull { it.height } ?: 0
+        val height = (shown.flatMap { chips.getValue(it) } + listOfNotNull(moreSlot)).maxOfOrNull { it.height } ?: 0
         layout(c.maxWidth, height) {
             var x = 0
             shown.forEachIndexed { n, i ->
@@ -139,13 +137,21 @@ fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = Modifier, 
                     x += p.width
                 }
             }
-            more?.let { m -> m.place(x + if (shown.isEmpty()) 0 else spacing, (height - m.height) / 2) }
+            moreSlot?.let { m -> m.place(x + if (shown.isEmpty()) 0 else spacing, (height - m.height) / 2) }
         }
     }
 }
 
 @Composable
 private fun RowDivider() = VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
+
+/** The More chip of a filter row and its popup: [overflow], or every chip of [segments]. */
+@Composable
+private fun MoreFilters(count: Int, active: Boolean, segments: List<ChipSegment>, overflow: (@Composable () -> Unit)?) {
+    var open by remember { mutableStateOf(false) }
+    MoreChip(count, open, active) { open = true }
+    if (open) ChipPopup({ open = false }) { if (overflow != null) overflow() else FilterChips(segments) }
+}
 
 @Composable
 private fun MoreChip(count: Int, open: Boolean, active: Boolean, onClick: () -> Unit) {

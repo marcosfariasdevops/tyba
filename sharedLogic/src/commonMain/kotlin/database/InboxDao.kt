@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * One SQL-grouped part of a pending Inbox group ([isSeries] 1 for a series work, 0 for a followed publisher): its entries of one [source],
  * [contentRating], [type] and follow ([subSource], [subCreatorId]). An entry is in exactly one part, so the counts of a group's parts add up.
+ * [videoSeries] says that they are videos or lives of a series, whose family is not the one of standalone videos.
  * Read per entry, a part is one entry, with its title and creator in [entryTitle] and [entryCreator]; else both are null.
  */
 public data class InboxGroupRow(
@@ -29,6 +30,7 @@ public data class InboxGroupRow(
     val oldestPendingAtMillis: Long,
     val entryTitle: String? = null,
     val entryCreator: String? = null,
+    val videoSeries: Boolean = false,
 )
 
 // why: an undo on one device can meet an acknowledgement of another copy from a second one; the undo wins for the whole entry, in every read
@@ -155,9 +157,10 @@ public interface InboxDao {
             "MAX($EVENT_AT) AS newestAtMillis, " +
             "MIN($EVENT_AT) AS oldestPendingAtMillis, " +
             "MAX(CASE WHEN :perEntry THEN e.title END) AS entryTitle, " +
-            "MAX(CASE WHEN :perEntry THEN e.creatorName END) AS entryCreator " +
+            "MAX(CASE WHEN :perEntry THEN e.creatorName END) AS entryCreator, " +
+            "$SERIES_EVENT AS videoSeries " +
             "FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
-            "WHERE $PENDING_ENTRY AND $SHOWN_KIND GROUP BY isSeries, groupSource, groupKeyId, e.source, e.contentRating, e.type, e.subSource, e.subCreatorId, " +
+            "WHERE $PENDING_ENTRY AND $SHOWN_KIND GROUP BY isSeries, groupSource, groupKeyId, e.source, e.contentRating, e.type, e.subSource, e.subCreatorId, videoSeries, " +
             "CASE WHEN :perEntry THEN e.itemId ELSE '' END",
     )
     public suspend fun pendingGroupParts(showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean, perEntry: Boolean): List<InboxGroupRow>

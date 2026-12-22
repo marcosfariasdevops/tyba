@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxGroupRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 
 /**
@@ -24,6 +25,7 @@ internal fun inboxGroups(parts: List<InboxGroupRow>, gate: ContentGate): List<In
             oldestPendingAtMillis = kept.minOf { (part, _) -> part.oldestPendingAtMillis },
             follows = kept.mapTo(HashSet()) { (part, _) -> SubKey(part.subSource, part.subCreatorId) },
             contentTypes = kept.mapTo(HashSet()) { (part, _) -> part.type },
+            families = kept.mapTo(HashSet()) { (part, _) -> part.type.feedKind(part.videoSeries) },
             visibility = if (shown.isEmpty()) ContentVisibility.BLUR else ContentVisibility.SHOW,
         )
     }

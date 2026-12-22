@@ -32,5 +32,5 @@ val feedModule: Module = module {
         val titles = get<TitlesReload>()
         TitlesOnScreen { titles.onScreen(it) }
     }
-    viewModel { FeedViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock), get()) }
+    viewModel { FeedViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock), get()) }
 }

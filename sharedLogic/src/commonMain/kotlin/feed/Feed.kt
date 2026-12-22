@@ -31,12 +31,22 @@ public data class FeedFilter(
     val recentSinceMillis: Long? = null,
     /** The Recent view's clock, in epoch millis, used to tell a publication time from a discovery time; null keeps the ordinary feed order. */
     val recentNowMillis: Long? = null,
+    /** Whether to keep the videos and lives of a series ([isSeriesMedia]), a media pick beside [types], whose videos and lives are standalone ones. */
+    val series: Boolean = false,
+    /** Whether to leave the videos and lives of a series out, beside [excludedTypes]; an exclusion wins over [series]. */
+    val excludedSeries: Boolean = false,
 ) {
     init {
         require((recentSinceMillis == null) == (recentNowMillis == null)) {
             "FeedFilter.recentSinceMillis and recentNowMillis must both be null or both be set"
         }
     }
+
+    /** Whether a media pick, included or excluded, narrows the list. */
+    public val narrowsMedia: Boolean get() = types.isNotEmpty() || series || excludedTypes.isNotEmpty() || excludedSeries
+
+    /** This filter with its media picks replaced by the family [kind], or lifted for a mixed kind. */
+    public fun withMedia(kind: FeedKind): FeedFilter = copy(types = kind.types, series = kind.series, excludedTypes = emptySet(), excludedSeries = false)
 }
 
 public fun Group.includes(source: String, member: Boolean): Boolean = (allChannels || member) && (sources.isEmpty() || source in sources)
@@ -59,6 +69,9 @@ public val RecentWindowPref: Pref<RecentWindow> = enumPref("feed.recentWindow", 
 
 /** A publication this far after now is treated as misdated, so its discovery time sets its recency. */
 internal const val FUTURE_TOLERANCE: Long = DAY_MILLIS
+
+/** When Recent counts this item from: its publication, or its discovery when it has no date or one more than a day after [nowMillis]. */
+public fun FeedItem.recentAtMillis(nowMillis: Long): Long = publishedAtMillis?.takeIf { it <= nowMillis + FUTURE_TOLERANCE } ?: firstSeenAtMillis
 
 /** The start of the Recent window ending at [nowMillis]. */
 public fun recentCutoff(nowMillis: Long, window: RecentWindow): Long = nowMillis - window.days * DAY_MILLIS

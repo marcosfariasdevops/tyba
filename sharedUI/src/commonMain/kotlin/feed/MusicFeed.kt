@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MUSIC_SHELF_ROW
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.MusicArtist
@@ -53,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PagedFooter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
@@ -68,10 +70,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_artists
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_continue_listening
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_more_from_artists
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_new_releases
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_quick_picks
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_new_tracks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_see_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_see_all_named
 import org.jetbrains.compose.resources.StringResource
@@ -86,10 +86,8 @@ private val ARTIST_WIDTH = 112.dp
 /** The shelf's title (docs/ui.md). */
 internal val MusicShelf.label: StringResource
     get() = when (this) {
-        MusicShelf.QUICK_PICKS -> Res.string.music_shelf_quick_picks
         MusicShelf.NEW_RELEASES -> Res.string.music_shelf_new_releases
-        MusicShelf.CONTINUE_LISTENING -> Res.string.music_shelf_continue_listening
-        MusicShelf.MORE_FROM_ARTISTS -> Res.string.music_shelf_more_from_artists
+        MusicShelf.NEW_TRACKS -> Res.string.music_shelf_new_tracks
         MusicShelf.ARTISTS -> Res.string.music_shelf_artists
     }
 
@@ -120,13 +118,14 @@ internal fun List<MusicShelfContent>.withoutHiddenCards(): List<MusicShelfConten
 /**
  * The Music feed's body (docs/ui.md): one shelf after another, each a title with See all (except Artists) over its row.
  * A card's tap goes to [onPlay] like any Feed item's, an artist's tap to [onOpenArtist], and [onSeeAll] narrows the Feed to that shelf's grid.
- * [margin] is where the artwork's edge lands.
+ * [margin] is where the artwork's edge lands; the end of the shelves asks [pager] for its next page.
  */
 @Composable
 internal fun MusicShelves(
     shelves: List<MusicShelfContent>,
     statuses: ItemStatuses,
     margin: Dp,
+    pager: PagedList,
     onPlay: (PlayItem) -> Unit,
     onSeeAll: (MusicShelf) -> Unit,
     modifier: Modifier = Modifier,
@@ -140,6 +139,8 @@ internal fun MusicShelves(
             items(shelves, key = { it.shelf }, contentType = { "shelf" }) { content ->
                 MusicShelfRow(content, statuses, margin, onPlay, onOpenArtist) { onSeeAll(content.shelf) }
             }
+            // why: a shelf holds what the pages read so far hold, so the shelves read on like the grid does
+            item(key = "more", contentType = "more") { PagedFooter(pager) }
         }
         ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
