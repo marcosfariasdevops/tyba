@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
@@ -142,7 +143,8 @@ fun main() {
     Diagnostics.watchPlayback(controller.nowPlaying, scope)
     // why: in-process queue while the app is open; unfinished rows resume at the next launch (grill §8)
     koin.get<DownloadManager>().apply {
-        start()
+        // why: scripts/dev/hot.sh runs the app on a seeded library; the start-up refresh and the download queue would rewrite its rows and reach the network
+        if (System.getenv("TYBA_FIXTURE") == "1") koin.get<AppStartup>().skip() else start()
         watchPlayback(controller, scope, clock)
     }
     val player = koin.get<PlayerUi>()

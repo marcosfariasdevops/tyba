@@ -112,6 +112,17 @@ class StartupTest {
         assertEquals(1_000_000L, l.db.subscriptions().list().single().lastRefreshMillis)
     }
 
+    @Test fun aSkippedStartUpNeverRuns() = runTest {
+        val l = testGraph()
+        l.prefs.set(AutoBackupFolderPref, "f")
+        val written = mutableListOf<String>()
+        l.startup.skip()
+        l.startup.start(backgroundScope, backupFolder = RecordingFolder(written))
+        runCurrent()
+        assertTrue(written.isEmpty())
+        assertEquals(emptyList(), l.db.extensions().listRepos())
+    }
+
     @Test fun startsOncePerLibrary() = runTest {
         val now = AtomicLong(0)
         val l = testGraph(clock = { now.addAndFetch(AutoBackupInterval.HOURS_24.millis) })

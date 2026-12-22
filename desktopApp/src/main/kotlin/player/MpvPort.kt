@@ -15,6 +15,8 @@ private fun forceCNumericLocale() {
     com.sun.jna.NativeLibrary.getInstance("c").getFunction("setlocale").invokePointer(arrayOf<Any>(GLIBC_LC_NUMERIC, "C"))
 }
 
+private val log = System.getLogger("tyba.player")
+
 /** What MpvEngine needs from libmpv; tests replace it. */
 internal interface MpvPort {
     fun get(name: String): String?
@@ -39,15 +41,22 @@ internal class LibMpvPort(scope: CoroutineScope) : MpvPort {
 
     // why: setup() runs mpv_initialize and starts the event loop (rememberMpvPlayer does it for you); without it the render context fails and mpv's event queue fills. Lazy, so a host without libmpv fails only on playback.
     val renderer = MpvRenderer(mpv)
-    private val ready by lazy {
-        check(local.setup()) { "libmpv failed to initialize" }
-        renderer.ensureContext()
+
+    // why: kept, not retried: after a failed load setup() answers true on the next call, which would hide that there is no libmpv
+    private val setup: Result<Unit> by lazy {
+        runCatching {
+            check(local.setup()) { "libmpv failed to initialize" }
+            renderer.ensureContext()
+        }.onFailure { log.log(System.Logger.Level.WARNING, "nothing plays, libmpv did not start: ${it.message?.lineSequence()?.firstOrNull()}") }
     }
+    private val ready: Unit get() = setup.getOrThrow()
 
     override fun get(name: String) = ready.let { mpv.getProperty(name) }
+
+    // why: the player applies its settings when the app starts, so on a host without libmpv every start crashed a coroutine and showed a crash
+    // report. Without the library setup() throws on the event thread and answers false on any other, so any failure counts; load still throws it
     override fun set(name: String, value: String) {
-        ready
-        mpv.setProperty(name, value)
+        if (setup.isSuccess) mpv.setProperty(name, value)
     }
     override fun command(c: String) {
         ready
