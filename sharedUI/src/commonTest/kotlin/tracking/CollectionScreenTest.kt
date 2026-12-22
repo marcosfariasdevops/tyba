@@ -303,6 +303,19 @@ class CollectionScreenTest : UiTest() {
         onNode(card("Beta") and hasStateDescription("Finished")).assertExists()
     }
 
+    @Test fun aWorkOfOneEntrySetAsideStillSaysHowFarItIs() = runComposeUiTest(390, 844) {
+        val graph = library(listOf("held", "left").map { opened(it, finished = false).copy(positionMillis = 2_520_000, durationMillis = 6_000_000) })
+        runBlocking {
+            graph.tracking.save(work("held", "Held", TrackStatus.PAUSED).copy(total = 1))
+            graph.tracking.save(work("left", "Left", TrackStatus.DROPPED).copy(total = 1))
+        }
+        open(graph, wide = false)
+        waitUntilAtLeastOneExists(card("Held") and hasStateDescription("42%"), 10_000)
+        waitUntilAtLeastOneExists(card("Left") and hasStateDescription("42%"), 10_000)
+        // why: how far it is does not make it something to continue
+        onNodeWithTag("continue-row").assertDoesNotExist()
+    }
+
     @Test fun aPhoneSortsFromTheOverflow() = runComposeUiTest(390, 844) {
         open(library(), wide = false)
         onNode(hasContentDescription("Sort")).assertDoesNotExist()
