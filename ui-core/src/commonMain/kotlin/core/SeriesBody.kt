@@ -256,7 +256,7 @@ fun LazyGridScope.seriesBody(
     val hiddenBy = page?.items?.let { b.gate.emptiedBy(it, { e -> e.source }, { e -> e.contentRating ?: b.rating }) }
     when {
         // why: the sections reach the page a frame after the series does, and until then it is not a series without entries
-        b.info == null || (page == null && b.info.series.sections.isNotEmpty()) -> if (b.audio) {
+        b.info == null || (page == null && (section != null || b.info.series.sections.isNotEmpty())) -> if (b.audio) {
             items(6, key = { "audio-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) { ChapterRowSkeleton() }
         } else {
             loadingSkeletons(layout, 6, shape = b.entryShape)

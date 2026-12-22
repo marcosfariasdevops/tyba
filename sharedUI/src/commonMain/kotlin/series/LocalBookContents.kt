@@ -23,8 +23,8 @@ import org.jetbrains.compose.resources.stringResource
 /** The line of these contents the reader is in, from the book's history row ([seen]); -1 before the first one, and for a book not being read. */
 internal fun List<BookContentsEntry>.readingAt(seen: HistoryEntry?): Int = if (seen?.progress?.percent == null) -1 else indexOfLast { it.offset <= seen.progress.resumeOffset }
 
-/** A local book's table of contents ([contents], null until the copy is read), with the line being read marked; [open] opens the book at a place in its text. */
-internal fun LazyGridScope.bookContents(contents: List<BookContentsEntry>?, seen: HistoryEntry?, open: (offset: Int) -> Unit) {
+/** A local book's table of contents ([contents], null until the copy is read), with the line being read marked; [open] opens the book at a place in its text, null until there is a book to open. */
+internal fun LazyGridScope.bookContents(contents: List<BookContentsEntry>?, seen: HistoryEntry?, open: ((offset: Int) -> Unit)?) {
     when {
         contents == null -> items(6, key = { "contents-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) { ChapterRowSkeleton() }
 
@@ -35,7 +35,7 @@ internal fun LazyGridScope.bookContents(contents: List<BookContentsEntry>?, seen
         else -> {
             val current = contents.readingAt(seen)
             itemsIndexed(contents, key = { i, _ -> "contents$i" }, span = { _, _ -> GridItemSpan(maxLineSpan) }, contentType = { _, _ -> "contents" }) { i, line ->
-                BookTocRow(line.title, line.depth, here = i == current, onClick = { open(line.offset) }, Modifier.testTag("book-contents-row"))
+                BookTocRow(line.title, line.depth, here = i == current, onClick = { open?.invoke(line.offset) }, Modifier.testTag("book-contents-row"), enabled = open != null)
             }
         }
     }

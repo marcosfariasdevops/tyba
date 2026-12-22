@@ -85,10 +85,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
 import org.jetbrains.compose.resources.stringResource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
-/** The series can bring something new: an album is published once, unless its source says it still grows. */
+/** The series can bring something new: an album is published once, unless its source says it still grows. Until the type is known it is not offered, or it would be taken back. */
 private val SeriesUiState.canFollow: Boolean get() {
-    val series = info?.series
-    return series?.type != ContentType.MUSIC || series.ongoing == true
+    val series = info?.series ?: return tracked != null && tracked.type != ContentType.MUSIC
+    return series.type != ContentType.MUSIC || series.ongoing == true
 }
 
 /** The rating the page goes by. A load that failed still returns the cached series, with its rating, or one that knows none. */
@@ -218,7 +218,7 @@ private fun listing(body: SeriesBody): String? {
 private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, play: (PlayItem) -> Unit): DetailPrimary? {
     val item = state.continuing?.item ?: body.first ?: return when {
         state.info?.error != null -> null
-        body.loadingEntries -> DetailPrimary.Loading
+        body.loadingEntries || body.awaitsFirst -> DetailPrimary.Loading
         body.hasEntries -> DetailPrimary.Unavailable()
         else -> null
     }
@@ -245,6 +245,9 @@ private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, pl
         resume = resumeText(seen),
     ) { play(item) }
 }
+
+/** The first section, which the button starts, is not the one on screen and its entries have not answered yet. */
+private val SeriesBody.awaitsFirst: Boolean get() = !shelved && sections.firstOrNull()?.let { pages[it.id] == null } == true
 
 private val SeriesBody.hasEntries: Boolean get() = if (shelved) shelfState?.volumes.orEmpty().any { it.chapters.isNotEmpty() } else page?.items?.isNotEmpty() == true
 

@@ -16,8 +16,8 @@ import androidx.compose.ui.text.style.TextOverflow
 
 /** A line of a book's table of contents, indented by its [depth]; [here] marks the one being read. The reader's contents and a local book's page draw it. */
 @Composable
-fun BookTocRow(title: String, depth: Int, here: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) = ListItem(
+fun BookTocRow(title: String, depth: Int, here: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) = ListItem(
     headlineContent = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (here) FontWeight.Bold else null) },
-    modifier = modifier.semantics { selected = here }.clickable(role = Role.Button, onClick = onClick).padding(start = Spacing.lg * depth),
+    modifier = modifier.semantics { selected = here }.clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(start = Spacing.lg * depth),
     colors = if (here) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
 )
