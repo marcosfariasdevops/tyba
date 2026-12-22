@@ -182,6 +182,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.feed.badgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.lock.LockUi
@@ -195,11 +196,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_downloads_active
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_from
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_playing_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
@@ -401,7 +402,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val nowPlaying by player.controller.nowPlaying.collectAsStateWithLifecycle()
                 val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsStateWithLifecycle(0)
                 val deArrow = shellState.deArrow
-                val unreadUpdates = shellState.unreadUpdates
+                val inboxPending = shellState.inboxPending
                 DisposableEffect(player, navigator) {
                     player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
                     onDispose { player.showSeries = {} }
@@ -509,10 +510,10 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val icon: @Composable (Destination) -> Unit = { d ->
                         val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d), d.motion) }
-                        if (d == Destination.Library) {
-                            LibraryIcon(navIcon, activeDownloads, unreadUpdates, queueFeedback)
-                        } else {
-                            navIcon()
+                        when (d) {
+                            Destination.Feed -> FeedIcon(navIcon, inboxPending)
+                            Destination.Library -> LibraryIcon(navIcon, activeDownloads, queueFeedback)
+                            else -> navIcon()
                         }
                     }
                     val back = navigator::back
@@ -648,11 +649,23 @@ internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean, together: Watch
     }
 }
 
+/** The Feed nav icon with the number of [pending] Inbox groups, which its label explains to a screen reader; none at zero. */
+@Composable
+// why: the icon is a stateless vector; one badge variant is alive at a time
+@Suppress("ContentSlotReused")
+private fun FeedIcon(icon: @Composable () -> Unit, pending: Int) {
+    if (pending == 0) return icon()
+    BadgedBox({
+        val label = pluralStringResource(Res.plurals.feed_inbox_badge, pending, pending)
+        Badge(Modifier.semantics { contentDescription = label }) { Text(badgeText(pending)) }
+    }) { icon() }
+}
+
 /** The Library nav icon: bounces and shows "+1" for 1.5 s when something is queued, otherwise the active-downloads badge. */
 @Composable
 // why: the icon is a stateless vector; one badge variant is alive at a time
 @Suppress("ContentSlotReused")
-private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unread: Int, feedback: QueueFeedback) {
+private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, feedback: QueueFeedback) {
     var plusOne by remember { mutableStateOf(false) }
     LaunchedEffect(feedback.plusOnes) {
         if (feedback.plusOnes > 0) {
@@ -668,11 +681,6 @@ private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unre
             activeDownloads > 0 -> BadgedBox({
                 val downloads = stringResource(Res.string.a11y_media_downloads_active, activeDownloads)
                 Badge(Modifier.semantics { contentDescription = downloads }) { Text("$activeDownloads") }
-            }) { icon() }
-
-            unread > 0 -> BadgedBox({
-                val label = pluralStringResource(Res.plurals.updates_unread, unread, unread)
-                Badge(Modifier.semantics { contentDescription = label }) { Text(if (unread > 99) "99+" else "$unread") }
             }) { icon() }
 
             else -> icon()

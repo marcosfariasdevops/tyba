@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,11 +71,11 @@ private val WIDE_WIDTH = 64.dp
 
 /**
  * The Feed's highlights row (docs/ui.md): a carousel of one card per [HighlightGroup], each with up to three stacked covers, the group's label and its
- * counts. A tap on a card calls [onPick] with its kind; [picked] is the selected one. The caller shows it only below the expanded width class.
+ * counts. A tap on a card calls [onOpen] with its kind. The caller shows it only below the expanded width class.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FeedHighlightsRow(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, modifier: Modifier = Modifier, alsoNew: Boolean = false) {
+internal fun FeedHighlightsRow(groups: List<HighlightGroup>, onOpen: (HighlightKind) -> Unit, modifier: Modifier = Modifier, alsoNew: Boolean = false) {
     val label = stringResource(if (alsoNew) Res.string.feed_also_new_label else Res.string.feed_highlights_label)
     // why: an uncontained carousel keeps every card at its own width, so the small cards are not stretched or masked as a multi-browse one would
     HorizontalUncontainedCarousel(
@@ -85,20 +87,19 @@ internal fun FeedHighlightsRow(groups: List<HighlightGroup>, picked: HighlightKi
     ) { i ->
         val group = groups[i]
         // why: the carousel's own mask keeps every card's corners rounded as it scrolls under the edge, so the card is not clipped by hand
-        HighlightCard(group, group.kind == picked, Modifier.maskClip(MaterialTheme.shapes.extraLarge)) { onPick(group.kind) }
+        HighlightCard(group, Modifier.maskClip(MaterialTheme.shapes.extraLarge)) { onOpen(group.kind) }
     }
 }
 
 @Composable
-private fun HighlightCard(group: HighlightGroup, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun HighlightCard(group: HighlightGroup, modifier: Modifier, onClick: () -> Unit) {
     val counts = highlightCounts(group)
     Surface(
-        selected,
         onClick,
-        modifier.width(CARD_WIDTH).testTag("feed-highlight-${group.kind}"),
+        modifier.width(CARD_WIDTH).semantics { role = Role.Button }.testTag("feed-highlight-${group.kind}"),
         shape = MaterialTheme.shapes.extraLarge,
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(Modifier.padding(Spacing.md)) {
             CoverStack(group)
@@ -109,7 +110,7 @@ private fun HighlightCard(group: HighlightGroup, selected: Boolean, modifier: Mo
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(counts, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(counts, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

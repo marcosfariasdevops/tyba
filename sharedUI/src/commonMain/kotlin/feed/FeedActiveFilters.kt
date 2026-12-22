@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
@@ -67,10 +68,37 @@ internal fun FeedActiveFilters(
     modifier: Modifier = Modifier,
 ) {
     if (applied.isEmpty()) return
+    val chips = rememberChips(applied, installed, groups, subscriptions)
+    val state = rememberLazyListState()
+    val clearLabel = stringResource(Res.string.feed_clear_filters)
+    HorizontalScrollFrame(state, modifier.testTag("feed-active-filters")) {
+        LazyRow(
+            Modifier.fillMaxWidth(),
+            state = state,
+            contentPadding = PaddingValues(horizontal = LocalGridMargin.current),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items(chips, key = { it.key }) { chip -> ActiveFilterChipView(chip, onRemove) }
+            item(key = "clear") {
+                TextButton(onClick = onClear, modifier = Modifier.testTag("feed-active-clear")) {
+                    Text(clearLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+/** What the chips of [applied] say, in their order, an exclusion saying that it is one. */
+@Composable
+internal fun appliedLabels(applied: List<AppliedChoice>, installed: List<InstalledExtension>, groups: List<Group>, subscriptions: List<Subscription>): List<String> = rememberChips(applied, installed, groups, subscriptions).map { chip -> chip.shownLabel() }
+
+@Composable
+private fun rememberChips(applied: List<AppliedChoice>, installed: List<InstalledExtension>, groups: List<Group>, subscriptions: List<Subscription>): List<ActiveFilterChip> {
     val rssLabel = stringResource(CoreRes.string.source_rss)
     val localLabel = stringResource(CoreRes.string.local_source_name)
     // why: labels follow the applied list, not a lambda that runs whenever the row lays out
-    val chips = remember(applied, installed, groups, subscriptions, rssLabel, localLabel) {
+    return remember(applied, installed, groups, subscriptions, rssLabel, localLabel) {
         applied.map { choice ->
             when (choice) {
                 is AppliedChoice.Group -> ActiveFilterChip(
@@ -117,7 +145,7 @@ internal fun FeedActiveFilters(
                     choice = choice,
                     key = "highlight/${choice.kind.name}",
                     tag = "feed-active-highlight-${choice.kind.name}",
-                    label = FilterLabel.Resource(choice.kind.label),
+                    label = subscriptions.firstOrNull { it.key == choice.work }?.let { FilterLabel.Literal(it.name) } ?: FilterLabel.Resource(choice.kind.label),
                     excluded = false,
                 )
 
@@ -139,33 +167,22 @@ internal fun FeedActiveFilters(
             }
         }
     }
-    val state = rememberLazyListState()
-    val clearLabel = stringResource(Res.string.feed_clear_filters)
-    HorizontalScrollFrame(state, modifier.testTag("feed-active-filters")) {
-        LazyRow(
-            Modifier.fillMaxWidth(),
-            state = state,
-            contentPadding = PaddingValues(horizontal = LocalGridMargin.current),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items(chips, key = { it.key }) { chip -> ActiveFilterChipView(chip, onRemove) }
-            item(key = "clear") {
-                TextButton(onClick = onClear, modifier = Modifier.testTag("feed-active-clear")) {
-                    Text(clearLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-    }
 }
 
 @Composable
+private fun ActiveFilterChip.name(): String = when (val text = label) {
+    is FilterLabel.Category -> categoryLabelOrSourceName(text.category)
+    is FilterLabel.Literal -> text.value
+    is FilterLabel.Resource -> stringResource(text.resource)
+}
+
+// why: an exclusion reads as such in words, never by colour or an icon alone
+@Composable
+private fun ActiveFilterChip.shownLabel(): String = if (excluded) stringResource(Res.string.feed_filter_excluded, name()) else name()
+
+@Composable
 private fun ActiveFilterChipView(chip: ActiveFilterChip, onRemove: (AppliedChoice) -> Unit) {
-    val label = when (val text = chip.label) {
-        is FilterLabel.Category -> categoryLabelOrSourceName(text.category)
-        is FilterLabel.Literal -> text.value
-        is FilterLabel.Resource -> stringResource(text.resource)
-    }
+    val label = chip.name()
     val removeLabel = stringResource(
         if (chip.excluded) Res.string.feed_active_remove_exclusion else Res.string.feed_active_remove_filter,
         label,
@@ -182,8 +199,7 @@ private fun ActiveFilterChipView(chip: ActiveFilterChip, onRemove: (AppliedChoic
             contentDescription = removeLabel
             if (excludedLabel != null) stateDescription = excludedLabel
         }
-    // why: an exclusion reads as such in words, never by colour or an icon alone
-    val shownLabel = if (chip.excluded) stringResource(Res.string.feed_filter_excluded, label) else label
+    val shownLabel = chip.shownLabel()
     InputChip(
         selected = false,
         onClick = { onRemove(chip.choice) },

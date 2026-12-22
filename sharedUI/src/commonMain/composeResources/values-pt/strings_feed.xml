@@ -2,7 +2,10 @@
     <string name="feed_stop">Parar</string>
     <string name="feed_refresh">Atualizar</string>
     <string name="feed_empty_no_subs">Nenhuma inscrição ainda. Adicione em Inscrições ou importe em Configurações › Dados e backup.</string>
-    <string name="feed_empty_no_items">Nada por aqui ainda.</string>
+    <plurals name="feed_empty_recent">
+        <item quantity="one">Nada de novo no último %1$d dia.</item>
+        <item quantity="other">Nada de novo nos últimos %1$d dias.</item>
+    </plurals>
     <string name="feed_empty_filtered">Nada corresponde a estes filtros.</string>
     <string name="feed_empty_open_subscriptions">Ir para Inscrições</string>
     <string name="feed_clear_filters">Limpar filtros</string>
@@ -70,12 +73,37 @@
     <string name="feed_mode_recent">Recentes</string>
     <string name="feed_mode_inbox">Pendentes</string>
     <plurals name="feed_inbox_pending">
-        <item quantity="one">Pendentes, %1$d pendente</item>
-        <item quantity="other">Pendentes, %1$d pendentes</item>
+        <item quantity="one">Pendentes, %1$d grupo pendente</item>
+        <item quantity="other">Pendentes, %1$d grupos pendentes</item>
+    </plurals>
+    <plurals name="feed_inbox_badge">
+        <item quantity="one">%1$d grupo em Pendentes</item>
+        <item quantity="other">%1$d grupos em Pendentes</item>
     </plurals>
     <string name="feed_inbox_caught_up">Tudo em dia</string>
     <string name="feed_inbox_show">Mostrar novidades</string>
     <string name="feed_inbox_hide">Ocultar novidades</string>
+    <string name="feed_inbox_dates">%1$s · mais antigo: %2$s</string>
+    <string name="feed_inbox_open_first">Abrir o primeiro pendente</string>
+    <string name="feed_inbox_mark_entry">Marcar como visto</string>
+    <string name="feed_inbox_mark_group">Marcar grupo como visto</string>
+    <string name="feed_inbox_mark_all">Marcar tudo como visto</string>
+    <string name="feed_inbox_scope_search">“%1$s”</string>
+    <string name="feed_inbox_mark_scope">Marcar como visto: %1$s</string>
+    <string name="feed_inbox_mark_older">Marcar como vistos os mais antigos que…</string>
+    <string name="feed_inbox_older_title">Marcar como vistos os mais antigos que</string>
+    <plurals name="feed_inbox_older_days">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
+    <plurals name="feed_inbox_marked">
+        <item quantity="one">%1$d marcado como visto</item>
+        <item quantity="other">%1$d marcados como vistos</item>
+    </plurals>
+    <plurals name="feed_inbox_older">
+        <item quantity="one">%1$d grupo com itens mais antigos em Pendentes</item>
+        <item quantity="other">%1$d grupos com itens mais antigos em Pendentes</item>
+    </plurals>
     <string name="feed_media_custom">Personalizado</string>
     <string name="feed_filter_exclude">Excluir</string>
     <string name="feed_filter_excluded">Excluir: %1$s</string>

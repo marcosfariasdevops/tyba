@@ -47,8 +47,4 @@
     <string name="updates_empty">Nenhuma novidade ainda. Os novos envios das suas inscrições aparecem aqui, mesmo com as notificações desligadas.</string>
     <string name="updates_new">Novo</string>
     <string name="updates_mark_all_read">Marcar tudo como lido</string>
-    <plurals name="updates_unread">
-        <item quantity="one">%1$d novidade não lida</item>
-        <item quantity="other">%1$d novidades não lidas</item>
-    </plurals>
 </resources>

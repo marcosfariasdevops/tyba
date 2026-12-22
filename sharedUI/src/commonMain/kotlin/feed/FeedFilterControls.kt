@@ -149,7 +149,7 @@ internal fun FeedQuickRow(
     }
 }
 
-private val Family?.label
+internal val Family?.label
     get() = when (this) {
         null -> CoreRes.string.feed_kind_all
         Family.VIDEOS -> CoreRes.string.feed_kind_videos

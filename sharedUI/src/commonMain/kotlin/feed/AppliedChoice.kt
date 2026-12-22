@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
@@ -13,7 +14,10 @@ internal sealed interface AppliedChoice {
     data class Category(val category: String, val excluded: Boolean) : AppliedChoice
     data class Type(val type: ContentType, val excluded: Boolean) : AppliedChoice
     data class Frequency(val frequency: UploadFrequency, val excluded: Boolean) : AppliedChoice
-    data class Highlight(val kind: HighlightKind) : AppliedChoice
+
+    /** The highlight that opened the Inbox: a whole [kind], or its one [work]. */
+    data class Highlight(val kind: HighlightKind, val work: SubKey? = null) : AppliedChoice
+
     data class Channel(val key: String) : AppliedChoice
     data object HideWatched : AppliedChoice
 
@@ -23,7 +27,7 @@ internal sealed interface AppliedChoice {
 
 /**
  * The active choices that narrow the Feed now, in panel order: groups included and excluded, sources, categories, media types,
- * frequencies, highlight, channel, then Hide finished. Picks the effective type feed no longer offers are dormant and not listed.
+ * frequencies, channel, then Hide finished. Picks the effective type feed no longer offers are dormant and not listed.
  * A single quick media family pick is represented by the media chip and not repeated here; a custom multi-family selection is listed.
  */
 internal fun appliedChoices(
@@ -32,7 +36,6 @@ internal fun appliedChoices(
     offeredSources: List<String>,
     frequencies: List<UploadFrequency>,
     hideWatched: Boolean,
-    highlight: HighlightKind? = null,
     channel: String? = null,
 ): List<AppliedChoice> = buildList {
     val groups = (listOfNotNull(selection.groupId) + selection.excludedGroups).distinct()
@@ -57,7 +60,6 @@ internal fun appliedChoices(
             if (excluded || frequency in selection.frequencies) add(AppliedChoice.Frequency(frequency, excluded))
         }
     }
-    highlight?.let { add(AppliedChoice.Highlight(it)) }
     channel?.let { add(AppliedChoice.Channel(it)) }
     if (hideWatched) add(AppliedChoice.HideWatched)
 }

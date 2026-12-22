@@ -40,7 +40,4 @@
     <string name="updates_empty">暂无更新。订阅的新上传会显示在这里，即使通知已关闭。</string>
     <string name="updates_new">新</string>
     <string name="updates_mark_all_read">全部标为已读</string>
-    <plurals name="updates_unread">
-        <item quantity="other">%1$d 条未读更新</item>
-    </plurals>
 </resources>
