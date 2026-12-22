@@ -8,7 +8,7 @@
     <string name="data_choose_folder">Choose folder</string>
     <string name="data_turn_off">Turn off</string>
     <string name="data_last_backup">Last backup: %1$s</string>
-    <string name="data_import_result">Added %1$d, already subscribed %2$d, groups %3$d, skipped %4$d</string>
+    <string name="data_import_result">Added %1$d, already followed %2$d, groups %3$d, skipped %4$d</string>
     <string name="data_unknown_type">Unknown file type</string>
     <string name="data_exported">Exported</string>
     <string name="data_backed_up">Backup saved</string>

@@ -117,6 +117,18 @@ class GroupRulesUiTest : UiTest() {
     }
 
     @Test
+    fun aMaskedSubscribeDialogNamesNoOneAndStillTicksByTheName() = runComposeUiTest {
+        val graph = testGraph(testDatabase())
+        runBlocking { graph.groups.create("Beats", rule = GroupRule(name, "lofi")) }
+        val model = runBlocking { graph.groups.grouped().first() }
+        setContent { TestHost(graph) { SubscribeDialog(model, "none.ext", CreatorRef("c", "Lofi Beats"), onDismiss = {}, masked = true) { _, _ -> } } }
+        waitUntil { onAllNodesWithTag("group-tick").fetchSemanticsNodes().size == 1 }
+        onNodeWithTag("group-tick").assertIsOn()
+        onAllNodesWithText("Lofi Beats", substring = true).assertCountEquals(0)
+        onNodeWithText("•••• •••••", substring = true).assertExists()
+    }
+
+    @Test
     fun editorSearchFiltersChannelsAndSelectedComeFirst() = runComposeUiTest {
         val db = testDatabase()
         val graph = testGraph(db)
