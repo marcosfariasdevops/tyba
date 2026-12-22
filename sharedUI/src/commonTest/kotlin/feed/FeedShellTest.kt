@@ -568,6 +568,18 @@ class FeedShellTest : UiTest() {
         assertEquals(FeedFilter(), vm.uiState.first { it.draft == null && it.selection.types.isEmpty() }.selection)
     }
 
+    @Test fun showingFinishedItemsWhileTheEditorIsOpenOutlivesItsApply() = runTest {
+        seedFeed(item("a", "A video", 1))
+        val vm = viewModel()
+        vm.hideWatched(true)
+        vm.uiState.first { it.hideWatched }
+        vm.openEditor()
+        vm.hideWatched(false)
+        assertFalse(watched in vm.uiState.first { it.draft != null && !it.hideWatched }.draft?.excluded?.get(FacetKind.STATUS).orEmpty())
+        vm.applyDraft()
+        assertFalse(vm.uiState.first { it.draft == null && !it.hideWatched }.hideWatched)
+    }
+
     @Test fun cancelDraftDiscardsEditsAndKeepsTheCommittedSelection() = runTest {
         seedFeed(item("a", "A video", 1))
         val vm = viewModel()
