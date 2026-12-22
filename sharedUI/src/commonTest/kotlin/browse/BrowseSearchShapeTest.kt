@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -17,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
@@ -31,6 +33,8 @@ import kotlin.test.assertTrue
 /** A Browse search stores its first page's majority shape and the next loading reads it (#1426). */
 @OptIn(ExperimentalTestApi::class)
 class BrowseSearchShapeTest : UiTest() {
+    private val filters = FacetFilters(SavedStateHandle())
+
     private fun item(id: String, type: ContentType) = SourcedItem("ext", Item(id, type, "Title $id", "https://x/$id"))
 
     @Test fun aSearchWritesTheFirstPagesMajorityShapeAndTheNextLoadingReadsIt() = runComposeUiTest(400, 800) {
@@ -45,7 +49,7 @@ class BrowseSearchShapeTest : UiTest() {
             TestHost(graph) {
                 SearchResults(
                     session, search, view, listOf("ext"), listOf("ext"), "Ext", env, FeedDensity.AUTO, {}, false, {}, {},
-                    prefs = graph.prefs,
+                    prefs = graph.prefs, filters = filters,
                 ) {}
             }
         }

@@ -32,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -101,7 +100,7 @@ internal fun SearchResults(
     extensions: ExtensionRepository? = null,
     device: DeviceState? = null,
     prefs: PrefStore? = null,
-    filters: FacetFilters = remember { FacetFilters(SavedStateHandle()) },
+    filters: FacetFilters,
     onSeeAll: (String) -> Unit,
 ) {
     val end by session.search.end.collectAsStateWithLifecycle()

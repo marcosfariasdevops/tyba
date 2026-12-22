@@ -12,6 +12,8 @@ internal actual fun runPlatformComposeUiTest(width: Int, height: Int, block: sus
 
 actual abstract class UiTest actual constructor()
 
+internal actual val textDialogWidth: Int = 411
+
 /** [runComposeUiTest] for a test that drives the desktop window itself ([DesktopComposeUiTest]). */
 @OptIn(ExperimentalTestApi::class)
 internal fun runDesktopComposeUiTest(width: Int = 1024, height: Int = 768, main: CoroutineDispatcher = Dispatchers.Unconfined, block: suspend DesktopComposeUiTest.() -> Unit) = withScreenTestMain(main) { runV2DesktopComposeUiTest(width, height, block = block) }

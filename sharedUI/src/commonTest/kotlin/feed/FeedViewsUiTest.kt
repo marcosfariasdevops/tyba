@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -78,7 +79,7 @@ class FeedViewsUiTest : UiTest() {
         onNodeWithTag("feed-view-name").performTextReplacement(text)
     }
 
-    @Test fun whatTheFeedShowsIsSavedAndComesBack() = runComposeUiTest(411, 891) {
+    @Test fun whatTheFeedShowsIsSavedAndComesBack() = runComposeUiTest(textDialogWidth, 891) {
         open(seeded())
         click("feed-media-PODCASTS")
         waitUntilDoesNotExist(item(ContentType.VIDEO), 10_000)

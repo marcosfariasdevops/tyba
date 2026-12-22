@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -29,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribe
@@ -52,6 +54,7 @@ private const val WAIT = 15_000L
 @OptIn(ExperimentalTestApi::class)
 class BrowseSubscribeTest : UiTest() {
     private val creator = CreatorRef("c", "Night Owl")
+    private val filters = FacetFilters(SavedStateHandle())
     private val followed = mutableListOf<CreatorRef>()
 
     private fun ComposeUiTest.count(text: String) = onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size
@@ -106,7 +109,7 @@ class BrowseSubscribeTest : UiTest() {
                 CompositionLocalProvider(LocalContentGate provides ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR)) {
                     SearchResults(
                         session, SearchState(searched = "birds", results = results, loaded = results.size), BrowseView.RESULTS, listOf("one"), listOf("one"), "All sources",
-                        shelfEnv(1000.dp, prefs = graph.prefs), FeedDensity.AUTO, {}, false, {}, {}, prefs = graph.prefs,
+                        shelfEnv(1000.dp, prefs = graph.prefs), FeedDensity.AUTO, {}, false, {}, {}, prefs = graph.prefs, filters = filters,
                     ) {}
                 }
             }
