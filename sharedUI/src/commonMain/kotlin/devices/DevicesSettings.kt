@@ -171,7 +171,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.pair_scan
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** What Settings › Devices asks of its ViewModel; each is one of [DevicesViewModel]'s functions. */
+/** What Settings › Devices, sync & backup asks of its ViewModel; each is one of [DevicesViewModel]'s functions. */
 internal class DevicesEvents(
     val onSyncOn: (Boolean) -> Unit,
     val onPaused: (Boolean) -> Unit,

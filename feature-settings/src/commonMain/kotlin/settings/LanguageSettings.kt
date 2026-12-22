@@ -90,7 +90,7 @@ fun CaptionsLanguageSection(model: SettingsModel, shown: SettingsSection?) = Sec
     LanguageRow(Setting.playbackCaptions, CONTENT_LANGUAGES, captions.value, extras = extras, modifier = Modifier.testTag("captions-language")) { captions.set(it) }
 }
 
-/** Content & filters › Titles and descriptions. */
+/** Content & languages › Titles and descriptions. */
 @Composable
 fun TitlesLanguageSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TITLES, shown) {
     val kept = rememberPref(model.prefs, KeptLanguagesPref)
@@ -114,7 +114,7 @@ fun TitlesLanguageSection(model: SettingsModel, shown: SettingsSection?) = Secti
     ) { picked -> other.set(picked.ifEmpty { APP_LANGUAGE }) }
 }
 
-/** Content & filters › Reading languages. */
+/** Content & languages › Reading languages. */
 @Composable
 fun ReadingLanguagesSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.READING, shown) {
     val reading = rememberPref(model.prefs, ReadingLanguagesPref)

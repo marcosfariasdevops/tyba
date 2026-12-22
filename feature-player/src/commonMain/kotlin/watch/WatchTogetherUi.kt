@@ -234,7 +234,7 @@ fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
     }
 }
 
-/** Settings › Devices' row that asks for a Watch together link to join, through [onJoin]. */
+/** Settings › Devices, sync & backup's row that asks for a Watch together link to join, through [onJoin]. */
 @Composable
 fun WatchJoinRow(onJoin: () -> Unit) {
     SettingRow(

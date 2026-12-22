@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** The archive cap (Settings › Downloads), which the Archive section shows beside the bytes used. */
+/** The archive cap (Settings › Downloads & storage), which the Archive section shows beside the bytes used. */
 // why: this one flow is all of the settings Downloads reads, so the ViewModel takes it and not the whole PrefStore, and a test fakes it with a lambda
 internal fun interface ArchiveCap {
     fun observe(): Flow<Long>

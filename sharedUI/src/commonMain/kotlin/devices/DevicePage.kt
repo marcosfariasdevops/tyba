@@ -109,7 +109,7 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 
-/** A device the tray or another screen asks Settings › Devices to open the page of; the page takes it and clears it. */
+/** A device the tray or another screen asks Settings › Devices, sync & backup to open the page of; the page takes it and clears it. */
 internal val requestedDevicePage = mutableStateOf<String?>(null)
 
 /** The icon of a paired device: a phone for Android, a computer otherwise. */
@@ -119,7 +119,7 @@ internal fun deviceIcon(p: PeerOverview): ImageVector = if (p.details.platform?.
 private fun looksLikePhone(name: String): Boolean = listOf("pixel", "galaxy", "phone", "moto", "xiaomi", "redmi", "oneplus", "tablet", "tab ", "pad", "sm-").any { name.lowercase().contains(it) }
 
 /**
- * Settings › Devices › one paired device (#83): what it is, how it is reached and what it syncs, a check of its addresses,
+ * Settings › Devices, sync & backup › one paired device (#83): what it is, how it is reached and what it syncs, a check of its addresses,
  * its VPN address and Remove. A "Your devices" trail leads back, as does Back.
  */
 @OptIn(ExperimentalComposeUiApi::class)

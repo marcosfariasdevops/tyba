@@ -107,7 +107,7 @@ private class Editor {
     var refusal by mutableStateOf<Refusal?>(null)
 }
 
-/** Settings › Keyboard shortcuts (desktop): every action with its keys; a key is recorded over, added, removed or reset in place. */
+/** Settings › Appearance & accessibility › Keyboard shortcuts (desktop): every action with its keys; a key is recorded over, added, removed or reset in place. */
 @Composable
 fun ShortcutsSettings(model: SettingsModel, shown: SettingsSection?) {
     if (shown != null && shown != SettingsSection.SHORTCUTS) return

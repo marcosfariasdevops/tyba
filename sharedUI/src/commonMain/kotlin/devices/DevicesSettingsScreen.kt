@@ -7,7 +7,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Settings › Devices as the page Settings draws through the slot the app shell passes: [DevicesSettings] over [DevicesViewModel] and
+ * Settings › Devices, sync & backup as the page Settings draws through the slot the app shell passes: [DevicesSettings] over [DevicesViewModel] and
  * [PairingViewModel], taken from the graph. [onJoinWatch] opens Watch together's link entry, from App; [pages] are the tiles
  * of the category's other pages.
  */
