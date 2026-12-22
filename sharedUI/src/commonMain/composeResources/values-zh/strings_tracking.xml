@@ -78,4 +78,14 @@
     <string name="tracking_no_match">没有匹配的作品</string>
     <string name="tracking_continue">继续</string>
     <string name="tracking_continue_after">%1$s 之后</string>
+    <string name="tracking_card_finished">已完成</string>
+    <plurals name="tracking_card_watched">
+        <item quantity="other">已看 %1$d</item>
+    </plurals>
+    <plurals name="tracking_card_read">
+        <item quantity="other">已读 %1$d</item>
+    </plurals>
+    <plurals name="tracking_card_heard">
+        <item quantity="other">已听 %1$d</item>
+    </plurals>
 </resources>

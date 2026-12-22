@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.Posture
@@ -41,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -100,10 +104,10 @@ val SidePaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdapt
 /** The drag handle between two panes (docs/ui.md), tagged "$tag-pane-handle"; every pane scaffold that can be resized draws this one. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
-fun ThreePaneScaffoldScope.PaneDragHandle(state: PaneExpansionState, tag: String) {
+fun ThreePaneScaffoldScope.PaneDragHandle(state: PaneExpansionState, tag: String, target: Dp = LocalMinimumInteractiveComponentSize.current) {
     val interaction = remember { MutableInteractionSource() }
     VerticalDragHandle(
-        Modifier.paneExpansionDraggable(state, LocalMinimumInteractiveComponentSize.current, interaction).testTag("$tag-pane-handle"),
+        Modifier.paneExpansionDraggable(state, target, interaction).testTag("$tag-pane-handle"),
         interactionSource = interaction,
     )
 }
@@ -227,12 +231,18 @@ fun HeaderBeside(
     side = { paneWidth -> Column(Modifier.fillMaxSize().verticalScroll(headerScroll)) { header(Spacing.md, paneWidth) } },
 )
 
-/** What a pane of [ListDetail] is given: its own [width], whether both panes show, and the way back to the list (null on two panes). */
-class ListDetailPane(val width: Dp, val twoPane: Boolean, val back: (() -> Unit)?)
+/**
+ * What a pane of [ListDetail] is given: its own [width], whether both panes show, the way back to the list (null on two panes) and how far the drag
+ * handle's target reaches over the pane's edge ([handleReach]), where the pane has no controls of its own.
+ */
+class ListDetailPane(val width: Dp, val twoPane: Boolean, val back: (() -> Unit)?, val handleReach: Dp = 0.dp)
 
 /** Two panes fit [info]'s window (Material's directive), so [ListDetail] shows the list and the detail side by side. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun listDetailTwoPane(info: WindowAdaptiveInfo): Boolean = calculatePaneScaffoldDirective(info).maxHorizontalPartitions > 1
+
+/** The smallest target a mouse needs. */
+private val MOUSE_TARGET = 24.dp
 
 private class LastKey<K : Any> {
     var value: K? = null
@@ -243,7 +253,7 @@ private class LastKey<K : Any> {
  * list shows iff [selected] is null, else the detail; on two panes both show. Back, the system's or [ListDetailPane.back], calls
  * [onSelect] with null; on two panes only when [backOnTwoPanes]. [detail] gets the selection, or on one pane the last one while its pane
  * animates out; null only on two panes with nothing picked. Panes are tagged "$tag-list-pane", "$tag-detail-pane", "$tag-pane-handle";
- * [listWidth] and [anchors] size the list pane on two panes.
+ * [listWidth] and [anchors] size the list pane on two panes. With [cardGap], two panes are cards with edges of their own, that far apart on the chrome's colour.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -256,11 +266,18 @@ fun <K : Any> ListDetail(
     modifier: Modifier = Modifier,
     info: WindowAdaptiveInfo = currentWindowAdaptiveInfoV2(),
     backOnTwoPanes: Boolean = false,
+    cardGap: Dp? = null,
     list: @Composable (ListDetailPane) -> Unit,
     detail: @Composable (key: K?, pane: ListDetailPane) -> Unit,
 ) {
-    val directive = calculatePaneScaffoldDirective(info)
+    val directive = calculatePaneScaffoldDirective(info).let { if (cardGap == null) it else it.copy(horizontalPartitionSpacerSize = cardGap) }
     val twoPane = directive.maxHorizontalPartitions > 1
+    // why: in the narrow gap between two cards a touch target would lie over what is at their edges, which a mouse does not need (A11Y-11)
+    val handle = if (cardGap != null && LocalDesktop.current) MOUSE_TARGET else LocalMinimumInteractiveComponentSize.current
+    val reach = if (twoPane) ((handle - directive.horizontalPartitionSpacerSize) / 2).coerceAtLeast(0.dp) else 0.dp
+    // why: one card fills the pane the shell draws, so only two have edges; the surface stays, so a resize keeps what is in it
+    val card = if (twoPane) MaterialTheme.shapes.large else RectangleShape
+    val paneCard: @Composable (@Composable () -> Unit) -> Unit = { content -> if (cardGap == null) content() else Surface(Modifier.fillMaxSize(), shape = card, content = content) }
     val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>(
         scaffoldDirective = directive,
         initialDestinationHistory = listOfNotNull(
@@ -292,16 +309,16 @@ fun <K : Any> ListDetail(
         scaffoldState = navigator.scaffoldState,
         listPane = {
             AnimatedPane(Modifier.testTag("$tag-list-pane").then(if (twoPane) Modifier.preferredWidth(listWidth) else Modifier)) {
-                BoxWithConstraints(Modifier.fillMaxSize()) { list(ListDetailPane(maxWidth, twoPane, null)) }
+                paneCard { BoxWithConstraints(Modifier.fillMaxSize()) { list(ListDetailPane(maxWidth, twoPane, null, reach)) } }
             }
         },
         detailPane = {
             AnimatedPane(Modifier.testTag("$tag-detail-pane")) {
-                BoxWithConstraints(Modifier.fillMaxSize()) { detail(shown, ListDetailPane(maxWidth, twoPane, back)) }
+                paneCard { BoxWithConstraints(Modifier.fillMaxSize()) { detail(shown, ListDetailPane(maxWidth, twoPane, back, reach)) } }
             }
         },
         paneExpansionState = expansion,
-        paneExpansionDragHandle = { state -> PaneDragHandle(state, tag) },
-        modifier = modifier.onSizeChanged { widthPx = it.width },
+        paneExpansionDragHandle = { state -> PaneDragHandle(state, tag, handle) },
+        modifier = modifier.onSizeChanged { widthPx = it.width }.then(if (cardGap != null && twoPane) Modifier.background(MaterialTheme.colorScheme.surfaceContainer) else Modifier),
     )
 }
