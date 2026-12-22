@@ -39,7 +39,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -114,12 +113,12 @@ class SettingsLinkTest : UiTest() {
     @Test fun aPairingLinkOpensThePairedDevicesOverTheBackupPage() = runComposeUiTest {
         val graph = testGraph()
         val requests = MutableSharedFlow<DevicesRequest>(extraBufferCapacity = 1)
-        val pairLink = MutableStateFlow<PairRequest?>(null)
-        setContent { TestApp(graph, testPlayerUi(graph), desktop = DesktopUi(openDevices = requests), pairLink = pairLink) }
+        val pairLinks = MutableSharedFlow<PairRequest>(extraBufferCapacity = 1)
+        setContent { TestApp(graph, testPlayerUi(graph), desktop = DesktopUi(openDevices = requests), pairLinks = pairLinks) }
         waitForIdle()
         requests.tryEmit(DevicesRequest())
         openBackup()
-        pairLink.value = PairRequest("tyba://pair?junk", scanned = false)
+        pairLinks.tryEmit(PairRequest("tyba://pair?junk", scanned = false))
         awaitText(s(Res.string.devices_none))
         onNodeWithText(s(Setting.dataRestore.title)).assertDoesNotExist()
     }
