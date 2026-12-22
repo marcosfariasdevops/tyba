@@ -4,7 +4,7 @@
 # - start <m>: makes milestone/<m>-<slug> on origin from origin/dev, the slug from the milestone's title; an existing one is reported
 # - sync <m>: opens a pull request from dev into the branch, so the milestone's work meets what landed in dev meanwhile
 # - finish <m>: opens the draft pull request from the branch into dev, which runs the full gate. Run it per wave of merged work, not
-#   only at the end: test and static-check failures surface only there
+#   only at the end: test and static-check failures surface only there and in a preview (preview.sh)
 # An open pull request for the same head and base is reported, not opened again. Prints the branch or the pull request's url.
 # Usage: sh scripts/dev/milestone.sh start|sync|finish <m> [--body-file <file>] [--dry-run]   (sync and finish need --body-file;
 #        --dry-run prints what it would do and changes nothing)

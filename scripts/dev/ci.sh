@@ -3,10 +3,10 @@
 # Exits 0 when every check passed (or was skipped), 1 when one failed or was cancelled; for each failed job it prints the job's
 # name and link, then a bounded summary of its failed steps' log. Run it in the background (in Claude Code, under a Monitor) on a long run.
 # Usage: sh scripts/dev/ci.sh [--full-log] [<pr>]   (default: the current branch's pull request)
-#   CI_INTERVAL   seconds between polls (default 30)
+#   CI_INTERVAL   seconds between polls (default 60: the GitHub API quota is shared by every agent, #1550)
 #   CI_LOG_LINES  print the last N lines per job instead of a summary
 set -eu
-interval=${CI_INTERVAL:-30}
+interval=${CI_INTERVAL:-60}
 full_log=
 if [ "${1:-}" = --full-log ]; then
     full_log=1
