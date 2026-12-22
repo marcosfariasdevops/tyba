@@ -5,6 +5,13 @@
 script=$(cd "$(dirname "$0")" && pwd)/fixed-commit.sh
 . "$(dirname "$0")/../dev/tests/lib.sh"
 
+# A benchmark is a workflow_dispatch and must save and delete no cache: every step of gradle-save asks for the event, and nothing else in the
+# gate saves (actions/cache without /restore does, after the job)
+github=$(cd "$(dirname "$script")/../../.github" && pwd)
+expect "every step of gradle-save asks for a push" ! sh -c 'grep -E "^    - " "$1" | grep -Fvq "github.event_name == '"'push'"'"' _ "$github/actions/gradle-save/action.yml"
+expect "gradle-save has steps" grep -Eq '^    - if:' "$github/actions/gradle-save/action.yml"
+expect "nothing else in the gate saves a cache" ! grep -Eq 'uses: actions/cache(/save)?@' "$github/actions/gradle/action.yml" "$github/workflows/ci.yml"
+
 new_repo
 mkdir -p scripts/ci .github
 echo old > .github/ci
