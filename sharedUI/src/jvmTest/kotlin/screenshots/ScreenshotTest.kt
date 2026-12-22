@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
@@ -62,10 +63,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
@@ -76,12 +79,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.richDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.rows
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.sparseDetail
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.MusicPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.OpenVideoDetails
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.emptyQueue
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.richPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.InfoWork
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoDialog
@@ -583,6 +590,21 @@ class ScreenshotTest {
     @Test fun readerInfoSparse() = sceneShot("reader-info-sparse", listOf(Width.COMPACT, Width.MEDIUM)) { graph, _ -> InfoScene(graph, PlayItem("t.ext", "z", ContentType.COMIC, "Untitled zine", ""), InfoWork()) }
 
     @Test fun playerDetails() = sceneShot("player-details", listOf(Width.COMPACT, Width.MEDIUM)) { graph, _ -> OpenVideoDetails(graph, richPlaying()) }
+
+    // why: About has a card of its own only on a large window
+    @Test fun musicAbout() = sceneShot("music-about", listOf(Width.EXPANDED)) { graph, _ ->
+        PlayerActionsTestHost(graph) { MusicPlayer(remember { testPlayerUi(graph) }, richPlaying(type = ContentType.MUSIC), EngineState(), emptyQueue()) {} }
+    }
+
+    /** The book reader with no book to draw: its message under the bar with Back and Info. */
+    @Test fun bookNotOnDevice() = sceneShot(
+        "book-not-on-device",
+        listOf(Width.COMPACT, Width.EXPANDED),
+        steps = { waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("book-message").fetchSemanticsNodes().isNotEmpty() } },
+    ) { graph, _ ->
+        val player = remember { testPlayerUi(graph).apply { readingBook = PlayItem(LOCAL_SOURCE, "absent", ContentType.BOOK, "Tides", "") } }
+        BookReaderScreen(player, WatchControls.None)
+    }
 
     @Test fun browse() = every("browse") { open(s(Res.string.nav_browse)) }
 

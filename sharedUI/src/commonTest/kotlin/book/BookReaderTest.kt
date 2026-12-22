@@ -57,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.assertBarLeavesThePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.signManifestBundle
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -343,6 +344,7 @@ class BookReaderTest : UiTest() {
         mount(graph)
         open(item("h6"))
         waitForText("protected by DRM")
+        assertBarLeavesThePage("book-top-bar")
     }
 
     @Test fun aBookMissingFromThisDeviceSaysSo() = runComposeUiTest(400, 800) {
@@ -358,6 +360,7 @@ class BookReaderTest : UiTest() {
         mount(graph)
         open(item("b1", SOURCE))
         waitForText("This source cannot open books")
+        assertBarLeavesThePage("book-top-bar")
     }
 
     @Test fun anInternalLinkJumpsToItsChapter() = runComposeUiTest(400, 800) {
