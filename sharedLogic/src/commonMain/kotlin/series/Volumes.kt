@@ -37,7 +37,7 @@ public fun blockPrefOf(type: ContentType): Pref<Int> = if (type == ContentType.C
 /**
  * The volumes of a comic (ADR 0019). The user's own volumes win; then, when [forceBlocks] is set and there are chapters, blocks of [blockSize] by chapter number whatever
  * the source sends; then the source's sections as they are when there are several (docs/library.md, [sourceVolumes]), else one volume per section number the chapters carry,
- * else blocks of [blockSize] entries; the translations of one entry stay together (ADR 0019). Blocks over sections that each start their numbers again ([numbersRepeat]) keep the source's order.
+ * else blocks of [blockSize] entries; the translations of one entry stay together (ADR 0019). Blocks over sections that each start their numbers again ([numbersRepeat]) take the sections in the source's order.
  */
 public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List<CustomVolume>, blockSize: Int, forceBlocks: Boolean = false): List<Volume> {
     val forced = forceBlocks && custom.isEmpty() && chapters.isNotEmpty()
@@ -68,9 +68,9 @@ public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List
         val loose = chapters.filter { it.entry?.section == null }.map { it.id }
         return if (loose.isEmpty()) out else out + Volume("loose", VolumeKind.LOOSE, null, null, loose)
     }
-    // why: a show numbered per season has an episode 1 in each, so its numbers say nothing about the order over all of them
-    val sorted = if (chapters.numbersRepeat()) chapters else chapters.sortedWith(compareBy(nullsLast()) { it.entry?.number })
-    val entries = sorted.groupBy { it.entryKey() }.values
+    // why: a show numbered per season has an episode 1 in each, so its numbers give the order only inside a season
+    val parts = if (chapters.numbersRepeat()) chapters.groupBy { it.entry?.sectionId }.values else listOf(chapters)
+    val entries = parts.flatMap { part -> part.sortedWith(compareBy(nullsLast()) { it.entry?.number }) }.groupBy { it.entryKey() }.values
     return entries.chunked(blockSize.coerceAtLeast(1)).mapIndexed { i, c -> Volume("block:${i + 1}", VolumeKind.BLOCK, null, i + 1, c.flatMap { g -> g.map { it.id } }) }
 }
 

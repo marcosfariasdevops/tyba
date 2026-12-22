@@ -299,6 +299,12 @@ class VolumesTest {
         assertEquals(listOf("s1-1.0", "s1-2.0", "s2-3.0", "s2-4.0", "special"), volumesOf(seasons, chapters, emptyList(), 5, forceBlocks = true).flatMap { it.itemIds })
     }
 
+    @Test fun numbersThatRepeatAreSortedInsideTheirSectionInTheSourcesSectionOrder() {
+        // why: numbered through and listed newest first, with specials that start again from 1
+        val chapters = listOf(episode(1, 3.0), episode(1, 2.0), episode(1, 1.0), episode(2, 2.0), episode(2, null, "extra"), episode(2, 1.0))
+        assertEquals(listOf("s1-1.0", "s1-2.0", "s1-3.0", "s2-1.0", "s2-2.0", "extra"), volumesOf(seasons, chapters, emptyList(), 5, forceBlocks = true).flatMap { it.itemIds })
+    }
+
     @Test fun theReleasesOfAnEntryShareABlockInAShowNumberedPerSeason() {
         val chapters = listOf(episode(1, 1.0), episode(1, 2.0), episode(2, 1.0), episode(1, 1.0, "other-release"))
         val v = volumesOf(seasons, chapters, emptyList(), 2, forceBlocks = true)

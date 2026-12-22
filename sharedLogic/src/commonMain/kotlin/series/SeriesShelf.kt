@@ -47,11 +47,14 @@ public sealed interface VolumeTitle {
     /** A block, named by the chapter numbers it holds ([chapterRanges]). */
     public data class Range(val text: String) : VolumeTitle
 
-    /** A block of a series whose numbers start again in every section, named by its [first] and [last] numbered entries ("S1 E9–S2 E8"). */
-    public data class Span(val first: EntryRef, val last: EntryRef) : VolumeTitle
+    /**
+     * A block of a series whose numbers start again in every section, named by its [first] and [last] numbered entries ("S1 E9–S2 E8"). An entry with
+     * no section number goes by its section's name, [firstIn] and [lastIn] ("Finale E1–E8"); [lastIn] is null in the section of [first].
+     */
+    public data class Span(val first: EntryRef, val last: EntryRef, val firstIn: VolumeTitle? = null, val lastIn: VolumeTitle? = null) : VolumeTitle
 
-    /** The chapters no volume holds, or a source section with neither title nor number beside numbered ones ("Other chapters"). */
-    public data object Other : VolumeTitle
+    /** The chapters no volume holds, or a source section with neither title nor number beside numbered ones ("Other chapters"), counted by [number] when there are several. */
+    public data class Other(val number: Int? = null) : VolumeTitle
 }
 
 /** One volume as the shelf shows it. */
@@ -440,7 +443,7 @@ public class SeriesShelf internal constructor(
         }
         val byId = walked.orEmpty().associateBy { it.id }
         val repeated = volumes.any { it.kind == VolumeKind.BLOCK } && walked.orEmpty().numbersRepeat()
-        val shelf = volumes.mapIndexed { place, v -> shelfVolume(r, v, place, byId, repeated) }
+        val shelf = volumes.map { shelfVolume(r, it, byId, repeated) }
         val resume = r.continuing
         val picked = r.selected.firstOrNull()
         val open = shelf.firstOrNull { it.id == r.chosen }
@@ -456,7 +459,7 @@ public class SeriesShelf internal constructor(
         )
     }
 
-    private fun shelfVolume(r: Raw, v: Volume, place: Int, walked: Map<String, Item>, repeated: Boolean): ShelfVolume {
+    private fun shelfVolume(r: Raw, v: Volume, walked: Map<String, Item>, repeated: Boolean): ShelfVolume {
         val isSource = v.kind == VolumeKind.SOURCE
         val section = if (isSource) series.sections.firstOrNull { it.id == v.id } else null
         val page = if (isSource) r.pages[v.id] else null
@@ -465,11 +468,11 @@ public class SeriesShelf internal constructor(
         val numbers = chapters.mapNotNull { it.entry?.number }
         val custom = if (v.kind == VolumeKind.CUSTOM) r.custom.firstOrNull { "custom:${it.id}" == v.id } else null
         val title = when (v.kind) {
-            VolumeKind.SOURCE -> v.title?.let { VolumeTitle.Named(it) } ?: sectionTitle(v.number, place)
+            VolumeKind.SOURCE -> sectionTitle(section)
             VolumeKind.CUSTOM -> VolumeTitle.Named(v.title.orEmpty())
             VolumeKind.NUMBERED -> VolumeTitle.Numbered(v.number ?: 1)
             VolumeKind.BLOCK -> blockTitle(v, chapters.mapNotNull { it.entry?.takeIf { e -> e.number != null } }, repeated)
-            VolumeKind.LOOSE -> VolumeTitle.Other
+            VolumeKind.LOOSE -> VolumeTitle.Other()
         }
         val entries = chapters.byEntry(r.languages)
         // why: a source that lists more entries than it counts does not know its count
@@ -489,16 +492,31 @@ public class SeriesShelf internal constructor(
     }
 
     // why: untitled specials listed before season 1 would be a second "Season 1" by their place
-    private fun sectionTitle(number: Int?, place: Int): VolumeTitle = when {
-        number != null -> VolumeTitle.Numbered(number)
-        series.sections.none { it.number != null } -> VolumeTitle.Numbered(place + 1)
-        else -> VolumeTitle.Other
+    private fun sectionTitle(section: Section?): VolumeTitle {
+        val number = section?.number
+        return when {
+            section == null -> VolumeTitle.Other()
+            section.title.isNotBlank() -> VolumeTitle.Named(section.title)
+            number != null -> VolumeTitle.Numbered(number)
+            series.sections.none { it.number != null } -> VolumeTitle.Numbered(series.sections.indexOf(section) + 1)
+            else -> series.sections.filter { it.title.isBlank() && it.number == null }.let { VolumeTitle.Other(if (it.size > 1) it.indexOf(section) + 1 else null) }
+        }
     }
 
     // why: with numbers that start again in every section, two blocks can both hold 1 to 12
     private fun blockTitle(v: Volume, numbered: List<EntryRef>, repeated: Boolean): VolumeTitle = when {
         numbered.isEmpty() -> VolumeTitle.Range((v.number ?: 1).toString())
-        repeated -> VolumeTitle.Span(numbered.first(), numbered.last())
+        repeated -> spanTitle(numbered.first(), numbered.last())
         else -> VolumeTitle.Range(chapterRanges(numbered.mapNotNull { it.number }))
+    }
+
+    private fun spanTitle(first: EntryRef, last: EntryRef): VolumeTitle {
+        val sectionOf = { e: EntryRef -> series.sections.firstOrNull { it.id == e.sectionId } }
+        // why: an entry may leave out the number its section has
+        val numbered = { e: EntryRef -> if (e.section == null) e.copy(section = sectionOf(e)?.number) else e }
+        val nameOf = { e: EntryRef -> if (e.section == null) sectionOf(e)?.let(::sectionTitle) else null }
+        val from = numbered(first)
+        val to = numbered(last)
+        return VolumeTitle.Span(from, to, nameOf(from), if (to.sectionId == from.sectionId) null else nameOf(to))
     }
 }

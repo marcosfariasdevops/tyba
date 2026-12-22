@@ -413,11 +413,23 @@ private fun NewVolumeTile(words: ShelfWords, width: Dp, enabled: Boolean, onClic
 /** Volume [v]'s name: an own volume's title, "Volume N", a block's chapter range ("Ch. 1–10", only the numbers when [short]), or the source's section name. */
 @Composable
 internal fun volumeTitle(b: SeriesBody, v: ShelfVolume, short: Boolean = false): String = when (val t = v.title) {
+    is VolumeTitle.Range -> if (short || v.chapters.none { it.entry?.number != null }) t.text else entryNumbers(b.terms, t.text)
+
+    is VolumeTitle.Span -> {
+        val ends = listOf(t.first to t.firstIn, t.last to t.lastIn).distinctBy { (e, _) -> e.sectionId to e.number }
+        ends.map { (e, section) -> listOfNotNull(section?.let { sectionTitle(b, it) }, entryLabel(b.terms, e.section, e.number)).joinToString(" ") }.joinToString("–")
+    }
+
+    else -> sectionTitle(b, t).orEmpty()
+}
+
+/** The name of a group that is not a block of the app's: written, "Season 2", "Other episodes" or, of several, "Other episodes 2". */
+@Composable
+private fun sectionTitle(b: SeriesBody, t: VolumeTitle): String? = when (t) {
     is VolumeTitle.Named -> t.text
     is VolumeTitle.Numbered -> sectionName(b.terms.section, t.number)
-    is VolumeTitle.Span -> listOf(t.first, t.last).mapNotNull { entryLabel(b.terms, it.section, it.number) }.distinct().joinToString("–")
-    is VolumeTitle.Range -> if (short || v.chapters.none { it.entry?.number != null }) t.text else entryNumbers(b.terms, t.text)
-    VolumeTitle.Other -> stringResource(b.words.other)
+    is VolumeTitle.Other -> listOfNotNull(stringResource(b.words.other), t.number).joinToString(" ")
+    is VolumeTitle.Range, is VolumeTitle.Span -> null
 }
 
 internal class VolumeState(val label: String?, val done: Boolean)
@@ -827,10 +839,11 @@ fun VolumeDialogs(events: VolumeEvents, body: SeriesBody, dialog: VolumeDialog?,
             onDismissRequest = close,
             title = { Text(stringResource(words.move)) },
             text = {
+                val blurred = body.blurred()
                 Column {
                     body.shelfState?.custom.orEmpty().forEach { v ->
                         ListItem(
-                            { Text(v.title) },
+                            { Text(if (blurred) v.title.masked() else v.title, Modifier.sfwBlur(blurred)) },
                             Modifier.clickable(role = Role.Button) {
                                 val ids = body.shelfState?.selected.orEmpty()
                                 events.onMove(v.id, ids)

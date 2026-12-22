@@ -74,7 +74,7 @@ internal fun sparseDetail() = DetailModel(
 )
 
 /** [count] plain rows named "Row n", or as many [loading] ones, under tabs of their own with [sections]; [onRating] gets the rating the page hands them. */
-internal fun rows(count: Int = 40, loading: Boolean = false, sections: DetailSections? = null, onRating: (ContentRating?) -> Unit = {}) = DetailContents(
+internal fun rows(count: Int = 40, sections: DetailSections? = null, loading: Boolean = false, onRating: (ContentRating?) -> Unit = {}) = DetailContents(
     "Chapters",
     { gridLayout(FeedDensity.LIST, it) },
     { layout, rating ->

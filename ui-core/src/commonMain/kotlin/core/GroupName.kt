@@ -31,18 +31,21 @@ internal fun GroupName(
     color: Color = Color.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
 ) {
-    val hidden = blurred && v.title is VolumeTitle.Named
+    val hidden = blurred && v.title.written()
     val name = volumeTitle(b, v, short)
     Text(if (hidden) name.masked() else name, modifier.sfwBlur(hidden), color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
+/** Somebody wrote the name, or that of a section it is made of. */
+private fun VolumeTitle.written(): Boolean = this is VolumeTitle.Named || (this is VolumeTitle.Span && (firstIn is VolumeTitle.Named || lastIn is VolumeTitle.Named))
+
 /** A group's menu has something in it: a [blurred] page has no View cover, and the rest needs [actions] on groups that are walked. */
 internal fun hasGroupMenu(st: ShelfState, actions: VolumeActions?, blurred: Boolean): Boolean = !blurred || (actions != null && st.walk != ShelfWalk.WALKING)
 
-/** The name of the group that holds [item], to tell an entry without a number by ("Specials"); null when there is only one group or none holds it. */
+/** The name of the group that holds [item], to tell an entry without a number by ("Specials"); null when there is only one group, none holds it, or it is a block of the app's, named by numbers. */
 @Composable
 fun SeriesBody.groupName(item: PlayItem): String? {
     val volumes = shelfState?.volumes.orEmpty()
     val group = volumes.firstOrNull { if (it.volume.kind == VolumeKind.SOURCE) it.id == item.entry?.sectionId else item.itemId in it.volume.itemIds }
-    return group?.takeIf { volumes.size > 1 }?.let { volumeTitle(this, it) }
+    return group?.takeIf { volumes.size > 1 && it.volume.kind != VolumeKind.BLOCK }?.let { volumeTitle(this, it) }
 }

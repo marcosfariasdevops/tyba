@@ -462,59 +462,6 @@ class ScreenshotTest {
         waitForIdle()
     }
 
-    // why: the detail page's contract (docs/ui.md) is no destination, and a creator's or a media link's page is drawn without the way to it, so these shots draw the page alone over fixture data; medium is 700 dp, inside the medium class
-    @OptIn(DelicateCoilApi::class)
-    private fun sceneShot(
-        name: String,
-        widths: List<Width> = Width.entries,
-        gate: ContentGate = ContentGate(),
-        seed: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> },
-        steps: ComposeUiTest.() -> Unit = {},
-        scene: @Composable (TestGraph, Thumbs) -> Unit,
-    ) = widths.forEach { w ->
-        listOf(false, true).forEach { dark ->
-            val thumbs = Thumbs(File(work, "thumbs"))
-            val fixture = testFixture(testDatabase()) { d, _ -> TestGraph(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
-            runBlocking { seed(fixture.graph, thumbs) }
-            runDesktopComposeUiTest(if (w == Width.MEDIUM) 700 else w.dp, w.height) {
-                // why: an App shot before this one leaves its loader behind, which refuses files outside that App's own folders
-                SingletonImageLoader.setUnsafe { ImageLoader.Builder(it).build() }
-                setContent {
-                    CompositionLocalProvider(LocalDensity provides Density(1f), LocalContentGate provides gate) {
-                        focus = LocalFocusManager.current
-                        TestHost(fixture.graph, shell = testShell(rail = w != Width.COMPACT, large = w == Width.EXPANDED)) {
-                            TybaTheme(colors = if (dark) TybaDark else TybaLight) {
-                                Surface { scene(fixture.graph, thumbs) }
-                            }
-                        }
-                    }
-                }
-                waitForIdle()
-                warmThumbnails(thumbs)
-                steps()
-                settle("$name ${w.label} dark=$dark")
-                onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${w.label}-${if (dark) "dark" else "light"}-$name.png").path, tolerance)
-            }
-            runBlocking { fixture.close() }
-        }
-    }
-
-    private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = sceneShot(name, widths, gate, steps = steps) { graph, thumbs ->
-        val shown = remember { model(testLinkEvents(graph), thumbs) }
-        DetailPage(shown, "detail", {}, { AppBar(it, onBack = {}) }, contents = rows())
-    }
-
-    @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5), banner = thumbs.thumb(1)) }
-
-    // why: from expanded About sits under the header, which detail-rich already shows
-    @Test fun detailAbout() = detailShot("detail-about", listOf(Width.COMPACT, Width.MEDIUM), steps = { clickTag("detail-tab-about") }) { links, thumbs -> richDetail(links, cover = thumbs.thumb(5)) }
-
-    @Test fun detailSparse() = detailShot("detail-sparse") { _, _ -> sparseDetail() }
-
-    @Test fun detailBlurred() = detailShot("detail-blurred", gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR)) { links, thumbs ->
-        richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5), banner = thumbs.thumb(1))
-    }
-
     /** Saved works of several families, lists and tags, three of them opened; the pages of two are cached, so they open with no extension. */
     private suspend fun seedCollection(graph: TestGraph, thumbs: Thumbs) {
         val hour = 3_600_000L
@@ -849,6 +796,59 @@ class ScreenshotTest {
                 clickTag("detail-tab-about")
             }
         }
+    }
+
+    // why: the detail page's contract (docs/ui.md) is no destination, and a creator's or a media link's page is drawn without the way to it, so these shots draw the page alone over fixture data; medium is 700 dp, inside the medium class
+    @OptIn(DelicateCoilApi::class)
+    private fun sceneShot(
+        name: String,
+        widths: List<Width> = Width.entries,
+        gate: ContentGate = ContentGate(),
+        seed: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> },
+        steps: ComposeUiTest.() -> Unit = {},
+        scene: @Composable (TestGraph, Thumbs) -> Unit,
+    ) = widths.forEach { w ->
+        listOf(false, true).forEach { dark ->
+            val thumbs = Thumbs(File(work, "thumbs"))
+            val fixture = testFixture(testDatabase()) { d, _ -> TestGraph(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
+            runBlocking { seed(fixture.graph, thumbs) }
+            runDesktopComposeUiTest(if (w == Width.MEDIUM) 700 else w.dp, w.height) {
+                // why: an App shot before this one leaves its loader behind, which refuses files outside that App's own folders
+                SingletonImageLoader.setUnsafe { ImageLoader.Builder(it).build() }
+                setContent {
+                    CompositionLocalProvider(LocalDensity provides Density(1f), LocalContentGate provides gate) {
+                        focus = LocalFocusManager.current
+                        TestHost(fixture.graph, shell = testShell(rail = w != Width.COMPACT, large = w == Width.EXPANDED)) {
+                            TybaTheme(colors = if (dark) TybaDark else TybaLight) {
+                                Surface { scene(fixture.graph, thumbs) }
+                            }
+                        }
+                    }
+                }
+                waitForIdle()
+                warmThumbnails(thumbs)
+                steps()
+                settle("$name ${w.label} dark=$dark")
+                onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${w.label}-${if (dark) "dark" else "light"}-$name.png").path, tolerance)
+            }
+            runBlocking { fixture.close() }
+        }
+    }
+
+    private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = sceneShot(name, widths, gate, steps = steps) { graph, thumbs ->
+        val shown = remember { model(testLinkEvents(graph), thumbs) }
+        DetailPage(shown, "detail", {}, { AppBar(it, onBack = {}) }, contents = rows())
+    }
+
+    @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5), banner = thumbs.thumb(1)) }
+
+    // why: from expanded About sits under the header, which detail-rich already shows
+    @Test fun detailAbout() = detailShot("detail-about", listOf(Width.COMPACT, Width.MEDIUM), steps = { clickTag("detail-tab-about") }) { links, thumbs -> richDetail(links, cover = thumbs.thumb(5)) }
+
+    @Test fun detailSparse() = detailShot("detail-sparse") { _, _ -> sparseDetail() }
+
+    @Test fun detailBlurred() = detailShot("detail-blurred", gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR)) { links, thumbs ->
+        richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5), banner = thumbs.thumb(1))
     }
 
     // why: a source has channel pages only with an extension that declares them; its answers are the cached ones, so the bundle is never run

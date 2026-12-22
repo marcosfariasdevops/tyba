@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
@@ -41,10 +43,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
+import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesBody
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialogs
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -110,6 +122,31 @@ globalThis.extension = {
     { id: "s1", title: "", number: 1, entryCount: 1 },
     { id: "sp", title: "Specials", entryCount: 1 } ] }; },
   async section(seriesId, sectionId) { return { items: sectionId === "sp" ? [ep("special", "The Lost Reel", "sp", null, null)] : [ep("e1-1", "Pilot", "s1", 1, "Harbor Subs"), ep("e1-1b", "Pilot", "s1", 1, "Pier Subs")] }; } };"""
+
+    // why: an adult work of sections that have no number, each counting from 1
+    private val numberlessCode = """
+const ep = (s, n) => ({ id: s + "-" + n, type: "video", title: "Episode " + n, url: "https://v.test/" + s + "/" + n, entry: { seriesId: "a", seriesTitle: "Anime", sectionId: s, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Anime", url: "https://v.test/a", type: "video", contentRating: "erotica", sections: [ { id: "a", title: "The Drowned Choir" }, { id: "b", title: "" } ] }; },
+  async section(seriesId, sectionId) { return { items: [1, 2, 3, 4].map((n) => ep(sectionId, n)) }; } };"""
+
+    // why: no entry has a number, so only the app's own blocks group them
+    private val unnumberedCode = """
+globalThis.extension = {
+  async series(id) { return { id, title: "Anime", url: "https://v.test/a", type: "video", sections: [ { id: "s1", title: "" } ] }; },
+  async section() { return { items: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: "n" + n, type: "video", title: "Reel " + n, url: "https://v.test/" + n, entry: { seriesId: "a", seriesTitle: "Anime", sectionId: "s1" } })) }; } };"""
+
+    private val adult = ContentGate(max = ContentRating.PORNOGRAPHIC)
+    private val blurredGate = adult.copy(sfwMode = true, style = SfwStyle.BLUR)
+
+    private fun TestGraph.allow(sfw: Boolean) = runBlocking {
+        prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        prefs.set(SfwModePref, sfw)
+    }
+
+    private fun ComposeUiTest.assertNowhere(vararg texts: String) = texts.forEach {
+        onAllNodes(hasText(it, substring = true) or hasContentDescription(it, substring = true), useUnmergedTree = true).assertCountEquals(0)
+    }
 
     private fun ComposeUiTest.show(lib: TestGraph, gate: ContentGate = ContentGate()) = setContent {
         TestHost(lib, shell = testShell()) {
@@ -230,22 +267,87 @@ globalThis.extension = {
 
     private fun ComposeUiTest.assertBlurredGroupsTellNothing(type: String, numbered: String, options: String) {
         val lib = seededGraph(namedCode(type))
-        runBlocking {
-            lib.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
-            lib.prefs.set(SfwModePref, true)
-        }
+        lib.allow(sfw = true)
         watched(1, 1, finished = true)
         watched(1, 2, finished = false, positionMillis = 750_000)
-        show(lib, ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR))
+        show(lib, blurredGate)
         waitUntilAtLeastOneExists(hasText(numbered), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription(options), 5_000)
         waitForIdle()
-        listOf("The Drowned Choir", "1/3", "3 episodes", "3 chapters").forEach {
-            onAllNodes(hasText(it, substring = true) or hasContentDescription(it, substring = true), useUnmergedTree = true).assertCountEquals(0)
-        }
+        assertNowhere("The Drowned Choir", "1/3", "3 episodes", "3 chapters")
         onNodeWithTag("volume-s1").performMouseInput { rightClick() }
         waitUntilAtLeastOneExists(hasTestTag("volume-organize"), 5_000)
         onNodeWithTag("volume-view-cover").assertDoesNotExist()
+    }
+
+    @Test fun aBlurredShowsOwnSeasonsTellNothingInTheRowAndTheList() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph(namedCode("video"))
+        lib.allow(sfw = true)
+        runBlocking { (1..7).forEach { lib.seriesRepository.addCustomVolume("v.ext", "a", "Private pile $it", itemIds = if (it == 1) listOf("e1-1", "e1-2") else emptyList()) } }
+        watched(1, 1, finished = true)
+        show(lib, blurredGate)
+        waitUntilAtLeastOneExists(hasTestTag("volume-see-all"), 5_000)
+        waitForIdle()
+        assertNowhere("Private pile", "1/2")
+        onNodeWithTag("volume-see-all").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("volume-picker-list"), 5_000)
+        waitUntilAtLeastOneExists(hasText("••••••• ••••", substring = true) and hasAnyAncestor(hasTestTag("volume-picker-list")), 5_000)
+        assertNowhere("Private pile", "1/2")
+    }
+
+    private fun ComposeUiTest.showMove(gate: ContentGate) {
+        val lib = testGraph(db)
+        val own = CustomVolume("v.ext", "a", "1", "Private pile", 0)
+        val series = Series("a", "Anime", "https://v.test/a", type = ContentType.VIDEO, contentRating = ContentRating.EROTICA)
+        val body = SeriesBody(
+            source = "v.ext", info = SeriesInfo("v.ext", series, followed = false), comic = false, shelved = true, sections = emptyList(), section = null, terms = Terms.of(ContentType.VIDEO),
+            pages = emptyMap(), progress = emptyMap(), select = {}, more = {}, retry = {}, shelfState = ShelfState(custom = listOf(own)),
+            items = SeriesItemsUi(ItemStatuses.EMPTY, NoMenu, {}, emptyMap()) { _, _, _ -> },
+        )
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                CompositionLocalProvider(LocalContentGate provides gate) { VolumeDialogs(VolumeEvents({ _, _, _, _, _ -> }, {}, { _, _ -> }, { _, _ -> }, {}), body, VolumeDialog.Move) {} }
+            }
+        }
+    }
+
+    @Test fun movingEpisodesNamesTheOwnSeasons() = runComposeUiTest(420, 2000) {
+        showMove(adult)
+        waitUntilAtLeastOneExists(hasText("Private pile"), 5_000)
+    }
+
+    @Test fun movingEpisodesOnABlurredPageMasksTheOwnSeasons() = runComposeUiTest(420, 2000) {
+        showMove(blurredGate)
+        waitUntilAtLeastOneExists(hasText("••••••• ••••"), 5_000)
+        assertNowhere("Private pile")
+    }
+
+    @Test fun aBlockOverSectionsWithoutANumberSaysWhichSection() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph(numberlessCode)
+        lib.allow(sfw = false)
+        runBlocking { lib.seriesRepository.setGrouping("v.ext", "a", 5, true) }
+        show(lib, adult)
+        waitUntilAtLeastOneExists(hasText("The Drowned Choir E1–Season 2 E1"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Season 2 E2–E4"), 5_000)
+    }
+
+    @Test fun aBlockNamedAfterAWrittenSectionIsMaskedOnABlurredPage() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph(numberlessCode)
+        lib.allow(sfw = true)
+        runBlocking { lib.seriesRepository.setGrouping("v.ext", "a", 5, true) }
+        show(lib, blurredGate)
+        waitUntilAtLeastOneExists(hasText("Season 2 E2–E4"), 5_000)
+        assertNowhere("The Drowned Choir")
+    }
+
+    @Test fun anEpisodeWithoutANumberIsNotOfferedByABlockOfTheApp() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph(unnumberedCode)
+        runBlocking { lib.seriesRepository.setGrouping("v.ext", "a", 5, false) }
+        watched("n6", EntryRef("a", "Anime", "s1", null, null), finished = false, positionMillis = 750_000, at = 1)
+        show(lib)
+        waitUntilAtLeastOneExists(hasTestTag("volume-block:2"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Continue watching"), 5_000)
+        assertNowhere("Continue watching ·")
     }
 
     @Test fun blocksOverSeasonsAreNamedByTheirFirstAndLastEpisode() = runComposeUiTest(420, 2000) {
