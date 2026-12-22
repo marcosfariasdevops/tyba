@@ -298,8 +298,8 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val uploads = DetailContents(
         stringResource(SubscriptionsRes.string.channel_uploads),
         { gridLayout(density, it) },
-        items = { layout, _ -> channelBody(body, layout, layout.width, items, onPlay, onOpenPlaylist, ownTabs = false) },
-        sections = channelSections(body),
+        { layout, _ -> channelBody(body, layout, layout.width, items, onPlay, onOpenPlaylist, ownTabs = false) },
+        channelSections(body),
     )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {

@@ -365,7 +365,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
         recent,
         // why: a series tab lists its entries as rows, as the series page does
         { width -> if (series != null) gridLayout(FeedDensity.LIST, width, multiColumnList = false) else gridLayout(density, width) },
-        items = { layout, _ ->
+        { layout, _ ->
             when {
                 page == null -> loadingSkeletons(layout)
 
@@ -392,7 +392,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
                 }
             }
         },
-        sections = tabs,
+        tabs,
     )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
