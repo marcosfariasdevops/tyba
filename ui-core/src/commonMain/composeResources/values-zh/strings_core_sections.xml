@@ -1,0 +1,27 @@
+<resources>
+    <string name="series_arcs">篇</string>
+    <string name="series_arc_download">下载本篇</string>
+    <string name="series_arc_new">新建篇</string>
+    <string name="series_arc_edit">编辑篇</string>
+    <string name="series_arc_rename_title">重命名篇</string>
+    <string name="series_arc_delete">删除篇</string>
+    <string name="series_arc_options">篇选项</string>
+    <string name="series_arc_restore">恢复来源的篇</string>
+    <string name="series_arc_restore_body">将删除你为此系列创建的篇，并重新显示来源提供的篇。</string>
+    <string name="series_arc_move">移到篇</string>
+    <string name="series_arc_organize_over_source">也替换来源的分篇</string>
+    <string name="series_arc_organize_own">当前显示的是你自己的分篇。恢复来源分篇后才会使用这些分组。</string>
+    <string name="series_parts">部分</string>
+    <string name="series_part_download">下载本部分</string>
+    <string name="series_part_new">新建部分</string>
+    <string name="series_part_edit">编辑部分</string>
+    <string name="series_part_rename_title">重命名部分</string>
+    <string name="series_part_delete">删除部分</string>
+    <string name="series_part_options">部分选项</string>
+    <string name="series_part_restore">恢复来源的部分</string>
+    <string name="series_part_restore_body">将删除你为此系列创建的部分，并重新显示来源提供的部分。</string>
+    <string name="series_part_move">移到部分</string>
+    <string name="series_part_organize_over_source">也替换来源的划分</string>
+    <string name="series_part_organize_own">当前显示的是你自己划分的部分。恢复来源的部分后才会使用这些分组。</string>
+    <string name="series_group_range_hint">此范围内的条目会加入该组。你手动移动的条目会留在原处。</string>
+</resources>
