@@ -55,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
+import io.gitlab.marcosfariasdev.tyba.testing.plus
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
