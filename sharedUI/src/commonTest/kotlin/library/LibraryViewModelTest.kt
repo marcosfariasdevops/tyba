@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
@@ -47,8 +48,26 @@ class LibraryViewModelTest : UiTest() {
     @Test fun startsOnTheStartSectionWithTheDetailShown() {
         val s = libraryViewModel().uiState.value
         assertNull(s.picked)
+        assertEquals(LibrarySection.WORKS, s.start)
         assertTrue(s.onSection)
         assertEquals(TrackStatus.CURRENT, s.trackStatus)
+    }
+
+    // why: Updates left the Library, and a start choice or a saved state that names it still has to open
+    @Test fun aStartChoiceThatNamedUpdatesOpensAllWorks() = runTest {
+        graph.db.settings().put(Setting(StartSectionPref.key, "UPDATES"))
+        assertEquals(LibrarySection.WORKS, graph.prefs.pref(StartSectionPref).first())
+    }
+
+    @Test fun aSavedStateThatNamedUpdatesFallsBackToTheStartSection() = runTest {
+        val s = libraryViewModel(SavedStateHandle(mapOf("picked" to "UPDATES"))).uiState.value
+        assertNull(s.picked)
+        assertTrue(s.onSection)
+    }
+
+    @Test fun theInProgressStartChoiceKeepsItsStoredName() = runTest {
+        graph.db.settings().put(Setting(StartSectionPref.key, "TRACKING"))
+        assertEquals(LibrarySection.TRACKING, graph.prefs.pref(StartSectionPref).first())
     }
 
     @Test fun pickingAStatusOpensTrackingAndClearsTheTag() = runTest {

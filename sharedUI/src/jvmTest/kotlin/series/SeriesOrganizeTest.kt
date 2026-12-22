@@ -116,9 +116,8 @@ globalThis.extension = {
         onNodeWithTag("organize-10").performClick()
         onNodeWithTag("organize-over-source").performClick()
         save()
-        waitFor(hasTestTag("volume-block:1"))
-        assertTrue(hasNo(hasTestTag("volume-v1")))
-        assertTrue(hasNo(hasTestTag("volume-v2")))
+        waitFor(hasText("Ch. 1–5"))
+        assertTrue(hasNo(hasTestTag("volume-shelf")), "one block of five chapters needs no shelf")
         assertEquals(true, grouping(lib)?.overSource)
     }
 

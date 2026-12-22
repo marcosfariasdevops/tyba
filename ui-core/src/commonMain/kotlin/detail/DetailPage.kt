@@ -62,10 +62,13 @@ class DetailContents(
     val label: String,
     /** The grid for a main column of this width (`gridLayout(density, width)`). */
     val layout: @Composable (width: Dp) -> GridLayout,
+    /** [items] are only the loading rows so far. Once they are the real ones, a page the user comes back to returns to the row it was left at. */
+    val loading: Boolean = false,
     /**
      * The rows, with their own section tabs, empty and error states and paging. The page draws them also while the content gate blurs it, so
      * every row goes through the gate (`MediaEntry`, `withoutHidden`) with its own rating, or `rating` when it has none: the page's, and the strictest
-     * while that one loads ([DetailIdentity.ratingPending]). Keys starting with "detail-" are the page's.
+     * while that one loads ([DetailIdentity.ratingPending]). Until it has loaded draw loading rows: with SFW mode set to hide, unrated rows would drop out and
+     * leave the gate's empty state, which is not true yet. Keys starting with "detail-" are the page's.
      */
     val items: LazyGridScope.(layout: GridLayout, rating: ContentRating?) -> Unit,
 )
@@ -84,6 +87,10 @@ class DetailPageState internal constructor(
     val paneScroll: ScrollState,
 ) {
     val tab: DetailTab get() = picked.value
+
+    // why: loading rows are fewer than the real ones, and a grid shorter than its restored place forgets it
+    private var left: Pair<Int, Int>? = null
+    private var settled = false
 
     fun select(tab: DetailTab) {
         if (tab == picked.value) return
@@ -106,6 +113,19 @@ class DetailPageState internal constructor(
      */
     // why: a grid left alone holds its place by the first item's key, which hides the header above that row, and a restored grid has only the index
     internal fun arrange(beside: Boolean, lead: Int) {
+        shift(beside, lead)
+        if (left == null) left = contentsGrid.firstVisibleItemIndex to contentsGrid.firstVisibleItemScrollOffset
+    }
+
+    /** Puts the contents back at the row the page was left at, once, when their real rows are in. */
+    internal fun settle() {
+        if (settled) return
+        settled = true
+        val (index, offset) = left ?: return
+        if (index > contentsGrid.firstVisibleItemIndex) contentsGrid.requestScrollToItem(index, offset)
+    }
+
+    private fun shift(beside: Boolean, lead: Int) {
         val was = wide.value
         if (was == beside) return
         wide.value = beside
@@ -139,7 +159,8 @@ fun rememberDetailPageState(): DetailPageState {
  * The one layout of a detail page (docs/ui.md, "Detail pages"), from its own width:
  * - below expanded, one column: [model]'s header, then primary tabs for [contents] (shown first) and About. With only one of the two there are no tabs.
  * - from expanded, [HeaderBeside]: header and About in the supporting pane, [contents] in the main pane, each with its own scroll and no tabs.
- * Without [contents] the page stays one column at every width.
+ * Without [contents] the page stays one column at every width. A page whose contents are still to load passes them from its first composition, with
+ * loading rows and [DetailContents.loading]: null meanwhile, it would show another layout and lose the row it was left at.
  *
  * A screen adopts it by mapping its state to a [DetailModel] and its list to [DetailContents], and drawing its `AppBar` in [bar] with the title
  * it is given: empty while any of the header shows, then the title, masked when the gate blurs it. The bar holds Back, View and what
@@ -170,7 +191,10 @@ fun DetailPage(
     var paneHeader by remember { mutableIntStateOf(0) }
     val headerGone by remember(state, grid, beside) { derivedStateOf { if (beside) paneHeader in 1..state.paneScroll.value else grid.firstVisibleItemIndex > 0 } }
     // why: runs before the grid is measured, so the contents never show at the other layout's place
-    SideEffect { state.arrange(beside, lead = if (about != null && contents != null) TABS_INDEX + 1 else TABS_INDEX) }
+    SideEffect {
+        state.arrange(beside, lead = if (about != null && contents != null) TABS_INDEX + 1 else TABS_INDEX)
+        if (contents?.loading == false) state.settle()
+    }
     Column(Modifier.fillMaxSize()) {
         bar(
             when {

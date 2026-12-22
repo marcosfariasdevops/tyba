@@ -116,7 +116,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -270,7 +269,7 @@ internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]; a build with no tracker clients. */
 internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module {
-    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
+    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
     single<StreamRepository> { graph.streams }
     single<HistoryRepository> { graph.history }
     single<BrowseRepository> { graph.browse }

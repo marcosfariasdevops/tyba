@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -20,6 +21,9 @@ public data class DownloadWatch(val source: String, val itemId: String, val last
 
 /** How many history entries of [type], in a series or not ([series]), were last opened at or after a time, for Automatic (docs/library.md). */
 public data class HistoryTypeCount(val type: ContentType, val series: Boolean, val items: Int)
+
+/** The [entry] of one saved work opened last, at [openedAtMillis]. */
+public data class LastOpened(@Embedded val entry: HistoryEntry, val openedAtMillis: Long)
 
 @Dao
 public interface HistoryDao {
@@ -67,6 +71,16 @@ public interface HistoryDao {
     // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name
     @Query("SELECT * FROM history WHERE source = :source AND json_extract(episode, '$.seriesId') = :seriesId ORDER BY lastWatchedAtMillis DESC LIMIT 1")
     public fun observeLastOfSeries(source: String, seriesId: String): Flow<HistoryEntry?>
+
+    // why: SQLite fills h.* from the row that holds the only MAX; the CROSS JOIN reads history once and finds each saved work by its key
+    // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name
+
+    /** The entry opened last of each saved work in progress or again (docs/library.md). */
+    @Query(
+        "SELECT h.*, MAX(h.lastWatchedAtMillis) AS openedAtMillis FROM history h CROSS JOIN tracked t ON t.source = h.source AND t.seriesId = json_extract(h.episode, '$.seriesId') " +
+            "WHERE h.episode IS NOT NULL AND t.status IN ('CURRENT', 'REPEATING') GROUP BY t.source, t.seriesId",
+    )
+    public fun observeLastOpened(): Flow<List<LastOpened>>
 
     /** The row [deviceId] wrote last: what this device opened most recently, never a row sync brought from another one. */
     @Query("SELECT * FROM history WHERE deviceId = :deviceId ORDER BY lastWatchedAtMillis DESC LIMIT 1")

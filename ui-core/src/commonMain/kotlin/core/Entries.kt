@@ -106,6 +106,10 @@ public fun entryCountText(term: EntryTerm, count: Int): String = when (term) {
     EntryTerm.TRACK -> pluralStringResource(CoreRes.plurals.entries_count_track, count, count)
 }
 
+/** Entry [numbers] that are text already ("1–10"), in the series' own term: "Ch. 1–10". */
+@Composable
+fun entryNumbers(terms: Terms, numbers: String): String = stringResource(terms.entry.short(), numbers)
+
 private fun SectionTerm.numbered(): StringResource = when (this) {
     SectionTerm.SEASON -> CoreRes.string.section_season_n
     SectionTerm.VOLUME -> CoreRes.string.section_volume_n

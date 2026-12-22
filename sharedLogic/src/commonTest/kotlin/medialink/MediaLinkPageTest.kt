@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
@@ -267,8 +268,11 @@ class MediaLinkPageTest {
         assertNotNull(series)
         assertEquals(SubscriptionKind.SERIES, series.kind)
         assertEquals(listOf(true, true), lib.settled(id).members.map { it.view.followed })
+        assertTrue(lib.db.tracked().list().isEmpty(), "following a member does not save it to the library")
+        lib.tracking.save(TrackedWork("se.b", "sb", ContentType.VIDEO, "Show B", addedAtMillis = 1, updatedAtMillis = 1))
         lib.mediaLinkRepository.unfollowMember(id, ptKey)
         lib.mediaLinkRepository.unfollowMember(id, seriesB.memberKey)
+        assertNotNull(lib.db.tracked().get("se.b", "sb"), "unfollowing a member keeps it in the library")
         assertNull(lib.db.subscriptions().get("ch.pt", "alice"))
         assertNull(lib.db.subscriptions().get("se.b", "sb"))
         assertEquals(setOf(ptKey, seriesB.memberKey), lib.db.mediaLinks().members(id).map { it.key }.toSet())

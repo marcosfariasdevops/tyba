@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
@@ -41,11 +42,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesSections
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.viewed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
@@ -81,12 +84,48 @@ class SeriesBody(
     val items: SeriesItemsUi,
     /** The shape of the entry skeleton, from the series' type (entries are media), else the screen's fallback type; landscape while unknown. */
     val entryShape: CardShape = CardShape.LANDSCAPE,
+    /** The items of the series waiting in the Inbox, by id; their rows say New. */
+    val pending: Set<String> = emptySet(),
+    /** How the shelf's entries are searched, filtered and ordered. */
+    val tools: EntryTools = EntryTools(),
+    /** The rating an entry without one of its own goes by: the series'. */
+    val rating: ContentRating? = info?.series?.contentRating,
 ) {
     /** What the shelf calls its volumes and entries. */
     val words: ShelfWords get() = ShelfWords.of(comic)
 
     /** The open section's entries so far; null until they first load. */
     val page: SectionPage? get() = section?.let { pages[it.id] }
+
+    /** The open volume's loaded entries as [tools] shows them, without the ones [gate] hides. */
+    val rows: List<EntryTranslations> get() {
+        val st = shelfState ?: return emptyList()
+        val entries = st.open?.entries.orEmpty()
+        val view = tools.view
+        val listed = if (view.changes) entries.viewed(view, { st.progress[it]?.finished == true }, { items.statuses.status(source, it).downloaded }, { it in pending }) else entries
+        return listed.filter { gate.shows(source, it.shown.contentRating ?: rating) }
+    }
+
+    /** The picked entries of the open volume, each as its row shows it, so an action takes the release the row opens. */
+    val picked: List<EntryTranslations> get() {
+        val listed = rows.associateBy { it.key }
+        return shelfState?.picked.orEmpty().map { listed[it.key] ?: it }
+    }
+
+    /** What an entry of the series is drawn from: an entry its source gives no rating has the series' own, so the content gate treats the two alike. */
+    fun ui(play: PlayItem): MediaItemUi = items.statuses.of(rated(play))
+
+    private fun rated(play: PlayItem): PlayItem = if (play.contentRating == null && rating != null) play.copy(contentRating = rating) else play
+
+    /** What of [entries] [gate] shows, each by its own rating or the series'. */
+    fun shown(entries: List<PlayItem>): List<PlayItem> = entries.filter { gate.shows(it.source, rated(it).contentRating) }
+
+    /** This body with its unrated entries going by [rating], which a detail page gives its rows (`DetailContents.items`). */
+    internal fun ratedBy(rating: ContentRating?): SeriesBody = if (rating == this.rating) {
+        this
+    } else {
+        SeriesBody(source, info, comic, shelved, sections, section, terms, pages, progress, select, more, retry, shelf, shelfState, selectable, gate, items, entryShape, pending, tools, rating)
+    }
 
     /** The first openable entry of the shelf or of the first section, what Play starts with nothing to continue (unavailable entries are passed over). */
     val first: PlayItem? get() =
@@ -100,7 +139,8 @@ fun interface SectionsFactory {
 
 /**
  * The [SeriesBody] of series [seriesId] on [source] once [info] is known, its holder made by [sections] and its entries drawn from [items]: the open
- * section's entries are fetched again whenever [reload] changes, then [onSettled] runs. [fallbackType] names the entries while the series is unknown.
+ * section's entries are fetched again whenever [reload] changes, then [onSettled] runs. [fallbackType] names the entries while the series is unknown,
+ * and [pending] are its items waiting in the Inbox.
  */
 // why: the holder lives in the composition's scope, as long as the page shows this series: a media link's tab shows one member's series at a time
 @Composable
@@ -113,10 +153,12 @@ fun rememberSeriesBody(
     reload: Int,
     fallbackType: ContentType?,
     selectable: Boolean = false,
+    pending: Set<String> = emptySet(),
     onSettled: () -> Unit = {},
 ): SeriesBody {
     var savedSection by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
     var savedVolume by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
+    val tools = rememberSaveable(source, seriesId, saver = EntryTools.Saver) { EntryTools() }
     val scope = rememberCoroutineScope()
     val holder = remember(source, seriesId) { sections.sections(scope, source, seriesId, savedSection, savedVolume, selectable) }
     DisposableEffect(holder) { onDispose { holder.close() } }
@@ -148,7 +190,7 @@ fun rememberSeriesBody(
     val type = series?.type ?: fallbackType
     val comic = type?.readable == true
     val entryShape = type?.let { cardShape(it) } ?: CardShape.LANDSCAPE
-    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, holder::retry, st.shelf, shelfState, selectable, LocalContentGate.current, items, entryShape)
+    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, holder::retry, st.shelf, shelfState, selectable, LocalContentGate.current, items, entryShape, pending, tools)
 }
 
 /**
@@ -164,8 +206,12 @@ class SeriesItemsUi(
     val setCover: suspend (source: String, refId: String, image: ByteArray) -> Unit,
 )
 
-/** [b]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a volume. */
-fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) {
+/**
+ * [body]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a
+ * volume. An entry without a rating of its own goes by [rating].
+ */
+fun LazyGridScope.seriesBody(body: SeriesBody, layout: GridLayout, volumeActions: VolumeActions? = null, rating: ContentRating? = body.rating, open: (PlayItem) -> Unit) {
+    val b = body.ratedBy(rating)
     if (b.shelved) return shelfVolumes(b, layout, open, volumeActions)
     val sections = b.sections
     val section = b.section
@@ -203,7 +249,7 @@ fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeActions: V
         }
     }
     // why: entries the gate hides all of are not an empty section; say what hides them instead of an empty grid
-    val hiddenBy = page?.items?.let { b.gate.emptiedBy(it, { e -> e.source }, { e -> e.contentRating }) }
+    val hiddenBy = page?.items?.let { b.gate.emptiedBy(it, { e -> e.source }, { e -> e.contentRating ?: b.rating }) }
     when {
         b.info == null || (section != null && page == null) -> loadingSkeletons(layout, 6, shape = b.entryShape)
 
@@ -218,10 +264,10 @@ fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeActions: V
         }
 
         else -> {
-            items(checkNotNull(page).items.filter { b.gate.shows(it.source, it.contentRating) }, key = { it.itemId }, contentType = { "entry" }) { play ->
+            items(b.shown(checkNotNull(page).items), key = { it.itemId }, contentType = { "entry" }) { play ->
                 val seen = b.progress[play.itemId]
                 MediaEntry(
-                    b.items.statuses.of(play),
+                    b.ui(play),
                     b.items.menu,
                     { open(play) },
                     layout,

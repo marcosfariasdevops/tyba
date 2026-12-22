@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,19 +11,27 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.CollectionFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScaleTypes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** How a status list or a tag orders its works. */
-internal enum class TrackSort { UPDATED, TITLE, SCORE, ADDED }
+/** One list of the collection (docs/library.md): the works of [status], the works tagged [tag], or, with neither, every saved work. */
+@Immutable
+internal data class CollectionList(val status: TrackStatus? = null, val tag: String? = null)
 
 /**
  * The custom covers by source and work id. A ByteArray compares by reference, so a plain map would make every re-query look like a change in the state;
@@ -35,38 +45,65 @@ internal class Covers(private val bytes: Map<Pair<String, String>, ByteArray>) {
     override fun hashCode(): Int = bytes.entries.fold(0) { h, (k, v) -> h + 31 * k.hashCode() + v.contentHashCode() }
 }
 
+/** What the filters and the search of the open [list] narrow it by, on top of what the list itself holds. */
+@Immutable
+internal data class ListPicks(val list: CollectionList = CollectionList(), val status: TrackStatus? = null, val tag: String? = null, val query: String = "")
+
 /**
- * What the Tracking section and its status list draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing tracked";
- * [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one. [typeName] is the type chip picked; [tagStatusName] is the status chip picked while the tag [tagStatusTag] is open.
+ * What the collection and Library's list of its parts draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing saved";
+ * [continuing] is what the Continue row offers; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
+ * [family] is the media chip picked, which every list keeps, and [picks] the filters of the list they were picked in.
  */
 @Immutable
 internal data class TrackingUiState(
     val rows: List<TrackedWork>? = null,
+    val continuing: List<ContinueWork> = emptyList(),
     val covers: Covers = Covers(emptyMap()),
-    val typeName: String? = null,
-    val tagStatusTag: String? = null,
-    val tagStatusName: String? = null,
+    val family: FeedKind? = null,
+    val picks: ListPicks = ListPicks(),
     val sort: TrackSort = TrackSort.UPDATED,
     val stats: Boolean = false,
     val renaming: Boolean = false,
     val deleting: Boolean = false,
     val scales: Map<ContentType, ScoreScale> = ScoreScaleTypes.associateWith { scoreScalePref(it).default },
-)
+) {
+    /** Everything that narrows [list]: its own status or tag, and what was picked in it. */
+    fun filter(list: CollectionList): CollectionFilter {
+        val p = if (picks.list == list) picks else ListPicks(list)
+        return CollectionFilter(list.status ?: p.status, list.tag ?: p.tag, family, p.query)
+    }
+
+    /** The scale that scores of [type] show in; lives share the videos' and audiobooks the books', as their settings do. */
+    fun scaleOf(type: ContentType): ScoreScale = scales.getValue(
+        when (type) {
+            ContentType.LIVE -> ContentType.VIDEO
+            ContentType.AUDIOBOOK -> ContentType.BOOK
+            else -> type
+        },
+    )
+}
 
 /**
- * The Tracking section's state over [tracking] and [artwork] (docs/ui.md): every tracked work, the custom covers, the chips, the sort, the Statistics page and the
- * rename and delete dialogs of a tag. All of it but the rows lives in [handle], so it survives process death. Which status or tag is open stays with Library's selection.
+ * The collection's state over [tracking] and [artwork] (docs/ui.md): every saved work, what to continue ([series] names the entry), the custom covers, the
+ * filters, the search, the sort, the Statistics page and the rename and delete dialogs of a tag. All of it but the rows lives in [handle], so it survives
+ * process death. Which list is open stays with Library's selection.
  */
-internal class TrackingViewModel(private val tracking: TrackingRepository, artwork: ArtworkRepository, handle: SavedStateHandle, prefs: PrefStore) : ViewModel() {
-    private val typeName = handle.getMutableStateFlow<String?>(TYPE, null)
-    private val tagStatusTag = handle.getMutableStateFlow<String?>(TAG_STATUS_TAG, null)
-    private val tagStatusName = handle.getMutableStateFlow<String?>(TAG_STATUS, null)
+internal class TrackingViewModel(private val tracking: TrackingRepository, private val series: SeriesRepository, artwork: ArtworkRepository, handle: SavedStateHandle, prefs: PrefStore) : ViewModel() {
+    private val familyName = handle.getMutableStateFlow<String?>(FAMILY, null)
+
+    // why: the list a pick belongs to, its status and its tag, then the picks: one value, so a pick and the list it was made in never part
+    private val picked = handle.getMutableStateFlow(PICKS, ArrayList(savedPicks(ListPicks())))
     private val sort = handle.getMutableStateFlow(SORT, TrackSort.UPDATED.name)
     private val stats = handle.getMutableStateFlow(STATS, false)
     private val renaming = handle.getMutableStateFlow(RENAMING, false)
     private val deleting = handle.getMutableStateFlow(DELETING, false)
 
-    private val picks = combine(typeName, tagStatusTag, tagStatusName, sort) { type, tag, status, order -> Picks(type, tag, status, TrackSort.valueOf(order)) }
+    // why: the search field reads its text in the frame it is typed; the filtered list follows through the state
+    private var typed: ListPicks by mutableStateOf(readPicks(picked.value))
+
+    private val works = combine(tracking.works(), tracking.continuing(), artwork.customCovers()) { rows, continuing, covers -> Works(rows, continuing, Covers(covers)) }
+
+    private val narrowing = combine(familyName, picked, sort) { family, p, order -> Narrowing(familyOf(family), readPicks(p), sortOf(order)) }
 
     private val dialogs = combine(stats, renaming, deleting) { s, r, d -> Dialogs(s, r, d) }
 
@@ -75,17 +112,16 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, artwo
 
     private val scales = combine(scaleStates) { ScoreScaleTypes.zip(it.toList()).toMap() }
 
-    val uiState: StateFlow<TrackingUiState> = combine(tracking.works(), artwork.customCovers(), picks, dialogs, scales) { rows, covers, p, d, s ->
-        TrackingUiState(rows, Covers(covers), p.type, p.tagStatusTag, p.tagStatus, p.sort, d.stats, d.renaming, d.deleting, s)
+    val uiState: StateFlow<TrackingUiState> = combine(works, narrowing, dialogs, scales) { w, n, d, s ->
+        TrackingUiState(w.rows, w.continuing, w.covers, n.family, n.picks, n.sort, d.stats, d.renaming, d.deleting, s)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
         // why: the first frame already shows what the handle restored, before the rows answer
         TrackingUiState(
-            typeName = typeName.value,
-            tagStatusTag = tagStatusTag.value,
-            tagStatusName = tagStatusName.value,
-            sort = TrackSort.valueOf(sort.value),
+            family = familyOf(familyName.value),
+            picks = readPicks(picked.value),
+            sort = sortOf(sort.value),
             stats = stats.value,
             renaming = renaming.value,
             deleting = deleting.value,
@@ -93,16 +129,38 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, artwo
         ),
     )
 
-    /** Picks the type chip [name], or All (null). */
-    fun pickType(name: String?) {
-        typeName.value = name
+    /** The text in [list]'s search field. */
+    fun query(list: CollectionList): String = picksOf(list).query
+
+    /** Picks the media chip [family], or All (null). */
+    fun pickFamily(family: FeedKind?) {
+        familyName.value = family?.name
     }
 
-    /** Picks the status chip of tag [tag], or All (null status). */
-    fun pickTagStatus(tag: String, status: TrackStatus?) {
-        tagStatusTag.value = tag
-        tagStatusName.value = status?.name
+    /** Narrows [list] to the works of [status], or to every status (null). */
+    fun pickStatus(list: CollectionList, status: TrackStatus?) = keep(picksOf(list).copy(status = status))
+
+    /** Narrows [list] to the works tagged [tag], or to every tag (null). */
+    fun pickTag(list: CollectionList, tag: String?) = keep(picksOf(list).copy(tag = tag))
+
+    /** Finds [text] in [list]. */
+    fun search(list: CollectionList, text: String) = keep(picksOf(list).copy(query = text))
+
+    /** Takes every filter and the search off [list]. */
+    fun clearFilters(list: CollectionList) {
+        pickFamily(null)
+        keep(ListPicks(list))
     }
+
+    private fun picksOf(list: CollectionList): ListPicks = typed.takeIf { it.list == list } ?: ListPicks(list)
+
+    private fun keep(picks: ListPicks) {
+        typed = picks
+        picked.value = ArrayList(savedPicks(picks))
+    }
+
+    /** What to open to carry on with [work]: the entry left open, or the one after the entry finished last; null when its source names none. */
+    suspend fun next(work: TrackedWork): PlayItem? = series.seriesContinue(work.source, work.seriesId).first()?.item
 
     fun sortBy(order: TrackSort) {
         sort.value = order.name
@@ -131,14 +189,15 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, artwo
     /** Takes tag [name] off every work; the caller moves its selection once this returns. */
     suspend fun deleteTag(name: String) = tracking.deleteTag(name)
 
-    private data class Picks(val type: String?, val tagStatusTag: String?, val tagStatus: String?, val sort: TrackSort)
+    private data class Works(val rows: List<TrackedWork>, val continuing: List<ContinueWork>, val covers: Covers)
+
+    private data class Narrowing(val family: FeedKind?, val picks: ListPicks, val sort: TrackSort)
 
     private data class Dialogs(val stats: Boolean, val renaming: Boolean, val deleting: Boolean)
 
     private companion object {
-        const val TYPE = "type"
-        const val TAG_STATUS_TAG = "tagStatusTag"
-        const val TAG_STATUS = "tagStatus"
+        const val FAMILY = "family"
+        const val PICKS = "picks"
         const val SORT = "sort"
         const val STATS = "stats"
         const val RENAMING = "renaming"
@@ -146,5 +205,18 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, artwo
 
         // why: the list keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
+
+        // why: a saved state may name a value a later version dropped, which reads as nothing picked
+        fun familyOf(name: String?): FeedKind? = FeedKind.entries.firstOrNull { it.name == name }
+
+        fun sortOf(name: String): TrackSort = TrackSort.entries.firstOrNull { it.name == name } ?: TrackSort.UPDATED
+
+        fun savedPicks(p: ListPicks): List<String> = listOf(p.list.status?.name.orEmpty(), p.list.tag.orEmpty(), p.status?.name.orEmpty(), p.tag.orEmpty(), p.query)
+
+        fun readPicks(saved: List<String>): ListPicks {
+            fun text(i: Int) = saved.getOrNull(i).orEmpty()
+            fun status(i: Int) = TrackStatus.entries.firstOrNull { it.name == text(i) }
+            return ListPicks(CollectionList(status(0), text(1).ifEmpty { null }), status(2), text(3).ifEmpty { null }, text(4))
+        }
     }
 }

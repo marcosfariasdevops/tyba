@@ -2,14 +2,24 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
@@ -21,8 +31,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.testing.publish
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -159,10 +171,90 @@ class SeriesViewModelTest : UiTest() {
         assertEquals(false, vm.uiState.first { it.subscription?.showInInbox == false }.subscription?.showInInbox)
     }
 
+    private val work = TrackedWork(route.source, route.seriesId, ContentType.COMIC, "Title", addedAtMillis = 1, updatedAtMillis = 1)
+    private val follow = Subscription(route.source, route.seriesId, "Title", kind = SubscriptionKind.SERIES)
+
+    @Test fun savingAWorkDoesNotFollowItOrAskTo() = runTest {
+        val vm = viewModel()
+        vm.save(work)
+        val state = vm.uiState.first { it.tracked != null }
+        assertFalse(state.followed)
+        assertTrue(state.dialogs.isEmpty())
+    }
+
+    @Test fun followingAWorkDoesNotSaveIt() = runTest {
+        val vm = viewModel()
+        vm.follow(Series(route.seriesId, "Title", "https://s.test/m"), emptySet(), emptyList())
+        assertNull(vm.uiState.first { it.followed }.tracked)
+    }
+
+    @Test fun savingRemovingAndUnfollowingEachLeaveTheOtherAlone() = runTest {
+        val db = testDatabase()
+        db.subscriptions().insertIgnore(listOf(follow))
+        val vm = viewModel(graph = testGraph(db))
+        vm.save(work)
+        assertTrue(vm.uiState.first { it.tracked != null }.followed)
+        vm.removeTracking()
+        assertTrue(vm.uiState.first { it.tracked == null }.followed)
+        vm.save(work)
+        vm.uiState.first { it.tracked != null }
+        vm.unfollow()
+        assertEquals(route.seriesId, vm.uiState.first { !it.followed }.tracked?.seriesId)
+    }
+
     @Test fun readingLanguagesComeFromThePref() = runTest {
         val graph = testGraph()
         graph.prefs.set(KeptLanguagesPref, "en,ja")
         val vm = viewModel(graph = graph)
         assertEquals("en,ja", vm.keptLanguages.first { it == "en,ja" })
+    }
+
+    private fun chapter(id: String, language: String, unavailable: String? = null) = Item(id, ContentType.COMIC, "Chapter", "https://s.test/$id", entry = EntryRef(route.seriesId, "Title", "v1", 1, 1.0), language = language, unavailable = unavailable)
+
+    private val twoReleases = EntryTranslations("1", listOf(chapter("c1-en", "en"), chapter("c1-pt", "pt")))
+
+    private fun SeriesUiState.watched(id: String) = items.statuses.status(route.source, id).watched
+
+    @Test fun entriesWaitingInTheInboxAreNew() = runTest {
+        val graph = testGraph()
+        graph.db.subscriptions().insertIgnore(listOf(follow))
+        val vm = viewModel(graph = graph)
+        assertEquals(emptySet(), vm.uiState.first { it.info != null }.items.pending)
+        graph.publish(listOf(FeedItem(route.source, "c1-en", route.seriesId, "Title", ContentType.COMIC, "Chapter", "https://s.test/c1-en", publishedAtMillis = 1, fetchedAtMillis = 1, entry = EntryRef(route.seriesId, "Title", "v1", 1, 1.0))))
+        assertEquals(setOf("c1-en"), vm.uiState.first { it.items.pending.isNotEmpty() }.items.pending)
+    }
+
+    @Test fun markingAnEntryReadReadsTheReleaseItShows() = runTest {
+        val vm = viewModel()
+        vm.mark(listOf(twoReleases), finished = true)
+        assertFalse(vm.uiState.first { it.watched("c1-en") }.watched("c1-pt"))
+    }
+
+    @Test fun markingAnEntryUnreadForgetsEveryReleaseRead() = runTest {
+        val graph = testGraph()
+        twoReleases.translations.forEach { graph.history.markWatched(it.toPlayItem(route.source)) }
+        val vm = viewModel(graph = graph)
+        vm.uiState.first { it.watched("c1-en") && it.watched("c1-pt") }
+        vm.mark(listOf(twoReleases), finished = false)
+        assertFalse(vm.uiState.first { !it.watched("c1-en") && !it.watched("c1-pt") }.watched("c1-pt"))
+    }
+
+    @Test fun downloadingPickedEntriesTakesTheReleaseEachShows() = runTest {
+        val graph = testGraph()
+        val gone = EntryTranslations("2", listOf(chapter("c2-en", "en", unavailable = "Removed")))
+        assertEquals(1, viewModel(graph = graph).download(listOf(twoReleases, gone)))
+        assertEquals(listOf("c1-en"), graph.db.downloads().list().map { it.itemId })
+    }
+
+    @Test fun theRatingKeptFromAnEarlierLoadIsKnownWhileThisOneRuns() = runTest {
+        val graph = testGraph()
+        // why: written long ago, so the page asks the source again, which never answers here
+        graph.db.channelCache().put(ChannelCacheEntry(route.source, route.seriesId, "series", """{"id":"m","title":"Title","url":"https://s.test/m","type":"comic","contentRating":"erotica"}""", 0))
+        val waiting = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun info(source: String, seriesId: String): SeriesInfo = awaitCancellation()
+        }
+        val state = viewModel(graph = graph, series = waiting).uiState.first { it.storedRating != null }
+        assertEquals(ContentRating.EROTICA, state.storedRating)
+        assertNull(state.info)
     }
 }

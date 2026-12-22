@@ -6,7 +6,7 @@ seed showcase
 click Browse
 submit Fixture Comic
 card Fixture Comic, Fake Comics
-click Read Vol. 1 Ch. 1
+click Start reading · Vol. 1 Ch. 1
 wait 1500
 shot first-page
 key PageUp           # back past the first page

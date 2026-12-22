@@ -44,7 +44,4 @@
     <string name="notify_for_often">Channels I watch often</string>
     <string name="notify_for_chosen">Only channels I turn on</string>
     <string name="notify_often_empty">No channel is in the Frequent watch tier yet, so no notifications will come until there is watch history. The choice is kept.</string>
-    <string name="updates_empty">No updates yet. New uploads from your subscriptions show up here, also when notifications are off.</string>
-    <string name="updates_new">New</string>
-    <string name="updates_mark_all_read">Mark all read</string>
 </resources>

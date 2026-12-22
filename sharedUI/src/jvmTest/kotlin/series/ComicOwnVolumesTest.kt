@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -105,11 +106,12 @@ globalThis.extension = {
         assertTrue(hasNo(chapter(20)))
     }
 
-    @Test fun aSingleBlockStillShowsTheShelf() = runComposeUiTest(420, 2000) {
+    @Test fun aSingleBlockIsNamedByItsHeadingWithoutAShelf() = runComposeUiTest(420, 2000) {
         open(seededGraph(count = 8))
         waitFor(chapter(8))
-        waitFor(hasTestTag("volume-block:1"))
-        onNodeWithTag("volume-block:1").assertIsSelected()
+        // why: the fixture gives its last three chapters no number
+        waitFor(hasText("Ch. 1–5"))
+        assertTrue(hasNo(hasTestTag("volume-shelf")))
         waitFor(hasText("Download volume"))
     }
 
@@ -119,10 +121,11 @@ globalThis.extension = {
         assertTrue(hasNo(hasTestTag("volume-shelf")))
     }
 
-    @Test fun oneVolumeOnAWidePageUsesThePanes() = runComposeUiTest(1300, 900) {
+    @Test fun oneVolumeOnAWidePageIsTheMainPane() = runComposeUiTest(1300, 900) {
         val lib = seededGraph(count = 8)
         setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute(SRC, "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) } }
-        waitFor(hasTestTag("volume-panes"))
+        waitFor(chapter(1) and hasAnyAncestor(hasTestTag("series-main-pane")))
+        onNodeWithTag("series-header-pane").assertExists()
     }
 
     @Test fun theShelfEndsWithANewVolumeTile() = runComposeUiTest(420, 2000) {
@@ -271,8 +274,8 @@ globalThis.extension = {
         waitForIdle()
         onNode(chapter(5)).performTouchInput { longClick() }
         waitFor(hasTestTag("chapter-selection"))
-        waitFor(hasText("Move to volume") and hasClickAction())
-        onNode(hasText("Move to volume") and hasClickAction()).performClick()
+        waitFor(hasContentDescription("Move to volume") and hasClickAction())
+        onNode(hasContentDescription("Move to volume") and hasClickAction()).performClick()
         waitFor(hasText("Arc A") and hasClickAction())
         onNode(hasText("Arc A") and hasClickAction()).performClick()
         waitUntilDoesNotExist(hasTestTag("chapter-selection"), 10_000)
@@ -288,8 +291,8 @@ globalThis.extension = {
         onNode(chapter(2)).performTouchInput { longClick() }
         waitFor(hasTestTag("chapter-selection"))
         onNode(chapter(3)).performClick()
-        waitFor(hasText("Move to volume") and hasClickAction())
-        onNode(hasText("Move to volume") and hasClickAction()).performClick()
+        waitFor(hasContentDescription("Move to volume") and hasClickAction())
+        onNode(hasContentDescription("Move to volume") and hasClickAction()).performClick()
         waitFor(hasText("New volume") and hasClickAction())
         onNode(hasText("New volume") and hasClickAction()).performClick()
         saveNewVolume("Picks")

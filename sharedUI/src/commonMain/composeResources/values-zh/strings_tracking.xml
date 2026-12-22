@@ -1,6 +1,5 @@
 <resources>
     <string name="tracking_library_heading">媒体库</string>
-    <string name="tracking_current">进行中</string>
     <string name="tracking_planned">计划中</string>
     <string name="tracking_completed">已完成</string>
     <string name="tracking_paused">搁置</string>
@@ -18,10 +17,6 @@
     <string name="tracking_plan_listen">想听</string>
     <string name="tracking_listened">听过</string>
     <string name="tracking_relistening">重听</string>
-    <string name="tracking_type_series">剧集</string>
-    <string name="tracking_type_comics">漫画</string>
-    <string name="tracking_type_books">图书</string>
-    <string name="tracking_type_podcasts">播客</string>
     <string name="tracking_sort">排序</string>
     <string name="tracking_sort_updated">最近更新</string>
     <string name="tracking_sort_title">标题</string>
@@ -31,7 +26,6 @@
     <string name="tracking_empty">这里还没有内容。从剧集页面添加，或看完一集。</string>
     <string name="tracking_edit">编辑</string>
     <string name="tracking_remove">从媒体库移除</string>
-    <string name="tracking_add">加入媒体库</string>
     <string name="tracking_list">列表</string>
     <string name="tracking_score">评分</string>
     <string name="tracking_no_score">未评分</string>
@@ -40,10 +34,8 @@
     <string name="tracking_date_none">未设置</string>
     <string name="tracking_repeats">重温次数</string>
     <string name="tracking_notes">备注</string>
-    <string name="tracking_follow">关注新集</string>
-    <string name="tracking_follow_hint">新集会出现在动态和通知中</string>
     <string name="tracking_remove_title">从媒体库移除 %1$s？</string>
-    <string name="tracking_remove_body">它的列表、评分、日期和备注将被删除，并取消关注。</string>
+    <string name="tracking_remove_body">它的列表、评分、日期、标签和备注将被删除。关注状态和历史记录不变。</string>
     <string name="tracking_stats_works">作品</string>
     <string name="tracking_stats_entries">看完的集数和章节</string>
     <string name="tracking_stats_mean">平均分</string>
@@ -76,8 +68,14 @@
     <string name="tracking_tag_name">标签名称</string>
     <string name="tracking_tag_delete">删除标签</string>
     <string name="tracking_tag_delete_title">删除标签“%1$s”？</string>
-    <string name="tracking_tag_empty">此列表中没有带此标签的作品</string>
     <plurals name="tracking_tag_delete_body">
         <item quantity="other">它将从 %1$d 部作品上移除。作品仍保留在列表中。</item>
     </plurals>
+    <string name="tracking_collection">收藏</string>
+    <string name="tracking_search">搜索%1$s</string>
+    <string name="tracking_filter_status">状态</string>
+    <string name="tracking_filter_tag">标签</string>
+    <string name="tracking_no_match">没有匹配的作品</string>
+    <string name="tracking_continue">继续</string>
+    <string name="tracking_continue_after">%1$s 之后</string>
 </resources>
