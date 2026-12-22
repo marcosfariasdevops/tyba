@@ -284,9 +284,8 @@ class FeedActiveFiltersTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-active-hide-watched"))
 
         val action = onNodeWithTag("feed-filter-action")
-        action.assert(hasText("Filters"))
+        action.assert(hasText("Filters · 3"))
         action.assert(hasContentDescription("Filters, 3 applied"))
-        onNode(hasText("3") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
     }
 
     @Composable
@@ -307,12 +306,11 @@ class FeedActiveFiltersTest : UiTest() {
         onNode(hasText("99+") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertDoesNotExist()
     }
 
-    @Test fun aboveNinetyNineTheLabelledFilterBadgeShows99Plus() = runComposeUiTest(700, 900) {
+    @Test fun aboveNinetyNineTheLabelledFilterButtonShows99Plus() = runComposeUiTest(700, 900) {
         setContent { TestHost(testGraph(), shell = mediumShell()) { QuickRow(100) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
         onNodeWithTag("feed-filter-action").assert(hasContentDescription("Filters, 100 applied"))
-        onNode(hasText("99+") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
-        onNode(hasText("100") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("feed-filter-action").assert(hasText("Filters · 99+"))
     }
 
     @Test fun withNoSubscriptionsSavedHideFinishedShowsNoChipOrFilterAction() = runComposeUiTest(1440, 900) {

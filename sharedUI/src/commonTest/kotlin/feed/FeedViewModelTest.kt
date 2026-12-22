@@ -395,7 +395,7 @@ class FeedViewModelTest : UiTest() {
         )
         val vm = viewModel()
         val shown = vm.uiState.first { it.highlights.size == 2 && it.mediaChoices.size == 3 }
-        assertEquals(listOf(HighlightKind.SERIES to 2, HighlightKind.VIDEOS to 1), shown.highlights.map { it.kind to it.items })
+        assertEquals(listOf(HighlightKind.SERIES to 2, HighlightKind.VIDEOS to 1), shown.highlights.map { it.kind to it.entries.sumOf { work -> work.newItems } })
 
         vm.openHighlight(HighlightKind.SERIES)
 
@@ -619,6 +619,21 @@ class FeedViewModelTest : UiTest() {
         graph.publish(listOf(item("w", "Weekly upload", 2, creator = "weekly")))
 
         assertEquals(FeedLayout.HIGHLIGHTS, vm.uiState.first { it.highlights.isNotEmpty() }.layout)
+    }
+
+    @Test fun hidingAlsoNewTakesItsGroupsOutAndIsKeptOnTheDevice() = runTest {
+        seedDrowned()
+        val vm = viewModel()
+        assertTrue(vm.uiState.first { it.highlights.isNotEmpty() }.alsoNew)
+
+        vm.showAlsoNew(false)
+
+        assertEquals(FeedLayout.UNIFIED, vm.uiState.first { !it.alsoNew && it.highlights.isEmpty() }.layout)
+        assertFalse(viewModel().uiState.first { it.items?.size == 3 }.alsoNew)
+
+        vm.showAlsoNew(true)
+
+        assertTrue(vm.uiState.first { it.highlights.isNotEmpty() }.alsoNew)
     }
 
     @Test fun aTypeFeedIsTheUnifiedLayoutEvenWithDrownedSubscriptions() = runTest {
@@ -868,7 +883,6 @@ class FeedViewModelTest : UiTest() {
 
         assertEquals(FeedKind.AUTOMATIC, state.kind)
         assertEquals(FeedKind.COMICS, state.effective)
-        assertTrue(state.alsoNew)
         assertEquals(listOf(HighlightKind.COMICS, HighlightKind.VIDEOS), state.highlights.map { it.kind })
         assertEquals(listOf("v", "c1"), state.items?.map { it.itemId })
     }
@@ -938,7 +952,6 @@ class FeedViewModelTest : UiTest() {
 
         assertEquals(FeedKind.AUTOMATIC, state.kind)
         assertEquals(FeedKind.COMICS, state.effective)
-        assertTrue(state.alsoNew)
         assertEquals(FeedLayout.HIGHLIGHTS, state.layout)
         assertEquals(listOf(HighlightKind.COMICS, HighlightKind.VIDEOS), state.highlights.map { it.kind })
         assertEquals(listOf("comic-rare"), state.highlights.first { it.kind == HighlightKind.COMICS }.entries.map { it.key.creatorId })
@@ -959,7 +972,6 @@ class FeedViewModelTest : UiTest() {
         val state = vm.uiState.first { it.kind == FeedKind.DYNAMIC && it.highlights.size == 2 && it.items?.size == 3 }
 
         assertEquals(FeedKind.DYNAMIC, state.effective)
-        assertFalse(state.alsoNew)
         assertEquals(listOf(HighlightKind.PODCASTS, HighlightKind.VIDEOS), state.highlights.map { it.kind })
     }
 

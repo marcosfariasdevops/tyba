@@ -463,11 +463,11 @@ class ScreenshotTest {
         clickTag("feed-inbox-older-than")
     }
 
-    /** The Videos highlight opened the Inbox on its one drowned channel. */
+    /** A card of Also new opened the Inbox on its one drowned channel. */
     @Test fun feedInboxHighlight() = everyClass("feed-inbox-highlight", ::seedDrowned) {
-        val section = "feed-highlight-section-VIDEOS"
-        waitUntil(timeoutMillis = 10_000) { listOf(section, "feed-highlight-VIDEOS").any { onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() } }
-        clickTag(if (onAllNodesWithTag(section).fetchSemanticsNodes().isNotEmpty()) section else "feed-highlight-VIDEOS")
+        val card = "feed-highlight-work-fake-tube-hl-weekly"
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(card).fetchSemanticsNodes().isNotEmpty() }
+        clickTag(card)
         clickTag("feed-inbox-group-publisher/fake-tube/hl-weekly")
     }
 
