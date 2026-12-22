@@ -153,11 +153,15 @@ private suspend fun currentEvents(db: TybaDatabase, logical: LogicalEntry): List
 
 /**
  * Gives each pending event the earliest acknowledgement among its copies, whatever their entry keys: an acknowledgement synced from
- * another device, or merged from a backup, brings its whole row with the key that device had. An entry with an undone copy stays pending.
+ * another device, or merged from a backup, brings its whole row with the key that device had. An entry with an undone copy stays pending,
+ * and so does one whose only acknowledged copy is in another section.
  */
 internal suspend fun settleAcknowledgedCopies(db: TybaDatabase) {
     for (pending in db.inbox().pendingWithAcknowledgedCandidate(InboxAckOrigin.UNDONE)) {
-        val copies = currentEvents(db, logicalEntry(db, pending.source, pending.itemId, pending.creatorId, pending.entry, db.feed()::entriesOfNumber))
+        val logical = logicalEntry(db, pending.source, pending.itemId, pending.creatorId, pending.entry, db.feed()::entriesOfNumber)
+        // why: the row's own key can be one its copies no longer give (an undone copy recorded before a rematch), and an undo under it counts too
+        val copies = (currentEvents(db, logical) + db.inbox().currentEventsByEntryKeys(listOf(pending.entryKey)))
+            .filterNot { inDifferentSections(it.entry, pending.entry) }
         if (copies.any { it.ackAtMillis == null && it.ackOrigin == InboxAckOrigin.UNDONE }) continue
         val twin = copies.filter { it.ackAtMillis != null }.minWithOrNull(compareBy<InboxEvent>({ it.ackAtMillis }, { it.source }, { it.itemId })) ?: continue
         val ackAt = twin.ackAtMillis ?: continue

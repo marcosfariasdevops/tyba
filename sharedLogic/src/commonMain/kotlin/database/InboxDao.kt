@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * One SQL-grouped part of a pending Inbox group ([isSeries] 1 for a series work, 0 for a followed publisher): its entries of one [source],
  * [contentRating], [type] and follow ([subSource], [subCreatorId]). An entry is in exactly one part, so the counts of a group's parts add up.
+ * Read per entry, a part is one entry, with its title and creator in [entryTitle] and [entryCreator]; else both are null.
  */
 public data class InboxGroupRow(
     val isSeries: Int,
@@ -26,13 +27,33 @@ public data class InboxGroupRow(
     val pendingCount: Int,
     val newestAtMillis: Long,
     val oldestPendingAtMillis: Long,
+    val entryTitle: String? = null,
+    val entryCreator: String? = null,
 )
 
-// why: a pending row whose entry key has an acknowledged row in a current generation is settled, not pending
-private const val PENDING_ROW: String =
-    "e.ackAtMillis IS NULL AND NOT EXISTS (SELECT 1 FROM inbox_events a " +
+// why: an undo on one device can meet an acknowledgement of another copy from a second one; the undo wins for the whole entry, in every read
+// and in the settling, or the entry would come back only when the prune deletes the acknowledged copy
+private const val NOT_UNDONE: String =
+    "NOT EXISTS (SELECT 1 FROM inbox_events u " +
+        "JOIN follow_states fu ON fu.source = u.subSource AND fu.creatorId = u.subCreatorId AND fu.generation = u.generation " +
+        "WHERE u.entryKey = e.entryKey AND u.ackAtMillis IS NULL AND u.ackOrigin = 'UNDONE')"
+
+// why: a pending row whose entry key has an acknowledged row in a current generation is settled, not pending, unless a copy was undone
+private const val ACKNOWLEDGED_TWIN: String =
+    "EXISTS (SELECT 1 FROM inbox_events a " +
         "JOIN follow_states fa ON fa.source = a.subSource AND fa.creatorId = a.subCreatorId AND fa.generation = a.generation " +
-        "WHERE a.entryKey = e.entryKey AND a.ackAtMillis IS NOT NULL)"
+        "WHERE a.entryKey = e.entryKey AND a.ackAtMillis IS NOT NULL) AND " + NOT_UNDONE
+private const val PENDING_ROW: String = "e.ackAtMillis IS NULL AND NOT (" + ACKNOWLEDGED_TWIN + ")"
+
+// why: a publication dated more than a day after it was first seen is misdated, so its discovery dates it (InboxEvent.eventAtMillis)
+private const val EVENT_AT: String =
+    "(CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END)"
+
+// why: the event does not store whether an item is a short or members-only, so the feed row says it; an item whose feed row is gone shows
+private const val SHOWN_KIND: String =
+    "(:showLives OR e.type != 'LIVE') " +
+        "AND (:showShorts OR NOT EXISTS (SELECT 1 FROM feed_items s WHERE s.source = e.source AND s.itemId = e.itemId AND s.short = 1)) " +
+        "AND (:showMembersOnly OR NOT EXISTS (SELECT 1 FROM feed_items m WHERE m.source = e.source AND m.itemId = e.itemId AND m.membersOnly = 1))"
 
 // why: "Show in Inbox" filters reads only, so a hidden follow's rows stay as they are; a follow without a subscription row counts as shown
 private const val SHOWN_ROW: String =
@@ -119,7 +140,8 @@ public interface InboxDao {
 
     /**
      * The parts of the pending groups with counts and event-time ranges, computed in SQL; only current follow generations count. A part has
-     * one source and rating, so the content gate decides on whole parts and no read goes through every event.
+     * one source and rating, so the content gate decides on whole parts and no read goes through every event. With [perEntry] each part is
+     * one entry with its title and creator, for the hidden words, which cannot be matched in the database.
      */
     @Query(
         "SELECT " +
@@ -129,31 +151,40 @@ public interface InboxDao {
             "e.source AS source, e.contentRating AS contentRating, e.type AS type, e.subSource AS subSource, e.subCreatorId AS subCreatorId, " +
             "COALESCE(MAX(CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN json_extract(e.episode, '$.seriesTitle') ELSE e.creatorName END), '') AS title, " +
             "COUNT(DISTINCT e.entryKey) AS pendingCount, " +
-            "MAX(CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) AS newestAtMillis, " +
-            "MIN(CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) AS oldestPendingAtMillis " +
+            "MAX($EVENT_AT) AS newestAtMillis, " +
+            "MIN($EVENT_AT) AS oldestPendingAtMillis, " +
+            "MAX(CASE WHEN :perEntry THEN e.title END) AS entryTitle, " +
+            "MAX(CASE WHEN :perEntry THEN e.creatorName END) AS entryCreator " +
             "FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
-            "WHERE $PENDING_ENTRY GROUP BY isSeries, groupSource, groupKeyId, e.source, e.contentRating, e.type, e.subSource, e.subCreatorId",
+            "WHERE $PENDING_ENTRY AND $SHOWN_KIND GROUP BY isSeries, groupSource, groupKeyId, e.source, e.contentRating, e.type, e.subSource, e.subCreatorId, " +
+            "CASE WHEN :perEntry THEN e.itemId ELSE '' END",
     )
-    public fun observePendingGroups(): Flow<List<InboxGroupRow>>
+    public fun observePendingGroups(showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean, perEntry: Boolean): Flow<List<InboxGroupRow>>
 
     /** Pending events of one series work, in reading order. */
     @Query(
         "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
-            "WHERE $PENDING_ENTRY AND e.source = :source AND json_extract(e.episode, '$.seriesId') = :seriesId " +
+            "WHERE $PENDING_ENTRY AND $SHOWN_KIND AND e.source = :source AND json_extract(e.episode, '$.seriesId') = :seriesId " +
             "ORDER BY COALESCE(json_extract(e.episode, '$.section'), 0) ASC, COALESCE(json_extract(e.episode, '$.number'), 0) ASC, " +
             "e.firstSeenAtMillis ASC, e.source ASC, e.itemId ASC",
     )
-    public fun observeSeriesEntries(source: String, seriesId: String): Flow<List<InboxEvent>>
+    public fun observeSeriesEntries(source: String, seriesId: String, showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean): Flow<List<InboxEvent>>
 
     /** Pending events of one followed publisher without an entry, newest event first. */
     @Query(
         "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
-            "WHERE $PENDING_ENTRY AND e.subSource = :subSource AND e.subCreatorId = :subCreatorId " +
+            "WHERE $PENDING_ENTRY AND $SHOWN_KIND AND e.subSource = :subSource AND e.subCreatorId = :subCreatorId " +
             "AND json_extract(e.episode, '$.seriesId') IS NULL " +
-            "ORDER BY (CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) DESC, " +
-            "e.firstSeenAtMillis DESC, e.source ASC, e.itemId ASC",
+            "ORDER BY $EVENT_AT DESC, e.firstSeenAtMillis DESC, e.source ASC, e.itemId ASC",
     )
-    public fun observePublisherEntries(subSource: String, subCreatorId: String): Flow<List<InboxEvent>>
+    public fun observePublisherEntries(subSource: String, subCreatorId: String, showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean): Flow<List<InboxEvent>>
+
+    /** The pending entries the Inbox lists of the follows whose `feedKey`s are [members], dated at or after [sinceMillis], for the Feed's highlights. */
+    @Query(
+        "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "WHERE $PENDING_ENTRY AND $SHOWN_KIND AND (e.subSource || char(31) || e.subCreatorId) IN (:members) AND $EVENT_AT >= :sinceMillis",
+    )
+    public fun observePendingSince(members: List<String>, sinceMillis: Long, showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean): Flow<List<InboxEvent>>
 
     /** The pending events of [entryKeys] in their follows' current generations, those of follows the Inbox hides included, so a copy never outlives its entry. */
     @Query(
@@ -165,21 +196,33 @@ public interface InboxDao {
     /** The pending entries the Inbox lists under one series work, optionally only those older than [olderThanMillis]. */
     @Query(
         "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
-            "WHERE $PENDING_ENTRY AND e.source = :source AND json_extract(e.episode, '$.seriesId') = :seriesId " +
-            "AND (:olderThanMillis IS NULL OR (CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 " +
-            "THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) < :olderThanMillis)",
+            "WHERE $PENDING_ENTRY AND $SHOWN_KIND AND e.source = :source AND json_extract(e.episode, '$.seriesId') = :seriesId " +
+            "AND (:olderThanMillis IS NULL OR $EVENT_AT < :olderThanMillis)",
     )
-    public suspend fun pendingOfSeries(source: String, seriesId: String, olderThanMillis: Long?): List<InboxEvent>
+    public suspend fun pendingOfSeries(
+        source: String,
+        seriesId: String,
+        olderThanMillis: Long?,
+        showShorts: Boolean,
+        showLives: Boolean,
+        showMembersOnly: Boolean,
+    ): List<InboxEvent>
 
     /** The pending entries the Inbox lists under one publisher, optionally only those older than [olderThanMillis]. */
     @Query(
         "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
-            "WHERE $PENDING_ENTRY AND e.subSource = :subSource AND e.subCreatorId = :subCreatorId " +
+            "WHERE $PENDING_ENTRY AND $SHOWN_KIND AND e.subSource = :subSource AND e.subCreatorId = :subCreatorId " +
             "AND json_extract(e.episode, '$.seriesId') IS NULL " +
-            "AND (:olderThanMillis IS NULL OR (CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 " +
-            "THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) < :olderThanMillis)",
+            "AND (:olderThanMillis IS NULL OR $EVENT_AT < :olderThanMillis)",
     )
-    public suspend fun pendingOfPublisher(subSource: String, subCreatorId: String, olderThanMillis: Long?): List<InboxEvent>
+    public suspend fun pendingOfPublisher(
+        subSource: String,
+        subCreatorId: String,
+        olderThanMillis: Long?,
+        showShorts: Boolean,
+        showLives: Boolean,
+        showMembersOnly: Boolean,
+    ): List<InboxEvent>
 
     /** Gives the pending rows with a history row of the same item its time and [origin], except the ones marked [undone]. */
     @Query(
@@ -190,12 +233,8 @@ public interface InboxDao {
     )
     public suspend fun settleWatched(origin: InboxAckOrigin, undone: InboxAckOrigin)
 
-    /** The pending rows whose entry key has an acknowledged row in a current generation. */
-    @Query(
-        "SELECT e.* FROM inbox_events e WHERE e.ackAtMillis IS NULL AND EXISTS (SELECT 1 FROM inbox_events a " +
-            "JOIN follow_states fa ON fa.source = a.subSource AND fa.creatorId = a.subCreatorId AND fa.generation = a.generation " +
-            "WHERE a.entryKey = e.entryKey AND a.ackAtMillis IS NOT NULL)",
-    )
+    /** The pending rows whose entry key has an acknowledged row in a current generation, those of an entry with an undone copy left out: the rows the reads count as settled. */
+    @Query("SELECT e.* FROM inbox_events e WHERE e.ackAtMillis IS NULL AND $ACKNOWLEDGED_TWIN")
     public suspend fun pendingWithAcknowledgedTwin(): List<InboxEvent>
 
     /**

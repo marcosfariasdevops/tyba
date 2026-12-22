@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
@@ -20,8 +19,6 @@ public data class FeedFilter(
     val categories: Set<String> = emptySet(),
     /** Upload frequencies to keep, by the channel's stored gap ([uploadFrequency]). */
     val frequencies: Set<UploadFrequency> = emptySet(),
-    /** Only these subscriptions' items, with every other pick (and the group's members) still applying; empty keeps every subscription. */
-    val subscriptions: Set<SubKey> = emptySet(),
     /** Groups whose channels' items are left out; an exclusion wins over an included group. */
     val excludedGroups: Set<Long> = emptySet(),
     /** Content types to leave out; an exclusion wins over an included type. */

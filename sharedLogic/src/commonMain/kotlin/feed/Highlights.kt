@@ -1,8 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -10,11 +9,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.feedKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.eventAtMillis
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.follow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.passes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -25,14 +27,14 @@ import kotlinx.coroutines.flow.flowOf
 /** How many covers a [HighlightGroup] keeps for its stack. */
 private const val GROUP_COVERS = 3
 
-/** What a drowned subscription is, as the Dynamic feed's highlights group it; the order is the display order. */
+/** What a highlighted subscription is, as the Feed's highlights group it; the order is the display order. */
 public enum class HighlightKind { SERIES, COMICS, MUSIC, PODCASTS, BOOKS, VIDEOS }
 
 /**
- * One drowned subscription in a group: [newItems] unseen items, the newest from [newestMillis], drawn with [cover] (its newest unseen thumbnail, else its avatar)
- * and [avatar] (its subscription avatar, distinct from the cover so a channel shows it); [frequency] is its upload cadence and [paused] whether it stopped
- * posting for more than three of its gaps. When [blurred] (every unseen item is blurred by the content gate) there is no cover at all, not even the avatar,
- * and the name is drawn masked, as the Comics card does.
+ * One highlighted subscription in a group: [newItems] recent pending Inbox entries, the newest from [newestMillis], drawn with [cover] (its newest pending
+ * thumbnail, else its avatar) and [avatar] (its subscription avatar, distinct from the cover so a channel shows it); [frequency] is its upload cadence and
+ * [paused] whether it stopped posting for more than three of its gaps. When [blurred] (every one of those entries is blurred by the content gate) there is no
+ * cover at all, not even the avatar, and the name is drawn masked, as the Comics card does.
  */
 public data class HighlightEntry(
     val key: SubKey,
@@ -46,15 +48,15 @@ public data class HighlightEntry(
     val avatar: String? = null,
 )
 
-/** The drowned subscriptions of one [kind]: [works] of them with [items] unseen items together, and up to three of their [covers]. */
+/** The highlighted subscriptions of one [kind]: [works] of them with [items] pending entries together, and up to three of their [covers]. */
 public data class HighlightGroup(val kind: HighlightKind, val entries: List<HighlightEntry>, val works: Int, val items: Int, val covers: List<String>)
 
 /**
- * A drowned [subscription] with what its unseen feed items say: the [dominantType] (the most common one), how many there are ([newItems]),
- * when the newest unseen was published ([newestMillis]) and its thumbnail ([cover], null when it has none); [blurred] when the content gate blurs every one of them.
- * [newestUploadMillis] is when the subscription last uploaded anything, watched or not, and decides whether it is paused.
+ * A highlighted [subscription] with what its recent pending Inbox entries say: the [dominantType] (the most common one), how many there are ([newItems]),
+ * when the newest came out ([newestMillis]) and its thumbnail ([cover], null when it has none); [blurred] when the content gate blurs every one of them.
+ * [newestUploadMillis] is when the subscription last uploaded anything, seen or not, and decides whether it is paused.
  */
-public data class DrownedWork(
+public data class HighlightedWork(
     val subscription: Subscription,
     val dominantType: ContentType,
     val newItems: Int,
@@ -89,10 +91,10 @@ public fun highlightKind(kind: SubscriptionKind, type: ContentType): HighlightKi
 }
 
 /**
- * The highlight groups of the [drowned] subscriptions, in [HighlightKind] order and only the kinds that have entries; a group's entries
- * come newest first, and a subscription with nothing unseen has no entry.
+ * The highlight groups of [highlighted], in [HighlightKind] order and only the kinds that have entries; a group's entries
+ * come newest first, and a subscription with nothing pending has no entry.
  */
-public fun highlightGroups(drowned: List<DrownedWork>, nowMillis: Long): List<HighlightGroup> = drowned.filter { it.newItems > 0 }
+public fun highlightGroups(highlighted: List<HighlightedWork>, nowMillis: Long): List<HighlightGroup> = highlighted.filter { it.newItems > 0 }
     .groupBy { highlightKind(it.subscription.kind, it.dominantType) }
     .entries.sortedBy { it.key }
     .map { (kind, works) ->
@@ -101,7 +103,7 @@ public fun highlightGroups(drowned: List<DrownedWork>, nowMillis: Long): List<Hi
     }
 
 // why: a blurred work must not fall back to its avatar, which is the work's own artwork and would show what the gate blurs
-private fun DrownedWork.entry(nowMillis: Long): HighlightEntry {
+private fun HighlightedWork.entry(nowMillis: Long): HighlightEntry {
     val subscription = subscription
     return HighlightEntry(
         key = subscription.key,
@@ -116,37 +118,39 @@ private fun DrownedWork.entry(nowMillis: Long): HighlightEntry {
     )
 }
 
-/** What a subscription's unseen feed items add up to: see [DrownedWork]. */
-internal data class UnseenSummary(val dominantType: ContentType, val newItems: Int, val newestMillis: Long, val cover: String?, val blurred: Boolean)
-
-private fun FeedItem.at(): Long = publishedAtMillis ?: fetchedAtMillis
+/** What a subscription's recent pending entries add up to: see [HighlightedWork]. */
+internal data class PendingSummary(val dominantType: ContentType, val newItems: Int, val newestMillis: Long, val cover: String?, val blurred: Boolean)
 
 /**
- * Each subscription's unseen items from [rows] under [gate]: an item the gate hides is dropped, so it neither counts nor lends its
+ * Each follow's pending entries from [events] under [gate]: an entry the gate hides is dropped, so it neither counts nor lends its
  * thumbnail; a blurred one counts but does not lend it. The summary holds the count, the type with most of them (the newest breaks a tie),
- * the newest one's time, the thumbnail of the newest item shown unblurred, and whether every item is blurred.
+ * the newest one's time, the thumbnail of the newest entry shown unblurred, and whether every entry is blurred.
  */
-internal fun unseenOf(rows: List<FeedItem>, gate: ContentGate): Map<SubKey, UnseenSummary> = rows.filter { gate.visibility(it) != ContentVisibility.HIDE }
-    .groupBy { SubKey(it.source, it.creatorId) }
-    .mapValues { (_, items) ->
-        val byType = items.groupBy { it.type }
-        UnseenSummary(
-            dominantType = byType.maxWith(compareBy<Map.Entry<ContentType, List<FeedItem>>> { it.value.size }.thenBy { e -> e.value.maxOf { it.at() } }).key,
-            newItems = items.size,
-            newestMillis = items.maxOf { it.at() },
-            cover = items.filter { gate.visibility(it) == ContentVisibility.SHOW }.maxByOrNull { it.at() }?.thumbnail,
-            blurred = items.none { gate.visibility(it) == ContentVisibility.SHOW },
+internal fun pendingOf(events: List<InboxEvent>, gate: ContentGate): Map<SubKey, PendingSummary> = gate.visible(events)
+    .groupBy { it.follow }
+    .mapValues { (_, entries) ->
+        val shown = entries.filter { gate.visibility(it) == ContentVisibility.SHOW }
+        val byType = entries.groupBy { it.type }
+        PendingSummary(
+            dominantType = byType.maxWith(compareBy<Map.Entry<ContentType, List<InboxEvent>>> { it.value.size }.thenBy { e -> e.value.maxOf { it.eventAtMillis } }).key,
+            newItems = entries.size,
+            newestMillis = entries.maxOf { it.eventAtMillis },
+            cover = shown.maxByOrNull { it.eventAtMillis }?.thumbnail,
+            blurred = shown.isEmpty(),
         )
     }
 
-/** The Feed's highlight groups: the Dynamic feed's drowned subscriptions and Automatic's Also new subscriptions, with new items, grouped by what they are. */
+/**
+ * The Feed's highlight groups: the subscriptions the main list underserves, with what the Inbox still holds of them from the Recent window,
+ * grouped by what they are. An acknowledged entry leaves; an older pending one stays in the Inbox alone.
+ */
 public interface FeedHighlights {
-    /** The [HighlightGroup]s now: recomputed when the shares, the subscriptions, the feed, what was watched or the content gate change. */
+    /** The [HighlightGroup]s of the drowned subscriptions: recomputed when the shares, the subscriptions, the Inbox, the Recent window, the distraction rules or the content gate change. */
     public fun highlights(): Flow<List<HighlightGroup>>
 
     /**
      * The Also new [HighlightGroup]s while Automatic resolves to [main]: subscriptions of another family and subscriptions of [main]
-     * whose upload frequency is [UploadFrequency.RARELY] for that family, with unseen items, under the same gate and distraction rules.
+     * whose upload frequency is [UploadFrequency.RARELY] for that family, with recent pending entries, under the same gate and distraction rules.
      */
     public fun alsoNew(main: FeedKind): Flow<List<HighlightGroup>>
 }
@@ -164,64 +168,63 @@ internal class RoomFeedHighlights(
     private val db: TybaDatabase,
     private val shares: FeedShares,
     private val gatekeeper: ContentGatekeeper,
-    private val channels: ChannelRepository,
+    private val prefs: PrefStore,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : FeedHighlights {
     override fun highlights(): Flow<List<HighlightGroup>> = groupsOf(
-        combine(shares.shares(), db.subscriptions().observe(), channels.distractions()) { shareOf, subs, d ->
-            subs.filter { shareOf[it.key]?.drowned == true } to d
-        },
+        combine(shares.shares(), db.subscriptions().observe()) { shareOf, subs -> subs.filter { shareOf[it.key]?.drowned == true } },
     )
 
     override fun alsoNew(main: FeedKind): Flow<List<HighlightGroup>> = groupsOf(
-        combine(db.subscriptions().observe(), db.feed().observeTypeCounts(), channels.distractions()) { subs, counts, d ->
+        combine(db.subscriptions().observe(), db.feed().observeTypeCounts()) { subs, counts ->
             val families = counts.groupBy { SubKey(it.source, it.creatorId) }.mapValues { (_, rows) -> dominantSubscriptionType(rows) }
-            subs.filter { it.alsoNew(main, families[it.key]) } to d
+            subs.filter { it.alsoNew(main, families[it.key]) }
         },
     )
 
-    // why: only the selected subscriptions' unseen items are read (they are low volume), so the gate and the Feed's distraction rules run
-    // on the rows themselves and a hidden item can neither count nor lend its thumbnail as a cover
+    private data class Scope(val subs: List<Subscription>, val rules: Distractions, val window: RecentWindow)
+
+    // why: only the selected subscriptions' recent entries are read (they are low volume), so the gate and the hidden words run on the rows
+    // themselves and a hidden one can neither count nor lend its thumbnail as a cover
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun groupsOf(selected: Flow<Pair<List<Subscription>, Distractions>>): Flow<List<HighlightGroup>> = selected.distinctUntilChanged().flatMapLatest { (subs, d) ->
-        if (subs.isEmpty()) {
-            flowOf(emptyList())
-        } else {
-            val keys = subs.map { it.key }
-            val members = keys.map { it.feedKey() }
-            val sources = keys.map { it.source }.distinct()
-            val creators = keys.map { it.creatorId }.distinct()
-            // why: a refresh writes feed_items many times, so the reads settle like the Feed's (the first read stays immediate)
-            val rows = db.feed().observeUnseenOf(
-                members = members,
-                sources = sources,
-                creators = creators,
-                showShorts = !d.hideShorts,
-                showLives = !d.hideLives,
-                showMembersOnly = !d.hideMembersOnly,
-            ).settled()
-            val newestUploads = db.feed().observeNewestUploads(members, sources, creators).settled()
-            combine(rows, newestUploads, gatekeeper.contentGate()) { unseenRows, uploads, gate ->
-                val unseen = unseenOf(unseenRows.filterNot { d.hides(Surface.FEED, it.candidate()) }, gate)
-                val uploadedAt = uploads.associate { SubKey(it.source, it.creatorId) to it.newestMillis }
-                highlightGroups(
-                    subs.mapNotNull { sub ->
-                        unseen[sub.key]?.let { summary ->
-                            DrownedWork(
-                                sub,
-                                summary.dominantType,
-                                summary.newItems,
-                                summary.newestMillis,
-                                summary.cover,
-                                summary.blurred,
-                                newestUploadMillis = uploadedAt[sub.key] ?: summary.newestMillis,
-                            )
-                        }
-                    },
-                    clock(),
-                )
+    private fun groupsOf(selected: Flow<List<Subscription>>): Flow<List<HighlightGroup>> = combine(selected, prefs.distractions(), prefs.pref(RecentWindowPref), ::Scope)
+        .distinctUntilChanged()
+        .flatMapLatest { (subs, rules, window) ->
+            if (subs.isEmpty()) {
+                flowOf(emptyList())
+            } else {
+                val keys = subs.map { it.key }
+                val members = keys.map { it.feedKey() }
+                // why: a refresh writes these tables many times, so the reads settle like the Feed's (the first read stays immediate)
+                val events = db.inbox().observePendingSince(
+                    members = members,
+                    sinceMillis = recentCutoff(clock(), window),
+                    showShorts = !rules.hideShorts,
+                    showLives = !rules.hideLives,
+                    showMembersOnly = !rules.hideMembersOnly,
+                ).settled()
+                val newestUploads = db.feed().observeNewestUploads(members, keys.map { it.source }.distinct(), keys.map { it.creatorId }.distinct()).settled()
+                combine(events, newestUploads, gatekeeper.contentGate()) { pending, uploads, gate ->
+                    val summaries = pendingOf(pending.filter { it.passes(rules) }, gate)
+                    val uploadedAt = uploads.associate { SubKey(it.source, it.creatorId) to it.newestMillis }
+                    highlightGroups(
+                        subs.mapNotNull { sub ->
+                            summaries[sub.key]?.let { summary ->
+                                HighlightedWork(
+                                    sub,
+                                    summary.dominantType,
+                                    summary.newItems,
+                                    summary.newestMillis,
+                                    summary.cover,
+                                    summary.blurred,
+                                    newestUploadMillis = uploadedAt[sub.key] ?: summary.newestMillis,
+                                )
+                            }
+                        },
+                        clock(),
+                    )
+                }
             }
-        }
-    }.distinctUntilChanged()
+        }.distinctUntilChanged()
 }

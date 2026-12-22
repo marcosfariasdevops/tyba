@@ -23,14 +23,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideExploreFeedsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideLivesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideMembersOnlyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideShortsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
@@ -38,7 +34,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
@@ -200,12 +195,11 @@ internal class RoomChannelRepository(
     )
 
     override fun distractions(): Flow<Distractions> = combine(
-        combine(prefs.pref(HideShortsPref), prefs.pref(HideLivesPref), prefs.pref(HideUpNextPref), prefs.pref(HideExploreFeedsPref), prefs.pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
-        prefs.pref(HiddenWordsPref),
+        prefs.distractions(),
         prefs.pref(HiddenChannelsPref),
         db.subscriptions().observe().map { subs -> subs.mapTo(HashSet()) { it.key } }.distinctUntilChanged(),
-    ) { b, words, hiddenChannels, subscribed ->
-        Distractions(b[0], b[1], b[2], b[3], b[4], words, hiddenChannels.map { it.key }.filterNot { it in subscribed }.toSet())
+    ) { rules, hiddenChannels, subscribed ->
+        rules.copy(channels = hiddenChannels.map { it.key }.filterNot { it in subscribed }.toSet())
     }.distinctUntilChanged()
 
     override fun upNext(detail: Detail?, sourceKey: String): Flow<UpNext> = distractions().map { it.upNext(detail, sourceKey) }
