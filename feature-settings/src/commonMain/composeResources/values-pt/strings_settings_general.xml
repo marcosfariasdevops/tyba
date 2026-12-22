@@ -1,4 +1,5 @@
 <resources>
     <string name="settings_search">Buscar nas configurações</string>
     <string name="settings_search_none">Nenhuma configuração corresponde a “%1$s”</string>
+    <string name="settings_search_depends">Depende de “%1$s”</string>
 </resources>
