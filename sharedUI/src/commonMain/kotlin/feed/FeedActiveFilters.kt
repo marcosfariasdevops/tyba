@@ -11,15 +11,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.ActiveViewChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilters
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Feed's active filters as removable chips (docs/ui.md): nothing while [applied] is empty, else one chip per choice and a Clear filters button.
+ * The Feed's active filters as removable chips (docs/ui.md), after the chip of the saved view it shows ([views]): nothing with neither, else one chip per choice
+ * and a Clear filters button.
  */
 @Composable
 internal fun FeedActiveFilters(
@@ -30,7 +33,8 @@ internal fun FeedActiveFilters(
     onRemove: (AppliedChoice) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
-) = AppliedFilters(appliedFilters(applied, installed, groups, subscriptions), "feed", onRemove, onClear, modifier)
+    views: SavedViewsPicker? = null,
+) = AppliedFilters(appliedFilters(applied, installed, groups, subscriptions), "feed", onRemove, onClear, modifier, view = views?.takeIf { it.views.active != null }?.let { { ActiveViewChip(it) } })
 
 /** What the chips of [applied] say, in their order, an exclusion saying that it is one. */
 @Composable

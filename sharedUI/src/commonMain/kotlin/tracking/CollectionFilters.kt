@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.ActiveViewChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetHeader
@@ -16,6 +17,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterQuickRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.summary
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -31,7 +35,8 @@ internal const val COLLECTION_TAG = "collection"
 
 /**
  * The collection's toolbar (docs/ui.md): the media families of [offers] as quick chips, when there are any to choose between, with the Filters button, then what
- * narrows the list as removable chips. A single media family is shown by its quick chip alone. [type] words the statuses and [installed] names the sources.
+ * narrows the list as removable chips. A single media family is shown by its quick chip alone. [type] words the statuses, [installed] names the sources, and
+ * [views] is the picker of the saved views, which All works alone has.
  */
 @Composable
 internal fun CollectionFilterBar(
@@ -44,6 +49,7 @@ internal fun CollectionFilterBar(
     onToggleFilters: () -> Unit,
     onRemove: (FacetValue) -> Unit,
     onClear: () -> Unit,
+    views: SavedViewsPicker? = null,
 ) {
     val family = picks.singleFamily
     val media = offers[FacetKind.MEDIA].orEmpty()
@@ -59,8 +65,10 @@ internal fun CollectionFilterBar(
             onPick = onPickMedia,
             onToggleFilters = onToggleFilters,
             showMedia = media.isNotEmpty(),
+            views = views?.let { { SavedViewsButton(it) } },
         )
-        AppliedFilters(applied, COLLECTION_TAG, onRemove, onClear)
+        AppliedFilters(applied, COLLECTION_TAG, onRemove, onClear, view = views?.takeIf { it.views.active != null }?.let { { ActiveViewChip(it) } })
+        if (views != null) SavedViewNotice(views.views)
     }
 }
 

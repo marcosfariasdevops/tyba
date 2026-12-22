@@ -171,7 +171,7 @@ private const val SKELETON_ROWS = 8
 /**
  * The Feed's Inbox (docs/ui.md): the pending groups, each opening onto its entries. [groups] is null while they load, which shows row
  * skeletons; an empty list draws [empty]. [entries] is read only for the groups in [expanded]. [scope] names what narrows the list, for the
- * act that marks all of it seen; null when nothing does.
+ * act that marks all of it seen; null when nothing does. The acts on the whole list wait until it is [settled].
  */
 @Composable
 internal fun InboxList(
@@ -179,6 +179,7 @@ internal fun InboxList(
     state: LazyListState,
     expanded: List<String>,
     scope: String?,
+    settled: Boolean,
     events: InboxEvents,
     entries: (InboxGroupKey) -> Flow<List<InboxEvent>>,
     subscriptions: List<Subscription>,
@@ -222,7 +223,7 @@ internal fun InboxList(
         LazyColumn(Modifier.widthIn(max = Sizes.formMax).fillMaxSize().testTag("feed-inbox-list"), state) {
             items(rows, key = { it.key }, contentType = { it::class }) { row ->
                 when (row) {
-                    InboxRow.Acts -> ListActs(scope, groups.any { hasOlder(it.oldestPendingAtMillis, today, zone) }, events)
+                    InboxRow.Acts -> ListActs(scope, settled, groups.any { hasOlder(it.oldestPendingAtMillis, today, zone) }, events)
                     is InboxRow.Head -> GroupRow(row, subscriptions, art, today, zone, events)
                     is InboxRow.Entry -> EntryRow(row.event, today, zone, events)
                 }
@@ -240,12 +241,12 @@ private fun InboxSkeleton() {
     }
 }
 
-/** The acts on every listed group, naming the [scope] they reach when a search or a filter narrows the list. */
+/** The acts on every listed group, naming the [scope] they reach when a search or a filter narrows the list; off until the list follows that name ([settled]). */
 @Composable
-private fun ListActs(scope: String?, older: Boolean, events: InboxEvents) {
+private fun ListActs(scope: String?, settled: Boolean, older: Boolean, events: InboxEvents) {
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm), horizontalArrangement = Arrangement.End, itemVerticalAlignment = Alignment.CenterVertically) {
-        TextButton({ events.onOlder(null) }, Modifier.testTag("feed-inbox-older-than"), enabled = older) { Text(stringResource(Res.string.feed_inbox_mark_older)) }
-        TextButton(events.onAllSeen, Modifier.testTag("feed-inbox-mark-all"), contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+        TextButton({ events.onOlder(null) }, Modifier.testTag("feed-inbox-older-than"), enabled = older && settled) { Text(stringResource(Res.string.feed_inbox_mark_older)) }
+        TextButton(events.onAllSeen, Modifier.testTag("feed-inbox-mark-all"), enabled = settled, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
             Icon(Icons.Default.DoneAll, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(if (scope == null) stringResource(Res.string.feed_inbox_mark_all) else stringResource(Res.string.feed_inbox_mark_scope, scope), maxLines = 2, overflow = TextOverflow.Ellipsis)
