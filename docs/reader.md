@@ -29,7 +29,7 @@ The reader opens comics (`ContentType.COMIC`, a chapter is an ordered list of pa
 - The page after the last one is a stop: it names the chapter finished and the next, and opens nothing by itself. One more forward turn (swipe, edge tap, key, wheel, or scrolling past the footer) or Read next opens the next chapter. When numbers skip, it warns "N chapters missing" and only Read next opens it. At the end of the work it says there is no next chapter. A re-pair of the spreads keeps the reader on the end page.
 - A turn back past the first page, or the previous chapter button, opens the previous chapter on its last screen. Opening a chapter from a list or bookmark keeps where it was left.
 - Next and previous visit entries, not items: releases of one entry (same section and number) are one stop. The release that opens is the first of: the language of the chapter being read, its group, the work's reading-language order, the source's order. Chapters the source cannot open are never a release. Hidden chapters (members-only switch, hidden words matched on the title, `Surface.READER`) are skipped; the series page still lists them and a chapter picked from a list always opens. "Skip read chapters" (off by default) passes over chapters already finished. Shorts, lives and hidden-channel rules do not apply to chapters.
-- Always on; the comic and book readers both use it. The player's next episode and Continue keep the source's order.
+- Always on; the comic and book readers both use it. Continue follows the same visit from the last chapter finished, so it never offers another release of it; for episodes it also visits entries, without the hidden rules. The player's next episode keeps the source's order.
 
 ### Watch together
 
