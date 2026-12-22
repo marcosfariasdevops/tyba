@@ -68,4 +68,8 @@
     <string name="settings_words_sfw">NSFW, desfocar, borrar, trabalho, público</string>
     <string name="settings_words_pair">código QR, QR code, vincular, conectar, adicionar aparelho</string>
     <string name="settings_words_library_start">Todas as obras, Novidades, página inicial</string>
+    <string name="settings_words_hide_finished">esconder assistidos, vistos, já lidos, terminados, ouvidos</string>
+    <string name="settings_words_notify_system">permissão, bloqueadas, permitir</string>
+    <string name="settings_words_notify_follows">silenciar, por canal, Mostrar em Pendentes</string>
+    <string name="settings_words_refresh_battery">Doze, otimização, economia de bateria, restrito, atraso</string>
 </resources>

@@ -68,4 +68,8 @@
     <string name="settings_words_sfw">NSFW、模糊、工作、公共场合</string>
     <string name="settings_words_pair">二维码、QR、连接、添加设备</string>
     <string name="settings_words_library_start">全部作品、更新、起始页</string>
+    <string name="settings_words_hide_finished">隐藏已看、看过、已读、听过、已完成</string>
+    <string name="settings_words_notify_system">权限、已阻止、允许</string>
+    <string name="settings_words_notify_follows">静音、单个频道、在待看中显示</string>
+    <string name="settings_words_refresh_battery">Doze、电池优化、省电模式、受限、延迟</string>
 </resources>

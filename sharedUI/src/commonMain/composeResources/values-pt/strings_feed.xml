@@ -10,7 +10,10 @@
     <string name="feed_empty_open_subscriptions">Ir para Inscrições</string>
     <string name="feed_progress">Atualizando %1$d / %2$d</string>
     <string name="feed_hide_watched">Ocultar concluídos</string>
-    <string name="feed_hide_watched_help">Oculta itens que você concluiu: um vídeo ou episódio assistido até o fim ou marcado como assistido, um capítulo de quadrinho ou livro lido até o fim, a última parte de um audiolivro. Transmissões ao vivo nunca contam como concluídas. Sua escolha vale nesta tela e não muda nenhuma configuração.</string>
+    <string name="feed_hide_watched_help">Oculta itens que você concluiu: um vídeo ou episódio assistido até o fim ou marcado como assistido, um capítulo de quadrinho ou livro lido até o fim, a última parte de um audiolivro. Transmissões ao vivo nunca contam como concluídas. Sua escolha vale nesta tela e não muda nenhuma configuração. Toda tela começa por Ocultar concluídos em Recentes, em Configurações › Feed e biblioteca.</string>
+    <string name="feed_hide_watched_same">Igual às Configurações</string>
+    <string name="feed_hide_watched_here_hides">Só nesta tela. As Configurações mostram os concluídos.</string>
+    <string name="feed_hide_watched_here_shows">Só nesta tela. As Configurações ocultam os concluídos.</string>
     <string name="feed_show_watched">Mostrar assistidos</string>
     <string name="feed_empty_all_watched">Você já assistiu a tudo aqui</string>
     <string name="feed_search">Pesquisar no feed</string>

@@ -202,6 +202,11 @@ val LocalDesktop = staticCompositionLocalOf { false }
 /** The desktop has a system tray the app can stay in. */
 val LocalTray = staticCompositionLocalOf { false }
 
+/** How the desktop shows a notification: its [SERVICE], the app's own [TRAY] icon, which is there only while the window is hidden, or [NONE]. */
+enum class DesktopNotifications { SERVICE, TRAY, NONE }
+
+val LocalDesktopNotifications = staticCompositionLocalOf { DesktopNotifications.SERVICE }
+
 /** What screens get from the app's frame: the [nav]igator, the [suite] of navigation it draws and the [window]'s Material size classes. */
 class Shell(val nav: Navigator, val suite: NavigationSuiteType, val window: WindowAdaptiveInfo) {
     val rail: Boolean get() = suite.isRail

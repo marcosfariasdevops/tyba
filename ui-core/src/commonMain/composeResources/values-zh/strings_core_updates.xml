@@ -1,5 +1,5 @@
 <resources>
-    <string name="updates_section_smart">智能更新</string>
+    <string name="updates_section_refresh">刷新</string>
     <string name="updates_refresh_now">立即刷新</string>
     <string name="updates_refresh_now_hint">检查到期的频道。停止会保留已获取的内容。</string>
     <string name="updates_smart">智能更新</string>

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +43,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_hides
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_same
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_frequency
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_sources
@@ -49,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_categories
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_content_types
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -61,10 +66,18 @@ internal class FeedNarrowing(
     val picked: Set<String>,
     val onToggleSource: (String) -> Unit,
     val hideWatched: Boolean,
+    val hideWatchedInSettings: Boolean,
     val onHideWatched: (Boolean) -> Unit,
     val icons: Map<String, ByteArray> = emptyMap(),
     val inbox: Boolean = false,
 )
+
+private val FeedNarrowing.hideFinishedSource: StringResource
+    get() = when (hideWatched) {
+        hideWatchedInSettings -> Res.string.feed_hide_watched_same
+        true -> Res.string.feed_hide_watched_here_hides
+        false -> Res.string.feed_hide_watched_here_shows
+    }
 
 /** The Feed's quick row (docs/ui.md): the media families of [choices], and Custom while the editor's media picks or a highlight's scope fit none of them. */
 @Composable
@@ -123,7 +136,7 @@ private fun SourceRow(narrowing: FeedNarrowing, source: String) {
     }
 }
 
-/** The switch that hides finished items in this view alone. */
+/** The switch that hides finished items in this view alone, which says whether the view or Settings holds. */
 @Composable
 private fun HideFinishedRow(narrowing: FeedNarrowing) {
     val label = stringResource(Res.string.feed_hide_watched)
@@ -134,7 +147,10 @@ private fun HideFinishedRow(narrowing: FeedNarrowing) {
                 .padding(vertical = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(narrowing.hideFinishedSource), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Switch(narrowing.hideWatched, null)
         }
         HelpButton(label, stringResource(Res.string.feed_hide_watched_help), Modifier.padding(start = Spacing.xs, end = Spacing.md))

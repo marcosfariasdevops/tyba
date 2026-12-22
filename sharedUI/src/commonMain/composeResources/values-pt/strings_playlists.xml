@@ -21,6 +21,5 @@
     <string name="playlists_synced_at">Sincronizada · %1$s</string>
     <string name="playlists_sync_now">Sincronizar agora</string>
     <string name="playlists_sync_failed">Falha ao sincronizar: %1$s</string>
-    <string name="playlists_read_only">Sincronizada da origem: copie para editar</string>
     <string name="playlists_save_synced">Salvar na biblioteca</string>
 </resources>

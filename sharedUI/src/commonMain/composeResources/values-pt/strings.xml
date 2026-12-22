@@ -1,7 +1,4 @@
 <resources>
     <string name="nav_browse">Explorar</string>
     <string name="nav_library">Biblioteca</string>
-    <string name="feed_view_close">Fechar opções de visualização</string>
-    <string name="common_search">Buscar</string>
-    <string name="layout_title">Layout</string>
 </resources>

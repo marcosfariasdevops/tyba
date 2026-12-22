@@ -168,35 +168,6 @@ public data class FeedItem(
     override val itemKind: ItemKind get() = kind
 }
 
-/**
- * One upload in Settings-independent "Updates" (Library): it notified, or would have under the notification rules.
- * A snapshot of the item, so it stays after the feed forgets it; [roundAtMillis] is when the refresh round saw it, [readAtMillis] null while unread.
- */
-@Entity(tableName = "updates", primaryKeys = ["source", "itemId"], indices = [Index("roundAtMillis")])
-public data class UpdateEntry(
-    override val source: String,
-    override val itemId: String,
-    override val creatorId: String,
-    override val creatorName: String,
-    override val type: ContentType,
-    override val title: String,
-    override val url: String,
-    override val thumbnail: String? = null,
-    override val durationSeconds: Long? = null,
-    val publishedAtMillis: Long? = null,
-    val roundAtMillis: Long,
-    val readAtMillis: Long? = null,
-    /** Which entry of which series this item is (API 1.24.0); null for anything else. */
-    @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
-    @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
-    /** The item's age rating when the source gave one (docs/library.md); the lists apply the limit and SFW mode to it. */
-    override val contentRating: ContentRating? = null,
-    /** [ItemKind.SERIES] for a card standing for a whole series (API 1.24.0); rows from before database 55 read as [ItemKind.MEDIA]. */
-    @ColumnInfo(defaultValue = "'MEDIA'") val kind: ItemKind = ItemKind.MEDIA,
-) : ItemRow {
-    override val itemKind: ItemKind get() = kind
-}
-
 /** How a follow's first successful refresh was established and which epoch its events belong to. The row outlives an unfollow, so the generation is never lost. */
 @Entity(tableName = "follow_states", primaryKeys = ["source", "creatorId"])
 public data class FollowState(
@@ -210,7 +181,7 @@ public data class FollowState(
     val baselineAtMillis: Long? = null,
 )
 
-/** How an [InboxEvent] was discovered: with a publish date, without one after the baseline, or copied from the legacy updates table. */
+/** How an [InboxEvent] was discovered: with a publish date, without one after the baseline, or copied from the updates table that database 57 dropped. */
 public enum class InboxDiscovery { DATED, UNDATED, LEGACY }
 
 /** How an [InboxEvent] was acknowledged: by opening it, marking it seen, consuming it, a peer's ack, the legacy read state, or an undo. */
@@ -218,7 +189,7 @@ public enum class InboxAckOrigin { OPEN, MARK_SEEN, CONSUMED, PEER, LEGACY, UNDO
 
 /**
  * One pending publication in the new Inbox (docs/library.md): a snapshot of its display fields plus the logical-entry key,
- * follow, generation and acknowledgement state. It lives separately from [UpdateEntry] until the legacy table is removed.
+ * follow, generation and acknowledgement state.
  */
 @Entity(
     tableName = "inbox_events",

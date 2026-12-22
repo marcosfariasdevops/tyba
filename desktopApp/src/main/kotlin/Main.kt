@@ -6,6 +6,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -205,6 +206,9 @@ fun main() {
         val shown by visibility.state.collectAsState()
         val visible = shown.visible
         val native = shown.native
+        // why: read once, off the main thread, as it asks the session bus; until it answers nothing claims that notifications are missing
+        val service by produceState(true) { value = withContext(ioDispatcher) { notificationServiceAnswers() } }
+        val notifications = desktopNotifications(service, awtTray = shown.trayAvailable && !native)
         val texts = trayTexts()
         // why: shrinking the window around nothing would leave an empty corner window
         val togglePip = {
@@ -305,7 +309,7 @@ fun main() {
             PipGeometry(pip, state, platform)
             val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests, watchQuit = watchQuit, confirmWatchQuit = confirmWatchQuit), lock = lock)
+                App(desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests, watchQuit = watchQuit, confirmWatchQuit = confirmWatchQuit, notifications = notifications), lock = lock)
                 if (controls != null) ResizeEdges(state)
             }
         }

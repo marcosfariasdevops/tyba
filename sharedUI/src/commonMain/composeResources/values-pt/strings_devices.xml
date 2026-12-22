@@ -15,7 +15,6 @@
     <string name="pair_title">Parear um dispositivo</string>
     <string name="pair_open">Abra Configurações › Dispositivos, sincronização e backup › Parear um dispositivo no outro também e escolha-o aqui.</string>
     <string name="pair_searching">Procurando dispositivos nesta rede…</string>
-    <string name="pair_address">Ou o endereço dele</string>
     <string name="pair_link_confirm">Parear com %1$s em %2$s?</string>
     <string name="pair_link_confirm_action">Parear</string>
     <string name="pair_link_invalid">Este link de pareamento não é válido</string>

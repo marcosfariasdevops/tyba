@@ -245,7 +245,7 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 ## Cache instead of the source
 
 - A fresh cached page is the answer: within its window the source is not called; past it, the cached page is drawn and the fetch replaces it. A row stamped ahead of the device clock is not fresh.
-- Two synced settings under Settings > Notifications & refresh > Smart updates: **Reuse pages for** (Never, 15 min, 30 min default, 1 h, 3 h) covers channel tab first pages (with their cursor) and Explore section first pages; **Reuse channel headers for** (Never, 6 h, 1 day default, 1 week) covers channel headers and Explore's section list. Never means always ask the source.
+- Two synced settings under Settings > Notifications & refresh > Refresh: **Reuse pages for** (Never, 15 min, 30 min default, 1 h, 3 h) covers channel tab first pages (with their cursor) and Explore section first pages; **Reuse channel headers for** (Never, 6 h, 1 day default, 1 week) covers channel headers and Explore's section list. Never means always ask the source.
 - Explore pages live in `channel_cache` with the source as owner (empty `creatorId`, keys `explore:sections` and `explore:feed:<section>`) and travel with the feed cache sync type, so a peer's fetch serves this device.
 - Pull-style refreshes still ask the source: a channel page's refresh, feed refresh rounds, every page after the first.
 - Rebuildable files go to the platform cache dir (`CacheDir`: `$XDG_CACHE_HOME/tyba` or `~/.cache/tyba` on Linux, in the Flatpak `~/.var/app/<id>/cache/tyba`; `%LOCALAPPDATA%\Tyba\Cache` on Windows; `~/Library/Caches/Tyba` on macOS; Android's `cacheDir`): images (Coil, 256 MB), converted subtitles, podcast transcripts.
