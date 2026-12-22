@@ -107,6 +107,9 @@ configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclud
 // golden run never rides on the other tests' load; `check` runs verifyScreenshots, `recordScreenshots` rewrites the goldens.
 tasks.named<Test>("jvmTest") {
     filter.excludeTestsMatching("*.screenshots.*")
+    // why: one JVM took 4 to 6 min for the module's UI tests, the longest task of the milestone gate and of the tests job (#1505); two
+    // leave half the runner's cores and memory (1 GB of heap each) to the tests of other modules that run beside them
+    maxParallelForks = 2
 }
 
 // why: one JVM runs all of this module's UI tests, and Gradle's default heap of 512 MB ran out at about 1800 of them: the worker then hung
