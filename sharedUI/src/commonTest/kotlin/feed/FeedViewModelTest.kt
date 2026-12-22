@@ -345,6 +345,41 @@ class FeedViewModelTest : UiTest() {
         assertEquals(3, vm.inboxTitles(3).size)
     }
 
+    @Test fun aHighlightOfPartOfAFamilyReadsAsCustomAndBackRestoresThePicks() = runTest {
+        seedDrowned()
+        val vm = viewModel()
+        vm.uiState.first { it.highlights.size == 2 && it.items?.size == 3 }
+        vm.pickMedia(Family.VIDEOS)
+        val before = vm.uiState.first { it.mediaChip == MediaChipState.Single(Family.VIDEOS) }
+
+        // why: the hourly channel is a video channel the highlight leaves out
+        vm.openHighlight(HighlightKind.VIDEOS)
+        assertEquals(MediaChipState.Custom, vm.uiState.first { it.highlight != null && it.mode == FeedMode.INBOX }.mediaChip)
+        vm.selectMode(FeedMode.RECENT)
+        // why: no chip stands for podcasts
+        vm.openHighlight(HighlightKind.PODCASTS)
+        assertEquals(MediaChipState.Custom, vm.uiState.first { it.highlight?.kind == HighlightKind.PODCASTS && it.mode == FeedMode.INBOX }.mediaChip)
+
+        vm.selectMode(FeedMode.RECENT)
+
+        val back = vm.uiState.first { it.mode == FeedMode.RECENT && it.highlight == null }
+        assertEquals(before.mediaChip, back.mediaChip)
+        assertEquals(before.selection, back.selection)
+        assertEquals(before.applied, back.applied)
+    }
+
+    @Test fun aHighlightOfAWholeFamilySelectsItsChip() = runTest {
+        seedDrowned()
+        db.subscriptions().upsert(Subscription("rss", "comic", "Comic", uploadGapMillis = 30 * DAY, kind = SubscriptionKind.SERIES))
+        graph.publish(listOf(item("c", "Chapter", 1, ContentType.COMIC, creator = "comic")))
+        val vm = viewModel()
+        vm.uiState.first { state -> state.highlights.any { it.kind == HighlightKind.COMICS } }
+
+        vm.openHighlight(HighlightKind.COMICS)
+
+        assertEquals(MediaChipState.Single(Family.COMICS), vm.uiState.first { it.highlight != null && it.mode == FeedMode.INBOX }.mediaChip)
+    }
+
     @Test fun oneWorkOfAHighlightOpensTheInboxOnItAlone() = runTest {
         seedDrowned()
         db.subscriptions().upsert(Subscription("rss", "monthly", "Monthly", uploadGapMillis = 30 * DAY))
@@ -450,7 +485,18 @@ class FeedViewModelTest : UiTest() {
             ),
         )
 
-        assertEquals(2, viewModel().uiState.first { it.olderInbox > 0 }.olderInbox)
+        val vm = viewModel()
+        assertEquals(2, vm.uiState.first { it.olderInbox > 0 }.olderInbox)
+
+        // why: the line opens the Inbox under the same picks and with no search, so it counts what the Inbox then lists
+        vm.pickMedia(Family.VIDEOS)
+        vm.uiState.first { it.olderInbox == 1 }
+        vm.selectMode(FeedMode.INBOX)
+        vm.search("an older search")
+        vm.selectMode(FeedMode.RECENT)
+        vm.openOlder()
+        assertEquals("", vm.query)
+        assertEquals(FeedMode.INBOX, vm.uiState.first { it.mode == FeedMode.INBOX }.mode)
     }
 
     @Test fun theHighlightsAreNotReadUnderATypeFeed() = runTest {

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
@@ -130,12 +131,17 @@ class FeedHighlightsTest : UiTest() {
         onNodeWithTag("feed-highlight-VIDEOS").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
 
         awaitScope("weekly", hidden = "pod")
+        // why: the hourly channel is a video channel too, so the scope is not all of Videos and the row must not say so
+        onNodeWithTag("feed-media-custom").assertIsSelected()
+        onNodeWithTag("feed-media-all").assertIsNotSelected()
         onNodeWithTag("feed-highlights").assertDoesNotExist()
         onNodeWithTag("feed-inbox-mark-all").assertTextEquals("Mark seen: Videos")
 
         runOnIdle { systemBack() }
 
         waitUntilAtLeastOneExists(hasTestTag("feed-highlight-VIDEOS"))
+        onNodeWithTag("feed-media-all").assertIsSelected()
+        onNodeWithTag("feed-media-custom").assertDoesNotExist()
         onNodeWithTag("feed-mode-recent").assertIsSelected()
         waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
     }

@@ -12,8 +12,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -122,6 +130,47 @@ class InboxFilterTest {
         lib.prefs.set(HideMembersOnlyPref, true)
         assertEquals(listOf("video"), lib.ids(busy))
         assertEquals(mapOf<InboxGroupKey, Int>(busy to 1, quiet to 1), lib.counts())
+    }
+
+    @Test fun aHiddenShortOrMembersOnlyEntryStaysHiddenAfterTheFeedPrune() = runTest {
+        val lib = seeded()
+        lib.prefs.set(HideShortsPref, true)
+        lib.prefs.set(HideMembersOnlyPref, true)
+        val pruneAll = INBOX_START + INBOX_DAY
+
+        lib.db.feed().deleteFetchedBefore(pruneAll)
+
+        assertEquals(setOf("short", "members"), lib.db.feed().list().map { it.itemId }.toSet())
+        assertEquals(listOf("live", "video"), lib.ids(busy))
+        assertEquals(mapOf<InboxGroupKey, Int>(busy to 2, quiet to 1), lib.counts())
+
+        lib.prefs.set(HideShortsPref, false)
+        lib.prefs.set(HideMembersOnlyPref, false)
+        lib.inbox.acknowledgeGroup(busy)
+        lib.db.feed().deleteFetchedBefore(pruneAll)
+        assertTrue(lib.db.feed().list().isEmpty(), "a row no pending entry needs goes")
+    }
+
+    @Test fun aBurstOfFeedWritesReadsTheGroupsOnceAndAnAcknowledgementAtOnce() = runBlocking {
+        val lib = seeded()
+        val reads = MutableStateFlow(0)
+        val reader = launch(Dispatchers.Default) { lib.db.pendingParts(lib.prefs).collect { reads.update { it + 1 } } }
+        reads.first { it > 0 }
+        delay(1_500)
+        val before = reads.value
+
+        repeat(5) { n ->
+            lib.db.feed().upsertAll(listOf(item("new$n", "rss", "busy", hour = 6)))
+            delay(100)
+        }
+        assertEquals(before, reads.value)
+        withTimeout(10_000) { reads.first { it > before } }
+        delay(500)
+        assertEquals(before + 1, reads.value)
+
+        lib.inbox.acknowledgeGroup(quiet)
+        withTimeout(900) { reads.first { it > before + 1 } }
+        reader.cancelAndJoin()
     }
 
     @Test fun aHiddenWordHidesEntriesAndTheBadgeFollows() = runTest {

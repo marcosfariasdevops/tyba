@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -37,9 +40,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoticesHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import kotlinx.coroutines.runBlocking
@@ -73,9 +78,9 @@ class FeedInboxTest : UiTest() {
     private fun menu(id: String) = "feed-inbox-menu-$id"
 
     /** Opens the Inbox of [lib] with the app's snackbar over it, and waits for [first]. */
-    private fun ComposeUiTest.openInbox(lib: TestGraph, first: String, onPlay: (PlayItem) -> Unit = {}) {
+    private fun ComposeUiTest.openInbox(lib: TestGraph, first: String, shell: () -> Shell = { testShell() }, onPlay: (PlayItem) -> Unit = {}) {
         setContent {
-            TestHost(lib) {
+            TestHost(lib, shell = shell()) {
                 Box {
                     FeedScreen(onPlay, onOpenSubscriptions = {})
                     NoticesHost(LocalNotices.current.host, Modifier.align(Alignment.BottomCenter))
@@ -146,6 +151,55 @@ class FeedInboxTest : UiTest() {
         undo()
         waitUntilAtLeastOneExists(hasTestTag(group("alpha")))
         assertEquals(setOf("a1", "a2", "b1"), pendingIds(lib))
+    }
+
+    @Test fun theUndoOnScreenIsTheLatestActs() = runComposeUiTest {
+        val lib = library(item("a1", "alpha"), item("a2", "alpha"), item("b1", "beta"))
+        openInbox(lib, group("alpha"))
+        pick(menu("publisher/rss/alpha"), "Mark group seen")
+        waitUntilAtLeastOneExists(hasText("2 marked seen"))
+
+        pick(menu("publisher/rss/beta"), "Mark group seen")
+
+        waitUntilAtLeastOneExists(hasText("1 marked seen"))
+        onNodeWithText("2 marked seen").assertDoesNotExist()
+        undo()
+        waitUntil { pendingIds(lib) == setOf("b1") }
+    }
+
+    @Test fun anOpenGroupStaysOpenThroughRecentAndAResize() = runComposeUiTest(500, 900) {
+        val lib = library(item("a1", "alpha"), item("b1", "beta"))
+        var shell by mutableStateOf(testShell())
+        openInbox(lib, group("alpha"), shell = { shell })
+        onNodeWithTag(group("alpha")).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+
+        onNodeWithTag("feed-mode-recent").performClick()
+        gone("feed-inbox-seen-rss/a1")
+        onNodeWithTag("feed-mode-inbox").performClick()
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+        onNodeWithTag("feed-inbox-seen-rss/b1").assertDoesNotExist()
+
+        shell = testShell(rail = true)
+        waitForIdle()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+    }
+
+    @Test fun theOlderThanQuestionStaysThroughAResize() = runComposeUiTest(500, 900) {
+        val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - 40 * DAY), item("b1", "beta", at = now - 40 * DAY))
+        var shell by mutableStateOf(testShell())
+        openInbox(lib, group("alpha"), shell = { shell })
+        pick(menu("publisher/rss/alpha"), "Mark seen older than…")
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-older-30"))
+
+        shell = testShell(rail = true)
+        waitForIdle()
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-older-30"))
+        onNodeWithTag("feed-inbox-older-30").performClick()
+        waitUntil { pendingIds(lib) == setOf("a1", "b1") }
+        gone("feed-inbox-older-dialog")
     }
 
     @Test fun markAllNamesTheFilterItReachesAndLeavesTheRestPending() = runComposeUiTest {
