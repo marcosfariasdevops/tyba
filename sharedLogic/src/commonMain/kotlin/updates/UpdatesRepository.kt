@@ -21,11 +21,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * The Updates tab (docs/ui.md): the uploads each refresh round found, grouped by round, and their read state; recording what a round found and
- * settling after it; and fetching an RSS or Atom feed.
+ * The uploads each refresh round found, grouped by round, and their read state, which no screen lists and the table keeps until #1481; recording
+ * what a round found and settling after it; and fetching an RSS or Atom feed.
  */
 public interface UpdatesRepository {
-    /** The Updates tab: what each refresh round found, newest round first, as the content gate leaves it. */
+    /** What each refresh round found, newest round first, as the content gate leaves it. */
     public fun rounds(): Flow<List<UpdateRound>>
 
     public suspend fun markRead(source: String, itemId: String)

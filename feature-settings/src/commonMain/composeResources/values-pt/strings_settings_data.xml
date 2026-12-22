@@ -37,7 +37,7 @@
     <string name="data_categories_cleared">Categorias limpas</string>
     <string name="data_backup_title">O que incluir no backup</string>
     <string name="data_section_titles_hint">Inscrições, grupos, vínculos de mídia e listas de acompanhamento com suas tags</string>
-    <string name="data_section_history_hint">Histórico, progresso, Novidades e registros de downloads</string>
+    <string name="data_section_history_hint">Histórico, progresso e registros de downloads</string>
     <string name="data_section_playlists_hint">Playlists, pastas, marcadores e a fila</string>
     <string name="data_section_extensions_hint">Repositórios, extensões (instaladas de novo do repositório) e permissões de domínio</string>
     <string name="data_section_settings_hint">As configurações que seus dispositivos compartilham</string>

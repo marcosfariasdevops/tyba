@@ -36,7 +36,7 @@
     <string name="tracking_repeats">Times again</string>
     <string name="tracking_notes">Notes</string>
     <string name="tracking_remove_title">Remove %1$s from your library?</string>
-    <string name="tracking_remove_body">Its list, score, dates, tags and notes go. Following it and its history do not change.</string>
+    <string name="tracking_remove_body">Its list, score, dates, tags and notes go, with its imported tracker records and any imported progress not applied yet. Following it and its history do not change.</string>
     <string name="tracking_stats_works">Works</string>
     <string name="tracking_stats_entries">Episodes and chapters finished</string>
     <string name="tracking_stats_mean">Mean score</string>
