@@ -154,6 +154,12 @@ public class AppStartup internal constructor(
         }
     }
 
+    /** Marks the start-up as run, so [start] starts nothing: a hot run keeps its seeded library as it is and off the network. */
+    public fun skip() {
+        started.store(true)
+        prefs.prefsLoaded
+    }
+
     /** Keeps device sync running while it is on and the platform allows it. */
     internal suspend fun runDeviceSync() = coroutineScope {
         launch { syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
