@@ -56,7 +56,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -402,6 +405,7 @@ fun Modifier.menuGestures(onMenu: () -> Unit, onOpen: () -> Unit): Modifier = th
 
 @Composable
 private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscription, onGroups: () -> Unit, onLink: () -> Unit, onUnsub: () -> Unit, onArchive: () -> Unit, newUploads: Boolean, onNotify: (NotifyMode) -> Unit, onShowInInbox: (Boolean) -> Unit) {
+    val archives = sub.alwaysArchiveSinceMillis != null
     DropdownMenu(expanded, dismiss) {
         DropdownMenuItem(
             { Text(stringResource(SubscriptionsRes.string.subs_groups_menu)) },
@@ -421,12 +425,14 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
         )
         DropdownMenuItem(
             { Text(stringResource(SubscriptionsRes.string.subs_always_archive)) },
-            {
-                dismiss()
-                onArchive()
+            onArchive,
+            // why: a checkbox row like the Inbox's below: it says its state and leaves the menu open, so the change is seen
+            Modifier.semantics {
+                role = Role.Checkbox
+                toggleableState = ToggleableState(archives)
             },
             leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
-            trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
+            trailingIcon = { Checkbox(archives, null) },
         )
         if (newUploads) NotifyMenuItems(sub.notify, onNotify, dismiss)
         // why: the Inbox does not depend on notifications (docs/library.md), so its checkbox shows while New uploads is off too
