@@ -292,7 +292,7 @@ class InboxSyncTest {
             assertEquals("peertube:pb", device.event("pb").entryKey, device.id)
             assertNull(device.event("ya").ackAtMillis, device.id)
 
-            device.library.updates.record(emptyList(), 1_000_000)
+            device.library.updates.settle()
 
             val acknowledged = device.event("pb")
             assertNotNull(acknowledged.ackAtMillis, device.id)

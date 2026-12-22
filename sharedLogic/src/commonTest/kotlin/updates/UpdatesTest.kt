@@ -99,12 +99,13 @@ class UpdatesTest {
         assertEquals(listOf(START + 2 * HOUR, START), rounds.map { it.atMillis })
         assertEquals(listOf(listOf("b", "c"), listOf("a")), rounds.map { r -> r.entries.map { it.title } })
         f.lib.updates.markRead(RSS_SOURCE, f.lib.db.updates().list().first { it.title == "b" }.itemId)
-        assertEquals(2, f.lib.updates.unread().first())
+        fun unread(shown: List<UpdateRound>) = shown.sumOf { round -> round.entries.count { it.readAtMillis == null } }
+        assertEquals(2, unread(f.lib.updates.rounds().first()))
         f.now += HOUR
         f.round()
-        assertEquals(2, f.lib.updates.unread().first())
+        assertEquals(2, unread(f.lib.updates.rounds().first()))
         f.lib.updates.markAllRead()
-        assertEquals(0, f.lib.updates.unread().first())
+        assertEquals(0, unread(f.lib.updates.rounds().first()))
     }
 
     @Test fun roundsOlderThanNinetyDaysArePruned() = runBlocking {

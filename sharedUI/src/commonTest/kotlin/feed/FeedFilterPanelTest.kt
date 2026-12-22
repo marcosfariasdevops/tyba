@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
@@ -60,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
+import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.help_for
 import kotlinx.coroutines.runBlocking
@@ -115,7 +118,7 @@ class FeedFilterPanelTest : UiTest() {
                 lib.db.subscriptions().upsert(Subscription("rss", "pod", "Pod", uploadGapMillis = 30 * day))
                 items += listOf(upload(now, "w1", "weekly"), upload(now, "p1", "pod", ContentType.PODCAST))
             }
-            lib.db.feed().upsertAll(items)
+            lib.publish(items)
         }
     }
 
@@ -230,13 +233,18 @@ class FeedFilterPanelTest : UiTest() {
         ).assertExists()
     }
 
-    @Test fun onAnExpandedWindowTheFilterPaneReplacesHighlightsAndClosingRestoresThePick() = runComposeUiTest(1440, 900) {
+    @Test fun theHighlightsKeepTheirPlaceWhileTheFilterPaneTakesTheirs() = runComposeUiTest(1440, 500) {
         val lib = highlights()
+        val now = System.currentTimeMillis()
+        runBlocking {
+            val more = (1..6).map { "more$it" }
+            more.forEach { lib.db.subscriptions().upsert(Subscription("rss", it, it, uploadGapMillis = 30 * day)) }
+            lib.publish(more.map { upload(now, it, it) })
+        }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-section-VIDEOS"))
-        waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
-        onNodeWithTag("feed-highlight-section-VIDEOS").performClick()
-        waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-section-PODCASTS"))
+        onNode(hasScrollToIndexAction() and hasAnyAncestor(hasTestTag("feed-highlights-pane"))).performScrollToIndex(3)
+        waitUntil { onAllNodesWithTag("feed-highlight-section-PODCASTS").fetchSemanticsNodes().isEmpty() }
         openEditor(expanded = true)
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
         waitUntil { onAllNodesWithTag("feed-highlights-pane").fetchSemanticsNodes().isEmpty() }
@@ -245,9 +253,8 @@ class FeedFilterPanelTest : UiTest() {
         onNodeWithTag("feed-filter-close").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-highlights-pane"))
         waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
-        onNodeWithTag("feed-highlight-section-VIDEOS").assertIsSelected()
-        onNode(hasContentDescription("Hourly upload", substring = true)).assertDoesNotExist()
-        onNode(hasContentDescription("Weekly upload", substring = true)).assertExists()
+        waitForIdle()
+        onNodeWithTag("feed-highlight-section-PODCASTS").assertDoesNotExist()
     }
 
     @Test fun closingTheFilterPaneInTheUnifiedLayoutLeavesOnlyTheGrid() = runComposeUiTest(1440, 900) {

@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshWrites
@@ -18,6 +19,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Several releases of one numbered entry on one source, alone and beside a linked series whose source is preferred. */
@@ -76,7 +78,7 @@ class InboxReleasesTest {
                 ),
             )
 
-            lib.updates.record(emptyList(), INBOX_START + INBOX_DAY)
+            lib.updates.settle()
 
             val rows = lib.db.inbox().list().associateBy { it.itemId }
             assertEquals(setOf("b1", "a", "a13"), rows.keys)
@@ -84,6 +86,63 @@ class InboxReleasesTest {
             assertEquals(if (origin == null) rows.getValue("b1").ackAtMillis else null, rows.getValue("a").ackAtMillis)
             assertEquals(null, rows.getValue("a13").ackAtMillis)
         }
+    }
+
+    /** The one acknowledged release of the other source, and the chapter's rows of both sources in the feed. */
+    private suspend fun TestGraph.acknowledgedOlderRelease(): InboxEvent {
+        round(older)
+        val recorded = db.inbox().list().single()
+        inbox.acknowledge(setOf(recorded.entryKey), InboxAckOrigin.OPEN)
+        round(a, newer, chapter(preferred, "a13", hour = 4, number = 13.0))
+        return db.inbox().list().single { it.itemId == "b1" }
+    }
+
+    private fun InboxEvent.pendingCopy(item: FeedItem, key: String, origin: InboxAckOrigin? = null) = copy(
+        source = item.source, itemId = item.itemId, creatorId = item.creatorId, entry = item.entry, entryKey = key,
+        subSource = item.source, subCreatorId = item.creatorId, ackAtMillis = null, ackOrigin = origin,
+    )
+
+    @Test fun anUndoneCopyKeepsAPlainPendingCopyBesideAnAcknowledgedOne() = runTest {
+        val lib = linkedSeries()
+        val acknowledged = lib.acknowledgedOlderRelease()
+        // why: three devices recorded the copies apart, so no two of the rows share a key
+        lib.db.inbox().insertIgnore(listOf(acknowledged.pendingCopy(a, "device-1:12", InboxAckOrigin.UNDONE), acknowledged.pendingCopy(newer, "device-2:12")))
+
+        lib.updates.settle()
+
+        val rows = lib.db.inbox().list().associateBy { it.itemId }
+        assertNotNull(rows.getValue("b1").ackAtMillis)
+        assertNull(rows.getValue("a").ackAtMillis)
+        assertNull(rows.getValue("b2").ackAtMillis)
+        assertNull(rows.getValue("b2").ackOrigin)
+    }
+
+    @Test fun anUndoUnderThePendingRowsOwnKeyKeepsItPendingAfterARematch() = runTest {
+        val lib = linkedSeries()
+        val acknowledged = lib.acknowledgedOlderRelease()
+        // why: the undone release has left the feed, so the copies of the pending one no longer lead to it, only the key both were recorded under
+        val gone = chapter(preferred, "gone", hour = 1)
+        lib.db.inbox().insertIgnore(listOf(acknowledged.pendingCopy(a, "device-1:12"), acknowledged.pendingCopy(gone, "device-1:12", InboxAckOrigin.UNDONE)))
+
+        lib.updates.settle()
+
+        assertNull(lib.db.inbox().list().single { it.itemId == "a" }.ackAtMillis)
+    }
+
+    @Test fun anAcknowledgedEntryLeavesTheSameNumberOfAnotherSectionPending() = runTest {
+        val lib = linkedSeries()
+        val firstSeason = chapter(preferred, "s1e1", hour = 1, number = 1.0)
+        val secondSeason = chapter(other, "s2e1", hour = 2, number = 1.0).let { it.copy(entry = it.entry?.copy(sectionId = "s2", section = 2)) }
+        lib.round(firstSeason)
+        lib.inbox.acknowledge(setOf(lib.db.inbox().list().single().entryKey), InboxAckOrigin.OPEN)
+
+        lib.round(secondSeason)
+        lib.updates.settle()
+
+        val rows = lib.db.inbox().list().associateBy { it.itemId }
+        assertNotNull(rows.getValue("s1e1").ackAtMillis)
+        assertNull(rows.getValue("s2e1").ackAtMillis)
+        assertEquals(1, lib.inbox.pendingGroupCount().first())
     }
 
     /** Each follow has one event of the chapter under the preferred key, and the Inbox shows the chapter once, under the preferred series. */

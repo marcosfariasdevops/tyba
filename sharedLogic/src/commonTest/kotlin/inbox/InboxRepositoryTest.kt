@@ -375,7 +375,7 @@ class InboxRepositoryTest {
         assertTrue(inbox.entries(key).first().isEmpty())
         assertEquals(0, inbox.pendingGroupCount().first())
 
-        lib.updates.record(emptyList(), now)
+        lib.updates.settle()
 
         assertTrue(lib.db.inbox().list().isEmpty())
     }
@@ -407,11 +407,39 @@ class InboxRepositoryTest {
             ),
         )
 
-        lib.updates.record(emptyList(), now)
+        lib.updates.settle()
 
         val settled = lib.db.inbox().list().single { it.itemId == "pending" }
         assertEquals(ackedAt, settled.ackAtMillis)
         assertEquals(InboxAckOrigin.PEER, settled.ackOrigin)
+    }
+
+    @Test fun anUndoOnOneDeviceWinsOverAnotherDevicesAcknowledgementOfACopy() = runTest {
+        var now = INBOX_START + 2 * INBOX_DAY
+        val lib = testGraph(clock = { now })
+        lib.follow("rss", "c1")
+        val shared = "rss:shared"
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent("acked", entryKey = shared, ackAtMillis = INBOX_START + INBOX_DAY, ackOrigin = InboxAckOrigin.OPEN),
+                inboxEvent("undone", entryKey = shared, ackOrigin = InboxAckOrigin.UNDONE),
+            ),
+        )
+        val key = InboxGroupKey.Publisher("rss", "c1")
+        assertEquals(1, lib.inbox.pendingGroupCount().first())
+        assertEquals(listOf("undone"), lib.inbox.entries(key).first().map { it.itemId })
+
+        lib.updates.settle()
+        assertNull(lib.db.inbox().list().single { it.itemId == "undone" }.ackAtMillis)
+
+        // why: the prune takes the acknowledged copy a year later, which must not change what the Inbox shows
+        now = INBOX_START + 400 * INBOX_DAY
+        lib.updates.settle()
+        assertEquals(listOf("undone"), lib.db.inbox().list().map { it.itemId })
+        assertEquals(1, lib.inbox.pendingGroupCount().first())
+
+        assertEquals(1, lib.inbox.acknowledgeGroup(key).entries)
+        assertEquals(0, lib.inbox.pendingGroupCount().first())
     }
 
     @Test fun undoBringsAnEntryBackWhenItsCopyIsInAnotherGroup() = runTest {
@@ -429,7 +457,7 @@ class InboxRepositoryTest {
 
         val token = inbox.acknowledgeGroup(InboxGroupKey.Publisher("rss", "c1"))
         assertTrue(lib.db.inbox().list().all { it.ackAtMillis == now })
-        lib.updates.record(emptyList(), now)
+        lib.updates.settle()
         inbox.undo(token)
 
         assertTrue(lib.db.inbox().list().all { it.ackAtMillis == null && it.ackOrigin == InboxAckOrigin.UNDONE })
@@ -451,7 +479,7 @@ class InboxRepositoryTest {
             lib.db.history().upsert(HistoryEntry("rss", id, ContentType.VIDEO, id, "https://x/$id", lastWatchedAtMillis = INBOX_START + INBOX_HOUR))
         }
 
-        lib.updates.record(emptyList(), now)
+        lib.updates.settle()
 
         val rows = lib.db.inbox().list().associateBy { it.itemId }
         assertEquals(INBOX_START + INBOX_HOUR, rows.getValue("watched").ackAtMillis)

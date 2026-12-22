@@ -33,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedPager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RecentWindow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RecentWindowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
@@ -574,8 +573,7 @@ class FeedShellTest : UiTest() {
             it.choices?.groups?.map { g -> g.id }?.containsAll(listOf(includedGroup, excludedGroup)) == true &&
                 it.choices.categories == listOf("Story") &&
                 it.frequencies.contains(UploadFrequency.DAILY) &&
-                it.offeredSources.toSet() == setOf("src1", "src2") &&
-                it.highlights.any { g -> g.kind == HighlightKind.VIDEOS }
+                it.offeredSources.toSet() == setOf("src1", "src2")
         }
         val picked = FeedFilter(
             groupId = includedGroup,
@@ -588,10 +586,9 @@ class FeedShellTest : UiTest() {
         )
         vm.select(picked)
         vm.uiState.first { it.selection == picked }
-        vm.pickHighlight(HighlightKind.VIDEOS)
         vm.pick("src1/hourly")
 
-        val state = vm.uiState.first { it.selection == picked && it.highlight == HighlightKind.VIDEOS && it.channel == "src1/hourly" && it.hideWatched }
+        val state = vm.uiState.first { it.selection == picked && it.channel == "src1/hourly" && it.hideWatched }
         val applied = state.applied
         assertEquals(applied.size, applied.toSet().size)
         assertEquals(2, applied.count { it is AppliedChoice.Group })
@@ -600,7 +597,6 @@ class FeedShellTest : UiTest() {
         assertEquals(2, applied.count { it is AppliedChoice.Frequency })
         assertEquals(2, applied.count { it is AppliedChoice.Type })
         assertEquals(setOf(ContentType.VIDEO, ContentType.COMIC), applied.filterIsInstance<AppliedChoice.Type>().map { it.type }.toSet())
-        assertEquals(1, applied.count { it is AppliedChoice.Highlight })
         assertEquals(1, applied.count { it is AppliedChoice.Channel })
         assertEquals(1, applied.count { it is AppliedChoice.HideWatched })
 
@@ -614,7 +610,6 @@ class FeedShellTest : UiTest() {
         val cleared = vm.uiState.first { it.applied.isEmpty() && it.selection == FeedFilter() }
         assertTrue(cleared.applied.isEmpty())
         assertEquals(FeedFilter(), cleared.selection)
-        assertNull(cleared.highlight)
         assertNull(cleared.channel)
         assertFalse(cleared.hideWatched)
         assertFalse(graph.prefs.pref(HideWatchedPref).first())

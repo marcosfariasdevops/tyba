@@ -52,7 +52,7 @@ class InboxRetentionTest {
             ),
         )
 
-        lib.updates.record(emptyList(), now)
+        lib.updates.settle()
 
         assertEquals(
             setOf("pending-old", "acked-at-cutoff", "acked-recent"),
@@ -81,7 +81,7 @@ class InboxRetentionTest {
         val pk = """["rss","old"]"""
         assertNotNull(store.logged("inbox_events", pk))
 
-        lib.updates.record(emptyList(), now)
+        lib.updates.settle()
 
         assertEquals(emptyList(), lib.db.inbox().list())
         assertNull(store.logged("inbox_events", pk))

@@ -55,7 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
-import io.gitlab.marcosfariasdev.tyba.testing.plus
+import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
@@ -233,7 +233,7 @@ class ScreenshotTest {
                 Subscription("fake-tube", "hl-comic", "Lantern Street", addedAtMillis = NOW - 30 * day, lastRefreshMillis = NOW - hour, uploadGapMillis = 30 * day, kind = SubscriptionKind.SERIES),
             ),
         )
-        db.feed().upsertAll(
+        graph.publish(
             (0 until 24).flatMap { h -> listOf(item("hl-busy-1", "Daily Build Log", ContentType.VIDEO, h, NOW - (h + 1) * hour, thumbs.thumb(h)), item("hl-busy-2", "Hourly Shorts Digest", ContentType.VIDEO, h, NOW - (h + 1) * hour, thumbs.thumb(h + 3))) } +
                 (0 until 4).map { k -> item("hl-weekly", "Weekly Workshop", ContentType.VIDEO, k, NOW - 2 * day - k * 7 * day, thumbs.thumb(k + 1)) } +
                 (0 until 3).map { k -> item("hl-comic", "Lantern Street", ContentType.COMIC, k, NOW - 3 * day - k * 30 * day, thumbs.thumb(k + 4)) },
@@ -295,6 +295,30 @@ class ScreenshotTest {
     @Test fun feedInbox() = everyClass("feed-inbox", ::seedInbox) {
         clickTag("feed-mode-inbox")
         clickTag("feed-inbox-group-publisher/fake-tube/ib-videos")
+    }
+
+    /** The Comics chip narrows the Inbox, so the act on all of it names the scope; the group's menu is open over it. */
+    @Test fun feedInboxFiltered() = everyClass("feed-inbox-filtered", ::seedInbox) {
+        clickTag("feed-mode-inbox")
+        clickTag("feed-media-COMICS")
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-inbox-group-publisher/fake-tube/ib-videos").fetchSemanticsNodes().isEmpty() }
+        val menu = "feed-inbox-menu-series/fake-tube/ib-series"
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(menu, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag(menu, useUnmergedTree = true).performClick()
+        waitForIdle()
+    }
+
+    @Test fun feedInboxOlderThan() = everyClass("feed-inbox-older-than", ::seedInbox) {
+        clickTag("feed-mode-inbox")
+        clickTag("feed-inbox-older-than")
+    }
+
+    /** The Videos highlight opened the Inbox on its one drowned channel. */
+    @Test fun feedInboxHighlight() = everyClass("feed-inbox-highlight", ::seedDrowned) {
+        val section = "feed-highlight-section-VIDEOS"
+        waitUntil(timeoutMillis = 10_000) { listOf(section, "feed-highlight-VIDEOS").any { onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() } }
+        clickTag(if (onAllNodesWithTag(section).fetchSemanticsNodes().isNotEmpty()) section else "feed-highlight-VIDEOS")
+        clickTag("feed-inbox-group-publisher/fake-tube/hl-weekly")
     }
 
     @Test fun feedInboxEmpty() = everyClass("feed-inbox-empty") { clickTag("feed-mode-inbox") }

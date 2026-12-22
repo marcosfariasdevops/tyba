@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
@@ -157,13 +156,12 @@ class FeedAppliedChoicesTest {
         )
     }
 
-    @Test fun groupsAndCategoriesAreAppliedChoicesAndSubscriptionsAreNot() {
+    @Test fun groupsAndCategoriesAreAppliedChoices() {
         val selection = FeedFilter(
             groupId = 7L,
             excludedGroups = setOf(3L),
             categories = setOf("News"),
             excludedCategories = setOf("Sports"),
-            subscriptions = setOf(SubKey("rss", "c1")),
         )
         assertEquals(
             listOf(
