@@ -113,15 +113,15 @@ class ChannelListDialogTest : UiTest() {
             }
         }
         waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
-        onAllNodesWithText("Subscribe")[0].performClick()
+        onAllNodesWithText("Follow")[0].performClick()
         waitUntil { onAllNodesWithTag("subscribe-dialog").fetchSemanticsNodes().isNotEmpty() }
-        onAllNodesWithText("Subscribe").onLast().performClick()
+        onAllNodesWithText("Follow").onLast().performClick()
         waitUntil { runBlocking { graph.subscriptions.of("rss", "a").first() } != null }
 
-        onNodeWithText("Unsubscribe").performClick()
-        waitUntil { onAllNodesWithText("Unsubscribe?").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Unfollow").performClick()
+        waitUntil { onAllNodesWithText("Unfollow?").fetchSemanticsNodes().isNotEmpty() }
         assertNotNull(runBlocking { graph.subscriptions.of("rss", "a").first() })
-        onAllNodesWithText("Unsubscribe").onLast().performClick()
+        onAllNodesWithText("Unfollow").onLast().performClick()
         waitUntil { runBlocking { graph.subscriptions.of("rss", "a").first() } == null }
         assertNull(runBlocking { graph.subscriptions.of("rss", "a").first() })
     }

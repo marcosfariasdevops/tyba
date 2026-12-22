@@ -290,7 +290,8 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
                 )
             },
             secondary = listOfNotNull(hide),
-            overflow = listOf(DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { viewModel.showLinking(true) }),
+            // why: the dialog lists the channel by its name and avatar, which are what a masked page hides
+            overflow = if (blurred) emptyList() else listOf(DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { viewModel.showLinking(true) }),
         ),
         about = about,
         notice = channelNotice(info, state.linkedIn, retry) { l -> nav.openMediaLink(MediaLinkRoute(l.id, l.name)) },
@@ -300,6 +301,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
         { gridLayout(density, it) },
         { layout, _ -> channelBody(body, layout, layout.width, items, onPlay, onOpenPlaylist, ownTabs = false) },
         channelSections(body),
+        loading = body.loading,
     )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -320,10 +322,10 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
         )
     }
 
-    if (state.linking) AddToMediaLinkScreen(sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, avatar).asMember()) { viewModel.showLinking(false) }
+    if (state.linking && !blurred) AddToMediaLinkScreen(sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, avatar).asMember()) { viewModel.showLinking(false) }
     if (state.subscribing) {
         val creator = CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar)
-        SubscribeDialog(state.grouped, route.source, creator, { viewModel.showSubscribe(false) }) { ticked, pending -> viewModel.subscribe(creator, ticked, pending) }
+        SubscribeDialog(state.grouped, route.source, creator, { viewModel.showSubscribe(false) }, masked = blurred) { ticked, pending -> viewModel.subscribe(creator, ticked, pending) }
     }
     if (state.confirmUnsub) {
         ConfirmDialog(
@@ -396,6 +398,9 @@ class ChannelBody(
 ) {
     val uploads: ChannelUploads get() = info.uploads
     val remote: Boolean get() = uploads == ChannelUploads.REMOTE
+
+    /** Where the uploads come from, the open tab's first page or the stored list is still to come, so there are only loading rows. */
+    val loading: Boolean get() = if (uploads == ChannelUploads.LOCAL) local == null else state?.page == null
 }
 
 /**

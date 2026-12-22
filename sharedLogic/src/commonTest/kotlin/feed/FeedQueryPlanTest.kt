@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FEED_WHERE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NEWEST_FIRST
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PENDING_ENTRY
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RECENT_FIRST
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RECENT_WHERE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -78,6 +79,16 @@ class FeedQueryPlanTest {
         assertTrue(plan.any { "USING" in it && "INDEX" in it }, plan.toString())
         assertTrue(plan.any { "index_feed_items_firstSeenAtMillis" in it }, plan.toString())
         assertTrue(plan.any { "index_feed_items_publishedAtMillis" in it }, plan.toString())
+    }
+
+    @Test fun anInboxEntryFindsItsCopiesAndFollowsByIndex() = runTest {
+        val db = testGraph().db
+        val plan = db.plan(
+            "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation WHERE $PENDING_ENTRY",
+        )
+        // why: each pending entry asks for its other copies, their follows and its subscription, so a scan of any of them would make the Inbox's cost the square of its size
+        assertTrue(plan.none { Regex("""SCAN (a|fa|u|fu|o|fo|s|os)\b""").containsMatchIn(it) }, plan.toString())
+        assertTrue(plan.any { "index_inbox_events_entryKey" in it }, plan.toString())
     }
 
     @Test fun theOrderIsTheOldOrderOnAMixOfNullsTiesAndSources() = runTest {
