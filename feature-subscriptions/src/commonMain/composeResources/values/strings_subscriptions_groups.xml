@@ -9,7 +9,7 @@
     <string name="groups_view_channels">See channels</string>
     <string name="groups_delete">Delete group</string>
     <string name="groups_delete_title">Delete group?</string>
-    <string name="groups_delete_body">Delete \"%1$s\"? Its channels stay subscribed.</string>
+    <string name="groups_delete_body">Delete \"%1$s\"? You still follow its channels.</string>
     <string name="groups_name">Name</string>
     <string name="groups_sources">Sources</string>
     <string name="groups_no_selection_any">No selection means any.</string>
@@ -32,7 +32,7 @@
     <string name="groups_mode_all">All channels</string>
     <string name="groups_mode_chosen">Rule and picks</string>
     <string name="groups_rule">Rule</string>
-    <string name="groups_rule_hint">Channels that match join on their own, also when you subscribe later. Tick or untick any channel below to add or ban it.</string>
+    <string name="groups_rule_hint">Channels that match join on their own, also the ones you follow later. Tick or untick any channel below to add or ban it.</string>
     <string name="groups_rule_field_name">Name</string>
     <string name="groups_rule_field_description">Description</string>
     <string name="groups_rule_field_tags">Tags</string>

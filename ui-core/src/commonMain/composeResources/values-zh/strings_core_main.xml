@@ -56,4 +56,12 @@
     <string name="watch_queue_suggest">建议加入观看队列</string>
     <string name="watch_queue_added">已添加到观看队列</string>
     <string name="watch_queue_suggested">已建议加入观看队列</string>
+    <string name="thumbnails_title">缩略图</string>
+    <string name="thumbnails_pin">固定</string>
+    <string name="thumbnails_pinned">已固定</string>
+    <string name="thumbnails_reset">使用来源图片</string>
+    <string name="thumbnails_pin_failed">无法保存缩略图</string>
+    <string name="thumbnails_saved">已保存的变体</string>
+    <string name="dlset_save_variants">保留所有缩略图变体</string>
+    <string name="dlset_save_variants_hint">打开项目的缩略图时，将每个变体的图片保存到此设备，这样来源移除落选的变体后仍可使用。</string>
 </resources>

@@ -92,7 +92,7 @@ private const val ONE_PER_ENTRY: String =
         "AND (o.source < e.source OR (o.source = e.source AND o.itemId < e.itemId)))))"
 
 /** The rows the Inbox lists and counts: one pending row per logical entry, of a follow the Inbox shows. */
-private const val PENDING_ENTRY: String = SHOWN_ROW + " AND " + PENDING_ROW + " AND " + ONE_PER_ENTRY
+internal const val PENDING_ENTRY: String = SHOWN_ROW + " AND " + PENDING_ROW + " AND " + ONE_PER_ENTRY
 
 /** Inbox events: the persistent pending publications and their acknowledgements (docs/library.md). */
 @Dao
