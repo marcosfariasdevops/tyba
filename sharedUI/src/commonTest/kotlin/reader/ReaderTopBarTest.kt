@@ -127,7 +127,7 @@ class ReaderTopBarTest : UiTest() {
 
     @Test fun aMessageInAShortWindowIsUnderTheBar() = runComposeUiTest(800, 320) {
         openBook(LOCAL_SOURCE, "absent")
-        waitForMessage()
+        waitFor { shows("book-message") }
         assertTrue(onNodeWithTag("book-message").getBoundsInRoot().top >= onNodeWithTag("book-top-bar").getBoundsInRoot().bottom)
     }
 
