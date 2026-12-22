@@ -297,12 +297,13 @@ internal fun SourcedEntry(
     val (source, item, sourceId) = sourced
     val key = sourceKey(source, sourceId)
     var linking by remember { mutableStateOf(false) }
-    val seriesMember = if (item.kind == ItemKind.SERIES) sourced.asMember() else null
     val creator = item.creator
     val subscribed = creator != null && env.subs.any { it.source == source && it.creatorId == creator.id }
     val play = remember(item, source, sourceId) { item.toPlayItem(source, sourceId) }
     // why: the card draws a blurred item's channel masked, so what its menu says of the channel is masked too
     val masked = rememberVisibility(play) == ContentVisibility.BLUR
+    // why: the media link dialog names the series, so a blurred card does not offer it, as on the detail pages
+    val seriesMember = if (item.kind == ItemKind.SERIES && !masked) sourced.asMember() else null
     MediaEntry(
         env.statuses.of(play), env.menu, { env.onOpen(play) }, layout,
         meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
