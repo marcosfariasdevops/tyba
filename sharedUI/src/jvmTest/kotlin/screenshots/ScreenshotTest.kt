@@ -1,8 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.screenshots
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
@@ -39,12 +43,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
@@ -56,35 +63,58 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
+import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.richDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.rows
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.sparseDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.MusicPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.OpenVideoDetails
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.emptyQueue
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.richPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.InfoWork
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.infoChapter
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.infoSeries
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.readerDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testChannelViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -103,6 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_manage
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.getString
@@ -572,12 +603,20 @@ class ScreenshotTest {
     /** Saved and followed. */
     @Test fun seriesFollowed() = everyClass("series-followed", ::seedCollection) { openWork("Lantern Street") }
 
-    // why: the detail page's contract (docs/ui.md) is no destination, so its shots draw it over fixture data; medium is 700 dp, inside the medium class
+    // why: the detail page's contract (docs/ui.md) is no destination, and a creator's or a media link's page is drawn without the way to it, so these shots draw the page alone over fixture data; medium is 700 dp, inside the medium class
     @OptIn(DelicateCoilApi::class)
-    private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = widths.forEach { w ->
+    private fun sceneShot(
+        name: String,
+        widths: List<Width> = Width.entries,
+        gate: ContentGate = ContentGate(),
+        seed: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> },
+        steps: ComposeUiTest.() -> Unit = {},
+        scene: @Composable (TestGraph, Thumbs) -> Unit,
+    ) = widths.forEach { w ->
         listOf(false, true).forEach { dark ->
             val thumbs = Thumbs(File(work, "thumbs"))
-            val fixture = testFixture()
+            val fixture = testFixture(testDatabase()) { d, _ -> TestGraph(d, clock = { NOW }, cacheDir = work.toOkioPath()) }
+            runBlocking { seed(fixture.graph, thumbs) }
             runDesktopComposeUiTest(if (w == Width.MEDIUM) 700 else w.dp, w.height) {
                 // why: an App shot before this one leaves its loader behind, which refuses files outside that App's own folders
                 SingletonImageLoader.setUnsafe { ImageLoader.Builder(it).build() }
@@ -586,8 +625,7 @@ class ScreenshotTest {
                         focus = LocalFocusManager.current
                         TestHost(fixture.graph, shell = testShell(rail = w != Width.COMPACT, large = w == Width.EXPANDED)) {
                             TybaTheme(colors = if (dark) TybaDark else TybaLight) {
-                                val shown = remember { model(testLinkEvents(fixture.graph), thumbs) }
-                                Surface { DetailPage(shown, "detail", {}, { AppBar(it, onBack = {}) }, contents = rows()) }
+                                Surface { scene(fixture.graph, thumbs) }
                             }
                         }
                     }
@@ -602,6 +640,11 @@ class ScreenshotTest {
         }
     }
 
+    private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = sceneShot(name, widths, gate, steps = steps) { graph, thumbs ->
+        val shown = remember { model(testLinkEvents(graph), thumbs) }
+        DetailPage(shown, "detail", {}, { AppBar(it, onBack = {}) }, contents = rows())
+    }
+
     @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5), banner = thumbs.thumb(1)) }
 
     // why: from expanded About sits under the header, which detail-rich already shows
@@ -611,6 +654,110 @@ class ScreenshotTest {
 
     @Test fun detailBlurred() = detailShot("detail-blurred", gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR)) { links, thumbs ->
         richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5), banner = thumbs.thumb(1))
+    }
+
+    // why: a source has channel pages only with an extension that declares them; its answers are the cached ones, so the bundle is never run
+    private suspend fun seedLanterns(graph: TestGraph, thumbs: Thumbs) {
+        val hour = 3_600_000L
+        val repo = "https://extensions.example.org/index.json"
+        graph.db.extensions().insertRepos(listOf(Repo(repo, "", NOW)))
+        listOf("fake-tube" to "Fake Tube", "fake-live" to "Fake Live").forEach { (id, name) ->
+            val manifest = """{"id":"$id","name":"$name","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["$id.example.com"],"capabilities":["creator","detail"]}"""
+            graph.db.extensions().upsertInstalled(InstalledExtension(id, repo, name, "1.0.0", manifest, "", "sig", NOW))
+        }
+        val about = "Two people restore lamps from a pier that nobody visits, and film the work.\n\nNew films on Sundays."
+        graph.db.subscriptions().insertIgnore(
+            listOf(
+                publisher("lantern-films", "Lantern Films", thumbs.square(1)).copy(description = about),
+                publisher("lantern-street", "Lantern Street", thumbs.thumb(5)).copy(source = "fake-live", kind = SubscriptionKind.SERIES, description = "A lamplighter finds a street that is on no map."),
+                Subscription("rss", "https://pier.example.org/feed", "The Pier Journal", addedAtMillis = NOW, lastRefreshMillis = NOW, description = "Letters from the pier, one a week."),
+            ),
+        )
+        suspend fun cache(source: String, id: String, key: String, json: String) = graph.db.channelCache().put(ChannelCacheEntry(source, id, key, json, NOW))
+        val text = about.replace("\n", "\\n")
+        cache("fake-tube", "lantern-films", "creator", """{"id":"lantern-films","name":"Lantern Films","url":"https://fake-tube.example.com/lantern-films","avatar":"${thumbs.square(1)}","banner":"${thumbs.thumb(2)}","description":"$text","subscribers":128000,"tabs":["videos","live","playlists","community"],"tags":["restoration","slow films"]}""")
+        val films = (1..8).joinToString(",") { n -> """{"id":"lf-$n","type":"video","title":"Restoring lamp number $n","url":"https://fake-tube.example.com/lf-$n","thumbnail":"${thumbs.thumb(n)}","durationSeconds":${600 + n * 61},"publishedAtMillis":${NOW - n * 24 * hour}}""" }
+        cache("fake-tube", "lantern-films", "tab:videos", """{"items":[$films]}""")
+        fun stored(source: String, creator: String, name: String, id: String, type: ContentType, title: String, n: Int, entry: EntryRef? = null) = FeedItem(
+            source, id, creator, name, type, title, "https://$source.example.com/$id", thumbnail = thumbs.thumb(n), publishedAtMillis = NOW - n * 20 * hour, fetchedAtMillis = NOW - n * 20 * hour, entry = entry,
+        )
+        val street = (1..4).map { n -> stored("fake-live", "lantern-street", "Lantern Street", "ls-$n", ContentType.COMIC, "Chapter $n", 5 - n, EntryRef("lantern-street", "Lantern Street", "s1", 1, n.toDouble())) }
+        graph.db.feed().upsertAll(
+            street + (1..4).map { n -> stored("fake-tube", "lantern-films", "Lantern Films", "lf-$n", ContentType.VIDEO, "Restoring lamp number $n", n) } +
+                (1..5).map { n -> stored("rss", "https://pier.example.org/feed", "The Pier Journal", "pj-$n", ContentType.VIDEO, "Letter $n from the pier", n) },
+        )
+        graph.history.recordProgress(street[1].toPlayItem(), 7, 24, live = false)
+    }
+
+    private fun channelShot(name: String, route: ChannelRoute, widths: List<Width> = Width.entries, steps: ComposeUiTest.() -> Unit = {}) = sceneShot(name, widths, seed = ::seedLanterns, steps = steps) { graph, _ ->
+        ChannelScreen(route, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, route) })
+    }
+
+    private val lanternFilms = ChannelRoute("fake-tube", "lantern-films", "Lantern Films")
+
+    private fun ComposeUiTest.waitForTag(tag: String) = waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+
+    /** Followed, with the source's own tabs. */
+    @Test fun channel() = channelShot("channel", lanternFilms) { waitForTag("detail-section") }
+
+    @Test fun channelAbout() = channelShot("channel-about", lanternFilms, listOf(Width.COMPACT, Width.MEDIUM)) { clickTag("detail-tab-about") }
+
+    /** A source with no channel pages: the stored feed. */
+    @Test fun channelLocal() = channelShot("channel-local", ChannelRoute("rss", "https://pier.example.org/feed", "The Pier Journal")) { waitForTag("channel-notice") }
+
+    private fun linkShot(name: String, widths: List<Width> = Width.entries, steps: ComposeUiTest.() -> Unit) = sceneShot(
+        name,
+        widths,
+        seed = { graph, thumbs ->
+            seedLanterns(graph, thumbs)
+            val films = checkNotNull(graph.db.subscriptions().get("fake-tube", "lantern-films"))
+            val street = checkNotNull(graph.db.subscriptions().get("fake-live", "lantern-street"))
+            graph.mediaLinkRepository.renameMediaLink(graph.mediaLinkRepository.newMediaLink(films.asMember(), street.asMember(ContentType.COMIC)), "Everything Lantern")
+        },
+        steps = steps,
+    ) { graph, _ ->
+        val route = remember { MediaLinkRoute(runBlocking { graph.mediaLinkRepository.mediaLinks().first().links.single().id }) }
+        MediaLinkScreen(route, {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(graph, route) })
+    }
+
+    /** Recent: both members' items and the series' Continue, each with its source. */
+    @Test fun mediaLink() = linkShot("media-link") { waitForTag("link-continue") }
+
+    @Test fun mediaLinkAbout() = linkShot("media-link-about", listOf(Width.COMPACT, Width.MEDIUM)) { clickTag("detail-tab-about") }
+
+    /** A channel member's tab: its own Follow and page, and the source's tabs under the link's. */
+    @Test fun mediaLinkMember() = linkShot("media-link-member") {
+        waitForTag("link-tab-member")
+        onAllNodesWithTag("link-tab-member").onFirst().performClick()
+        waitForTag("link-member")
+    }
+
+    /** Info over a reader (docs/reader.md): a sheet on compact, a dialog above. */
+    @Composable
+    private fun InfoScene(graph: TestGraph, item: PlayItem, work: InfoWork) {
+        val events = remember { ReaderInfoEvents(testLinkEvents(graph), NoMenu) {} }
+        Box(Modifier.fillMaxSize()) { ReaderInfoDialog(readerDetail(item, work, "Fixture Comics", events, {}), {}, {}, {}) }
+    }
+
+    @Test fun readerInfo() = sceneShot("reader-info") { graph, thumbs -> InfoScene(graph, infoChapter, InfoWork(infoSeries(thumbs.thumb(5)))) }
+
+    @Test fun readerInfoSparse() = sceneShot("reader-info-sparse", listOf(Width.COMPACT, Width.MEDIUM)) { graph, _ -> InfoScene(graph, PlayItem("t.ext", "z", ContentType.COMIC, "Untitled zine", ""), InfoWork()) }
+
+    @Test fun playerDetails() = sceneShot("player-details", listOf(Width.COMPACT, Width.MEDIUM)) { graph, _ -> OpenVideoDetails(graph, richPlaying()) }
+
+    // why: About has a card of its own only on a large window
+    @Test fun musicAbout() = sceneShot("music-about", listOf(Width.EXPANDED)) { graph, _ ->
+        PlayerActionsTestHost(graph) { MusicPlayer(remember { testPlayerUi(graph) }, richPlaying(type = ContentType.MUSIC), EngineState(), emptyQueue()) {} }
+    }
+
+    /** The book reader with no book to draw: its message under the bar with Back and Info. */
+    @Test fun bookNotOnDevice() = sceneShot(
+        "book-not-on-device",
+        listOf(Width.COMPACT, Width.EXPANDED),
+        steps = { waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("book-message").fetchSemanticsNodes().isNotEmpty() } },
+    ) { graph, _ ->
+        val player = remember { testPlayerUi(graph).apply { readingBook = PlayItem(LOCAL_SOURCE, "absent", ContentType.BOOK, "Tides", "") } }
+        BookReaderScreen(player, WatchControls.None)
     }
 
     @Test fun browse() = every("browse") { open(s(Res.string.nav_browse)) }

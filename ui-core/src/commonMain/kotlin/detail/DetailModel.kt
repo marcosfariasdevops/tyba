@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_status
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_subscribers
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_type
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_views
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_work
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_year
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.langrows_languages
 import org.jetbrains.compose.resources.StringResource
@@ -52,7 +53,8 @@ class DetailModel(
  * Who or what the page is about. [title] is shown whole; [sourceName] is the source's name for people (`sourceLabel`).
  *
  * [source] (the source key) and [rating] decide what the content gate does with the whole page, so a screen never hides or masks anything
- * itself. An object of several sources (a media link) has a null [source], which counts as a general one, and passes the strictest rating of its members.
+ * itself. An object of several sources (a media link) has a null [source], which counts as a general one, so nothing stands in for a rating it does not
+ * pass: it passes the strictest of what its members count as, each its own rating or else its source's default (`ContentGate.effective`).
  *
  * A null [rating] is the source's default, so for a general source it means safe. While the detail that carries the rating loads, pass the
  * rating already stored for it, or [ratingPending] when there is none: in SFW mode the page is then masked and its rows get the strictest
@@ -75,6 +77,8 @@ class DetailIdentity(
     val originalTitle: String? = null,
     /** A wide decorative image over the header; one that does not load leaves no space. */
     val banner: String? = null,
+    /** What the page is or counts, in words, where the fields above cannot say it ("1.2M subscribers", "Media link"). Left out, as a count is, while the content gate blurs the page. */
+    val summary: String? = null,
 )
 
 /** Whether the publisher still adds to a work; not the user's own status, which is [DetailSave.status]. */
@@ -90,9 +94,9 @@ sealed interface DetailArt {
     @Immutable
     class Cover(val candidates: List<String>, val type: ContentType, val shape: CardShape, val pinned: ByteArray? = null, val onOpen: (() -> Unit)? = null) : DetailArt
 
-    /** A creator's round avatar; without an image, the title's initial. */
+    /** A creator's round avatar; without an image, the title's initial. [source] is the image's own source where the page has none (a media link shows a member's avatar). */
     @Immutable
-    class Portrait(val imageUrl: String? = null) : DetailArt
+    class Portrait(val imageUrl: String? = null, val source: String? = null) : DetailArt
 
     /** A playlist's first covers. */
     @Immutable
@@ -188,7 +192,13 @@ class DetailAbout(
     val libraryEntry: (@Composable () -> Unit)? = null,
     /** Opens it at its source. */
     val onOpenSource: (() -> Unit)? = null,
+    /** What each object the page joins says of itself (a media link's members), one after the other and never merged. */
+    val parts: List<DetailPart> = emptyList(),
 )
+
+/** One joined object's own description; [title] says whose it is and which source gave it. */
+@Immutable
+class DetailPart(val title: String, val synopsis: DetailSynopsis)
 
 /** The full description, and what its links need (`LinkedText`). With [onSeek] (the player's details) its timestamps seek [current], the item that plays. */
 @Immutable
@@ -199,6 +209,8 @@ class DetailSynopsis(
     val menu: ItemMenuEvents,
     val current: PlayItem? = null,
     val onSeek: ((Long) -> Unit)? = null,
+    /** The work [text] describes when it is not the page's own object, as in a chapter's Info; the heading names it. */
+    val work: String? = null,
     val onPlay: (PlayItem) -> Unit,
 )
 
@@ -213,6 +225,9 @@ class DetailFact(val kind: DetailFactKind, val value: String, val onOpen: (() ->
 /** The facts a page can state, in the order it lists them. */
 enum class DetailFactKind(val label: StringResource) {
     ORIGINAL_TITLE(CoreRes.string.detail_fact_original_title),
+
+    /** The work one publication is an entry of, with its place in it. */
+    WORK(CoreRes.string.detail_fact_work),
     CREATOR(CoreRes.string.detail_fact_creator),
     NARRATOR(CoreRes.string.detail_fact_narrator),
     TYPE(CoreRes.string.detail_fact_type),

@@ -18,6 +18,7 @@
     <string name="media_link_failed">Could not link: %1$s</string>
     <string name="media_link_part_of">In media link %1$s</string>
     <string name="media_link_member_label">%1$s, %2$s on %3$s</string>
+    <string name="media_link_member_on">%1$s on %2$s</string>
     <string name="media_link_avatar">Avatar</string>
     <string name="media_link_unlink">Remove from media link</string>
     <string name="media_link_unlink_title">Remove %1$s from this media link?</string>
