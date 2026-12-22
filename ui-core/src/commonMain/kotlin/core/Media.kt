@@ -532,13 +532,13 @@ private fun builtinName(b: BuiltinPlaylist): StringResource = when (b) {
 }
 
 /** Tells what an item action did, in the same words on every surface (lists and the player). [perform] runs the follow-up a notice offers. */
-private suspend fun Notices.tell(f: ItemFeedback, perform: suspend (ItemOffer) -> Unit, onQueue: (QueueChange) -> Unit) {
+private suspend fun Notices.tell(f: ItemFeedback, blurred: Boolean, perform: suspend (ItemOffer) -> Unit, onQueue: (QueueChange) -> Unit) {
     when (f) {
         is ItemFeedback.Saved -> show(getString(CoreRes.string.playlists_saved, getString(builtinName(f.playlist))))
 
         ItemFeedback.DownloadAdded -> show(getString(CoreRes.string.dlmenu_added))
 
-        is ItemFeedback.ChannelHidden -> show(getString(CoreRes.string.hidden_channels_hidden_notice, f.name))
+        is ItemFeedback.ChannelHidden -> show(getString(CoreRes.string.hidden_channels_hidden_notice, if (blurred) f.name.masked() else f.name))
 
         is ItemFeedback.Queued -> {
             val text = getString(
@@ -592,12 +592,13 @@ fun rememberPerform(
     onQueue: (QueueChange) -> Unit = {},
 ): (ItemOffer) -> Unit {
     val uriHandler = LocalUriHandler.current
+    val blurred = rememberVisibility(item) == ContentVisibility.BLUR
     suspend fun perform(a: ItemOffer) {
         when (val f = act(item, a)) {
             null -> Unit
             ItemFeedback.ChoosePlaylist -> choosePlaylist()
             is ItemFeedback.Open -> uriHandler.openWeb(f.url)
-            else -> notices.tell(f, { perform(it) }, onQueue)
+            else -> notices.tell(f, blurred, { perform(it) }, onQueue)
         }
     }
     return { a -> scope.launch { perform(a) } }
@@ -750,8 +751,8 @@ private fun ItemMenuBody(
     val shown = rememberBranded(item)
     val context = LocalPlatformContext.current
     val title = rememberCardTitle(item, shown.title)
-    // why: the menu opens from the card the gate blurs, so its header tells no more than the card does
     val blurred = rememberVisibility(item) == ContentVisibility.BLUR
+    val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     val quick = listOfNotNull(
         offered.firstOrNull { it is ItemOffer.PlayNext },
         offered.firstOrNull { it is ItemOffer.Queue },
@@ -761,22 +762,30 @@ private fun ItemMenuBody(
     Column(modifier) {
         Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Box(Modifier.size(if (item.type.readable) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                shown.thumbnail?.takeUnless { blurred }?.let { AsyncImage(sourceImageModel(context, it, item.source), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                shown.thumbnail?.let { AsyncImage(sourceImageModel(context, it, item.source), null, Modifier.fillMaxSize().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
+                if (blurred) Box(Modifier.matchParentSize().background(sfwScrim()))
             }
             Column(Modifier.weight(1f)) {
-                Text(if (blurred) title.masked() else title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (blurred) title.masked() else title,
+                    if (blurred) Modifier.clearAndSetSemantics { contentDescription = blurredLabel }.sfwBlur(true) else Modifier,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 channelName?.let { name ->
                     val open = channel
+                    val link = if (open != null) {
+                        Modifier.clickable(onClickLabel = creatorLinkLabel(item), role = Role.Button) {
+                            onDismiss()
+                            open()
+                        }
+                    } else {
+                        Modifier
+                    }
                     Text(
                         if (blurred) name.masked() else name,
-                        if (open != null) {
-                            Modifier.clickable(onClickLabel = creatorLinkLabel(item), role = Role.Button) {
-                                onDismiss()
-                                open()
-                            }
-                        } else {
-                            Modifier
-                        },
+                        link.sfwBlur(blurred),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,
@@ -816,9 +825,12 @@ private fun ItemMenuBody(
                 x.onClick()
             }
         }
-        MenuRow(stringResource(CoreRes.string.thumbnails_title), Icons.Default.Image) {
-            onDismiss()
-            onThumbnails()
+        // why: the dialog shows the pictures that the blur covers
+        if (!blurred) {
+            MenuRow(stringResource(CoreRes.string.thumbnails_title), Icons.Default.Image) {
+                onDismiss()
+                onThumbnails()
+            }
         }
         if (channel != null && channelName == null) {
             MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) {
