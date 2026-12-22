@@ -13,5 +13,4 @@
     <string name="notify_mode_never">从不</string>
     <string name="notify_channel_mode">通知：%1$s</string>
     <string name="inbox_show">在“待看”中显示</string>
-    <string name="updates_tab">更新</string>
 </resources>

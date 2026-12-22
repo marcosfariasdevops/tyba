@@ -23,6 +23,7 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -153,7 +154,7 @@ class TrackingTest {
         assertEquals("2026-01-02", done.withStatus(TrackStatus.COMPLETED, "2026-05-05").finishedOn)
     }
 
-    @Test fun firstRunSeedsFromHistoryAndFollowedSeries() = runBlocking {
+    @Test fun firstRunSeedsFromHistoryAndSavesNoFollowedSeries() = runBlocking {
         val l = lib()
         l.prefs.set(TrackSeriesPref, false)
         (1..3).forEach { l.finish(it) }
@@ -161,10 +162,30 @@ class TrackingTest {
         l.prefs.set(TrackSeriesPref, true)
         l.tracking.seedOnce(utc)
         assertEquals(TrackStatus.COMPLETED, l.row()!!.status)
-        assertEquals(TrackStatus.PLANNED, l.db.tracked().get("x", "s2")!!.status)
-        l.tracking.untrack("x", "s2")
+        assertNull(l.db.tracked().get("x", "s2"), "following a series does not save it")
+        l.tracking.untrack("x", "s1")
         l.tracking.seedOnce(utc)
-        assertNull(l.db.tracked().get("x", "s2"))
+        assertNull(l.row(), "the seeding runs once")
+    }
+
+    @Test fun followingAndUnfollowingLeaveTheLibraryAlone() = runBlocking {
+        val l = lib()
+        l.seriesRepository.followSeries("x", series, emptySet())
+        assertNull(l.row(), "following does not save")
+        l.tracking.save(l.tracking.newWork("x", series).copy(status = TrackStatus.PAUSED, score = 70))
+        l.subscriptions.remove("x", "s1")
+        assertEquals(TrackStatus.PAUSED to 70, l.row()?.let { it.status to it.score })
+    }
+
+    @Test fun savingFinishingAndRemovingLeaveTheFollowAlone() = runBlocking {
+        val l = lib()
+        l.finish(1)
+        assertNotNull(l.row())
+        assertNull(l.db.subscriptions().get("x", "s1"), "neither saving nor finishing an entry follows")
+        l.seriesRepository.followSeries("x", series, emptySet())
+        l.tracking.untrack("x", "s1")
+        assertNull(l.row())
+        assertTrue(l.db.subscriptions().get("x", "s1") != null, "removing a work from the library does not unfollow it")
     }
 
     @Test fun scoresShowInEachScale() {

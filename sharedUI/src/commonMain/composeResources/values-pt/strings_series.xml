@@ -17,4 +17,7 @@
     <string name="series_tag_open">Obras com a tag %1$s</string>
     <string name="series_languages">Idiomas</string>
     <string name="series_languages_default">Usar padrão</string>
+    <string name="series_unfollow">Deixar de seguir</string>
+    <string name="series_unfollow_title">Deixar de seguir %1$s?</string>
+    <string name="series_unfollow_body">As publicações saem do Feed e dos grupos, e a configuração de notificações é apagada. A sua biblioteca e o histórico não mudam.</string>
 </resources>

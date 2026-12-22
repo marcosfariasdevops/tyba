@@ -17,4 +17,7 @@
     <string name="series_tag_open">Works tagged %1$s</string>
     <string name="series_languages">Languages</string>
     <string name="series_languages_default">Use default</string>
+    <string name="series_unfollow">Unfollow</string>
+    <string name="series_unfollow_title">Stop following %1$s?</string>
+    <string name="series_unfollow_body">Its entries leave the Feed and its groups, and its notification setting goes. Your library and history do not change.</string>
 </resources>

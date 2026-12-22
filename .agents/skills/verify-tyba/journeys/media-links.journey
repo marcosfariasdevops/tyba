@@ -5,7 +5,7 @@
 # features/media-links.md has the seed data and what each shot proves.
 size desktop
 seed showcase
-# 1. Follow the three works through Browse (Add to library, Follow on, Subscribe). The clips channel is not followed.
+# 1. Follow the three works through Browse (Follow, then Follow in the dialog). The clips channel is not followed.
 click Browse
 submit Fixture Comic
 expect-card Fixture Comic, Fake Comics
@@ -13,11 +13,10 @@ shot search-three-works
 card Fixture Comic, Fake Comics
 expect Add to library
 shot mirror-page
-click Add to library
-click Save
+click Follow
 expect Follow Fixture Comic
-click Subscribe
-expect Plan to read · 0/6 · Following
+nth 2 Follow
+expect Following
 shot mirror-followed
 click Browse
 click Fake Channel
@@ -25,22 +24,20 @@ click Shows
 card Fixture Comic
 expect Play S1 E1
 shot sr2-page
-click Add to library
-click Save
+click Follow
 expect Follow Fixture Comic
-click Subscribe
-expect Plan to watch · 0/5 · Following
+nth 2 Follow
+expect Following
 shot sr2-followed
 click Browse
 click Comics
 card Fixture Comic
 expect Read Vol. 1 Ch. 1
 shot cm1-page
-click Add to library
-click Save
+click Follow
 expect Follow Fixture Comic
-click Subscribe
-expect Plan to read · 0/6 · Following
+nth 2 Follow
+expect Following
 shot cm1-followed
 # 2. Subscriptions suggests the same-titled works; the third pair is sr2 (Video) + cm1 (Comic), both on Fake Channel.
 click Feed

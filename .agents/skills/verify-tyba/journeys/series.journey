@@ -1,5 +1,5 @@
 # ADR 0019 and docs/library.md (#145): the Browse "Latest episodes" section lists the series card and season 2 episodes; the card opens the series page;
-# add it to the library and follow it from the library dialog, then find it in Subscriptions.
+# add it to the library, follow it, then find it in Subscriptions.
 size desktop
 seed showcase
 click Browse
@@ -20,10 +20,12 @@ click Add to library
 expect Score
 shot library-dialog
 click Save
+expect Plan to watch · 0/7
+click Follow
 expect Follow Fixture Show
 shot follow-dialog
-click Subscribe
-expect Plan to watch · 0/7 · Following
+nth 2 Follow
+expect Following
 shot following
 click Feed
 subscriptions

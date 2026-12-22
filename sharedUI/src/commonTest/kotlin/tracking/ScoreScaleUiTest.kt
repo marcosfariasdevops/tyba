@@ -28,7 +28,7 @@ class ScoreScaleUiTest : UiTest() {
         val start = TrackedWork("x", "a", ContentType.COMIC, "Alpha", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)
         setContent {
             TestHost(testGraph(), shell = testShell(rail = true, large = true)) {
-                LibraryDialog(start, isNew = false, followed = false, scale = ScoreScale.STARS_5, today = "2026-11-25", tags = emptyList(), onSave = { _, _ -> }, onRemove = null, onDismiss = {})
+                LibraryDialog(start, scale = ScoreScale.STARS_5, today = "2026-11-25", tags = emptyList(), onSave = {}, onRemove = null, onDismiss = {})
             }
         }
         waitForIdle()
