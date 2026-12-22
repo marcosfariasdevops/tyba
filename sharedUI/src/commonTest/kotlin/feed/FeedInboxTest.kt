@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -42,8 +43,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoticesHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -189,6 +193,37 @@ class FeedInboxTest : UiTest() {
         shell = testShell(rail = true)
         waitForIdle()
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+    }
+
+    @Test fun anOpenGroupKeepsItsPlaceThroughRecent() = runComposeUiTest(500, 900) {
+        val lib = library(*(10..49).map { item("a$it", "alpha", at = now - it * 1_000L) }.toTypedArray())
+        openInbox(lib, group("alpha"))
+        onNodeWithTag(group("alpha")).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a10"))
+        onNodeWithTag("feed-inbox-list").performScrollToNode(hasTestTag("feed-inbox-seen-rss/a40"))
+        waitForIdle()
+
+        onNodeWithTag("feed-mode-recent").performClick()
+        gone("feed-inbox-seen-rss/a40")
+        onNodeWithTag("feed-mode-inbox").performClick()
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a40"))
+    }
+
+    @Test fun aGroupLeadsToItsWorkOrChannelAndMarksNothing() = runComposeUiTest {
+        val lib = library(item("a1", "alpha"), chapter("ch1", 1.0, now))
+        val stack = NavState()
+        val shell = testShell(stack = stack)
+        openInbox(lib, group("alpha"), shell = { shell })
+
+        pick(menu("publisher/rss/alpha"), "Go to channel")
+        waitForIdle()
+        assertEquals("alpha", (stack.shown.last() as ChannelRoute).creatorId)
+
+        pick(menu("series/rss/work"), "Go to series")
+        waitForIdle()
+        assertEquals("work", (stack.shown.last() as SeriesRoute).seriesId)
+        assertEquals(setOf("a1", "ch1"), pendingIds(lib))
     }
 
     @Test fun theOlderThanQuestionStaysThroughAResize() = runComposeUiTest(500, 900) {

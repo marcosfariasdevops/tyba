@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -31,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.ReopenedPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -70,6 +73,9 @@ class MediaLinkScreenTest : UiTest() {
         return graph to id
     }
 
+    // why: a card is read by one description, a row by its texts
+    private fun entry(title: String) = hasText(title, substring = true) or hasContentDescription(title, substring = true)
+
     private fun follows(graph: TestGraph) = runBlocking { graph.db.subscriptions().observe().first().map { it.name }.toSet() }
 
     private fun ComposeUiTest.openMember(n: Int) {
@@ -92,9 +98,9 @@ class MediaLinkScreenTest : UiTest() {
         openMember(1)
         onNodeWithText("Channel on other").assertExists()
         onNodeWithTag("detail-follow").assertIsOn().performClick()
-        waitUntilAtLeastOneExists(hasText("Unsubscribe"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Unfollow"), 5_000)
         assertEquals(setOf("Alpha", "Alpha clips"), follows(graph))
-        onNodeWithText("Unsubscribe").performClick()
+        onNodeWithText("Unfollow").performClick()
         waitUntilAtLeastOneExists(hasTestTag("detail-follow") and isOff(), 5_000)
         assertEquals(setOf("Alpha"), follows(graph))
         onAllNodesWithTag("link-tab-member").assertCountEquals(2)
@@ -178,8 +184,40 @@ class MediaLinkScreenTest : UiTest() {
         open(ContentGate(sfwMode = true, adultSources = setOf(clips.source)))
         openMember(1)
         onNodeWithTag("detail-follow").performClick()
-        waitUntilAtLeastOneExists(hasText("Unsubscribe"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Unfollow"), 5_000)
         assertNotTold("Alpha")
+    }
+
+    @Test fun aMaskedPageOffersNoWayToEditTheLink() = runComposeUiTest(420, 1000) {
+        open(ContentGate(sfwMode = true, adultSources = setOf(clips.source)))
+        waitUntilAtLeastOneExists(hasTestTag("link-tab-member"), 5_000)
+        // why: editing the link needs its members' names, avatars and sources, which are what the page masks
+        onNodeWithText("Edit members").assertDoesNotExist()
+        onNodeWithTag("detail-actions").assertDoesNotExist()
+    }
+
+    @Test fun recentLeftFarDownOpensAgainOnTheSameEntry() = runComposeUiTest(420, 1000) {
+        val graph = testGraph()
+        val id = runBlocking {
+            graph.db.subscriptions().insertIgnore(listOf(alpha, clips))
+            graph.db.feed().upsertAll(
+                (10..69).map { FeedItem(alpha.source, "u$it", alpha.creatorId, alpha.name, ContentType.VIDEO, "Upload $it", "https://h/u$it", publishedAtMillis = 1_000L - it, fetchedAtMillis = 1) },
+            )
+            graph.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
+        }
+        val page = ReopenedPage()
+        setContent {
+            TestHost(graph) {
+                page.Content { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(graph, MediaLinkRoute(id)) }) }
+            }
+        }
+        waitUntilAtLeastOneExists(entry("Upload 10"), 5_000)
+        onNode(hasScrollToIndexAction()).performScrollToNode(entry("Upload 45"))
+        waitForIdle()
+        runOnIdle { page.leave() }
+        waitForIdle()
+        runOnIdle { page.reopen() }
+        waitUntilAtLeastOneExists(entry("Upload 45"), 5_000)
     }
 
     /** Adds a followed series of a general source to [link], whose own rating is known only once its source is asked. */

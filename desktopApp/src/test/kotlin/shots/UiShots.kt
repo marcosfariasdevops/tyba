@@ -666,7 +666,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("channel-subscribe-dialog") {
             search()
             clickDesc("More")
-            click("Subscribe to Shorts Only")
+            click("Follow Shorts Only")
         }
         shot("channel-single-tab") {
             search()

@@ -150,18 +150,18 @@ class PlayerDetailsTest {
         val lib = testGraph()
         runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
-        waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
-        onNodeWithText("Unsubscribe").performClick()
-        waitUntil { runCatching { onNodeWithText("Unsubscribe?").assertExists() }.isSuccess }
-        onAllNodesWithText("Unsubscribe").onLast().performClick()
+        waitUntil { runCatching { onNodeWithText("Unfollow").assertExists() }.isSuccess }
+        onNodeWithText("Unfollow").performClick()
+        waitUntil { runCatching { onNodeWithText("Unfollow?").assertExists() }.isSuccess }
+        onAllNodesWithText("Unfollow").onLast().performClick()
         waitUntil { runBlocking { lib.subscriptions.of("s", "UC1").first() } == null }
-        onNodeWithText("Subscribe").assertExists()
+        onNodeWithText("Follow").assertExists()
     }
 
     @Test fun aMultiChannelItemOpensTheChannelListFromItsControl() = runComposeUiTest {
         val multi = item.copy(creatorId = "UC1", creatorName = "Alice", creators = listOf(CreatorRef("UC1", "Alice"), CreatorRef("UC2", "Bob")))
         show(now = playing.copy(item = multi)) { Page(emptyList()) }
-        onNodeWithText("Subscribe").performClick()
+        onNodeWithText("Follow").performClick()
         waitUntil { runCatching { onNodeWithTag("channel-list-dialog").assertExists() }.isSuccess }
         onNodeWithTag("channel-list-dialog").assertExists()
     }
@@ -169,22 +169,22 @@ class PlayerDetailsTest {
     @Test fun theSubscribeControlOpensTheSubscribeDialogAndFollows() = runComposeUiTest {
         val lib = testGraph()
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
-        waitUntil { runCatching { onNodeWithText("Subscribe").assertExists() }.isSuccess }
-        onNodeWithText("Subscribe").performClick()
+        waitUntil { runCatching { onNodeWithText("Follow").assertExists() }.isSuccess }
+        onNodeWithText("Follow").performClick()
         waitUntil { runCatching { onNodeWithTag("subscribe-dialog").assertExists() }.isSuccess }
-        onAllNodesWithText("Subscribe").onLast().performClick()
+        onAllNodesWithText("Follow").onLast().performClick()
         waitUntil { runBlocking { lib.subscriptions.of("s", "UC1").first() } != null }
-        onNodeWithText("Unsubscribe").assertExists()
+        onNodeWithText("Unfollow").assertExists()
     }
 
     @Test fun theDescriptionArrowTogglesWithTheSubscribeControlPresent() = runComposeUiTest {
         val lib = testGraph()
         runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
-        waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
+        waitUntil { runCatching { onNodeWithText("Unfollow").assertExists() }.isSuccess }
         onNodeWithContentDescription("Show details").performClick()
         waitForText("The description text")
-        onNodeWithText("Unsubscribe").assertExists()
+        onNodeWithText("Unfollow").assertExists()
         onNodeWithContentDescription("Hide details").performClick()
         waitUntil { runCatching { onNodeWithText("The description text").assertDoesNotExist() }.isSuccess }
     }

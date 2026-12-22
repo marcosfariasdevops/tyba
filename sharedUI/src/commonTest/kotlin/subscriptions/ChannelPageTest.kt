@@ -7,7 +7,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOn
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -27,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.ReopenedPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -122,9 +126,9 @@ globalThis.extension = {
         waitForIdle()
         onNodeWithContentDescription("Notify about uploads").assertExists()
         onNodeWithTag("detail-follow").assertIsOn().performClick()
-        waitUntilAtLeastOneExists(hasText("Unsubscribe"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Unfollow"), 5_000)
         assertTrue(viewModel.uiState.value.subscription != null)
-        onNodeWithText("Unsubscribe").performClick()
+        onNodeWithText("Unfollow").performClick()
         waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.subscription == null }
         waitForIdle()
         onNodeWithTag("detail-follow").assertIsOff()
@@ -135,8 +139,39 @@ globalThis.extension = {
         open(localGraph(alpha), local, gate = ContentGate(sfwMode = true, adultSources = setOf(alpha.source)))
         waitUntilAtLeastOneExists(hasTestTag("detail-follow") and isOn(), 5_000)
         onNodeWithTag("detail-follow").performClick()
-        waitUntilAtLeastOneExists(hasText("Unsubscribe"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Unfollow"), 5_000)
         onAllNodes(item("Alpha"), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun followingOnAMaskedPageNamesNoOneAndOffersNoMediaLink() = runComposeUiTest(420, 1000) {
+        open(remoteGraph(), remote, gate = ContentGate(sfwMode = true, adultSources = setOf(remote.source)))
+        waitUntilAtLeastOneExists(hasTestTag("detail-secondary"), 10_000)
+        onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-actions"))).assertDoesNotExist()
+        onNodeWithTag("detail-follow").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("subscribe-dialog"), 5_000)
+        onAllNodes(item("Lantern Films"), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test fun aChannelLeftFarDownOpensAgainOnTheSameUpload() = runComposeUiTest(420, 1000) {
+        val graph = localGraph(alpha)
+        runBlocking {
+            graph.db.feed().upsertAll(
+                (10..69).map { FeedItem(alpha.source, "u$it", alpha.creatorId, alpha.name, ContentType.VIDEO, "Upload $it", "https://h/u$it", publishedAtMillis = 1_000L - it, fetchedAtMillis = 1) },
+            )
+        }
+        val page = ReopenedPage()
+        setContent {
+            TestHost(graph) {
+                page.Content { ChannelScreen(local, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, local) }) }
+            }
+        }
+        waitUntilAtLeastOneExists(item("Upload 10"), 5_000)
+        onNode(hasScrollToIndexAction()).performScrollToNode(item("Upload 45"))
+        waitForIdle()
+        runOnIdle { page.leave() }
+        waitForIdle()
+        runOnIdle { page.reopen() }
+        waitUntilAtLeastOneExists(item("Upload 45"), 5_000)
     }
 
     @Test fun aSourceWithNoChannelPageShowsTheStoredFeedAndSaysSo() = runComposeUiTest(420, 1000) {
