@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testAppModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -107,13 +108,6 @@ class ReaderTopBarTest : UiTest() {
         }
         runOnIdle { ui.readingBook = PlayItem(source, id, ContentType.BOOK, "Tides", "https://bar.test/$id") }
         waitForIdle()
-    }
-
-    /** Waits for [done], which work on a real thread turns true. */
-    private fun ComposeUiTest.waitFor(done: () -> Boolean) = waitUntil(timeoutMillis = 20_000) {
-        // why: on the Android host nothing composes until the test idles or looks at the tree, so a condition on a plain value alone may wait for ever (#1503)
-        waitForIdle()
-        done()
     }
 
     private fun ComposeUiTest.shows(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
