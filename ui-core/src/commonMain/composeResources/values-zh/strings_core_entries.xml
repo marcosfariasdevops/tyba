@@ -1,0 +1,12 @@
+<resources>
+    <string name="series_entry_new">新</string>
+    <string name="series_entries_tools">搜索和筛选</string>
+    <string name="series_entries_search">按标题或编号搜索</string>
+    <string name="series_entries_newest">最新优先</string>
+    <string name="series_entries_no_match">没有符合筛选条件的内容</string>
+    <string name="series_entries_clear">清除筛选</string>
+    <string name="series_entries_loaded">目前已加载：%1$s</string>
+    <string name="series_entries_load_all">全部加载</string>
+    <string name="series_see_all">查看全部</string>
+    <string name="series_select_all">全选</string>
+</resources>

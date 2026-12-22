@@ -26,7 +26,6 @@
     <string name="tracking_empty">这里还没有内容。从剧集页面添加，或看完一集。</string>
     <string name="tracking_edit">编辑</string>
     <string name="tracking_remove">从媒体库移除</string>
-    <string name="tracking_add">加入媒体库</string>
     <string name="tracking_list">列表</string>
     <string name="tracking_score">评分</string>
     <string name="tracking_no_score">未评分</string>

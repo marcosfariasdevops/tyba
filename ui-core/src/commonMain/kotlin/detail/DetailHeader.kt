@@ -336,7 +336,7 @@ private fun DetailSecondaryActions(actions: DetailActions, wide: Boolean) {
             }
         }
         follow?.let {
-            OutlinedToggleButton(it.followed, it.onChange, Modifier.testTag("detail-follow")) {
+            OutlinedToggleButton(it.followed, it.onChange, Modifier.testTag("detail-follow"), enabled = it.enabled) {
                 ButtonContent(if (it.followed) Icons.Default.Check else Icons.Default.Add, stringResource(if (it.followed) CoreRes.string.detail_following else CoreRes.string.detail_follow))
             }
         }
