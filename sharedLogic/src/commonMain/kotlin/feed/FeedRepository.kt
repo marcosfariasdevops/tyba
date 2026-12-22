@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
@@ -13,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HeldType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -103,17 +103,20 @@ public interface FeedRepository {
     /** [source]'s channels with their tier, cadence and next check, in the order a round walks them. */
     public suspend fun channelUpdates(source: String): List<ChannelUpdate>
 
-    /** The media families the feed and the pending Inbox entries hold now, for the kinds and the media chips the Feed offers (docs/ui.md). */
+    /** The media families the feed holds items of now, for the kinds and the media chips the Feed offers with those of the Inbox (docs/ui.md). Again whenever the feed changes. */
     public fun followedFamilies(): Flow<Set<FeedKind>>
 
-    /** The subscriptions per family, for Automatic (docs/library.md): each counts once by its most common content type. Again whenever the feed changes. */
+    /** The subscriptions per family, for Automatic (docs/library.md): each counts once by its most common content type, a channel of episodes as a series. Again whenever the feed changes. */
     public fun subscriptionFamilies(): Flow<Map<FeedKind, Int>>
 
-    /** Each subscription's dominant content type, the one [subscriptionFamilies] counts by; null when it has no feed items. Again whenever the feed changes. */
-    public fun subscriptionTypes(): Flow<Map<SubKey, ContentType?>>
+    /**
+     * The media families each subscription is offered under (docs/library.md): the one of its most common content type, Series beside or instead of
+     * Videos when items of a series are among them. One with no feed items has no entry. Again whenever the feed changes.
+     */
+    public fun familiesByFollow(): Flow<Map<SubKey, Set<FeedKind>>>
 
-    /** Each subscription's content types present in the feed, for the type chip's channel list. Again whenever the feed changes. */
-    public fun subscriptionItemTypes(): Flow<Map<SubKey, Set<ContentType>>>
+    /** Each subscription's content types present in the feed, series apart, for the type chip's channel list. Again whenever the feed changes. */
+    public fun subscriptionItemTypes(): Flow<Map<SubKey, Set<HeldType>>>
 
     /** Each subscription's upload frequency bucket, for the frequency chip's channel list. Again whenever the subscriptions change. */
     public fun subscriptionFrequencies(): Flow<Map<SubKey, UploadFrequency>>
@@ -234,17 +237,13 @@ internal class RoomFeedRepository(
         }
     }
 
-    override fun followedFamilies(): Flow<Set<FeedKind>> = db.feed().observeTypes().map { held -> held.mapTo(HashSet()) { it.type.feedKind(it.series) } }.distinctUntilChanged()
+    override fun followedFamilies(): Flow<Set<FeedKind>> = db.settledTypeCounts().map(::heldFamilies).distinctUntilChanged()
 
-    override fun subscriptionFamilies(): Flow<Map<FeedKind, Int>> = db.feed().observeTypeCounts().map(::familyCounts).distinctUntilChanged()
+    override fun subscriptionFamilies(): Flow<Map<FeedKind, Int>> = db.settledTypeCounts().map(::familyCounts).distinctUntilChanged()
 
-    override fun subscriptionTypes(): Flow<Map<SubKey, ContentType?>> = db.feed().observeTypeCounts()
-        .map { rows -> rows.groupBy { SubKey(it.source, it.creatorId) }.mapValues { (_, types) -> dominantSubscriptionType(types) } }
-        .distinctUntilChanged()
+    override fun familiesByFollow(): Flow<Map<SubKey, Set<FeedKind>>> = db.settledTypeCounts().map(::familiesBySubscription).distinctUntilChanged()
 
-    override fun subscriptionItemTypes(): Flow<Map<SubKey, Set<ContentType>>> = db.feed().observeTypeCounts()
-        .map { rows -> rows.groupBy({ SubKey(it.source, it.creatorId) }, { it.type }).mapValues { (_, types) -> types.toSet() } }
-        .distinctUntilChanged()
+    override fun subscriptionItemTypes(): Flow<Map<SubKey, Set<HeldType>>> = db.settledTypeCounts().map(::heldTypes).distinctUntilChanged()
 
     override fun subscriptionFrequencies(): Flow<Map<SubKey, UploadFrequency>> = db.subscriptions().observe()
         .map { subs -> subs.associate { it.key to it.frequency() } }

@@ -50,13 +50,16 @@ internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
 
 /**
  * How many items of [type] one subscription holds in the feed, and the time of the newest, for the Automatic feed type (docs/library.md);
- * [series] says that the subscription follows a series.
+ * [series] of them belong to a series ([io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia]), all of them when the subscription follows one.
  */
-public data class SubscriptionTypeCount(val source: String, val creatorId: String, val type: ContentType, val items: Int, val newestMillis: Long, val series: Boolean = false)
+public data class SubscriptionTypeCount(val source: String, val creatorId: String, val type: ContentType, val items: Int, val newestMillis: Long, val series: Int = 0)
 
-// why: the counts come off the covering index alone, so the series flag is read per group from the subscription and not per row
+// why: the counts come off the covering index alone; only a channel's videos and lives are looked up row by row, for the entries among them
 internal const val TYPE_COUNTS = "SELECT f.source, f.creatorId, f.type, COUNT(*) AS items, MAX(COALESCE(f.publishedAtMillis, f.fetchedAtMillis)) AS newestMillis, " +
-    "EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.kind = 'SERIES') AS series " +
+    "CASE WHEN f.type NOT IN ('VIDEO', 'LIVE') THEN 0 " +
+    "WHEN EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.kind = 'SERIES') THEN COUNT(*) " +
+    "ELSE (SELECT COUNT(*) FROM feed_items e WHERE e.source = f.source AND e.creatorId = f.creatorId AND e.type = f.type " +
+    "AND (e.episode IS NOT NULL OR e.kind = 'SERIES')) END AS series " +
     "FROM feed_items f GROUP BY f.source, f.creatorId, f.type"
 
 /** One subscription's newest upload time in the feed, watched or not. */
@@ -364,7 +367,7 @@ public interface FeedDao {
     )
     public suspend fun typeCountsOf(source: String, creatorId: String): List<TypeCount>
 
-    /** Each subscription's item count per content type with the time of its newest item, like [observeTypeCounts] as a one-shot read. */
+    /** Each subscription's item count per content type with the time of its newest item; subscriptions with no items have no row. */
     @Query(TYPE_COUNTS)
     public suspend fun typeCounts(): List<SubscriptionTypeCount>
 
@@ -418,18 +421,4 @@ public interface FeedDao {
 
     @Query("SELECT * FROM feed_items")
     public suspend fun list(): List<FeedItem>
-
-    // why: a pending entry outlives its feed row, and its family must stay reachable in the Inbox
-
-    /** The content types the feed and the pending Inbox entries hold, each once, series apart, for the families the Feed offers. */
-    @Query(
-        "SELECT f.type AS type, $SERIES_ROW AS series FROM feed_items f " +
-            "UNION SELECT e.type AS type, $SERIES_EVENT AS series FROM inbox_events e " +
-            "JOIN follow_states st ON st.source = e.subSource AND st.creatorId = e.subCreatorId AND st.generation = e.generation WHERE e.ackAtMillis IS NULL",
-    )
-    public fun observeTypes(): Flow<List<HeldType>>
-
-    /** Each subscription's item count per content type with the time of its newest item, for the Automatic feed type; subscriptions with no items have no row. */
-    @Query(TYPE_COUNTS)
-    public fun observeTypeCounts(): Flow<List<SubscriptionTypeCount>>
 }

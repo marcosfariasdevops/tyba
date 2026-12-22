@@ -139,8 +139,9 @@ internal fun MusicShelves(
             items(shelves, key = { it.shelf }, contentType = { "shelf" }) { content ->
                 MusicShelfRow(content, statuses, margin, onPlay, onOpenArtist) { onSeeAll(content.shelf) }
             }
-            // why: a shelf holds what the pages read so far hold, so the shelves read on like the grid does
-            item(key = "more", contentType = "more") { PagedFooter(pager) }
+            // why: a shelf holds what the pages read so far hold, so the end of the shelves reads on; a page adds to the shelves without
+            // pushing the end out of view, so it reads one at a time, or opening Music would read the whole window
+            item(key = "more", contentType = "more") { PagedFooter(pager, once = true) }
         }
         ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
