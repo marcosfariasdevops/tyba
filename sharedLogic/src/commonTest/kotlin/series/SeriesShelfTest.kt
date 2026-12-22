@@ -21,12 +21,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 private const val SRC = "c.ext"
 
@@ -111,7 +112,7 @@ globalThis.extension = {
 
     private fun shelf(lib: TestGraph, chosen: String? = null, selectable: Boolean = false, scope: CoroutineScope): SeriesShelf = runBlocking {
         val series: Series = lib.seriesRepository.info(SRC, "m").series
-        lib.seriesRepository.shelf(scope, SRC, series, chosen, selectable)
+        on(scope) { lib.seriesRepository.shelf(scope, SRC, series, chosen, selectable) }
     }
 
     private fun run(code: String, body: suspend (TestGraph, CoroutineScope, (String?, Boolean) -> SeriesShelf) -> Unit) = runBlocking {
@@ -126,7 +127,10 @@ globalThis.extension = {
         }
     }
 
-    private suspend fun SeriesShelf.until(p: (ShelfState) -> Boolean): ShelfState = withTimeout(10_000) { state.first(p) }
+    private suspend fun SeriesShelf.until(p: (ShelfState) -> Boolean): ShelfState = withTimeoutOrNull(10_000) { state.first(p) } ?: fail("never got there: ${state.value}")
+
+    // why: the shelf is not thread-safe, so it is made and asked on its own dispatcher, or the page and the walk could both ask first
+    private suspend fun <T> on(scope: CoroutineScope, block: suspend () -> T): T = withContext(scope.coroutineContext.minusKey(Job)) { block() }
 
     private fun ShelfState.volume(id: String) = volumes.first { it.id == id }
 
@@ -381,9 +385,6 @@ globalThis.extension = {
             return lib.seriesRepository.allChapters(source, series)
         }
     }
-
-    // why: the shelf is not thread-safe, so it is made and asked on its own dispatcher, or the page and the walk could both ask first
-    private suspend fun <T> on(scope: CoroutineScope, block: suspend () -> T): T = withContext(scope.coroutineContext.minusKey(Job)) { block() }
 
     private suspend fun recorded(lib: TestGraph, scope: CoroutineScope, asked: MutableList<String?>, down: () -> Boolean = { false }): SeriesShelf {
         val series = lib.seriesRepository.info(SRC, "m").series
