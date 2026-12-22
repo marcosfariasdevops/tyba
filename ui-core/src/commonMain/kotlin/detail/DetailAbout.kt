@@ -41,7 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The About of a detail page (docs/ui.md): the synopsis with its links, the facts, the source's tags, the user's library entry and own tags, and
+ * The About of a detail page (docs/ui.md): the synopsis with its links, each joined object's own, the facts, the source's tags, the user's library entry and own tags, and
  * the way to the source. A part with nothing in it has no heading, and what is known only by name is plain text: only what opens something looks
  * like a control. With [titled] the synopsis has the About heading, for where no tab names it; one about the object's work names that work instead. [DetailPage] draws it; the player's details can draw it alone.
  *
@@ -59,7 +59,11 @@ fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier =
             } else if (titled) {
                 SectionHeader(stringResource(CoreRes.string.about_title), inset = 0.dp)
             }
-            LinkedText(s.text, s.context, s.links, s.menu, s.onPlay, Modifier.padding(top = Spacing.sm).testTag("detail-synopsis"), style = MaterialTheme.typography.bodyLarge, current = s.current, onSeek = s.onSeek)
+            Synopsis(s, "detail-synopsis")
+        }
+        about.parts.filter { it.synopsis.text.isNotBlank() }.forEach { p ->
+            SectionHeader(p.title, inset = 0.dp)
+            Synopsis(p.synopsis, "detail-part")
         }
         val facts = factsOf(model.identity, about)
         if (facts.isNotEmpty()) {
@@ -83,6 +87,12 @@ fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier =
         }
     }
 }
+
+@Composable
+private fun Synopsis(s: DetailSynopsis, tag: String) = LinkedText(
+    s.text, s.context, s.links, s.menu, s.onPlay, Modifier.padding(top = Spacing.sm).testTag(tag),
+    style = MaterialTheme.typography.bodyLarge, current = s.current, onSeek = s.onSeek,
+)
 
 /** What [identity] states about itself and [about]'s own facts, which win over it, in the order of [DetailFactKind]. */
 @Composable
