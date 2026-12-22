@@ -566,7 +566,10 @@ fun SectionHeader(text: String, inset: Dp = Spacing.gutter, help: String? = null
     val padding = Modifier.fillMaxWidth().padding(start = inset, end = inset, top = Spacing.lg, bottom = Spacing.xs)
     if (trailing != null) {
         return Row(padding, verticalAlignment = Alignment.CenterVertically) {
-            Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(text, Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                if (help != null) HelpButton(text, help, Modifier.padding(start = Spacing.xs), learnMore = learnMore)
+            }
             trailing()
         }
     }

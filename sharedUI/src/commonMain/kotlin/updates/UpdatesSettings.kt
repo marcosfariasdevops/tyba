@@ -65,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
@@ -248,13 +249,14 @@ private const val WEEK_MINUTES = 7 * DAY_MINUTES
 
 @Composable
 private fun SourceCards(model: SettingsModel) {
-    val overview by remember { model.updateOverview() }.collectAsStateWithLifecycle(emptyList())
+    val overview by remember { model.updateOverview() }.collectAsStateWithLifecycle(null)
+    HoldLanding(overview == null)
     val installed = rememberInstalledExtensions(model).orEmpty()
     val icons = rememberInstalledIcons(model)
     // why: the cards are the Sources subheading of Smart updates, each its own segmented group like Material's grouped lists
     SectionHeader(stringResource(Res.string.updates_section_sources), GroupInset + Spacing.gutter)
-    if (overview.isEmpty()) SettingsGroup { SettingNote(stringResource(Res.string.updates_no_sources)) }
-    overview.forEach { o ->
+    if (overview?.isEmpty() == true) SettingsGroup { SettingNote(stringResource(Res.string.updates_no_sources)) }
+    overview?.forEach { o ->
         SettingsGroup { SourceCard(model, o, sourceLabel(o.source, installed), icons[o.source]) }
     }
 }

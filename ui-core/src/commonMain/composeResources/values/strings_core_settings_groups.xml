@@ -34,4 +34,12 @@
     <string name="settings_backup_hint">Create, restore, automatic backups</string>
     <string name="settings_pages_integrations">Third-party integrations</string>
     <string name="settings_pages_backup">Backup and files</string>
+    <string name="settings_scope_synced">Synced</string>
+    <string name="settings_scope_device">Only this device</string>
+    <string name="settings_shows_each_source">On each source’s page</string>
+    <string name="settings_shows_each_extension">On each extension’s page</string>
+    <string name="settings_shows_once_hidden">Shows once a channel is hidden</string>
+    <string name="settings_shows_once_followed">Shows once you follow something</string>
+    <string name="settings_shows_once_removed">Shows once an item is removed from the archive</string>
+    <string name="settings_shows_once_server">Shows once a provider account or a server file is added</string>
 </resources>

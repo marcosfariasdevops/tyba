@@ -79,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -329,10 +330,10 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
 
 /** [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one. */
 @Composable
-internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null) {
+internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, pairLink: MutableStateFlow<PairRequest?>? = null) {
     val koin = remember(graph, player) { koinApplication { modules(testAppModule(graph, player)) } }
     DisposableEffect(koin) { onDispose { koin.close() } }
-    KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock) }
+    KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock, pairLink = pairLink) }
 }
 
 /** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class; [expanded] takes the expanded window with the bottom bar, for two-pane Settings). */

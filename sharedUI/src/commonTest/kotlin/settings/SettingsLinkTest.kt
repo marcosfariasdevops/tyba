@@ -23,10 +23,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DevicesRequest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.requestedDevicePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -37,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -106,5 +109,18 @@ class SettingsLinkTest : UiTest() {
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("device-page").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("device-page").assertExists()
         assertNull(requestedDevicePage.value)
+    }
+
+    @Test fun aPairingLinkOpensThePairedDevicesOverTheBackupPage() = runComposeUiTest {
+        val graph = testGraph()
+        val requests = MutableSharedFlow<DevicesRequest>(extraBufferCapacity = 1)
+        val pairLink = MutableStateFlow<PairRequest?>(null)
+        setContent { TestApp(graph, testPlayerUi(graph), desktop = DesktopUi(openDevices = requests), pairLink = pairLink) }
+        waitForIdle()
+        requests.tryEmit(DevicesRequest())
+        openBackup()
+        pairLink.value = PairRequest("tyba://pair?junk", scanned = false)
+        awaitText(s(Res.string.devices_none))
+        onNodeWithText(s(Setting.dataRestore.title)).assertDoesNotExist()
     }
 }

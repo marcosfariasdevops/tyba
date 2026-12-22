@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.screenshots
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -117,6 +118,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSearchResults
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testChannelViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
@@ -135,6 +137,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_filter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -1001,6 +1004,29 @@ class ScreenshotTest {
     @Test fun settingsNetwork() = everyClass("settings-network") {
         open(s(CoreRes.string.nav_settings))
         category(SettingsCategory.NETWORK)
+    }
+
+    // why: the search view is a window of its own with a caret that blinks, which a shot of the app's root neither shows nor waits out, so its results are drawn alone
+
+    /** What a search of Settings answers: each setting with its place, and what a row that does not always show depends on. */
+    @Test fun settingsSearch() = listOf(false, true).forEach { dark ->
+        val fixture = testFixture()
+        runDesktopComposeUiTest(Width.COMPACT.dp, Width.COMPACT.height) {
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                    focus = LocalFocusManager.current
+                    TestHost(fixture.graph, shell = testShell()) {
+                        TybaTheme(colors = if (dark) TybaDark else TybaLight) {
+                            Surface(Modifier.fillMaxSize()) { Column { SettingsSearchResults("DNS") {} } }
+                        }
+                    }
+                }
+            }
+            waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(s(CoreRes.string.net_doh_filter)) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+            settle("settings-search dark=$dark")
+            onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${Width.COMPACT.label}-${if (dark) "dark" else "light"}-settings-search.png").path, tolerance)
+        }
+        runBlocking { fixture.close() }
     }
 
     @Test fun settingsScreenLayouts() = everyClass("settings-screen-layouts") {
