@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NEW_UPLOADS_SHOWN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UploadWork
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsText
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.newUploadsTitle
@@ -82,6 +83,21 @@ private suspend fun notify(works: List<UploadWork>, tray: TrayState, targets: No
             targets.remember(id, works.map { it.firstUnseen })
         }
     }
+}
+
+private val GET_SERVER = listOf(
+    "gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications", "--object-path", "/org/freedesktop/Notifications",
+    "--method", "org.freedesktop.Notifications.GetServerInformation",
+)
+
+/** Whether a desktop notification service answers, the one [freedesktopNotify] posts to. */
+internal fun notificationServiceAnswers(): Boolean = gdbusAnswer(GET_SERVER) != null
+
+/** Where a new upload can show as a notification: the [service], else the balloon of the [awtTray], which a native tray item has none of. */
+internal fun desktopNotifications(service: Boolean, awtTray: Boolean): DesktopNotifications = when {
+    service -> DesktopNotifications.SERVICE
+    awtTray -> DesktopNotifications.TRAY
+    else -> DesktopNotifications.NONE
 }
 
 /** What each posted notification opens when its default or Open action is invoked; the listener is one `gdbus monitor` for the app's life. */

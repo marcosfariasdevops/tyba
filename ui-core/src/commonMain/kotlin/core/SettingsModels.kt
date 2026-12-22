@@ -114,7 +114,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_order_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sponsorblock_enable_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sponsorblock_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_title
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_section_smart
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_section_refresh
 import org.jetbrains.compose.resources.StringResource
 
 /**
@@ -176,7 +176,7 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
     TITLES(SettingsCategory.CONTENT, CoreRes.string.lang_titles_section),
     DISTRACTIONS(SettingsCategory.CONTENT, CoreRes.string.settings_section_hide),
     NOTIFICATIONS(SettingsCategory.NOTIFICATIONS, CoreRes.string.notify_section),
-    UPDATES_SMART(SettingsCategory.NOTIFICATIONS, CoreRes.string.updates_section_smart),
+    UPDATES_SMART(SettingsCategory.NOTIFICATIONS, CoreRes.string.updates_section_refresh),
     AUTOLOAD(SettingsCategory.NOTIFICATIONS, CoreRes.string.autoload_title),
 
     // why: the first section of a category is the page that opens with it, so the entry page (the search trigger) comes first and each sub-page after it
