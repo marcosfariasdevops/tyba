@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -90,7 +91,8 @@ class ReaderInfoTest : UiTest() {
 
     @Test fun theCreatorOpensTheirPage() = runComposeUiTest(1000, 1000) {
         info(infoChapter, InfoWork(infoSeries()))
-        onNode(hasText("Ada Inkwell") and hasClickAction()).performScrollTo().performClick()
+        // why: the header names them and the facts do
+        onAllNodes(hasText("Ada Inkwell") and hasClickAction()).onLast().performScrollTo().performClick()
         waitForIdle()
         assertEquals("UC1", stack.channels.single().creatorId)
     }
@@ -106,7 +108,7 @@ class ReaderInfoTest : UiTest() {
         onNodeWithTag("detail-title").assertTextEquals("Untitled zine")
         onNodeWithTag("detail-synopsis").assertDoesNotExist()
         onNodeWithTag("detail-cover").assertDoesNotExist()
-        listOf("Part of", "Creator", "Views", "Likes", "Go to series", "Open in browser", "Genres and tags").forEach { assertEquals(0, count(it), it) }
+        listOf("Part of", "Creator", "Views", "Likes", "Go to series", "Open in browser", "Genres").forEach { assertEquals(0, count(it), it) }
     }
 
     @Test fun aBookOnThisDeviceStatesWhatItsOpenFileSaysAndNoWork() = runComposeUiTest(1000, 1000) {

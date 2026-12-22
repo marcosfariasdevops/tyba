@@ -73,7 +73,7 @@ globalThis.extension = { async playlist() { return { items: [item("v1", "erotica
         val lib = graph()
         runBlocking { lib.history.recordProgress(video("v3"), 60_000, 600_000, live = false) }
         open(lib, count = 2)
-        waitUntilAtLeastOneExists(hasTestTag("detail-primary") and hasText("Continue watching"), 10_000)
+        waitUntilAtLeastOneExists(hasTestTag("detail-primary") and hasText("Continue · 1:00"), 10_000)
         onNode(hasText(" of 2", substring = true)).assertDoesNotExist()
     }
 }

@@ -917,7 +917,7 @@ class ScreenshotTest {
 
     private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = sceneShot(name, widths, gate, steps = steps) { graph, thumbs ->
         val shown = remember { model(testLinkEvents(graph), thumbs) }
-        DetailPage(shown, "detail", {}, { AppBar(it, onBack = {}) }, contents = rows())
+        DetailPage(shown, "detail", {}, { bar -> AppBar(bar.title, onBack = {}, container = bar.container) { bar.actions() } }, contents = rows())
     }
 
     @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5), banner = thumbs.thumb(1)) }
