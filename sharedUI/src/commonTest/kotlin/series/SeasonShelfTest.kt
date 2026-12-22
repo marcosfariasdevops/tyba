@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
@@ -293,6 +294,19 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasTestTag("volume-picker-list"), 5_000)
         waitUntilAtLeastOneExists(hasText("••••••• ••••", substring = true) and hasAnyAncestor(hasTestTag("volume-picker-list")), 5_000)
         assertNowhere("Private pile", "1/2")
+    }
+
+    @Test fun aBlurredShowsOwnSeasonHasNoFormThatOpensOnItsName() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph(namedCode("video"))
+        lib.allow(sfw = true)
+        runBlocking { lib.seriesRepository.addCustomVolume("v.ext", "a", "Private pile", itemIds = listOf("e1-1", "e1-2")) }
+        watched(1, 1, finished = true)
+        show(lib, blurredGate)
+        waitUntilAtLeastOneExists(hasContentDescription("Season options"), 5_000)
+        onNodeWithContentDescription("Season options").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("volume-delete"), 5_000)
+        onNodeWithTag("volume-rename").assertDoesNotExist()
+        onNodeWithTag("volume-change-entries").assertDoesNotExist()
     }
 
     private fun ComposeUiTest.showMove(gate: ContentGate) {
