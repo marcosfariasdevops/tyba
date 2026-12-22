@@ -206,6 +206,25 @@ class TrackingViewModelTest : UiTest() {
         assertEquals("work", vm.uiState.first { it.filter(all) == CollectionFilter(all, query = "work") }.filter(all).query)
     }
 
+    /** On a wide window the editor is a pane beside the chips. */
+    @Test fun aChipUsedWhileTheEditorIsOpenOutlivesItsApply() = runTest {
+        val vm = viewModel(testGraph())
+        val all = CollectionList()
+        vm.filterBy(all, completed to Polarity.INCLUDE, calm to Polarity.EXCLUDE)
+        vm.openEditor(all)
+        vm.pickMedia(all, FeedKind.SERIES)
+        vm.removeFilter(all, calm)
+        vm.applyEditor()
+        vm.uiState.first { it.draft == null && it.filter(all).facets == series.include(completed, collectionFacets) }
+
+        vm.openEditor(all)
+        vm.edit(calm, Polarity.INCLUDE)
+        vm.clearApplied(all)
+        vm.applyEditor()
+        // why: the edit made in the editor is no chip, so clearing the chips leaves it
+        assertEquals(series.include(calm, collectionFacets), vm.uiState.first { it.draft == null && completed !in it.filter(all).facets.included[FacetKind.STATUS].orEmpty() }.filter(all).facets)
+    }
+
     private fun opened(finished: Boolean) = HistoryEntry("s", "a-1", ContentType.VIDEO, "E1", "u", lastWatchedAtMillis = 5, finished = finished, entry = EntryRef("a", "Work a", null, null, 1.0))
 
     @Test fun aSavedWorkInProgressIsOfferedToContinueAndResumesItsEntry() = runTest {

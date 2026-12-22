@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
@@ -238,6 +239,76 @@ class FeedSavedViewsTest : UiTest() {
         val views = vm.savedViews.first { it.blocked }
         assertEquals(listOf("Old site"), views.active?.gone?.map { it.name })
         assertEquals(setOf("old"), vm.uiState.first { it.selection.sources.isNotEmpty() }.selection.sources)
+    }
+
+    @Test fun aViewThatLostOneOfItsSourcesOpensUnchangedAndKeepsItsNameWhenSaved() = runTest {
+        seed()
+        val sources = listOf(ViewFacet(FacetKind.SOURCE.name, "rss", name = "RSS"), ViewFacet(FacetKind.SOURCE.name, "old", name = "Old site"))
+        val id = stored.create(ViewSurface.FEED, "Two sites", ViewQuery(sources, mode = "RECENT"))
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.viewEvents.open(id)
+        val views = vm.savedViews.first { it.active?.whole == false && !it.changed }
+        assertEquals(listOf("Old site"), views.active?.gone?.map { it.name })
+        assertFalse(views.blocked)
+
+        vm.hideWatched(true)
+        vm.savedViews.first { it.changed }
+        vm.viewEvents.saveChanges(id)
+        val query = stored.views(ViewSurface.FEED).first { it.single().query.hideFinished == true }.single().query
+        assertEquals("Old site", query.facets.single { it.id == "old" }.name)
+        assertFalse(vm.savedViews.first { !it.changed }.changed)
+    }
+
+    @Test fun aViewWhoseChannelIsGoneOpensUnchanged() = runTest {
+        seed()
+        val id = stored.create(ViewSurface.FEED, "Old channel", ViewQuery(listOf(ViewFacet(CHANNEL_FACET, "rss/old", name = "Old channel")), mode = "RECENT"))
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.viewEvents.open(id)
+        val views = vm.savedViews.first { it.blocked && !it.changed }
+        assertEquals(listOf("Old channel"), views.active?.gone?.map { it.name })
+    }
+
+    /** A group can be missing on one device alone, and the view is every device's. */
+    @Test fun savingChangesKeepsAPickThisDeviceDoesNotHave() = runTest {
+        seed()
+        val elsewhere = ViewFacet(GROUP_FACET, "404", excluded = true, name = "Elsewhere")
+        val id = stored.create(ViewSurface.FEED, "Comics", comics.copy(facets = comics.facets + elsewhere))
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.viewEvents.open(id)
+        vm.savedViews.first { it.active?.whole == false && !it.changed }
+        vm.hideWatched(true)
+        vm.savedViews.first { it.changed }
+        vm.viewEvents.saveChanges(id)
+        assertTrue(elsewhere in stored.views(ViewSurface.FEED).first { it.single().query.hideFinished == true }.single().query.facets)
+        assertFalse(vm.savedViews.first { !it.changed }.blocked)
+    }
+
+    @Test fun aViewTheFeedCannotShowWholeIsUnreadableAndNotWider() {
+        fun query(vararg facets: ViewFacet, mode: String = "RECENT") = ViewQuery(comics.facets + facets, mode = mode)
+        fun blocked(query: ViewQuery) = FeedPlace().fit(SavedView("a", "A", query)).let { it.unreadable && it.blocked }
+        assertFalse(blocked(query(ViewFacet(GROUP_FACET, "1"), ViewFacet(CHANNEL_FACET, "rss/c1"))))
+        assertTrue(blocked(query(ViewFacet(FacetKind.SOURCE.name, "rss", excluded = true))))
+        assertTrue(blocked(query(ViewFacet(CHANNEL_FACET, "rss/c1", excluded = true))))
+        assertTrue(blocked(query(ViewFacet(GROUP_FACET, "1"), ViewFacet(GROUP_FACET, "2"))))
+        assertTrue(blocked(query(ViewFacet(FacetKind.FREQUENCY.name, "SOMETIMES"))))
+        assertTrue(blocked(query(mode = "LATER")))
+    }
+
+    @Test fun theActsOfTheInboxWaitForTheListToFollowTheSearch() = runTest {
+        seed()
+        val vm = viewModel()
+        vm.loaded()
+        vm.selectMode(FeedMode.INBOX)
+        assertTrue(vm.inboxSettled.first())
+        vm.search("tides")
+        assertFalse(vm.inboxSettled.first())
+        assertTrue(vm.inboxSettled.first { it })
     }
 
     @Test fun aViewANewerVersionWroteIsNotShownWiderNorOverwritten() = runTest {

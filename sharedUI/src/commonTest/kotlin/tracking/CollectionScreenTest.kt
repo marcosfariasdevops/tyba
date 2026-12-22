@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -169,6 +170,7 @@ class CollectionScreenTest : UiTest() {
         pick(gone)
         waitUntilAtLeastOneExists(hasTestTag("collection-views-blocked"), 10_000)
         onNode(card("Alpha")).assertDoesNotExist()
+        onNode(hasContentDescription("Statistics") and hasClickAction()).assertIsNotEnabled()
         onNode(hasText("Open the default") and hasClickAction()).performClick()
         waitUntilAtLeastOneExists(card("Beta"), 10_000)
         onNodeWithTag("collection-views-active").assertDoesNotExist()

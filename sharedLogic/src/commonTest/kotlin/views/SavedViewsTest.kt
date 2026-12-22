@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.views
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
@@ -147,6 +148,18 @@ class SavedViewsTest {
         assertEquals(a, renamed.id)
         assertEquals(listOf(ViewFacet("WORK_TAG", "Calm"), ViewFacet("SOURCE", "Cozy")), renamed.query.facets)
         assertEquals(listOf(cozy), views.views(ViewSurface.FEED).first { it.isNotEmpty() }.single().query.facets)
+    }
+
+    @Test fun aRenamedGroupIsRenamedInTheViewsThatPickIt() = runTest {
+        val graph = testGraph()
+        val views = views(graph)
+        val news = graph.db.groups().insert(Group(name = "News", position = 0))
+        val other = graph.db.groups().insert(Group(name = "Other", position = 1))
+        val picks = listOf(ViewFacet(GROUP_FACET, "$news", name = "News"), ViewFacet(GROUP_FACET, "404", name = "news"), ViewFacet(GROUP_FACET, "$other", name = "Other"))
+        views.create(ViewSurface.FEED, "A", ViewQuery(picks))
+        graph.groups.rename(news, "World")
+        val renamed = views.views(ViewSurface.FEED).first { l -> l.singleOrNull()?.query?.facets?.first()?.name == "World" }.single()
+        assertEquals(listOf("$news" to "World", "$news" to "World", "$other" to "Other"), renamed.query.facets.map { it.id to it.name })
     }
 
     @Test fun aViewWritesNoOtherSetting() = runTest {
