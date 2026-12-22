@@ -550,7 +550,7 @@ class ScreenshotTest {
         graph.db.followStates().upsertAll(listOf(FollowState(follow.source, id, baselineComplete = true, baselineAtMillis = NOW - 30 * day)))
         graph.db.inbox().insertIgnore((14..15).map { n -> pending(follow, "$id-$n", ContentType.COMIC, "Chapter $n", thumbs.thumb(3), NOW - (16 - n) * day, ref(n)) })
         graph.db.tracked().upsert(
-            TrackedWork(source, id, ContentType.COMIC, title, "https://fake-tube.example.com/$id", thumbs.thumb(3), TrackStatus.CURRENT, 85, 11, null, addedAtMillis = NOW - 9 * day, updatedAtMillis = NOW - day, notes = "Reread volume 2 before the finale.")
+            TrackedWork(source, id, ContentType.COMIC, title, "https://fake-tube.example.com/$id", thumbs.thumb(3), TrackStatus.CURRENT, null, 11, null, addedAtMillis = NOW - 9 * day, updatedAtMillis = NOW - day, notes = "Reread volume 2 before the finale.")
                 .withTags(listOf("Cozy", "Lighthouses")),
         )
         graph.db.history().insertAll(

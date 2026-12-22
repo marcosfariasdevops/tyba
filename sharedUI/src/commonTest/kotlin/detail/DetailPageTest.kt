@@ -218,16 +218,15 @@ class DetailPageTest : UiTest() {
 
     @Test fun contentsScrolledUnderAPickedAboutKeepTheirRowAcrossAResize() = runComposeUiTest(1300, 1000) {
         val resize = resizable(420)
-        onNode(contentsGrid).performScrollToIndex(42)
-        waitForIdle()
-        val top = topOf("Row 41")
         onNodeWithTag("detail-tab-about").performClick()
         resize(1300)
-        assertEquals(top, topOf("Row 41"), 1f)
+        onNode(contentsGrid).performScrollToIndex(40)
+        waitForIdle()
+        val top = topOf("Row 41")
         resize(420)
         onNodeWithTag("detail-tab-about").assertIsSelected()
-        onNodeWithTag("detail-tab-contents").performClick()
-        waitForIdle()
+        onNodeWithText("Row 41").assertDoesNotExist()
+        resize(1300)
         assertEquals(top, topOf("Row 41"), 1f)
     }
 

@@ -23,6 +23,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -122,7 +124,10 @@ globalThis.extension = {
 
     @Test fun aChapterWaitingInTheInboxSaysNew() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
-        runBlocking { lib.publish(listOf(FeedItem(SRC, "c2", "m", "Manga", ContentType.COMIC, "Tale 2", "https://c.test/2", publishedAtMillis = 5, fetchedAtMillis = 5, entry = EntryRef("m", "Manga", "v1", 1, 2.0)))) }
+        runBlocking {
+            db.subscriptions().insertIgnore(listOf(Subscription(SRC, "m", "Manga", kind = SubscriptionKind.SERIES)))
+            lib.publish(listOf(FeedItem(SRC, "c2", "m", "Manga", ContentType.COMIC, "Tale 2", "https://c.test/2", publishedAtMillis = 5, fetchedAtMillis = 5, entry = EntryRef("m", "Manga", "v1", 1, 2.0))))
+        }
         open(lib)
         val new = hasContentDescription("New")
         waitUntil(timeoutMillis = 10_000) { onAllNodes(new, useUnmergedTree = true).fetchSemanticsNodes().size == 1 }

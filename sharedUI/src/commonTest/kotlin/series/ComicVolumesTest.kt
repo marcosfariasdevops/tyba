@@ -87,7 +87,7 @@ globalThis.extension = {
         val header = onNodeWithTag("series-header-pane").getBoundsInRoot()
         val shelf = onNodeWithTag("volume-shelf").getBoundsInRoot()
         val chapter = onNode(hasContentDescription("Ch 1-1", substring = true)).getBoundsInRoot()
-        assertTrue(shelf.left >= header.right && chapter.left >= header.right, "header $header shelf $shelf chapter $chapter")
+        assertTrue(shelf.right <= header.left && chapter.right <= header.left, "header $header shelf $shelf chapter $chapter")
         assertTrue(chapter.top >= shelf.bottom, "shelf $shelf chapter $chapter")
     }
 

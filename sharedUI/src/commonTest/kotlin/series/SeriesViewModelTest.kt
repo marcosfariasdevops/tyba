@@ -217,6 +217,7 @@ class SeriesViewModelTest : UiTest() {
 
     @Test fun entriesWaitingInTheInboxAreNew() = runTest {
         val graph = testGraph()
+        graph.db.subscriptions().insertIgnore(listOf(follow))
         val vm = viewModel(graph = graph)
         assertEquals(emptySet(), vm.uiState.first { it.info != null }.items.pending)
         graph.publish(listOf(FeedItem(route.source, "c1-en", route.seriesId, "Title", ContentType.COMIC, "Chapter", "https://s.test/c1-en", publishedAtMillis = 1, fetchedAtMillis = 1, entry = EntryRef(route.seriesId, "Title", "v1", 1, 1.0))))

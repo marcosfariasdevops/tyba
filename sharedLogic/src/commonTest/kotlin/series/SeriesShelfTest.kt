@@ -428,7 +428,9 @@ globalThis.extension = {
         assertEquals(false, open.more)
     }
 
-    @Test fun pickingRowsSelectsEveryReleaseOfEach() = run(translationsCode()) { _, _, make ->
+    @Test fun pickingRowsSelectsEveryReleaseOfEach() = run(translationsCode()) { lib, _, make ->
+        // why: the host lists only the releases in a language the user reads
+        lib.prefs.set(ReadingLanguagesPref, "pt,en,ja")
         val shelf = make(null, true)
         val rows = shelf.until { it.open?.entries?.size == 2 }.open!!.entries
         shelf.toggle(rows.first())
