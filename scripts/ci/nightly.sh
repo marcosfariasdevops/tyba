@@ -104,18 +104,16 @@ END
 report() {
     title="The nightly run of $1 fails"
     url="https://github.com/$GH_REPO/actions/runs/$3"
-    issue=$(gh issue list --label nightly --state open --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
-    case $2 in
-        success)
-            [ -z "$issue" ] || gh issue close "$issue" --comment "Green again: $url"
-            return
-            ;;
-        # why: a person stopped the run, which says nothing about dev
-        cancelled) return ;;
-    esac
+    # why: no pipe after gh, which would hide its failure and open a second issue
+    issue=$(gh issue list --label nightly --state open --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
+    # why: any other conclusion is red, cancelled and timed_out too: nothing says dev is good, and a job over its time limit is cancelled
+    if [ "$2" = success ]; then
+        [ -z "$issue" ] || gh issue close "$issue" --comment "Green again: $url"
+        return
+    fi
     jobs=$(gh api "repos/$GH_REPO/actions/runs/$3/jobs?per_page=100" \
         --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "- \(.name): \(.conclusion)"')
-    body="Red on dev: $url
+    body="Not green on dev ($2): $url
 
 $jobs
 

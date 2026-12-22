@@ -70,14 +70,16 @@ if [ "$got" != "$want" ]; then
     failed=1
 fi
 
-# report <open issue, or ""> <conclusion> <the gh calls that write, one per line>
+# report <open issues as JSON> <conclusion> <the gh calls that write, one per line>
 report() {
     : > "$NIGHTLY_STATE/gh-calls"
-    PATH="$NIGHTLY_STATE/bin:$PATH" GH_REPO=owner/repo OPEN_ISSUE=$1 GH_CALLS="$NIGHTLY_STATE/gh-calls" \
-        sh scripts/ci/nightly.sh report desktop "$2" 42 > /dev/null
+    PATH="$NIGHTLY_STATE/bin:$PATH" GH_REPO=owner/repo OPEN_ISSUES=$1 GH_CALLS="$NIGHTLY_STATE/gh-calls" \
+        sh scripts/ci/nightly.sh report desktop "$2" 42 > /dev/null 2>&1 && code=0 || code=$?
     got=$(cat "$NIGHTLY_STATE/gh-calls")
-    if [ "$got" != "$3" ]; then
-        printf 'FAIL report %s with open issue %s\n  want: %s\n  got:  %s\n' "$2" "${1:-none}" "$3" "$got"
+    # why: an issue list gh cannot read (no JSON here) must stop the report, not open a second issue
+    [ "$1" = unreadable ] && want_code=1 || want_code=0
+    if [ "$got" != "$3" ] || [ $((code != 0)) != $want_code ]; then
+        printf 'FAIL report %s with open issues %s (exit %s)\n  want: %s\n  got:  %s\n' "$2" "$1" "$code" "$3" "$got"
         failed=1
     fi
 }
@@ -85,19 +87,27 @@ mkdir -p "$NIGHTLY_STATE/bin"
 cat > "$NIGHTLY_STATE/bin/gh" <<'EOF'
 #!/bin/sh
 case "$1 $2" in
-    "issue list") printf '%s' "$OPEN_ISSUE" ;;
+    "issue list")
+        while [ "$1" != --jq ]; do shift; done
+        printf '%s' "$OPEN_ISSUES" | jq -r "$2"
+        ;;
     "api "*) echo "- package-macos-x64: failure" ;;
     "issue create") echo "issue create $4 $8" >> "$GH_CALLS" ;;
     *) echo "$1 $2 $3" >> "$GH_CALLS" ;;
 esac
 EOF
 chmod +x "$NIGHTLY_STATE/bin/gh"
-report "" success ""
-report 7 success "issue close 7"
-report "" failure "label create nightly
+other='{"number":6,"title":"The nightly run of nightly fails"}'
+own='{"number":7,"title":"The nightly run of desktop fails"}'
+create="label create nightly
 issue create The nightly run of desktop fails owner"
-report 7 failure "issue comment 7"
-report 7 cancelled ""
+report "[]" success ""
+report "[$other]" success ""
+report "[$other,$own]" success "issue close 7"
+report "[]" failure "$create"
+report "[$other]" failure "$create"
+for conclusion in failure cancelled timed_out; do report "[$other,$own]" "$conclusion" "issue comment 7"; done
+report unreadable failure ""
 
 [ $failed = 0 ] && echo "nightly.sh: all cases pass"
 exit $failed
