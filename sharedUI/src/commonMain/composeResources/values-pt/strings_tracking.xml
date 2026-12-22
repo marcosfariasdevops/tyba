@@ -36,7 +36,7 @@
     <string name="tracking_repeats">Vezes de novo</string>
     <string name="tracking_notes">Notas</string>
     <string name="tracking_remove_title">Remover %1$s da sua biblioteca?</string>
-    <string name="tracking_remove_body">A lista, a nota, as datas, as tags e as notas são apagadas. O histórico e o que você segue não mudam.</string>
+    <string name="tracking_remove_body">A lista, a nota, as datas, as tags e as notas são apagadas, com os registros importados de rastreadores e o progresso importado ainda não aplicado. O histórico e o que você segue não mudam.</string>
     <string name="tracking_stats_works">Obras</string>
     <string name="tracking_stats_entries">Episódios e capítulos terminados</string>
     <string name="tracking_stats_mean">Nota média</string>
