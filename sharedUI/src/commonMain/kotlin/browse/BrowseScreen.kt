@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.view
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -77,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchedKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
@@ -291,10 +293,12 @@ internal fun SourcedEntry(
     val (source, item, sourceId) = sourced
     val key = sourceKey(source, sourceId)
     var linking by remember { mutableStateOf(false) }
-    val seriesMember = if (item.kind == ItemKind.SERIES) sourced.asMember() else null
     val creator = item.creator
     val subscribed = creator != null && env.subs.any { it.source == source && it.creatorId == creator.id }
     val play = remember(item, source, sourceId) { item.toPlayItem(source, sourceId) }
+    val masked = rememberVisibility(play) == ContentVisibility.BLUR
+    // why: the media link dialog names the series, so a blurred card does not offer it, as on the detail pages
+    val seriesMember = if (item.kind == ItemKind.SERIES && !masked) sourced.asMember() else null
     MediaEntry(
         env.statuses.of(play), env.menu, { env.onOpen(play) }, layout,
         meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
