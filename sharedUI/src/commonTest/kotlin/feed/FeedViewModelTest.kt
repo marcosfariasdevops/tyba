@@ -432,8 +432,8 @@ class FeedViewModelTest : UiTest() {
         val vm = viewModel()
         vm.uiState.first { it.highlights.size == 2 && it.items?.size == 3 }
         vm.select(FeedFilter(types = setOf(ContentType.PODCAST)))
-        val podcasts = listOf(AppliedChoice.Type(ContentType.PODCAST, excluded = false))
-        vm.uiState.first { it.applied == podcasts }
+        val podcasts = MediaChipState.Single(FeedKind.PODCASTS)
+        vm.uiState.first { it.mediaChip == podcasts }
 
         vm.openHighlight(HighlightKind.VIDEOS)
 
@@ -443,7 +443,7 @@ class FeedViewModelTest : UiTest() {
 
         vm.clearFilters()
 
-        assertEquals(podcasts, vm.uiState.first { it.mode == FeedMode.INBOX && it.highlight == null }.applied)
+        assertEquals(podcasts, vm.uiState.first { it.mode == FeedMode.INBOX && it.highlight == null }.mediaChip)
         assertEquals(listOf("Channel pod"), vm.inboxGroups.first { it.singleOrNull()?.title == "Channel pod" }.map { it.title })
     }
 
@@ -1241,17 +1241,17 @@ class FeedViewModelTest : UiTest() {
         vm.select(
             FeedFilter(
                 sources = setOf("src1"),
-                types = setOf(ContentType.PODCAST),
+                types = setOf(ContentType.LIVE),
                 frequencies = setOf(UploadFrequency.DAILY),
             ),
         )
         val picked = vm.uiState.first {
-            it.selection.sources == setOf("src1") && it.selection.types == setOf(ContentType.PODCAST) && it.selection.frequencies == setOf(UploadFrequency.DAILY)
+            it.selection.sources == setOf("src1") && it.selection.types == setOf(ContentType.LIVE) && it.selection.frequencies == setOf(UploadFrequency.DAILY)
         }
         assertEquals(
             listOf(
                 AppliedChoice.Source("src1"),
-                AppliedChoice.Type(ContentType.PODCAST, excluded = false),
+                AppliedChoice.Type(ContentType.LIVE, excluded = false),
                 AppliedChoice.Frequency(UploadFrequency.DAILY, excluded = false),
             ),
             picked.applied,
@@ -1261,6 +1261,34 @@ class FeedViewModelTest : UiTest() {
 
         val cleared = vm.uiState.first { it.selection == FeedFilter() }
         assertEquals(emptyList<AppliedChoice>(), cleared.applied)
+    }
+
+    @Test fun aSavedPodcastPickSurvivesAFeedWithoutPodcastsAndShowsOnItsChip() = runTest {
+        db.subscriptions().upsert(Subscription("src1", "c1", "One", uploadGapMillis = HOUR, family = "VIDEO"))
+        db.subscriptions().upsert(Subscription("src2", "c2", "Two", uploadGapMillis = HOUR, family = "COMIC"))
+        db.feed().upsertAll(
+            listOf(
+                FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = recentAt(1), fetchedAtMillis = recentAt(1)),
+                FeedItem("src2", "cm1", "c2", "Two", ContentType.COMIC, "One comic", "u2", publishedAtMillis = recentAt(0), fetchedAtMillis = recentAt(0)),
+            ),
+        )
+        graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
+        val handle = SavedStateHandle(mapOf("types" to arrayListOf("PODCAST")))
+        val vm = viewModel(handle)
+        val podcasts = MediaChipState.Single(FeedKind.PODCASTS)
+
+        // why: nothing is read from the database yet, so no family is offered
+        assertEquals(setOf(ContentType.PODCAST), vm.uiState.value.selection.types)
+        assertEquals(podcasts, vm.uiState.value.mediaChip)
+
+        val loaded = vm.uiState.first { it.offeredSources.size == 2 && it.items?.isEmpty() == true }
+        assertEquals(setOf(ContentType.PODCAST), loaded.selection.types)
+        assertEquals(podcasts, loaded.mediaChip)
+        assertEquals(listOf("PODCAST"), handle.get<List<String>>("types"))
+
+        vm.clearFilters()
+
+        assertEquals(MediaChipState.All, vm.uiState.first { it.items?.size == 2 }.mediaChip)
     }
 
     @Test fun aSavedSelectionRestoresAppliedChoices() = runTest {
@@ -1278,7 +1306,7 @@ class FeedViewModelTest : UiTest() {
         val handle = SavedStateHandle(
             mapOf(
                 "sources" to arrayListOf("src1"),
-                "types" to arrayListOf("PODCAST"),
+                "types" to arrayListOf("LIVE"),
                 "frequencies" to arrayListOf("DAILY"),
             ),
         )
@@ -1290,7 +1318,7 @@ class FeedViewModelTest : UiTest() {
         assertEquals(
             listOf(
                 AppliedChoice.Source("src1"),
-                AppliedChoice.Type(ContentType.PODCAST, excluded = false),
+                AppliedChoice.Type(ContentType.LIVE, excluded = false),
                 AppliedChoice.Frequency(UploadFrequency.DAILY, excluded = false),
             ),
             state.applied,
