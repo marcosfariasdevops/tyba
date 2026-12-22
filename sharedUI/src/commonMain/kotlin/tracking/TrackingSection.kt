@@ -410,7 +410,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 ) {
                     if (continuing.isNotEmpty()) {
                         item("continue", { GridItemSpan(maxLineSpan) }, contentType = "continue") {
-                            ContinueRow(continuing, state.covers) { w ->
+                            ContinueRow(continuing, state.covers, margin - Spacing.xs) { w ->
                                 runner.runIfIdle {
                                     val item = viewModel.next(w.work)
                                     // why: a source that is offline or names no next entry still has the work's page to pick from

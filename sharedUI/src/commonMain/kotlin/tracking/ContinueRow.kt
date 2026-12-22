@@ -19,9 +19,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueWork
@@ -36,14 +38,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_continue
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_continue_after
 import org.jetbrains.compose.resources.stringResource
 
-/** The saved works to carry on with, the one opened last first (docs/library.md); a tap goes to [onContinue]. */
+/**
+ * The saved works to carry on with, the one opened last first (docs/library.md); a tap goes to [onContinue]. The row stands in a grid padded by
+ * [inset] on each side and reaches over it, so its cards scroll to the edges of the pane.
+ */
 @Composable
-internal fun ContinueRow(works: List<ContinueWork>, covers: Covers, onContinue: (ContinueWork) -> Unit) {
+internal fun ContinueRow(works: List<ContinueWork>, covers: Covers, inset: Dp, onContinue: (ContinueWork) -> Unit) {
     val row = rememberLazyListState()
-    Column(Modifier.testTag("continue-row")) {
-        SectionHeader(stringResource(Res.string.tracking_continue), Spacing.xs)
+    Column(
+        Modifier.testTag("continue-row").layout { measurable, constraints ->
+            val over = inset.roundToPx()
+            val width = constraints.maxWidth + 2 * over
+            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(constraints.maxWidth, placeable.height) { placeable.place(-over, 0) }
+        },
+    ) {
+        SectionHeader(stringResource(Res.string.tracking_continue), inset + Spacing.xs)
         HorizontalScrollFrame(row) {
-            LazyRow(state = row, contentPadding = PaddingValues(horizontal = Spacing.xs, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            LazyRow(state = row, contentPadding = PaddingValues(horizontal = inset + Spacing.xs, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 items(works, key = { "${it.work.source}/${it.work.seriesId}" }) { w -> ContinueCard(w, covers[w.work.source to w.work.seriesId]) { onContinue(w) } }
             }
         }

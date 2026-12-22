@@ -253,8 +253,8 @@ class ScreenshotTest {
 
     @Test fun feedComics() = every("feed-comics", seedMore = ::startOnComics)
 
-    /** The Comics chip narrows the shared grid to comics. */
-    @Test fun feedMediaComics() = every("feed-media-comics", seedMore = ::seedComics) { clickTag("feed-media-COMICS") }
+    /** The Comics chip gives the list the Comics layout. */
+    @Test fun feedMediaComics() = every("feed-media-comics", seedMore = ::seedComics) { pickFamily("COMICS") }
 
     @Test fun feedComicsList() = every("feed-comics-list", seedMore = ::startOnComics) {
         open(s(CoreRes.string.feed_view), description = true)
@@ -281,8 +281,11 @@ class ScreenshotTest {
             durationSeconds = if (type == ContentType.COMIC || type == ContentType.BOOK) null else 1_500L * n, publishedAtMillis = NOW - hoursAgo * hour, fetchedAtMillis = NOW - hoursAgo * hour, entry = entry,
         )
         fun entry(follow: Subscription, n: Int) = EntryRef(follow.creatorId, follow.name, "s1", 1, n.toDouble())
+
+        // why: the busy showcase groups a work's entries by refresh round, so the show's three episodes arrive in one and make a group
+        fun episode(n: Int) = upload(show, n, ContentType.VIDEO, "Episode $n: the long way to the pier", thumbs.thumb(n), 8 - 2 * n, entry(show, n)).copy(fetchedAtMillis = NOW - 2 * hour)
         graph.publish(
-            (1..3).map { n -> upload(show, n, ContentType.VIDEO, "Episode $n: the long way to the pier", thumbs.thumb(n), 8 - 2 * n, entry(show, n)) } +
+            (1..3).map { n -> episode(n) } +
                 upload(anime, 1, ContentType.VIDEO, "Episode 1: a ticket for two", thumbs.thumb(3), 1, entry(anime, 1)) +
                 upload(comic, 1, ContentType.COMIC, "Chapter 1", thumbs.thumb(5), 1, entry(comic, 1)) +
                 (1..2).map { n -> upload(podcast, n, ContentType.PODCAST, "Story $n: the release that would not end", thumbs.square(4), 5 * n) } +
@@ -402,7 +405,7 @@ class ScreenshotTest {
     /** The Comics chip narrows the Inbox, so the act on all of it names the scope; the group's menu is open over it. */
     @Test fun feedInboxFiltered() = everyClass("feed-inbox-filtered", ::seedInboxAndComics) {
         clickTag("feed-mode-inbox")
-        clickTag("feed-media-COMICS")
+        pickFamily("COMICS")
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-inbox-group-publisher/fake-tube/ib-videos").fetchSemanticsNodes().isEmpty() }
         val menu = "feed-inbox-menu-series/fake-tube/ib-series"
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(menu, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
@@ -441,7 +444,7 @@ class ScreenshotTest {
         listOf(
             work(0, "cw-show", "Harbor Lights", ContentType.VIDEO, TrackStatus.CURRENT, 3, 12, 80, "Cozy"),
             work(1, "cw-comic", "Lantern Street", ContentType.COMIC, TrackStatus.CURRENT, 11, null, null, "Cozy"),
-            work(2, "cw-book", "A Field Guide to Fixtures", ContentType.BOOK, TrackStatus.REPEATING, 1, 1, 90),
+            work(2, "cw-book", "A Field Guide to Fixtures", ContentType.BOOK, TrackStatus.REPEATING, 1, 1),
             work(3, "cw-anime", "Paper Moon Station: the long way back to the pier", ContentType.VIDEO, TrackStatus.COMPLETED, 24, 24, 95, "Best adaptations"),
             work(4, "cw-planned", "Night Shift", ContentType.COMIC, TrackStatus.PLANNED, 0, 40),
             work(5, "cw-audio", "The Keeper of Tests", ContentType.AUDIOBOOK, TrackStatus.PAUSED, 2, 9),

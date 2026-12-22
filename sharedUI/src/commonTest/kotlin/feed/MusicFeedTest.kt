@@ -101,6 +101,7 @@ class MusicFeedTest : UiTest() {
         val lib = testGraph(db)
         runBlocking {
             db.subscriptions().upsert(Subscription("rss", "band", "Band"))
+            db.subscriptions().upsert(Subscription("rss", "other", "Other"))
             db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
             db.feed().upsertAll(
                 listOf(
@@ -109,15 +110,18 @@ class MusicFeedTest : UiTest() {
                     FeedItem("rss", "clip", "vid", "Vid", ContentType.VIDEO, "A video clip", "u3", publishedAtMillis = now, fetchedAtMillis = now),
                 ),
             )
-            // why: the song's creator is not followed, so the one artist left is hidden with the album
             lib.prefs.set(FeedKindPref, FeedKind.MUSIC)
         }
         val hiding = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.HIDE)
         setContent { TestHost(lib) { CompositionLocalProvider(LocalContentGate provides hiding) { FeedScreen({}, onOpenSubscriptions = {}) } } }
         waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_TRACKS"))
         onNodeWithTag("music-shelf/NEW_RELEASES").assertDoesNotExist()
-        onNodeWithTag("music-shelf/ARTISTS").assertDoesNotExist()
-        onAllNodesWithTag("music-card").assertCountEquals(1)
+        onNode(hasContentDescription("Calm song", substring = true)).assertExists()
+        onNode(hasContentDescription("Adult album", substring = true)).assertDoesNotExist()
+        // why: an artist goes with the last of their cards the gate hides
+        onNodeWithTag("music-shelves").performScrollToIndex(1)
+        waitUntilAtLeastOneExists(hasTestTag("music-artist/other"))
+        onNodeWithTag("music-artist/band").assertDoesNotExist()
     }
 
     @Test fun otherKindsKeepTheGrid() = runComposeUiTest(1300, 900) {
