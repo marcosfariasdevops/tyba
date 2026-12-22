@@ -582,12 +582,25 @@ class FeedShellTest : UiTest() {
 
         vm.resetDraft()
 
-        val reset = vm.uiState.first { it.draft == FacetSelection() }
-        assertNotNull(reset.draft)
-        assertEquals(FacetSelection(), reset.draft)
+        // why: every view starts from what Settings says of Hide finished, so Reset goes back to it
+        val reset = vm.uiState.first { it.draft == FacetSelection().withHideWatched(true) }
         assertEquals(committed, reset.selection)
         assertEquals(before.listFilter, reset.listFilter)
         assertTrue(graph.prefs.pref(HideWatchedPref).first())
+    }
+
+    @Test fun resetDraftDropsTheViewsOwnHideFinishedForWhatSettingsSays() = runTest {
+        seedFeed(item("a", "A video", 1))
+        val vm = viewModel()
+        vm.uiState.first { it.items != null && !it.hideWatched }
+
+        vm.hideWatched(true)
+        vm.openEditor()
+        vm.uiState.first { it.draft == FacetSelection().withHideWatched(true) }
+        vm.resetDraft()
+        vm.uiState.first { it.draft == FacetSelection() }
+        vm.applyDraft()
+        vm.uiState.first { it.draft == null && !it.hideWatched }
     }
 
     @Test fun applyingTheDraftHidesFinishedInThisViewAndWritesNoPref() = runTest {
