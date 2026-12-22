@@ -100,6 +100,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
@@ -327,16 +328,18 @@ internal fun SeriesScreen(
     }
 
     VolumeDialogs(viewModel.volumeEvents, body, volumeDialog) { volumeDialog = it }
-    if (state.shows(SeriesDialog.COVER)) {
+    val blurred = state.blurred(route.source)
+    val name = (series?.title ?: route.title.orEmpty()).let { if (blurred) it.masked() else it }
+    if (state.shows(SeriesDialog.COVER) && !blurred) {
         CoverViewer(
             cover,
-            series?.title ?: route.title.orEmpty(),
+            name,
             pickCover,
             onReset = if (customCover != null) viewModel::resetCover else null,
         ) { viewModel.hide(SeriesDialog.COVER) }
     }
     if (state.shows(SeriesDialog.DOWNLOAD)) series?.let { s -> DownloadChaptersSheet(body.words, s.id, { viewModel.seriesChapters(s.title) }, downloadChapters) { viewModel.hide(SeriesDialog.DOWNLOAD) } }
-    if (state.shows(SeriesDialog.LINK)) {
+    if (state.shows(SeriesDialog.LINK) && !blurred) {
         val s = series
         val member = NewMember(
             MemberKey(route.source, SubscriptionKind.SERIES, route.seriesId),
@@ -347,7 +350,7 @@ internal fun SeriesScreen(
         )
         AddToMediaLinkScreen(member) { viewModel.hide(SeriesDialog.LINK) }
     }
-    state.trackerLinking?.let { service -> tracked?.let { w -> TrackerLinkDialog(w, service, state.items.trackerLinks[service], viewModel.trackerEvents) { viewModel.linkTracker(null) } } }
+    state.trackerLinking?.takeUnless { blurred }?.let { service -> tracked?.let { w -> TrackerLinkDialog(w, service, state.items.trackerLinks[service], viewModel.trackerEvents) { viewModel.linkTracker(null) } } }
     if (state.shows(SeriesDialog.FOLLOW)) {
         series?.let { s ->
             SubscribeDialog(state.items.grouped, route.source, CreatorRef(s.id, s.title, s.poster), { viewModel.hide(SeriesDialog.FOLLOW) }, series = true) { ids, names ->
@@ -366,12 +369,13 @@ internal fun SeriesScreen(
                 onSave = viewModel::save,
                 onRemove = if (tracked != null) ({ viewModel.show(SeriesDialog.REMOVE_TRACKING) }) else null,
                 onDismiss = { viewModel.hide(SeriesDialog.EDIT) },
+                masked = blurred,
             )
         }
     }
     if (state.shows(SeriesDialog.REMOVE_TRACKING)) {
         ConfirmDialog(
-            title = stringResource(Res.string.tracking_remove_title, series?.title ?: route.title.orEmpty()),
+            title = stringResource(Res.string.tracking_remove_title, name),
             text = stringResource(Res.string.tracking_remove_body),
             confirmLabel = stringResource(Res.string.tracking_remove),
             destructive = true,
@@ -380,7 +384,6 @@ internal fun SeriesScreen(
         )
     }
     if (state.shows(SeriesDialog.REMOVE_COPY)) {
-        val name = series?.title ?: route.title.orEmpty()
         ConfirmDialog(
             title = stringResource(Res.string.local_remove),
             text = stringResource(Res.string.local_remove_confirm, name),
@@ -392,7 +395,7 @@ internal fun SeriesScreen(
     }
     if (state.shows(SeriesDialog.UNFOLLOW)) {
         ConfirmDialog(
-            title = stringResource(Res.string.series_unfollow_title, series?.title ?: route.title.orEmpty()),
+            title = stringResource(Res.string.series_unfollow_title, name),
             text = stringResource(Res.string.series_unfollow_body),
             confirmLabel = stringResource(Res.string.series_unfollow),
             icon = Icons.Default.Close,

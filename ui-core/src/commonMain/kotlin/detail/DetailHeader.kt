@@ -119,7 +119,7 @@ import org.jetbrains.compose.resources.stringResource
 /** What the content gate does with a page about this. */
 @Composable
 @ReadOnlyComposable
-internal fun DetailIdentity.visibility(): ContentVisibility {
+fun DetailIdentity.visibility(): ContentVisibility {
     val gate = LocalContentGate.current
     val key = source.orEmpty()
     val now = gate.visibility(key, gate.ratingOf(this))

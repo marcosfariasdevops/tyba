@@ -13,13 +13,16 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalUriHandler
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
@@ -63,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailStep
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSynopsis
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailTag
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.PublicationStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.visibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
@@ -86,6 +90,16 @@ private val SeriesUiState.canFollow: Boolean get() {
     val series = info?.series
     return series?.type != ContentType.MUSIC || series.ongoing == true
 }
+
+/** The rating the page goes by. A load that failed still returns the cached series, with its rating, or one that knows none. */
+private val SeriesUiState.rating: ContentRating? get() = if (info == null) storedRating else info.series.contentRating
+
+private val SeriesUiState.ratingPending: Boolean get() = info == null && storedRating == null
+
+/** The content gate blurs the page of this series on [source], and so whatever the page opens: a dialog names it no more than the header does. */
+@Composable
+@ReadOnlyComposable
+internal fun SeriesUiState.blurred(source: String): Boolean = DetailIdentity("", source, rating = rating, ratingPending = ratingPending).visibility() == ContentVisibility.BLUR
 
 /** What the detail of a series asks for, as plain functions: the page and its ViewModel do it. */
 internal class SeriesDetailEvents(
@@ -144,7 +158,7 @@ internal fun seriesDetail(
                 series?.type == ContentType.MUSIC -> listOf(shuffle(body, events.playAll))
                 else -> emptyList()
             },
-            overflow = overflow(state, body, isLocal, events),
+            overflow = overflow(state, body, isLocal, events) + if (state.blurred(route.source)) emptyList() else links(state, events),
         ),
         if (isLocal) bookProgress(state, body) else progress(state, body),
         about(route, state, body, title, events),
@@ -174,9 +188,8 @@ private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody,
             cardShape(type ?: ContentType.COMIC, ItemKind.SERIES),
             pinned = state.customCover?.bytes,
         ) { events.show(SeriesDialog.COVER) },
-        // why: a load that failed still returns the cached series, with its rating, or one that knows none
-        rating = if (info == null) state.storedRating else series?.contentRating,
-        ratingPending = info == null && state.storedRating == null,
+        rating = state.rating,
+        ratingPending = state.ratingPending,
         sourceName = sourceLabel(route.source, state.settings.sources.installed.orEmpty()),
         creators = listOfNotNull(
             series?.creator?.let { c ->
@@ -238,8 +251,12 @@ internal val SeriesBody.loadingEntries: Boolean get() {
     val st = shelfState
     return when {
         info == null -> true
-        !shelved -> section != null && page == null
+
+        // why: the sections reach the page a frame after the series does, and until then it is not a series without entries
+        !shelved -> page == null && info?.series?.sections?.isNotEmpty() == true
+
         st == null -> true
+
         else -> st.walk == ShelfWalk.WALKING || listOfNotNull(st.open, st.volumes.firstOrNull()).any { it.complete == null }
     }
 }
@@ -315,8 +332,14 @@ private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, e
         if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Default.Tune, loaded) { events.volume(VolumeDialog.Organize) } else null,
         if (volumes && body.shelfState?.custom?.isNotEmpty() == true) DetailAction(stringResource(body.words.restore), Icons.Default.Restore) { events.volume(VolumeDialog.Restore) } else null,
         DetailAction(stringResource(CoreRes.string.series_cover_change), Icons.Default.Image, onClick = events.pickCover),
-        DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { events.show(SeriesDialog.LINK) },
-    ) + if (state.tracked?.type in TRACKER_TYPES) trackerLinks(state.items, events.linkTracker) else emptyList()
+    )
+}
+
+/** Joining the work to others and to a tracker's entry; both name it, so a blurred page has neither. */
+@Composable
+private fun links(state: SeriesUiState, events: SeriesDetailEvents): List<DetailAction> {
+    val mediaLink = DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { events.show(SeriesDialog.LINK) }
+    return listOf(mediaLink) + if (state.tracked?.type in TRACKER_TYPES) trackerLinks(state.items, events.linkTracker) else emptyList()
 }
 
 @Composable

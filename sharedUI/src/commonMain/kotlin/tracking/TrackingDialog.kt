@@ -97,6 +97,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add_note
@@ -140,7 +141,7 @@ import kotlin.math.roundToInt
 /**
  * docs/library.md, #147: the library editor, a dialog on a wide window and a full-height sheet on a compact one. The work under a banner of its
  * poster, the list as a menu, the score as a slider in the scale's steps, then dates, times again and notes as list items.
- * The fields scroll; the actions stay pinned under them. [onSave] gets the edited row; saving follows nothing. [tags]: every tag in use, offered when adding one (docs/backup.md).
+ * The fields scroll; the actions stay pinned under them. [masked] hides the work's name and poster, on a page the content gate blurs. [onSave] gets the edited row; saving follows nothing. [tags]: every tag in use, offered when adding one (docs/backup.md).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,12 +153,13 @@ internal fun LibraryDialog(
     onSave: (TrackedWork) -> Unit,
     onRemove: (() -> Unit)?,
     onDismiss: () -> Unit,
+    masked: Boolean = false,
 ) {
     var row by remember { mutableStateOf(start) }
     var picking by remember { mutableStateOf<Boolean?>(null) }
     val body: @Composable ColumnScope.() -> Unit = {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            EditorBanner(row)
+            EditorBanner(row, masked)
             Column(Modifier.padding(horizontal = Spacing.xl).padding(top = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 StatusField(row) { row = row.withStatus(it, today) }
                 Spacer(Modifier.height(Spacing.sm))
@@ -195,11 +197,12 @@ internal fun LibraryDialog(
 
 /** The poster blurred behind the work's poster, title and progress. */
 @Composable
-private fun EditorBanner(row: TrackedWork) {
+private fun EditorBanner(row: TrackedWork, masked: Boolean) {
+    val poster = row.poster.takeUnless { masked }
     val context = LocalPlatformContext.current
     val surface = MaterialTheme.colorScheme.surfaceContainerHigh
     Box(Modifier.fillMaxWidth().height(148.dp)) {
-        row.poster?.let { AsyncImage(sourceImageModel(context, it, row.source), null, Modifier.fillMaxSize().blur(24.dp), contentScale = ContentScale.Crop) }
+        poster?.let { AsyncImage(sourceImageModel(context, it, row.source), null, Modifier.fillMaxSize().blur(24.dp), contentScale = ContentScale.Crop) }
             ?: Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primaryContainer))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, surface))))
         Row(
@@ -208,10 +211,10 @@ private fun EditorBanner(row: TrackedWork) {
             verticalAlignment = Alignment.Bottom,
         ) {
             Box(Modifier.width(72.dp).aspectRatio(CardShape.PORTRAIT.aspect).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                row.poster?.let { AsyncImage(sourceImageModel(context, it, row.source), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                poster?.let { AsyncImage(sourceImageModel(context, it, row.source), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(row.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(if (masked) row.title.masked() else row.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val total = row.total
                 Text(
                     if (total != null) stringResource(Res.string.tracking_progress_of, row.progress, total) else row.progressText(),
