@@ -6,7 +6,7 @@ The frames are drawn by the code in `design/`, which makes the whole file at onc
 
 ## Change the frames
 
-- **A new screen or a big change** goes in `design/screens`, drawn with the pieces of `design/kit.mjs`. `cd design && npm ci && node build.mjs` writes the images and the `.penpot` file (not committed) in seconds; `CHROMIUM` names the browser when Playwright finds none. The owner imports that file from the project's menu in Penpot, where it arrives as a new file.
+- **A new screen or a big change** goes in `design/screens`, drawn with the pieces of `design/kit.mjs`. `cd design && npm ci && node build.mjs` writes the images and the `.penpot` file (not committed) in seconds; `CHROMIUM` names the browser when Playwright finds none. The owner imports that file from the project's menu in Penpot, where it arrives as a new file: the last one imported is the current one.
 - **Reading or a small edit** of the open file can go through the MCP server, below. Do not draw whole frames through it: a frame is hundreds of calls, and the tab stops answering while Penpot works through them.
 - An approved change made by hand in Penpot goes back into `design/screens`, or the next build loses it.
 

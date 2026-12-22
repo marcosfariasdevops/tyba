@@ -85,6 +85,7 @@ export function makeKit(penpot, colors) {
     return t;
   };
   H.I = {
+    down: "M7 10l5 5 5-5",
     home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
     lib: "M4 7v13h13M8 4h12v12H8zM12 8l4 2-4 2z",
     exp: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM15 9l-2 4-4 2 2-4z",
@@ -122,6 +123,7 @@ export function makeKit(penpot, colors) {
     lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
   };
   H.icon = (p, n, x, y, s, color) => {
+    if (!H.I[n]) throw new Error(`no icon ${n}`);
     const g = penpot.createShapeFromSvg(
       '<svg xmlns="http://www.w3.org/2000/svg" width="' +
         s +
@@ -136,6 +138,7 @@ export function makeKit(penpot, colors) {
         '" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     );
     g.name = "icon/" + n;
+    g.token = { strokeColor: "color." + color };
     if (p) H.put(p, g, x, y);
     return g;
   };

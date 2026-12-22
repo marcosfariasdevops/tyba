@@ -1,4 +1,4 @@
-// The shapes a frame is made of, with the part of Penpot's plugin API the kit uses. render.mjs draws them as HTML and penpot.mjs
+// The shapes a frame is made of, with the part of Penpot's plugin API the kit uses. page.js draws them as HTML and penpot.mjs
 // writes them to a .penpot file. x and y are absolute, and moving a shape moves its children.
 class Shape {
   constructor(type) {
