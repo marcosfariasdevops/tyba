@@ -2,12 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.filter
 
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /** The staged filters of one list (docs/ui.md): the editor's draft, the quick chips, and what the saved state keeps. */
-class FacetFiltersTest {
+class FacetFiltersTest : UiTest() {
     private val handle = SavedStateHandle()
     private val filters = FacetFilters(handle)
     private val comics = familyFacet(FeedKind.COMICS)

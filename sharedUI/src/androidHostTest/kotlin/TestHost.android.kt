@@ -19,3 +19,6 @@ internal actual fun runPlatformComposeUiTest(width: Int, height: Int, block: sus
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 actual abstract class UiTest actual constructor()
+
+// why: at 411 dp a dialog with a text field asks for a layout again after each one here, so the test never idles (#1523); whether a phone does so too is open (#1529)
+internal actual val textDialogWidth: Int = 1300
