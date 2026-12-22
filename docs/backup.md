@@ -136,7 +136,7 @@ flowchart TD
 
 | Data | Synced | In a backup |
 |---|---|---|
-| Synced settings (no `device.` prefix) | yes, `SyncType.SETTINGS` | App settings |
+| Synced settings (no `device.` prefix), saved views included (`view.*`, with each group's current name) | yes, `SyncType.SETTINGS` | App settings |
 | Personalization (`device.theme.*`, `device.ui.*`, `device.language`...) | no | Personalization |
 | Proxy address `device.net.proxy`, relay picks `device.relay.*` | no | Network |
 | Proxy login `device.net.proxy.user` and `.password`, the lock settings and secret (`device.lock.enabled`, `.timeout`, `.secret`, `.kind`, `.recovery`; the failure count and wait stay device-only), extension secrets (`device.ext.<id>.secret.*`) | no | Secrets, encrypted file only |
