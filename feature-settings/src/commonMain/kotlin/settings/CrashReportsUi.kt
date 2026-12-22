@@ -91,7 +91,7 @@ private fun allReports(): Export? = CrashReports.exportAll()?.let { Export("tyba
 
 private fun formatTime(report: CrashReport): String = localizedDateTime(report.time, TimeZone.currentSystemDefault(), TextLength.MEDIUM, TextLength.SHORT)
 
-/** Settings > About > Crash reports: what the app saved when it crashed, to read, share or delete. */
+/** Settings > About & diagnostics > Crash reports: what the app saved when it crashed, to read, share or delete. */
 @Composable
 fun CrashReportsPage(onClose: () -> Unit) {
     val store = CrashReports.store

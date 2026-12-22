@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_section_backup
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_subscriptions
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -63,6 +64,8 @@ class DevicePageTest : UiTest() {
         show(graph)
         onNodeWithTag("device-p").performScrollTo().performClick()
         onNodeWithTag("device-page").assertExists()
+        // why: the tiles of the category's other pages belong to its own page, not to a device's
+        onNodeWithText(str(CoreRes.string.data_section_backup)).assertDoesNotExist()
         onNodeWithText("Android 16 · Google Pixel 8").assertExists()
         onNodeWithText(str(Res.string.devices_app, "0.14.2", SYNC_PROTOCOL.toString())).assertExists()
         onNodeWithText(str(Res.string.devices_last_counts, "14", "231")).assertExists()

@@ -224,7 +224,7 @@ fun main() {
             scope.launch { visibility.show() }
             Unit
         }
-        // why: a click on a device or on Connect brings the window up first, then asks it for Settings > Devices
+        // why: a click on a device or on Connect brings the window up first, then asks it for Settings > Devices, sync & backup
         val toDevices = { request: DevicesRequest ->
             scope.launch {
                 visibility.raise()

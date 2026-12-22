@@ -36,7 +36,7 @@ flowchart TD
 
 ## Archive as you go
 
-- Off by default: a card on the feed offers it once, and it lives in Settings > Downloads.
+- Off by default: a card on the feed offers it once, and it lives in Settings > Downloads & storage.
 - It triggers after 30 s of playback, or for every new item of an "always archive" creator, as a background download at the watched quality. Live streams and items played from a downloaded file are not archived.
 - A 10 GB default cap evicts the oldest-watched first. Pinned items and manual downloads are never evicted.
 - An item evicted from the archive goes on the removed list (device-only, the newest 500) and is not downloaded ahead again until restored.
@@ -93,7 +93,7 @@ flowchart TD
 
 ## Download ahead and delete after read
 
-- Two synced global settings in Settings > Downloads > Comic chapters: **Download ahead** (off, 1, 2, 3, 5, 10) and **Delete chapters once read** (off).
+- Two synced global settings in Settings > Downloads & storage > Comic chapters: **Download ahead** (off, 1, 2, 3, 5, 10) and **Delete chapters once read** (off).
 - Both run when this device's latest history row names another comic chapter, never from a synced row. The walk matches the reader's Next (`SeriesRepository.nextEntry`, or `SeriesRepository.nextUnreadEntry` with "skip read chapters").
 - Chapters ahead are archive rows: they wait for Wi-Fi, count toward archive space and are evicted oldest-watched first. Existing rows and removed-list items are skipped.
 - Delete after read removes the work's finished, unpinned chapter downloads of any kind (manual ones too; pinning keeps one), except the open chapter and those ahead. It does not put them on the removed list.

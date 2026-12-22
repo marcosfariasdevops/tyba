@@ -17,6 +17,8 @@
     <string name="feed_view">视图</string>
     <string name="feed_start">动态打开时显示</string>
     <string name="feed_start_hint">应用启动时动态显示的类型。在动态中选择的类型会保留到应用关闭。</string>
+    <string name="feed_recent_window">“最近”显示的时间范围</string>
+    <string name="feed_recent_window_hint">动态的“最近”列表和精选内容回溯多久</string>
     <string name="feed_kind_automatic">自动</string>
     <string name="feed_kind_all">全部</string>
     <string name="feed_kind_videos">视频</string>

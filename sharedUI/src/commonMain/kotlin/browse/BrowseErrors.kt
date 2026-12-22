@@ -96,7 +96,7 @@ internal fun cleanErrorMessage(raw: String, sourceName: String? = null): String 
     return text.ifEmpty { errorSummary(raw) }
 }
 
-/** Navigates directly to the Settings › Extensions page for the extension owning [sourceKey]. */
+/** Navigates directly to the Settings › Sources & extensions page for the extension owning [sourceKey]. */
 internal fun openExtensionSettings(shell: Shell, sourceKey: String) {
     requestedExtensionPage.value = parseSourceKey(sourceKey).first
     shell.nav.openSettings(SettingsCategory.SOURCES)

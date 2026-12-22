@@ -57,7 +57,7 @@ import org.jetbrains.compose.resources.StringResource
 val LocalKeymap = staticCompositionLocalOf { Keymap.Default }
 
 /**
- * True while Settings › Keyboard shortcuts waits for a key to record.
+ * True while Settings › Appearance & accessibility › Keyboard shortcuts waits for a key to record.
  * why: the window, the app and the search field all act on key presses before the recorder sees them, so each stands down while this is set.
  */
 object KeyRecording {

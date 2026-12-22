@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,7 +111,7 @@ fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composa
         }
         Box(Modifier.bringIntoViewRequester(requester)) {
             // why: a category with one section would only repeat the page's title
-            if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, Setting.header(section)?.help?.let { stringResource(it) })
+            if (section.named) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, Setting.header(section)?.help?.let { stringResource(it) })
         }
     }
     SettingsGroup { content() }
@@ -169,10 +170,13 @@ fun Modifier.groupTile(): Modifier {
 
 val GroupInset = Spacing.lg
 
+/** The scroll of the [SettingsPage] being drawn, so a page opened in place of its content can start at the top and give the place back; null outside one. */
+val LocalPageScroll = staticCompositionLocalOf<ScrollState?> { null }
+
 // why: controls that stretch across a 1400px window are hard to scan, so every settings page is one capped column, centred in the space it has
 @Composable
-fun SettingsPage(heading: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+fun SettingsPage(heading: String? = null, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) = CompositionLocalProvider(LocalPageScroll provides scroll) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
         // why: the window's margin (16dp compact, 24dp from medium) is where a group's edge sits; a group already insets itself by GroupInset
         val inset = (LocalShell.current.window.windowMargin - GroupInset).coerceAtLeast(0.dp)
         Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(start = inset, end = inset, top = Spacing.sm, bottom = Spacing.xl)) {

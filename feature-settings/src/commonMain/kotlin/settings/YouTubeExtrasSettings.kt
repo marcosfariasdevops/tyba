@@ -101,7 +101,7 @@ private fun actionLabel(a: SegmentAction): StringResource = when (a) {
 @Composable
 private fun server(model: SettingsModel, s: IntegrationServer): String = remember(s) { model.integrationServer(s) }.collectAsStateWithLifecycle(s.default).value
 
-/** Watching & listening › SponsorBlock, a page of its own. */
+/** Integrations & trackers › SponsorBlock, a page of its own. */
 @Composable
 fun SponsorBlockSection(model: SettingsModel, shown: SettingsSection?) {
     val sponsorBlock = rememberPref(model.prefs, IntegrationSwitch.SPONSORBLOCK.pref)
@@ -117,7 +117,7 @@ fun SponsorBlockSection(model: SettingsModel, shown: SettingsSection?) {
     }
 }
 
-/** Watching & listening › DeArrow, a page of its own. */
+/** Integrations & trackers › DeArrow, a page of its own. */
 @Composable
 fun DeArrowSection(model: SettingsModel, shown: SettingsSection?) {
     val deArrow = rememberPref(model.prefs, IntegrationSwitch.DEARROW.pref)
@@ -137,7 +137,7 @@ fun DeArrowSection(model: SettingsModel, shown: SettingsSection?) {
     }
 }
 
-/** Watching & listening › Return YouTube Dislike, a page of its own. */
+/** Integrations & trackers › Return YouTube Dislike, a page of its own. */
 @Composable
 fun RydSection(model: SettingsModel, shown: SettingsSection?) {
     val ryd = rememberPref(model.prefs, IntegrationSwitch.RYD.pref)

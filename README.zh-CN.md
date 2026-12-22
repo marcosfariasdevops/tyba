@@ -109,7 +109,7 @@
 
 ## 扩展
 
-每个内容源都是运行在沙箱中的签名扩展；应用本身不包含任何爬虫代码。[官方仓库](https://github.com/marcosfariasdevops/tyba-official-extensions)已预先添加在 **设置 › 来源 › 仓库** 中，其中的扩展一键即可安装（在你选择之前不会安装任何扩展）：
+每个内容源都是运行在沙箱中的签名扩展；应用本身不包含任何爬虫代码。[官方仓库](https://github.com/marcosfariasdevops/tyba-official-extensions)已预先添加在 **设置 › 来源与扩展 › 仓库** 中，其中的扩展一键即可安装（在你选择之前不会安装任何扩展）：
 
 | 类别 | 扩展 |
 |---|---|
@@ -118,7 +118,7 @@
 | 公有领域与开放许可媒体 | Project Gutenberg、Standard Ebooks、Wikisource、Open Library、Internet Archive（LibriVox、Prelinger、Old Time Radio）、NASA Image and Video Library、Wikimedia Commons、Pepper&Carrot |
 | 你添加的订阅源 | 按地址添加的播客订阅源，支持章节与文字稿 |
 
-官方仓库不含爬虫：不绕过付费墙、DRM 或登录。你也可以在 **设置 › 来源 › 仓库** 中添加其他仓库；首次添加时会显示其密钥指纹并只需确认一次。或者在 **手动安装** 中自行安装：选择包含 `manifest.json` 和 `.js` 包的 `.zip`、`.jar`、`.tar` 或 `.tar.gz` 压缩包，或直接粘贴两者。
+官方仓库不含爬虫：不绕过付费墙、DRM 或登录。你也可以在 **设置 › 来源与扩展 › 仓库** 中添加其他仓库；首次添加时会显示其密钥指纹并只需确认一次。或者在 **手动安装** 中自行安装：选择包含 `manifest.json` 和 `.js` 包的 `.zip`、`.jar`、`.tar` 或 `.tar.gz` 压缩包，或直接粘贴两者。
 
 > [!IMPORTANT]
 > 手动安装的扩展没有签名，也不会自动更新（[ADR 0004](docs/adr/0004-extension-trust.md)）。

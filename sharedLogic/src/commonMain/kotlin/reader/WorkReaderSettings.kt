@@ -10,7 +10,7 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 /**
- * The per-work reader settings (docs/reader.md): what a work reads with, its own values over Settings > Reader, and dropping them.
+ * The per-work reader settings (docs/reader.md): what a work reads with, its own values over Settings > Reading, and dropping them.
  */
 public class WorkReaderSettings internal constructor(private val settings: SettingsDao, private val prefs: PrefStore) {
     /** The work's value of [default], else [default] itself, following both as they change. */
@@ -22,7 +22,7 @@ public class WorkReaderSettings internal constructor(private val settings: Setti
     /** Whether the work holds a value of its own for any reader setting, the mode included. */
     public fun overridden(source: String, seriesId: String): Flow<Boolean> = combine(workKeys(source, seriesId).map { settings.observe(it) }) { values -> values.any { it != null } }
 
-    /** Drops every value the work holds, the mode included, so it follows Settings > Reader again. */
+    /** Drops every value the work holds, the mode included, so it follows Settings > Reading again. */
     public suspend fun reset(source: String, seriesId: String) {
         workKeys(source, seriesId).forEach { settings.delete(it) }
     }
