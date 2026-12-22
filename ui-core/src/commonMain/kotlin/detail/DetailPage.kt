@@ -171,7 +171,7 @@ private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: Deta
     val layout = shown?.layout?.invoke(width) ?: gridLayout(FeedDensity(list = true), width, multiColumnList = false)
     MediaGrid(layout, if (tabs && showsAbout) state.aboutGrid else state.contentsGrid) {
         if (!beside) item(key = "detail-header", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-header") { DetailHeader(model, width, layout.inset, onSfwOff) }
-        if (tabs) item(key = "detail-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-tabs") { DetailTabs(state.tab, contents?.label.orEmpty(), state::select) }
+        if (tabs) item(key = "detail-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-tabs") { DetailTabs(state.tab, contents.label, state::select) }
         if (showsAbout) {
             item(key = "detail-about", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-about") {
                 DetailAboutContent(model, titled = !tabs, Modifier.padding(horizontal = layout.inset))
