@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
@@ -27,18 +28,18 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_group_custom
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize_default
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize_over_source_hint
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // why: ADR 0019, a work's own grouping overrides the global per-group setting; Default clears it, so the work follows the setting again
 
 /**
- * The "Organize in…" dialog of a work: [presets] and Custom as the number of entries per block, or Default ([globalSize]) for none of its own; [overSource] makes the blocks
+ * The "Organize in…" dialog of a work: [presets] and Custom as the number of entries (of the work's [entry] term) per block, or Default ([globalSize]) for none of its own; [overSource] makes the blocks
  * replace the source's volumes. [onSave] gets a null size for Default. The links ([onNewVolume], [onRestore]) lead to the own-volume actions (docs/library.md).
  */
 @Composable
 fun OrganizeDialog(
     words: ShelfWords,
+    entry: EntryTerm,
     presets: List<Int>,
     grouping: SeriesGrouping?,
     globalSize: Int,
@@ -65,7 +66,7 @@ fun OrganizeDialog(
                         custom = false
                     }
                     presets.forEach { n ->
-                        GroupSizeOption(pluralStringResource(words.entries, n, n), !custom && picked == n, Modifier.testTag("organize-$n")) {
+                        GroupSizeOption(entryCountText(entry, n), !custom && picked == n, Modifier.testTag("organize-$n")) {
                             picked = n
                             custom = false
                         }

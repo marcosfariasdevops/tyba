@@ -8,7 +8,7 @@
     <string name="data_choose_folder">Choose folder</string>
     <string name="data_turn_off">Turn off</string>
     <string name="data_last_backup">Last backup: %1$s</string>
-    <string name="data_import_result">Added %1$d, already subscribed %2$d, groups %3$d, skipped %4$d</string>
+    <string name="data_import_result">Added %1$d, already followed %2$d, groups %3$d, skipped %4$d</string>
     <string name="data_unknown_type">Unknown file type</string>
     <string name="data_exported">Exported</string>
     <string name="data_backed_up">Backup saved</string>
@@ -37,7 +37,7 @@
     <string name="data_categories_cleared">Categories cleared</string>
     <string name="data_backup_title">What to back up</string>
     <string name="data_section_titles_hint">Subscriptions, groups, media links and tracking lists with their tags</string>
-    <string name="data_section_history_hint">Watch history, progress, Updates and download records</string>
+    <string name="data_section_history_hint">Watch history, progress and download records</string>
     <string name="data_section_playlists_hint">Playlists, folders, bookmarks and the queue</string>
     <string name="data_section_extensions_hint">Repositories, extensions (installed again from their repository) and domain grants</string>
     <string name="data_section_settings_hint">The settings your devices share</string>

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
@@ -32,7 +34,7 @@ import kotlin.test.assertEquals
 class TrackingTagsTest : UiTest() {
     private fun work(id: String, title: String, status: TrackStatus, vararg tags: String) = TrackedWork("x", id, ContentType.VIDEO, title, status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList())
 
-    @Test fun aTagInTheListOpensItsWorksAndItsStatusChipsFilterThem() = runComposeUiTest(1300, 900) {
+    @Test fun aTagInTheListOpensItsWorksAndItsStatusFilterNarrowsThem() = runComposeUiTest(1300, 900) {
         val graph = testGraph()
         runBlocking {
             graph.prefs.set(StartSectionPref, LibrarySection.TRACKING)
@@ -43,7 +45,13 @@ class TrackingTagsTest : UiTest() {
         onNode(hasText("Cozy") and hasClickAction()).performScrollTo().performClick()
         onNode(hasContentDescription("Beta")).assertExists()
         onNode(hasContentDescription("Gamma")).assertDoesNotExist()
-        onNode(hasText("Watched") and hasClickAction() and isNotNavItem()).performClick()
+        onNodeWithTag("collection-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("collection-filter-status-COMPLETED-include"), 10_000)
+        // why: the list sets the tag itself, so its editor does not offer another
+        onNodeWithTag("collection-filter-tag-Cozy").assertDoesNotExist()
+        onNodeWithTag("collection-filter-status-COMPLETED-include").performScrollTo().performClick()
+        onNodeWithTag("collection-filter-apply").performClick()
+        waitUntilDoesNotExist(hasContentDescription("Alpha"), 10_000)
         onNode(hasContentDescription("Beta")).assertExists()
     }
 
@@ -53,8 +61,13 @@ class TrackingTagsTest : UiTest() {
         setContent {
             TestHost(testGraph(), shell = testShell(rail = true, large = true)) {
                 LibraryDialog(
-                    start, isNew = false, followed = false, scale = ScoreScale.POINT_10, today = "2026-11-25", tags = listOf("Best adaptations", "Old"),
-                    onSave = { r, _ -> saved = r }, onRemove = null, onDismiss = {},
+                    start,
+                    scale = ScoreScale.POINT_10,
+                    today = "2026-11-25",
+                    tags = listOf("Best adaptations", "Old"),
+                    onSave = { saved = it },
+                    onRemove = null,
+                    onDismiss = {},
                 )
             }
         }
@@ -68,5 +81,4 @@ class TrackingTagsTest : UiTest() {
     }
 
     private fun hasClickAction() = androidx.compose.ui.test.hasClickAction()
-    private fun isNotNavItem() = !androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton)
 }

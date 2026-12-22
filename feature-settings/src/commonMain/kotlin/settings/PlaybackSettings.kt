@@ -43,7 +43,7 @@ private val QUALITY_HEIGHTS = listOf(2160, 1440, 1080, 720, 480, 360, 240, 144)
 @Composable
 fun qualityOptions(): List<Pair<Quality, String>> = listOf(Quality.Auto to stringResource(CoreRes.string.pickers_auto)) + QUALITY_HEIGHTS.map { Quality.Max(it) to "${it}p" }
 
-/** Watching & listening › Playback. */
+/** Playback › Video and audio. */
 @Composable
 fun PlaybackSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.QUALITY, shown) {
     ChoiceRow(Setting.playbackQuality, model.prefs, qualityOptions())
@@ -57,14 +57,14 @@ fun PlaybackSection(model: SettingsModel, shown: SettingsSection?) = Section(Set
     Box(Modifier.testTag("comments-below")) { SwitchRow(Setting.distractionsComments, model.prefs) }
 }
 
-/** Library & feed › History; its per-source list is a page in place (docs/ui.md). */
+/** Feed & library › History; its per-source list is a page in place (docs/ui.md). */
 @Composable
 fun HistorySection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) {
     val page = LocalOpenPage.current
     val focus = LocalSettingFocus.current
     // why: a search hit on a per-source row opens the Per source page that holds it
     DisposableEffect(focus.target) {
-        if (focus.target in PerSourceRows && page.value == null) page.value = InPlace.HISTORY_SOURCES
+        if (focus.target in PerSourceRows && page.value == null) page.value = InPlace.HISTORY_SOURCES_HIT
         onDispose {}
     }
     Section(SettingsSection.HISTORY, shown) {
@@ -73,7 +73,7 @@ fun HistorySection(model: SettingsModel, shown: SettingsSection?, slots: Setting
     }
 }
 
-/** Watching & listening › Gestures. */
+/** Playback › Gestures. */
 @Composable
 fun GesturesSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.GESTURES, shown) {
     val all = rememberPref(model.prefs, GesturesPref)
@@ -110,7 +110,7 @@ fun GesturesSection(model: SettingsModel, shown: SettingsSection?) = Section(Set
     }
 }
 
-/** Watching & listening › Links: the domains whose links open without asking. */
+/** Playback › Links: the domains whose links open without asking. */
 @Composable
 fun LinksSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.LINKS, shown) {
     val scope = rememberCoroutineScope()

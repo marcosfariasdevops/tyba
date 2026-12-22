@@ -277,6 +277,48 @@ class VolumesTest {
         assertEquals(2, v.size)
     }
 
+    // volumesOf: numbers that start again in every section
+
+    private fun episode(season: Int?, number: Double?, id: String = "s$season-$number") = Item(id = id, type = ContentType.VIDEO, title = id, url = "https://example.org/$id", entry = EntryRef("sr", "Show", "s$season", season, number))
+    private val seasons = listOf(section(1), section(2), section(3))
+
+    @Test fun blocksOfAShowNumberedPerSeasonFollowTheSourcesOrder() {
+        val chapters = (1..3).flatMap { s -> (1..4).map { episode(s, it.toDouble()) } }
+        val v = volumesOf(seasons, chapters, emptyList(), 5, forceBlocks = true)
+        assertEquals(listOf(5, 5, 2), v.map { it.itemIds.size })
+        assertEquals(chapters.map { it.id }, v.flatMap { it.itemIds })
+    }
+
+    @Test fun anUnnumberedSpecialStaysWhereTheSourceListsItInAShowNumberedPerSeason() {
+        val chapters = listOf(episode(1, 1.0), episode(1, 2.0), episode(null, null, "special"), episode(2, 1.0), episode(2, 2.0))
+        assertEquals(chapters.map { it.id }, volumesOf(seasons, chapters, emptyList(), 5, forceBlocks = true).flatMap { it.itemIds })
+    }
+
+    @Test fun blocksOfAShowNumberedThroughGoByNumberWithTheUnnumberedSpecialLast() {
+        val chapters = listOf(episode(null, null, "special"), episode(2, 4.0), episode(2, 3.0), episode(1, 1.0), episode(1, 2.0))
+        assertEquals(listOf("s1-1.0", "s1-2.0", "s2-3.0", "s2-4.0", "special"), volumesOf(seasons, chapters, emptyList(), 5, forceBlocks = true).flatMap { it.itemIds })
+    }
+
+    @Test fun numbersThatRepeatAreSortedInsideTheirSectionInTheSourcesSectionOrder() {
+        // why: numbered through and listed newest first, with specials that start again from 1
+        val chapters = listOf(episode(1, 3.0), episode(1, 2.0), episode(1, 1.0), episode(2, 2.0), episode(2, null, "extra"), episode(2, 1.0))
+        assertEquals(listOf("s1-1.0", "s1-2.0", "s1-3.0", "s2-1.0", "s2-2.0", "extra"), volumesOf(seasons, chapters, emptyList(), 5, forceBlocks = true).flatMap { it.itemIds })
+    }
+
+    @Test fun theReleasesOfAnEntryShareABlockInAShowNumberedPerSeason() {
+        val chapters = listOf(episode(1, 1.0), episode(1, 2.0), episode(2, 1.0), episode(1, 1.0, "other-release"))
+        val v = volumesOf(seasons, chapters, emptyList(), 2, forceBlocks = true)
+        assertEquals(listOf(listOf("s1-1.0", "other-release", "s1-2.0"), listOf("s2-1.0")), v.map { it.itemIds })
+    }
+
+    @Test fun ownVolumesKeepTheirOrderInAShowNumberedPerSeason() {
+        val chapters = (1..2).flatMap { s -> (1..2).map { episode(s, it.toDouble()) } }
+        val own = listOf(custom("late", 0, ids = listOf("s2-1.0", "s2-2.0")), custom("early", 1, ids = listOf("s1-1.0", "s1-2.0")))
+        val v = volumesOf(seasons, chapters, own, 5, forceBlocks = true)
+        assertEquals(listOf("custom:late", "custom:early"), v.ids())
+        assertEquals(listOf(listOf("s2-1.0", "s2-2.0"), listOf("s1-1.0", "s1-2.0")), v.map { it.itemIds })
+    }
+
     // VolumeBlockPref
 
     @Test fun theBlockSizeDefaultsToTenAndIsSynced() {

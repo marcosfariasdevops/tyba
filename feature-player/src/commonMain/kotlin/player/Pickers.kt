@@ -53,9 +53,6 @@ private fun PickerMenu(
     }
 }
 
-/** An audio track as the options menu lists it. */
-data class AudioOption(val id: String, val label: String)
-
 /** [onTranslate]: opens the machine-translation languages; null when the source offers none. */
 @Composable
 fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, selected: String?, onPick: (String?) -> Unit, onTranslate: (() -> Unit)? = null) {

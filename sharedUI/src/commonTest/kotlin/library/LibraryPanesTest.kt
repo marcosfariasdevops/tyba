@@ -27,7 +27,6 @@ import kotlin.test.Test
 class LibraryPanesTest : UiTest() {
     private fun androidx.compose.ui.test.ComposeUiTest.sections(wide: Boolean) {
         val graph = testGraph()
-        runBlocking { graph.prefs.set(StartSectionPref, LibrarySection.UPDATES) }
         setContent { TestHost(graph, shell = testShell(rail = wide, large = wide)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
     }
 

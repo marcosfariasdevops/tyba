@@ -9,7 +9,7 @@
     <string name="groups_view_channels">查看频道</string>
     <string name="groups_delete">删除分组</string>
     <string name="groups_delete_title">删除分组？</string>
-    <string name="groups_delete_body">删除“%1$s”？其中的频道仍保持订阅。</string>
+    <string name="groups_delete_body">删除“%1$s”？你仍会关注其中的频道。</string>
     <string name="groups_name">名称</string>
     <string name="groups_sources">来源</string>
     <string name="groups_no_selection_any">未选择即表示全部。</string>
@@ -32,7 +32,7 @@
     <string name="groups_mode_all">所有频道</string>
     <string name="groups_mode_chosen">规则与手选</string>
     <string name="groups_rule">规则</string>
-    <string name="groups_rule_hint">符合规则的频道会自动加入，之后订阅的也一样。勾选或取消勾选下方任一频道即可添加或排除它。</string>
+    <string name="groups_rule_hint">符合规则的频道会自动加入，之后关注的也一样。勾选或取消勾选下方任一频道即可添加或排除它。</string>
     <string name="groups_rule_field_name">名称</string>
     <string name="groups_rule_field_description">简介</string>
     <string name="groups_rule_field_tags">标签</string>

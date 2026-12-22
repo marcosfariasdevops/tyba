@@ -1,20 +1,31 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
@@ -36,13 +47,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SectionContent
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_mark_watched
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.thumbnails_title
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** docs/ui.md: the SFW toggle in the top bar, its rows in Settings > Content rating, and the blur over a rated item. */
 @OptIn(ExperimentalTestApi::class)
@@ -127,6 +145,46 @@ class SfwModeTest : UiTest() {
             }
         }
         onAllNodesWithText("18+").assertCountEquals(0)
+    }
+
+    @Test
+    fun theMenuOfABlurredItemNamesNeitherItNorItsCreator() = runComposeUiTest {
+        val graph = testGraph()
+        val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR)
+        val item = PlayItem("a", "1", ContentType.VIDEO, "Secret title", "u", "c", "Secret creator", contentRating = ContentRating.EROTICA)
+        setContent { TestHost(graph) { CompositionLocalProvider(LocalContentGate provides gate) { ItemMenu(true, {}, item, remember { testItemActions(graph).menuEvents() }) } } }
+        val (blurred, thumbnails, watched) = runBlocking { Triple(getString(CoreRes.string.sfw_blurred), getString(CoreRes.string.thumbnails_title), getString(CoreRes.string.history_mark_watched)) }
+        onNodeWithContentDescription(blurred).assertExists()
+        onNodeWithText(watched).assertExists()
+        onAllNodesWithText("Secret", substring = true).assertCountEquals(0)
+        onAllNodesWithText(thumbnails).assertCountEquals(0)
+    }
+
+    @Test
+    fun aBlurredCardWithItsCoverBesideShowsNeitherItsCreatorNorItsChapter() = runComposeUiTest {
+        val graph = testGraph()
+        var name by mutableStateOf("")
+        var sfw by mutableStateOf(true)
+        setContent {
+            TestHost(graph) {
+                CompositionLocalProvider(LocalContentGate provides ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = sfw, style = SfwStyle.BLUR)) {
+                    val item = PlayItem("a", "1", ContentType.COMIC, "Title", "u", "c", name, contentRating = ContentRating.EROTICA)
+                    Box(Modifier.size(400.dp, 340.dp).testTag("card")) { MediaCard(MediaItemUi(item), NoMenu, {}, beside = listOf(CardFact(Icons.Default.Check, name))) }
+                }
+            }
+        }
+
+        fun drawn(shown: String): IntArray {
+            name = shown
+            waitForIdle()
+            val image = onNodeWithTag("card").captureToImage()
+            return IntArray(image.width * image.height).also { image.readPixels(it) }
+        }
+
+        // why: these lines have no semantics to look for, so a card must be drawn the same whatever they say. One card in one place: a blur is not drawn the same in two places. The arrays stay out of the message, which would be megabytes long
+        assertTrue(drawn("iiii").contentEquals(drawn("WWWW")), "a blurred card shows its creator or its chapter")
+        sfw = false
+        assertFalse(drawn("iiii").contentEquals(drawn("WWWW")), "the pixels do not tell two names apart")
     }
 
     @Test

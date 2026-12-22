@@ -163,6 +163,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
@@ -439,7 +440,7 @@ fun Thumbnail(
             if (squareArt && typeBadge) {
                 Badge(Alignment.BottomStart) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BadgeIcon(if (type == ContentType.MUSIC) Icons.Default.MusicNote else Icons.Default.Mic, null)
+                        BadgeIcon(type.feedKind().itemIcon, null)
                         Text(stringResource(typeLabel(type)), style = MaterialTheme.typography.labelSmall, color = OnScrim)
                     }
                 }
@@ -531,13 +532,13 @@ private fun builtinName(b: BuiltinPlaylist): StringResource = when (b) {
 }
 
 /** Tells what an item action did, in the same words on every surface (lists and the player). [perform] runs the follow-up a notice offers. */
-private suspend fun Notices.tell(f: ItemFeedback, perform: suspend (ItemOffer) -> Unit, onQueue: (QueueChange) -> Unit) {
+private suspend fun Notices.tell(f: ItemFeedback, blurred: Boolean, perform: suspend (ItemOffer) -> Unit, onQueue: (QueueChange) -> Unit) {
     when (f) {
         is ItemFeedback.Saved -> show(getString(CoreRes.string.playlists_saved, getString(builtinName(f.playlist))))
 
         ItemFeedback.DownloadAdded -> show(getString(CoreRes.string.dlmenu_added))
 
-        is ItemFeedback.ChannelHidden -> show(getString(CoreRes.string.hidden_channels_hidden_notice, f.name))
+        is ItemFeedback.ChannelHidden -> show(getString(CoreRes.string.hidden_channels_hidden_notice, if (blurred) f.name.masked() else f.name))
 
         is ItemFeedback.Queued -> {
             val text = getString(
@@ -591,12 +592,13 @@ fun rememberPerform(
     onQueue: (QueueChange) -> Unit = {},
 ): (ItemOffer) -> Unit {
     val uriHandler = LocalUriHandler.current
+    val blurred = rememberVisibility(item) == ContentVisibility.BLUR
     suspend fun perform(a: ItemOffer) {
         when (val f = act(item, a)) {
             null -> Unit
             ItemFeedback.ChoosePlaylist -> choosePlaylist()
             is ItemFeedback.Open -> uriHandler.openWeb(f.url)
-            else -> notices.tell(f, { perform(it) }, onQueue)
+            else -> notices.tell(f, blurred, { perform(it) }, onQueue)
         }
     }
     return { a -> scope.launch { perform(a) } }
@@ -749,6 +751,8 @@ private fun ItemMenuBody(
     val shown = rememberBranded(item)
     val context = LocalPlatformContext.current
     val title = rememberCardTitle(item, shown.title)
+    val blurred = rememberVisibility(item) == ContentVisibility.BLUR
+    val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     val quick = listOfNotNull(
         offered.firstOrNull { it is ItemOffer.PlayNext },
         offered.firstOrNull { it is ItemOffer.Queue },
@@ -758,22 +762,30 @@ private fun ItemMenuBody(
     Column(modifier) {
         Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Box(Modifier.size(if (item.type.readable) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                shown.thumbnail?.let { AsyncImage(sourceImageModel(context, it, item.source), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                shown.thumbnail?.let { AsyncImage(sourceImageModel(context, it, item.source), null, Modifier.fillMaxSize().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
+                if (blurred) Box(Modifier.matchParentSize().background(sfwScrim()))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (blurred) title.masked() else title,
+                    if (blurred) Modifier.clearAndSetSemantics { contentDescription = blurredLabel }.sfwBlur(true) else Modifier,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 channelName?.let { name ->
                     val open = channel
+                    val link = if (open != null) {
+                        Modifier.clickable(onClickLabel = creatorLinkLabel(item), role = Role.Button) {
+                            onDismiss()
+                            open()
+                        }
+                    } else {
+                        Modifier
+                    }
                     Text(
-                        name,
-                        if (open != null) {
-                            Modifier.clickable(onClickLabel = creatorLinkLabel(item), role = Role.Button) {
-                                onDismiss()
-                                open()
-                            }
-                        } else {
-                            Modifier
-                        },
+                        if (blurred) name.masked() else name,
+                        link.sfwBlur(blurred),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,
@@ -813,9 +825,12 @@ private fun ItemMenuBody(
                 x.onClick()
             }
         }
-        MenuRow(stringResource(CoreRes.string.thumbnails_title), Icons.Default.Image) {
-            onDismiss()
-            onThumbnails()
+        // why: the dialog shows the pictures that the blur covers
+        if (!blurred) {
+            MenuRow(stringResource(CoreRes.string.thumbnails_title), Icons.Default.Image) {
+                onDismiss()
+                onThumbnails()
+            }
         }
         if (channel != null && channelName == null) {
             MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) {
@@ -1088,6 +1103,8 @@ fun MediaCard(
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
     shape: CardShape = ui.item.cardShape,
+    /** The cover of the item's work, drawn in place of the item's own thumbnail; the menu still acts on the item as it is. */
+    art: String? = null,
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
     largeAvatar: Boolean = false,
@@ -1104,7 +1121,7 @@ fun MediaCard(
     val tap = onClick
     val shown = rememberBranded(item)
     val displayTitle = rememberCardTitle(item, shown.title)
-    val candidates = rememberThumbnailCandidates(item, shape)
+    val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
@@ -1123,7 +1140,7 @@ fun MediaCard(
             }
         }
     }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status ?: badge, watched, downloaded, menuState, tap != null, openChannel)) {
         if (beside != null) {
             BoxWithConstraints(Modifier.padding(Spacing.sm)) {
                 // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
@@ -1134,9 +1151,9 @@ fun MediaCard(
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                         TitleRow(item.entry?.seriesTitle ?: displayTitle)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            beside.forEach { CardFactLine(it.icon, it.text, small, Modifier.clearAndSetSemantics {}) }
+                            beside.forEach { CardFactLine(it.icon, if (blurred) it.text.masked() else it.text, small, Modifier.clearAndSetSemantics {}.sfwBlur(blurred)) }
                             targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.takeIf { it.isNotEmpty() }?.let {
-                                CardFactLine(Icons.Outlined.Person, it, small, Modifier.channelClick(item, openChannel))
+                                CardFactLine(Icons.Outlined.Person, if (blurred) it.masked() else it, small, Modifier.channelClick(item, openChannel).sfwBlur(blurred))
                             }
                         }
                         if (status != null) Text(status, Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1194,12 +1211,16 @@ fun MediaRow(
     queueActions: Boolean = true,
     creatorLink: Boolean = true,
     badge: String? = null,
+    /** Said after the row's state to a screen reader, for what [trailing] draws without semantics of its own. */
+    note: String? = null,
     source: SourceBadge? = null,
     thumbnail: Dp = Sizes.rowThumbnail,
     large: Boolean = false,
     creatorAvatar: CreatorAvatar? = null,
     /** The artwork's shape; a square or portrait cover is as wide as keeps a 16:9 frame's height. */
     shape: CardShape = ui.item.cardShape,
+    /** The cover of the item's work, drawn in place of the item's own thumbnail; the menu still acts on the item as it is. */
+    art: String? = null,
     /** Takes the artwork's place (a chapter's number). */
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
@@ -1223,7 +1244,7 @@ fun MediaRow(
     val tap = onClick
     val shown = rememberBranded(item)
     val displayTitle = rememberCardTitle(item, shown.title)
-    val candidates = rememberThumbnailCandidates(item, shape)
+    val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val type = MaterialTheme.typography
@@ -1232,7 +1253,7 @@ fun MediaRow(
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, listOfNotNull(status ?: badge, note).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
             Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
@@ -1433,19 +1454,31 @@ fun LazyGridScope.pagedTail(
  * The grid's last entry while [list] has more pages: coming into view tells it the end is near, and again when a page lands
  * while it stays in view (a short page); [list] decides whether that pulls, or whether this is a button.
  */
-fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = CoreRes.string.browse_load_more) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = CoreRes.string.browse_load_more) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") { PagedFooter(list, label = label) }
+
+/** What [pagedFooter] draws, for a list that is no grid. */
+@Composable
+fun PagedFooter(
+    list: PagedList,
+    modifier: Modifier = Modifier,
+    label: StringResource = CoreRes.string.browse_load_more,
+    /** Coming into view pulls one page only, then a button asks for more: for a list a landed page does not push out of view. */
+    once: Boolean = false,
+) {
     val end by list.end.collectAsStateWithLifecycle()
     val loaded by list.loaded.collectAsStateWithLifecycle()
-    when (end) {
+    var pulled by remember(list) { mutableStateOf(false) }
+    when (if (once && pulled && end == ListEnd.AUTO) ListEnd.BUTTON else end) {
         ListEnd.AUTO -> {
             DisposableEffect(loaded) {
+                pulled = true
                 list.nearEnd()
                 onDispose {}
             }
-            Spacer(Modifier.fillMaxWidth().height(1.dp))
+            Spacer(modifier.fillMaxWidth().height(1.dp))
         }
 
-        ListEnd.BUTTON, ListEnd.BUSY -> TextButton(list::loadMore, Modifier.fillMaxWidth().padding(Spacing.sm)) {
+        ListEnd.BUTTON, ListEnd.BUSY -> TextButton(list::loadMore, modifier.fillMaxWidth().padding(Spacing.sm)) {
             Text(stringResource(if (end == ListEnd.BUSY) CoreRes.string.autoload_busy else label))
         }
 
@@ -1480,6 +1513,8 @@ fun MediaEntry(
     creatorAvatar: CreatorAvatar? = null,
     /** A card's artwork shape (from the item unless set explicitly). */
     shape: CardShape = ui.item.cardShape,
+    /** The cover of the item's work, drawn in place of the item's own thumbnail; the menu still acts on the item as it is. */
+    art: String? = null,
     /** A comic chapter among videos: in a grid its cover sits beside its title and these facts ([MediaCard]); a compact grid, with no room beside, and a list show it with its item's shape. */
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
@@ -1489,7 +1524,7 @@ fun MediaEntry(
         MediaRow(
             ui, menu, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
             actions = actions, queueActions = queueActions, creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail,
-            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, copies = copies,
+            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
             trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
         )
     } else {
@@ -1497,7 +1532,7 @@ fun MediaEntry(
             ui, menu, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
             compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, copies = copies,
+            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
             beside = beside.takeUnless { layout.compact }, largeAvatar = layout.columns == 1 && !layout.compact,
         )
     }

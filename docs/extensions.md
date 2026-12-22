@@ -146,7 +146,7 @@ flowchart TD
 
 ## Manual install
 
-- Settings > Extensions > Install manually takes a zip, jar, tar, tar.gz or pasted text with `manifest.json` and the bundle, checked like a repo install but unsigned, after a warning and approval of every listed domain.
+- Settings > Sources & extensions > Install manually takes a zip, jar, tar, tar.gz or pasted text with `manifest.json` and the bundle, checked like a repo install but unsigned, after a warning and approval of every listed domain.
 - It hangs off a keyless `local:` repo row that is never fetched, listed or backed up. It has no updates; installing again replaces it. An id installed from a repo is refused.
 - Trust in a manual extension rests on the user alone; the allowlist and sandbox still apply. Manual extensions do not travel in backups or sync.
 
@@ -177,7 +177,7 @@ flowchart TD
 
 ## Official repo
 
-- `tyba-official-extensions` is pre-added with its URL and key (no trust step); nothing is installed by default. The user can remove it and re-add it in Settings > Extensions. A leak of its key needs an app release with a new key.
+- `tyba-official-extensions` is pre-added with its URL and key (no trust step); nothing is installed by default. The user can remove it and re-add it in Settings > Sources & extensions. A leak of its key needs an app release with a new key.
 - It holds only sources for servers the user runs (Jellyfin, Plex, Subsonic, OPDS, Audiobookshelf) and public-domain or openly licensed media from the publisher's own API or feed. Nothing that scrapes a commercial site, bypasses a paywall, DRM or sign-in, or breaks a source's terms.
 
 ## Opt-in integrations

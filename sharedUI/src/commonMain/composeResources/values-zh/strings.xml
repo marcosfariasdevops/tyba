@@ -1,12 +1,7 @@
 <resources>
     <string name="nav_browse">浏览</string>
     <string name="nav_library">媒体库</string>
-    <string name="feed_view_close">关闭视图选项</string>
-    <string name="feed_filter">筛选</string>
-    <string name="feed_filter_show_results">显示结果</string>
-    <string name="feed_filter_close">关闭筛选</string>
-    <string name="common_search">搜索</string>
-    <string name="layout_title">布局</string>
-    <string name="common_expanded">已展开</string>
-    <string name="common_collapsed">已收起</string>
+    <string name="feed_channel_all">全部</string>
+    <string name="feed_channel_filter">仅显示此频道</string>
+    <string name="feed_channel_open">前往频道</string>
 </resources>

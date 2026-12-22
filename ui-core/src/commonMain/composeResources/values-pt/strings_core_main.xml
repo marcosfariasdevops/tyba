@@ -45,8 +45,9 @@
     <string name="common_clear">Limpar</string>
     <string name="common_include">Incluir</string>
     <string name="common_exclude_from_feed">Excluir do feed</string>
-    <string name="common_included">Incluído</string>
     <string name="common_excluded">Excluído</string>
+    <string name="common_expanded">Expandido</string>
+    <string name="common_collapsed">Recolhido</string>
     <string name="nav_settings">Configurações</string>
     <string name="common_delete">Excluir</string>
     <string name="nav_subscriptions">Inscrições</string>
@@ -55,4 +56,12 @@
     <string name="watch_queue_suggest">Sugerir para a fila da sessão</string>
     <string name="watch_queue_added">Adicionado à fila da sessão</string>
     <string name="watch_queue_suggested">Sugerido para a fila da sessão</string>
+    <string name="thumbnails_title">Miniaturas</string>
+    <string name="thumbnails_pin">Fixar</string>
+    <string name="thumbnails_pinned">Fixada</string>
+    <string name="thumbnails_reset">Usar a imagem da fonte</string>
+    <string name="thumbnails_pin_failed">Não foi possível salvar a miniatura</string>
+    <string name="thumbnails_saved">Variante salva</string>
+    <string name="dlset_save_variants">Guardar todas as variantes de miniatura</string>
+    <string name="dlset_save_variants_hint">Salva neste dispositivo a imagem de cada variante quando você abre as miniaturas de um item, para que uma variante descartada continue disponível depois que a fonte a remover.</string>
 </resources>

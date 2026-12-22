@@ -34,10 +34,6 @@ public val ContentType.isSessionQueueable: Boolean
 
 public fun sameQueueItem(a: WireItem?, b: WireItem?): Boolean = a != null && b != null && a.source == b.source && a.itemId == b.itemId && a.type == b.type
 
-/** The entry the session is currently playing, if it is in the queue. */
-public val SessionState.currentQueueEntry: SessionQueueEntry?
-    get() = queue.firstOrNull { it.id == currentQueueId }
-
 /** Selects the existing queue entry for [item] or inserts it right after the current entry. */
 internal fun SessionState.openQueueItem(item: WireItem, sender: String): SessionState {
     val existing = queue.firstOrNull { sameQueueItem(it.item, item) }

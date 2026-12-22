@@ -73,11 +73,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentColor
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.dearrow_thumbnail_server
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_skip
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -101,7 +101,7 @@ private fun actionLabel(a: SegmentAction): StringResource = when (a) {
 @Composable
 private fun server(model: SettingsModel, s: IntegrationServer): String = remember(s) { model.integrationServer(s) }.collectAsStateWithLifecycle(s.default).value
 
-/** Watching & listening › SponsorBlock, a page of its own. */
+/** Integrations & trackers › SponsorBlock, a page of its own. */
 @Composable
 fun SponsorBlockSection(model: SettingsModel, shown: SettingsSection?) {
     val sponsorBlock = rememberPref(model.prefs, IntegrationSwitch.SPONSORBLOCK.pref)
@@ -117,7 +117,7 @@ fun SponsorBlockSection(model: SettingsModel, shown: SettingsSection?) {
     }
 }
 
-/** Watching & listening › DeArrow, a page of its own. */
+/** Integrations & trackers › DeArrow, a page of its own. */
 @Composable
 fun DeArrowSection(model: SettingsModel, shown: SettingsSection?) {
     val deArrow = rememberPref(model.prefs, IntegrationSwitch.DEARROW.pref)
@@ -131,13 +131,13 @@ fun DeArrowSection(model: SettingsModel, shown: SettingsSection?) {
         ServerField(stringResource(SettingsRes.string.integrations_server), server(model, IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
             model.setIntegrationServer(IntegrationServer.DEARROW, it)
         }
-        ServerField(stringResource(CoreRes.string.dearrow_thumbnail_server), server(model, IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value) {
+        ServerField(stringResource(Setting.dearrowThumbnailServer.title), server(model, IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value, Modifier.landsOn(Setting.dearrowThumbnailServer)) {
             model.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
         }
     }
 }
 
-/** Watching & listening › Return YouTube Dislike, a page of its own. */
+/** Integrations & trackers › Return YouTube Dislike, a page of its own. */
 @Composable
 fun RydSection(model: SettingsModel, shown: SettingsSection?) {
     val ryd = rememberPref(model.prefs, IntegrationSwitch.RYD.pref)
@@ -232,11 +232,11 @@ private fun ActionPicker(selected: SegmentAction, onPick: (SegmentAction) -> Uni
 
 /** A server URL field: Save applies it, Reset goes back to [default]. [onSave] returns false for a URL it refused. */
 @Composable
-fun ServerField(label: String, current: String, default: String, enabled: Boolean, onSave: suspend (String) -> Boolean) {
+fun ServerField(label: String, current: String, default: String, enabled: Boolean, modifier: Modifier = Modifier, onSave: suspend (String) -> Boolean) {
     val scope = rememberCoroutineScope()
     var text by remember(current) { mutableStateOf(current) }
     var bad by remember { mutableStateOf(false) }
-    Column(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
+    Column(modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 text,

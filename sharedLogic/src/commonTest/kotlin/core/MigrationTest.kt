@@ -6,6 +6,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
@@ -16,9 +17,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinksMigration
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
@@ -39,12 +42,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.remotePlaylistId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteQuietly
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.readText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.SeenDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.testPath
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -54,8 +60,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import okio.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): Path {
     val schema = Json.parseToJsonElement(testPath("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase/$version.json").readText())
@@ -74,6 +82,22 @@ private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): Path {
         close()
     }
     return file
+}
+
+private fun rowsAt(file: Path, sql: String): List<List<String?>> {
+    val connection = BundledSQLiteDriver().open(file.toString())
+    try {
+        val statement = connection.prepare(sql)
+        try {
+            val rows = mutableListOf<List<String?>>()
+            while (statement.step()) rows += (0 until statement.getColumnCount()).map { if (statement.isNull(it)) null else statement.getText(it) }
+            return rows
+        } finally {
+            statement.close()
+        }
+    } finally {
+        connection.close()
+    }
 }
 
 class MigrationTest {
@@ -309,7 +333,7 @@ class MigrationTest {
         val queue = db.queue().list().associateBy { it.itemId }
         assertEquals(5.0, queue.getValue("e25").entry?.number)
         assertEquals(null, queue.getValue("plain").entry)
-        assertEquals("sr", db.updates().list().single().entry?.seriesId)
+        assertEquals("sr", db.inbox().list().single().entry?.seriesId)
         assertEquals("sr", db.playlists().entries(1).single().entry?.seriesId)
         assertEquals("sr", db.downloads().get("pt", "e24")?.entry?.seriesId)
         db.close()
@@ -431,7 +455,8 @@ class MigrationTest {
         val file = fileAt(38) {
             execSQL("INSERT INTO sync_state (id, device, clock, applying) VALUES (0, 'dev', 42, 0)")
             for (i in 1..7) {
-                execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'c$i', 'C$i', 1)")
+                // why: database 56 seeds each follow baseline at its last refresh, so an old refresh keeps the clock comparable
+                execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, lastRefreshMillis) VALUES ('yt', 'c$i', 'C$i', 1, 5)")
                 execSQL("INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('subscriptions', '[\"yt\",\"c$i\"]', 1, 'dev', 0, $i, '{}')")
             }
         }
@@ -653,7 +678,7 @@ class MigrationTest {
         val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
         try {
             assertEquals(ItemKind.MEDIA, db.feed().observe().first().single().kind)
-            assertEquals(ItemKind.MEDIA, db.updates().list().single().kind)
+            assertEquals(ItemKind.MEDIA, db.inbox().list().single().kind)
             assertEquals(ItemKind.MEDIA, db.history().list().single().kind)
             assertEquals(ItemKind.MEDIA, db.downloads().get("rss", "d")?.itemKind)
             assertEquals(ItemKind.MEDIA, db.queue().list().single().kind)
@@ -676,6 +701,148 @@ class MigrationTest {
             db.feed().upsertAll(listOf(item.copy(releaseKind = ReleaseKind.ALBUM)))
             assertEquals(ReleaseKind.ALBUM, db.feed().observe().first().single().releaseKind)
         } finally {
+            db.close()
+            file.deleteQuietly()
+        }
+    }
+
+    @Test fun v54To56AddsFirstSeenFollowBaselinesAndInboxEvents() = runBlocking<Unit> {
+        val file = fileAt(54) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, lastRefreshMillis) VALUES ('rss', 'refreshed', 'Refreshed', 1, 1000)")
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'plain', 'Plain', 2)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'older', 'refreshed', 'Refreshed', 'VIDEO', 'Older', 'http://older', 1234)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'newer', 'plain', 'Plain', 'PODCAST', 'Newer', 'http://newer', 5678)")
+            execSQL("INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis, readAtMillis) VALUES ('rss', 'u-read', 'refreshed', 'Refreshed', 'VIDEO', 'Read', 'http://u-read', 11, 22)")
+            execSQL("INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis, readAtMillis) VALUES ('rss', 'u-unread', 'plain', 'Plain', 'PODCAST', 'Unread', 'http://u-unread', 33, NULL)")
+            execSQL(
+                "INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis, readAtMillis, episode) " +
+                    "VALUES ('manga', 'u-chapter', 'show', 'Show', 'COMIC', 'Ch 12', 'http://u-chapter', 44, NULL, " +
+                    "'{\"seriesId\":\"series-1\",\"seriesTitle\":\"Show\",\"sectionId\":\"s1\",\"section\":1,\"number\":12.0}')",
+            )
+        }
+        val before = Clock.System.now().toEpochMilliseconds()
+        var after = before
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            val feed = db.feed().observe().first().associateBy { it.itemId }
+            after = Clock.System.now().toEpochMilliseconds()
+            assertEquals(1234L, feed.getValue("older").firstSeenAtMillis)
+            assertEquals(5678L, feed.getValue("newer").firstSeenAtMillis)
+            assertEquals(0L, FeedItem("rss", "new", "plain", "Plain", ContentType.VIDEO, "New", "http://new").firstSeenAtMillis)
+        } finally {
+            db.close()
+        }
+        try {
+            val follow = rowsAt(file, "SELECT source, creatorId, generation, baselineComplete, baselineAtMillis FROM follow_states ORDER BY creatorId")
+            assertEquals(listOf(listOf("rss", "plain", "0", "1"), listOf("rss", "refreshed", "0", "1")), follow.map { it.take(4) })
+            assertEquals("1000", follow.first { it[1] == "refreshed" }[4])
+            assertEquals(listOf(listOf<String?>("1")), rowsAt(file, "SELECT DISTINCT showInInbox FROM subscriptions"))
+            val baseline = checkNotNull(follow.first { it[1] == "plain" }[4]?.toLongOrNull())
+            assertTrue(baseline in before..after, "plain follow baseline $baseline is outside $before..$after")
+
+            val inbox = rowsAt(
+                file,
+                "SELECT source, itemId, creatorId, creatorName, type, title, url, firstSeenAtMillis, discovery, ackAtMillis, ackOrigin, entryKey, subSource, subCreatorId, generation, kind " +
+                    "FROM inbox_events ORDER BY itemId",
+            )
+            val expected: List<List<String?>> = listOf(
+                listOf("manga", "u-chapter", "show", "Show", "COMIC", "Ch 12", "http://u-chapter", "44", "LEGACY", null, null, "manga:series-1:s1/1:12.0", "manga", "show", "0", "MEDIA"),
+                listOf("rss", "u-read", "refreshed", "Refreshed", "VIDEO", "Read", "http://u-read", "11", "LEGACY", "22", "LEGACY", "rss:u-read", "rss", "refreshed", "0", "MEDIA"),
+                listOf("rss", "u-unread", "plain", "Plain", "PODCAST", "Unread", "http://u-unread", "33", "LEGACY", null, null, "rss:u-unread", "rss", "plain", "0", "MEDIA"),
+            )
+            assertEquals(expected, inbox)
+            val indexColumns = rowsAt(file, "SELECT name FROM pragma_index_list('inbox_events')").map { it.single()!! }.associateWith { name ->
+                rowsAt(file, "SELECT name FROM pragma_index_info('$name') ORDER BY seqno").map { it.single()!! }
+            }
+            assertTrue(indexColumns.values.any { it == listOf("ackAtMillis", "subSource", "subCreatorId") }, "missing ack/sub indexes: $indexColumns")
+            assertTrue(indexColumns.values.any { it == listOf("entryKey") }, "missing entryKey index: $indexColumns")
+        } finally {
+            file.deleteQuietly()
+        }
+    }
+
+    @Test fun v56To57DropsTheUpdatesTableAndItsSyncLogAndKeepsTheInbox() = runBlocking<Unit> {
+        val file = fileAt(56) {
+            execSQL("INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis) VALUES ('rss', 'u', 'c', 'C', 'VIDEO', 't', 'u', 1)")
+            execSQL(
+                "INSERT INTO inbox_events (source, itemId, creatorId, creatorName, type, title, url, entryKey, subSource, subCreatorId, generation, firstSeenAtMillis, discovery) " +
+                    "VALUES ('rss', 'u', 'c', 'C', 'VIDEO', 't', 'u', 'rss:u', 'rss', 'c', 0, 1, 'LEGACY')",
+            )
+            execSQL("INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('updates', '[\"rss\",\"u\"]', 1, 'a', 0, 1, '{}')")
+            execSQL("INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('inbox_events', '[\"rss\",\"u\"]', 1, 'a', 0, 2, '{}')")
+        }
+        // why: without the app's open callback, so what is left of the sync log is the migration's doing
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
+        try {
+            assertEquals(listOf("u"), db.inbox().list().map { it.itemId })
+        } finally {
+            db.close()
+        }
+        try {
+            assertEquals(emptyList(), rowsAt(file, "SELECT name FROM sqlite_master WHERE tbl_name = 'updates'"))
+            assertEquals(listOf(listOf<String?>("inbox_events")), rowsAt(file, "SELECT tbl FROM sync_log"))
+        } finally {
+            file.deleteQuietly()
+        }
+    }
+
+    @Test fun aNewTranslationOfAMigratedChapterAddsNoEvent() = runBlocking<Unit> {
+        val file = fileAt(54) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, lastRefreshMillis, kind) VALUES ('manga', 'show', 'Show', 1, 100, 'SERIES')")
+            execSQL(
+                "INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis, readAtMillis, episode) " +
+                    "VALUES ('manga', 'u-chapter', 'show', 'Show', 'COMIC', 'Ch 12', 'http://u-chapter', 44, NULL, " +
+                    "'{\"seriesId\":\"series-1\",\"seriesTitle\":\"Show\",\"sectionId\":\"s1\",\"section\":1,\"number\":12.0}')",
+            )
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        val lib = testGraph(db = db, clock = { 200L })
+        try {
+            val sub = assertNotNull(db.subscriptions().get("manga", "show"))
+            val entry = EntryRef("series-1", "Show", sectionId = "s1", section = 1, number = 12.0)
+            val translation = FeedItem(
+                "manga", "u-chapter-pt", "show", "Show", ContentType.COMIC, "Ch 12 PT", "https://x/u-chapter-pt",
+                publishedAtMillis = 150L, entry = entry,
+            )
+            RefreshWrites(lib.koin.get()).run {
+                add(sub, listOf(translation), null)
+                flush()
+            }
+
+            assertEquals(listOf("u-chapter"), db.inbox().list().map { it.itemId })
+            assertEquals("manga:series-1:s1/1:12.0", db.inbox().list().single().entryKey)
+        } finally {
+            lib.stop()
+            db.close()
+            file.deleteQuietly()
+        }
+    }
+
+    @Test fun consumingAMigratedChapterResolvesItsEvent() = runBlocking<Unit> {
+        val file = fileAt(54) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis, lastRefreshMillis, kind) VALUES ('manga', 'show', 'Show', 1, 100, 'SERIES')")
+            execSQL(
+                "INSERT INTO updates (source, itemId, creatorId, creatorName, type, title, url, roundAtMillis, readAtMillis, episode) " +
+                    "VALUES ('manga', 'u-chapter', 'show', 'Show', 'COMIC', 'Ch 12', 'http://u-chapter', 44, NULL, " +
+                    "'{\"seriesId\":\"series-1\",\"seriesTitle\":\"Show\",\"sectionId\":\"s1\",\"section\":1,\"number\":12.0}')",
+            )
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        val lib = testGraph(db = db, clock = { 200L })
+        try {
+            val entry = EntryRef("series-1", "Show", sectionId = "s1", section = 1, number = 12.0)
+            lib.history.recordProgress(
+                PlayItem("manga", "u-chapter", ContentType.COMIC, "Ch 12", "http://u-chapter", entry = entry),
+                positionMillis = 1,
+                durationMillis = 20,
+                live = false,
+            )
+
+            val event = db.inbox().list().single()
+            assertNotNull(event.ackAtMillis)
+            assertEquals(InboxAckOrigin.CONSUMED, event.ackOrigin)
+        } finally {
+            lib.stop()
             db.close()
             file.deleteQuietly()
         }

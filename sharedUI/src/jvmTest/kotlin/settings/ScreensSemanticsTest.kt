@@ -73,7 +73,14 @@ class ScreensSemanticsTest {
     fun settingsPageHasHeading() = runComposeUiTest {
         val graph = testGraph()
         setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.QUALITY, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
-        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(2 + SettingsCategory.WATCHING.sections.count { it.page == null }) // the page heading, one per section and one over the tiles of the sections that are pages; the search bar holds no title
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(1 + SettingsCategory.PLAYBACK.sections.size) // the page heading and one per section; the search bar holds no title
+    }
+
+    @Test
+    fun settingsTilesOfPagesHaveOneHeading() = runComposeUiTest {
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.TRACKERS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(2 + SettingsCategory.INTEGRATIONS.sections.count { it.page == null }) // the page heading, one per section and one over the tiles of the sections that are pages
     }
 
     @Test

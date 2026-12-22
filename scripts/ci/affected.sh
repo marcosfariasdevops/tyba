@@ -4,8 +4,9 @@
 # Usage: sh scripts/ci/affected.sh [--all-if-affected] <git range> | - | --all
 #   --all: every module (push to master, or push to dev with no reachable base)
 #   --all-if-affected <git range | ->: emit empty outputs when every changed path maps to none, otherwise expand to --all (push to dev, #1265)
-# Prints five lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs
-# (#546), and compile=, the compile tasks of the light gate on a pull request into a milestone branch (#964, ADR 0024); all are empty
+# Prints seven lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs
+# (#546), compile=, the compile tasks of the light gate on a pull request into a milestone branch (#964, ADR 0024), and android= and
+# goldens=, the tasks of check the tests job leaves to the android-tests and goldens jobs (#1505); all are empty
 # when Gradle need not run. build-logic's own tasks (spotlessCheck, detektChecks, test: #756) join them whenever
 # a path it reads is in the change. The tests job runs check without detekt and Android lint, which the other two
 # run. Two files are read by one root task only (#545): the coverage floors by coverageRatchet, the detekt config by the detekt
@@ -91,6 +92,20 @@ compile_tasks() {
     fi
 }
 
+# android_tasks <module>: the Android unit tests its check task runs (#1505)
+android_tasks() {
+    if grep -q 'enableAndroidHostTest(' "$1/build.gradle.kts"; then
+        echo " :$1:testAndroidHostTest"
+    elif grep -qE 'id\("tyba\.android\.application"\)' "$1/build.gradle.kts"; then
+        echo " :$1:test"
+    fi
+}
+
+# golden_tasks <module>: the golden verification its check task runs (#1505)
+golden_tasks() {
+    if grep -q '"verifyScreenshots"' "$1/build.gradle.kts"; then echo " :$1:verifyScreenshots"; fi
+}
+
 # why: --no-renames lists both sides of a move, so the module a file leaves is checked too
 case $1 in
     -) changed=$(cat) ;;
@@ -126,10 +141,16 @@ case " $hit " in
             echo "check=check coverageRatchet"
         fi
         echo "lint=lint"
-        compile=
-        for m in $modules; do compile="$compile $(compile_tasks "$m")"; done
+        compile='' android='' goldens=''
+        for m in $modules; do
+            compile="$compile $(compile_tasks "$m")"
+            android="$android$(android_tasks "$m")"
+            goldens="$goldens$(golden_tasks "$m")"
+        done
         [ $buildlogic = 0 ] || compile="$compile :build-logic:convention:compileTestKotlin"
         echo "compile=${compile# }"
+        echo "android=${android# }"
+        echo "goldens=${goldens# }"
         exit 0
         ;;
 esac
@@ -142,6 +163,8 @@ if [ -z "$touched" ]; then
     if [ $ratchet = 1 ]; then echo "check=coverageRatchet"; else echo "check="; fi
     echo "lint="
     echo "compile="
+    echo "android="
+    echo "goldens="
     exit 0
 fi
 
@@ -163,13 +186,15 @@ done
 affected="$affected architecture "
 
 # In settings.gradle.kts order, so the output is stable
-spotless='' static='' check='' lint='' compile=''
+spotless='' static='' check='' lint='' compile='' android='' goldens=''
 for m in $modules; do
     case $affected in *" $m "*) ;; *) continue ;; esac
     spotless="$spotless :$m:spotlessCheck"
     static="$static :$m:detektChecks"
     check="$check :$m:check"
     compile="$compile $(compile_tasks "$m")"
+    android="$android$(android_tasks "$m")"
+    goldens="$goldens$(golden_tasks "$m")"
     # why: only the Android library and app conventions add Android lint, so only those modules have a lint task
     grep -qE 'id\("tyba\.(kmp\.library|ui\.library|android\.application)"\)' "$m/build.gradle.kts" && lint="$lint :$m:lint"
 done
@@ -180,3 +205,5 @@ if [ $detekt = 1 ]; then echo "static=detektChecks :build-logic:convention:detek
 echo "check=${check# } coverageRatchet"
 echo "lint=${lint# }"
 echo "compile=${compile# }"
+echo "android=${android# }"
+echo "goldens=${goldens# }"

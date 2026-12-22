@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.YOUTUBE_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
@@ -36,7 +37,8 @@ class CopiesTest {
     private val mangaB = Subscription("manga.b", "mb", "Show", kind = SubscriptionKind.SERIES)
     private val mangaB2 = Subscription("manga.b", "mb2", "Show again", kind = SubscriptionKind.SERIES)
 
-    private fun video(sub: Subscription, id: String, title: String = "Rockets explained", at: Long = t0, duration: Long = 600) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = duration, publishedAtMillis = at)
+    // why: testGraph's clock starts at 1_000_000, so stored rows get that first-seen time
+    private fun video(sub: Subscription, id: String, title: String = "Rockets explained", at: Long = t0, duration: Long = 600) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = duration, publishedAtMillis = at, firstSeenAtMillis = 1_000_000L)
 
     private fun entry(
         sub: Subscription,
@@ -47,7 +49,7 @@ class CopiesTest {
         at: Long = t0,
         duration: Long? = null,
     ) = FeedItem(
-        sub.source, id, sub.creatorId, sub.name, type, "Chapter $number", "https://x/$id", durationSeconds = duration, publishedAtMillis = at,
+        sub.source, id, sub.creatorId, sub.name, type, "Chapter $number", "https://x/$id", durationSeconds = duration, publishedAtMillis = at, firstSeenAtMillis = 1_000_000L,
         entry = EntryRef(sub.creatorId, sub.name, section?.let { "v$it" }, section, number),
     )
 
@@ -274,6 +276,19 @@ class CopiesTest {
         val copy = lib.db.history().get(mangaA.source, "a3")!!
         assertEquals(true, copy.finished)
         assertEquals(0, copy.positionMillis)
+    }
+
+    @Test fun comicsMarkedTogetherFinishTheirCopiesAndCountThemOnTheOtherWork() = runTest {
+        val (lib, _) = seriesLink()
+        val read = listOf(entry(mangaB, "b3", 3.0), entry(mangaB, "b4", 4.0))
+        lib.feedWrites.store(read + listOf(entry(mangaA, "a3", 3.0), entry(mangaA, "a4", 4.0)))
+        lib.tracking.save(TrackedWork(mangaA.source, mangaA.creatorId, ContentType.COMIC, "Show", addedAtMillis = 1, updatedAtMillis = 1))
+        lib.history.markWatched(read.map { it.toPlayItem() })
+        assertEquals(listOf(true, true), listOf("a3", "a4").map { lib.db.history().get(mangaA.source, it)?.finished })
+        assertEquals(2, lib.db.tracked().get(mangaA.source, mangaA.creatorId)?.progress)
+        lib.history.markUnwatched(mangaB.source, listOf("b3", "b4"))
+        assertEquals(listOf(false, false), listOf("a3", "a4").map { lib.db.history().get(mangaA.source, it)?.finished })
+        assertEquals(0, lib.db.tracked().get(mangaA.source, mangaA.creatorId)?.progress)
     }
 
     @Test fun videoCopiesStillShareThePositionAndTheMark() = runTest {

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.pendingParts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.flow.Flow
@@ -38,12 +39,22 @@ public class ContentGatekeeper internal constructor(
     public fun hiddenBy(list: StoredList): Flow<HiddenBy?> {
         val rows: Flow<List<ItemRow>> = when (list) {
             StoredList.History -> db.history().observe()
-            StoredList.Updates -> db.updates().observe()
+
+            // why: the Inbox is read grouped, and a group part has one source and rating, so its events need no read of their own
+            StoredList.Inbox -> return combine(db.pendingParts(prefs), contentGate()) { parts, gate ->
+                gate.emptiedBy(parts, { it.source }, { it.contentRating })
+            }.distinctUntilChanged()
+
             StoredList.Queue -> db.queue().observe()
+
             StoredList.Bookmarks -> db.bookmarks().observeAll()
+
             StoredList.Downloads -> db.downloads().observe()
+
             is StoredList.Playlist -> db.playlists().observeEntries(list.id)
+
             is StoredList.ChannelItems -> db.feed().observeByCreator(list.source, list.creatorId)
+
             is StoredList.Feed -> feedReads.value.beforeGate(list.filter, list.limit, list.text)
         }
         return combine(rows, contentGate()) { r, gate -> gate.emptiedBy(r) }.distinctUntilChanged()

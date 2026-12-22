@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SharedRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.last24h
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HeldType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -61,8 +62,9 @@ public interface FeedRepository {
 
     /**
      * The newest [limit] feed items that pass [filter], newest first, updated on every write. A [FeedFilter.groupId]
-     * that no longer exists acts as no group. Filtering and the limit run in SQL, so a write re-reads at most [limit] rows;
-     * with hidden words set it reads more as needed to fill the page.
+     * that no longer exists acts as no group. [text] is a [TextSearch][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch] over the title,
+     * the channel and the series. Filtering and the limit run in SQL, so a write re-reads at most [limit] rows; hidden words and the content gate
+     * make it read more as needed to fill the page, so fewer than [limit] items are all there are.
      */
     public fun items(filter: FeedFilter, limit: Int = FEED_PAGE, text: String = ""): Flow<List<FeedItem>>
 
@@ -103,29 +105,32 @@ public interface FeedRepository {
     /** [source]'s channels with their tier, cadence and next check, in the order a round walks them. */
     public suspend fun channelUpdates(source: String): List<ChannelUpdate>
 
-    /** The content types the feed holds now, for the kinds the Feed offers (docs/ui.md). */
-    public fun followedTypes(): Flow<Set<ContentType>>
+    /** The media families the feed holds items of now, for the kinds and the media chips the Feed offers with those of the Inbox (docs/ui.md). Again whenever the feed changes. */
+    public fun followedFamilies(): Flow<Set<FeedKind>>
 
-    /** The subscriptions per family, for Automatic (docs/library.md): each counts once by its most common content type; null is the family of podcasts, books and audiobooks. Again whenever the feed changes. */
-    public fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>>
+    /** The subscriptions per family, for Automatic (docs/library.md): each counts once by its most common content type, a channel of episodes as a series. Again whenever the feed changes. */
+    public fun subscriptionFamilies(): Flow<Map<FeedKind, Int>>
 
-    /** Each subscription's dominant content type, the one [subscriptionFamilies] counts by; null when it has no feed items. Again whenever the feed changes. */
-    public fun subscriptionTypes(): Flow<Map<SubKey, ContentType?>>
+    /**
+     * The media families each subscription is offered under (docs/library.md): the one of its most common content type, Series beside or instead of
+     * Videos when items of a series are among them. One with no feed items has no entry. Again whenever the feed changes.
+     */
+    public fun familiesByFollow(): Flow<Map<SubKey, Set<FeedKind>>>
 
-    /** Each subscription's content types present in the feed, for the type chip's channel list. Again whenever the feed changes. */
-    public fun subscriptionItemTypes(): Flow<Map<SubKey, Set<ContentType>>>
+    /** Each subscription's content types present in the feed, series apart, for the type chip's channel list. Again whenever the feed changes. */
+    public fun subscriptionItemTypes(): Flow<Map<SubKey, Set<HeldType>>>
 
     /** Each subscription's upload frequency bucket, for the frequency chip's channel list. Again whenever the subscriptions change. */
     public fun subscriptionFrequencies(): Flow<Map<SubKey, UploadFrequency>>
 
     /**
      * The history entries per family last opened within [AUTOMATIC_WINDOW_MILLIS] before the repository's clock, for Automatic (docs/library.md):
-     * each counts once by its content type's [feedKind]; null is the family of podcasts, books and audiobooks. Again whenever history changes.
+     * each counts once by its [feedKind]. Again whenever history changes.
      */
-    public fun consumedFamilies(): Flow<Map<FeedKind?, Int>>
+    public fun consumedFamilies(): Flow<Map<FeedKind, Int>>
 
     /** Like [consumedFamilies], reading the window from [now]. */
-    public fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind?, Int>>
+    public fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind, Int>>
 
     /**
      * Fetches creator() for every subscription without an avatar or a stored description whose source supports it, at most [AVATAR_CONCURRENCY]
@@ -168,9 +173,12 @@ internal class RoomFeedRepository(
     private val onScreenAvatars = Mutex()
     private val avatarsAsked: MutableSet<SubKey> = concurrentSet()
 
+    // why: the counts go through every feed row and the Feed reads three things off them at once
+    private val typeCounts = SharedRead(backgroundScope, db.settledTypeCounts())
+
     override val updates: StateFlow<UpdatesState> get() = refreshing.state
 
-    override fun items(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = gatekeeper.gated(feedReads.beforeGate(filter, limit, text))
+    override fun items(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = feedReads.page(filter, limit, text, gatekeeper.contentGate())
 
     override fun pager(scope: CoroutineScope, limit: Int): FeedPager = FeedPager(scope, { f, t, n -> items(f, n, t) }, channelRepository.autoload(AutoloadList.FEED), limit)
 
@@ -234,28 +242,24 @@ internal class RoomFeedRepository(
         }
     }
 
-    override fun followedTypes(): Flow<Set<ContentType>> = db.feed().observeTypes().map { it.toSet() }.distinctUntilChanged()
+    override fun followedFamilies(): Flow<Set<FeedKind>> = typeCounts.flow.map(::heldFamilies).distinctUntilChanged()
 
-    override fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>> = db.feed().observeTypeCounts().map(::familyCounts).distinctUntilChanged()
+    override fun subscriptionFamilies(): Flow<Map<FeedKind, Int>> = typeCounts.flow.map(::familyCounts).distinctUntilChanged()
 
-    override fun subscriptionTypes(): Flow<Map<SubKey, ContentType?>> = db.feed().observeTypeCounts()
-        .map { rows -> rows.groupBy { SubKey(it.source, it.creatorId) }.mapValues { (_, types) -> dominantSubscriptionType(types) } }
-        .distinctUntilChanged()
+    override fun familiesByFollow(): Flow<Map<SubKey, Set<FeedKind>>> = typeCounts.flow.map(::familiesBySubscription).distinctUntilChanged()
 
-    override fun subscriptionItemTypes(): Flow<Map<SubKey, Set<ContentType>>> = db.feed().observeTypeCounts()
-        .map { rows -> rows.groupBy({ SubKey(it.source, it.creatorId) }, { it.type }).mapValues { (_, types) -> types.toSet() } }
-        .distinctUntilChanged()
+    override fun subscriptionItemTypes(): Flow<Map<SubKey, Set<HeldType>>> = typeCounts.flow.map(::heldTypes).distinctUntilChanged()
 
     override fun subscriptionFrequencies(): Flow<Map<SubKey, UploadFrequency>> = db.subscriptions().observe()
         .map { subs -> subs.associate { it.key to it.frequency() } }
         .distinctUntilChanged()
 
-    override fun consumedFamilies(): Flow<Map<FeedKind?, Int>> = consumedFamilies(clock)
+    override fun consumedFamilies(): Flow<Map<FeedKind, Int>> = consumedFamilies(clock)
 
     // why: the DAO query takes the window start, so every history or subscription write re-reads it with the current clock instead of keeping the
     // one first read
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind?, Int>> = combine(db.history().observeCount(), db.subscriptions().observe()) { _, _ -> Unit }
+    override fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind, Int>> = combine(db.history().observeCount(), db.subscriptions().observe()) { _, _ -> Unit }
         .flatMapLatest { db.history().observeTypeCountsSince(now() - AUTOMATIC_WINDOW_MILLIS) }
         .map(::historyFamilyCounts)
         .distinctUntilChanged()

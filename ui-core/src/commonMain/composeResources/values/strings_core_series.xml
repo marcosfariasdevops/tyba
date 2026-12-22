@@ -35,10 +35,6 @@
     <string name="series_volume_done">Read</string>
     <string name="series_volume_progress">%1$d/%2$d</string>
     <string name="series_volume_finished_count">%1$d read</string>
-    <plurals name="series_volume_chapters">
-        <item quantity="one">%1$d chapter</item>
-        <item quantity="other">%1$d chapters</item>
-    </plurals>
     <string name="series_volume_download">Download volume</string>
     <string name="series_volumes">Volumes</string>
     <string name="series_cover_view">View cover</string>
@@ -94,10 +90,6 @@
         <item quantity="one">%1$d episode · Ep. %2$s</item>
         <item quantity="other">%1$d episodes · Ep. %2$s</item>
     </plurals>
-    <plurals name="series_season_episodes">
-        <item quantity="one">%1$d episode</item>
-        <item quantity="other">%1$d episodes</item>
-    </plurals>
     <string name="series_organize">Organize in…</string>
     <string name="series_volume_organize_over_source">Also over the source's volumes</string>
     <string name="series_season_organize_over_source">Also over the source's seasons</string>
@@ -109,4 +101,5 @@
     <string name="series_cover_too_large">That image is larger than 10 MB.</string>
     <string name="series_organize_default">Default (%1$s)</string>
     <string name="series_organize_over_source_hint">Use these groups even when the source sends its own</string>
+    <string name="series_follow">Follow</string>
 </resources>

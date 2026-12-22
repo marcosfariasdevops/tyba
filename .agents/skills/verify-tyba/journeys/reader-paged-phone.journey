@@ -6,7 +6,7 @@ click Fake Channel
 tag chips-more
 click Comics
 card Fixture Comic
-click Read Vol. 1 Ch. 1
+click Start reading · Vol. 1 Ch. 1
 wait 1500
 shot one-page
 key Left

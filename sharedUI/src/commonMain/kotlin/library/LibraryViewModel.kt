@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 
 /**
  * What Library's two panes keep (docs/ui.md): [picked] is the section chosen since the app started (null shows the start section), [onSection] is whether the
- * detail pane is showing on a one-pane window (false is the list), and [trackStatus] and [trackTag] pick which tracking list the Tracking section shows.
+ * detail pane is showing on a one-pane window (false is the list), and [trackStatus] and [trackTag] pick which list of the collection [LibrarySection.TRACKING] shows.
  * [start] is the section Library opens on and [sfw] the quick SFW switch of its bar.
  */
 @Immutable
@@ -53,7 +53,7 @@ internal class LibraryViewModel(private val handle: SavedStateHandle, private va
     private val maxRating = prefs.prefState(MaxContentRatingPref)
     private val sfwMode = prefs.prefState(SfwModePref)
 
-    private val nav = combine(picked, onSection, status, tag) { p, on, s, t -> Nav(p?.let(LibrarySection::valueOf), on, TrackStatus.valueOf(s), t) }
+    private val nav = combine(picked, onSection, status, tag) { p, on, s, t -> Nav(sectionOf(p), on, TrackStatus.valueOf(s), t) }
 
     val uiState: StateFlow<LibraryUiState> = combine(nav, startState, gate.sfw()) { n, start, sfw ->
         LibraryUiState(n.picked, n.onSection, n.trackStatus, n.trackTag, start, sfw)
@@ -61,7 +61,7 @@ internal class LibraryViewModel(private val handle: SavedStateHandle, private va
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
         LibraryUiState(
-            picked.value?.let(LibrarySection::valueOf),
+            sectionOf(picked.value),
             onSection.value,
             TrackStatus.valueOf(status.value),
             tag.value,
@@ -117,5 +117,8 @@ internal class LibraryViewModel(private val handle: SavedStateHandle, private va
 
         // why: the state keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
+
+        // why: a saved state from before an update may name a section that is gone, which reads as none picked
+        fun sectionOf(name: String?): LibrarySection? = LibrarySection.entries.firstOrNull { it.name == name }
     }
 }

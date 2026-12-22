@@ -28,7 +28,7 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 ## Features
 
 - [Browse and search](./browse-search.md): searching your sources, the results grid, a result's menu.
-- [Subscriptions and groups](./subscriptions.md): subscribing from a result into a group, the Subscriptions screen, group chips. **Proven end to end** (`journeys/browse-subscribe.journey`).
+- [Subscriptions and groups](./subscriptions.md): subscribing from a result into a group, the Subscriptions screen, its filters. **Proven end to end** (`journeys/browse-subscribe.journey`).
 - [Feed](./feed.md): the seeded feed, group and type chips, the filter sheet, layout.
 - [Library](./library.md): Queue, History with Stats, Bookmarks, Downloads, Playlists.
 - [Player](./player.md): opening an item, Like, Save to playlist, the side tabs.
@@ -42,6 +42,6 @@ These starters in `journeys/` belong to a feature but are not walked through in 
 
 - `browse-search-desktop.journey`, `browse-search-phone.journey`: the adaptive Browse search (a full-screen search view on a phone, a docked dropdown on desktop). Feature: Browse and search.
 - `feed-adaptive-desktop.journey`, `feed-adaptive-tablet.journey`, `feed-adaptive-phone.journey`: the Feed's navigation, chips and `View` menu at each window size. Feature: Feed.
-- `series.journey`, `series-continue.journey`: a series from Browse's "Latest episodes" section, adding it to the library and following it, then Play and Continue on its page (docs/library.md). Feature: Library.
+- `series.journey`, `series-continue.journey`: a series from Browse's "Latest episodes" section, adding it to the library and following it, then Start watching and Continue watching on its page (docs/library.md). Feature: Library.
 - `tracking-desktop.journey`, `tracking-phone.journey`: adding a series to the library from its page, marking an episode watched and finding it in Library's lists and Statistics (docs/library.md). Feature: Library.
 - `perf-*.journey`: frame and heap timings, described in SKILL.md under Evidence.

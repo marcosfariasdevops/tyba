@@ -1,7 +1,9 @@
 <resources>
     <string name="notify_section">Notificações</string>
     <string name="notify_uploads">Novos envios</string>
-        <string name="notify_uploads_hint">Verifica suas inscrições em segundo plano e avisa sobre novos vídeos, lives e episódios. Ajuste o sino de um canal pelo menu dele em Inscrições ou na página dele.</string>
+        <string name="notify_uploads_hint">Avisa sobre novos vídeos, lives, episódios e capítulos que uma atualização encontra enquanto você não está no Tyba. Desligado, a atualização, Recentes e Pendentes funcionam do mesmo jeito.</string>
+    <string name="notify_background_refresh">Atualização em segundo plano</string>
+    <string name="notify_background_refresh_hint">Verifica sozinho o que você segue e preenche Recentes e Pendentes, com as notificações ligadas ou desligadas</string>
     <string name="notify_every">Verificar a cada</string>
     <string name="notify_channel">Avisar sobre envios</string>
     <string name="notify_for">Avisar sobre</string>
@@ -10,5 +12,11 @@
     <string name="notify_mode_always">Sempre</string>
     <string name="notify_mode_never">Nunca</string>
     <string name="notify_channel_mode">Avisar: %1$s</string>
-    <string name="updates_tab">Novidades</string>
+    <string name="inbox_show">Mostrar em Pendentes</string>
+    <string name="notify_system">Notificações do Android</string>
+    <string name="notify_system_hint">Se o Android deixa o Tyba avisar você</string>
+    <string name="notify_follows">Sino e Pendentes de cada inscrição</string>
+    <string name="notify_follows_hint">Na página de uma inscrição ou no menu dela em Inscrições, o sino diz se ela avisa e Mostrar em Pendentes diz se ela aparece em Pendentes. Nenhum dos dois muda o que é atualizado.</string>
+    <string name="refresh_battery">Limites de bateria</string>
+    <string name="refresh_battery_hint">O que as configurações de bateria do Android fazem com a atualização em segundo plano</string>
 </resources>

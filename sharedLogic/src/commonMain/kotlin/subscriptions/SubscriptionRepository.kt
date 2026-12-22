@@ -15,17 +15,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RssFeeds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.addToGroupNamed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,6 +72,9 @@ public interface SubscriptionRepository {
 
     public suspend fun setNotify(sub: Subscription, mode: NotifyMode)
 
+    /** Shows or hides the pending entries of [sub] in the Inbox; they keep being recorded, and nothing is acknowledged. */
+    public suspend fun setShowInInbox(sub: Subscription, shown: Boolean)
+
     /** Sets or clears "always archive" for a subscription; only items published after now are archived (grill §5). */
     public suspend fun setAlwaysArchive(key: SubKey, on: Boolean)
 }
@@ -80,10 +84,11 @@ internal class RoomSubscriptionRepository(
     private val groupRepository: GroupRepository,
     private val channelRepository: ChannelRepository,
     private val feedRepository: FeedRepository,
-    private val updatesRepository: UpdatesRepository,
+    private val rssFeeds: RssFeeds,
     private val sourceCalls: SourceCalls,
     private val feedWrites: FeedWrites,
     private val copies: Copies,
+    private val inbox: InboxRecorder,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : SubscriptionRepository {
@@ -111,7 +116,7 @@ internal class RoomSubscriptionRepository(
         val details = channelRepository.supportsCreator(source)
         val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt ->
-                feedWrites.store(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) })
+                feedWrites.store(rt.uploads(creator.id).items.map { it.toFeedItem(sub, now) }, at = now, checked = setOf(sub.key))
                 if (details) fetchDetails(rt, source, creator.id)
             }
             null
@@ -133,6 +138,7 @@ internal class RoomSubscriptionRepository(
                 val links = db.mediaLinks().membersFor(source, creatorId).map { it.linkId }.distinct()
                 db.subscriptions().delete(source, creatorId)
                 db.channelCache().deleteChannel(source, creatorId)
+                inbox.unfollowed(source, creatorId)
                 copies.rematchMediaLinks(links)
             }
         }
@@ -144,7 +150,10 @@ internal class RoomSubscriptionRepository(
             val unique = subs.distinctBy { it.key }
             // why: one millisecond apart, so the refresh round (oldest added first among equals) follows the import file's order
             val inserted = db.subscriptions().insertIgnore(unique.mapIndexed { i, s -> s.copy(addedAtMillis = now + i) })
-            unique.zip(inserted).filter { it.second != -1L }.forEach { (s, _) -> db.rememberUrlId(clock, s.memberKey, s.url) }
+            unique.zip(inserted).filter { it.second != -1L }.forEach { (s, _) ->
+                db.rememberUrlId(clock, s.memberKey, s.url)
+                inbox.followed(s.source, s.creatorId)
+            }
             val added = inserted.count { it != -1L }
             val subscribed = db.subscriptions().list().map { it.key }.toSet()
             var touched = 0
@@ -165,24 +174,29 @@ internal class RoomSubscriptionRepository(
 
     override suspend fun addRssFeed(input: String): Subscription {
         val url = normalizeFeedUrl(input)
-        val feed = updatesRepository.fetchFeed(url)
+        val feed = rssFeeds.fetch(url)
         val now = clock()
+        val existing = db.subscriptions().get(RSS_SOURCE, url)
         val sub = Subscription(
             RSS_SOURCE,
             url,
             name = feed.title,
             url = feed.link,
             avatar = feed.image,
-            addedAtMillis = db.subscriptions().get(RSS_SOURCE, url)?.addedAtMillis ?: now,
+            addedAtMillis = existing?.addedAtMillis ?: now,
             lastRefreshMillis = now,
+            showInInbox = existing?.showInInbox ?: true,
         )
         db.subscriptions().upsert(sub)
         db.rememberUrlId(clock, sub.memberKey, sub.url)
-        feedWrites.store(feed.items)
+        if (existing == null) inbox.followed(sub.source, sub.creatorId)
+        feedWrites.store(feed.items, at = now, checked = setOf(sub.key))
         return sub
     }
 
     override suspend fun setNotify(sub: Subscription, mode: NotifyMode): Unit = db.subscriptions().setNotify(sub.source, sub.creatorId, mode)
+
+    override suspend fun setShowInInbox(sub: Subscription, shown: Boolean): Unit = db.subscriptions().setShowInInbox(sub.source, sub.creatorId, shown)
 
     override suspend fun setAlwaysArchive(key: SubKey, on: Boolean): Unit = db.subscriptions().setAlwaysArchive(key.source, key.creatorId, if (on) clock() else null)
 }

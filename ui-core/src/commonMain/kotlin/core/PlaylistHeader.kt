@@ -46,7 +46,6 @@ fun PlaylistHeader(
     width: Dp,
     emptyIcon: ImageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
     sources: List<String?> = emptyList(),
-    chips: (@Composable () -> Unit)? = null,
     actions: @Composable FlowRowScope.() -> Unit,
 ) {
     // why: a pane narrower than its window is one that can't take the buttons beside the mosaic, whatever the window class says
@@ -62,7 +61,6 @@ fun PlaylistHeader(
             Column(Modifier.weight(1f).padding(start = Spacing.lg)) {
                 Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                chips?.let { Box(Modifier.padding(top = Spacing.sm)) { it() } }
                 if (wide) buttons(Modifier.padding(top = Spacing.md))
             }
         }

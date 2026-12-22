@@ -1,4 +1,5 @@
 <resources>
     <string name="settings_search">Search settings</string>
     <string name="settings_search_none">No settings match “%1$s”</string>
+    <string name="settings_search_depends">Depends on “%1$s”</string>
 </resources>

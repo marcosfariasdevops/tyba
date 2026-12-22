@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
@@ -76,6 +77,19 @@ class ChapterVisitTest {
         assertEquals("c2a", l.next("c1a"))
         assertEquals("c3a", l.next("c2a"), "not c2b or c2pt")
         assertEquals("c3a", l.next("c2pt"), "the Portuguese chapter 2 moves on to chapter 3, not to its own translations")
+        l.scope.cancel()
+    }
+
+    @Test fun continueLeavesTheOtherReleasesOfTheChapterReadBehind() = runBlocking<Unit> {
+        val l = graph()
+        suspend fun continued(read: String, number: Double): String? {
+            // why: this graph's clock stands still, so an earlier read would tie with this one
+            l.history.clear()
+            l.history.markWatched(PlayItem(SOURCE, read, ContentType.COMIC, "Chapter", "u", entry = refOf(read).copy(number = number)))
+            return l.seriesRepository.seriesContinue(SOURCE, "cm").first()?.item?.itemId
+        }
+        assertEquals("c3a", continued("c2a", 2.0), "chapter 2 is read, so neither c2b nor c2pt")
+        assertEquals("c11", continued("c10pt", 10.0))
         l.scope.cancel()
     }
 

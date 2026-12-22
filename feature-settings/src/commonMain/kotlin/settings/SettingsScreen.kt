@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -29,9 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -40,7 +45,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -53,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CategoryGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InnerPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LandingAnnouncement
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalInnerPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
@@ -73,19 +83,26 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-// why: a category whose sections share one page of state (the reader defaults, Sources, Devices, Privacy, About) draws itself; the others are a run of sections (docs/ui.md)
+// why: a category whose sections share one page of state (the reader defaults, Sources, About) draws itself; the others are a run of sections (docs/ui.md)
 @Composable
-private fun CategoryContent(model: SettingsModel, category: SettingsCategory, section: SettingsSection?, slots: SettingsSlots) = when (category) {
+private fun CategoryContent(model: SettingsModel, category: SettingsCategory, section: SettingsSection?, slots: SettingsSlots, onSection: (SettingsSection) -> Unit) = when (category) {
     SettingsCategory.READING -> slots.readerDefaults(model, null)
+
     SettingsCategory.SOURCES -> slots.sources(section)
-    SettingsCategory.DEVICES -> slots.devices()
-    SettingsCategory.PRIVACY -> PrivacySettings(model, slots, null, section)
+
     SettingsCategory.ABOUT -> AboutSettings(null, slots.readAbout)
-    SettingsCategory.WATCHING, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.DATA, SettingsCategory.APPEARANCE -> SectionsPage(model, category, section, slots)
+
+    SettingsCategory.PRIVACY -> {
+        SectionsPage(model, category, section, slots, onSection)
+        ContentRatingLink { onSection(SettingsSection.RATING) }
+    }
+
+    SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.NOTIFICATIONS,
+    SettingsCategory.INTEGRATIONS, SettingsCategory.DOWNLOADS, SettingsCategory.DEVICES, SettingsCategory.NETWORK,
+    -> SectionsPage(model, category, section, slots, onSection)
 }
 
 // why: ADR 0014, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
@@ -98,6 +115,7 @@ fun SettingsScreen(
     onBack: (() -> Unit)?,
     slots: SettingsSlots,
     settingsViewModel: SettingsViewModel = koinViewModel(),
+    focus: SettingFocus = remember { SettingFocus() },
 ) {
     val model = settingsViewModel.model
     val title = stringResource(CoreRes.string.nav_settings)
@@ -120,29 +138,48 @@ fun SettingsScreen(
     val scroll = rememberBarScroll(BarKind.Search)
     val window = LocalShell.current.window
     val margin = window.windowMargin
-    val focus = remember { SettingFocus() }
     val inner = remember { InnerPage() }
+    val multiPane = listDetailTwoPane(window)
+    var from by rememberSaveable(stateSaver = SearchHitSaver) { mutableStateOf<SearchHit?>(null) }
+    // why: Back from a hit returns to its results, so a person who opened the wrong one does not type again; on one pane they lie over the list
+    val select = { picked: SettingsSection? ->
+        val hit = from
+        if (picked == null && hit != null) {
+            from = null
+            focus.target = null
+            focus.section = null
+            if (!multiPane) onSection(null)
+            scroll.show()
+            search.reopen(hit.query)
+        } else {
+            onSection(picked)
+        }
+    }
+    SideEffect {
+        focus.toResults = {
+            val opened = from != null
+            if (opened) select(null)
+            opened
+        }
+    }
     // why: a link that names a section other than its category's first (Navigator.openSettings(section)) lands on its header; a search hit lands on its row instead
     LaunchedEffect(section) {
-        if (section != null && focus.target == null && section.page == null && section != section.category.sections.first()) {
-            focus.section = section
-            delay(4_000)
-            if (focus.section == section) focus.section = null
-        }
+        // why: the user went elsewhere, so Back no longer returns to the results
+        if (from?.section != section) from = null
+        // why: the user went elsewhere before the hit landed, so nothing there may take it
+        if (focus.target?.section != section) focus.target = null
+        val landing = section?.takeIf { focus.target == null && it.landsOnHeader }
+        // why: set to null too, so a header that never showed is not landed on once the user has moved to another section
+        if (landing == null) focus.section = null else focus.landOnHeader(landing)
     }
     val categories = SettingsCategory.entries
     val pick = { hit: SettingText ->
+        from = SearchHit(search.query, hit.setting.section)
         search.close()
-        focus.target = hit.setting
+        focus.seek(hit.setting)
         onSection(hit.setting.section)
     }
-    // why: a result whose row is not on the page (a section with no row of its own) would keep the target until the next page that has a row of that title
-    focus.target?.let { target ->
-        LaunchedEffect(target) {
-            delay(4_000)
-            if (focus.target === target) focus.target = null
-        }
-    }
+    FollowHit(focus)
 
     val searchSpec = search.spec(stringResource(SettingsRes.string.settings_search), fieldModifier = searchField, clearOnCollapse = true) {
         // why: the results are this view's content, a list of rows to pick from, so it scrolls like a page
@@ -150,66 +187,112 @@ fun SettingsScreen(
             SettingsSearchResults(search.query, pick)
         }
     }
-    val multiPane = listDetailTwoPane(window)
     inner.inAppBar = !multiPane
+    // why: on one pane the list leaves the composition while a page shows, so its place is kept here for Back to return to
+    val listScroll = rememberScrollState()
 
     CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) {
-        // why: on one pane the search bar is only in the list pane, so only that pane drives its scroll; a page above it would hand the bar every drag it never laid out to absorb
-        Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { multiPane })) {
-            // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
-            if (multiPane) {
-                AppBar(title, onBack, search = searchSpec, scroll = scroll)
-                // why: the panes start as far under the search bar as the Feed's chips do (12dp with the bar's own 4dp)
-                Spacer(Modifier.height(Spacing.sm))
-            }
-            ListDetail(
-                selected = section,
-                // why: the app owns which category is open (deep links, restore)
-                onSelect = { onSection(it) },
-                tag = "settings",
-                listWidth = Sizes.settingsNav,
-                anchors = SettingsPaneAnchors,
-                info = window,
-                list = {
-                    Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { !multiPane })) {
-                        if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
-                        // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
-                        val category = (section ?: SettingsSection.entries.first()).category
-                        if (multiPane) {
-                            CategoryList(categories, category, Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
-                                if (c != category) onSection(c.sections.first())
-                            }
-                        } else {
-                            SettingsPage {
-                                CategoryGroup.entries.forEach { group ->
-                                    SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                                        categories.filter { it.group == group }.forEach { c ->
-                                            SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
+        Box(Modifier.endsWait(focus)) {
+            // why: on one pane the search bar is only in the list pane, so only that pane drives its scroll; a page above it would hand the bar every drag it never laid out to absorb
+            Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { multiPane })) {
+                // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
+                if (multiPane) {
+                    AppBar(title, onBack, search = searchSpec, scroll = scroll)
+                    // why: the panes start as far under the search bar as the Feed's chips do (12dp with the bar's own 4dp)
+                    Spacer(Modifier.height(Spacing.sm))
+                }
+                ListDetail(
+                    selected = section,
+                    // why: the app owns which category is open (deep links, restore)
+                    onSelect = select,
+                    tag = "settings",
+                    listWidth = Sizes.settingsNav,
+                    anchors = SettingsPaneAnchors,
+                    info = window,
+                    backOnTwoPanes = from != null,
+                    list = {
+                        Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { !multiPane })) {
+                            if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
+                            // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
+                            val category = (section ?: SettingsSection.entries.first()).category
+                            if (multiPane) {
+                                CategoryList(categories, category, listScroll, Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
+                                    if (c != category) onSection(c.sections.first())
+                                }
+                            } else {
+                                SettingsPage(scroll = listScroll) {
+                                    CategoryGroup.entries.forEach { group ->
+                                        SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                                            categories.filter { it.group == group }.forEach { c ->
+                                                SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                },
-                detail = { key, pane ->
-                    val category = (key ?: SettingsSection.entries.first()).category
-                    if (multiPane) {
+                    },
+                    detail = { picked, pane ->
+                        val category = (picked ?: SettingsSection.entries.first()).category
                         // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do
-                        Box(
-                            Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
-                                .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
-                        ) {
-                            SettingsPage(stringResource(category.title)) { CategoryContent(model, category, section, slots) }
+                        val rounded = if (multiPane) {
+                            Modifier.padding(end = margin, bottom = Spacing.md).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        } else {
+                            Modifier
                         }
-                    } else {
-                        Column(Modifier.fillMaxSize()) {
-                            AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
-                            SettingsPage { CategoryContent(model, category, section, slots) }
+                        Column(Modifier.fillMaxSize().then(rounded)) {
+                            if (!multiPane) AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
+                            // why: one call for both layouts, so a resize that adds or drops the list pane keeps the open page and its place; another category starts at its top
+                            key(category) {
+                                DisposableEffect(focus) {
+                                    focus.page = category
+                                    onDispose { if (focus.page == category) focus.page = null }
+                                }
+                                SettingsPage(stringResource(category.title).takeIf { multiPane }) { CategoryContent(model, category, section, slots, onSection) }
+                            }
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
+            LandingAnnouncement()
+        }
+    }
+}
+
+/** The search a page was opened from: its [query], and the [section] its hit opened. */
+private class SearchHit(val query: String, val section: SettingsSection)
+
+private val SearchHitSaver = listSaver<SearchHit?, String>(
+    save = { hit -> if (hit == null) emptyList() else listOf(hit.query, hit.section.name) },
+    restore = { (query, name) -> SettingsSection.of(name)?.let { SearchHit(query, it) } },
+)
+
+/** Ends the wait of a hit in [focus] on the first press, scroll or key in the page. */
+private fun Modifier.endsWait(focus: SettingFocus): Modifier = pointerInput(focus) {
+    awaitPointerEventScope {
+        while (true) {
+            val type = awaitPointerEvent(PointerEventPass.Initial).type
+            if (type == PointerEventType.Press || type == PointerEventType.Scroll) focus.giveUp()
+        }
+    }
+}.onPreviewKeyEvent {
+    if (it.type == KeyEventType.KeyDown) focus.giveUp()
+    false
+}
+
+/** Takes a hit whose row does not show now (its switch is off), which is not there to land on, to the setting that shows it, else to the header of its section. */
+@Composable
+private fun FollowHit(focus: SettingFocus) {
+    val target = focus.target ?: return
+    LaunchedEffect(target) {
+        focus.awaitRow(target)
+        if (focus.landed === target) return@LaunchedEffect
+        val under = target.under
+        if (under != null) {
+            focus.seek(under)
+        } else {
+            if (target.section.landsOnHeader) focus.landOnHeader(target.section)
+            if (focus.target === target) focus.target = null
         }
     }
 }
@@ -222,8 +305,8 @@ private val SettingsPaneAnchors = listOf(
 )
 
 @Composable
-private fun CategoryList(categories: List<SettingsCategory>, picked: SettingsCategory, modifier: Modifier, onPick: (SettingsCategory) -> Unit) = Column(
-    modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = Spacing.lg).selectableGroup(),
+private fun CategoryList(categories: List<SettingsCategory>, picked: SettingsCategory, scroll: ScrollState, modifier: Modifier, onPick: (SettingsCategory) -> Unit) = Column(
+    modifier.fillMaxHeight().verticalScroll(scroll).padding(bottom = Spacing.lg).selectableGroup(),
 ) {
     CategoryGroup.entries.forEach { group ->
         // why: docs/ui.md, the groups have no titles; a gap sets each run apart, as the overview's rounded groups do

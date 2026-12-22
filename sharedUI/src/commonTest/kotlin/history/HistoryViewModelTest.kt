@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.ChannelStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceFilter
@@ -12,6 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.FakeHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.WatchStats
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.family
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -85,6 +88,16 @@ class HistoryViewModelTest : UiTest() {
         val restored = viewModel(repo, handle.restored())
         assertEquals("rust", restored.query)
         assertEquals(listOf("Rust compiler tour"), restored.titles())
+    }
+
+    @Test fun theFiltersNarrowTheEntriesAndSayWhetherAnyAreHeld() = runTest {
+        val repo = FakeHistoryRepository(listOf(row("a", "Gardening basics", 1), row("b", "Dune", 2).copy(type = ContentType.BOOK)))
+        val vm = viewModel(repo)
+        assertEquals(setOf(FeedKind.VIDEOS, FeedKind.BOOKS), vm.uiState.first { it.entries != null }.filter.offers[FacetKind.MEDIA].orEmpty().map { it.family }.toSet())
+        vm.filters.pickMedia(FeedKind.BOOKS)
+        assertEquals(listOf("Dune"), vm.uiState.first { it.entries?.size == 1 }.entries?.map { it.title })
+        vm.filters.pickMedia(FeedKind.COMICS)
+        assertTrue(vm.uiState.first { it.entries?.isEmpty() == true }.held)
     }
 
     @Test fun aDeviceChipFiltersAndFallsBackToAllOnceItsDeviceGoes() = runTest {

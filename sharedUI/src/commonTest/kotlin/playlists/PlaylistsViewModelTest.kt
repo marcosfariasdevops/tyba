@@ -2,7 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistResume
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
@@ -55,6 +59,7 @@ class PlaylistsViewModelTest : UiTest() {
         sectionDensity(graph),
         sectionContentGate(graph),
         sectionItemActions(graph),
+        graph.history,
     ).also { made += it }
 
     private fun TestScope.viewModel(repo: PlaylistRepository, handle: SavedStateHandle = SavedStateHandle()): PlaylistsViewModel = playlistsViewModel(repo, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
@@ -119,6 +124,30 @@ class PlaylistsViewModelTest : UiTest() {
         val state = vm.uiState.first { it.folder != null }
         assertEquals(listOf("Work"), state.folders.map { it.folder.name })
         assertEquals(state.folders.single().folder.id, state.folder)
+    }
+
+    @Test fun theOpenPlaylistKnowsWhereItGoesOn() = runTest {
+        val repo = graph.playlistRepository
+        val first = PlayItem("rss", "v1", ContentType.VIDEO, "First", "https://h/v1")
+        val id = repo.createPlaylist("Mine")
+        repo.addToPlaylist(id, first)
+        repo.addToPlaylist(id, first.copy(itemId = "v2", title = "Second"))
+        graph.history.markWatched(first)
+        val vm = viewModel(repo)
+        vm.open(id)
+        assertEquals(PlaylistResume(1), vm.uiState.first { it.resume != null }.resume)
+    }
+
+    @Test fun whatTheUserLikedHasNoPlaceToGoOnFrom() = runTest {
+        val repo = graph.playlistRepository
+        val liked = PlayItem("rss", "v1", ContentType.VIDEO, "First", "https://h/v1")
+        repo.toggleBuiltin(BuiltinPlaylist.LIKED, liked)
+        graph.history.recordProgress(liked, 60_000, 600_000, live = false)
+        val vm = viewModel(repo)
+        val id = vm.uiState.first { s -> s.playlists.orEmpty().any { it.playlist.builtin == BuiltinPlaylist.LIKED } }.playlists.orEmpty().first { it.playlist.builtin == BuiltinPlaylist.LIKED }.playlist.id
+        vm.open(id)
+        val state = vm.uiState.first { !it.items.isNullOrEmpty() && it.itemUis.values.any { ui -> ui.status.progress != null } }
+        assertNull(state.resume)
     }
 
     @Test fun cloneOpensTheCopy() = runTest {

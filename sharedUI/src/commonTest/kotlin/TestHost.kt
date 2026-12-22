@@ -10,6 +10,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -40,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
@@ -56,7 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
@@ -78,6 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -115,7 +119,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.updatesModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -125,6 +128,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -141,15 +145,15 @@ import org.koin.dsl.module
 import kotlin.coroutines.CoroutineContext
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
-// why: TestHost is handed only the graph, so it finds the rest of that graph's fixture (the player and the downloads) here
-private val fixtures = weakFixtureMap<TestGraph, AppFixture>()
-
 /** Shared by every ui test: the app's graph over an in-memory database, a fake player and the locals the screens read. */
+// why: TestHost is handed only the graph, so the graph's own Koin holds the rest of its fixture (the player and the downloads) for [fixtureOf]; a
+// map outside the two would keep every test's graph for the whole run, since the fixture holds its graph
 internal fun testFixture(
     db: TybaDatabase = testDatabase(),
     secretVault: SecretVault? = null,
-    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, secretVault = secretVault) },
-): AppFixture = AppFixture(db, newGraph = newGraph).also { fixtures[it.graph] = it }
+    // why: the in-memory database has one connection, so a read on another thread makes the screen's own queries end there too, where waitForIdle does not see them (#1513)
+    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, secretVault = secretVault) },
+): AppFixture = AppFixture(db, newGraph = newGraph).also { it.graph.koin.declare(it) }
 
 /** The graph of a new [testFixture] over [db], which [fixtureOf] finds again. */
 internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVault? = null): TestGraph = testFixture(db, secretVault).graph
@@ -170,6 +174,8 @@ internal fun testBookReaderViewModel(graph: TestGraph, item: PlayItem): BookRead
     graph.prefs,
     graph.ioDispatcher,
     graph.scope,
+    LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
+    testItemActions(graph),
 )
 
 /** Settings' ViewModel over [graph], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
@@ -214,6 +220,8 @@ internal fun testReaderViewModel(graph: TestGraph, chapter: PlayItem, startPage:
     graph.watchTogether,
     graph.prefs,
     graph.scope,
+    LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
+    testItemActions(graph),
     ReaderOpen(chapter, startPage),
 )
 
@@ -255,12 +263,12 @@ internal fun joinViewModels(viewModels: List<ViewModel>): Unit = runBlocking { w
 internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads, graph.watchTogether)
 
 /** A menu that offers nothing, for a test of a card or row's own look and semantics. */
-internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> emptyList() }, { _, _ -> null })
+internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> emptyList() }, { _, _ -> null }, { _, _ -> })
 
 /** What a link does over [graph], as Koin builds [LinkTrustUseCase] (ADR 0003). */
 internal fun testLinkEvents(graph: TestGraph): LinkEvents = LinkTrustUseCase(graph.linkResolver, graph.gatekeeper).events()
 
-internal fun fixtureOf(graph: TestGraph): AppFixture = checkNotNull(fixtures[graph]) { "make the graph with testGraph() or testFixture()" }
+internal fun fixtureOf(graph: TestGraph): AppFixture = checkNotNull(graph.koin.getOrNull<AppFixture>()) { "make the graph with testGraph() or testFixture()" }
 
 internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): PlayerUi {
     val f = fixtureOf(graph)
@@ -268,14 +276,15 @@ internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): Player
 }
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]; a build with no tracker clients. */
-internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module {
-    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, updatesModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
+internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
+    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
     single<StreamRepository> { graph.streams }
     single<HistoryRepository> { graph.history }
     single<BrowseRepository> { graph.browse }
     single<ExtensionRepository> { graph.extensions }
     single<FeedRepository> { graph.feed }
     single<FeedHighlights> { graph.get() }
+    single<InboxRepository> { graph.inbox }
     single<ChannelRepository> { graph.channels }
     single<SubscriptionRepository> { graph.subscriptions }
     single<BackupRepository> { graph.backup }
@@ -286,7 +295,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single<() -> Long>(Clock) { graph.clock }
     single<GroupRepository> { graph.groups }
     single<MediaLinkRepository> { graph.mediaLinkRepository }
-    single<UpdatesRepository> { graph.updates }
+    single<SavedViewRepository> { graph.get() }
     single<BookmarkRepository> { graph.bookmarkRepository }
     single<SeriesRepository> { graph.seriesRepository }
     single<PlaylistRepository> { graph.playlistRepository }
@@ -308,6 +317,8 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { graph.watchTogether }
     single { graph.workReader }
     single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
+    // why: inline, as Main is in these tests, so a click shows what it changed without a wait
+    single<CoroutineDispatcher>(DefaultDispatcher) { defaultDispatcher }
     single<CoroutineScope>(BackgroundScope) { graph.scope }
     single { graph.networkPolicy }
     single(CacheDir) { graph.cacheDir }
@@ -322,12 +333,14 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { TrackerConfig(null, null, loopback = false) }
 }
 
-/** [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one. */
+/** [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one; each of [pairLinks] arrives as a link the platform opened. */
 @Composable
-internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null) {
+internal fun TestApp(graph: TestGraph, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, pairLinks: Flow<PairRequest>? = null) {
+    val pairLink = remember { MutableStateFlow<PairRequest?>(null) }
+    LaunchedEffect(pairLinks) { pairLinks?.collect { pairLink.value = it } }
     val koin = remember(graph, player) { koinApplication { modules(testAppModule(graph, player)) } }
     DisposableEffect(koin) { onDispose { koin.close() } }
-    KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock) }
+    KoinIsolatedContext(koin) { App(desktop = desktop, lock = lock, pairLink = pairLink) }
 }
 
 /** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class; [expanded] takes the expanded window with the bottom bar, for two-pane Settings). */
@@ -413,6 +426,14 @@ internal fun runComposeUiTest(
     block: suspend ComposeUiTest.() -> Unit,
 ) = withScreenTestMain(main) { runPlatformComposeUiTest(width, height, block) }
 
+/** Waits for [done], a condition on a plain value the screen or its work sets. */
+// why: on the Android host nothing composes until the test idles or looks at the tree, so `waitUntil` on such a condition alone may wait for ever (#1503)
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.waitFor(done: () -> Boolean) = waitUntil(timeoutMillis = 20_000) {
+    waitForIdle()
+    done()
+}
+
 /** The library's `runComposeUiTest` of the platform, in a window of [width] by [height] dp at one pixel per dp. */
 @OptIn(ExperimentalTestApi::class)
 internal expect fun runPlatformComposeUiTest(width: Int, height: Int, block: suspend ComposeUiTest.() -> Unit)
@@ -423,6 +444,9 @@ internal expect fun runPlatformComposeUiTest(width: Int, height: Int, block: sus
  */
 // why: JUnit 4 takes a class's runner from its @RunWith, which a subclass inherits; commonTest cannot name Robolectric, so the Android host's actual carries it
 expect abstract class UiTest()
+
+/** The width in dp of a window in which a test may open a dialog with a text field: a phone's where the platform can. */
+internal expect val textDialogWidth: Int
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun withScreenTestMain(main: CoroutineDispatcher, test: () -> Unit) {
@@ -459,9 +483,6 @@ private class ScreenTestMain(private val delegate: CoroutineDispatcher) : Corout
     // why: bounded, like joinViewModels, so a coroutine that ignores cancellation fails this test instead of hanging the whole run
     fun end() = runBlocking { withTimeout(5_000) { jobs.toList().forEach { it.cancelAndJoin() } } }
 }
-
-/** A thread-safe map with weak keys, for fixtures looked up by the AppFixture a screen test still holds. */
-internal expect fun <K : Any, V : Any> weakFixtureMap(): MutableMap<K, V>
 
 /** A fresh temporary directory for a test's files. */
 internal expect fun tempDirectory(prefix: String = "tyba"): okio.Path

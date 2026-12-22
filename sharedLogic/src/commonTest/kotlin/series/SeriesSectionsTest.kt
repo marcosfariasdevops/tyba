@@ -251,6 +251,18 @@ class SeriesSectionsTest {
     }
 
     @Test
+    fun theEntryToContinueHasItsProgressBeforeItsSectionLoads() {
+        Rig(loader = { id, _ -> listOf(entry("$id-a")) }).run {
+            holder.follow("s2-b")
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            withTimeout(5_000) { while (progressAsks.lastOrNull()?.size != 2) kotlinx.coroutines.delay(10) }
+            assertEquals(listOf("s1-a", "s2-b"), progressAsks.last())
+            assertEquals(0, loadsOf("s2"))
+        }
+    }
+
+    @Test
     fun aComicHandsOverToItsShelfAndClosingCancelsIt() {
         Rig().run {
             holder.show(show.copy(type = ContentType.COMIC))

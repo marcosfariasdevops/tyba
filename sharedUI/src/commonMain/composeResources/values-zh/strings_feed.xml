@@ -1,45 +1,31 @@
 <resources>
     <string name="feed_stop">停止</string>
     <string name="feed_refresh">刷新</string>
-    <string name="feed_empty_no_subs">还没有订阅。请在“订阅”中添加，或在 设置 › 数据与备份 中导入。</string>
-    <string name="feed_empty_no_items">这里还没有内容。</string>
+    <string name="feed_empty_no_subs">还没有订阅。请在“订阅”中添加，或在 设置 › 设备、同步与备份 中导入。</string>
+    <plurals name="feed_empty_recent">
+        <item quantity="one">最近 %1$d 天没有新内容。</item>
+        <item quantity="other">最近 %1$d 天没有新内容。</item>
+    </plurals>
     <string name="feed_empty_filtered">没有符合筛选条件的内容。</string>
     <string name="feed_empty_open_subscriptions">前往订阅</string>
-    <string name="feed_clear_filters">清除筛选</string>
-    <string name="feed_filter_count">筛选 (%1$d)</string>
-    <plurals name="feed_filters_applied">
-        <item quantity="one">筛选，已应用 %1$d 个</item>
-        <item quantity="other">筛选，已应用 %1$d 个</item>
-    </plurals>
-    <string name="feed_active_remove_filter">移除筛选：%1$s</string>
-    <string name="feed_active_remove_exclusion">移除排除：%1$s</string>
     <string name="feed_progress">正在更新 %1$d / %2$d</string>
-    <string name="feed_frequency">更新频率</string>
-    <string name="feed_frequency_daily">每天</string>
-    <string name="feed_frequency_few_per_week">每周几次</string>
-    <string name="feed_frequency_weekly">每周</string>
-    <string name="feed_frequency_biweekly">每两周</string>
-    <string name="feed_frequency_monthly">每月</string>
-    <string name="feed_frequency_rarely">很少</string>
     <string name="feed_hide_watched">隐藏已完成</string>
-    <string name="feed_sources">来源</string>
-    <string name="feed_hide_watched_help">隐藏你已完成的内容：观看到结尾或标记为已看的视频或剧集、阅读到结尾的漫画章节或书籍、有声书的最后一部分。直播永不计为已完成。</string>
+    <string name="feed_hide_watched_help">隐藏你已完成的内容：观看到结尾或标记为已看的视频或剧集、阅读到结尾的漫画章节或书籍、有声书的最后一部分。直播永不计为已完成。你的选择仅在此视图中生效，不会更改任何设置。列表默认采用 设置 › 动态与媒体库 中的“在‘最近’中隐藏已完成”，除非已保存的视图有自己的选择。</string>
+    <string name="feed_hide_watched_same">与设置相同</string>
+    <string name="feed_hide_watched_here_hides">仅在此视图中。设置为显示已完成。</string>
+    <string name="feed_hide_watched_here_shows">仅在此视图中。设置为隐藏已完成。</string>
     <string name="feed_show_watched">显示已看</string>
     <string name="feed_empty_all_watched">这里的内容你都看过了</string>
     <string name="feed_search">搜索动态</string>
     <string name="feed_search_empty">动态中没有与“%1$s”匹配的内容。</string>
     <string name="feed_search_sources">在你的来源中搜索</string>
-    <string name="feed_frequency_help">按媒体类别和近期上传的常见间隔分组；比该类别第一个档位更短的间隔计入该档位。视频：每天（最多一天半）、每周几次（最多 4 天）、每周（最多 2 周）、很少（更久，或上传太少无法判断）。漫画、播客、书籍、有声书和视频剧集：每周（最多 10 天，包括更短间隔）、每两周（最多 20 天）、每月（最多 45 天）、很少（更久，或上传太少无法判断）。音乐（按发行，不按单曲）：每月（最多 4 个月，包括更短间隔）、很少（更久，或上传太少无法判断）。\n\n选择多个时，显示属于任一所选频率的订阅。每个动态只提供它显示的订阅所落入的频率（每天、每周几次、每周、每两周、每月、很少）：自动和全部统计所有订阅，类型动态统计其类别下的订阅（包括剧集）。某个动态不提供的频率会保留已保存的选择，但在有动态提供它之前不会生效。</string>
-    <string name="feed_all_tags">所有标签</string>
-    <string name="feed_kind_automatic_as">自动 · %1$s</string>
-    <string name="feed_kind_automatic_description">选择你最常用的类别，并在“还有新内容”中显示其他类别</string>
-    <string name="feed_kind_all_description">显示所有类型及其精选</string>
-    <string name="feed_kind_label">动态类型</string>
+    <string name="feed_frequency_help">按媒体类别和近期上传的常见间隔分组；比该类别第一个档位更短的间隔计入该档位。视频：每天（最多一天半）、每周几次（最多 4 天）、每周（最多 2 周）、很少（更久，或上传太少无法判断）。漫画、播客、书籍、有声书和视频剧集：每周（最多 10 天，包括更短间隔）、每两周（最多 20 天）、每月（最多 45 天）、很少（更久，或上传太少无法判断）。音乐（按发行，不按单曲）：每月（最多 4 个月，包括更短间隔）、很少（更久，或上传太少无法判断）。\n\n选择多个时，显示属于任一所选频率的订阅。每个动态只提供它显示的订阅所落入的频率（每天、每周几次、每周、每两周、每月、很少）：自动和全部统计所有订阅，类型动态统计其类别下的订阅。已选的频率即使不再有所显示的订阅符合，也会继续筛选列表；其标签会保留，以便移除。</string>
     <string name="feed_highlights_label">精选</string>
     <string name="feed_also_new_label">还有新内容</string>
     <string name="feed_highlight_series">剧集</string>
     <string name="feed_highlight_comics">漫画</string>
     <string name="feed_highlight_books">书籍</string>
+    <string name="feed_highlight_audiobooks">有声书</string>
     <string name="feed_highlight_podcasts">播客</string>
     <string name="feed_highlight_music">音乐</string>
     <string name="feed_highlight_videos">视频</string>
@@ -55,10 +41,8 @@
     <string name="feed_highlight_paused">已暂停</string>
     <string name="feed_highlight_see_all">查看全部 (%1$d)</string>
     <string name="feed_highlight_see_all_named">查看全部 %1$s (%2$d)</string>
-    <string name="music_shelf_quick_picks">快速精选</string>
     <string name="music_shelf_new_releases">新发行</string>
-    <string name="music_shelf_continue_listening">继续收听</string>
-    <string name="music_shelf_more_from_artists">你常听的艺人的更多内容</string>
+    <string name="music_shelf_new_tracks">新曲目</string>
     <string name="music_shelf_artists">艺术家</string>
     <string name="music_shelf_see_all">查看全部</string>
     <string name="music_shelf_see_all_named">查看全部：%1$s</string>
@@ -71,5 +55,40 @@
         <item quantity="other">%1$d 个新章节</item>
     </plurals>
     <string name="comics_work_open">打开 %1$s</string>
+    <string name="comics_all_read">已全部读完</string>
     <string name="feed_empty_comics">没有新章节。</string>
+    <string name="feed_mode_recent">最近</string>
+    <string name="feed_mode_inbox">待看</string>
+    <plurals name="feed_inbox_pending">
+        <item quantity="one">待看，%1$d 组</item>
+        <item quantity="other">待看，%1$d 组</item>
+    </plurals>
+    <plurals name="feed_inbox_badge">
+        <item quantity="one">待看中有 %1$d 组</item>
+        <item quantity="other">待看中有 %1$d 组</item>
+    </plurals>
+    <string name="feed_inbox_caught_up">全部看完了</string>
+    <string name="feed_inbox_show">显示新内容</string>
+    <string name="feed_inbox_hide">隐藏新内容</string>
+    <string name="feed_inbox_dates">%1$s · 最早 %2$s</string>
+    <string name="feed_inbox_open_first">打开第一个待看项</string>
+    <string name="feed_inbox_mark_entry">标为已看</string>
+    <string name="feed_inbox_mark_group">将整组标为已看</string>
+    <string name="feed_inbox_mark_all">全部标为已看</string>
+    <string name="feed_inbox_scope_search">“%1$s”</string>
+    <string name="feed_inbox_mark_scope">标为已看：%1$s</string>
+    <string name="feed_inbox_mark_older">将更早的标为已看…</string>
+    <string name="feed_inbox_older_title">将早于以下时间的标为已看</string>
+    <plurals name="feed_inbox_older_days">
+        <item quantity="one">%1$d 天</item>
+        <item quantity="other">%1$d 天</item>
+    </plurals>
+    <plurals name="feed_inbox_marked">
+        <item quantity="one">已将 %1$d 项标为已看</item>
+        <item quantity="other">已将 %1$d 项标为已看</item>
+    </plurals>
+    <plurals name="feed_inbox_older">
+        <item quantity="one">待看中有 %1$d 组较早的内容</item>
+        <item quantity="other">待看中有 %1$d 组较早的内容</item>
+    </plurals>
 </resources>

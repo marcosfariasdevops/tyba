@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="subs_empty">还没有订阅。可在“浏览”中搜索，或在 设置 › 数据与备份 中添加订阅源或导入。</string>
+    <string name="subs_empty">还没有订阅。可在“浏览”中搜索、在 设置 › 动态与媒体库 中添加订阅源，或在 设置 › 设备、同步与备份 中导入。</string>
     <string name="subs_source_missing">%1$s · 未安装扩展</string>
     <string name="subs_groups_menu">分组…</string>
     <string name="subs_groups_title">分组</string>
     <string name="subs_groups_none">还没有分组。请通过“管理分组”创建。</string>
     <string name="subs_always_archive">始终归档</string>
     <string name="subs_always_archive_on">已始终归档</string>
-    <string name="subs_group_empty">此分组中还没有频道。</string>
     <string name="subs_failed_badge">上次更新失败</string>
+    <string name="subs_search">搜索订阅</string>
 </resources>

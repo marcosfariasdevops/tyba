@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BROWSE_TYPE_ORDER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelfLabelsPref
@@ -221,7 +220,7 @@ internal class ShelfEnv(
     val onOpen: (PlayItem) -> Unit,
     /** The cards' watch status and pinned thumbnails. */
     val statuses: ItemStatuses,
-    val onSubscribe: (Pair<String, CreatorRef>) -> Unit,
+    val onSubscribe: (SubscribeRequest) -> Unit,
     /** The device prefs, for a shelf's last-shape memory when its type is not known. */
     val prefs: PrefStore? = null,
 )

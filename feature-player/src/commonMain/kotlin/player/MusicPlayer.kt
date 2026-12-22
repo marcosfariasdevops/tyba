@@ -105,7 +105,6 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_speed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_unmute
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -119,7 +118,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
@@ -136,6 +134,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenPlay
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAboutContent
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_empty
@@ -173,7 +172,10 @@ fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, queue: PlayerQ
 @Composable
 private fun BoxScope.Backdrop(n: NowPlaying) {
     val context = LocalPlatformContext.current
-    AsyncImage(rememberBranded(n.item).thumbnail?.let { sourceImageModel(context, it, n.item.source) }, null, Modifier.matchParentSize().blur(60.dp).mediaCorrection(), contentScale = ContentScale.Crop)
+    // why: a blur over the whole window costs its layer on every frame, also with no artwork under it
+    rememberBranded(n.item).thumbnail?.let { art ->
+        AsyncImage(sourceImageModel(context, art, n.item.source), null, Modifier.matchParentSize().blur(60.dp).mediaCorrection(), contentScale = ContentScale.Crop)
+    }
     Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.75f)))))
 }
 
@@ -338,22 +340,13 @@ private fun QueueList(queue: PlayerQueue, modifier: Modifier) {
 @Composable
 private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> = LocalPlayerActions.current.upNext().let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } }.withoutHiddenPlay() to up.hidden }
 
+/** The queue, what comes next and the track's About, one at a time. Without [upNext] the page shows what comes next elsewhere. */
 @Composable
-private fun About(n: NowPlaying, controller: PlayerController) {
-    rememberBranded(n.item).creatorName?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.7f)) }
-    PlayerStats(n, Modifier.padding(top = Spacing.sm))
-    val host = LocalPlayerActions.current
-    n.detail?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }?.let {
-        LinkedText(it, LinkContext(n.item.source, n.item.sourceId), host.links, host.menu, host.open, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, current = n.item, onSeek = controller::seekTo)
-    }
-}
-
-@Composable
-private fun ColumnScope.QueueTabs(player: PlayerUi, n: NowPlaying, queue: PlayerQueue) {
+private fun ColumnScope.QueueTabs(player: PlayerUi, n: NowPlaying, queue: PlayerQueue, upNext: Boolean = true) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val (related, upNextHidden) = relatedOf(n)
     val labels = listOf(stringResource(PlayerRes.string.music_queue_count, rememberQueued(queue).size), stringResource(CoreRes.string.queue_up_next), stringResource(PlayerRes.string.music_about))
-    val shownTabs = listOfNotNull(0, 1.takeUnless { upNextHidden }, 2)
+    val shownTabs = listOfNotNull(0, 1.takeIf { upNext && !upNextHidden }, 2.takeIf { showsAbout(n) })
     if (tab !in shownTabs) tab = 0
     PrimaryTabRow(shownTabs.indexOf(tab), containerColor = Color.Transparent, contentColor = LocalContentColor.current) {
         shownTabs.forEach { i -> Tab(tab == i, { tab = i }, text = { Text(labels[i], maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
@@ -362,7 +355,7 @@ private fun ColumnScope.QueueTabs(player: PlayerUi, n: NowPlaying, queue: Player
     when (tab) {
         0 -> QueueList(queue, body)
         1 -> LazyColumn(body) { items(related, key = { it.itemId }) { TrackRow(it, null) { player.open(it) } } }
-        else -> Column(body.verticalScroll(rememberScrollState()).padding(Spacing.md)) { About(n, player.controller) }
+        else -> Column(body.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.md)) { DetailAboutContent(playerDetail(n, player.controller::seekTo), titled = false) }
     }
 }
 
@@ -447,7 +440,8 @@ private fun NextUpBar(queue: PlayerQueue, onOpen: () -> Unit) {
 
 @Composable
 private fun Card(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier, shape = MaterialTheme.shapes.largeIncreased, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)) { Column(content = content) }
+    // why: a translucent colour is not one of the scheme's, so Surface would keep the white ink of the artwork on it
+    Surface(modifier, shape = MaterialTheme.shapes.largeIncreased, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f), contentColor = MaterialTheme.colorScheme.onSurface) { Column(content = content) }
 }
 
 @Composable
@@ -465,9 +459,8 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
                             Column(Modifier.padding(Spacing.md).verticalScroll(rememberScrollState())) {
                                 TrackTitle(n, large = true)
                                 PlayerActions(n, compact = true)
-                                HorizontalDivider(Modifier.padding(vertical = Spacing.sm))
-                                Text(stringResource(PlayerRes.string.music_about), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                About(n, player.controller)
+                                HorizontalDivider(Modifier.padding(top = Spacing.sm))
+                                DetailAboutContent(playerDetail(n, player.controller::seekTo), titled = true)
                             }
                         }
                     }
@@ -494,9 +487,12 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
                 }
             }
             Card(Modifier.width(Sizes.sidePanel).fillMaxHeight().padding(bottom = Spacing.md)) {
-                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                if (roomy) {
                     Text(stringResource(CoreRes.string.queue_title), Modifier.padding(Spacing.md), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     QueueList(queue, Modifier.weight(1f))
+                } else {
+                    // why: below the large class there is no room for the About card, so About shares the queue's
+                    QueueTabs(player, n, queue, upNext = false)
                 }
             }
         }

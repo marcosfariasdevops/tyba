@@ -14,9 +14,9 @@
     <string name="hidden_words_title">Palavras escondidas</string>
     <string name="hidden_words_hint">Itens com uma dessas palavras no título somem do feed, da busca, do Explorar, do Próximos, das playlists inteligentes e das notificações. A página de um canal que você abre continua mostrando tudo.</string>
     <string name="hidden_channels_title">Canais escondidos</string>
-    <string name="hidden_channels_hint">Escondidos da busca, do Explorar e do Próximos. Ao se inscrever no canal, ele volta a aparecer.</string>
+    <string name="hidden_channels_hint">Escondidos da busca, do Explorar e do Próximos. Ao seguir o canal, ele volta a aparecer.</string>
     <string name="hidden_channels_hide">Esconder este canal</string>
-    <string name="hidden_channels_hidden_notice">%1$s foi escondido. Desfaça em Configurações › Distrações.</string>
+    <string name="hidden_channels_hidden_notice">%1$s foi escondido. Desfaça em Configurações › Conteúdo e idiomas.</string>
     <string name="rating_max">Mostrar conteúdo até</string>
     <string name="rating_max_hint">Itens com classificação acima desta ficam ocultos. Fontes adultas aparecem a partir de Erótico; seus itens sem classificação contam como Erótico. Vale para o que carregar depois: atualize o feed para aplicar.</string>
     <string name="rating_safe">Livre</string>

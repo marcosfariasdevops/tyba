@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -55,7 +56,7 @@ public data class SeriesSectionsState(
     /** The shelf's chosen volume, to keep across a recreation of the page. */
     val chosenVolume: String? = null,
     val pages: Map<String, SectionPage> = emptyMap(),
-    /** History of every loaded entry, by item id; empty for a shelved series (its shelf has its own). */
+    /** History of every loaded entry and of the one to continue ([SeriesSections.follow]), by item id; empty for a shelved series (its shelf has its own). */
     val progress: Map<String, HistoryEntry> = emptyMap(),
     /** The shelf (docs/library.md) once a shelved series is known; null for any other series. */
     val shelf: SeriesShelf? = null,
@@ -78,6 +79,7 @@ public class SeriesSections internal constructor(
     private val job = SupervisorJob(scope.coroutineContext[Job])
     private val own = CoroutineScope(scope.coroutineContext + job)
     private val mutable = MutableStateFlow(SeriesSectionsState(chosenSection = chosenSection, chosenVolume = chosenVolume))
+    private val continued = MutableStateFlow<String?>(null)
     private var generation = 0
     private val inFlight = mutableMapOf<String, Deferred<Unit>>()
     private val paging = mutableSetOf<String>()
@@ -89,7 +91,7 @@ public class SeriesSections internal constructor(
 
     init {
         own.launch {
-            mutable.map { s -> if (s.shelved) emptyList() else s.sections.flatMap { sec -> s.pages[sec.id]?.items.orEmpty() }.map { it.itemId }.distinct() }
+            combine(mutable, continued) { s, id -> if (s.shelved) emptyList() else (s.sections.flatMap { sec -> s.pages[sec.id]?.items.orEmpty() }.map { it.itemId } + listOfNotNull(id)).distinct() }
                 .distinctUntilChanged()
                 .flatMapLatest { progressOf(it) }
                 .collect { p -> publish { it.copy(progress = p) } }
@@ -164,6 +166,11 @@ public class SeriesSections internal constructor(
             publish { state -> state.copy(pages = state.pages + (sectionId to SectionPage(page.walk, page.generation))) }
         }
         begin(series, section, retry = true)
+    }
+
+    /** Reads the history of [itemId] too, the entry the page continues with: its section may not be loaded yet. */
+    public fun follow(itemId: String?) {
+        continued.value = itemId
     }
 
     /** Opens section [sectionId] and loads it. */

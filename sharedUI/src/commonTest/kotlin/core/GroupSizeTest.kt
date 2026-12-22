@@ -36,7 +36,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class GroupSizeTest : UiTest() {
     private fun ComposeUiTest.chapters(lib: TestGraph) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(testSettingsModel(lib), SettingsSection.READER_READING) } } }
-    private fun ComposeUiTest.episodes(lib: TestGraph) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { SectionContent(testSettingsModel(lib), SettingsSection.LAYOUT, SettingsSection.LAYOUT, rememberSettingsSlots(lock = null, onJoinWatch = {})) } } }
+    private fun ComposeUiTest.episodes(lib: TestGraph) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { SectionContent(testSettingsModel(lib), SettingsSection.LIBRARY, SettingsSection.LIBRARY, rememberSettingsSlots(lock = null, onJoinWatch = {})) } } }
     private fun stored(lib: TestGraph) = runBlocking { lib.prefs.pref(VolumeBlockPref).first() }
 
     @Test fun theChaptersRowShowsThePresetAndPickingAnotherStoresIt() = runComposeUiTest {

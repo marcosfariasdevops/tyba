@@ -7,7 +7,7 @@ click Fake Channel
 click Comics
 card Fixture Webtoon
 shot series-page
-click Read Vol. 1 Ch. 1
+click Start reading · Vol. 1 Ch. 1
 wait 1500
 shot default-mode
 desc Reading settings

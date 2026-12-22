@@ -1,0 +1,79 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
+
+import androidx.compose.runtime.remember
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** docs/ui.md, "Playlist page": what a source's playlist plays from its header is what its list shows. */
+@OptIn(ExperimentalTestApi::class)
+class RemotePlaylistPageTest : UiTest() {
+    private val played = mutableListOf<String>()
+
+    // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs
+    private val code = """
+const item = (id, rating) => ({ id, type: "video", title: "Video " + id, url: "https://t.test/" + id, contentRating: rating });
+globalThis.extension = { async playlist() { return { items: [item("v1", "erotica"), item("v2", "safe"), item("v3", "safe")] }; } };"""
+
+    private fun graph(): TestGraph {
+        val lib = testGraph()
+        val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["detail"]}"""
+        runBlocking {
+            lib.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+            lib.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        }
+        return lib
+    }
+
+    private fun ComposeUiTest.open(lib: TestGraph, count: Long) {
+        val route = RemotePlaylistRoute("t.ext", "pl", "A playlist", itemCount = count)
+        setContent { TestHost(lib, shell = testShell()) { RemotePlaylistScreen(route, { played += it.itemId }, onBack = {}, viewModel = remember { testRemotePlaylistViewModel(lib, route) }) } }
+    }
+
+    private fun video(id: String) = PlayItem("t.ext", id, ContentType.VIDEO, "Video $id", "https://t.test/$id")
+
+    @Test fun playAllLeavesOutWhatTheGateHides() = runComposeUiTest(900, 1200) {
+        val lib = graph()
+        runBlocking {
+            lib.prefs.set(SfwStylePref, SfwStyle.HIDE)
+            lib.prefs.set(SfwModePref, true)
+        }
+        open(lib, count = 3)
+        waitUntilAtLeastOneExists(hasTestTag("detail-primary") and hasText("Play all"), 10_000)
+        onNodeWithTag("detail-primary").performClick()
+        waitUntil(timeoutMillis = 10_000) { played.isNotEmpty() }
+        assertEquals(listOf("v2"), played)
+        assertEquals(listOf("v3"), runBlocking { lib.queueRepository.queue().first() }.map { it.itemId })
+    }
+
+    @Test fun aCountBelowThePlaceIsLeftOut() = runComposeUiTest(900, 1200) {
+        val lib = graph()
+        runBlocking { lib.history.recordProgress(video("v3"), 60_000, 600_000, live = false) }
+        open(lib, count = 2)
+        waitUntilAtLeastOneExists(hasTestTag("detail-primary") and hasText("Continue watching"), 10_000)
+        onNode(hasText(" of 2", substring = true)).assertDoesNotExist()
+    }
+}

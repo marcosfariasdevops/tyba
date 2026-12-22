@@ -23,7 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SmartExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -50,7 +49,7 @@ class BackupMappingTest {
     @Test fun roundTripEveryColumn() = runTest {
         val src = testGraph()
         val file = tempFile("tyba-dl", ".mp4")
-        val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat", uploadGapMillis = 5_000, family = "MUSIC", description = "about", tags = "x\ny")
+        val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat", uploadGapMillis = 5_000, family = "MUSIC", description = "about", tags = "x\ny", showInInbox = false)
         val b = Subscription("youtube", "cb", "B", addedAtMillis = 13)
         src.db.subscriptions().insertIgnore(listOf(a, b))
         val g = src.db.groups().insert(Group(name = "G", position = 3, types = setOf(ContentType.MUSIC, ContentType.VIDEO), sources = setOf("rss", "youtube"), allChannels = true, autoCategory = "ac", ruleFields = setOf(RuleField.NAME, RuleField.TAGS), ruleText = "lo-?fi", ruleRegex = true))
@@ -77,7 +76,6 @@ class BackupMappingTest {
         src.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("rss", "pi", ContentType.MUSIC, "PI", "http://pi", "pc", "pn", "pt", 61, thumbnails = SIZES))
         src.bookmarkRepository.add(PlayItem("rss", "bk", ContentType.MUSIC, "B", "http://b", thumbnail = "bt", thumbnails = SIZES), 5, "n")
         src.queueRepository.enqueue(PlayItem("rss", "qu", ContentType.MUSIC, "Q", "http://q", thumbnail = "qt", thumbnails = SIZES))
-        src.db.updates().insertIgnore(listOf(UpdateEntry("rss", "up", "uc", "un", ContentType.MUSIC, "U", "http://u", "ut", 7, 8, 9, thumbnails = SIZES)))
         src.playlistRepository.ensureBuiltins()
         val rules = SmartRules(setOf(SmartChannel("rss", "ca")), setOf(ContentType.VIDEO), listOf(TitleCondition(TitleOp.REGEX, "ep\\.? ?\\d+", negate = true)), 60, 3600)
         val smart = src.db.playlists().insert(Playlist(name = "Smart", createdAtMillis = 53, rules = rules))
@@ -115,7 +113,6 @@ class BackupMappingTest {
         assertEquals(listOf(SIZES), dst.db.downloads().list().map { it.thumbnails })
         assertEquals(listOf(SIZES), dst.db.bookmarks().list().map { it.thumbnails })
         assertEquals(listOf(SIZES), dst.db.queue().list().map { it.thumbnails })
-        assertEquals(listOf(SIZES), dst.db.updates().list().map { it.thumbnails })
         assertEquals(src.db.pendingProgress().list(), dst.db.pendingProgress().list())
         assertEquals(src.db.trackerRecords().list(), dst.db.trackerRecords().list())
         assertEquals(src.db.partProgress().list(), dst.db.partProgress().list())

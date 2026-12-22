@@ -75,6 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionScopeLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
@@ -107,7 +108,7 @@ private class Editor {
     var refusal by mutableStateOf<Refusal?>(null)
 }
 
-/** Settings › Keyboard shortcuts (desktop): every action with its keys; a key is recorded over, added, removed or reset in place. */
+/** Settings › Appearance & accessibility › Keyboard shortcuts (desktop): every action with its keys; a key is recorded over, added, removed or reset in place. */
 @Composable
 fun ShortcutsSettings(model: SettingsModel, shown: SettingsSection?) {
     if (shown != null && shown != SettingsSection.SHORTCUTS) return
@@ -121,6 +122,7 @@ fun ShortcutsSettings(model: SettingsModel, shown: SettingsSection?) {
         onDispose { KeyRecording.active = false }
     }
 
+    SectionScopeLine(SettingsSection.SHORTCUTS)
     SettingNote(stringResource(SettingsRes.string.shortcuts_edit_help))
     SettingsGroup {
         SettingRow(

@@ -6,7 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -106,18 +109,22 @@ class FeedChannelStripTest : UiTest() {
         onNode(hasContentDescription("Alpha Video", substring = true)).assertExists()
         onNode(hasContentDescription("Beta Video", substring = true)).assertExists()
 
-        onNodeWithText("Alpha").performClick()
+        // why: a picked channel also shows as an applied chip with the same name
+        val stripChannel = onNode(hasText("Alpha") and hasAnyAncestor(hasTestTag("feed-channel-strip")))
+        stripChannel.performClick()
         waitUntil { onAllNodes(hasContentDescription("Beta Video", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Alpha Video", substring = true)).assertExists()
+        // why: the strip keeps the channels the pick left out of the list, so another one is a tap away
+        onNode(hasText("Beta") and hasAnyAncestor(hasTestTag("feed-channel-strip"))).assertExists()
 
-        onNodeWithText("Alpha").performClick()
+        stripChannel.performClick()
         waitUntil { onAllNodes(hasContentDescription("Beta Video", substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
         waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("feed-filter-action").performClick()
-        waitUntil { onAllNodesWithTag("feed-filter-group-$onlyAlpha").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("feed-filter-group-$onlyAlpha").performScrollTo().performClick()
-        onNodeWithTag("feed-filter-show-results").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-group-$onlyAlpha-include").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-filter-group-$onlyAlpha-include").performScrollTo().performClick()
+        onNodeWithTag("feed-filter-apply").performClick()
         waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
         waitUntil { onAllNodesWithText("Beta").fetchSemanticsNodes().isEmpty() }
         onNodeWithText("Alpha").assertExists()

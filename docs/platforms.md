@@ -19,7 +19,7 @@ What Tyba runs on, how each build is made, and how the interface differs between
 
 ## Build details
 
-- Version: the packaging scripts and the release pipeline pass the release version (`-PappVersion`); every other build, `:desktopApp:run` included, shows `0.0.0-dev` in Settings > About.
+- Version: the packaging scripts and the release pipeline pass the release version (`-PappVersion`); every other build, `:desktopApp:run` included, shows `0.0.0-dev` in Settings > About & diagnostics.
 - Releases are built on GitHub, not locally: a `v*` tag runs `.github/workflows/release.yml` and attaches every package to the tag's GitHub release; the signed extension repo comes from `tyba-official-extensions`' own release the same way.
 - Android baseline profile: regenerate it with `./gradlew :androidApp:generateBaselineProfile` (Gradle managed device `pixel6Api34`, needs KVM; add `-Pandroid.testoptions.manageddevices.emulator.gpu=guest` where the emulator crashes on start, as in a VM) and commit `androidApp/src/release/generated/baselineProfiles/`. The emulator has an empty library, so `androidApp/src/main/baseline-prof.txt` adds all of `sharedui` by hand. Measure it with `./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest`.
 

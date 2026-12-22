@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
@@ -13,9 +12,8 @@ class FeedAppliedChoicesTest {
         selection: FeedFilter = FeedFilter(),
         effective: FeedKind = FeedKind.DYNAMIC,
         offeredSources: List<String> = emptyList(),
-        frequencies: List<UploadFrequency> = emptyList(),
         hideWatched: Boolean = false,
-    ): List<AppliedChoice> = appliedChoices(selection, effective, offeredSources, frequencies, hideWatched)
+    ): List<AppliedChoice> = appliedChoices(selection, effective, offeredSources, hideWatched)
 
     @Test fun sourcesAreListedInOfferedOrder() {
         val selection = FeedFilter(sources = setOf("gamma", "alpha"))
@@ -25,16 +23,16 @@ class FeedAppliedChoicesTest {
         )
     }
 
-    @Test fun oneOfferedSourceIsNoChoice() {
+    @Test fun theOneOfferedSourceIsListedWhilePicked() {
         val selection = FeedFilter(sources = setOf("only"))
-        assertEquals(emptyList<AppliedChoice>(), applied(selection, offeredSources = listOf("only")))
+        assertEquals(listOf<AppliedChoice>(AppliedChoice.Source("only")), applied(selection, offeredSources = listOf("only")))
     }
 
-    @Test fun aDormantSourceIsNotApplied() {
-        val selection = FeedFilter(sources = setOf("alpha", "gone"))
+    @Test fun aSourceNoLongerOfferedIsListedAfterTheOfferedOnes() {
+        val selection = FeedFilter(sources = setOf("alpha", "beta"))
         assertEquals(
-            listOf(AppliedChoice.Source("alpha")),
-            applied(selection, offeredSources = listOf("alpha", "beta")),
+            listOf(AppliedChoice.Source("beta"), AppliedChoice.Source("alpha")),
+            applied(selection, offeredSources = listOf("beta", "gamma")),
         )
     }
 
@@ -51,6 +49,16 @@ class FeedAppliedChoicesTest {
             ),
             applied(selection, effective = FeedKind.DYNAMIC),
         )
+    }
+
+    @Test fun aSeriesPickIsListedBesideTheTypesAndGoneInATypeFeed() {
+        val selection = FeedFilter(types = setOf(ContentType.COMIC), series = true)
+        assertEquals(
+            setOf(AppliedChoice.Type(ContentType.COMIC, excluded = false), AppliedChoice.Series(excluded = false)),
+            applied(selection, effective = FeedKind.DYNAMIC).toSet(),
+        )
+        assertEquals(listOf<AppliedChoice>(AppliedChoice.Series(excluded = true)), applied(FeedFilter(series = true, excludedSeries = true)))
+        assertEquals(emptyList<AppliedChoice>(), applied(selection, effective = FeedKind.SERIES))
     }
 
     @Test fun aTypeInBothSetsIsOneExcludedEntry() {
@@ -72,7 +80,7 @@ class FeedAppliedChoicesTest {
         assertEquals(emptyList<AppliedChoice>(), applied(selection, effective = FeedKind.VIDEOS))
     }
 
-    @Test fun frequenciesIncludeIncludedAndExcludedOfferedBucketsInEnumOrder() {
+    @Test fun frequenciesListIncludedAndExcludedBucketsInEnumOrder() {
         val selection = FeedFilter(
             frequencies = setOf(UploadFrequency.WEEKLY, UploadFrequency.DAILY),
             excludedFrequencies = setOf(UploadFrequency.MONTHLY, UploadFrequency.BIWEEKLY),
@@ -84,17 +92,7 @@ class FeedAppliedChoicesTest {
                 AppliedChoice.Frequency(UploadFrequency.BIWEEKLY, excluded = true),
                 AppliedChoice.Frequency(UploadFrequency.MONTHLY, excluded = true),
             ),
-            applied(
-                selection,
-                frequencies = listOf(
-                    UploadFrequency.DAILY,
-                    UploadFrequency.FEW_PER_WEEK,
-                    UploadFrequency.WEEKLY,
-                    UploadFrequency.BIWEEKLY,
-                    UploadFrequency.MONTHLY,
-                    UploadFrequency.RARELY,
-                ),
-            ),
+            applied(selection),
         )
     }
 
@@ -105,18 +103,7 @@ class FeedAppliedChoicesTest {
         )
         assertEquals(
             listOf(AppliedChoice.Frequency(UploadFrequency.DAILY, excluded = true)),
-            applied(selection, frequencies = listOf(UploadFrequency.DAILY)),
-        )
-    }
-
-    @Test fun aDormantFrequencyIsNotApplied() {
-        val selection = FeedFilter(
-            frequencies = setOf(UploadFrequency.WEEKLY, UploadFrequency.RARELY),
-            excludedFrequencies = setOf(UploadFrequency.MONTHLY),
-        )
-        assertEquals(
-            listOf(AppliedChoice.Frequency(UploadFrequency.WEEKLY, excluded = false)),
-            applied(selection, frequencies = listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY)),
+            applied(selection),
         )
     }
 
@@ -151,20 +138,26 @@ class FeedAppliedChoicesTest {
                 selection,
                 effective = FeedKind.DYNAMIC,
                 offeredSources = listOf("a", "b"),
-                frequencies = listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY),
                 hideWatched = true,
             ),
         )
     }
 
-    @Test fun groupsCategoriesAndSubscriptionsAreNotAppliedChoices() {
+    @Test fun groupsAndCategoriesAreAppliedChoices() {
         val selection = FeedFilter(
             groupId = 7L,
             excludedGroups = setOf(3L),
             categories = setOf("News"),
             excludedCategories = setOf("Sports"),
-            subscriptions = setOf(SubKey("rss", "c1")),
         )
-        assertEquals(emptyList<AppliedChoice>(), applied(selection))
+        assertEquals(
+            listOf(
+                AppliedChoice.Group(7L, excluded = false),
+                AppliedChoice.Group(3L, excluded = true),
+                AppliedChoice.Category("News", excluded = false),
+                AppliedChoice.Category("Sports", excluded = true),
+            ),
+            applied(selection),
+        )
     }
 }

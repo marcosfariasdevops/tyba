@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
@@ -72,7 +73,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import io.ktor.client.HttpClient
@@ -82,7 +82,9 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import okio.FileSystem
 import okio.Path
 import org.koin.core.Koin
@@ -110,6 +112,12 @@ public class TestGraph(public val koin: Koin) {
 
     /** [BackgroundScope]. */
     public val scope: CoroutineScope by lazy { koin.get(BackgroundScope) }
+
+    /** Ends the work on [scope] and waits for it; a test that closes [db] calls this first. */
+    // why: closing the DB under a running repository flow crashes SQLite natively (SIGSEGV) and fails later work with "Connection pool is closed", which the next runTest of the same JVM reports as its own failure
+    public suspend fun stop() {
+        scope.coroutineContext[Job]?.cancelAndJoin()
+    }
 
     /** [Clock]. */
     public val clock: () -> Long by lazy { koin.get(Clock) }
@@ -146,13 +154,13 @@ public class TestGraph(public val koin: Koin) {
     public val queueRepository: QueueRepository by lazy { koin.get() }
     public val mediaLinkRepository: MediaLinkRepository by lazy { koin.get() }
     public val tracking: TrackingRepository by lazy { koin.get() }
-    public val updates: UpdatesRepository by lazy { koin.get() }
     public val backup: BackupRepository by lazy { koin.get() }
     public val streams: StreamRepository by lazy { koin.get() }
     public val feed: FeedRepository by lazy { koin.get() }
     public val subscriptions: SubscriptionRepository by lazy { koin.get() }
     public val titles: TitlesReload by lazy { koin.get() }
     public val history: HistoryRepository by lazy { koin.get() }
+    public val inbox: InboxRepository by lazy { koin.get() }
     public val groups: GroupRepository by lazy { koin.get() }
     public val artwork: ArtworkRepository by lazy { koin.get() }
     public val branding: BrandingCache by lazy { koin.get() }
@@ -250,6 +258,7 @@ public fun testGraph(
     syncHost: SyncHost = SyncHost(),
     tunnel: Tunnel? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     booksDir: Path = (FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books-${Random.nextLong().toULong()}").also { systemFileSystem().createDirectories(it) },
     webView: WebViewBackend? = null,
     secretVault: SecretVault? = null,
@@ -265,6 +274,7 @@ public fun testGraph(
     clock,
     syncHost = syncHost,
     tunnel = tunnel,
+    defaultDispatcher = defaultDispatcher,
     booksDir = booksDir,
     webView = webView,
     secretVault = secretVault,

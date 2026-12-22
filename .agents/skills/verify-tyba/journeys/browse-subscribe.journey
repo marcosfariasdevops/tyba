@@ -6,16 +6,18 @@ submit cats
 expect-card cats 1
 shot results
 desc More
-click Subscribe to Shorts Only
+click Follow Shorts Only
 expect Add to groups
 click Retro
 shot subscribe-dialog
-click Subscribe
+click Follow
 absent Add to groups
 click Feed
 subscriptions
 expect Shorts Only
 shot subscriptions
-click Retro
+click Filters
+desc Include: Retro
+click Apply
 expect Shorts Only
 shot retro-group

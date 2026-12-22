@@ -6,7 +6,6 @@
     <string name="history_clear_body">This cannot be undone.</string>
     <string name="history_remove">Remove from history</string>
     <string name="history_empty">Nothing watched yet.</string>
-    <string name="history_no_matches">No matches.</string>
     <string name="history_keep_forever">Forever</string>
     <string name="history_keep_7">7 days</string>
     <string name="history_keep_30">30 days</string>

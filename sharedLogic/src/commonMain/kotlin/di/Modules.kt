@@ -37,16 +37,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RoomFeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RoomFeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RoomFeedShares
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RssFeeds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RoomGroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.RoomInboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.RoomMediaLinkRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerParts
@@ -69,8 +72,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.RoomUpdatesRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -93,6 +96,7 @@ public val repositoryModule: Module get() = module {
             gatekeeper = get(),
             sourceCalls = get(),
             scope = get(BackgroundScope),
+            defaultDispatcher = get(DefaultDispatcher),
             clock = get(Clock),
         )
     }
@@ -141,8 +145,8 @@ public val repositoryModule: Module get() = module {
         )
     }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
-    single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock)) }
-    single<UpdatesRepository> { RoomUpdatesRepository(get(), get(), get(), get(), get(Clock)) }
+    single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
+    single<SavedViewRepository> { StoredSavedViewRepository(get(), get(Clock)) }
     single<StreamRepository> {
         RoomStreamRepository(
             feedDao = get(),
@@ -167,6 +171,8 @@ public val repositoryModule: Module get() = module {
     single<ContentGatekeeper> { ContentGatekeeper(get(), get(), inject()) }
     single { WorkLanguages(get(), get()) }
     single { Copies(get(), get(), get()) }
+    single { InboxRecorder(get()) }
+    single<InboxRepository> { RoomInboxRepository(get(), get(), get(), get(BackgroundScope), get(DefaultDispatcher), get(Clock)) }
     single { SeriesFeed(get(), get(Clock), get(), get(), get(), get(), get()) }
     single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
@@ -184,7 +190,8 @@ public val repositoryModule: Module get() = module {
             deviceSync = get(),
             copies = get(),
             feedWrites = get(),
-            updates = get(),
+            rssFeeds = get(),
+            inbox = get(),
             groups = get(),
             seriesFeed = get(),
             refreshState = get(),
@@ -194,14 +201,15 @@ public val repositoryModule: Module get() = module {
             mediaLinks = inject(),
         )
     }
-    single { FeedWrites(get(), get(), get(), get(Clock)) }
-    single { FeedReads(get(), get(), get(), get()) }
+    single { RssFeeds(get(), get(), get(Clock)) }
+    single { FeedWrites(get(), get(), get(), get(), get(Clock)) }
+    single { FeedReads(get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
-    single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
+    single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(), get(Clock), get()) }
     single<FeedRepository> { RoomFeedRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<FeedShares> { RoomFeedShares(get(), get()) }
-    single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get(), get(Clock)) }
-    single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
+    single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<PlaylistRepository> { RoomPlaylistRepository(get(), get(), get(), get(), get(), get(Clock)) }
     single { LinkResolver(get(), get(), get(BackgroundScope), get(DefaultDispatcher)) }
 }

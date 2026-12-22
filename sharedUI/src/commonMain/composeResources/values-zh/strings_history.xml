@@ -6,7 +6,6 @@
     <string name="history_clear_body">此操作无法撤销。</string>
     <string name="history_remove">从历史记录中移除</string>
     <string name="history_empty">还没有观看记录。</string>
-    <string name="history_no_matches">没有匹配项。</string>
     <string name="history_keep_forever">永久</string>
     <string name="history_keep_7">7 天</string>
     <string name="history_keep_30">30 天</string>

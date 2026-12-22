@@ -179,7 +179,7 @@ class SkeletonShapeTest : UiTest() {
         setContent {
             TestHost(testGraph()) {
                 Column(Modifier.width(200.dp)) {
-                    WorkGroupCardSkeleton(shape = CardShape.LANDSCAPE)
+                    WorkGroupCardSkeleton(shape = CardShape.PORTRAIT)
                     WorkGroupCard(group, NoMenu, layout, {}, expanded = false, onToggleExpanded = {})
                 }
             }
@@ -192,7 +192,7 @@ class SkeletonShapeTest : UiTest() {
             "rss", "c1", "w1", "Creator", ContentType.COMIC, "Chapter 1", "https://x/c1",
             publishedAtMillis = 1, fetchedAtMillis = 1, entry = EntryRef("w1", "Work", sectionId = "v1", section = 1, number = 1.0),
         )
-        val work = ComicWork(SubKey("rss", "w1"), "Work", null, 1, 1, chapter)
+        val work = ComicWork(SubKey("rss", "w1"), "Work", null, 1, 1, chapter, newest = chapter)
         setContent {
             TestHost(testGraph()) {
                 Column(Modifier.width(200.dp)) {
@@ -288,6 +288,8 @@ class SkeletonShapeTest : UiTest() {
             art = null,
             entries = listOf(chapter).byEntry(emptyList()),
         )
+        // why: a shelf shows from two volumes on
+        val other = shelfVolume.copy(volume = Volume("v2", VolumeKind.SOURCE, "Volume 2", 2, emptyList()), title = VolumeTitle.Named("Volume 2"))
         val section = Section("v1", "Volume 1", 1, 1)
         val series = Series("m", "Manga", "https://x/m", type = ContentType.COMIC, sections = listOf(section))
         return SeriesBody(
@@ -304,7 +306,7 @@ class SkeletonShapeTest : UiTest() {
             more = {},
             retry = {},
             shelf = null,
-            shelfState = ShelfState(volumes = listOf(shelfVolume), open = shelfVolume),
+            shelfState = ShelfState(volumes = listOf(shelfVolume, other), open = shelfVolume),
             gate = ContentGate(),
             items = SeriesItemsUi(ItemStatuses.EMPTY, NoMenu, {}, emptyMap()) { _, _, _ -> },
         )

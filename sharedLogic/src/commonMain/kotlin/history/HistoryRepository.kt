@@ -6,11 +6,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
@@ -20,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.consumeInbox
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
@@ -37,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,6 +49,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.TimeZone
@@ -95,7 +100,7 @@ public interface HistoryRepository {
 
     public suspend fun resumePosition(item: PlayItem): Long
 
-    /** Newest first; [query] matches the title case-insensitively (blank = all); [device] keeps the items it watched (docs/sync.md). */
+    /** Newest first; [query] is a [TextSearch] over the title, the series and the creator (blank = all); [device] keeps the items it watched (docs/sync.md). */
     public fun entries(query: String = "", device: DeviceFilter = DeviceFilter.All): Flow<List<HistoryEntry>>
 
     /** "source/itemId" -> entry, for the feed's watched marks. */
@@ -105,10 +110,19 @@ public interface HistoryRepository {
     public suspend fun markWatched(item: PlayItem)
 
     /**
+     * [markWatched] for [items] picked together, in the order they are watched in: all of them or, when it fails, none. Each reaches its row, its copies and
+     * the Inbox, and a work they belong to is recounted once.
+     */
+    public suspend fun markWatched(items: List<PlayItem>)
+
+    /**
      * Takes the item and its video copies out of history and drops their resume points; an entry copy (ADR 0006) only loses its finished
      * mark and keeps its own position. The watch time stays in Stats.
      */
     public suspend fun markUnwatched(source: String, itemId: String)
+
+    /** [markUnwatched] for [itemIds] picked together: all of them or none, each work they belong to recounted once. */
+    public suspend fun markUnwatched(source: String, itemIds: List<String>)
 
     /** Removes one item's row, part progress and watch sessions. */
     public suspend fun remove(source: String, itemId: String)
@@ -183,6 +197,8 @@ public class RoomHistoryRepository(
     private val sourceCalls: SourceCalls,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     private val scope: CoroutineScope,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], for searching the entries in memory. */
+    private val defaultDispatcher: CoroutineDispatcher,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : HistoryRepository {
@@ -216,8 +232,9 @@ public class RoomHistoryRepository(
         )
         val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
         db.history().upsert(entry)
-        shareHistoryWithCopies(entry, db.history(), db.matches(), tracking)
-        tracking.trackAfterHistory(item, entry.finished && !wasFinished)
+        consumeInbox(db, entry.source, entry.itemId, entry.entry, entry.lastWatchedAtMillis)
+        shareHistoryWithCopies(entry, db.history(), db.matches(), tracking::recountTracked)
+        tracking.trackAfterHistory(listOf(item), entry.finished && !wasFinished)
     }
 
     override suspend fun recordPartProgress(item: PlayItem, part: PartRef, positionMillis: Long, durationMillis: Long?) {
@@ -234,7 +251,8 @@ public class RoomHistoryRepository(
                 part.id, part.index, part.count, part.kind, id, name, item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating, kind = item.kind,
             ),
         )
-        tracking.trackAfterHistory(item, done && part.index == part.count && !wasFinished)
+        consumeInbox(db, item.source, item.itemId, item.entry, now)
+        tracking.trackAfterHistory(listOf(item), done && part.index == part.count && !wasFinished)
     }
 
     override suspend fun partProgress(source: String, itemId: String): Map<String, PartProgress> = db.partProgress().forItem(source, itemId).associateBy { it.partId }
@@ -254,41 +272,82 @@ public class RoomHistoryRepository(
 
     // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
     override fun entries(query: String, device: DeviceFilter): Flow<List<HistoryEntry>> {
-        val rows = gatekeeper.gated(db.history().observe()).map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
+        val search = TextSearch(query)
+        val rows = gatekeeper.gated(db.history().observe()).map { all -> all.filter { search.matches(it.title, it.entry?.seriesTitle, it.creatorName) } }.flowOn(defaultDispatcher)
         if (device == DeviceFilter.All) return rows
         return combine(rows, db.watchSessions().observeItemDevices()) { all, sessions -> filterHistory(all, sessions, device) }
     }
 
     override fun watched(): Flow<Map<String, HistoryEntry>> = db.history().observe().map { all -> all.associateBy { "${it.source}/${it.itemId}" } }.distinctUntilChanged()
 
-    override suspend fun markWatched(item: PlayItem) {
-        val row = db.history().get(item.source, item.itemId)
+    override suspend fun markWatched(item: PlayItem): Unit = markWatched(listOf(item))
+
+    override suspend fun markWatched(items: List<PlayItem>) {
+        if (items.isEmpty()) return
+        val (id, name) = thisDevice.idAndName()
+        val now = clock()
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                val finished = mutableSetOf<ItemKey>()
+                val copied = mutableSetOf<SubKey>()
+                items.forEachIndexed { i, item ->
+                    val row = db.history().get(item.source, item.itemId)
+                    if (row?.finished != true) finished += ItemKey(item.source, item.itemId)
+                    // why: a series continues after the entry finished last, so entries marked together keep the order they were given in
+                    val entry = watchedRow(item, row, now + i).copy(deviceId = id, deviceName = name)
+                    db.history().upsert(entry)
+                    consumeInbox(db, entry.source, entry.itemId, item.entry ?: entry.entry, entry.lastWatchedAtMillis)
+                    shareHistoryWithCopies(entry, db.history(), db.matches()) { source, seriesId -> copied += SubKey(source, seriesId) }
+                }
+                val works = items.filter { it.entry != null }.groupBy { SubKey(it.source, checkNotNull(it.entry).seriesId) }
+                for (entries in works.values) {
+                    val new = entries.filter { ItemKey(it.source, it.itemId) in finished }
+                    tracking.trackAfterHistory(new.ifEmpty { entries }, new.isNotEmpty())
+                }
+                (copied - works.keys).forEach { tracking.recountTracked(it.source, it.creatorId) }
+            }
+        }
+    }
+
+    /** [row], or a new one for [item], as watched to its end at [atMillis]. */
+    private fun watchedRow(item: PlayItem, row: HistoryEntry?, atMillis: Long): HistoryEntry {
         val timed = item.type.hasDuration
         // why: a comic's or a book's duration column is its page count or text length (docs/reader.md, docs/reader.md), never a length in seconds, and its position is the last page or the last character
         val duration = row?.durationMillis ?: if (timed) item.durationSeconds?.let { it * 1000 } else null
         val position = if (timed) duration ?: 0 else (duration?.minus(1) ?: 0).coerceAtLeast(0)
-        val (id, name) = thisDevice.idAndName()
-        val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating, kind = item.kind))
-            .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
-        db.history().upsert(entry)
-        shareHistoryWithCopies(entry, db.history(), db.matches(), tracking)
-        tracking.trackAfterHistory(item, row?.finished != true)
+        return (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = atMillis, entry = item.entry, thumbnails = item.thumbnails, contentRating = item.contentRating, kind = item.kind))
+            .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = atMillis, finished = true)
     }
 
-    override suspend fun markUnwatched(source: String, itemId: String) {
+    override suspend fun markUnwatched(source: String, itemId: String): Unit = markUnwatched(source, listOf(itemId))
+
+    override suspend fun markUnwatched(source: String, itemIds: List<String>) {
+        if (itemIds.isEmpty()) return
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                val works = mutableSetOf<SubKey>()
+                for (itemId in itemIds) works += unwatch(source, itemId)
+                works.forEach { tracking.recountTracked(it.source, it.creatorId) }
+            }
+        }
+    }
+
+    /** Takes one item and its copies out of the watched ones, for [markUnwatched]; returns the works whose progress it changed. */
+    private suspend fun unwatch(source: String, itemId: String): Set<SubKey> {
+        val works = mutableSetOf<SubKey>()
         val copies = db.matches().copiesOf(source, itemId)
         for (key in listOf(ItemKey(source, itemId)) + copies.filter { it.entry == null }.map { ItemKey(it.source, it.itemId) }) {
-            val series = db.history().get(key.source, key.itemId)?.entry?.seriesId
+            db.history().get(key.source, key.itemId)?.entry?.let { works += SubKey(key.source, it.seriesId) }
             db.history().delete(key.source, key.itemId)
             db.partProgress().deleteForItem(key.source, key.itemId)
-            if (series != null) tracking.recountTracked(key.source, series)
         }
         for (c in copies) {
             val ref = c.entry ?: continue
             val row = db.history().get(c.source, c.itemId)?.takeIf { it.finished } ?: continue
             db.history().upsert(row.copy(finished = false))
-            tracking.recountTracked(c.source, ref.seriesId)
+            works += SubKey(c.source, ref.seriesId)
         }
+        return works
     }
 
     override suspend fun remove(source: String, itemId: String) {

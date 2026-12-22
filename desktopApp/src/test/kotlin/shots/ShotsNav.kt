@@ -93,11 +93,12 @@ internal fun ComposeUiTest.library(section: String) {
     click(section)
 }
 
-/** Settings is a gear in a phone's top bar and a pinned rail item elsewhere; [label] and [category] are in the app's language. */
+/** Settings is a gear in a phone's top bar and a pinned rail item elsewhere; [page] is a tile of [category]'s page. [label], [category] and [page] are in the app's language. */
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.settings(category: String? = null, label: String = "Settings") {
+internal fun ComposeUiTest.settings(category: String? = null, label: String = "Settings", page: String? = null) {
     if (onAllNodes(hasContentDescription(label), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) clickDesc(label) else click(label)
     if (category != null) click(category)
+    if (page != null) click(page)
 }
 
 @OptIn(ExperimentalTestApi::class)
