@@ -12,6 +12,7 @@
     <string name="entry_issue_short">第%1$s期</string>
     <string name="entry_track_short">第%1$s首</string>
     <string name="entry_label_join">%1$s%2$s</string>
+    <string name="entry_time_progress">%1$s / %2$s</string>
     <string name="entries_title_episode">剧集</string>
     <string name="entries_title_chapter">章节</string>
     <string name="entries_title_issue">期刊</string>

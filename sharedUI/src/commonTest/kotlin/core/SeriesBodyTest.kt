@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -20,6 +21,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.byEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** The entries a work's page lists (docs/ui.md): what its tools ask for, without what the content gate hides. */
 class SeriesBodyTest {
@@ -78,5 +81,61 @@ class SeriesBodyTest {
     @Test fun theToolsDecideWhatIsListedAndHow() {
         assertEquals(listOf("c3", "c2", "c1"), body(ContentRating.SAFE, EntryTools(EntryView(order = EntryOrder.NEWEST_FIRST))).listed())
         assertEquals(listOf("c3"), body(ContentRating.SAFE, EntryTools(EntryView("chapter 3"))).listed())
+    }
+
+    private fun season(n: Int, art: String?, kind: VolumeKind = VolumeKind.SOURCE, custom: CustomVolume? = null) = ShelfVolume(
+        volume = Volume("s$n", kind, "Season $n", n, emptyList()),
+        title = VolumeTitle.Named("Season $n"),
+        custom = custom,
+        chapters = emptyList(),
+        complete = true,
+        more = false,
+        error = null,
+        count = 0,
+        numbers = null,
+        finished = 0,
+        started = false,
+        art = art,
+        entries = emptyList(),
+    )
+
+    private fun showsCovers(seasons: List<ShelfVolume>, type: ContentType = ContentType.VIDEO, covers: Map<Pair<String, String>, ByteArray> = emptyMap()) = SeriesBody(
+        source = "test",
+        info = SeriesInfo("test", Series("m", "Show", "https://c.test/m", poster = "poster", type = type), followed = false),
+        comic = type == ContentType.COMIC,
+        shelved = true,
+        sections = emptyList(),
+        section = null,
+        terms = Terms.of(type),
+        pages = emptyMap(),
+        progress = emptyMap(),
+        select = {},
+        more = {},
+        retry = {},
+        shelfState = ShelfState(volumes = seasons, open = seasons.first()),
+        items = SeriesItemsUi(ItemStatuses.EMPTY, NoMenu, {}, covers) { _, _, _ -> },
+    ).showsCovers
+
+    @Test fun seasonsAreCoversOnlyWhenTheirArtTellsThemApart() {
+        assertTrue(showsCovers(listOf(season(1, "a"), season(2, "b"))))
+        assertTrue(showsCovers(listOf(season(1, null), season(2, "b"))), "one season may go by the poster")
+        assertFalse(showsCovers(listOf(season(1, null), season(2, null))), "none has art")
+        assertFalse(showsCovers(listOf(season(1, "a"), season(2, "a"))), "the same art twice")
+        assertFalse(showsCovers(listOf(season(1, "poster"), season(2, null))), "the poster twice")
+    }
+
+    @Test fun aBlockOfEpisodesHasNoArtOfItsOwn() {
+        assertFalse(showsCovers(listOf(season(1, "a", VolumeKind.BLOCK), season(2, "b", VolumeKind.BLOCK))))
+    }
+
+    @Test fun aSeasonWithACoverTheUserPickedIsACover() {
+        val own = CustomVolume("test", "m", "1", "Mine", 0)
+        val seasons = listOf(season(1, null, VolumeKind.CUSTOM, own), season(2, null, VolumeKind.LOOSE))
+        assertFalse(showsCovers(seasons))
+        assertTrue(showsCovers(seasons, covers = mapOf(("test" to "m#volume:1") to ByteArray(1))))
+    }
+
+    @Test fun aComicsVolumesAreAlwaysCovers() {
+        assertTrue(showsCovers(listOf(season(1, null), season(2, null)), ContentType.COMIC))
     }
 }
