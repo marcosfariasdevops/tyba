@@ -161,7 +161,7 @@ fun DetailHeader(model: DetailModel, width: Dp, inset: Dp, onSfwOff: () -> Unit,
             DetailNames(identity, blurred, Modifier.weight(1f))
         }
         model.actions.primary?.let { DetailPrimaryAction(it, wide, blurred) }
-        DetailSecondaryActions(model.actions, wide)
+        DetailActionRow(model.actions, wide)
         if (blurred) {
             TextButton(onSfwOff) { ButtonContent(Icons.Default.Visibility, stringResource(CoreRes.string.gate_empty_sfw_off)) }
         } else {
@@ -211,7 +211,7 @@ private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, wide: Boolea
         }
 
         // why: an initial or a face would name a blurred creator, and a mosaic shows its covers, so a blurred page draws neither
-        is DetailArt.Portrait -> Avatar(if (blurred) "" else identity.title, art.imageUrl.takeUnless { blurred }, Sizes.avatarLarge, identity.source)
+        is DetailArt.Portrait -> Avatar(if (blurred) "" else identity.title, art.imageUrl.takeUnless { blurred }, Sizes.avatarLarge, art.source ?: identity.source)
 
         is DetailArt.Collage -> Box(Modifier.width(artWidth(CardShape.LANDSCAPE, wide)).aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.large)) {
             val thumbnails = if (blurred) emptyList() else art.thumbnails
@@ -246,6 +246,7 @@ private fun DetailNames(identity: DetailIdentity, blurred: Boolean, modifier: Mo
         identity.type?.let { stringResource(typeLabel(it)) },
         identity.year?.toString().takeUnless { blurred },
         identity.status.takeUnless { blurred }?.let { stringResource(it.label) },
+        identity.summary.takeUnless { blurred },
     )
     if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = quiet)
     identity.sourceName.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = quiet) }
@@ -318,9 +319,13 @@ private fun DetailPrimaryAction(primary: DetailPrimary, wide: Boolean, blurred: 
 private const val WIDE_LABELS = 3
 private const val NARROW_LABELS = 2
 
+/**
+ * Everything in [actions] but the primary one, as [DetailHeader] lays them out; [wide] is a surface of medium width or more. A page of several
+ * objects (a media link) draws it alone for the one that shows.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailSecondaryActions(actions: DetailActions, wide: Boolean) {
+fun DetailActionRow(actions: DetailActions, wide: Boolean, modifier: Modifier = Modifier) {
     val save = actions.save
     val follow = actions.follow
     val bell = follow?.bell?.takeIf { follow.followed }
@@ -329,7 +334,7 @@ private fun DetailSecondaryActions(actions: DetailActions, wide: Boolean) {
     val inline = actions.secondary.take(room)
     val overflow = actions.secondary.drop(room) + actions.overflow
     if (save == null && follow == null && inline.isEmpty() && overflow.isEmpty()) return
-    FlowRow(Modifier.testTag("detail-actions"), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+    FlowRow(modifier.testTag("detail-actions"), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
         save?.let {
             FilledTonalButton(it.onClick, Modifier.testTag("detail-save"), enabled = it.enabled) {
                 ButtonContent(if (it.status == null) Icons.Default.LibraryAdd else Icons.Default.LibraryAddCheck, it.status ?: stringResource(CoreRes.string.detail_save))

@@ -166,7 +166,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchSessionChip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchStartOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
@@ -234,7 +233,7 @@ private fun ReaderChapterScreen(
         onDispose { windowMode.setReaderOrientation(null) }
     }
     val events = remember(viewModel) {
-        ChapterEvents(viewModel::retry, viewModel::toggleBookmark, viewModel::seen, viewModel::leave, viewModel::pagesOf, viewModel::resetToDefaults)
+        ChapterEvents(viewModel::retry, viewModel::toggleBookmark, viewModel::seen, viewModel::leave, viewModel::pagesOf, viewModel::resetToDefaults, viewModel.info)
     }
     // why: docs/ui.md overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
@@ -273,6 +272,7 @@ private class ChapterEvents(
     val leave: (page: Int) -> Unit,
     val pagesOf: suspend (PlayItem) -> Pages?,
     val resetToDefaults: () -> Unit,
+    val info: ReaderInfoEvents,
 )
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -313,9 +313,10 @@ private fun ReaderChapter(
 
     var chrome by remember { mutableStateOf(true) }
     var settings by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf(false) }
     val zones = rememberReaderPref(prefs, TapZonesPref, chapter).value
     val zonesHint = rememberTapZonesHint(prefs, zones)
-    BackHandler(enabled = !settings) { onClose() }
+    BackHandler(enabled = !settings && !info) { onClose() }
 
     Box(Modifier.fillMaxSize()) {
         val ready = load as? ChapterLoad.Ready
@@ -349,7 +350,8 @@ private fun ReaderChapter(
                 chrome,
                 workTitle,
                 chapterLabel,
-                settings,
+                settings || info,
+                { info = true },
             ) { settings = true }
 
             load is ChapterLoad.Unsupported -> Centered { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(ReaderRes.string.reader_cannot_open)) }
@@ -365,12 +367,12 @@ private fun ReaderChapter(
 
             else -> Centered { LoadingIndicator() }
         }
-        if (ready == null) TopBar(workTitle, chapterLabel, onClose)
-        if (ready != null && readMode != null && seriesKnown) TapZonesOverlay(zonesHint, zones, readMode)
+        if (ready != null && readMode != null && seriesKnown) TapZonesOverlay(zonesHint, zones, readMode) else TopBar(workTitle, chapterLabel, onClose, onInfo = { info = true })
     }
     if (settings) {
         ReaderSettings(prefs, player.platform.levels, chapter, state.mode ?: ReadingMode.PAGED_LTR, state.overridden, events.resetToDefaults, onShowZones = zonesHint::show) { settings = false }
     }
+    if (info) ReaderInfo(chapter, InfoWork(series, loading = !seriesKnown), extensions, events.info, player, onClose, onDismiss = { info = false })
 }
 
 /** The transition pages on both sides of the open chapter. */
@@ -409,7 +411,8 @@ private fun Pages(
     chrome: Boolean,
     workTitle: String,
     chapterLabel: String,
-    settingsOpen: Boolean,
+    sheetOpen: Boolean,
+    openInfo: () -> Unit,
     openSettings: () -> Unit,
 ) {
     val actions = player.platform.pageActions
@@ -500,9 +503,9 @@ private fun Pages(
 
     val rtl = mode == ReadingMode.PAGED_RTL
     val focus = remember { FocusRequester() }
-    // why: the settings sheet takes the focus while open; the keys work again once it closes
-    DisposableEffect(settingsOpen) {
-        if (!settingsOpen) focus.requestFocus()
+    // why: the settings and Info take the focus while open; the keys work again once they close
+    DisposableEffect(sheetOpen) {
+        if (!sheetOpen) focus.requestFocus()
         onDispose {}
     }
     val moves = remember { Moves() }
@@ -689,6 +692,7 @@ private fun Pages(
                 onBookmark = { events.bookmark(page) },
                 fullscreen = fullscreen.value,
                 onFullscreen = { fullscreen.set(!fullscreen.value) },
+                onInfo = openInfo,
                 onWatch = together.start(chapter, reader = { ReaderPosition(page, 0L) }),
                 together = together,
             )
@@ -759,6 +763,7 @@ fun TopBar(
     onBookmark: () -> Unit = {},
     fullscreen: Boolean? = null,
     onFullscreen: () -> Unit = {},
+    onInfo: (() -> Unit)? = null,
     onWatch: (() -> Unit)? = null,
     together: WatchControls = WatchControls.None,
 ) {
@@ -790,7 +795,7 @@ fun TopBar(
                         Modifier.testTag("reader-fullscreen"),
                     )
                 }
-                onWatch?.let { WatchStartOverflow(it) }
+                ReaderMore(onInfo, onWatch)
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
@@ -56,12 +57,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The tab of Recent, the first one; a member's tab is its key. */
@@ -97,7 +100,7 @@ class MediaLinkItems(
 /**
  * What a media link's page draws (ADR 0006, docs/ui.md). [loading] until the first answer, then [page] is null once the link is gone; [watchedMillis] is the
  * total watch time; [progress] is the history of each Continue item, by "source/itemId"; [reload] counts refreshes, so a member's own page is fetched again;
- * [error] is the text of the last failed action.
+ * [error] is the text of the last failed action. [ratingPending]: the open member is a series whose own rating is not known until its header loads.
  */
 @Immutable
 data class MediaLinkUiState(
@@ -112,6 +115,7 @@ data class MediaLinkUiState(
     val refreshing: Boolean = false,
     val reload: Int = 0,
     val error: String? = null,
+    val ratingPending: Boolean = false,
 ) {
     /** The link has been removed (its last-but-one member was unlinked), so the page has nothing left to show. */
     val gone: Boolean get() = !loading && page == null
@@ -151,22 +155,26 @@ class MediaLinkViewModel(
     private val refreshing = MutableStateFlow(false)
     private val reload = MutableStateFlow(0)
     private val error = MutableStateFlow<String?>(null)
+    private val attempts = MutableStateFlow(0)
+
+    // why: the page reads a series' stored rating only when something else changes it, so what a series' tab loads is kept here; null once it loaded with none
+    private val ratings = MutableStateFlow<Map<MemberKey, ContentRating?>>(emptyMap())
 
     // why: one collection of the page, which fetches the unfollowed members, with the history of its Continue items riding on each answer
-    private val loaded: Flow<Pair<MediaLinkPage?, Map<String, HistoryEntry>>> = mediaLinks.mediaLinkPage(id).flatMapLatest { p ->
+    private val loaded: Flow<Pair<MediaLinkPage?, Map<String, HistoryEntry>>> = mediaLinks.mediaLinkPage(id, attempts.drop(1)).flatMapLatest { p ->
         progressOf(p?.continues.orEmpty()).onStart { emit(emptyMap()) }.map { p to it }
     }
 
     private val watched: Flow<Long> = history.mediaLinkTotals(id).map { it.watchedMillis }.onStart { emit(0L) }
 
-    private val data = combine(loaded, watched) { (p, pr), w -> Triple(p, w, pr) }
+    private val data = combine(loaded, watched, ratings) { (p, pr), w, r -> Data(p?.rated(r), w, pr, r.keys) }
 
     private val shown = combine(tab, renaming, editing, addingMember) { t, r, e, a -> Shown(t, r, e, a) }
 
     private val work = combine(refreshing, reload, error) { busy, n, e -> Work(busy, n, e) }
 
-    val uiState: StateFlow<MediaLinkUiState> = combine(data, shown, work) { (p, w, pr), s, k ->
-        MediaLinkUiState(false, p, w, pr, s.tab, s.renaming, s.editing, s.addingMember, k.refreshing, k.reload, k.error)
+    val uiState: StateFlow<MediaLinkUiState> = combine(data, shown, work) { d, s, k ->
+        MediaLinkUiState(false, d.page, d.watchedMillis, d.progress, s.tab, s.renaming, s.editing, s.addingMember, k.refreshing, k.reload, k.error, d.awaitsRating(s.tab))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), MediaLinkUiState())
 
     // why: read from the page's state, so the page, which fetches the unfollowed members, is still collected once
@@ -228,7 +236,17 @@ class MediaLinkViewModel(
     }
 
     // why: a refresh keeps the series shown until the new one arrives
-    private fun seriesOf(k: MemberKey): Flow<MemberContent> = reload.flatMapLatest { flow { emit(MemberContent(k, series = series.info(k.source, k.refId))) } }.onStart { emit(MemberContent(k)) }
+    private fun seriesOf(k: MemberKey): Flow<MemberContent> = reload.flatMapLatest {
+        flow {
+            val info = series.info(k.source, k.refId)
+            // why: a load that failed with nothing stored says nothing of the rating, so the one known before it stays
+            ratings.update { it + (k to (info.series.contentRating ?: it[k].takeIf { info.error != null })) }
+            emit(MemberContent(k, series = info))
+        }
+    }.onStart { emit(MemberContent(k)) }
+
+    // why: the loaded and the stored rating may each be the older one, and the laxer of the two would show what the other masks
+    private fun MediaLinkPage.rated(loaded: Map<MemberKey, ContentRating?>): MediaLinkPage = copy(members = members.map { m -> m.copy(rating = listOfNotNull(m.rating, loaded[m.view.key]).maxOrNull()) })
 
     private fun progressOf(continues: List<MemberContinue>): Flow<Map<String, HistoryEntry>> = if (continues.isEmpty()) {
         flowOf(emptyMap())
@@ -258,9 +276,10 @@ class MediaLinkViewModel(
         addingMember.value = show
     }
 
-    /** Fetches every followed member again, and the open member's own page. */
+    /** Fetches every followed member again, the unfollowed ones that failed, and the open member's own page. */
     fun refresh() {
         reload.value += 1
+        attempts.value += 1
         if (refreshing.value) return
         val members = uiState.value.page?.link?.followed.orEmpty()
         refreshing.value = true
@@ -316,6 +335,14 @@ class MediaLinkViewModel(
                 // why: a failed action is shown in Edit members, never fatal
                 error.value = e.errorText()
             }
+        }
+    }
+
+    private class Data(val page: MediaLinkPage?, val watchedMillis: Long, val progress: Map<String, HistoryEntry>, val rated: Set<MemberKey>) {
+        /** Whether member tab [tab] is a series with no stored rating whose header has not loaded yet. */
+        fun awaitsRating(tab: String): Boolean {
+            val m = page?.members?.firstOrNull { it.view.tabKey == tab } ?: return false
+            return m.rating == null && m.view.key.kind == SubscriptionKind.SERIES && !m.view.key.isReference && m.view.key !in rated
         }
     }
 

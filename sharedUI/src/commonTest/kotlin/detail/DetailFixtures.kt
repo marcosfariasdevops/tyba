@@ -73,8 +73,13 @@ internal fun sparseDetail() = DetailModel(
     identity = DetailIdentity("Untitled zine", "t.ext", DetailArt.Cover(emptyList(), ContentType.COMIC, CardShape.PORTRAIT)),
 )
 
-/** [count] plain rows named "Row n"; [onRating] gets the rating the page hands them. */
-internal fun rows(count: Int = 40, onRating: (ContentRating?) -> Unit = {}) = DetailContents("Chapters", { gridLayout(FeedDensity.LIST, it) }) { layout, rating ->
-    onRating(rating)
-    items(count, key = { "row-$it" }, span = { GridItemSpan(maxLineSpan) }) { Text("Row ${it + 1}", Modifier.padding(horizontal = layout.inset, vertical = 16.dp)) }
-}
+/** [count] plain rows named "Row n", under tabs of their own with [sections]; [onRating] gets the rating the page hands them. */
+internal fun rows(count: Int = 40, sections: DetailSections? = null, onRating: (ContentRating?) -> Unit = {}) = DetailContents(
+    "Chapters",
+    { gridLayout(FeedDensity.LIST, it) },
+    { layout, rating ->
+        onRating(rating)
+        items(count, key = { "row-$it" }, span = { GridItemSpan(maxLineSpan) }) { Text("Row ${it + 1}", Modifier.padding(horizontal = layout.inset, vertical = 16.dp)) }
+    },
+    sections,
+)

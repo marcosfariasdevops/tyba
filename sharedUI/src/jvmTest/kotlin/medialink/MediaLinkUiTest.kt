@@ -105,7 +105,9 @@ class MediaLinkUiTest {
         setContent { TestHost(graph, shell = testShell(rail = true)) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(graph, MediaLinkRoute(id)) }) } }
         assertExists(hasTestTag("link-tab-recent"))
         assertTagCount("link-tab-member", 3)
-        assertTagCount("link-member", 3)
+        assertTagCount("link-member", 0)
+        onAllNodesWithTag("link-tab-member").onFirst().performClick()
+        assertTagCount("link-member", 1)
     }
 
     @Test fun editMembersMovesAMemberDownAndRemovingTheLastButOneClosesThePage() = runComposeUiTest(1000, 900) {
@@ -113,8 +115,8 @@ class MediaLinkUiTest {
         val id = link(alpha, clips)
         var closed = false
         setContent { TestHost(graph, shell = testShell(rail = true)) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = { closed = true }, viewModel = remember { testMediaLinkViewModel(graph, MediaLinkRoute(id)) }) } }
-        assertExists(hasTestTag("link-edit-members"))
-        onNodeWithTag("link-edit-members").performClick()
+        assertExists(hasText("Edit members") and hasClickAction())
+        onNode(hasText("Edit members") and hasClickAction()).performClick()
         assertTagCount("link-edit-member", 2)
         onAllNodesWithTag("link-edit-member").onFirst().performCustomAccessibilityActionWithLabel("Move Alpha down")
         assertIdle { links().byId(id)?.keys == listOf(clips.memberKey, alpha.memberKey) }
@@ -154,8 +156,8 @@ class MediaLinkUiTest {
         }
         val id = link(alpha, clips)
         setContent { TestHost(graph, shell = testShell(rail = true)) { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(graph, MediaLinkRoute(id)) }) } }
-        assertExists(hasTestTag("link-edit-members"))
-        onNodeWithTag("link-edit-members").performClick()
+        assertExists(hasText("Edit members") and hasClickAction())
+        onNode(hasText("Edit members") and hasClickAction()).performClick()
         assertExists(hasTestTag("link-add-member"))
         onNodeWithTag("link-add-member").performClick()
         // why: the search starts with the link's name, and the members already in it are not offered
