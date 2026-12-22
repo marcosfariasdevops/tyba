@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -413,7 +415,8 @@ private fun BookReaderMessage(message: String, close: () -> Unit, retry: (() -> 
         verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        EmptyState(Icons.AutoMirrored.Outlined.MenuBook, message)
+        // why: EmptyState fills the height it gets, which left none for the buttons under it; it takes its content's height, and scrolls when that does not fit
+        EmptyState(Icons.AutoMirrored.Outlined.MenuBook, message, Modifier.weight(1f, fill = false).height(IntrinsicSize.Min))
         if (retry != null) Button(retry) { Text(stringResource(ReaderRes.string.reader_retry)) }
         OutlinedButton(close) { Text(stringResource(ReaderRes.string.reader_close)) }
     }
