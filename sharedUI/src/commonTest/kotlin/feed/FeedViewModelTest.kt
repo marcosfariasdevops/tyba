@@ -1263,6 +1263,34 @@ class FeedViewModelTest : UiTest() {
         assertEquals(emptyList<AppliedChoice>(), cleared.applied)
     }
 
+    @Test fun aSavedPodcastPickSurvivesAFeedWithoutPodcastsAndShowsOnItsChip() = runTest {
+        db.subscriptions().upsert(Subscription("src1", "c1", "One", uploadGapMillis = HOUR, family = "VIDEO"))
+        db.subscriptions().upsert(Subscription("src2", "c2", "Two", uploadGapMillis = HOUR, family = "COMIC"))
+        db.feed().upsertAll(
+            listOf(
+                FeedItem("src1", "i1", "c1", "One", ContentType.VIDEO, "One item", "u1", publishedAtMillis = recentAt(1), fetchedAtMillis = recentAt(1)),
+                FeedItem("src2", "cm1", "c2", "Two", ContentType.COMIC, "One comic", "u2", publishedAtMillis = recentAt(0), fetchedAtMillis = recentAt(0)),
+            ),
+        )
+        graph.prefs.set(FeedKindPref, FeedKind.DYNAMIC)
+        val handle = SavedStateHandle(mapOf("types" to arrayListOf("PODCAST")))
+        val vm = viewModel(handle)
+        val podcasts = MediaChipState.Single(FeedKind.PODCASTS)
+
+        // why: nothing is read from the database yet, so no family is offered
+        assertEquals(setOf(ContentType.PODCAST), vm.uiState.value.selection.types)
+        assertEquals(podcasts, vm.uiState.value.mediaChip)
+
+        val loaded = vm.uiState.first { it.offeredSources.size == 2 && it.items?.isEmpty() == true }
+        assertEquals(setOf(ContentType.PODCAST), loaded.selection.types)
+        assertEquals(podcasts, loaded.mediaChip)
+        assertEquals(listOf("PODCAST"), handle.get<List<String>>("types"))
+
+        vm.clearFilters()
+
+        assertEquals(MediaChipState.All, vm.uiState.first { it.items?.size == 2 }.mediaChip)
+    }
+
     @Test fun aSavedSelectionRestoresAppliedChoices() = runTest {
         db.subscriptions().upsert(Subscription("src1", "c1", "One", uploadGapMillis = HOUR, family = "VIDEO"))
         db.subscriptions().upsert(Subscription("src2", "c2", "Two", uploadGapMillis = HOUR, family = "VIDEO"))
