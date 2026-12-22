@@ -160,7 +160,7 @@ class TableRegistryTest {
         assertEquals(SyncType.SUBSCRIPTIONS, followSync.type)
         assertEquals("COALESCE(R.baselineAtMillis, 0)", followSync.seedTime)
         assertTrue(follow.backup is BackupRole.Mapped)
-        val inboxSync = inbox.sync as? SyncRole.Synced ?: fail("inbox_events syncs like updates")
+        val inboxSync = inbox.sync as? SyncRole.Synced ?: fail("inbox_events syncs with the history")
         assertEquals(SyncType.HISTORY, inboxSync.type)
         assertEquals("COALESCE(R.ackAtMillis, R.firstSeenAtMillis)", inboxSync.seedTime)
         assertTrue(inbox.backup is BackupRole.Mapped)

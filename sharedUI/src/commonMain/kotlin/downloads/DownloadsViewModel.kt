@@ -132,7 +132,7 @@ internal class DownloadsViewModel(
         val rows = l.rows
         val series = l.series
         val open = series.firstOrNull { it.key == v.selected }
-        DownloadsUiState(
+        val state = DownloadsUiState(
             rows,
             series,
             l.facets.offered(v.filter, StatusOrder),
@@ -149,10 +149,12 @@ internal class DownloadsViewModel(
             v.filter.picks.activeCount > 0 || v.query.isNotBlank(),
             c.sources.installed.orEmpty(),
         )
-    }.flowOn(defaultDispatcher).onEach { s ->
-        // why: deleting a series' last chapter leaves nothing to show, so its detail closes, and with it the dialogs that were about it
-        if (s.rows != null && selected.value.isNotEmpty() && s.selectedKey == null) select(null)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), DownloadsUiState(filter = filters.now, density = density.value))
+        Built(state, v.selected)
+    }.flowOn(defaultDispatcher).onEach { b ->
+        // why: deleting a series' last chapter leaves nothing to show, so its detail closes, and with it the dialogs that were about it; a state built
+        // before a tap can arrive after it, and says nothing of the series the tap opened
+        if (b.selected.isNotEmpty() && b.selected == selected.value && b.state.selectedKey == null) select(null)
+    }.map { it.state }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), DownloadsUiState(filter = filters.now, density = density.value))
 
     fun search(text: String) {
         query = text
@@ -253,6 +255,9 @@ internal class DownloadsViewModel(
     fun turnSfwOff() {
         viewModelScope.launch { prefs.set(SfwModePref, false) }
     }
+
+    /** A [state] and the series that was [selected] when it was built. */
+    private class Built(val state: DownloadsUiState, val selected: String)
 
     private class Loaded(val rows: List<DownloadEntry>, val series: List<SeriesDownloads>, val facets: FacetRows<DownloadEntry>)
 

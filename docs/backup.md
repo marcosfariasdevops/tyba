@@ -3,7 +3,7 @@
 What a backup file holds, how restore merges it, and how a Mihon backup is imported.
 
 ## Format
-- A backup lists the sections it holds and carries each table under its name. Only the current format version is read; any other is rejected with "Unsupported backup version". A table the reader does not know is ignored, and a known table that does not decode rejects the whole file before anything is written.
+- A backup lists the sections it holds and carries each table under its name. Only the current format version is read; any other is rejected with "Unsupported backup version". A table the reader does not know is ignored, and a known table that does not decode rejects the whole file before anything is written. A backup made before 0.14 keeps its unread updates in such an unknown table, so they are not restored.
 - Export ticks every section by default; restore offers the sections the file holds, all ticked.
 
 | Section | Holds |

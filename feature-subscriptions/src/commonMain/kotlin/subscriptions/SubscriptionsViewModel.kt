@@ -137,7 +137,7 @@ class SubscriptionsViewModel(
         Dialogs(keys?.map(::decode), link, pick?.let(::decode), suggest)
     }
 
-    // why: the channels' categories are read only while an auto-category chip is open
+    // why: the channels' categories are read only while a category's channels dialog is open
     private val inspectCategories = inspecting.flatMapLatest { key -> if (key?.startsWith(CATEGORY_KEY) == true) groups.channelCategories() else flowOf(emptyMap()) }
 
     private val asked = combine(unsubFor, inspecting, inspectCategories) { unsub, inspect, cats -> Asked(unsub, inspect, cats) }

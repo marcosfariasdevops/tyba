@@ -27,9 +27,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -124,6 +126,23 @@ class DownloadsViewModelTest : UiTest() {
         assertEquals("s/A", viewModel(repo, handle.restored()).uiState.first { it.selectedKey != null }.selected?.key)
         repo.rows.value = emptyList()
         assertNull(vm.uiState.first { it.rows?.isEmpty() == true }.selectedKey)
+    }
+
+    @Test fun aStateBuiltBeforeATapDoesNotCloseTheSeriesItOpens() = runTest {
+        // why: on this Main a built state waits its turn, so the tap can come before it arrives
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repo = FakeDownloads(listOf(chapter("1", 1.0)))
+            val vm = viewModel(repo)
+            runCurrent()
+            repo.rows.value = listOf(chapter("1", 1.0), chapter("2", 2.0))
+            vm.select("s/A")
+            runCurrent()
+            assertEquals("s/A", vm.uiState.value.selectedKey)
+        } finally {
+            // why: reset joins the ViewModel's work, which needs a Main that runs it
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        }
     }
 
     @Test fun deletingOneRowAsksFirstAndAnOpenDialogIsRestored() = runTest {
