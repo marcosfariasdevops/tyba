@@ -123,6 +123,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -130,8 +131,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_add_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_hint
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_interval
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_auto_keep
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.data_category_off_hint
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -379,7 +378,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                 var intervalDrag by remember(interval) { mutableFloatStateOf(interval.ordinal.toFloat()) }
                 val shownInterval = AutoBackupInterval.entries[intervalDrag.roundToInt().coerceIn(AutoBackupInterval.entries.indices)]
                 SliderSetting(
-                    stringResource(CoreRes.string.data_auto_interval),
+                    Setting.dataAutoInterval,
                     stringResource(shownInterval.label),
                     intervalDrag,
                     0f..AutoBackupInterval.entries.lastIndex.toFloat(),
@@ -391,7 +390,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                 var keepDrag by remember(keep) { mutableFloatStateOf(keep.toFloat()) }
                 val shownKeep = keepDrag.roundToInt().coerceIn(1, AUTO_BACKUP_KEEP_MAX)
                 SliderSetting(
-                    stringResource(CoreRes.string.data_auto_keep),
+                    Setting.dataAutoKeep,
                     pluralStringResource(SettingsRes.plurals.data_auto_keep_value, shownKeep, shownKeep),
                     keepDrag,
                     1f..AUTO_BACKUP_KEEP_MAX.toFloat(),
@@ -473,10 +472,10 @@ fun autoBackupFolder(prefs: PrefStore): AutoBackupFolder = object : AutoBackupFo
     }
 }
 
-/** A slider row for a setting: [title] and [valueLabel] above, the slider below; [onFinished] gets the value when the drag ends. */
+/** A slider row for [setting]: its title and [valueLabel] above, the slider below; [onFinished] gets the value when the drag ends. */
 @Composable
 private fun SliderSetting(
-    title: String,
+    setting: Setting,
     valueLabel: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
@@ -485,7 +484,8 @@ private fun SliderSetting(
     onChange: (Float) -> Unit,
     onFinished: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
+    val title = stringResource(setting.title)
+    Column(Modifier.landsOn(setting).fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title)
             Text(valueLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)

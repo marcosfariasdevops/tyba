@@ -26,6 +26,38 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
+// why: rows that show only in a state the test's library is not in; the tests of each feature show them in it
+internal val conditionalSettings = setOf(
+    // a colour correction is on
+    Setting.a11yCcIntensity,
+    // the platform lets the drags move its own volume and brightness
+    Setting.gesturesVolumeScope, Setting.gesturesBrightnessScope,
+    // a source's own page
+    Setting.historySourceRecord, Setting.historySourceKeep, Setting.historySourceClear, Setting.extSearchKey,
+    // the rating is above Suggestive
+    Setting.sfwMode, Setting.sfwStyle,
+    // a channel is hidden
+    Setting.hiddenChannelsTitle,
+    // new uploads notify
+    Setting.notifyFor,
+    // a source is followed
+    Setting.updatesChannels, Setting.updatesRateLimit,
+    // an item was removed from the archive
+    Setting.dlsetRemoved,
+    // sync is on; the name is asked in a dialog
+    Setting.devicesPair, Setting.syncNow, Setting.syncPause, Setting.devicesAddresses, Setting.devicesCheck, Setting.devicesName,
+    // the platform can keep sync running in the background
+    Setting.devicesReachable, Setting.devicesBattery, Setting.devicesBatteryHelp, Setting.devicesNetwork, Setting.devicesNetworkWifi, Setting.devicesNetworkAdd, Setting.devicesNetworkVpn,
+    // a folder for the automatic backups is chosen
+    Setting.dataAutoInterval, Setting.dataAutoKeep,
+    // the resolver has variants, or is a custom one
+    Setting.netDohFilter, Setting.netDohUrl,
+    // the tunnel has an account or servers
+    Setting.netTunnelSource, Setting.netTunnelProvider, Setting.netTunnelCountry, Setting.netTunnelCity, Setting.netTunnelFreePlan, Setting.netTunnelServers,
+    // the lock is on
+    Setting.lockTimeout, Setting.lockChange, Setting.lockNow,
+)
+
 /** docs/ui.md: the inventory of Settings. Every setting is in one section, shows on that section's page and on no other, and a section saved by an earlier version still opens. */
 @OptIn(ExperimentalTestApi::class)
 class SettingsInventoryTest : UiTest() {
@@ -88,38 +120,6 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.ABOUT to listOf("about_changelog", "about_license", "about_libraries", "about_source", "diagnostics"),
     )
 
-    // why: rows that show only in a state the test's library is not in; the tests of each feature show them in it
-    private val conditional = setOf(
-        // a colour correction is on
-        Setting.a11yCcIntensity,
-        // the platform lets the drags move its own volume and brightness
-        Setting.gesturesVolumeScope, Setting.gesturesBrightnessScope,
-        // a source's own page
-        Setting.historySourceRecord, Setting.historySourceKeep, Setting.historySourceClear, Setting.extSearchKey,
-        // the rating is above Suggestive
-        Setting.sfwMode, Setting.sfwStyle,
-        // a channel is hidden
-        Setting.hiddenChannelsTitle,
-        // new uploads notify
-        Setting.notifyFor,
-        // a source is followed
-        Setting.updatesChannels, Setting.updatesRateLimit,
-        // an item was removed from the archive
-        Setting.dlsetRemoved,
-        // sync is on; the name is asked in a dialog
-        Setting.devicesPair, Setting.syncNow, Setting.syncPause, Setting.devicesAddresses, Setting.devicesCheck, Setting.devicesName,
-        // the platform can keep sync running in the background
-        Setting.devicesReachable, Setting.devicesBattery, Setting.devicesBatteryHelp, Setting.devicesNetwork, Setting.devicesNetworkWifi, Setting.devicesNetworkAdd, Setting.devicesNetworkVpn,
-        // a folder for the automatic backups is chosen
-        Setting.dataAutoInterval, Setting.dataAutoKeep,
-        // the resolver has variants, or is a custom one
-        Setting.netDohFilter, Setting.netDohUrl,
-        // the tunnel has an account or servers
-        Setting.netTunnelSource, Setting.netTunnelProvider, Setting.netTunnelCountry, Setting.netTunnelCity, Setting.netTunnelFreePlan, Setting.netTunnelServers,
-        // the lock is on
-        Setting.lockTimeout, Setting.lockChange, Setting.lockNow,
-    )
-
     @Test fun everySectionHoldsItsSettings() = assertEquals(
         inventory.mapValues { (section, keys) -> keys.map { "${section.name}/$it" } },
         SettingsSection.entries.associateWith { s -> Setting.all.filter { it.section == s && it !in Setting.shortcuts.values }.map { it.id } },
@@ -168,7 +168,7 @@ class SettingsInventoryTest : UiTest() {
             missing += Setting.all.filter { it.section == s && it.shownOn(desktop) && !onPage(it.title) }
         }
         // why: hyphenation shows where the platform hyphenates and the correction's scope where the system has no whole-screen correction to suggest instead; what runs the test decides both, not the interface it draws
-        val expected = conditional.filter { it.shownOn(desktop) }
+        val expected = conditionalSettings.filter { it.shownOn(desktop) }
         assertEquals(expected.map { it.id }.sorted(), (missing - setOf(Setting.bookHyphenation, Setting.a11yCcScope)).map { it.id }.sorted())
     }
 
