@@ -788,6 +788,18 @@ class FeedViewModelTest : UiTest() {
         assertEquals(MediaChipState.All, vm.uiState.first { it.mediaChip == MediaChipState.All }.mediaChip)
     }
 
+    @Test fun clearingTheFiltersClearsTheChipTheFeedOpenedOn() = runTest {
+        followVideosAndComics()
+        graph.prefs.set(FeedKindPref, FeedKind.COMICS)
+        val vm = viewModel()
+        vm.uiState.first { it.kind == FeedKind.COMICS && it.items?.size == 1 }
+
+        vm.clearFilters()
+
+        assertEquals(FeedKind.AUTOMATIC, vm.uiState.first { it.items?.size == 2 }.kind)
+        storedKind(FeedKind.AUTOMATIC)
+    }
+
     @Test fun theEditorStoresNoLastUsedKind() = runTest {
         followVideosAndComics()
         val vm = viewModel()
