@@ -207,6 +207,13 @@ class DetailPageTest : UiTest() {
         assertEquals(listOf("download"), calls.made)
     }
 
+    @Test fun inASupportingPaneTheBellAndTheOverflowStayOnOneLine() = runComposeUiTest(1300, 900) {
+        show { richDetail(it, calls) }
+        val bell = onNodeWithContentDescription("Notify about uploads").fetchSemanticsNode().boundsInRoot
+        val overflow = onNodeWithContentDescription("More options").fetchSemanticsNode().boundsInRoot
+        assertEquals(bell.center.y, overflow.center.y)
+    }
+
     @Test fun aMediumHeaderHasRoomForTheDownload() = runComposeUiTest(700, 1000) {
         show { richDetail(it, calls) }
         onNodeWithTag("detail-download").assertExists()

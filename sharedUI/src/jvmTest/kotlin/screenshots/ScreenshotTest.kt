@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -357,11 +358,14 @@ class ScreenshotTest {
     }
 
     // why: the detail page's contract (docs/ui.md) is no destination, so its shots draw it over fixture data; medium is 700 dp, inside the medium class
+    @OptIn(DelicateCoilApi::class)
     private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = widths.forEach { w ->
         listOf(false, true).forEach { dark ->
             val thumbs = Thumbs(File(work, "thumbs"))
             val fixture = testFixture()
             runDesktopComposeUiTest(if (w == Width.MEDIUM) 700 else w.dp, w.height) {
+                // why: an App shot before this one leaves its loader behind, which refuses files outside that App's own folders
+                SingletonImageLoader.setUnsafe { ImageLoader.Builder(it).build() }
                 setContent {
                     CompositionLocalProvider(LocalDensity provides Density(1f), LocalContentGate provides gate) {
                         focus = LocalFocusManager.current
