@@ -16,4 +16,13 @@
     <string name="filter_media_custom">Custom</string>
     <string name="filter_media_more">More media types</string>
     <string name="filter_sources">Sources</string>
+    <string name="feed_frequency">Upload frequency</string>
+    <string name="feed_frequency_daily">Daily</string>
+    <string name="feed_frequency_few_per_week">Few a week</string>
+    <string name="feed_frequency_weekly">Weekly</string>
+    <string name="feed_frequency_biweekly">Biweekly</string>
+    <string name="feed_frequency_monthly">Monthly</string>
+    <string name="feed_frequency_rarely">Rarely</string>
+    <string name="filter_status">Status</string>
+    <string name="filter_no_match">Nothing matches</string>
 </resources>

@@ -82,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -112,6 +113,8 @@ internal class BrowseFrameEvents(
     val setSearchDensity: (FeedDensity) -> Unit,
     val setHideSubscribed: (Boolean) -> Unit,
     val turnSfwOff: () -> Unit,
+    /** What narrows the results the search has loaded. */
+    val filters: FacetFilters,
 )
 
 /**
@@ -192,7 +195,7 @@ internal fun BrowseFrame(
                     return@Column
                 }
                 val name = session.only?.let { env.names[it] } ?: if (session.widened) stringResource(Res.string.browse_where_all) else where
-                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, events.setSearchDensity, ui.hideSubscribed, events.setHideSubscribed, events.turnSfwOff, extensions = extensions, device = device, prefs = prefs) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
+                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, events.setSearchDensity, ui.hideSubscribed, events.setHideSubscribed, events.turnSfwOff, extensions = extensions, device = device, prefs = prefs, filters = events.filters) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
             }
         }
     }

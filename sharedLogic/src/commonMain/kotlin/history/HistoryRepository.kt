@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
@@ -97,7 +98,7 @@ public interface HistoryRepository {
 
     public suspend fun resumePosition(item: PlayItem): Long
 
-    /** Newest first; [query] matches the title case-insensitively (blank = all); [device] keeps the items it watched (docs/sync.md). */
+    /** Newest first; [query] is a [TextSearch] over the title, the series and the creator (blank = all); [device] keeps the items it watched (docs/sync.md). */
     public fun entries(query: String = "", device: DeviceFilter = DeviceFilter.All): Flow<List<HistoryEntry>>
 
     /** "source/itemId" -> entry, for the feed's watched marks. */
@@ -267,7 +268,8 @@ public class RoomHistoryRepository(
 
     // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
     override fun entries(query: String, device: DeviceFilter): Flow<List<HistoryEntry>> {
-        val rows = gatekeeper.gated(db.history().observe()).map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
+        val search = TextSearch(query)
+        val rows = gatekeeper.gated(db.history().observe()).map { all -> all.filter { search.matches(it.title, it.entry?.seriesTitle, it.creatorName) } }
         if (device == DeviceFilter.All) return rows
         return combine(rows, db.watchSessions().observeItemDevices()) { all, sessions -> filterHistory(all, sessions, device) }
     }

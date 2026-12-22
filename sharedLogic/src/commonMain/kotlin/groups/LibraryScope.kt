@@ -2,9 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 
@@ -118,25 +115,6 @@ public class LibraryScope internal constructor(public val selection: FeedFilter,
         categories = emptySet(),
         excludedCategories = emptySet(),
     )
-
-    /** [subscriptions] in the selected group (by [grouped]'s members) with one of the picked categories ([categoriesOf]), without excluded groups or categories. */
-    public fun shown(subscriptions: List<Subscription>, grouped: GroupedSubscriptions?, categoriesOf: Map<SubKey, Set<String>>): List<Subscription> {
-        val g = group
-        val inGroup = if (g == null) {
-            subscriptions
-        } else {
-            val keys = grouped?.membersOf(g.id).orEmpty().map { it.key }.toSet()
-            subscriptions.filter { it.key in keys }
-        }
-        val picked = selection.categories
-        val excludedKeys = selection.excludedGroups.flatMapTo(HashSet()) { id -> grouped?.membersOf(id).orEmpty().map { it.key } }
-        val excluded = selection.excludedCategories
-        return inGroup.filter { s ->
-            s.key !in excludedKeys &&
-                (picked.isEmpty() || categoriesOf[s.key].orEmpty().any { it in picked }) &&
-                categoriesOf[s.key].orEmpty().none { it in excluded }
-        }
-    }
 }
 
 /**

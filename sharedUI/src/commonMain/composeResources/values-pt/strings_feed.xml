@@ -9,13 +9,6 @@
     <string name="feed_empty_filtered">Nada corresponde a estes filtros.</string>
     <string name="feed_empty_open_subscriptions">Ir para Inscrições</string>
     <string name="feed_progress">Atualizando %1$d / %2$d</string>
-    <string name="feed_frequency">Frequência de upload</string>
-    <string name="feed_frequency_daily">Diário</string>
-    <string name="feed_frequency_few_per_week">Alguns por semana</string>
-    <string name="feed_frequency_weekly">Semanal</string>
-    <string name="feed_frequency_biweekly">Quinzenal</string>
-    <string name="feed_frequency_monthly">Mensal</string>
-    <string name="feed_frequency_rarely">Raro</string>
     <string name="feed_hide_watched">Ocultar concluídos</string>
     <string name="feed_hide_watched_help">Oculta itens que você concluiu: um vídeo ou episódio assistido até o fim ou marcado como assistido, um capítulo de quadrinho ou livro lido até o fim, a última parte de um audiolivro. Transmissões ao vivo nunca contam como concluídas. Sua escolha vale nesta tela e não muda nenhuma configuração.</string>
     <string name="feed_show_watched">Mostrar assistidos</string>

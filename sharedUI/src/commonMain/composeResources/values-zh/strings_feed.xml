@@ -9,13 +9,6 @@
     <string name="feed_empty_filtered">没有符合筛选条件的内容。</string>
     <string name="feed_empty_open_subscriptions">前往订阅</string>
     <string name="feed_progress">正在更新 %1$d / %2$d</string>
-    <string name="feed_frequency">更新频率</string>
-    <string name="feed_frequency_daily">每天</string>
-    <string name="feed_frequency_few_per_week">每周几次</string>
-    <string name="feed_frequency_weekly">每周</string>
-    <string name="feed_frequency_biweekly">每两周</string>
-    <string name="feed_frequency_monthly">每月</string>
-    <string name="feed_frequency_rarely">很少</string>
     <string name="feed_hide_watched">隐藏已完成</string>
     <string name="feed_hide_watched_help">隐藏你已完成的内容：观看到结尾或标记为已看的视频或剧集、阅读到结尾的漫画章节或书籍、有声书的最后一部分。直播永不计为已完成。你的选择仅在此视图中生效，不会更改任何设置。</string>
     <string name="feed_show_watched">显示已看</string>

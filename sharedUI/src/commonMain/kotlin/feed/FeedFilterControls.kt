@@ -37,12 +37,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterQuickRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_help
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_frequency
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_sources
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_categories
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
@@ -177,7 +178,7 @@ internal fun FeedFilterPanel(
         narrowing.sources.forEach { s -> SourceRow(narrowing, s) }
     }
     if (!narrowing.inbox) HideFinishedRow(narrowing)
-    FacetHeader(stringResource(Res.string.feed_frequency), help = stringResource(Res.string.feed_frequency_help))
+    FacetHeader(stringResource(CoreRes.string.feed_frequency), help = stringResource(Res.string.feed_frequency_help))
     frequencies.forEach { f ->
         val tag = ScopeTag.Frequency(f)
         TagRow(stringResource(f.label), scope.tagState(tag), "feed-filter-frequency-${f.name}", ChipInspect.Frequency(f), onInspect) { onChange(scope.withTag(tag, it)) }

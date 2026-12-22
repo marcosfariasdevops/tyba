@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pair
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_results_in
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sections
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_no_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
@@ -109,7 +110,7 @@ internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: an
 }
 
 @Composable
-private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, onBack: () -> Unit) {
+private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, searchable: Boolean, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.nav_back), onBack)
         ExtensionIcon(name, icon, 40.dp)
@@ -117,6 +118,8 @@ private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, 
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // why: the bar has no search field then, and nothing else says that it is the source that cannot
+            if (!searchable) Text(stringResource(Res.string.browse_source_no_search), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -153,7 +156,7 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
         where = name,
         title = name,
         onPlay = onPlay,
-        header = { SourcePageHeader(name, icons[route.source], subtitle, onBack) },
+        header = { SourcePageHeader(name, icons[route.source], subtitle, searchable || source == null, onBack) },
         extensions = extensions,
         device = device,
         prefs = prefs,
@@ -271,6 +274,7 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
         written.value = true
         if (lastShape.value != majority) prefs.set(lastCardShapePref("search/${route.source}"), majority)
     }
+    val grid = rememberLazyGridState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         val env = rememberShelfEnv(ui, session.menu, width, onPlay, subscribe, prefs)
@@ -305,9 +309,19 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
 
                 else -> {
                     val shown = list.withoutHiddenSourced()
-                    MediaGrid(layout, rememberLazyGridState()) {
-                        sourcedItems(shown, layout, env, showSource = false)
-                        pagedTail(search, more, end, shown.size, layout, shape = majorityCardShape(shown.map { it.item.cardShape }) ?: shape)
+                    FilteredResults(shown, listOf(route.source), env.names, session.resultsFilters, width) { results, mainWidth ->
+                        val mainLayout = gridLayout(env.density, mainWidth)
+                        MediaGrid(mainLayout, grid) {
+                            if (results.narrowed) {
+                                item(key = "head", span = { GridItemSpan(maxLineSpan) }, contentType = "head") { LoadedCount(results, Modifier.padding(start = mainLayout.inset, top = Spacing.sm)) }
+                            }
+                            sourcedItems(results.rows, mainLayout, env, showSource = false)
+                            if (results.narrowed) {
+                                if (more) narrowedTail(search::loadMore)
+                            } else {
+                                pagedTail(search, more, end, shown.size, mainLayout, shape = majorityCardShape(shown.map { it.item.cardShape }) ?: shape)
+                            }
+                        }
                     }
                 }
             }
