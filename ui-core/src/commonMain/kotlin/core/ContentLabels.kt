@@ -28,6 +28,9 @@ fun typeLabel(t: ContentType): StringResource = when (t) {
 /** What one item of this media family is called, on a badge beside its [itemIcon]. */
 val FeedKind.itemLabel: StringResource get() = types.firstOrNull()?.let(::typeLabel) ?: CoreRes.string.series_badge
 
+/** A badge's number, capped so it stays a badge. */
+fun badgeText(count: Int): String = if (count > 99) "99+" else "$count"
+
 fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
 
 fun duration(s: Long): String {

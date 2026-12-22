@@ -85,9 +85,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.facetSelectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toLines
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -1009,35 +1009,9 @@ internal class FeedViewModel(
     }
 
     // why: the first line marks an open editor, since an open draft may hold no pick
-    private fun draftLines(draft: FacetSelection): ArrayList<String> {
-        val lines = arrayListOf(DRAFT_OPEN)
-        for ((kind, values) in draft.included) {
-            for (value in values) lines.add("I|${kind.name}|${escapeFacet(value.id)}|${escapeFacet(value.scope.orEmpty())}")
-        }
-        for ((kind, values) in draft.excluded) {
-            for (value in values) lines.add("E|${kind.name}|${escapeFacet(value.id)}|${escapeFacet(value.scope.orEmpty())}")
-        }
-        return lines
-    }
+    private fun draftLines(draft: FacetSelection): ArrayList<String> = ArrayList(listOf(DRAFT_OPEN) + draft.toLines())
 
-    private fun readDraft(): FacetSelection? {
-        val lines = handle.get<List<String>>(DRAFT) ?: return null
-        val included = mutableMapOf<FacetKind, MutableSet<FacetValue>>()
-        val excluded = mutableMapOf<FacetKind, MutableSet<FacetValue>>()
-        for (line in lines) {
-            val parts = line.split('|')
-            if (parts.size < 4) continue
-            val kind = FacetKind.entries.firstOrNull { it.name == parts[1] } ?: continue
-            val value = FacetValue(kind, unescapeFacet(parts[2]), unescapeFacet(parts[3]).ifEmpty { null })
-            val target = if (parts[0] == "I") included else excluded
-            target.getOrPut(kind) { mutableSetOf() }.add(value)
-        }
-        return FacetSelection(included.mapValues { it.value.toSet() }, excluded.mapValues { it.value.toSet() })
-    }
-
-    private fun escapeFacet(text: String): String = text.replace("%", "%25").replace("|", "%7C")
-
-    private fun unescapeFacet(text: String): String = text.replace("%7C", "|").replace("%25", "%")
+    private fun readDraft(): FacetSelection? = handle.get<List<String>>(DRAFT)?.let { facetSelectionOf(it.drop(1)) }
 
     private fun startKind(stored: FeedKind, start: FeedStart, pick: FeedKind?): FeedKind = pick ?: start.kind ?: stored
 

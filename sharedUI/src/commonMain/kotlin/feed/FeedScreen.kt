@@ -156,13 +156,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorPane
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorSheet
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_later
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_clear_filters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_all_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_filtered
@@ -186,6 +188,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_show
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
@@ -384,6 +387,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         inbox,
     )
     val showTypes = !state.kind.isFamily
+    val editor: @Composable () -> Unit = { FeedFilterPanel(staged, narrowing, showTypes, frequencies, viewModel::inspect, ::edit) }
     val margin = LocalShell.current.window.windowMargin
     BoxWithConstraints(
         modifier.fillMaxSize().testTag("feed-main-pane"),
@@ -505,10 +509,10 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
 
                             // why: a highlight opens on what it held, so an empty scope is one the user got through
                             pending > 0 && state.highlight != null ->
-                                EmptyState(Icons.Default.DoneAll, stringResource(Res.string.feed_inbox_caught_up), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = viewModel::clearFilters)
+                                EmptyState(Icons.Default.DoneAll, stringResource(Res.string.feed_inbox_caught_up), actionLabel = stringResource(CoreRes.string.filter_clear), onAction = viewModel::clearFilters)
 
                             pending > 0 ->
-                                EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = viewModel::clearFilters)
+                                EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(CoreRes.string.filter_clear), onAction = viewModel::clearFilters)
 
                             else -> GateOrEmpty(rememberHiddenBy(StoredList.Inbox, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
                                 EmptyState(Icons.Default.DoneAll, stringResource(Res.string.feed_inbox_caught_up))
@@ -575,7 +579,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 if (searched.isNotEmpty()) {
                                     EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
                                 } else {
-                                    EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = viewModel::clearFilters)
+                                    EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(CoreRes.string.filter_clear), onAction = viewModel::clearFilters)
                                 }
                             }
 
@@ -740,17 +744,12 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     main = { BoxWithConstraints(Modifier.fillMaxSize()) { body(maxWidth) } },
                     side = {
                         if (filtersOpen) {
-                            FeedFilterPane(
-                                staged,
-                                narrowing,
-                                showTypes,
-                                frequencies,
-                                onInspect = viewModel::inspect,
-                                onChange = ::edit,
+                            FilterEditorPane(
+                                "feed",
                                 onApply = viewModel::applyDraft,
                                 onReset = viewModel::resetDraft,
                                 onCancel = viewModel::cancelDraft,
-                            )
+                            ) { editor() }
                         } else {
                             FeedHighlightsPane(
                                 state.highlights,
@@ -770,17 +769,12 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         }
     }
     if (!expandedWindow && filtersOpen) {
-        FeedFilterSheet(
-            staged,
-            narrowing,
-            showTypes,
-            frequencies,
-            onInspect = viewModel::inspect,
-            onChange = ::edit,
+        FilterEditorSheet(
+            "feed",
             onApply = viewModel::applyDraft,
             onReset = viewModel::resetDraft,
             onCancel = viewModel::cancelDraft,
-        )
+        ) { editor() }
     }
     state.inspecting?.let { target ->
         val tag = target.toScopeTag()
