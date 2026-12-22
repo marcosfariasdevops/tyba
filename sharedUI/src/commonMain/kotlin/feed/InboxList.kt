@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.ExpandLess
@@ -37,9 +38,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
@@ -71,12 +76,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -103,9 +111,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_older_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_open_first
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_show
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_collapsed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_expanded
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.DateTimeUnit
@@ -178,10 +188,7 @@ internal fun InboxList(
     empty: @Composable () -> Unit,
 ) {
     if (groups == null) {
-        val shown = rememberSkeletonDelay()
-        Column(Modifier.fillMaxSize()) {
-            if (shown.value) repeat(SKELETON_ROWS) { SkeletonRow(shape = CardShape.SQUARE) }
-        }
+        InboxSkeleton()
         return
     }
     if (groups.isEmpty()) {
@@ -192,15 +199,22 @@ internal fun InboxList(
     val loaded = open.associate { group ->
         group.key.id to key(group.key.id) {
             val flow = remember { entries(group.key) }
-            val listed by flow.collectAsStateWithLifecycle(emptyList())
+            val listed: List<InboxEvent>? by flow.collectAsStateWithLifecycle(null)
             listed
         }
     }
+    var placed by remember { mutableStateOf(false) }
+    // why: a list drawn without the entries of its open groups is shorter than the place it was left at, and would forget it
+    if (!placed && loaded.values.any { it == null }) {
+        InboxSkeleton()
+        return
+    }
+    SideEffect(Unit) { placed = true }
     val rows = buildList<InboxRow> {
         add(InboxRow.Acts)
         groups.forEach { group ->
             val listed = loaded[group.key.id]
-            add(InboxRow.Head(group, listed != null))
+            add(InboxRow.Head(group, group.key.id in loaded))
             listed?.forEach { add(InboxRow.Entry(group, it)) }
         }
     }
@@ -215,6 +229,14 @@ internal fun InboxList(
             }
         }
         ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    }
+}
+
+@Composable
+private fun InboxSkeleton() {
+    val shown = rememberSkeletonDelay()
+    Column(Modifier.fillMaxSize()) {
+        if (shown.value) repeat(SKELETON_ROWS) { SkeletonRow(shape = CardShape.SQUARE) }
     }
 }
 
@@ -259,6 +281,9 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
     val action = stringResource(if (row.open) Res.string.feed_inbox_hide else Res.string.feed_inbox_show)
     val manager = LocalFocusManager.current
     val focus = remember(manager) { RowFocus(manager) }
+    val nav = LocalShell.current.nav
+    val follow = subscriptions.firstOrNull { SubKey(it.source, it.creatorId) in group.follows }
+    val work = group.key is InboxGroupKey.Series || follow?.kind == SubscriptionKind.SERIES
     val menu: @Composable (close: () -> Unit) -> Unit = { close ->
         OverflowItem(stringResource(Res.string.feed_inbox_open_first), Icons.Default.PlayArrow) {
             close()
@@ -273,6 +298,14 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
         OverflowItem(stringResource(Res.string.feed_inbox_mark_older), Icons.Default.History, enabled = hasOlder(group.oldestPendingAtMillis, today, zone)) {
             close()
             events.onOlder(group)
+        }
+        OverflowItem(stringResource(if (work) CoreRes.string.series_open else CoreRes.string.channel_open), Icons.Default.AccountCircle) {
+            close()
+            when {
+                group.key is InboxGroupKey.Series -> nav.openSeries(SeriesRoute(source, creatorId, group.title, art.poster(source, creatorId)))
+                follow != null -> nav.openSubscription(follow)
+                else -> nav.openChannel(ChannelRoute(source, creatorId, group.title))
+            }
         }
     }
     ContextMenuBox({ close -> menu(close) }) { contextMenu ->
@@ -306,7 +339,7 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
                     // why: an avatar or its initial would name the channel the title masks
                     blurred -> Box(Modifier.size(Sizes.avatar).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
 
-                    else -> Avatar(group.title, subscriptions.firstOrNull { SubKey(it.source, it.creatorId) in group.follows }?.avatar, Sizes.avatar, source = source)
+                    else -> Avatar(group.title, follow?.avatar, Sizes.avatar, source = source)
                 }
             },
             trailingContent = {

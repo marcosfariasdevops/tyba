@@ -154,6 +154,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.group
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.memberTypeLabel
@@ -339,7 +340,8 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
             sourceName = members.map { it.view.key }.filter { !it.isReference }.map { sourceLabel(it.source, extensions) }.distinct().joinToString(", ").ifEmpty { null },
             summary = listOfNotNull(stringResource(SubscriptionsRes.string.media_link), watched).joinToString(" · "),
         ),
-        if (link == null) {
+        // why: editing the link needs its members' names, avatars and sources, which are what a masked page hides
+        if (link == null || blurred) {
             DetailActions()
         } else {
             DetailActions(
@@ -393,6 +395,13 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
             }
         },
         tabs,
+        loading = when {
+            page == null -> true
+            selected == null -> members.any { it.loading } && page.recent.none { gate.visibility(it.item) != ContentVisibility.HIDE }
+            channel != null -> channel.loading
+            series != null -> series.loadingEntries
+            else -> false
+        },
     )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -435,10 +444,13 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
             onDismiss = { unfollowing = null },
         )
     }
-    if (pickingAvatar) AvatarDialog(faces, face?.key, extensions, events.onAvatar) { pickingAvatar = false }
+
+    // why: a dialog that edits the link names its members, so none stays open over a page that came to be masked
+    val editable = !blurred
+    if (pickingAvatar && editable) AvatarDialog(faces, face?.key, extensions, events.onAvatar) { pickingAvatar = false }
 
     val l = link
-    if (state.renaming && l != null) {
+    if (state.renaming && editable && l != null) {
         var name by remember { mutableStateOf(l.name) }
         AlertDialog(
             onDismissRequest = { events.onRenaming(false) },
@@ -453,8 +465,8 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
             dismissButton = { TextButton({ events.onRenaming(false) }) { Text(stringResource(CoreRes.string.common_cancel)) } },
         )
     }
-    if (state.editing && l != null) EditMembersDialog(sources, l, page.members, state.error, events, onAddMember = { events.onAddingMember(true) }) { events.onEditing(false) }
-    if (state.addingMember && l != null) AddMemberScreen(l) { events.onAddingMember(false) }
+    if (state.editing && editable && l != null) EditMembersDialog(sources, l, page.members, state.error, events, onAddMember = { events.onAddingMember(true) }) { events.onEditing(false) }
+    if (state.addingMember && editable && l != null) AddMemberScreen(l) { events.onAddingMember(false) }
     // why: removing members down to one removes the media link, so the page has nothing left to show
     val backNow by rememberUpdatedState(onBack)
     val gone = state.gone
