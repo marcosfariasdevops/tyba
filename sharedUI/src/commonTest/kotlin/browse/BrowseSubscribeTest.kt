@@ -30,12 +30,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribed
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subscribe_confirm
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.subscribe_title
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -72,15 +76,16 @@ class BrowseSubscribeTest : UiTest() {
         val more = hasContentDescription(runBlocking { getString(CoreRes.string.common_more) })
         waitUntil(timeoutMillis = WAIT) { onAllNodes(more).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(more).onFirst().performClick()
-        await("Subscribe to $called")
+        val (follow, title, following) = runBlocking { Triple(getString(Res.string.browse_subscribe, called), getString(CoreRes.string.subscribe_title, called), getString(Res.string.browse_subscribed, called)) }
+        await(follow)
         var named = count(creator.name) > 0
-        onNodeWithText("Subscribe to $called").performClick()
+        onNodeWithText(follow).performClick()
         val confirm = runBlocking { getString(CoreRes.string.subscribe_confirm) }
         waitUntil(timeoutMillis = WAIT) { onAllNodesWithText(confirm).fetchSemanticsNodes().isNotEmpty() }
-        await("Subscribe to $called")
+        await(title)
         named = named || count(creator.name) > 0
         onNodeWithText(confirm).performClick()
-        await("Subscribed to $called")
+        await(following)
         return named || count(creator.name) > 0
     }
 
