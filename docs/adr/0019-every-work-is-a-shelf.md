@@ -17,7 +17,6 @@ Sources differ: some send one section holding a thousand entries, some send volu
 - **A shelf only when the source sends more than one section:** the page then differs by source.
 - **Free block sizes only:** users must guess; presets match how works are published.
 - **A second model for comics:** a second follow, refresh, history and Continue path for the same shape.
-
 - **A shelf for a single group too:** one cover that repeats the header's, above a list it cannot narrow.
 - **The shelf beside the entries in panes of their own:** two nested panes in the page's main pane, with a second layout on narrow windows.
 

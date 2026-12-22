@@ -106,7 +106,7 @@ class SeriesBody(
         return listed.filter { gate.shows(source, it.shown.contentRating ?: rating) }
     }
 
-    /** The picked entries of the open volume, each as its row shows it, so an action takes the release the row opens. */
+    /** The picked entries, each as its row shows it, so an action takes the release the row opens. */
     val picked: List<EntryTranslations> get() {
         val listed = rows.associateBy { it.key }
         return shelfState?.picked.orEmpty().map { listed[it.key] ?: it }

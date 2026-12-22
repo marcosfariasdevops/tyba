@@ -77,6 +77,8 @@ public data class ShelfVolume(
     val entries: List<EntryTranslations>,
     /** Typed cause of [error] while in memory; cleared on success and retry. */
     val errorCause: Throwable? = null,
+    /** [SeriesShelf.rest] is loading its remaining pages. */
+    val loadingRest: Boolean = false,
 ) {
     val id: String get() = volume.id
 }
@@ -108,10 +110,11 @@ public data class ShelfState(
     /** Rows picked: an entry counts once however many of its translations are selected. */
     val selectedEntries: Int get() = picked.size
 
-    /** The picked entries of the open volume, one per row. */
+    /** The picked entries, one per row: the open volume's, and those that went to another volume when the walk split the one they were picked in. */
     val picked: List<EntryTranslations> get() {
+        if (selected.isEmpty()) return emptyList()
         val ids = selected.toSet()
-        return open?.entries.orEmpty().filter { e -> e.itemIds.any { it in ids } }
+        return volumes.flatMap { v -> v.entries.filter { e -> e.itemIds.any { it in ids } } }
     }
 
     /** Entries read to the end, over every volume. */
@@ -150,6 +153,8 @@ private data class Raw(
     val chosen: String? = null,
     val selected: List<String> = emptyList(),
     val languages: List<String> = emptyList(),
+    /** The volumes whose remaining pages [SeriesShelf.rest] is loading. */
+    val resting: Set<String> = emptySet(),
 )
 
 /**
@@ -191,6 +196,13 @@ public class SeriesShelf internal constructor(
                 .collect { p -> raw.update { it.copy(progress = p) } }
         }
         scope.launch { raw.map { needsWalk(it) }.distinctUntilChanged().collect { needed -> if (needed) startWalk() else stopWalk() } }
+        // why: chapters can be picked while the walk runs, and the volume they were in is then replaced; the one that holds them now is the chosen one, also once the selection ends
+        scope.launch {
+            state.collect { s ->
+                val open = s.open?.id
+                if (s.selected.isNotEmpty() && open != null && open != s.chosen) raw.update { if (it.chosen == s.chosen) it.copy(chosen = open) else it }
+            }
+        }
         series.sections.firstOrNull()?.let { fetch(it) }
         scope.launch {
             state.map { s -> s.open?.takeIf { it.volume.kind == VolumeKind.SOURCE }?.id }.distinctUntilChanged().filterNotNull().collect { id ->
@@ -211,15 +223,27 @@ public class SeriesShelf internal constructor(
         pending(id)?.let { fetchMore(id, it) }
     }
 
-    /** Loads every page source volume [id] has left, one after another; a failure stops it, keeps what was loaded and sets its error. */
-    public fun rest(id: String) {
-        if (raw.value.walk == ShelfWalk.WALKING) return
+    /**
+     * Loads every page source volume [id] has left, one after another (at most [WALK_TO_END_MAX_PAGES]), saying so meanwhile ([ShelfVolume.loadingRest]);
+     * a failure stops it, keeps what was loaded and sets its error.
+     */
+    public fun rest(id: String): Unit = rest(id, WALK_TO_END_MAX_PAGES)
+
+    /** [rest] with a smaller cap, for tests. */
+    internal fun rest(id: String, maxPages: Int) {
+        if (raw.value.walk == ShelfWalk.WALKING || id in raw.value.resting) return
+        raw.update { it.copy(resting = it.resting + id) }
         scope.launch {
-            var page = pending(id)
-            while (page != null) {
-                fetchMore(id, page).join()
-                // why: a page a refresh replaced, or one that did not land, must not be asked for again and again
-                page = pending(id)?.takeIf { it !== page }
+            try {
+                var page = pending(id)
+                var pages = 0
+                while (page != null && pages++ < maxPages) {
+                    fetchMore(id, page).join()
+                    // why: a page a refresh replaced, or one that did not land, must not be asked for again and again
+                    page = pending(id)?.takeIf { it !== page }
+                }
+            } finally {
+                raw.update { it.copy(resting = it.resting - id) }
             }
         }
     }
@@ -412,7 +436,9 @@ public class SeriesShelf internal constructor(
         val byId = walked.orEmpty().associateBy { it.id }
         val shelf = volumes.mapIndexed { place, v -> shelfVolume(r, v, place, byId) }
         val resume = r.continuing
+        val picked = r.selected.firstOrNull()
         val open = shelf.firstOrNull { it.id == r.chosen }
+            ?: picked?.let { id -> shelf.firstOrNull { v -> v.chapters.any { it.id == id } } }
             // why: a series opens on the volume holding the entry to continue, the way a reader picks up a book where they left it
             ?: resume?.let { c -> shelf.firstOrNull { if (it.volume.kind == VolumeKind.SOURCE) it.id == c.entry?.sectionId else c.itemId in it.volume.itemIds } }
             ?: shelf.firstOrNull()
@@ -452,7 +478,7 @@ public class SeriesShelf internal constructor(
         return ShelfVolume(
             v, title, custom, chapters, complete, page?.error == null && page?.walk?.cursor != null, page?.error, count,
             numbers.takeIf { it.isNotEmpty() && v.kind != VolumeKind.BLOCK && complete == true }?.let { chapterRanges(it) },
-            finished, started, if (isSource) section?.thumbnail else chapters.firstOrNull()?.thumbnail, entries, page?.errorCause,
+            finished, started, if (isSource) section?.thumbnail else chapters.firstOrNull()?.thumbnail, entries, page?.errorCause, v.id in r.resting,
         )
     }
 }

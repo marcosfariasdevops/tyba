@@ -19,6 +19,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
@@ -50,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 
 /** The two halves of a detail page on one pane. */
@@ -115,6 +118,13 @@ class DetailPageState internal constructor(
     internal fun arrange(beside: Boolean, lead: Int) {
         shift(beside, lead)
         if (left == null) left = contentsGrid.firstVisibleItemIndex to contentsGrid.firstVisibleItemScrollOffset
+    }
+
+    /** Forgets the row the page was left at once the contents are scrolled: whoever scrolls the loading rows has picked another place. */
+    // why: a request to scroll, as the page's own are, is not a scroll in progress; a drag, a wheel or a key is
+    internal suspend fun settleOnScroll() {
+        snapshotFlow { contentsGrid.isScrollInProgress }.first { it }
+        settled = true
     }
 
     /** Puts the contents back at the row the page was left at, once, when their real rows are in. */
@@ -195,6 +205,7 @@ fun DetailPage(
         state.arrange(beside, lead = if (about != null && contents != null) TABS_INDEX + 1 else TABS_INDEX)
         if (contents?.loading == false) state.settle()
     }
+    LaunchedEffect(state) { state.settleOnScroll() }
     Column(Modifier.fillMaxSize()) {
         bar(
             when {
