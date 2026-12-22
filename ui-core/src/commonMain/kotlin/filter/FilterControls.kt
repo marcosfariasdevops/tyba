@@ -85,6 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_included
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_media_custom
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_media_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_title_applied
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -212,8 +213,8 @@ private fun FilterButton(applied: Int, filtersOpen: Boolean, tag: String, onTogg
         selected = filtersOpen
         if (appliedLabel != null) contentDescription = appliedLabel
     }.focusRequester(focus)
-    val container = if (filtersOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
-    val content = if (filtersOpen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
+    val container = if (filtersOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer
+    val content = if (filtersOpen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
     if (labelled) {
         FilledTonalButton(
             onClick = onToggleFilters,
@@ -222,11 +223,7 @@ private fun FilterButton(applied: Int, filtersOpen: Boolean, tag: String, onTogg
         ) {
             Icon(Icons.Default.FilterList, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(filterLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (applied > 0) {
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Badge { Text(badgeText(applied)) }
-            }
+            Text(if (applied > 0) stringResource(CoreRes.string.filter_title_applied, badgeText(applied)) else filterLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     } else {
         Tip(filterLabel) {

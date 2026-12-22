@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.AlsoNewPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
@@ -245,7 +246,9 @@ internal data class FeedUiState(
     val frequencies: List<UploadFrequency> = emptyList(),
     /** The sources the source filter offers under the effective kind (docs/ui.md); a pick outside this list still narrows, and its chip lifts it. */
     val offeredSources: List<String> = emptyList(),
-    /** The highlight groups of the row (below expanded) and the pane (from it): All's highlights or Automatic's Also new groups; empty hides both. */
+    /** Whether Also new may show; the pane's close button and the View menu write it. */
+    val alsoNew: Boolean = AlsoNewPref.default,
+    /** The groups of Also new, the row (below expanded) and the pane (from it): the drowned subscriptions under All, or what Automatic's family leaves out; empty hides both. */
     val highlights: List<HighlightGroup> = emptyList(),
     /** What the picked highlight narrows the Inbox to, in place of the other picks; null when none is. */
     val highlight: HighlightScope? = null,
@@ -276,10 +279,7 @@ internal data class FeedUiState(
     /** The kind the list shows: the pick, or what Automatic resolved to. */
     val effective: FeedKind get() = kind.shown(resolved)
 
-    /** Whether the groups are Automatic's Also new panel (resolved to a family) rather than Dynamic's highlights. */
-    val alsoNew: Boolean get() = kind == FeedKind.AUTOMATIC && resolved != FeedKind.DYNAMIC
-
-    /** The layout picked by itself: Highlights/Also new while there are groups, else Unified; a picked type feed has no groups. */
+    /** The layout picked by itself: Highlights while there are groups, else Unified; a picked type feed has no groups. */
     val layout: FeedLayout get() = if (highlights.isEmpty()) FeedLayout.UNIFIED else FeedLayout.HIGHLIGHTS
 
     /** Whether a pick narrows the list; an explicit type feed reads its own media, so the media picks stay saved but do not count while it shows. */
@@ -418,7 +418,8 @@ internal class FeedViewModel(
     // why: Recent's list and highlights rest while the Inbox shows, as they do while the Feed is off screen
     private val recentShown = combine(resumed, mode) { on, shown -> on && shown == FeedMode.RECENT }.distinctUntilChanged()
     private val recent: Flow<RecentFeedState> = combine(mode, recentNow, recentWindow) { m, n, w -> RecentFeedState(m, n, w) }
-    private val groupsMode = feedKinds.map { it.groupsMode }.distinctUntilChanged()
+    private val alsoNew = prefs.prefState(AlsoNewPref)
+    private val groupsMode = combine(feedKinds, alsoNew) { kinds, on -> if (on) kinds.groupsMode else GroupsMode.None }.distinctUntilChanged()
 
     // why: the groups are read only while Dynamic (highlights) or Automatic resolves to a family (Also new), and not while Recent is off screen;
     // starting empty keeps the Feed from waiting on them, since the shares hold back while a refresh round runs
@@ -501,7 +502,7 @@ internal class FeedViewModel(
         }
     }.onStart { emit(0) }
 
-    private val inboxPart = combine(highlightGroups, highlight, olderInbox) { groups, scope, older -> InboxPart(groups, scope, older) }
+    private val inboxPart = combine(highlightGroups, alsoNew, highlight, olderInbox) { groups, on, scope, older -> InboxPart(groups, on, scope, older) }
 
     // why: the shelves are picked from the page the Feed's own query reads, so the scope's picks, Hide finished, the content gate and the distraction filters apply as they do to the grid
     private val shelves = combine(pager.items, selection, feedKinds, subscriptions.all(), recentNow) { items, picked, kinds, subs, now ->
@@ -630,6 +631,7 @@ internal class FeedViewModel(
             recentNow = now,
             frequencies = kinds.frequencies,
             offeredSources = kinds.offeredSources,
+            alsoNew = f.inbox.alsoNew,
             highlights = f.inbox.groups,
             highlight = f.inbox.scope,
             olderInbox = f.inbox.older,
@@ -660,6 +662,7 @@ internal class FeedViewModel(
             channel = channel.value,
             highlight = highlight.value,
             window = recentWindow.value,
+            alsoNew = alsoNew.value,
             density = density.value,
             comicsDensity = comicsDensity.value,
             statuses = status.statusesNow(),
@@ -841,6 +844,11 @@ internal class FeedViewModel(
     /** Stores the View button's pick as the Feed's layout. */
     fun setDensity(density: FeedDensity) {
         viewModelScope.launch { prefs.set(LayoutScreen.FEED.pref, density) }
+    }
+
+    /** Shows or hides Also new on this device. */
+    fun showAlsoNew(on: Boolean) {
+        viewModelScope.launch { prefs.set(AlsoNewPref, on) }
     }
 
     /** Stores the View button's pick as the Comics feed's layout. */
@@ -1270,8 +1278,8 @@ internal class FeedViewModel(
 
     private class ViewPart(val channel: String?, val inspecting: String?, val categoriesOf: Map<SubKey, Set<String>>, val typesOf: Map<SubKey, Set<HeldType>>, val frequenciesOf: Map<SubKey, UploadFrequency>, val shelf: MusicShelf?, val comicsDensity: FeedDensity, val draft: FacetSelection?)
 
-    /** The highlight groups, the scope one of them opened in the Inbox and how many groups hold [older] entries. */
-    private class InboxPart(val groups: List<HighlightGroup>, val scope: HighlightScope?, val older: Int)
+    /** The highlight groups, whether they may show ([alsoNew]), the scope one of them opened in the Inbox and how many groups hold [older] entries. */
+    private class InboxPart(val groups: List<HighlightGroup>, val alsoNew: Boolean, val scope: HighlightScope?, val older: Int)
 
     private data class ShownPart(val density: FeedDensity, val sfw: SfwToggle, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources, val art: WorkArt, val recent: RecentFeedState, val strip: List<FeedItem> = emptyList())
 

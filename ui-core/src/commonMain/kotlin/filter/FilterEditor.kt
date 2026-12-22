@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -124,7 +126,7 @@ fun FilterEditorSheet(
 
 /**
  * The filter editor of a list from the expanded width class (docs/ui.md), the supporting pane of the list's side-pane scaffold while open: a header title with
- * the close action, the scrolling [content] and the same staged buttons as the sheet. [tag] names the list in the test tags.
+ * the close action, the scrolling [content] and the same staged buttons as the sheet. [margin] and [shape] set the panel in its pane. [tag] names the list in the test tags.
  */
 @Composable
 fun FilterEditorPane(
@@ -133,6 +135,8 @@ fun FilterEditorPane(
     onReset: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    margin: PaddingValues = PaddingValues(end = LocalGridMargin.current, bottom = Spacing.lg),
+    shape: Shape = MaterialTheme.shapes.extraLarge,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -141,13 +145,13 @@ fun FilterEditorPane(
     BackHandler(onBack = onCancel)
     SideEffect(Unit) { focus.requestFocus() }
     Surface(
-        modifier.fillMaxSize().padding(end = LocalGridMargin.current, bottom = Spacing.lg)
+        modifier.fillMaxSize().padding(margin)
             .focusRequester(focus).focusable().onPreviewKeyEvent { e ->
                 val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
                 if (escape) onCancel()
                 escape
             },
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(Modifier.fillMaxSize()) {

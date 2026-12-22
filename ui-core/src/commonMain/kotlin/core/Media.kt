@@ -70,7 +70,6 @@ import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -90,7 +89,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -116,7 +114,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -163,7 +160,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
@@ -299,13 +295,17 @@ private val BACKDROP_BLUR = BackdropBlur(radius = 2)
 @Composable
 fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, content: @Composable () -> Unit) {
     Box(
-        modifier.background(color, MaterialTheme.shapes.extraSmall).padding(horizontal = 5.dp, vertical = 2.dp),
+        modifier.background(color, MaterialTheme.shapes.extraSmall).padding(horizontal = 6.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
 
 @Composable
 fun BoxScope.Badge(alignment: Alignment, color: Color = Scrim, content: @Composable () -> Unit) = BadgeBox(Modifier.align(alignment).padding(6.dp), color, content)
+
+/** The words on artwork: a card's media family, its length, LIVE. One type for every card, single or grouped. */
+@Composable
+fun BadgeText(text: String, color: Color = OnScrim) = Text(text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 @Composable
 fun BadgeIcon(icon: ImageVector, label: String?) = Icon(icon, label, Modifier.size(14.dp), tint = OnScrim)
@@ -330,7 +330,7 @@ fun Thumbnail(
     progress: Float? = null,
     watched: Boolean = false,
     downloaded: Boolean = false,
-    shape: Shape = MaterialTheme.shapes.large,
+    shape: Shape = MaterialTheme.shapes.medium,
     indeterminate: Boolean = false,
     badge: String? = null,
     source: SourceBadge? = null,
@@ -352,7 +352,7 @@ fun Thumbnail(
     progress: Float? = null,
     watched: Boolean = false,
     downloaded: Boolean = false,
-    shape: Shape = MaterialTheme.shapes.large,
+    shape: Shape = MaterialTheme.shapes.medium,
     indeterminate: Boolean = false,
     badge: String? = null,
     source: SourceBadge? = null,
@@ -364,8 +364,10 @@ fun Thumbnail(
     pinned: ByteArray? = null,
     /** SFW mode's blur (docs/ui.md): the artwork blurred under a scrim and an 18+ badge. */
     blurred: Boolean = false,
-    /** The content-type badge on square art; a list of one type (the Music feed) leaves it off. */
+    /** The media family on a square cover without a [badge]; a list of one type (the Music feed) leaves it off. */
     typeBadge: Boolean = true,
+    /** The artwork's height in a justified row ([JustifiedCell]), which every card of the row shares to the pixel; the [aspect] decides it elsewhere. */
+    height: Dp? = null,
 ) {
     val context = LocalPlatformContext.current
     var attempt by remember(candidates) { mutableStateOf(ThumbnailAttempt(candidates)) }
@@ -380,7 +382,7 @@ fun Thumbnail(
     val url = attempt.url
     val broken = candidates.isNotEmpty() && (attempt.exhausted || attempt.autoStopped)
     val onError: (Throwable?) -> Unit = { attempt = attempt.failed(classify(it)) }
-    Box(modifier.aspectRatio(aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
+    Box(modifier.then(if (height == null) Modifier.aspectRatio(aspect) else Modifier.height(height)).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
         Box(Modifier.fillMaxSize().then(if (decorative) Modifier.clearAndSetSemantics {} else Modifier).sfwBlur(blurred, 24.dp)) {
             val fallback = when {
                 type == ContentType.PODCAST -> Icons.Default.Mic
@@ -424,46 +426,33 @@ fun Thumbnail(
                     }
                 }
             }
-            if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.appCorrected.copy(alpha = 0.55f), Color.Transparent))))
-            if (badge != null || source != null || watched || membersOnly) {
+            if (source != null || watched || membersOnly) {
                 Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     if (source != null) {
                         ExtensionIcon(source.name, source.icon, 20.dp, label = true)
                         source.alsoOn.forEach { ExtensionIcon(it.name, it.icon, 14.dp, label = true, description = stringResource(CoreRes.string.match_also_on, it.name)) }
                     }
                     if (membersOnly) MembersOnlyBadge()
-                    if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }
                     if (watched) BadgeBox { BadgeIcon(Icons.Default.Check, stringResource(CoreRes.string.media_watched)) }
                 }
             }
-            if (downloaded) Badge(Alignment.TopEnd) { BadgeIcon(Icons.Default.DownloadDone, stringResource(CoreRes.string.dlmenu_badge)) }
-            if (squareArt && typeBadge) {
-                Badge(Alignment.BottomStart) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BadgeIcon(type.feedKind().itemIcon, null)
-                        Text(stringResource(typeLabel(type)), style = MaterialTheme.typography.labelSmall, color = OnScrim)
+            val live = type == ContentType.LIVE
+            if (downloaded || live || durationSeconds != null) {
+                Row(Modifier.align(Alignment.TopEnd).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    if (downloaded) BadgeBox { BadgeIcon(Icons.Default.DownloadDone, stringResource(CoreRes.string.dlmenu_badge)) }
+                    if (live) {
+                        BadgeBox(color = MaterialTheme.colorScheme.errorContainer) { BadgeText(stringResource(CoreRes.string.media_live), MaterialTheme.colorScheme.onErrorContainer) }
+                    } else if (durationSeconds != null && !series) {
+                        BadgeBox { BadgeText(duration(durationSeconds)) }
                     }
                 }
             }
-            if (type == ContentType.LIVE) {
-                Badge(Alignment.TopEnd, LiveBadge) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PulsingLiveDot()
-                        Text(stringResource(CoreRes.string.media_live), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = OnScrim)
-                    }
-                }
-            } else if (series) {
-                Badge(Alignment.BottomEnd) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                        BadgeIcon(Icons.Outlined.VideoLibrary, null)
-                        Text(stringResource(CoreRes.string.series_badge), style = MaterialTheme.typography.labelSmall, color = OnScrim)
-                    }
-                }
-            } else if (durationSeconds != null) {
-                Badge(Alignment.BottomEnd) {
-                    Text(duration(durationSeconds), style = MaterialTheme.typography.labelSmall, color = OnScrim)
-                }
+            val family = badge ?: when {
+                series -> stringResource(CoreRes.string.series_badge)
+                squareArt && typeBadge -> stringResource(typeLabel(type))
+                else -> null
             }
+            if (family != null) Badge(Alignment.BottomStart) { BadgeText(family) }
             if (indeterminate) {
                 LinearProgressIndicator(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar),
@@ -1081,7 +1070,7 @@ private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?
 /**
  * Grid card of [ui]: artwork over a two-line title and one meta line, its menu doing what [menu] says. [large] is the single wide card; [compact] hides the
  * overflow button (the menu stays on long-press and right-click); [progress] overrides the watch progress. With [beside], a 2:3 cover sits beside the series
- * title, one line per fact and the creator, in a card as tall as a video card.
+ * title, one line per fact and the creator, in a card as tall as a video card. In a justified row [cell] sizes the artwork.
  */
 @Composable
 fun MediaCard(
@@ -1108,6 +1097,7 @@ fun MediaCard(
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
     largeAvatar: Boolean = false,
+    cell: JustifiedCell? = null,
 ) {
     val item = ui.item
     val watched = ui.status.watched
@@ -1130,12 +1120,10 @@ fun MediaCard(
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
 
     @Composable fun TitleRow(title: String, modifier: Modifier = Modifier) = Row(modifier) {
-        // why: a portrait or square card reserves both title lines so cards in a row end at the same height; a landscape card, and any card in a single column (largeAvatar), has no row to line up with and keeps its one-line minimum
-        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (shape == CardShape.LANDSCAPE || largeAvatar) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
+        // why: a portrait or square card reserves both title lines so cards in a row end at the same height; a landscape card, a card in a single column (largeAvatar) and one in a justified row, whose artwork lines up, keep their one-line minimum
+        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (shape == CardShape.LANDSCAPE || largeAvatar || cell != null) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (!compact) {
-            Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
-                IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more), { menuState.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            CardMenuSlot(stringResource(CoreRes.string.common_more), { menuState.atButton = true }) {
                 ItemMenu(menuState.atButton, { menuState.atButton = false }, item, menu, actions, queueActions, creatorLink, copies = copies)
             }
         }
@@ -1161,12 +1149,12 @@ fun MediaCard(
                 }
             }
         } else {
-            Column(Modifier.padding(Spacing.sm)) {
-                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+            Column(Modifier.padding(horizontal = cell?.inset ?: Spacing.sm, vertical = Spacing.sm)) {
+                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred, height = cell?.height)
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
-                    // why: a compact card has no room beside its title for a picture
-                    if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source)
+                    // why: a compact card, or a narrow one of a justified row, has no room beside its title for a picture
+                    if (creatorAvatar != null && creatorName != null && !compact && cell?.roomy != false) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source)
                     Column(Modifier.weight(1f)) {
                         TitleRow(displayTitle)
                         if (meta != null) Text(if (blurred) meta.masked() else meta, Modifier.padding(top = 2.dp).channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1178,6 +1166,14 @@ fun MediaCard(
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, copies = copies) }
     }
     channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+}
+
+/** A grid card's menu button beside its title, with [menu] anchored to it. */
+// why: the slot is one title line tall, so the 48dp button lines up with the title without stretching the card
+@Composable
+internal fun CardMenuSlot(label: String, onClick: () -> Unit, menu: @Composable () -> Unit) = Box(Modifier.padding(start = Spacing.xs).size(width = 20.dp, height = 20.dp), contentAlignment = Alignment.Center) {
+    IconAction(Icons.Default.MoreVert, label, onClick, Modifier.requiredSize(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    menu()
 }
 
 /** One fact about an item, shown behind its [icon] on a line of its own (a comic chapter's place and page). */
@@ -1255,7 +1251,7 @@ fun MediaRow(
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
     Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, listOfNotNull(status ?: badge, note).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -1361,21 +1357,22 @@ private val LocalSkeletonDelay = compositionLocalOf<State<Boolean>?> { null }
 
 // why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
 // why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
+// why: a [plan] sizes the cards itself, so its grid has a slot per pixel in place of columns
 @Composable
-fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, content: LazyGridScope.() -> Unit) {
-    val edge = maxOf(0.dp, margin - Spacing.sm)
+fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, plan: JustifiedPlan? = null, content: LazyGridScope.() -> Unit) {
+    val edge = maxOf(0.dp, margin - if (plan == null) Spacing.sm else plan.gap / 2)
     val centred = maxOf(edge, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
     val listSide = maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)
     val padding = when {
         layout.list -> maxOf(listSide, if (layout.cardRows) edge else 0.dp).let { PaddingValues(start = it, end = it, bottom = Spacing.lg) }
-        layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
+        layout.columns == 1 && plan == null -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
         else -> PaddingValues(start = edge, end = edge, bottom = Spacing.lg)
     }
     val skeletonDelay = rememberSkeletonDelay()
     CompositionLocalProvider(LocalSkeletonDelay provides skeletonDelay) {
         Box(Modifier.fillMaxSize()) {
-            LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
-            ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+            LazyVerticalGrid(if (plan == null) GridCells.Fixed(layout.columns) else PixelSlots, Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
+            ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight(), plan?.rowStarts)
         }
     }
 }
@@ -1393,8 +1390,9 @@ fun LazyGridScope.loadingSkeletons(
     delayed: Boolean = false,
     delay: State<Boolean>? = null,
     keyPrefix: String = "skeleton",
-) = items(count, key = { "$keyPrefix$it" }, contentType = { "skeleton" }) {
-    val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape) }
+    plan: JustifiedPlan? = null,
+) = items(count, key = { "$keyPrefix$it" }, span = plan?.let { p -> { GridItemSpan(p.span(maxLineSpan, it)) } }, contentType = { "skeleton" }) {
+    val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape, plan?.cells?.get(it)) }
     val shown = delay ?: LocalSkeletonDelay.current
     if (!delayed && delay == null) {
         slot()
@@ -1421,7 +1419,7 @@ fun showsSlots(more: Boolean, end: ListEnd): Boolean = more && end != ListEnd.BU
 /**
  * The end of a paged grid: while [more] pages exist, [trailingSlotCount] skeleton slots keyed [slotKey] from [before] (the number of grid entries
  * emitted before the tail, headers included); the first slot coming into view tells [list] the end is near. With autoload off or a busy source,
- * the Load more button of [pagedFooter] instead.
+ * the Load more button of [pagedFooter] instead. In a justified grid the [plan] holds the slots' cells after the entries' own.
  */
 fun LazyGridScope.pagedTail(
     list: PagedList,
@@ -1431,11 +1429,17 @@ fun LazyGridScope.pagedTail(
     layout: GridLayout,
     shape: CardShape = CardShape.LANDSCAPE,
     label: StringResource = CoreRes.string.browse_load_more,
+    plan: JustifiedPlan? = null,
 ) {
     if (showsSlots(more, end)) {
-        items(trailingSlotCount(layout), key = { slotKey(before + it) }, contentType = { "skeleton" }) { i ->
+        items(trailingSlotCount(layout), key = { slotKey(before + it) }, span = plan?.let { p -> { GridItemSpan(p.span(maxLineSpan, before + it)) } }, contentType = { "skeleton" }) { i ->
             Box(Modifier.testTag("slot")) {
-                if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape)
+                val cell = plan?.cells?.get(before + i)
+                when {
+                    layout.list -> SkeletonRow(layout.thumbnail, layout.cardRows, shape)
+                    cell != null -> JustifiedSlot(cell, day = null) { SkeletonCard(layout.large, shape, cell) }
+                    else -> SkeletonCard(layout.large, shape)
+                }
             }
             if (i == 0) {
                 val loaded by list.loaded.collectAsStateWithLifecycle()
@@ -1518,6 +1522,8 @@ fun MediaEntry(
     /** A comic chapter among videos: in a grid its cover sits beside its title and these facts ([MediaCard]); a compact grid, with no room beside, and a list show it with its item's shape. */
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
+    /** The card's place in a justified row; null in a grid of columns and in a list. */
+    cell: JustifiedCell? = null,
 ) {
     val shown = progress ?: ui.status.progress
     if (layout.list) {
@@ -1528,12 +1534,14 @@ fun MediaEntry(
             trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
         )
     } else {
+        // why: a justified row's cards keep their menu button at any width, so only a grid of columns goes compact
+        val compact = layout.compact && cell == null
         MediaCard(
-            ui, menu, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
-            compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
+            ui, menu, onClick, meta = if (compact || cell?.roomy == false) compactMeta else meta, status = status, statusColor = statusColor,
+            compact = compact, large = layout.large, progress = shown, indeterminate = indeterminate,
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
             creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
-            beside = beside.takeUnless { layout.compact }, largeAvatar = layout.columns == 1 && !layout.compact,
+            beside = beside.takeUnless { compact }, largeAvatar = layout.columns == 1 && !compact && cell == null, cell = cell,
         )
     }
 }
@@ -1544,11 +1552,11 @@ fun rowThumbnailWidth(thumbnail: Dp, shape: CardShape): Dp = if (shape == CardSh
 /**
  * A screen's View button (docs/ui.md): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane
  * levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under the button, as the item menu is. The pick goes to
- * [onSet], which the screen's ViewModel stores with `prefs.set(screen.pref, density)`.
+ * [onSet], which the screen's ViewModel stores with `prefs.set(screen.pref, density)`. [extra] is what else of the screen can be shown or hidden.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ViewAction(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit) {
+fun ViewAction(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit, extra: @Composable () -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
     val d = current ?: screen.default
     val w = width.value.toInt()
@@ -1557,6 +1565,7 @@ fun ViewAction(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (F
         Column(m.testTag("view-options")) {
             Text(stringResource(CoreRes.string.feed_view), Modifier.padding(bottom = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             LayoutPanel(screen, d, w, onSet)
+            extra()
         }
     }
     Box {
@@ -1604,18 +1613,20 @@ fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, set: (FeedDensity)
             onValueChangeFinished = { drag = null },
         )
     }
-    Row(
-        Modifier.fillMaxWidth().padding(top = Spacing.sm).clip(MaterialTheme.shapes.large)
-            .toggleable(d.columns == null, role = Role.Switch) { on -> set(d.copy(columns = if (on) null else shown)) }
-            .padding(vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(CoreRes.string.layout_auto), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(CoreRes.string.layout_fit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(d.columns == null, null)
+    ViewSwitch(stringResource(CoreRes.string.layout_auto), stringResource(CoreRes.string.layout_fit), d.columns == null) { on -> set(d.copy(columns = if (on) null else shown)) }
+}
+
+/** A switch row of the View options: [title] over what it does ([hint]). */
+@Composable
+fun ViewSwitch(title: String, hint: String, on: Boolean, modifier: Modifier = Modifier, onSet: (Boolean) -> Unit) = Row(
+    modifier.fillMaxWidth().padding(top = Spacing.sm).clip(MaterialTheme.shapes.large).toggleable(on, role = Role.Switch, onValueChange = onSet).padding(vertical = Spacing.sm),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    Switch(on, null)
 }
 
 @Composable
