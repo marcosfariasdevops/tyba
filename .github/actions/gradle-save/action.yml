@@ -1,17 +1,17 @@
 name: gradle-save
-description: On a push to dev or master or a scheduled run, saves the Gradle home cache .github/actions/gradle restored; on every run deletes the job's older cache entries on the same ref (run last; the job needs actions write)
+description: On a push (not to master) and on a pull request, saves the caches .github/actions/gradle restored and deletes the older entries they replace on the same ref (run last; the job needs actions write)
 
 inputs:
   home:
-    description: "'false' saves no Gradle home, for a job that restores another job's (the fallback-job input of ../gradle)"
-    default: 'true'
+    description: "'true' saves the Gradle home and nothing else: ci.yml's gradle-home job, the only one that does"
+    default: 'false'
 
 runs:
   using: composite
   steps:
-    # why: a pull request only restores (#771), and release.yml builds without a cache. An exact hit has nothing new to save, as with
-    # actions/cache. The nightly runs on the default branch and keeps saving its jobs' entries
-    - if: ${{ success() && inputs.home == 'true' && (github.event_name == 'push' || github.event_name == 'schedule') && env.GRADLE_HOME_KEY != '' && env.GRADLE_HOME_HIT != 'true' }}
+    # why: a pull request only restores the home (#771), and release.yml builds without a cache. An exact hit has nothing new to save, as with
+    # actions/cache
+    - if: ${{ success() && inputs.home == 'true' && env.GRADLE_HOME_KEY != '' && env.GRADLE_HOME_HIT != 'true' }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -23,68 +23,53 @@ runs:
           ~/.gradle/caches/*/dependencies-accessors
           ~/.gradle/wrapper/dists
         key: ${{ env.GRADLE_HOME_KEY }}
-    # why: the key hashes every build script, so most merges save a new 1 GB entry, and the superseded ones (3.90 GB for tests and 3.22 GB
-    # for lint on dev, 12.44 GB in all on 2026-12-13) stayed until eviction. restore-keys already carried their content into the new entry.
-    # It deletes only after the listing shows the new key saved, and only entries created before it, so parallel runs cannot remove the
-    # newest entry; it is best-effort, a failed delete is a warning. Listing and deleting needs actions: write, which only these jobs hold
-    - if: ${{ success() && inputs.home == 'true' && (github.event_name == 'push' || github.event_name == 'schedule') && env.GRADLE_HOME_KEY != '' && env.GRADLE_HOME_HIT != 'true' }}
-      shell: sh
-      env:
-        GH_TOKEN: ${{ github.token }}
-        GH_REPO: ${{ github.repository }}
-        REF: ${{ github.ref }}
-        JOB: ${{ github.job }}
-      run: |
-        list=$(gh cache list --ref "$REF" --key "gradle-home-$JOB-" --limit 100 --json id,key,createdAt) || {
-          echo "::warning::gradle-save: cannot list caches, nothing deleted"; exit 0; }
-        new=$(printf '%s' "$list" | jq -r --arg k "$GRADLE_HOME_KEY" '[.[] | select(.key == $k)][0].createdAt // empty')
-        [ -n "$new" ] || { echo "::warning::gradle-save: $GRADLE_HOME_KEY is not in the cache list, nothing deleted"; exit 0; }
-        printf '%s' "$list" | jq -r --arg k "$GRADLE_HOME_KEY" --arg t "$new" '.[] | select(.key != $k and .createdAt < $t) | "\(.id) \(.key)"' |
-          while read -r id key; do
-            echo "deleting superseded $key"
-            gh cache delete "$id" || echo "::warning::gradle-save: could not delete $key"
-          done
-        exit 0
-    # why: #803, the repository's 10 GB held 10.79 GB, so GitHub evicted dev's Gradle homes and the next jobs met Maven Central cold.
-    # Every run saves a gradle-build-* and a gradle-config-* entry (keys end in the commit), and a pull request's push or a dev merge
-    # leaves the last one's behind until eviction. The restore step already carried the newest one's content into this run, so the older
-    # ones on this ref are dead weight. This step runs before actions/cache's post step saves the new ones, so it keeps none that ends
-    # in this commit (a re-run of the same commit hits its entry and saves nothing). It runs on a pull request too, where the ref is the
-    # pull request's own, so dev's entries are never listed. Best-effort: a failed list or delete (a fork's read-only token) is a
-    # warning, never a failed job. Only entries created before this run started go: a dev or master push runs beside the next one (no
-    # cancel), and a newer commit's entries must survive the older run finishing last. Listing and deleting needs actions: write, which
-    # only the Gradle jobs hold
-    - if: ${{ success() && env.GRADLE_HOME_KEY != '' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'pull_request') }}
-      shell: sh
-      env:
-        GH_TOKEN: ${{ github.token }}
-        GH_REPO: ${{ github.repository }}
-        REF: ${{ github.ref }}
-        JOB: ${{ github.job }}
-        SHA: ${{ github.sha }}
-        RUN_ID: ${{ github.run_id }}
-      run: |
-        start=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_started_at) || {
-          echo "::warning::gradle-save: cannot read this run's start, nothing deleted"; exit 0; }
-        for prefix in "gradle-build-$JOB-" "gradle-config-$JOB-"; do
-          list=$(gh cache list --ref "$REF" --key "$prefix" --limit 100 --json id,key,createdAt) || {
-            echo "::warning::gradle-save: cannot list $prefix caches, nothing deleted"; continue; }
-          printf '%s' "$list" | jq -r --arg s "-$SHA" --arg t "$start" '.[] | select((.key | endswith($s) | not) and .createdAt < $t) | "\(.id) \(.key)"' |
-            while read -r id key; do
-              echo "deleting superseded $key"
-              gh cache delete "$id" || echo "::warning::gradle-save: could not delete $key"
-            done
-        done
-        exit 0
-    # why: #1505, every run adds its own outputs to the build cache it restored, and nothing took the old ones out: Gradle's cleanup goes by
-    # the access journal, which a new runner starts empty, so the entries passed for just used. One reached 1.5 GB (about 100 MB from a
-    # cold start), and the jobs' entries together evicted dev's Gradle homes, which left every job cold. The newest 600 MB stay; a dropped
-    # entry is built again when a task asks for it. Runs before actions/cache's post step saves what is left
-    - if: ${{ success() && runner.os == 'Linux' && env.GRADLE_HOME_KEY != '' }}
+    # why: every run adds its own outputs to the build cache it restored, and nothing took the old ones out: Gradle's cleanup goes by the
+    # access journal, which a new runner starts empty, so the entries passed for just used. One reached 1.75 GB (about 100 MB from a cold
+    # start), and the jobs' entries together evicted dev's Gradle homes, which left every job cold (#1505). What this run neither read nor
+    # wrote goes, and in a pull request also what its base has (#1544)
+    - if: ${{ inputs.home != 'true' && success() && env.GRADLE_HOME_KEY != '' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/master')) }}
       shell: bash
+      env:
+        PULL_REQUEST: ${{ github.event_name == 'pull_request' && '1' || '' }}
+      run: sh scripts/ci/build-cache.sh trim ${PULL_REQUEST:+pull-request}
+    # why: master holds dev's tree and reads dev's entries, so a copy of its own only takes quota (a 988 MB home and 555 MB of build caches on
+    # 2026-12-22); a run started by hand on a branch leaves entries no other run reads (#1544). A step's condition cannot be shared, so the
+    # saves repeat it
+    - if: ${{ inputs.home != 'true' && success() && env.GRADLE_HOME_KEY != '' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/master')) }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.gradle/caches/build-cache-1
+        key: ${{ env.GRADLE_BUILD_KEY }}
+    - if: ${{ inputs.home != 'true' && success() && env.GRADLE_HOME_KEY != '' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/master')) }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          .gradle/configuration-cache
+          build-logic/convention/build
+          build-logic/.gradle/*/executionHistory
+        key: ${{ env.GRADLE_CONFIG_KEY }}
+    - if: ${{ success() && env.ANDROID_SDK_KEY != '' && github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/android-sdk
+        key: ${{ env.ANDROID_SDK_KEY }}
+    # why: #803, the repository's 10 GB held 10.79 GB, so GitHub evicted dev's Gradle homes and the next jobs met Maven Central cold. The keys
+    # end in the commit or in the hash of every build script, so each run leaves the entry before it behind until eviction; the restore
+    # carried what is still used into the new one. On a pull request the ref is its own, so dev's entries are never listed. Listing and
+    # deleting needs actions: write, which only the Gradle jobs hold
+    - if: ${{ success() && env.GRADLE_HOME_KEY != '' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/master')) }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        REF: ${{ github.ref }}
+        RUN_ID: ${{ github.run_id }}
+        JOB: ${{ github.job }}
+        HOME_ONLY: ${{ inputs.home }}
       run: |
-        dir=~/.gradle/caches/build-cache-1
-        [ -d "$dir" ] || exit 0
-        find "$dir" -maxdepth 1 -type f -regextype posix-extended -regex '.*/[0-9a-f]{32,}' -printf '%T@ %s %p\n' | sort -rn |
-          awk '{ sum += $2 } sum > 600000000 { print $3 }' | xargs -r rm -f --
-        du -sh "$dir"
+        if [ "$HOME_ONLY" = true ]; then
+          sh scripts/ci/caches.sh superseded gradle-home- "$GRADLE_HOME_KEY"
+        else
+          sh scripts/ci/caches.sh superseded "${GRADLE_BUILD_KEY%-*}-" "$GRADLE_BUILD_KEY"
+          sh scripts/ci/caches.sh superseded "gradle-config-$JOB-" "$GRADLE_CONFIG_KEY"
+        fi

@@ -104,6 +104,10 @@ jobs:
         run: sh scripts/ci/gate-test.sh
       - name: pr-agent-trigger-test
         run: sh scripts/ci/pr-agent-trigger-test.sh
+      - name: cache-tests
+        run: |
+          sh scripts/ci/build-cache-test.sh
+          sh scripts/ci/caches-test.sh
       - name: desktop-paths-test
         run: sh scripts/ci/desktop-paths-test.sh
       - name: nightly-test
@@ -148,6 +152,8 @@ jobs:
   # why: a Gradle invocation can miss violations in lazily configured tasks outside its graph. A dry run of every project's
   # check task covers those graphs under Isolated Projects without executing their task actions (docs/build-performance.md).
   configure:
+    outputs:
+      home-hit: ${{ steps.gradle.outputs.home-hit }}
     needs: checks
     if: ${{ needs.checks.outputs.spotless != '' || needs.checks.outputs.static != '' || needs.checks.outputs.check != '' || needs.checks.outputs.lint != '' || needs.checks.outputs.compile != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
@@ -161,6 +167,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/gradle
+        id: gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       - name: isolated-projects
@@ -278,11 +285,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # why: a Gradle home is 1 GB or more of the repository's 10 GB of caches, so this job reads the tests job's and saves none
       - uses: ./.github/actions/gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          fallback-job: tests
       - name: gradle
         env:
           TASKS: ${{ needs.checks.outputs.android }}
@@ -298,8 +303,6 @@ jobs:
           retention-days: 7
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
-        with:
-          home: 'false'
 
   # why: the golden verification of check ran after every other test, 6 to 10 min at the end of the tests job (#1505)
   goldens:
@@ -315,11 +318,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # why: a Gradle home is 1 GB or more of the repository's 10 GB of caches, so this job reads the tests job's and saves none
       - uses: ./.github/actions/gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          fallback-job: tests
       # why: the goldens render with AWT and Skia, which need these X11 and OpenGL libraries (the tests job's step, #541)
       - name: desktop-libs
         env:
@@ -350,8 +351,6 @@ jobs:
           retention-days: 7
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
-        with:
-          home: 'false'
 
   lint:
     needs: checks
@@ -390,9 +389,8 @@ jobs:
   # why: the light gate of a pull request into a milestone branch (ADR 0024, #964): formatting, the main and test Kotlin of the
   # affected modules for the JVM and Android, and their JVM tests (#1450: a test broken by a milestone's pull request otherwise surfaced
   # only on its pull request into dev), not linted, measured or tested on Android; the milestone's pull request into dev runs
-  # static, tests, android-tests, goldens and lint on all of it. No push runs this job, so its Gradle home is never saved under its own
-  # key: it starts from the tests job's home and build cache on dev, which hold the JVM side. It fetches what only the Android host tests
-  # and the app need and compiles that again: a second home for them costs 1 GB or more of the 10 GB (#1505)
+  # static, tests, android-tests, goldens and lint on all of it. No push runs this job, so dev holds no build cache of its own for it: it
+  # starts from the tests job's, which holds the JVM side, and compiles what only the Android host tests and the app need
   compile:
     needs: checks
     if: ${{ startsWith(github.base_ref, 'milestone/') && (needs.checks.outputs.compile != '' || needs.checks.outputs.spotless != '') }}
@@ -448,6 +446,57 @@ jobs:
           retention-days: 7
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
+
+  # why: the one Gradle home every job restores (#1544). It is built from nothing, in one Gradle call with the tasks of all the jobs, so it
+  # holds what they use and nothing of older versions; their build caches, saved a moment ago, leave it to download and transform (2.5 min in
+  # run 51062362782; the jobs then ran with no download, their build cache on or off). Only when the build files changed
+  # since the last one, only on dev, and off the critical path (the check job does not wait for it). With a failed job there is none, and the
+  # last home stays
+  gradle-home:
+    needs: [checks, configure, static, tests, android-tests, goldens, lint]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.configure.outputs.home-hit != 'true' }}
+    # why: gradle-save deletes the superseded home (#771)
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          home: 'false'
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-static-${{ github.sha }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-tests-${{ github.sha }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-android-tests-${{ github.sha }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-goldens-${{ github.sha }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-lint-${{ github.sha }}
+      - name: gradle
+        env:
+          TASKS: >-
+            ${{ needs.checks.outputs.spotless }} ${{ needs.checks.outputs.static }} ${{ needs.checks.outputs.check }}
+            ${{ needs.checks.outputs.lint }} ${{ needs.checks.outputs.compile }}
+        run: ./gradlew $TASKS
+      - uses: ./.github/actions/gradle-save
+        with:
+          home: 'true'
 
   # why: the dependency graph feeds Dependabot alerts, and only the integration branches' dependencies matter. GitHub's automatic
   # submission ran on every branch push and left about 570 MB of cache each (#560); this runs only on pushes to master (#803: a dev push
