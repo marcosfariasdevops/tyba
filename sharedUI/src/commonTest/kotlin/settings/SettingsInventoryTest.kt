@@ -46,7 +46,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.READER_LAYOUT to listOf("reader_gap", "reader_per_screen", "reader_fit", "reader_zoom_start", "reader_first_alone", "reader_split_wide", "reader_crop_borders"),
         SettingsSection.READER_DISPLAY to listOf("reader_background", "reader_chip_setting", "reader_grayscale", "reader_invert", "reader_dim", "reader_fullscreen"),
         SettingsSection.READER_BOOKS to listOf("reader_section_books", "book_flow", "reader_per_screen", "book_font", "book_font_custom", "book_size", "book_alignment", "book_hyphenation", "book_line_spacing", "book_paragraph_spacing", "book_margins", "book_column_width", "book_theme", "book_status_bar"),
-        SettingsSection.FEED to listOf("feed_start"),
+        SettingsSection.FEED to listOf("feed_start", "feed_recent_window"),
         SettingsSection.LIBRARY to listOf("library_start", "series_season_per_group"),
         SettingsSection.SUBSCRIPTIONS to listOf("failed_title", "data_add_feed", "data_category_mode", "data_clear_categories"),
         SettingsSection.TRACKING to listOf("tracking_auto", "tracking_scale_video", "tracking_scale_podcast", "tracking_scale_music", "tracking_scale_comic", "tracking_scale_book"),
@@ -142,7 +142,7 @@ class SettingsInventoryTest : UiTest() {
 
     private fun string(r: StringResource) = runBlocking { getString(r) }
 
-    // why: most rows show their title alone; a chip adds a count to it ("Queue · 3 items"), a note goes on after it ("Hidden words: …"), and a switch in a card only has it as its description
+    // why: most rows show their title alone; a chip adds a count to it ("Queue · 3 rows"), a note goes on after it ("Hidden words: …"), and a switch in a card only has it as its description
     private fun ComposeUiTest.onPage(r: StringResource): Boolean {
         val title = string(r)
         val shown = hasText(title) or hasText("$title · ", substring = true) or hasText("$title: ", substring = true) or hasContentDescription(title)
