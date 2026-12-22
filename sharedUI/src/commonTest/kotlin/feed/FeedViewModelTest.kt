@@ -749,6 +749,85 @@ class FeedViewModelTest : UiTest() {
         assertEquals(FeedKind.COMICS, graph.prefs.pref(FeedKindPref).first())
     }
 
+    private suspend fun storedKind(kind: FeedKind) = graph.prefs.pref(FeedKindPref).first { it == kind }
+
+    @Test fun theFeedOpensOnTheChipPickedLast() = runTest {
+        followVideosAndComics()
+        val handle = SavedStateHandle()
+        val vm = viewModel(handle)
+        vm.uiState.first { FeedKind.COMICS in it.kinds && it.items?.size == 2 }
+
+        vm.pickMedia(FeedKind.COMICS)
+
+        storedKind(FeedKind.COMICS)
+        val picked = vm.uiState.first { it.items?.singleOrNull()?.type == ContentType.COMIC }
+        // why: a type feed leaves the types out of the editor, so the Feed on screen stays as it was until it opens again
+        assertEquals(FeedKind.AUTOMATIC, picked.kind)
+        assertEquals(MediaChipState.Single(FeedKind.COMICS), picked.mediaChip)
+        assertEquals(FeedKind.AUTOMATIC, viewModel(handle.restored()).uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.COMICS) && it.kinds.isNotEmpty() }.kind)
+
+        val again = viewModel()
+        assertEquals(ContentType.COMIC, again.uiState.first { it.kind == FeedKind.COMICS && it.items?.size == 1 }.items?.single()?.type)
+
+        again.pickMedia(null)
+        storedKind(FeedKind.AUTOMATIC)
+        assertEquals(FeedKind.AUTOMATIC, viewModel().uiState.first { it.kinds.isNotEmpty() && it.items?.size == 2 }.kind)
+    }
+
+    @Test fun clearingTheFiltersClearsTheChipPickedLast() = runTest {
+        followVideosAndComics()
+        val vm = viewModel()
+        vm.uiState.first { FeedKind.COMICS in it.kinds }
+        vm.pickMedia(FeedKind.COMICS)
+        storedKind(FeedKind.COMICS)
+        vm.uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.COMICS) }
+
+        vm.clearFilters()
+
+        storedKind(FeedKind.AUTOMATIC)
+        assertEquals(MediaChipState.All, vm.uiState.first { it.mediaChip == MediaChipState.All }.mediaChip)
+    }
+
+    @Test fun clearingTheFiltersClearsTheChipTheFeedOpenedOn() = runTest {
+        followVideosAndComics()
+        graph.prefs.set(FeedKindPref, FeedKind.COMICS)
+        val vm = viewModel()
+        vm.uiState.first { it.kind == FeedKind.COMICS && it.items?.size == 1 }
+
+        vm.clearFilters()
+
+        assertEquals(FeedKind.AUTOMATIC, vm.uiState.first { it.items?.size == 2 }.kind)
+        storedKind(FeedKind.AUTOMATIC)
+    }
+
+    @Test fun theEditorStoresNoLastUsedKind() = runTest {
+        followVideosAndComics()
+        val vm = viewModel()
+        vm.uiState.first { FeedKind.COMICS in it.kinds }
+
+        vm.openEditor()
+        vm.editDraft { FeedFilter(types = setOf(ContentType.COMIC)).toFacetSelection() }
+        vm.applyDraft()
+
+        vm.uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.COMICS) }
+        assertEquals(FeedKind.AUTOMATIC, graph.prefs.pref(FeedKindPref).first())
+    }
+
+    @Test fun aFixedOrAutomaticStartStoresNoChip() = runTest {
+        followVideosAndComics()
+        for (start in listOf(FeedStart.VIDEOS, FeedStart.AUTOMATIC)) {
+            graph.prefs.set(FeedStartPref, start)
+            graph.prefs.set(FeedKindPref, FeedKind.MUSIC)
+            val vm = viewModel()
+            vm.uiState.first { FeedKind.COMICS in it.kinds && it.kind == start.kind }
+
+            vm.pickMedia(FeedKind.COMICS)
+
+            vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.mediaChip == MediaChipState.Single(FeedKind.COMICS) }
+            assertEquals(FeedKind.MUSIC, graph.prefs.pref(FeedKindPref).first(), start.name)
+        }
+    }
+
     private suspend fun follow(creator: String, type: ContentType) {
         db.subscriptions().upsert(Subscription("rss", creator, "Channel $creator"))
         db.feed().upsertAll(listOf(item("$creator-1", "Item of $creator", 1, type, creator)))
