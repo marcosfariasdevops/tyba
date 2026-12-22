@@ -89,13 +89,13 @@ private fun CategoryContent(model: SettingsModel, category: SettingsCategory, se
     SettingsCategory.ABOUT -> AboutSettings(null, slots.readAbout)
 
     SettingsCategory.PRIVACY -> {
-        SectionsPage(model, category, section, slots)
+        SectionsPage(model, category, section, slots, onSection)
         ContentRatingLink { onSection(SettingsSection.RATING) }
     }
 
     SettingsCategory.APPEARANCE, SettingsCategory.PLAYBACK, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.NOTIFICATIONS,
     SettingsCategory.INTEGRATIONS, SettingsCategory.DOWNLOADS, SettingsCategory.DEVICES, SettingsCategory.NETWORK,
-    -> SectionsPage(model, category, section, slots)
+    -> SectionsPage(model, category, section, slots, onSection)
 }
 
 // why: ADR 0014, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
@@ -134,10 +134,12 @@ fun SettingsScreen(
     val inner = remember { InnerPage() }
     // why: a link that names a section other than its category's first (Navigator.openSettings(section)) lands on its header; a search hit lands on its row instead
     LaunchedEffect(section) {
-        if (section != null && focus.target == null && section.page == null && section != section.category.sections.first()) {
-            focus.section = section
+        val landing = section?.takeIf { focus.target == null && it.landsOnHeader }
+        // why: set to null too, so a header that never showed is not landed on once the user has moved to another section
+        focus.section = landing
+        if (landing != null) {
             delay(4_000)
-            if (focus.section == section) focus.section = null
+            if (focus.section == landing) focus.section = null
         }
     }
     val categories = SettingsCategory.entries
