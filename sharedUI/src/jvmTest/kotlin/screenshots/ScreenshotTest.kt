@@ -437,7 +437,7 @@ class ScreenshotTest {
         listOf(
             work(0, "cw-show", "Harbor Lights", ContentType.VIDEO, TrackStatus.CURRENT, 3, 12, 80, "Cozy"),
             work(1, "cw-comic", "Lantern Street", ContentType.COMIC, TrackStatus.CURRENT, 11, null, null, "Cozy"),
-            work(2, "cw-book", "A Field Guide to Fixtures", ContentType.BOOK, TrackStatus.REPEATING, 1, 1, 90),
+            work(2, "cw-book", "A Field Guide to Fixtures", ContentType.BOOK, TrackStatus.REPEATING, 1, 1),
             work(3, "cw-anime", "Paper Moon Station: the long way back to the pier", ContentType.VIDEO, TrackStatus.COMPLETED, 24, 24, 95, "Best adaptations"),
             work(4, "cw-planned", "Night Shift", ContentType.COMIC, TrackStatus.PLANNED, 0, 40),
             work(5, "cw-audio", "The Keeper of Tests", ContentType.AUDIOBOOK, TrackStatus.PAUSED, 2, 9),
