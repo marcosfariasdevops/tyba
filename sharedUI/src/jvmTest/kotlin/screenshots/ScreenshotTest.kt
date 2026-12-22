@@ -77,6 +77,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -104,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.sparseDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MusicPlayer
@@ -146,6 +152,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_filter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_manage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -333,10 +340,10 @@ class ScreenshotTest {
     }
 
     // why: on a phone the later families wait in the row's More menu
-    private fun ComposeUiTest.pickFamily(family: String) {
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isNotEmpty() }
-        if (onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("feed-media-more")
-        clickTag("feed-media-$family")
+    private fun ComposeUiTest.pickFamily(family: String, list: String = "feed") {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("$list-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("$list-media-more")
+        clickTag("$list-media-$family")
     }
 
     /** Every family in one list: the row's overflow, and each family's artwork shape and name. */
@@ -552,6 +559,39 @@ class ScreenshotTest {
         open(s(Res.string.nav_library))
         filterCollection("media-SERIES-include", "status-DROPPED-exclude", "tag-Cozy-exclude")
         clickTag("collection-filter-apply")
+    }
+
+    /** A saved view with a change made since, and its menu open over the list. */
+    @Test fun librarySavedViews() = everyClass("library-saved-views", { graph, thumbs ->
+        seedCollection(graph, thumbs)
+        val views = graph.get<SavedViewRepository>()
+        views.create(ViewSurface.COLLECTION, "Calm nights", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Cozy")), sort = "TITLE"))
+        views.create(ViewSurface.COLLECTION, "Old reading list", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Reading club"))))
+    }) {
+        open(s(Res.string.nav_library))
+        clickTag("collection-views-action")
+        open("Calm nights")
+        pickFamily("COMICS", list = "collection")
+        clickTag("collection-views-active")
+    }
+
+    /** The Feed's saved views in their dialog: one pinned to open first, one whose source is gone. */
+    @Test fun feedManageViews() = everyClass("feed-manage-views", { graph, _ -> seedFeedViews(graph) }) {
+        clickTag("feed-views-action")
+        open(s(CoreRes.string.views_manage))
+    }
+
+    /** A view that has lost its only group shows no items. */
+    @Test fun feedViewBlocked() = everyClass("feed-view-blocked", { graph, _ -> seedFeedViews(graph, ViewFacet(GROUP_FACET, "404", name = "Morning news")) }) {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-views-blocked").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Two views of the Feed, which opens on the first, one of [first]. */
+    private suspend fun seedFeedViews(graph: TestGraph, first: ViewFacet = ViewFacet(FacetKind.MEDIA.name, ContentType.VIDEO.name)) {
+        val views = graph.get<SavedViewRepository>()
+        val id = views.create(ViewSurface.FEED, "Morning", ViewQuery(listOf(first), mode = "RECENT"))
+        views.create(ViewSurface.FEED, "Long reads", ViewQuery(listOf(ViewFacet(FacetKind.SOURCE.name, "old-site", name = "Old site")), mode = "RECENT"))
+        views.setStartView(ViewSurface.FEED, id)
     }
 
     @Test fun libraryFilterEditor() = everyClass("library-filter-editor", ::seedCollection) {

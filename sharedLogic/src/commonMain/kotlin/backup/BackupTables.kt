@@ -41,6 +41,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.isSavedViewKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.withViewFacets
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -542,11 +545,20 @@ private fun settingsTable(name: String, section: BackupSection) = backupTable(
     MapSerializer(String.serializer(), String.serializer()),
     setOf("settings"),
     MergeRule.BACKUP_WINS,
-    export = { db.settings().list().filter { backupSectionOf(it.key) == section }.associate { it.key to it.value } },
+    export = { exportedSettings(section) },
 ) { value, replace, _ ->
     if (replace) db.settings().list().filter { backupSectionOf(it.key) == section }.forEach { db.settings().delete(it.key) }
     // why: a backup is untrusted input, so only keys of this section are written, never the app lock or the sync identity
     for ((k, v) in value) if (backupSectionOf(k) == section) db.settings().put(Setting(k, v))
+}
+
+// why: a restored group has a new id, so a saved view finds it by name; the file gives the group's name of today, not the one it had when the view was saved
+private suspend fun BackupStores.exportedSettings(section: BackupSection): Map<String, String> {
+    val rows = db.settings().list().filter { backupSectionOf(it.key) == section }
+    val groupNames = if (rows.any { isSavedViewKey(it.key) }) db.groups().list().associate { it.id.toString() to it.name } else emptyMap()
+    return rows.associate { row ->
+        row.key to if (isSavedViewKey(row.key)) row.value.withViewFacets(GROUP_FACET) { f -> groupNames[f.id]?.let { f.copy(name = it) } } else row.value
+    }
 }
 
 /**
