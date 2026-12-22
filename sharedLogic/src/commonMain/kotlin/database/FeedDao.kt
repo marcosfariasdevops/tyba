@@ -34,13 +34,16 @@ private const val ROW_TEXTS = "(f.title || char(10) || f.creatorName || char(10)
 // why: a flag per set, because an empty set means "any" and not "none"; a group's members come computed in Kotlin (rule, adds and bans,
 // docs/library.md), already with their linked subscriptions (docs/library.md)
 
+// why: the members of the groups come as one JSON array each, since a list binds one variable per member and use, and SQLite takes 32,766 of them
+
 /** What the user picked: the group and channel, media, sources, frequencies and words the row `f` must fit. */
 private const val FEED_PICKS =
-    "(:noGroup OR ((:allChannels OR (f.source IN (:memberSources) AND f.creatorId IN (:memberCreators) AND (f.source || char(31) || f.creatorId) IN (:members))) " +
+    "(:noGroup OR ((:allChannels OR (f.source IN (:memberSources) AND f.creatorId IN (SELECT value FROM json_each(:memberCreators)) " +
+        "AND (f.source || char(31) || f.creatorId) IN (SELECT value FROM json_each(:members)))) " +
         "AND (:anyGroupSource OR f.source IN (:groupSources)) AND (:anyGroupType OR f.type IN (:groupTypes)))) " +
         // why: a group of some types only leaves out what it would keep in, so its members are listed once per type
-        "AND (:anyExcludedGroup OR ((f.source || char(31) || f.creatorId) NOT IN (:excludedGroupMembers) " +
-        "AND (f.source || char(31) || f.creatorId || char(31) || f.type) NOT IN (:excludedGroupMembers))) " +
+        "AND (:anyExcludedGroup OR ((f.source || char(31) || f.creatorId) NOT IN (SELECT value FROM json_each(:excludedGroupMembers)) " +
+        "AND (f.source || char(31) || f.creatorId || char(31) || f.type) NOT IN (SELECT value FROM json_each(:excludedGroupMembers)))) " +
         // why: Series is a media pick of its own, so a video or live is matched by it or by its type, never by both
         "AND (:anyType OR CASE WHEN $SERIES_ROW THEN :series ELSE f.type IN (:types) END) " +
         "AND (:anyExcludedType OR NOT CASE WHEN $SERIES_ROW THEN :excludedSeries ELSE f.type IN (:excludedTypes) END) " +
@@ -63,15 +66,21 @@ private const val ITEM_CATEGORY =
 
 private const val FEED_ROWS = "SELECT f.* FROM feed_items f WHERE "
 
-// why: one copy per matched video or entry (ADR 0006 and docs/library.md): a copy steps aside only for a shown copy that the picks keep too, or the
-// entry would be missing from the list. The rules are not asked again: an entry whose shown copy they hide stays hidden. The shown copy takes
-// the name `f` inside, so the same picks read it
-private const val SHOWN_COPY = " AND NOT EXISTS (SELECT 1 FROM feed_matches m WHERE m.source = f.source AND m.itemId = f.itemId AND m.preferred = 0 " +
-    "AND EXISTS (SELECT 1 FROM feed_items f WHERE f.source = m.preferredSource AND f.itemId = m.preferredItemId AND "
+// why: one copy per matched video or entry (ADR 0006 and docs/library.md): a copy steps aside only for a better one that the picks keep too, or the
+// entry would be missing from the list; the shown copy is better than the others, which go by source and item id, as in the Inbox. The rules are not
+// asked again: an entry whose best copy they hide stays hidden. The Recent window is, or a copy from before it would take a newer one along. The
+// better copy takes the name `f` inside, so the same picks and window read it
+private const val SHOWN_COPY = " AND NOT EXISTS (SELECT 1 FROM feed_matches m JOIN feed_matches o ON o.groupKey = m.groupKey WHERE m.source = f.source AND m.itemId = f.itemId " +
+    "AND (o.preferred > m.preferred OR (o.preferred = m.preferred AND (o.source < m.source OR (o.source = m.source AND o.itemId < m.itemId)))) " +
+    "AND EXISTS (SELECT 1 FROM feed_items f WHERE f.source = o.source AND f.itemId = o.itemId AND "
 
 internal const val FEED_WHERE = FEED_ROWS + FEED_PICKS + FEED_RULES + SHOWN_COPY + FEED_PICKS + "))"
 private const val FEED_BY_CHANNEL_CATEGORY = FEED_ROWS + FEED_PICKS + CHANNEL_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + CHANNEL_CATEGORY + "))"
 private const val FEED_BY_ITEM_CATEGORY = FEED_ROWS + FEED_PICKS + ITEM_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + ITEM_CATEGORY + "))"
+
+internal const val RECENT_WHERE = FEED_ROWS + FEED_PICKS + RECENT_CLAUSE + FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + "))"
+private const val RECENT_BY_CHANNEL_CATEGORY = FEED_ROWS + FEED_PICKS + RECENT_CLAUSE + CHANNEL_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + CHANNEL_CATEGORY + "))"
+private const val RECENT_BY_ITEM_CATEGORY = FEED_ROWS + FEED_PICKS + RECENT_CLAUSE + ITEM_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + ITEM_CATEGORY + "))"
 
 /**
  * How many items of [type] one subscription holds in the feed, and the time of the newest, for the Automatic feed type (docs/library.md);
@@ -112,21 +121,21 @@ public interface FeedDao {
 
     /**
      * The newest [limit] items that pass the group, the filter's types and sources, and [text] (a JSON array of GLOB patterns,
-     * each found in the title, channel or series title); see `FeedReads` for the arguments.
+     * each found in the title, channel or series title); [members], [memberCreators] and [excludedGroupMembers] are JSON arrays too. See `FeedReads` for the arguments.
      */
     @Query(FEED_WHERE + NEWEST_FIRST)
     public fun observeFiltered(
         noGroup: Boolean,
         allChannels: Boolean,
-        members: List<String>,
+        members: String,
         memberSources: List<String>,
-        memberCreators: List<String>,
+        memberCreators: String,
         anyGroupSource: Boolean,
         groupSources: List<String>,
         anyGroupType: Boolean,
         groupTypes: List<String>,
         anyExcludedGroup: Boolean,
-        excludedGroupMembers: List<String>,
+        excludedGroupMembers: String,
         anyType: Boolean,
         types: List<String>,
         series: Boolean,
@@ -154,19 +163,19 @@ public interface FeedDao {
      * and id. [FeedItem] stays the table row and has no `discovered` flag, so a caller tells a discovery time from a publication
      * time when `publishedAtMillis` is null or after `recentNowMillis` plus one day.
      */
-    @Query(FEED_WHERE + RECENT_CLAUSE + RECENT_FIRST)
+    @Query(RECENT_WHERE + RECENT_FIRST)
     public fun observeFilteredRecent(
         noGroup: Boolean,
         allChannels: Boolean,
-        members: List<String>,
+        members: String,
         memberSources: List<String>,
-        memberCreators: List<String>,
+        memberCreators: String,
         anyGroupSource: Boolean,
         groupSources: List<String>,
         anyGroupType: Boolean,
         groupTypes: List<String>,
         anyExcludedGroup: Boolean,
-        excludedGroupMembers: List<String>,
+        excludedGroupMembers: String,
         anyType: Boolean,
         types: List<String>,
         series: Boolean,
@@ -195,15 +204,15 @@ public interface FeedDao {
     public fun observeFilteredByChannelCategory(
         noGroup: Boolean,
         allChannels: Boolean,
-        members: List<String>,
+        members: String,
         memberSources: List<String>,
-        memberCreators: List<String>,
+        memberCreators: String,
         anyGroupSource: Boolean,
         groupSources: List<String>,
         anyGroupType: Boolean,
         groupTypes: List<String>,
         anyExcludedGroup: Boolean,
-        excludedGroupMembers: List<String>,
+        excludedGroupMembers: String,
         anyType: Boolean,
         types: List<String>,
         series: Boolean,
@@ -230,19 +239,19 @@ public interface FeedDao {
     ): Flow<List<FeedItem>>
 
     /** Like [observeFilteredRecent], keeping items whose subscription's category is one of [categories] and dropping ones in [excludedCategories]. */
-    @Query(FEED_BY_CHANNEL_CATEGORY + RECENT_CLAUSE + RECENT_FIRST)
+    @Query(RECENT_BY_CHANNEL_CATEGORY + RECENT_FIRST)
     public fun observeFilteredByChannelCategoryRecent(
         noGroup: Boolean,
         allChannels: Boolean,
-        members: List<String>,
+        members: String,
         memberSources: List<String>,
-        memberCreators: List<String>,
+        memberCreators: String,
         anyGroupSource: Boolean,
         groupSources: List<String>,
         anyGroupType: Boolean,
         groupTypes: List<String>,
         anyExcludedGroup: Boolean,
-        excludedGroupMembers: List<String>,
+        excludedGroupMembers: String,
         anyType: Boolean,
         types: List<String>,
         series: Boolean,
@@ -275,15 +284,15 @@ public interface FeedDao {
     public fun observeFilteredByItemCategory(
         noGroup: Boolean,
         allChannels: Boolean,
-        members: List<String>,
+        members: String,
         memberSources: List<String>,
-        memberCreators: List<String>,
+        memberCreators: String,
         anyGroupSource: Boolean,
         groupSources: List<String>,
         anyGroupType: Boolean,
         groupTypes: List<String>,
         anyExcludedGroup: Boolean,
-        excludedGroupMembers: List<String>,
+        excludedGroupMembers: String,
         anyType: Boolean,
         types: List<String>,
         series: Boolean,
@@ -310,19 +319,19 @@ public interface FeedDao {
     ): Flow<List<FeedItem>>
 
     /** Like [observeFilteredRecent], keeping items whose own category is one of [categories] and dropping ones in [excludedCategories]. */
-    @Query(FEED_BY_ITEM_CATEGORY + RECENT_CLAUSE + RECENT_FIRST)
+    @Query(RECENT_BY_ITEM_CATEGORY + RECENT_FIRST)
     public fun observeFilteredByItemCategoryRecent(
         noGroup: Boolean,
         allChannels: Boolean,
-        members: List<String>,
+        members: String,
         memberSources: List<String>,
-        memberCreators: List<String>,
+        memberCreators: String,
         anyGroupSource: Boolean,
         groupSources: List<String>,
         anyGroupType: Boolean,
         groupTypes: List<String>,
         anyExcludedGroup: Boolean,
-        excludedGroupMembers: List<String>,
+        excludedGroupMembers: String,
         anyType: Boolean,
         types: List<String>,
         series: Boolean,

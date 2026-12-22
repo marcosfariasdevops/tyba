@@ -20,6 +20,14 @@ class TextSearchTest {
         assertTrue(TextSearch("žižek").matches("Zizek"))
     }
 
+    // why: SQLite refuses a GLOB pattern of more than 50,000 bytes
+    @Test fun aLongPastedWordIsFoundByItsStartWithAPatternSqliteTakes() {
+        val search = TextSearch("a".repeat(5_000))
+        assertTrue(search.matches("a".repeat(500)))
+        assertFalse(search.matches("a".repeat(20)))
+        assertTrue(search.globs().encodeToByteArray().size < 50_000)
+    }
+
     @Test fun aBlankTextFindsEverything() {
         assertTrue(TextSearch("").isBlank)
         assertTrue(TextSearch(" \t ").isBlank)

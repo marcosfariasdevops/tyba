@@ -126,6 +126,26 @@ class InboxExactFilterTest {
         assertTrue(lib.inbox.pendingGroups().first().isEmpty(), "the entry is seen on both sources")
     }
 
+    @Test fun ofThreeCopiesTheBestOneTheFilterKeepsIsListedOnce() = runTest {
+        val lib = testGraph(now = INBOX_START + INBOX_DAY)
+        lib.follow("a", "c1")
+        lib.follow("b", "c2")
+        lib.follow("c", "c3")
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent("best", source = "a", entryKey = "a:best"),
+                inboxEvent("m1", source = "b", subCreatorId = "c2", entryKey = "a:best", title = "Mirror"),
+                inboxEvent("m2", source = "c", subCreatorId = "c3", entryKey = "a:best", title = "Mirror"),
+            ),
+        )
+
+        assertEquals(setOf("best"), lib.pending(InboxFilter()))
+        for (filter in listOf(InboxFilter(sources = setOf("b", "c")), InboxFilter(excludedFollows = setOf(SubKey("a", "c1"))), InboxFilter(text = "mirror"))) {
+            assertEquals(setOf("m1"), lib.pending(filter), "$filter")
+        }
+        assertEquals(setOf("m2"), lib.pending(InboxFilter(sources = setOf("c"))))
+    }
+
     @Test fun hiddenWordsAndTheGateStayInForceUnderAFilter() = runTest {
         val lib = seeded()
         lib.prefs.set(HiddenWordsPref, listOf(HiddenWord("podcast")))

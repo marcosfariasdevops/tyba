@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
  * least one of an item's texts, ignoring case and diacritics. A blank [text] finds everything.
  */
 public class TextSearch(text: String) {
-    private val words: List<String> = foldText(text).split(' ', '\t', '\n').filter { it.isNotBlank() }.distinct()
+    private val words: List<String> = foldText(text).split(' ', '\t', '\n').filter { it.isNotBlank() }.map { it.take(MAX_WORD) }.distinct()
 
     /** Whether there is nothing to search for, so every item is found. */
     public val isBlank: Boolean get() = words.isEmpty()
@@ -32,6 +32,12 @@ public class TextSearch(text: String) {
         words.map { word -> word.map(::globOf).joinToString(separator = "", prefix = "*", postfix = "*") },
     )
 }
+
+/** How long a list waits after a letter is typed before it searches, so a word typed at once is one search. */
+public const val TYPING_PAUSE_MILLIS: Long = 200L
+
+// why: SQLite takes a GLOB pattern of 50,000 bytes at most and a letter's class is about 40, so a long pasted word is looked for by its start
+private const val MAX_WORD = 200
 
 // why: commonMain has no Unicode normalizer; this folds the Latin letters with diacritics to their base letter, one char to one char
 private const val ACCENTED = "àáâãäåāăąçćĉċčďđèéêëēĕėęěĝğġģĥħìíîïĩīĭįıĵķĺļľŀłñńņňòóôõöøōŏőŕŗřśŝşšţťŧùúûüũūŭůűųŵýÿŷźżž"

@@ -6,8 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FEED_WHERE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.NEWEST_FIRST
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RECENT_CLAUSE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RECENT_FIRST
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RECENT_WHERE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TYPE_COUNTS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -30,7 +30,12 @@ class FeedQueryPlanTest {
     private fun bind(sql: String, flags: Map<String, String>) = Regex(":(\\w+)").replace(sql) { m ->
         when (val name = m.groupValues[1]) {
             "limit" -> "50"
+
             "text" -> "''"
+
+            // why: these lists come as one JSON array each
+            "members", "memberCreators", "excludedGroupMembers" -> "'[\"x\"]'"
+
             else -> flags[name] ?: "'x'"
         }
     }
@@ -69,7 +74,7 @@ class FeedQueryPlanTest {
     @Test fun theRecentPageUsesThePublishedAndFirstSeenIndexes() = runTest {
         val db = testGraph().db
         val recent = noFilter + mapOf("recentSinceMillis" to "0", "recentNowMillis" to "1000000")
-        val plan = db.plan(bind(FEED_WHERE + RECENT_CLAUSE + RECENT_FIRST, recent))
+        val plan = db.plan(bind(RECENT_WHERE + RECENT_FIRST, recent))
         assertTrue(plan.any { "USING" in it && "INDEX" in it }, plan.toString())
         assertTrue(plan.any { "index_feed_items_firstSeenAtMillis" in it }, plan.toString())
         assertTrue(plan.any { "index_feed_items_publishedAtMillis" in it }, plan.toString())
