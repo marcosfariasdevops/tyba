@@ -17,10 +17,10 @@ Git ([ADR 0017](../../../docs/adr/0017-github-forge.md)): GitHub (`marcosfariasd
 
 For a change to what a screen looks like:
 
-- **Frame first.** The issue links its Penpot frame and names the states it covers (size, theme, empty, loading, error); the owner approves the frame before the first commit, since the redesigns planned only in text came out different.
-- **Read it, do not guess.** Read the frame through the Penpot MCP server (`docs/design.md`) and build it with standard M3 components; one that M3 cannot follow goes back to the owner (`m3-compliance`).
+- **Frame first.** The issue names its frame in `design/frames` and the states it covers (size, theme, empty, loading, error); the owner approves the frame before the first commit, since the redesigns planned only in text came out different.
+- **Read it, do not guess.** Read the frame's image in `design/frames` (`docs/design.md`) and build it with standard M3 components; one that M3 cannot follow goes back to the owner (`m3-compliance`).
 - **Iterate on the hot run.** Edit against `sh scripts/dev/hot.sh start <name>` and set each screenshot beside the frame's export at the same size and theme, so a difference shows before review.
-- **Show it.** The pull request has the frame link and screenshots before and after. Record goldens once, at the end: every recording costs a CI run.
+- **Show it.** The pull request has the frame's image and screenshots before and after. Record goldens once, at the end: every recording costs a CI run.
 
 ## Commits
 
