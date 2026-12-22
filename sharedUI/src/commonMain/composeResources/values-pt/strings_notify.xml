@@ -44,7 +44,4 @@
     <string name="notify_for_often">Canais que assisto com frequência</string>
     <string name="notify_for_chosen">Só os canais que eu ativar</string>
     <string name="notify_often_empty">Nenhum canal está na faixa Frequente ainda, então não virão avisos até haver histórico. A escolha é mantida.</string>
-    <string name="updates_empty">Nenhuma novidade ainda. Os novos envios das suas inscrições aparecem aqui, mesmo com as notificações desligadas.</string>
-    <string name="updates_new">Novo</string>
-    <string name="updates_mark_all_read">Marcar tudo como lido</string>
 </resources>

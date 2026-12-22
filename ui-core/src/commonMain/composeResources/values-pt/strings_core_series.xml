@@ -109,4 +109,5 @@
     <string name="series_cover_too_large">Essa imagem tem mais de 10 MB.</string>
     <string name="series_organize_default">Padrão (%1$s)</string>
     <string name="series_organize_over_source_hint">Usar estes grupos mesmo quando a fonte envia os seus</string>
+    <string name="series_follow">Seguir</string>
 </resources>

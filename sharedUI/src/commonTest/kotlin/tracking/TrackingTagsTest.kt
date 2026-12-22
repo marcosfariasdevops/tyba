@@ -32,7 +32,7 @@ import kotlin.test.assertEquals
 class TrackingTagsTest : UiTest() {
     private fun work(id: String, title: String, status: TrackStatus, vararg tags: String) = TrackedWork("x", id, ContentType.VIDEO, title, status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList())
 
-    @Test fun aTagInTheListOpensItsWorksAndItsStatusChipsFilterThem() = runComposeUiTest(1300, 900) {
+    @Test fun aTagInTheListOpensItsWorksAndItsStatusFilterNarrowsThem() = runComposeUiTest(1300, 900) {
         val graph = testGraph()
         runBlocking {
             graph.prefs.set(StartSectionPref, LibrarySection.TRACKING)
@@ -43,8 +43,10 @@ class TrackingTagsTest : UiTest() {
         onNode(hasText("Cozy") and hasClickAction()).performScrollTo().performClick()
         onNode(hasContentDescription("Beta")).assertExists()
         onNode(hasContentDescription("Gamma")).assertDoesNotExist()
-        onNode(hasText("Watched") and hasClickAction() and isNotNavItem()).performClick()
+        onNodeWithTag("collection-status").performClick()
+        onNodeWithTag("collection-status-COMPLETED").performClick()
         onNode(hasContentDescription("Beta")).assertExists()
+        onNode(hasContentDescription("Alpha")).assertDoesNotExist()
     }
 
     @Test fun theDialogAddsATagWithTheSpellingInUseAndRemovesOne() = runComposeUiTest(1300, 900) {
@@ -53,8 +55,13 @@ class TrackingTagsTest : UiTest() {
         setContent {
             TestHost(testGraph(), shell = testShell(rail = true, large = true)) {
                 LibraryDialog(
-                    start, isNew = false, followed = false, scale = ScoreScale.POINT_10, today = "2026-11-25", tags = listOf("Best adaptations", "Old"),
-                    onSave = { r, _ -> saved = r }, onRemove = null, onDismiss = {},
+                    start,
+                    scale = ScoreScale.POINT_10,
+                    today = "2026-11-25",
+                    tags = listOf("Best adaptations", "Old"),
+                    onSave = { saved = it },
+                    onRemove = null,
+                    onDismiss = {},
                 )
             }
         }
@@ -68,5 +75,4 @@ class TrackingTagsTest : UiTest() {
     }
 
     private fun hasClickAction() = androidx.compose.ui.test.hasClickAction()
-    private fun isNotNavItem() = !androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton)
 }

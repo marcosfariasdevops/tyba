@@ -37,7 +37,7 @@
     <string name="data_categories_cleared">Categories cleared</string>
     <string name="data_backup_title">What to back up</string>
     <string name="data_section_titles_hint">Subscriptions, groups, media links and tracking lists with their tags</string>
-    <string name="data_section_history_hint">Watch history, progress, Updates and download records</string>
+    <string name="data_section_history_hint">Watch history, progress and download records</string>
     <string name="data_section_playlists_hint">Playlists, folders, bookmarks and the queue</string>
     <string name="data_section_extensions_hint">Repositories, extensions (installed again from their repository) and domain grants</string>
     <string name="data_section_settings_hint">The settings your devices share</string>

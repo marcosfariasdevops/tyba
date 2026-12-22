@@ -8,4 +8,6 @@
     <string name="tracking_scale_comic">Quadrinhos</string>
     <string name="tracking_scale_book">Livros</string>
     <string name="tracking_scale_hint">Como as notas aparecem e são dadas, para cada tipo de mídia</string>
+    <string name="library_all_works">Todas as obras</string>
+    <string name="tracking_current">Em andamento</string>
 </resources>

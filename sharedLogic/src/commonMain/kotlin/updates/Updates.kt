@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.updates
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 
-/** How long an update stays in the Updates tab. */
+/** How long an update stays in the table. */
 internal const val UPDATES_KEEP_MILLIS: Long = 90L * 24 * 60 * 60 * 1000
 
 /** The uploads one refresh round found, newest published first. */

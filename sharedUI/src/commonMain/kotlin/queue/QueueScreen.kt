@@ -129,7 +129,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_removed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_up_next
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_title
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_tab
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okio.Buffer

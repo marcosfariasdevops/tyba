@@ -7,8 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 public sealed interface StoredList {
     public data object History : StoredList
 
-    public data object Updates : StoredList
-
     public data object Inbox : StoredList
 
     public data object Queue : StoredList
